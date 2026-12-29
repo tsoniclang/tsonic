@@ -6,6 +6,7 @@ import { Call } from "../../../src/core/bodies/expressions.js";
 import type { Site, Structure } from "../../../src/core/bodies/links.js";
 import { Sequence } from "../../../src/core/bodies/statements.js";
 import {
+    BindingRef,
     ExpressionRef,
     Handoff,
     Invoke,
@@ -39,6 +40,7 @@ import {
 } from "../../../src/program/targets/control/select.js";
 import { phaseName } from "./phase.tsonic.js";
 import { Projections } from "./projection.tsonic.js";
+import { delivery, type Delivery } from "./traversal.tsonic.js";
 
 // This crossing test can see the sealed proof and the independently published
 // body. The writer-side executor must only use the latter.
@@ -74,6 +76,10 @@ function ownPoint(ref: ExpressionRef, point: Point): void {
     }
 }
 
+function sameName(left: string | null, right: string | null): boolean {
+    return left === null ? right === null : right !== null && left === right;
+}
+
 function compare(code: Body, body: SelectedBody): void {
     const rows = code.structure();
     if (body.owner.serial === rows.owner.serial || body.root.position !== rows.root.position) {
@@ -82,8 +88,24 @@ function compare(code: Body, body: SelectedBody): void {
     if (!is<Sequence>(body.statement(body.root).kind)) {
         throw new Error("Selected root is not a sequence");
     }
-    if (rowCount(rows.links) !== code.operationCount() || rowCount(rows.bindings) !== code.slotCount()) {
-        throw new Error("Closed structure does not cover all operations and slots");
+    if (rowCount(rows.links) !== code.operationCount()) {
+        throw new Error("Closed structure does not cover all operations");
+    }
+    // Verification can append error storage and homes after the original
+    // bindings were sealed. Only the original prefix has declaration rows.
+    if (rowCount(rows.bindings) > code.slotCount()) {
+        throw new Error("Closed binding has no slot");
+    }
+    for (let i: uint32 = 0; i < rowCount(rows.bindings); i += 1) {
+        const original = rowAt(rows.bindings, i);
+        const actual = body.binding(new BindingRef(body.owner, i));
+        if (
+            original.binding.position !== i ||
+            original.scope.position !== actual.scope.position ||
+            !sameName(original.name, actual.name)
+        ) {
+            throw new Error("Selected binding changed its identity, scope or spelling");
+        }
     }
     for (let i: uint32 = 0; i < rowCount(rows.statements); i += 1) {
         const ref = new StatementRef(body.owner, i);
@@ -198,4 +220,15 @@ export function publicationIssue(assembly: mut<Assembly>): SelectionIssue | null
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const result = select(assembly, choices);
     return is<SelectionIssue>(result) ? result : null;
+}
+
+export function readDelivery(assembly: mut<Assembly>): Delivery {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const result = select(assembly, choices);
+    if (is<SelectionIssue>(result)) {
+        throw new Error(result.reason);
+    }
+    const instance = rowAt(result.facts.entries, 0).instance;
+    return delivery(result.body(result.facts.bodies.instance(instance), new Host()));
 }

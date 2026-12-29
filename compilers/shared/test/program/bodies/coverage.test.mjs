@@ -9,6 +9,7 @@ import { projectOf, readCases } from "../../cases/read.mjs";
 import { compileClient } from "../build.mjs";
 import { include, measure, summary, totals } from "./counts.mjs";
 import { rejectDamaged } from "./damage.mjs";
+import { checkTraversals } from "./traversal.mjs";
 
 async function* corpus() {
     for (const { name, content } of await readCases()) {
@@ -62,6 +63,7 @@ async function record(api, inputs, group, folder, context) {
 
 test("every admitted root publishes both cleanup projections in each reached domain", async context => {
     const api = await compileClient("test/program/bodies/coverage.tsonic.ts", { roots: ["src/index.ts"] });
+    checkTraversals(api);
     rejectDamaged(api);
     await mkdir(".temp", { recursive: true });
     const folder = await mkdtemp(".temp/body-coverage-");
