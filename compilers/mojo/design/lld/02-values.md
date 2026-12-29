@@ -172,6 +172,8 @@ ordinary saved value before assigning. A constructor that has already
 produced an owned string retains no loan of its parts. No private byte
 allocation, size pass or write through a pointer is needed.
 
+Decode only the written prefix of the floating-point formatter’s digit buffer with checked UTF-8. Invalid output is an internal fault.
+
 Check mixed literals, Unicode, both booleans, limits of the integer
 widths, negative zero and a changed source used twice. Also check a
 failed later operand, append to self and a field of a receiver.
@@ -209,7 +211,7 @@ The shared compiler supplies a slash literal as constant data for an ordinary se
 
 ## 12. Sizes
 
-- Count in a wide native integer. Check against UInt32.max before committing growth, including every spread. Exceeding the limit follows the allocation policy, with no wrap or catchable failure.
+- Count in a wide native integer. Check against UInt32.max before committing growth, including every spread. Exceeding the limit follows the allocation policy, with no wrap or catchable failure. After checking room, consume a fixed array with `deinit_with` and append each transferred value in order.
 - `emit/types/variant` gives `runtime/storage/arm.unionwords` the stored arm types. Mojo uses `size_of` at compile time to fit the largest arm in at least one 64-bit word.
 
 ## 13. Tests

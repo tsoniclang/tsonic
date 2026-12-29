@@ -1,6 +1,7 @@
 // The command `tsonic-js` and the programming interface as one package that the command can build: the frontend, the command
 // and this backend.
 //   node build/command-package.mjs NEW_DIRECTORY
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, posix, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,6 +75,38 @@ export function hostRole(row) {
     throw new Error("Unrecognized compiler input " + row.native);
 }
 
+const libraries = ["common", "node-js", "platform-js"];
+
+// Keep package roots inside this installation so that npm lookup from common
+// reaches the same platform as the wrapper. Link only their immutable contents.
+export function installCommand(folder, replace) {
+    const modules = join(folder, "node_modules/@tsonic");
+    const wrapper = join(modules, "javascript");
+    mkdirSync(wrapper, { recursive: true });
+    const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    if (replace) {
+        replace(manifest);
+    }
+    writeFileSync(join(wrapper, "package.json"), JSON.stringify(manifest));
+    symlinkSync(join(root, "dist"), join(wrapper, "dist"), "dir");
+    for (const name of libraries) {
+        const from = join(root, "node_modules/@tsonic", name);
+        const to = join(modules, name);
+        mkdirSync(to);
+        for (const file of ["package.json", "tsonic.json"]) {
+            copyFileSync(join(from, file), join(to, file));
+        }
+        if (existsSync(join(from, "node-types"))) {
+            // A symlink to the source package would resolve its imports against
+            // a second copy of these declarations, changing nominal identity.
+            cpSync(join(from, "src"), join(to, "src"), { recursive: true });
+            cpSync(join(from, "node-types"), join(to, "node-types"), { recursive: true });
+        } else {
+            symlinkSync(join(from, "src"), join(to, "src"), "dir");
+        }
+    }
+}
+
 export async function commandPackage(directory) {
     await mkdir(directory, { recursive: true });
     const output = await realpath(directory);
@@ -113,10 +146,12 @@ export async function commandPackage(directory) {
         JSON.stringify({ autoImport: compilerImports, targets: { js: { exports } } }, null, 4) + "\n",
     );
     const modules = join(output, "node_modules");
-    await mkdir(join(modules, "@tsonic"), { recursive: true });
-    await symlink(root, join(modules, "@tsonic/javascript"), "dir");
+    installCommand(output);
+    await symlink(join(root, "command"), join(modules, "@tsonic/javascript/command"), "dir");
     for (const name of Object.keys({ ...dependencies, ...devDependencies })) {
-        await symlink(join(root, "node_modules", name), join(modules, name), "dir");
+        if (!libraries.some(library => name === "@tsonic/" + library)) {
+            await symlink(join(root, "node_modules", name), join(modules, name), "dir");
+        }
     }
 }
 

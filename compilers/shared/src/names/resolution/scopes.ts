@@ -215,8 +215,12 @@ export class Bindings {
         if (source === null) {
             return value;
         }
-        const name = this.nameNode(source);
-        const shape = this.tree.items.nativeExport(this.tree.fileOf(name).position, spelling(this.tree, name));
+        // A reader may give the declaration a private spelling that is also
+        // the published name of a different type. Resolve by definition first.
+        const node = this.definition(source);
+        const placed = this.tree.items.placed(node.position);
+        const name = placed === null ? spelling(this.tree, this.nameNode(source)) : this.tree.items.at(placed).name;
+        const shape = this.tree.items.nativeExport(this.tree.fileOf(node).position, name);
         return shape === null ? value : new NativeValue(shape);
     }
     nativeReference(id: DeclarationId): NodeId | null {
