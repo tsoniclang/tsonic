@@ -1,3 +1,4 @@
+import type { Invoke } from "../../tree/expression.js";
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -23,5 +24,16 @@ export function invoke(
 
 /** [lld] Apply the invoke event's own failure entry. Only a nonempty unprotected cleanup needs a local catch and bare rethrow. Evaluate the result inside that protection, after handoff. */
 function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: uint32, reference: string): uint32 {
+    design();
+}
+
+/** [lld] A directCallOnly binding can have a lexical routine or a moved environment. For a known closure with that binding call the selected routine directly, passing the evaluated Binding when it carries captures. This preserves Invocation.requiresExecutor even when other functions of the same signature need a different executor. Otherwise use the value table with the evaluated callee. */
+function bindCallable(
+    frame: Frame,
+    source: Source,
+    call: Call<Use, Invocation>,
+    code: mut<Invoke>,
+    argument: uint32,
+): void {
     design();
 }
