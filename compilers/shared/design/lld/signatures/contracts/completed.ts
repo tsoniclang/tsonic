@@ -3,6 +3,7 @@
  * Excludes: Building declaration records
  */
 
+import type { OperatorBound } from "../../types/formation/bounds.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import type { OperatorEvidence } from "./contracts.js";
 import { design } from "../../design.js";
@@ -340,6 +341,10 @@ export class Headers {
     }
 
     bound(head: NodeId): Contract {
+        design();
+    }
+
+    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
         design();
     }
 

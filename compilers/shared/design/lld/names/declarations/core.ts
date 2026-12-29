@@ -3,6 +3,7 @@
  * Excludes: inferring a standard operation from a user name
  */
 
+import type { NodeId } from "../../syntax/nodes/node.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
@@ -83,6 +84,15 @@ type Meaning =
     | Decoration
     | CoreMarker;
 export type CoreId = Id<CoreDeclaration>;
+
+export class OperatorRequirement implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly operator: NumericOperator;
+
+    constructor(site: NodeId, operator: NumericOperator) {
+        design();
+    }
+}
 
 export class CoreDeclaration implements ImplicitlyCopyable {
     readonly id: CoreId;

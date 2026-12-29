@@ -7,6 +7,7 @@
  * Excludes: implicit structural opt-in
  */
 
+import type { OperatorBound } from "../../types/formation/bounds.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import type { TypeRange } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
@@ -60,6 +61,10 @@ class ClaimGroup {
     append(this: mut<ClaimGroup>, position: uint32, limit: uint32): void {
         design();
     }
+}
+
+export function requiredOperator(types: Types, left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
+    design();
 }
 
 // Look up the two operand families once for each ordered pair. The expected result
