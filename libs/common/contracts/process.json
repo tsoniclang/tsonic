@@ -173,7 +173,7 @@
         "result": "Endpoint",
         "fails": true,
         "reenters": true,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Subscribe to an OS signal, producing a wake byte and retaining the disposition until releaseSignal.",
         "demand": "common/src/process/signals.ts#signalSource"
@@ -187,7 +187,7 @@
         "result": "void",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Restore the saved disposition on the last subscription independently of outstanding file leases.",
         "demand": "common/src/process/signals.ts#restore"
