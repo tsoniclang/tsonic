@@ -335,15 +335,7 @@ export function documentOf(
     relative: boolean,
     source: string,
 ): DocModule[] {
-    let text: string;
-    try {
-        text = documentation(folder, path, beside);
-    } catch (error) {
-        if (error.message.contains("error: unable to locate module 'std'")) {
-            throw new Error("Mojo could not find std. Run the command with pixi run.");
-        }
-        throw move(error);
-    }
+    const text = documentation(folder, path, beside);
     const whole = jsonOf(text);
     let modules: DocModule[] = [];
     const row: borrow<ObjectValue | null> = whole.object("decl");

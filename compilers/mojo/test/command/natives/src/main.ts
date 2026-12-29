@@ -50,8 +50,8 @@ function meters(): void {
     meter.add(4);
     same("total", `${meter.total()}`, "7");
     reset(meter);
-    counted(counts, "own");
-    counted(counts, "own");
+    counted(counts, meter, "own");
+    counted(counts, meter, "own");
     same("counted", `${meter.total()}`, "3");
     meter.add(4);
     let meters: Meter[] = [move(meter), new Meter(1)];
