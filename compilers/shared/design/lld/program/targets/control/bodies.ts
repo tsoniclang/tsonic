@@ -23,6 +23,7 @@ import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
 import type { Event, ItemDelivery, Location, Support, Suspension, Use } from "./events.js";
+import type { StorageNeeds } from "../selection/storage.js";
 import type { Cleanup } from "./cleanup.js";
 import type { CleanupPlan } from "./projection.js";
 
@@ -387,7 +388,21 @@ export class Storage {
     /** [lld] Required backing and rights, including through conversions and cleanup. */
     readonly support: List<Support>;
 
-    constructor(sharing: Sharing, lifetime: Lifetime, support: owned<List<Support>>) {
+    /** [lld]
+     * Closed requirements of this whole list. Null for nonlists and whenever
+     * a private specialization cannot be justified. Null never grants fixed length.
+     */
+    readonly list: StorageNeeds | null;
+    /** [lld] Some projection needs this list or fixed array's original backing to survive. */
+    readonly requiresBacking: boolean;
+
+    constructor(
+        sharing: Sharing,
+        lifetime: Lifetime,
+        support: owned<List<Support>>,
+        list: StorageNeeds | null,
+        requiresBacking: boolean,
+    ) {
         design();
     }
 }

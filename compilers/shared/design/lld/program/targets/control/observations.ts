@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { StorageUses } from "../selection/storage.js";
 import type { Child } from "../../../core/bodies/links.js";
 import type { Frame } from "../../../core/bodies/release.js";
 import type { BindingRef, BodyStamp, ExpressionRef, Point } from "../../../core/bodies/structure.js";
@@ -103,6 +104,9 @@ export class Observations {
     }
 
     /** [lld]
+     * Bind list requirements and lasting backing by the original body
+     * number and loan node. Apply backing even when list specialization
+     * is unavailable. Never publish group or node numbers.
      * Emit locals in reference order, then verification homes and required
      * implicit inputs. Use real slot types and scopes. Include the selected
      * driver executor only on demand and omit an erased environment. Storage
@@ -116,7 +120,7 @@ export class Observations {
      * identity of a lent item through saved loans, returned loans, captures,
      * identity comparisons and reborrows. A copied value alone exposes no address.
      */
-    bindings(): List<Binding> {
+    bindings(storage: StorageUses): List<Binding> {
         design();
     }
 
