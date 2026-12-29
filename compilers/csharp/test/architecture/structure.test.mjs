@@ -127,20 +127,12 @@ test("C# readers cannot rebuild an answer from action lists or change shared evi
 });
 
 test("the files are the ones in the design", async () => {
-    const { written, planned, open } = listing(await readFile("design/lld/01-output.md", "utf8"));
+    const described = listing(await readFile("design/hld/01-output.md", "utf8"));
     const files = (await Promise.all(folders.map(filesOf))).flat();
-    const listed = new Set(written);
-    assert.deepEqual(
-        files.filter(file => !listed.has(file) && !open.some(folder => file.startsWith(folder))),
-        [],
-        "not in the design, or still marked as not written",
-    );
-    assert.deepEqual(
-        written.filter(file => !files.includes(file)),
-        [],
-        "in the design, but there is no such file",
-    );
-    assert.equal(new Set([...written, ...planned]).size, written.length + planned.length);
+    const design = (await filesOf("design/lld")).map(file => file.slice("design/lld/".length));
+    const paired = file => /^(src|command|host|reader)\/.*\.ts$/.test(file);
+    assert.deepEqual(design.sort(), ["design.ts", ...files.filter(paired)].sort(), "compiler skeleton");
+    assert.deepEqual(described.sort(), files.filter(file => !paired(file)).sort(), "part 1 inventory");
 });
 
 test("every link of the designs leads somewhere", async () => {
