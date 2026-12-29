@@ -1,3 +1,4 @@
+import { libraryUnsafeCell, libraryWord } from "@names/declarations/standard";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindNever } from "@types/domains/domains";
 import { widen, widensByArm } from "../values/union.js";
@@ -16,6 +17,7 @@ import {
     HandleShape,
     ListShape,
     ObjectShape,
+    ResourceShape,
     ViewShape,
     replaceable,
 } from "../../layout/model/shape.js";
@@ -70,7 +72,10 @@ export function keyedLoan(frame: mut<Frame>, source: Source, use: Use, address: 
             !home.storage.addressRequired &&
             !home.storage.replacesInput &&
             !home.storage.sharedCell &&
-            is<ObjectShape | ListShape | ArrayShape | FunctionShape | HandleShape | ViewShape>(shape)
+            (is<ObjectShape | ListShape | ArrayShape | FunctionShape | HandleShape | ViewShape>(shape) ||
+                (is<ResourceShape>(shape) &&
+                    !shape.library.same(libraryUnsafeCell) &&
+                    !shape.library.same(libraryWord)))
         ) {
             let items = new IdList<Expression>();
             items.append(address.base);
