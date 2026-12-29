@@ -375,7 +375,12 @@ export class Loop<U> {
 
 /** [lld] Traverse elements in the checked collection order. */
 export class Elements implements ImplicitlyCopyable {
-    /** [lld] Retain an index only for a required use or check. */
+    /** [lld]
+     * Zero-based position of the current delivered element. Required
+     * for a checked use, a location or progress live across suspension.
+     * Resume the same round at that position. Advance exactly once on
+     * the next request, never on resumption of the current body.
+     */
     readonly index: BindingRef | null;
 
     constructor(index: BindingRef | null) {
@@ -384,7 +389,18 @@ export class Elements implements ImplicitlyCopyable {
 }
 
 /** [lld] Traverse selected scalar values. */
-export class Scalars implements ImplicitlyCopyable {}
+export class Scalars implements ImplicitlyCopyable {
+    /** [lld]
+     * Zero-based scalar position when required across a suspension.
+     * Keep it distinct from both the delivered character and a native
+     * encoding offset. As for Elements, resume before the next advance.
+     */
+    readonly index: BindingRef | null;
+
+    constructor(index: BindingRef | null) {
+        design();
+    }
+}
 
 /** [lld] Use the selected cursor implementation. */
 export class Cursor<U> {
@@ -426,9 +442,11 @@ export class TraversalBounds<D extends ImplicitlyCopyable> implements Implicitly
 /** [lld] Bind each delivery once and preserve the exit paths. */
 export class Traversal<U, W, D extends ImplicitlyCopyable> {
     /** [lld]
-     * Evaluate once. With Cursor this is the iterator-producing call.
-     * Its selected Use.save names the owned cursor binding initialized on
-     * success. It differs from the backing iterable and the delivered item.
+     * Evaluate once. Use.save names the binding holding an owned traversal
+     * source on success, even when only its end uses it. For Cursor this
+     * is the iterator-producing call and its result, distinct from the
+     * backing iterable and delivered item. A loan keeps its actual source
+     * or saved view and support, without acquiring the owner again.
      */
     readonly source: origins<U, source>;
     /** [lld] Selected form of advancement. */
@@ -449,7 +467,10 @@ export class Traversal<U, W, D extends ImplicitlyCopyable> {
     readonly onBreak: Point;
     /** [lld] Exit for a normally exhausted source. */
     readonly exhausted: Point;
-    /** [lld] Selected closing use when required. */
+    /** [lld]
+     * Explicit closing use when required. A null close does not remove
+     * the source's duty from its checked cleanup on break or failure.
+     */
     readonly close: origins<U | null, close>;
 
     constructor(
