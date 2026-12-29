@@ -10,7 +10,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { CallRule, RulesId } from "../../source/external.js";
-import { categoryHandle } from "../../source/facts.js";
+import { categoryHandle, roleGpuAt, roleGpuLaunch } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
 import {
@@ -677,7 +677,7 @@ export function checkCallbacks(bindings: Bindings, headers: mut<Headers>, report
         if (
             is<ClassHeader>(header) &&
             header.rule !== null &&
-            (header.rule.runtime ?? "") === "gpu.at" &&
+            roleGpuAt.same(header.rule.runtime) &&
             !positionLayout(bindings, headers, header.type) &&
             !reports.report(Finding.plain(issueEXTERNAL02, syntax.span(bindings.definition(id)), null))
         ) {
@@ -709,7 +709,7 @@ export function checkCallbacks(bindings: Bindings, headers: mut<Headers>, report
         }
         const effects = headers.rules(contract).effects;
         if (
-            (effects.runtime ?? "") === "gpu.launch" &&
+            roleGpuLaunch.same(effects.runtime) &&
             !launchGrid(bindings, headers, header.signature) &&
             !reports.report(Finding.plain(issueEXTERNAL02, site, syntax.span(node)))
         ) {

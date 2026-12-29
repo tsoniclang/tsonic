@@ -6,7 +6,7 @@
 import { design } from "../../design.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { Call } from "../../core/operations/call.js";
-import { type StorageKind } from "../../core/operations/machine.js";
+import { type StorageMethod } from "../../core/operations/machine.js";
 import { type mut, type uint32 } from "../../platform/core.js";
 import type { Account } from "../state/account.js";
 import { type Instruction } from "../state/location.js";
@@ -33,7 +33,7 @@ export function storage(
     source: Source,
     account: mut<Account>,
     site: Instruction,
-    action: StorageKind,
+    action: StorageMethod,
 ): Escaped | null {
     design();
 }

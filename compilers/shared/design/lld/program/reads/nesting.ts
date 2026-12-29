@@ -11,7 +11,7 @@ import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { type Original } from "./read-rule.js";
 
 export { Original } from "./read-rule.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, ReadPool } from "../../core/storage/run.js";
 
 class Reads implements ImplicitlyCopyable {
     readonly delayed: boolean;
@@ -50,7 +50,7 @@ export class Nesting {
     at(site: Site): At | null {
         design();
     }
-    via(run: Run<OperationRow>, index: uint32): OperationId {
+    via(run: Run<OperationRow, ReadPool>, index: uint32): OperationId {
         design();
     }
     spares(id: OperationId): boolean {

@@ -27,7 +27,7 @@ import {
     type RecordLayout,
     type Requirement,
 } from "../../core/storage/layout.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, ProgramPool } from "../../core/storage/run.js";
 import type { Input } from "../../core/storage/signature.js";
 import type {
     ClosureKey,
@@ -75,7 +75,7 @@ export class ProgramRows {
     inputs: Arena<Input>;
     entries: Arena<Entry>;
     aliases: Arena<ExportedAlias>;
-    pool: Pool;
+    pool: Pool<ProgramPool>;
     descriptions: Descriptions;
     // What the `ast` parameters of its instances stand for.
     private roots: PairIndex;
@@ -116,7 +116,7 @@ export class ProgramRows {
         this.inputs = new Arena<Input>();
         this.entries = new Arena<Entry>();
         this.aliases = new Arena<ExportedAlias>();
-        this.pool = new Pool();
+        this.pool = new Pool<ProgramPool>();
         this.descriptions = new Descriptions();
         this.roots = new PairIndex();
         this.forms = new Arena<ClassForm>();
@@ -273,7 +273,7 @@ export class ProgramRows {
     }
 
     // The fields of a class or a record. Null for other types.
-    fieldsOf(type: TypeId): Run<Field> | null {
+    fieldsOf(type: TypeId): Run<Field, ProgramPool> | null {
         const layout: borrow<ClassLayout | null> = this.classLayout(type);
         if (layout !== null) {
             return layout.fields;
@@ -350,7 +350,7 @@ export class Program {
         return this.placements.address(body, index);
     }
 
-    at<T>(run: Run<T>, position: uint32): Id<T> {
+    at<T>(run: Run<T, ProgramPool>, position: uint32): Id<T> {
         return this.rows.pool.at(run, position);
     }
     entry(position: uint32): Entry {
@@ -442,7 +442,7 @@ export class Program {
     interfaceLayout(type: TypeId): borrow<InterfaceLayout | null, this> {
         return this.rows.interfaceLayout(type);
     }
-    fieldsOf(type: TypeId): Run<Field> | null {
+    fieldsOf(type: TypeId): Run<Field, ProgramPool> | null {
         return this.rows.fieldsOf(type);
     }
     requirementAt(type: TypeId, position: uint32): Id<Requirement> {

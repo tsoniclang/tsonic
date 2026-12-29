@@ -4,7 +4,7 @@ import type { Facts } from "../../core/bodies/verified.js";
 import { Support, SupportDetails, type Start, type StartId } from "../../core/bodies/release.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import { Place, type PlaceId, type Step, TargetStep } from "../../core/storage/place.js";
-import { Run } from "../../core/storage/run.js";
+import { Run, type BodyPool, type VerifiedPool } from "../../core/storage/run.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
@@ -46,19 +46,19 @@ export class Trace implements ImplicitlyCopyable {
     }
 }
 
-function projection(records: Records, facts: mut<Facts>, path: Path): Run<Step> {
+function projection(records: Records, facts: mut<Facts>, path: Path): Run<Step, VerifiedPool> {
     if (!is<Id<Place>>(path)) {
-        return new Run<Step>(0, 0);
+        return new Run<Step, VerifiedPool>(0, 0);
     }
     const steps = records.body.place(path).steps;
     for (let i: uint32 = steps.count; i > 0; i -= 1) {
         if (!is<TargetStep>(records.body.step(records.body.at(steps, i - 1)))) {
             continue;
         }
-        const tail = new Run<Step>(steps.first + i, steps.count - i);
+        const tail = new Run<Step, BodyPool>(steps.first + i, steps.count - i);
         return facts.pool.copyRun(records.body.rows.pool, tail);
     }
-    return new Run<Step>(0, 0);
+    return new Run<Step, VerifiedPool>(0, 0);
 }
 
 export class Chains {
@@ -104,7 +104,7 @@ export class Chains {
     ): Id<Support> {
         let link = this.at(trace.root);
         const backing = this.place(records, places, link.place);
-        let current = new SupportDetails(null, new Run<Step>(0, 0), false);
+        let current = new SupportDetails(null, new Run<Step, VerifiedPool>(0, 0), false);
         while (true) {
             const child = link.child;
             const path = child === null ? trace.at : this.at(child).place;
@@ -121,10 +121,10 @@ export class Chains {
 }
 
 export class UseRights implements ImplicitlyCopyable {
-    readonly support: Run<Support>;
-    readonly until: Run<Start>;
+    readonly support: Run<Support, VerifiedPool>;
+    readonly until: Run<Start, VerifiedPool>;
 
-    constructor(support: Run<Support>, until: Run<Start>) {
+    constructor(support: Run<Support, VerifiedPool>, until: Run<Start, VerifiedPool>) {
         this.support = support;
         this.until = until;
     }
@@ -194,7 +194,7 @@ export class UseEvidence {
     ): UseRights {
         if (index === null) {
             const first = facts.pool.count();
-            return new UseRights(new Run<Support>(first, 0), new Run<Start>(first, 0));
+            return new UseRights(new Run<Support, VerifiedPool>(first, 0), new Run<Start, VerifiedPool>(first, 0));
         }
         let rights = new IdList<Support>();
         let limits = new IdList<Start>();
@@ -266,7 +266,7 @@ export class UseEvidence {
     forLive(facts: mut<Facts>, operation: OperationId, slot: SlotId): UseRights {
         const index = this.published.lookup(operation.position, slot.position);
         if (index === null) {
-            return new UseRights(new Run<Support>(0, 0), new Run<Start>(0, 0));
+            return new UseRights(new Run<Support, VerifiedPool>(0, 0), new Run<Start, VerifiedPool>(0, 0));
         }
         const rows: borrow<List<UseRights>> = rowAt(this.arrivals, index);
         let rights = new IdList<Support>();

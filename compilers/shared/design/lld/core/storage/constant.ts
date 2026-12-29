@@ -10,7 +10,7 @@ import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { OpenNumber } from "../../types/builtins/open-numbers.js";
 import type { Scalar } from "../../types/domains/value.js";
 import type { ExternalId, InstanceId } from "./key.js";
-import type { Run } from "./run.js";
+import type { Run, ProgramPool } from "./run.js";
 
 export class TypeKeyConstant implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -57,9 +57,9 @@ export class AbsentConstant implements ImplicitlyCopyable {
 
 export class AggregateConstant implements ImplicitlyCopyable {
     readonly type: TypeId;
-    readonly components: Run<Constant>;
+    readonly components: Run<Constant, ProgramPool>;
 
-    constructor(type: TypeId, components: Run<Constant>) {
+    constructor(type: TypeId, components: Run<Constant, ProgramPool>) {
         design();
     }
 }
@@ -75,9 +75,9 @@ export class ChangedElement implements ImplicitlyCopyable {
 
 export class FilledConstant implements ImplicitlyCopyable {
     readonly type: TypeId;
-    readonly changes: Run<ChangedElement>;
+    readonly changes: Run<ChangedElement, ProgramPool>;
 
-    constructor(type: TypeId, changes: Run<ChangedElement>) {
+    constructor(type: TypeId, changes: Run<ChangedElement, ProgramPool>) {
         design();
     }
 }

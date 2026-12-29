@@ -6,44 +6,44 @@ import { Call } from "../../../src/core/operations/call.js";
 import {
     Storage,
     Interior,
-    Allocate,
-    Capacity,
-    Put,
-    Read,
-    Edit,
-    Take,
-    End,
-    Transfer,
-    Slide,
-    Free,
-    Enclose,
-    Open,
-    Exclusive,
-    Access,
-    Inspect,
-    CharCode,
-    Code8,
-    Code16,
+    storageAllocate,
+    storageCapacity,
+    storagePut,
+    storageRead,
+    storageEdit,
+    storageTake,
+    storageEnd,
+    storageTransfer,
+    storageSlide,
+    storageFree,
+    interiorEnclose,
+    interiorOpen,
+    interiorExclusive,
+    interiorAccess,
+    interiorInspect,
+    scalarCharCode,
+    scalarCode8,
+    scalarCode16,
     ErrorAction,
-    FromCode,
+    scalarFromCode,
     MachineTarget,
-    NativeError,
+    errorNativeError,
     ScalarUnit,
-    Append,
-    AppendOwned,
-    Clear,
-    Insert,
-    Len,
+    listAppend,
+    listAppendOwned,
+    listClear,
+    listInsert,
+    listLen,
     ListAction,
-    Part,
-    Pop,
-    Push,
-    Remove,
+    slicePart,
+    listPop,
+    listPush,
+    listRemove,
     ReplaceValue,
-    Reserve,
+    listReserve,
     Resize,
     SliceAction,
-    Swap,
+    listSwap,
 } from "../../../src/core/operations/machine.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import type { BodyRows } from "../../../src/core/bodies/body.js";
@@ -81,51 +81,51 @@ import { textOfType } from "../../../src/program/types/type-text.js";
 
 function carrierStep(step: Storage | Interior): string {
     if (is<Storage>(step)) {
-        if (is<Allocate>(step.action)) {
+        if (storageAllocate.same(step.action)) {
             return "Allocate";
         }
-        if (is<Capacity>(step.action)) {
+        if (storageCapacity.same(step.action)) {
             return "Capacity";
         }
-        if (is<Put>(step.action)) {
+        if (storagePut.same(step.action)) {
             return "Put";
         }
-        if (is<Read>(step.action)) {
+        if (storageRead.same(step.action)) {
             return "Read";
         }
-        if (is<Edit>(step.action)) {
+        if (storageEdit.same(step.action)) {
             return "Edit";
         }
-        if (is<Take>(step.action)) {
+        if (storageTake.same(step.action)) {
             return "Take";
         }
-        if (is<End>(step.action)) {
+        if (storageEnd.same(step.action)) {
             return "End";
         }
-        if (is<Transfer>(step.action)) {
+        if (storageTransfer.same(step.action)) {
             return "Transfer";
         }
-        if (is<Slide>(step.action)) {
+        if (storageSlide.same(step.action)) {
             return "Slide";
         }
-        if (is<Free>(step.action)) {
+        if (storageFree.same(step.action)) {
             return "Free";
         }
     }
     if (is<Interior>(step)) {
-        if (is<Enclose>(step.action)) {
+        if (interiorEnclose.same(step.action)) {
             return "Enclose";
         }
-        if (is<Open>(step.action)) {
+        if (interiorOpen.same(step.action)) {
             return "Open";
         }
-        if (is<Exclusive>(step.action)) {
+        if (interiorExclusive.same(step.action)) {
             return "Exclusive";
         }
-        if (is<Access>(step.action)) {
+        if (interiorAccess.same(step.action)) {
             return "Access";
         }
-        if (is<Inspect>(step.action)) {
+        if (interiorInspect.same(step.action)) {
             return "Inspect";
         }
     }
@@ -134,37 +134,37 @@ function carrierStep(step: Storage | Interior): string {
 
 function listStep(step: ListAction): string {
     const action = step.action;
-    if (is<Len>(action)) {
+    if (listLen.same(action)) {
         return "Len";
     }
-    if (is<Push>(action)) {
+    if (listPush.same(action)) {
         return "Push";
     }
-    if (is<Pop>(action)) {
+    if (listPop.same(action)) {
         return "Pop";
     }
-    if (is<Insert>(action)) {
+    if (listInsert.same(action)) {
         return "Insert";
     }
-    if (is<Append>(action)) {
+    if (listAppend.same(action)) {
         return "Append";
     }
-    if (is<AppendOwned>(action)) {
+    if (listAppendOwned.same(action)) {
         return "AppendOwned";
     }
-    if (is<Remove>(action)) {
+    if (listRemove.same(action)) {
         return "Remove";
     }
-    if (is<Swap>(action)) {
+    if (listSwap.same(action)) {
         return "Swap";
     }
-    if (is<Clear>(action)) {
+    if (listClear.same(action)) {
         return "Clear";
     }
     if (is<Resize>(action)) {
         return "Resize";
     }
-    if (is<Reserve>(action)) {
+    if (listReserve.same(action)) {
         return "Reserve";
     }
     throw new Error("Unknown list action");
@@ -184,16 +184,16 @@ export function machineSteps(program: Program): string {
         }
         const action = op.target.operation;
         if (is<ScalarUnit>(action)) {
-            if (is<FromCode>(action.action)) {
+            if (scalarFromCode.same(action.action)) {
                 appendText(result, "FromCode");
             }
-            if (is<CharCode>(action.action)) {
+            if (scalarCharCode.same(action.action)) {
                 appendText(result, "CharCode");
             }
-            if (is<Code8>(action.action)) {
+            if (scalarCode8.same(action.action)) {
                 appendText(result, "Code8");
             }
-            if (is<Code16>(action.action)) {
+            if (scalarCode16.same(action.action)) {
                 appendText(result, "Code16");
             }
         }
@@ -207,10 +207,10 @@ export function machineSteps(program: Program): string {
             appendText(result, listStep(action));
         }
         if (is<SliceAction>(action)) {
-            appendText(result, is<Part>(action.action) ? "Part" : "PartToChange");
+            appendText(result, slicePart.same(action.action) ? "Part" : "PartToChange");
         }
         if (is<ErrorAction>(action)) {
-            appendText(result, is<NativeError>(action.action) ? "NativeError" : "Error");
+            appendText(result, errorNativeError.same(action.action) ? "NativeError" : "Error");
         }
         if (code.fails(id)) {
             appendText(result, "!");
@@ -255,7 +255,8 @@ export function resultText(program: Program, position: uint32): string {
     return textOfType(program, at(program, position).signature.result);
 }
 export function runtimeRole(program: Program, position: uint32): string | null {
-    return at(program, position).rules.effects.runtime;
+    const role = at(program, position).rules.effects.runtime;
+    return role === null ? null : role.key;
 }
 export function foreignLink(program: Program, field: uint32): string {
     const link = at(program, 0).rules.effects.foreign;
@@ -275,7 +276,8 @@ export function classField(program: Program, index: uint32, field: uint32): stri
     if (layout !== null && (layout.form.external ?? "local") !== id) {
         throw new Error("Conflicting declaration identity");
     }
-    const role = form.runtime ?? "";
+    const runtime = form.runtime;
+    const role = runtime === null ? "" : runtime.key;
     const mode = program.types.open(type) ? "open" : "closed";
     return field === 0 ? id : field === 1 ? role : mode;
 }

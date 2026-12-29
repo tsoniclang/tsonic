@@ -17,7 +17,7 @@ import {
 import type { Facts } from "../../core/bodies/verified.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { ScopeId } from "../../core/storage/marks.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, VerifiedPool } from "../../core/storage/run.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Departure, Replacement } from "../places/journal.js";
@@ -339,7 +339,13 @@ export class Intervals {
         return rowAt(this.chains, at);
     }
 
-    spans(facts: mut<Facts>, routes: Routes, route: uint32, start: StartId, chain: Chain): Run<ScopeExit> {
+    spans(
+        facts: mut<Facts>,
+        routes: Routes,
+        route: uint32,
+        start: StartId,
+        chain: Chain,
+    ): Run<ScopeExit, VerifiedPool> {
         let ids = new IdList<ScopeExit>();
         let link = chain.link;
         let next = route;

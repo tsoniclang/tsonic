@@ -5,15 +5,15 @@
 
 import { design } from "../../design.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
-import type { Run } from "../storage/run.js";
+import type { Run, BodyPool } from "../storage/run.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import { Split } from "./split.js";
 
 export class Unpack implements ImplicitlyCopyable {
     readonly value: SlotId;
-    readonly parts: Run<Slot>;
+    readonly parts: Run<Slot, BodyPool>;
 
-    constructor(value: SlotId, parts: Run<Slot>) {
+    constructor(value: SlotId, parts: Run<Slot, BodyPool>) {
         design();
     }
 }
@@ -40,10 +40,16 @@ export class UnpackList implements ImplicitlyCopyable {
     readonly value: SlotId;
     readonly count: SlotId | null;
     readonly width: uint32;
-    readonly named: Run<NamedElement>;
+    readonly named: Run<NamedElement, BodyPool>;
     readonly others: OtherElements;
 
-    constructor(value: SlotId, count: SlotId | null, width: uint32, named: Run<NamedElement>, others: OtherElements) {
+    constructor(
+        value: SlotId,
+        count: SlotId | null,
+        width: uint32,
+        named: Run<NamedElement, BodyPool>,
+        others: OtherElements,
+    ) {
         design();
     }
 }

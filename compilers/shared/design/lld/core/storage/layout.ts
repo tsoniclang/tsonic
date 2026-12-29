@@ -8,10 +8,10 @@ import { type Kind } from "../../types/domains/domains.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "./key.js";
 import type { DeviceClass } from "../../source/external.js";
-import type { Category } from "../../source/facts.js";
+import type { Category, RuntimeRole } from "../../source/facts.js";
 import type { Origin } from "./origin.js";
 import type { CallSignature } from "./signature.js";
-import type { Run } from "./run.js";
+import type { Run, ProgramPool } from "./run.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 
 export function hidden(kind: Kind): boolean {
@@ -52,9 +52,9 @@ export class Field implements ImplicitlyCopyable {
 export class PlatformClass implements ImplicitlyCopyable {
     readonly category: Category;
     readonly device: DeviceClass | null;
-    readonly runtime: string | null;
+    readonly runtime: RuntimeRole | null;
 
-    constructor(category: Category, device: DeviceClass | null, runtime: string | null) {
+    constructor(category: Category, device: DeviceClass | null, runtime: RuntimeRole | null) {
         design();
     }
 }
@@ -68,7 +68,7 @@ export class ClassForm implements ImplicitlyCopyable {
     readonly device: boolean;
     readonly encoded: boolean;
     readonly deviceFeature: string | null;
-    readonly runtime: string | null;
+    readonly runtime: RuntimeRole | null;
 
     constructor(reference: boolean, platform: PlatformClass | null, compares: boolean, external: string | null) {
         design();
@@ -81,18 +81,18 @@ export class ClassLayout implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly name: string;
     readonly form: ClassForm;
-    readonly fields: Run<Field>;
+    readonly fields: Run<Field, ProgramPool>;
 
-    constructor(origin: Origin, type: TypeId, name: string, form: ClassForm, fields: Run<Field>) {
+    constructor(origin: Origin, type: TypeId, name: string, form: ClassForm, fields: Run<Field, ProgramPool>) {
         design();
     }
 }
 
 export class RecordLayout implements ImplicitlyCopyable {
     readonly type: TypeId;
-    readonly fields: Run<Field>;
+    readonly fields: Run<Field, ProgramPool>;
 
-    constructor(type: TypeId, fields: Run<Field>) {
+    constructor(type: TypeId, fields: Run<Field, ProgramPool>) {
         design();
     }
 }
@@ -102,9 +102,15 @@ export class InterfaceLayout implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly name: string;
     readonly external: string | null;
-    readonly requirements: Run<Requirement>;
+    readonly requirements: Run<Requirement, ProgramPool>;
 
-    constructor(origin: Origin, type: TypeId, name: string, external: string | null, requirements: Run<Requirement>) {
+    constructor(
+        origin: Origin,
+        type: TypeId,
+        name: string,
+        external: string | null,
+        requirements: Run<Requirement, ProgramPool>,
+    ) {
         design();
     }
 }
@@ -173,9 +179,9 @@ export type EndKind = NoEnd | Storage | Cleanup;
 export class Cleanup implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly hook: InstanceId | null;
-    readonly parts: Run<CleanupPart>;
+    readonly parts: Run<CleanupPart, ProgramPool>;
 
-    constructor(type: TypeId, hook: InstanceId | null, parts: Run<CleanupPart>) {
+    constructor(type: TypeId, hook: InstanceId | null, parts: Run<CleanupPart, ProgramPool>) {
         design();
     }
 }

@@ -8,7 +8,7 @@ import { type Constant, ScalarConstant } from "../../../src/core/storage/constan
 import { is, move, type borrow, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List } from "../../../src/platform/list.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { Append, AppendOwned, ListAction, MachineTarget } from "../../../src/core/operations/machine.js";
+import { listAppend, listAppendOwned, ListAction, MachineTarget } from "../../../src/core/operations/machine.js";
 import { typeName } from "../../../src/types/rows/type-names.js";
 
 export function instanceCount(program: Program): uint32 {
@@ -68,7 +68,7 @@ export function appendCounts(program: Program): List<uint32> {
             if (!is<MachineTarget>(target) || !is<ListAction>(target.operation)) {
                 continue;
             }
-            if (!is<Append | AppendOwned>(target.operation.action)) {
+            if (!(listAppend.same(target.operation.action) || listAppendOwned.same(target.operation.action))) {
                 continue;
             }
             const count = body.rows.taken.at(body.rows.pool.at(op.inputs, 1));

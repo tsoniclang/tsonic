@@ -9,7 +9,7 @@ import { Application, Instance, ordinaryForm } from "../../../src/core/bodies/fu
 import type { ProgramRows } from "../../../src/program/rows/program.js";
 import { CallSignature, Input } from "../../../src/core/storage/signature.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type ProgramPool } from "../../../src/core/storage/run.js";
 import { Ways } from "../../../src/core/bodies/ways.js";
 import type { Reports } from "../../../src/diagnostics/reports.js";
 import { Code } from "../../../src/instances/part.js";
@@ -231,7 +231,7 @@ export function applied(
     const signature = new CallSignature(run, false, given.type, given.content, builder.types.ownedBinding());
     const position = builder.rows.instances.count();
     const code = checked(move(body), builder.rows, null);
-    const application = new Application(null, new Run<TypeRow>(0, 0));
+    const application = new Application(null, new Run<TypeRow, ProgramPool>(0, 0));
     const named = definition(builder, name);
     builder.rows.instances.append(new Instance(named, application, ordinaryForm, signature, move(code)));
     return position;

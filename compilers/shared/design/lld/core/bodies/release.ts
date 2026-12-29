@@ -11,7 +11,7 @@ import type { ImplicitlyCopyable } from "../../platform/core.js";
 import type { OperationId } from "../operations/operation.js";
 import type { LoopId, ScopeId } from "../storage/marks.js";
 import type { PlaceId, Step, Taken } from "../storage/place.js";
-import type { Run } from "../storage/run.js";
+import type { Run, VerifiedPool } from "../storage/run.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { Edge } from "./edge.js";
 import type { BlockId, ProofId, Reason, Result } from "./ways.js";
@@ -290,9 +290,9 @@ export class FlagChange implements ImplicitlyCopyable {
 export class Flag implements ImplicitlyCopyable {
     readonly scope: ScopeId;
     readonly start: boolean;
-    readonly changes: Run<FlagChange>;
+    readonly changes: Run<FlagChange, VerifiedPool>;
 
-    constructor(scope: ScopeId, start: boolean, changes: Run<FlagChange>) {
+    constructor(scope: ScopeId, start: boolean, changes: Run<FlagChange, VerifiedPool>) {
         design();
     }
 }
@@ -333,9 +333,15 @@ export class Action implements ImplicitlyCopyable {
     readonly work: Work;
     readonly then: ActionId | null;
     readonly failure: Answer;
-    readonly changes: Run<FlagChange>;
+    readonly changes: Run<FlagChange, VerifiedPool>;
 
-    constructor(scope: ScopeId, work: Work, then: ActionId | null, failure: Answer, changes: Run<FlagChange>) {
+    constructor(
+        scope: ScopeId,
+        work: Work,
+        then: ActionId | null,
+        failure: Answer,
+        changes: Run<FlagChange, VerifiedPool>,
+    ) {
         design();
     }
 }
@@ -465,12 +471,17 @@ export class Conditional implements ImplicitlyCopyable {
 export type Replacement = FirstStore | Occupied | Conditional;
 
 export class LivePath implements ImplicitlyCopyable {
-    readonly supports: Run<Support>;
-    readonly indices: Run<Slot>;
-    readonly last: Run<Start>;
+    readonly supports: Run<Support, VerifiedPool>;
+    readonly indices: Run<Slot, VerifiedPool>;
+    readonly last: Run<Start, VerifiedPool>;
     readonly stableAddress: boolean;
 
-    constructor(supports: Run<Support>, indices: Run<Slot>, last: Run<Start>, stableAddress: boolean) {
+    constructor(
+        supports: Run<Support, VerifiedPool>,
+        indices: Run<Slot, VerifiedPool>,
+        last: Run<Start, VerifiedPool>,
+        stableAddress: boolean,
+    ) {
         design();
     }
 }
@@ -479,9 +490,9 @@ export class LivePlace implements ImplicitlyCopyable {
     readonly place: PlaceId;
     readonly owner: boolean;
     readonly parts: RemainingPartsId | null;
-    readonly supports: Run<Support>;
-    readonly indices: Run<Slot>;
-    readonly last: Run<Start>;
+    readonly supports: Run<Support, VerifiedPool>;
+    readonly indices: Run<Slot, VerifiedPool>;
+    readonly last: Run<Start, VerifiedPool>;
     readonly stableAddress: boolean;
 
     constructor(place: PlaceId, owner: boolean, parts: RemainingPartsId | null, path: LivePath) {
@@ -494,10 +505,10 @@ export type FrameId = Id<Frame>;
 
 export class SupportDetails implements ImplicitlyCopyable {
     readonly parent: SupportId | null;
-    readonly through: Run<Step>;
+    readonly through: Run<Step, VerifiedPool>;
     readonly needsParent: boolean;
 
-    constructor(parent: SupportId | null, through: Run<Step>, needsParent: boolean) {
+    constructor(parent: SupportId | null, through: Run<Step, VerifiedPool>, needsParent: boolean) {
         design();
     }
 }
@@ -507,7 +518,7 @@ export class Support implements ImplicitlyCopyable {
     readonly backing: PlaceId;
     readonly access: PassingMode;
     readonly parent: SupportId | null;
-    readonly through: Run<Step>;
+    readonly through: Run<Step, VerifiedPool>;
     readonly needsParent: boolean;
 
     readonly grant: OperationId | null;
@@ -552,24 +563,34 @@ export class FrameDelivery implements ImplicitlyCopyable {
 export class FrameDetails implements ImplicitlyCopyable {
     readonly outstanding: SlotId | null;
     readonly ready: SlotId | null;
-    readonly deliveries: Run<FrameDelivery>;
+    readonly deliveries: Run<FrameDelivery, VerifiedPool>;
     readonly close: StartId;
 
-    constructor(outstanding: SlotId | null, ready: SlotId | null, deliveries: Run<FrameDelivery>, close: StartId) {
+    constructor(
+        outstanding: SlotId | null,
+        ready: SlotId | null,
+        deliveries: Run<FrameDelivery, VerifiedPool>,
+        close: StartId,
+    ) {
         design();
     }
 }
 
 export class Frame implements ImplicitlyCopyable {
     readonly point: OperationId;
-    readonly live: Run<LivePlace>;
+    readonly live: Run<LivePlace, VerifiedPool>;
     readonly waiting: WaitingId | null;
     readonly outstanding: SlotId | null;
     readonly ready: SlotId | null;
-    readonly deliveries: Run<FrameDelivery>;
+    readonly deliveries: Run<FrameDelivery, VerifiedPool>;
     readonly close: StartId;
 
-    constructor(point: OperationId, live: Run<LivePlace>, waiting: WaitingId | null, details: FrameDetails) {
+    constructor(
+        point: OperationId,
+        live: Run<LivePlace, VerifiedPool>,
+        waiting: WaitingId | null,
+        details: FrameDetails,
+    ) {
         design();
     }
 }

@@ -29,7 +29,7 @@ import {
     temporarySlot,
 } from "../../../src/core/storage/slot.js";
 import type { Release } from "../../../src/core/bodies/release.js";
-import type { Run } from "../../../src/core/storage/run.js";
+import type { Run, DirectRows } from "../../../src/core/storage/run.js";
 import { Uint32Vector } from "../../../src/base/identity/uint32-vector.js";
 import { createList, type List } from "../../../src/platform/list.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
@@ -78,8 +78,8 @@ export class Change implements ImplicitlyCopyable {
 export class Bit implements ImplicitlyCopyable {
     readonly scope: uint32;
     readonly start: boolean;
-    readonly changes: Run<Change>;
-    constructor(scope: uint32, start: boolean, changes: Run<Change>) {
+    readonly changes: Run<Change, DirectRows>;
+    constructor(scope: uint32, start: boolean, changes: Run<Change, DirectRows>) {
         this.scope = scope;
         this.start = start;
         this.changes = changes;
@@ -110,7 +110,7 @@ export class Draft {
     counts: Uint32Vector;
     operands: List<Operand>;
     pieces: List<Piece>;
-    batches: List<Run<Piece>>;
+    batches: List<Run<Piece, DirectRows>>;
     exits: List<Ending>;
     changes: List<Change>;
     bits: List<Bit>;
@@ -123,7 +123,7 @@ export class Draft {
     constructor(first: uint32) {
         this.first = first;
         this.pieces = createList<Piece>();
-        this.batches = createList<Run<Piece>>();
+        this.batches = createList<Run<Piece, DirectRows>>();
         this.changes = createList<Change>();
         this.bits = createList<Bit>();
         this.byHand = false;

@@ -28,7 +28,7 @@ import { Call } from "../../../src/core/operations/call.js";
 import { project, wholeEnd, type Retained } from "../../../src/program/targets/control/releases.js";
 import { Place } from "../../../src/core/storage/place.js";
 import { Pool } from "../../../src/core/storage/pool.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool, type VerifiedPool } from "../../../src/core/storage/run.js";
 import { rootScope } from "../../../src/core/storage/marks.js";
 import { Verified } from "../../../src/core/bodies/verified.js";
 import type { Region } from "../../../src/program/targets/control/regions.js";
@@ -207,7 +207,7 @@ export function storage(mode: string): boolean {
     let f = ticketFacts();
     const scope = rootScope();
     const never = f.actions.at(new Id<Action>(0)).failure;
-    const empty = new Run<FlagChange>(0, 0);
+    const empty = new Run<FlagChange, VerifiedPool>(0, 0);
     const guard = f.flags.add(new Flag(scope, false, empty));
     const selected = f.flags.add(new Flag(scope, false, empty));
     const test = f.flags.add(new Flag(scope, false, empty));
@@ -265,7 +265,7 @@ export function afterClear(old: boolean): boolean {
     const program = ticketProgram();
     let facts = ticketFacts();
     const scope = rootScope();
-    const empty = new Run<FlagChange>(0, 0);
+    const empty = new Run<FlagChange, VerifiedPool>(0, 0);
     const u = facts.flags.add(new Flag(scope, old, empty));
     const f = facts.flags.add(new Flag(scope, true, empty));
     const at = new Id<Start>(0);
@@ -327,14 +327,14 @@ export function unknownRetention(place: boolean): boolean {
 }
 
 export function runRead(first: uint32, count: uint32, position: uint32, copy: boolean): uint32 {
-    let pool = new Pool();
+    let pool = new Pool<BodyPool>();
     pool.single(new Id<OperationRow>(13));
     pool.single(new Id<OperationRow>(17));
-    const run = new Run<OperationRow>(first, count);
+    const run = new Run<OperationRow, BodyPool>(first, count);
     if (!copy) {
         return pool.at(run, position).position;
     }
-    let other = new Pool();
+    let other = new Pool<BodyPool>();
     const copied = other.copyRun(pool, run);
     return copied.count === 0 ? other.count() : other.at(copied, position).position;
 }

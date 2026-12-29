@@ -70,7 +70,7 @@ import {
     Value,
     Void,
 } from "../../../src/core/bodies/ways.js";
-import { End, MachineTarget, Storage } from "../../../src/core/operations/machine.js";
+import { storageEnd, MachineTarget, Storage } from "../../../src/core/operations/machine.js";
 import { Call, elementUse } from "../../../src/core/operations/call.js";
 import {
     BreakExit,
@@ -86,7 +86,7 @@ import { type OperationId, OperationRow } from "../../../src/core/operations/ope
 import { Write } from "../../../src/core/operations/transfer.js";
 import type { Block } from "../../../src/core/storage/block.js";
 import { rootScope, type ScopeId, ScopeMark } from "../../../src/core/storage/marks.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type DirectRows, type VerifiedPool } from "../../../src/core/storage/run.js";
 import { localSlot, Slot, type SlotId } from "../../../src/core/storage/slot.js";
 import {
     type borrow,
@@ -244,7 +244,9 @@ class Fixture {
         } else {
             failure = new Impossible(this.facts.proofs.add(new NoSuchOutcome()));
         }
-        return this.facts.actions.add(new Action(scope, work, tail.normal, failure, new Run<FlagChange>(0, 0)));
+        return this.facts.actions.add(
+            new Action(scope, work, tail.normal, failure, new Run<FlagChange, VerifiedPool>(0, 0)),
+        );
     }
 
     // A failing hook continues through the remaining ends. Its path
@@ -253,7 +255,7 @@ class Fixture {
         if (group === 0) {
             return rest.normal;
         }
-        const run: Run<Piece> = rowAt(this.draft.batches, group - 1);
+        const run: Run<Piece, DirectRows> = rowAt(this.draft.batches, group - 1);
         let tail = rest;
         for (let i = run.count; i > 0; i -= 1) {
             const item: Piece = rowAt(this.draft.pieces, run.first + i - 1);
@@ -416,7 +418,7 @@ class Fixture {
         const impossible = new Impossible(this.facts.proofs.add(new NoSuchOutcome()));
         const work = new Install(id, op.value, op.place);
         const install = this.facts.actions.add(
-            new Action(here.scope, work, null, impossible, new Run<FlagChange>(0, 0)),
+            new Action(here.scope, work, null, impossible, new Run<FlagChange, VerifiedPool>(0, 0)),
         );
         let first: ActionId | null = install;
         let occupancy: ReplacementId;
@@ -430,7 +432,7 @@ class Fixture {
             const reason = new Raising(this.error);
             const path = this.depart(here.block, event.failed(), reason, here.waiting);
             const put = this.facts.actions.add(
-                new Action(here.scope, work, path.first, impossible, new Run<FlagChange>(0, 0)),
+                new Action(here.scope, work, path.first, impossible, new Run<FlagChange, VerifiedPool>(0, 0)),
             );
             const failed = new Route(path.reason, put, path.to);
             first = this.sequence(group, here.scope, new Tail(install, failed), event);
@@ -449,7 +451,7 @@ class Fixture {
                 return;
             }
             const action = op.target.operation;
-            if (!is<Storage>(action) || !is<End>(action.action)) {
+            if (!is<Storage>(action) || !storageEnd.same(action.action)) {
                 return;
             }
         }
@@ -578,9 +580,9 @@ class Fixture {
                 new OperationFacts(
                     new Outcome(true, true, completes),
                     starts,
-                    new Run<LivePlace>(0, 0),
-                    new Run<Waiting>(0, 0),
-                    new Run<Use>(0, 0),
+                    new Run<LivePlace, VerifiedPool>(0, 0),
+                    new Run<Waiting, VerifiedPool>(0, 0),
+                    new Run<Use, VerifiedPool>(0, 0),
                 ),
             );
         }

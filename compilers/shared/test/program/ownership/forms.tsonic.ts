@@ -52,7 +52,7 @@ import type { ClosureKey, InstanceKey, DeliveryKey, ModuleConstantKey } from "..
 import type { LoopMark, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { ElementStep, Place, type Step, type Taken } from "../../../src/core/storage/place.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool } from "../../../src/core/storage/run.js";
 import { resultSlot, Slot, temporarySlot } from "../../../src/core/storage/slot.js";
 import { domainInt32, domainInt64 } from "../../../src/names/declarations/standard.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
@@ -103,8 +103,8 @@ const other = new Id<TypeRow>(1);
 
 function operands(): BodyRows {
     let rows = new BodyRows();
-    rows.places.add(new Place(left, new Run<Step>(0, 0), type));
-    rows.places.add(new Place(right, new Run<Step>(0, 0), type));
+    rows.places.add(new Place(left, new Run<Step, BodyPool>(0, 0), type));
+    rows.places.add(new Place(right, new Run<Step, BodyPool>(0, 0), type));
     return move(rows);
 }
 
@@ -401,7 +401,7 @@ export function indexedUses(): boolean {
     const call = rows.operations.add(
         new OperationRow(origin, new Call(result, new ValueTarget(left, null, false), args)),
     );
-    const empty = new Run<Slot>(0, 0);
+    const empty = new Run<Slot, BodyPool>(0, 0);
     const body = new Body(move(rows), empty, empty, null, new Block(0, 0));
     const store = orderedUses(body, write);
     if (rowCount(store) !== 4 || !rowAt(store, 0).action.same(useRead) || !rowAt(store, 1).action.same(useRead)) {
@@ -436,7 +436,7 @@ export function returnUses(): boolean {
     const origin = new Origin(new Id<Node>(0), roleWritten);
     const value = rows.operations.add(new OperationRow(origin, new Leave(new ReturnExit(slot))));
     const nothing = rows.operations.add(new OperationRow(origin, new Leave(new ReturnExit(null))));
-    const empty = new Run<Slot>(0, 0);
+    const empty = new Run<Slot, BodyPool>(0, 0);
     const body = new Body(move(rows), empty, empty, new Result(type, ownedPassing), new Block(0, 0));
     const returned = orderedUses(body, value);
     if (rowCount(returned) !== 1 || rowCount(orderedUses(body, nothing)) !== 0) {

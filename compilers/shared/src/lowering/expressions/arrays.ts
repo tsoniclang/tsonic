@@ -3,13 +3,13 @@ import { IdList } from "../../base/identity/list.js";
 import { ArrayBuild, ArrayFill } from "../../core/operations/build.js";
 import { Call } from "../../core/operations/call.js";
 import {
-    Append,
-    AppendOwned,
-    Len,
+    listAppend,
+    listAppendOwned,
+    listLen,
     ListAction,
     type ListActionKind,
     MachineTarget,
-    Push,
+    listPush,
 } from "../../core/operations/machine.js";
 import { below, Bound } from "../../core/operations/compute.js";
 import { StaticConstant } from "../../core/storage/constant.js";
@@ -61,10 +61,7 @@ function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): 
     const domain = frame.targets.primitive(kindUInt32);
     const count = frame.temporary(domain);
     const taken = frame.builder.rows.pool.run(inputs);
-    frame.emit(
-        new Origin(node, roleWritten),
-        new Call(count, new MachineTarget(new ListAction(new Len(), null), type, null), taken),
-    );
+    frame.emit(new Origin(node, roleWritten), new Call(count, new MachineTarget(new ListAction(listLen), type), taken));
     return count;
 }
 
@@ -133,10 +130,10 @@ export class Fill implements ImplicitlyCopyable {
         let inputs = new IdList<Taken>();
         inputs.append(frame.builder.rows.taken.add(held));
         const source = part.meaning;
-        let operation: ListActionKind = new Push();
+        let operation: ListActionKind = listPush;
         if (is<ListSource>(source)) {
             const lent = frame.targets.kind(rows.expressions.at(source.list).type).same(kindSlice);
-            operation = lent ? new Append() : new AppendOwned();
+            operation = lent ? listAppend : listAppendOwned;
             const room = unsigned(frame, this.count);
             inputs.append(frame.builder.rows.taken.add(room));
         }
@@ -144,7 +141,7 @@ export class Fill implements ImplicitlyCopyable {
         const taken = frame.builder.rows.pool.run(inputs);
         frame.emit(
             new Origin(part.node, roleWritten),
-            new Call(null, new MachineTarget(new ListAction(operation, null), row.type, null), taken),
+            new Call(null, new MachineTarget(new ListAction(operation), row.type), taken),
         );
         return target;
     }

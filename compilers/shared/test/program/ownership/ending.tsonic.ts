@@ -67,7 +67,7 @@ import {
 import { rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { Place, type Step, type Taken } from "../../../src/core/storage/place.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool, type ProgramPool, type VerifiedPool } from "../../../src/core/storage/run.js";
 import { CallSignature, Definition, Input } from "../../../src/core/storage/signature.js";
 import { InputSlot, localSlot, Slot, temporarySlot } from "../../../src/core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
@@ -111,7 +111,7 @@ function external(types: mut<Types>, rows: mut<ProgramRows>): TypeId {
     args.append(types.primitive(kindInt32));
     const sequence = types.library(kindSequence, args);
     rows.addEvidence(sequence, false, false);
-    rows.addCleanup(new Cleanup(sequence, null, new Run<CleanupPart>(0, 0)));
+    rows.addCleanup(new Cleanup(sequence, null, new Run<CleanupPart, ProgramPool>(0, 0)));
     const effects = new OperationRule(
         new Failures(false, false, true),
         true,
@@ -121,15 +121,31 @@ function external(types: mut<Types>, rows: mut<ProgramRows>): TypeId {
     );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("endTicket", true, effects, null, move(inputs));
-    const signature = new CallSignature(new Run<Input>(0, 0), false, sequence, ownedPassing, types.ownedBinding());
-    const application = new Application(null, new Run<TypeRow>(0, 0));
+    const signature = new CallSignature(
+        new Run<Input, ProgramPool>(0, 0),
+        false,
+        sequence,
+        ownedPassing,
+        types.ownedBinding(),
+    );
+    const application = new Application(null, new Run<TypeRow, ProgramPool>(0, 0));
     const source = new Definition(site(18), new Id<ModuleKey>(0), "endTicket");
     rows.externals.append(new External(source, new Overload(null, 0, null), application, signature, move(rules)));
     return sequence;
 }
 
-function use(f: mut<Facts>, at: Id<OperationRow> | ActionId, kind: UseAction, subject: Subject): Run<Use> {
-    const details = new UseDetails(new None(), ownedPassing, new Run<Support>(0, 0), new Run<Start>(0, 0));
+function use(
+    f: mut<Facts>,
+    at: Id<OperationRow> | ActionId,
+    kind: UseAction,
+    subject: Subject,
+): Run<Use, VerifiedPool> {
+    const details = new UseDetails(
+        new None(),
+        ownedPassing,
+        new Run<Support, VerifiedPool>(0, 0),
+        new Run<Start, VerifiedPool>(0, 0),
+    );
     const id = f.uses.add(new Use(at, 0, kind, subject, details));
     return f.pool.single(id);
 }
@@ -145,7 +161,7 @@ function boundary(f: mut<Facts>, row: Start, answer: Answer, work: ActionId | nu
     f.replaced.append(null);
     // The failed end has consumed the last owner but still crosses the root.
     if (work === null && !is<FailedEnd>(row.site)) {
-        f.spans.append(new Run<ScopeExit>(0, 0));
+        f.spans.append(new Run<ScopeExit, VerifiedPool>(0, 0));
     } else {
         f.spans.append(f.pool.single(f.exits.add(new ScopeExit(rootScope(), id, work, null))));
     }
@@ -158,13 +174,13 @@ function hookBody(t: TicketTypes, sequence: TypeId): Body {
     rows.slots.add(new Slot(new InputSlot(0), t.ticket, mutablePassing, null, root));
     rows.slots.add(new Slot(temporarySlot, sequence, ownedPassing, null, root));
     rows.slots.add(new Slot(localSlot, t.error, ownedPassing, null, root));
-    rows.places.add(new Place(slot(1), new Run<Step>(0, 0), sequence));
-    const invoke = new Call(slot(1), new Id<ExternalKey>(4), new Run<Taken>(0, 0));
+    rows.places.add(new Place(slot(1), new Run<Step, BodyPool>(0, 0), sequence));
+    const invoke = new Call(slot(1), new Id<ExternalKey>(4), new Run<Taken, BodyPool>(0, 0));
     let block = new IdList<OperationRow>();
     block.append(rows.operations.add(new OperationRow(site(19), invoke)));
     const operations = rows.block(block);
     const receiver = rows.pool.single(slot(0));
-    let body = new Body(move(rows), receiver, new Run<Slot>(0, 0), null, operations);
+    let body = new Body(move(rows), receiver, new Run<Slot, BodyPool>(0, 0), null, operations);
     body.error = slot(2);
     return move(body);
 }
@@ -178,9 +194,9 @@ function heldRows(types: mut<Types>, t: TicketTypes, damaged: boolean): ProgramR
     rows.addName(new Id<Declaration>(0), "HeldTicket", site(1));
     rows.addName(declaration, "Ticket", site(20));
     const native = new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "Ticket");
-    rows.addClass(new ClassLayout(site(20), ticket, "Ticket", native, new Run<Field>(0, 0)));
+    rows.addClass(new ClassLayout(site(20), ticket, "Ticket", native, new Run<Field, ProgramPool>(0, 0)));
     rows.addEvidence(ticket, false, false);
-    rows.addCleanup(new Cleanup(ticket, null, new Run<CleanupPart>(0, 0)));
+    rows.addCleanup(new Cleanup(ticket, null, new Run<CleanupPart, ProgramPool>(0, 0)));
     const field = rows.fields.add(
         new Field(new FieldDeclaration(site(21), false, false), "ticket", ticket, ownedPassing),
     );
@@ -211,7 +227,9 @@ function hookCode(t: TicketTypes, sequence: TypeId, damaged: boolean): Verified 
     const enter = path(f, new Route(new Normal(), null, new First(new Id<Block>(0))));
     const fail = path(f, new Route(new Raising(slot(2)), null, new CallerError(slot(2))));
     const release = f.releases.add(new Release(new Id<Place>(0), sequence, always, false));
-    const work = f.actions.add(new Action(rootScope(), new RunEnd(release), null, fail, new Run<FlagChange>(0, 0)));
+    const work = f.actions.add(
+        new Action(rootScope(), new RunEnd(release), null, fail, new Run<FlagChange, VerifiedPool>(0, 0)),
+    );
     const end = use(f, work, useEnd, new Id<Place>(0));
     f.actionUses.append(end);
     const normal = path(f, new Route(new Normal(), work, new Caller(new Void())));
@@ -228,10 +246,16 @@ function hookCode(t: TicketTypes, sequence: TypeId, damaged: boolean): Verified 
     const put = use(f, op(0), usePut, slot(1));
     const outcome = new Outcome(true, false, true);
     f.operations.append(
-        new OperationFacts(outcome, f.pool.run(starts), new Run<LivePlace>(0, 0), new Run<Waiting>(0, 0), put),
+        new OperationFacts(
+            outcome,
+            f.pool.run(starts),
+            new Run<LivePlace, VerifiedPool>(0, 0),
+            new Run<Waiting, VerifiedPool>(0, 0),
+            put,
+        ),
     );
     f.conversion.append(null);
-    f.prefix.append(new Run<Prefix>(0, 0));
+    f.prefix.append(new Run<Prefix, VerifiedPool>(0, 0));
     return new Verified(move(body), move(f));
 }
 
@@ -244,7 +268,7 @@ function hook(types: Types, rows: mut<ProgramRows>, t: TicketTypes, sequence: Ty
         ownedPassing,
         types.ownedBinding(),
     );
-    const application = new Application(t.ticket, new Run<TypeRow>(0, 0));
+    const application = new Application(t.ticket, new Run<TypeRow, ProgramPool>(0, 0));
     const source = new Definition(site(17), new Id<ModuleKey>(0), name);
     rows.instances.append(new Instance(source, application, ordinaryForm, signature, hookCode(t, sequence, false)));
 }

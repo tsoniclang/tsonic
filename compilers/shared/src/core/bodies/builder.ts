@@ -6,7 +6,7 @@ import { LoopMark, ScopeMark, type LoopId, type ScopeId } from "../storage/marks
 import { type Operation, type OperationId, OperationRow } from "../operations/operation.js";
 import type { Origin } from "../storage/origin.js";
 import { Place, type PlaceId, type Step } from "../storage/place.js";
-import { Run } from "../storage/run.js";
+import { Run, type BodyPool } from "../storage/run.js";
 import {
     CaptureSlot,
     constantSlot,
@@ -88,7 +88,7 @@ export class Builder {
 
     place(this: mut<Builder>, slot: SlotId): PlaceId {
         const type: TypeId = this.rows.slots.at(slot).type;
-        return this.rows.places.add(new Place(slot, new Run<Step>(0, 0), type));
+        return this.rows.places.add(new Place(slot, new Run<Step, BodyPool>(0, 0), type));
     }
 
     append(this: mut<Builder>, block: mut<IdList<OperationRow>>, origin: Origin, operation: Operation): OperationId {

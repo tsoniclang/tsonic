@@ -42,7 +42,7 @@ import {
     type StartId,
     type Waiting,
 } from "./release.js";
-import type { Run } from "../storage/run.js";
+import type { Run, VerifiedPool } from "../storage/run.js";
 import type { Proof } from "./ways.js";
 
 export class ConversionDetails implements ImplicitlyCopyable {
@@ -58,12 +58,12 @@ export class ConversionDetails implements ImplicitlyCopyable {
 export class Conversion implements ImplicitlyCopyable {
     readonly from: TypeId;
     readonly to: TypeId;
-    readonly possible: Run<TypeRow>;
+    readonly possible: Run<TypeRow, VerifiedPool>;
     readonly payload: TypeId | null;
     readonly absent: boolean;
     readonly access: PassingMode;
 
-    constructor(from: TypeId, to: TypeId, possible: Run<TypeRow>, details: ConversionDetails) {
+    constructor(from: TypeId, to: TypeId, possible: Run<TypeRow, VerifiedPool>, details: ConversionDetails) {
         design();
     }
 }
@@ -112,10 +112,15 @@ export type Recipient = PlaceId | SlotId | Callee | Thread | None;
 export class UseDetails implements ImplicitlyCopyable {
     readonly recipient: Recipient;
     readonly access: PassingMode;
-    readonly support: Run<Support>;
-    readonly until: Run<Start>;
+    readonly support: Run<Support, VerifiedPool>;
+    readonly until: Run<Start, VerifiedPool>;
 
-    constructor(recipient: Recipient, access: PassingMode, support: Run<Support>, until: Run<Start>) {
+    constructor(
+        recipient: Recipient,
+        access: PassingMode,
+        support: Run<Support, VerifiedPool>,
+        until: Run<Start, VerifiedPool>,
+    ) {
         design();
     }
 }
@@ -127,8 +132,8 @@ export class Use implements ImplicitlyCopyable {
     readonly subject: Subject;
     readonly recipient: Recipient;
     readonly access: PassingMode;
-    readonly support: Run<Support>;
-    readonly until: Run<Start>;
+    readonly support: Run<Support, VerifiedPool>;
+    readonly until: Run<Start, VerifiedPool>;
 
     constructor(site: OperationId | ActionId, order: uint32, action: UseAction, subject: Subject, details: UseDetails) {
         design();
@@ -157,10 +162,10 @@ export type PrefixSource = Direct | Arm;
 
 export class Prefix implements ImplicitlyCopyable {
     readonly step: OperationId;
-    readonly sources: Run<PrefixSource>;
+    readonly sources: Run<PrefixSource, VerifiedPool>;
     readonly canGive: boolean;
 
-    constructor(step: OperationId, sources: Run<PrefixSource>, canGive: boolean) {
+    constructor(step: OperationId, sources: Run<PrefixSource, VerifiedPool>, canGive: boolean) {
         design();
     }
 }
@@ -195,17 +200,17 @@ export class Outcome implements ImplicitlyCopyable {
 
 export class OperationFacts implements ImplicitlyCopyable {
     readonly outcome: Outcome;
-    readonly starts: Run<Start>;
-    readonly live: Run<LivePlace>;
-    readonly continuations: Run<Waiting>;
-    readonly uses: Run<Use>;
+    readonly starts: Run<Start, VerifiedPool>;
+    readonly live: Run<LivePlace, VerifiedPool>;
+    readonly continuations: Run<Waiting, VerifiedPool>;
+    readonly uses: Run<Use, VerifiedPool>;
 
     constructor(
         outcome: Outcome,
-        starts: Run<Start>,
-        live: Run<LivePlace>,
-        continuations: Run<Waiting>,
-        uses: Run<Use>,
+        starts: Run<Start, VerifiedPool>,
+        live: Run<LivePlace, VerifiedPool>,
+        continuations: Run<Waiting, VerifiedPool>,
+        uses: Run<Use, VerifiedPool>,
     ) {
         design();
     }
@@ -256,7 +261,7 @@ export class Facts {
     readonly effect: Effect;
     paths: FailurePaths | null;
     readonly fails: boolean;
-    pool: Pool;
+    pool: Pool<VerifiedPool>;
     ends: FunctionEnds;
     blocks: Arena<Block>;
     starts: Arena<Start>;
@@ -281,14 +286,14 @@ export class Facts {
     prefixes: Arena<Prefix>;
     sources: Arena<PrefixSource>;
     operations: Table<OperationRow, OperationFacts>;
-    boundaries: Table<ScopeMark, Run<Start>>;
+    boundaries: Table<ScopeMark, Run<Start, VerifiedPool>>;
     answers: Table<Start, Answer>;
     arrivals: Table<Route, Context>;
-    spans: Table<Start, Run<ScopeExit>>;
+    spans: Table<Start, Run<ScopeExit, VerifiedPool>>;
     replaced: Table<Start, ReplacementId | null>;
-    actionUses: Table<Action, Run<Use>>;
+    actionUses: Table<Action, Run<Use, VerifiedPool>>;
     conversion: Table<OperationRow, Id<Conversion> | null>;
-    prefix: Table<OperationRow, Run<Prefix>>;
+    prefix: Table<OperationRow, Run<Prefix, VerifiedPool>>;
 
     constructor(effect: Effect) {
         design();
@@ -303,7 +308,7 @@ export class Verified {
         design();
     }
 
-    at<T>(run: Run<T>, position: uint32): Id<T> {
+    at<T>(run: Run<T, VerifiedPool>, position: uint32): Id<T> {
         design();
     }
     block(id: Id<Block>): Block {
@@ -431,7 +436,7 @@ export class Verified {
     effect(): Effect {
         design();
     }
-    flags(): Run<Flag> {
+    flags(): Run<Flag, VerifiedPool> {
         design();
     }
     reached(id: OperationId): boolean {
@@ -444,10 +449,10 @@ export class Verified {
         design();
     }
 
-    starts(id: OperationId): Run<Start> {
+    starts(id: OperationId): Run<Start, VerifiedPool> {
         design();
     }
-    boundaries(id: ScopeId): Run<Start> {
+    boundaries(id: ScopeId): Run<Start, VerifiedPool> {
         design();
     }
     answer(id: StartId): Answer {
@@ -456,20 +461,20 @@ export class Verified {
     arrival(id: RouteId): Context {
         design();
     }
-    exits(id: StartId): Run<ScopeExit> {
+    exits(id: StartId): Run<ScopeExit, VerifiedPool> {
         design();
     }
-    continuations(id: OperationId): Run<Waiting> {
+    continuations(id: OperationId): Run<Waiting, VerifiedPool> {
         design();
     }
-    live(id: OperationId): Run<LivePlace> {
+    live(id: OperationId): Run<LivePlace, VerifiedPool> {
         design();
     }
-    prefix(write: OperationId): Run<Prefix> {
+    prefix(write: OperationId): Run<Prefix, VerifiedPool> {
         design();
     }
 
-    uses(site: OperationId | ActionId): Run<Use> {
+    uses(site: OperationId | ActionId): Run<Use, VerifiedPool> {
         design();
     }
 

@@ -18,7 +18,7 @@ import {
 import type { Facts } from "../../core/bodies/verified.js";
 import { Value } from "../../core/bodies/ways.js";
 import { replacing } from "../state/recording.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, VerifiedPool } from "../../core/storage/run.js";
 import { CaptureSlot, InputSlot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { Drain, Fill } from "../places/journal.js";
@@ -159,7 +159,7 @@ export class Changes {
         id: ActionId,
         work: Work,
         plan: WorkAt,
-    ): Run<FlagChange> {
+    ): Run<FlagChange, VerifiedPool> {
         let ids = new IdList<FlagChange>();
         if (is<RunEnd>(work)) {
             const place = facts.releases.at(work.step).place;

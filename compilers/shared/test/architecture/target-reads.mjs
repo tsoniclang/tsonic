@@ -110,7 +110,7 @@ allow(
     `FieldStep ElementStep ArmStep TargetStep MemberField SharedStep Step stepType selector
     PlaceRoot Place PlaceId Operand Taken`,
 );
-allow("core/storage/run", `Run`);
+allow("core/storage/run", `Run BodyPool ProgramPool VerifiedPool ReadPool`);
 allow("core/storage/signature", `Definition Input CallSignature`);
 allow(
     "core/storage/slot",
@@ -134,15 +134,15 @@ allow("core/operations/compute", `Arithmetic Unary Compare Not Convert Bound Tes
 allow(
     "core/operations/machine",
     `MachineTarget MachineOp ReplaceValue
-    Storage StorageKind Allocate Capacity Put Read Edit Take End Transfer Slide Free
-    Interior InteriorKind Enclose Open Exclusive Access Inspect
-    Atomic AtomicKind Init Load Store Exchange CompareExchange FetchAdd
-    ListAction ListActionKind Len Push Insert Append AppendOwned Pop Remove Swap Clear Reserve Resize
-    SliceAction SliceActionKind Part PartToChange
-    ScalarUnit ScalarUnitKind CharCode Code8 Code16 FromCode
-    ErrorAction ErrorActionKind Error NativeError Message`,
+    Storage StorageMethod storageAllocate storageCapacity storagePut storageRead storageEdit storageTake storageEnd storageTransfer storageSlide storageFree
+    Interior InteriorMethod interiorEnclose interiorOpen interiorExclusive interiorAccess interiorInspect
+    Atomic AtomicKind successOrder Init Load Store Exchange CompareExchange FetchAdd
+    ListAction ListActionKind ListMethod listLen listPush listInsert listAppend listAppendOwned listPop listRemove listSwap listClear listReserve Resize
+    SliceAction SliceMethod slicePart slicePartToChange
+    ScalarUnit ScalarMethod scalarCharCode scalarCode8 scalarCode16 scalarFromCode
+    ErrorAction ErrorMethod errorError errorNativeError errorMessage`,
 );
-allow("types/rows/carrier", "Carrier CarrierKind Block UnsafeCell Word");
+allow("types/rows/carrier", "Carrier CarrierForm carrierBlock carrierUnsafeCell carrierWord");
 allow("program/rows/driver", "Driver");
 allow("source/conditions", "ConditionEvidence Unknown None Required Stated AboveMinimum Residual Condition");
 allow("core/operations/call", `SlotTarget ValueTarget Target bodyOfTarget externalOfTarget Call elementUse`);
@@ -221,7 +221,8 @@ allow(
 );
 allow(
     "source/facts",
-    `Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
+    `RuntimeRole roleGpuAt rolePointer roleSimdPacked roleGpuLaunch roleTargetLinux roleTaskSuspend roleTaskUncaught roleFailureHost roleFailureClaim roleMemoryList roleMemoryArray rolePointerAddress rolePointerCopyPrefix rolePointerCast rolePointerRead rolePointerWrite rolePointerOffset roleSimdPack roleSimdLanes roleSimdLoad roleSimdStore roleSimdGather
+    Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
     subjectResult Fails Ends Reenters Keeps Escapes Accepts Writes CallTime calledNever calledDuring calledLater calledRepeated
     calledForeign calledOverlapping Requires AnyThread ProgramThread InputThread ThreadFact Category
     categoryValue categoryOwner categoryHandle Identity Equality Crossing Released Takes ClassFact AllowedText AllowedNumber AllowedTruth

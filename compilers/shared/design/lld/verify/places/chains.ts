@@ -9,7 +9,7 @@ import type { Facts } from "../../core/bodies/verified.js";
 import { Support, type Start, type StartId } from "../../core/bodies/release.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import { type PlaceId } from "../../core/storage/place.js";
-import { Run } from "../../core/storage/run.js";
+import { Run, type VerifiedPool } from "../../core/storage/run.js";
 import { type SlotId } from "../../core/storage/slot.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
@@ -67,10 +67,10 @@ export class Chains {
 }
 
 export class UseRights implements ImplicitlyCopyable {
-    readonly support: Run<Support>;
-    readonly until: Run<Start>;
+    readonly support: Run<Support, VerifiedPool>;
+    readonly until: Run<Start, VerifiedPool>;
 
-    constructor(support: Run<Support>, until: Run<Start>) {
+    constructor(support: Run<Support, VerifiedPool>, until: Run<Start, VerifiedPool>) {
         design();
     }
 }

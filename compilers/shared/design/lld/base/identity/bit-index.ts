@@ -1,5 +1,5 @@
 /** [lld]
- * Data and work: One entry for each 64-bit pattern within a domain, found by its two halves
+ * Data and work: Index a bit pattern by its domain and all four 32-bit words
  * Excludes: What the pattern means
  */
 

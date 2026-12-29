@@ -15,7 +15,7 @@ import { Execution } from "./execution.js";
 import { Demand, demandGroup } from "../applications/demand.js";
 import type { Initializers } from "../templates/initializers.js";
 import type { Evaluations } from "./outcomes.js";
-import { type Asked, PrivateGroup, OnlyCalls, Reached } from "./private.js";
+import { type Asked, PrivateGroup, groupOnlyCalls, Reached } from "./private.js";
 import { ProgramRows } from "../rows/program.js";
 
 // One request before the group of the project, with everything that it can reach.
@@ -81,7 +81,7 @@ export class Early {
                     values.append(id);
                 }
             }
-            const part = new Reached(move(values), new IdList<Declaration>(), true, move(waiting), new OnlyCalls());
+            const part = new Reached(move(values), new IdList<Declaration>(), true, move(waiting), groupOnlyCalls);
             let calls = new Demand(this.bindings, demandGroup);
             let code = new ProgramRows();
             const none: Asked | null = null;
