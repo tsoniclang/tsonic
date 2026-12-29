@@ -1,6 +1,10 @@
 /** [lld]
  * Owns: Every supply of a foreign function input, including incoming calls, owned captures and the closed types
  *   crossing with it
+ * Follow the unique whole-value supplier through moves, copies and widening. At any slot whose
+ * declared function type already proves the required thread capability, that proof suffices even
+ * if the receiver has a less specific type. An unqualified call result supplies no such proof.
+ * A kernel still needs the function identity and follows the origin without this stopping rule.
  * Excludes: Solving the thread graph
  */
 

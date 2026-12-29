@@ -12,7 +12,7 @@ import type { OperationId, OperationRow } from "../../core/operations/operation.
 import { CallableConstant, type Constant } from "../../core/storage/constant.js";
 import type { DeliveryKey, ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import type { Taken } from "../../core/storage/place.js";
-import { CaptureSlot, InputSlot, type Slot } from "../../core/storage/slot.js";
+import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { issueSEND01 } from "../../diagnostics/codes.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -367,12 +367,15 @@ export class Workers {
         ) {
             return false;
         }
+        const types = this.headers.types();
+        const capability = supply.capability;
+        const qualified = (slot: SlotId): boolean => types.threadQualified(body.slots.at(slot).type, capability);
         const value = supply.value;
-        if (is<Id<Slot>>(value) && this.headers.types().threadQualified(body.slots.at(value).type, supply.capability)) {
+        if (is<Id<Slot>>(value) && qualified(value)) {
             return true;
         }
         const fillers = new Fillers(body);
-        const source = functionSource(rows, body, fillers, supply.value);
+        const source = functionSource(rows, body, fillers, value, qualified);
         if (is<Id<InstanceKey>>(source)) {
             if (this.functions.insert(source.position, 0, 0) === null) {
                 this.bonds.worker(supply.transfer, source);
@@ -383,6 +386,9 @@ export class Workers {
             return this.closure(rows, syntax, supply, body, buildAt(body, source));
         }
         if (is<Id<Slot>>(source)) {
+            if (qualified(source)) {
+                return true;
+            }
             const role = body.slots.at(source).role;
             if (is<InputSlot>(role)) {
                 return this.forward(pending, callers, supply, role.position);

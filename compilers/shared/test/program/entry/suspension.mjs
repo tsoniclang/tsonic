@@ -329,13 +329,28 @@ export function jobTests(compile, client, whole) {
         }
     });
 
-    test("a forwarded bounded job has its own convention and every reached supplier", () => {
-        const native = `attr(native({category:"owner", release:"platform"}), {
+    const scopedGroup = `attr(native({category:"owner", release:"platform"}), {
             spawn:[native({thread:"any", requires:"nothing", receiver:{escapes:"no"}}),{job:native({region:"receiver"})}]
         });
         export declare class Group {spawn(job:owned<()=>void>):void;}
         attr(native({thread:"any", requires:"nothing"}), {body:native({region:"fresh"})});
         export declare function scope(body:(s:Group)=>void):void;`;
+    test("a scoped worker accepts a Send result before widening but refuses an unqualified return", () => {
+        function submit(result) {
+            return `import {scope} from "./native.ts";
+                type Job = (() => void) & Send;
+                function make(n: int32): Job { return move((): void => { const copy = n; }); }
+                function forward(job: owned<Job>): ${result} { return move(job); }
+                export function start(): void {
+                    scope(s => { s.spawn(forward(make(1))); });
+                }`;
+        }
+        compile(submit("Job"), { native: scopedGroup, named: [] });
+        compile(submit("() => void"), { native: scopedGroup, named: [], refused: ["SEND01"] });
+    });
+
+    test("a forwarded bounded job has its own convention and every reached supplier", () => {
+        const native = scopedGroup;
         const helper = `import {Group,scope} from "./native.ts";
             function named():void {}
             function run(s:Group,job:owned<()=>void>, other:owned<()=>void>):void {
