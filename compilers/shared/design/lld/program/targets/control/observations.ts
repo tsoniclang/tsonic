@@ -96,6 +96,15 @@ export class Observations {
     }
 
     /** [lld]
+     * Use the same structural delivery decision as cleanup supply.
+     * Retain an authored part, a required staging or value use, and an
+     * individual end. An unused hole retains its position alone.
+     */
+    part(source: BindingRef | null): BindingRef | null {
+        design();
+    }
+
+    /** [lld]
      * Return the position kept with a suspended traversal source. Use the same
      * binding in its protocol and in every resumption that retains the source.
      */
