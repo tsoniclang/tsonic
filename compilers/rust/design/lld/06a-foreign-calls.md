@@ -319,3 +319,21 @@ path never inspects the slot. The worker may already have taken it.
 Check a job extracted from a record, early completion before return,
 a rejected job with a failing end and preservation of a worker failure.
 Check that a missing bound cannot supply this transfer.
+
+## Retained consuming callbacks on the owner
+
+A Box of one static dyn FnOnce returning Result<(), Failure> owns
+a single local invocation. Resolve the canonical trait and failure
+type, the empty argument list and the object lifetime. A borrowed
+object, another bound or another result needs separate evidence.
+Require a checked owned consuming input, no foreign or overlapping
+use and no inherited executor at the invocation or the end.
+
+Use the same typed invocation and explicit end as for a worker.
+Here the caller transfers the box at entry. Its environment holds
+the job in one Cell<Option<Job>> under the ordinary native Owned
+guard. Take it before invoking. If Rust drops the box unused, the
+guard ends the still present job. A successful take leaves no job
+to release a second time. The receiver owns the result of the
+retirement callback, including an error. Check a Rust alias of the
+boxed trait, invocation and discard, and a callback that fails.
