@@ -2,13 +2,14 @@
 // into batches so checking the package does not scale with the case count.
 import { check } from "./project.mjs";
 
-const verify = `import { readPattern } from "./patterns/reader";
+const verify = `import { readPattern, spelling } from "./patterns/reader";
 import { width16 } from "./text/utf16";
 type Case = { pattern: string, valid: boolean, place: string | null, reason: string | null, random: boolean };
 function verify(cases: Case[]): uint32 {
     let accepted: uint32 = 0;
     for (const item of cases) {
-        const problem = readPattern(item.pattern);
+        const codes = spelling(item.pattern);
+        const problem = readPattern(codes);
         if (problem === null) {
             if (!item.valid) throw new Error("accepted " + item.pattern);
             accepted += 1;

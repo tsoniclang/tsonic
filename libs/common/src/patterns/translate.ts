@@ -1,5 +1,6 @@
 import { Alternative, Assertion, Atom, Boundary, Dot, Group, Pattern, Reference, Repeat, Term } from "./program";
 import { Cursor } from "./characters";
+import type { Options } from "./flags";
 
 function repetition(source: mut<Cursor>): Repeat | null {
     if (source.take(char("*").code)) {
@@ -88,7 +89,7 @@ function alternatives(source: mut<Cursor>, pattern: mut<Pattern>): uint32 {
     const first = pattern.choices.len();
     let current = first;
     pattern.choices.push(new Alternative());
-    while (source.at.code() !== null && source.peek() !== char(")").code) {
+    while (source.more() && source.peek() !== char(")").code) {
         if (source.take(char("|").code)) {
             const next = pattern.choices.len();
             pattern.choices[current].next = next;
@@ -106,9 +107,9 @@ function alternatives(source: mut<Cursor>, pattern: mut<Pattern>): uint32 {
 }
 
 // The pattern reader has checked both arguments before this operation.
-export function translate(text: string, flags: string): Pattern {
-    let source = new Cursor(text);
-    let pattern = new Pattern(text, flags);
+export function translate(text: string, flags: string, codes: Slice<uint32>, options: Options): Pattern {
+    let source = new Cursor(codes);
+    let pattern = new Pattern(text, flags, options);
     alternatives(source, pattern);
     return move(pattern);
 }
