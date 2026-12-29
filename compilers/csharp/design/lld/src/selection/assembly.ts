@@ -6,6 +6,14 @@ import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
 import { type Supplier } from "./names.js";
 
+export class Mismatch implements ImplicitlyCopyable {
+    readonly matched: uint32;
+    readonly reason: string;
+    constructor(matched: uint32, reason: string) {
+        design();
+    }
+}
+
 export function storageMatches(
     program: Program,
     layout: mut<Layout>,
@@ -22,6 +30,6 @@ export function assemblyAdapter(
     row: External,
     id: uint32,
     link: Supplier,
-): Adapter | string | null {
+): Adapter | Mismatch | null {
     design();
 }

@@ -3,6 +3,7 @@ import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
+import type { Mismatch } from "./assembly.js";
 import type { Supplier } from "./names.js";
 
 export function plainAdapter(
@@ -11,6 +12,6 @@ export function plainAdapter(
     row: External,
     id: uint32,
     link: Supplier,
-): Adapter | string | null {
+): Adapter | Mismatch | null {
     design();
 }
