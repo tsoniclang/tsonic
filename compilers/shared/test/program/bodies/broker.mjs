@@ -32,6 +32,47 @@ function trial(which, failures) {
     };
 }
 
+// The installed host can require physical storage for both exchanged
+// collections even when their values have no observable end.
+export function compareBrokerIntervals(api, body) {
+    const root = api.textStatement(body, body.root).kind.value;
+    const owners = new Map();
+    function collect(sequence) {
+        for (const child of sequence.children) {
+            const { kind } = api.textStatement(body, child);
+            if (api.variantStatement(kind) === "Sequence") {
+                collect(kind.value);
+            } else if (api.variantStatement(kind) === "Declare") {
+                const id = kind.value.binding;
+                const name = api.textBinding(body, id.position).name;
+                if (["pending", "notifications", "guard"].includes(name)) {
+                    assert.ok(!owners.has(name));
+                    owners.set(name, kind.value);
+                }
+            }
+        }
+    }
+    collect(root);
+    assert.deepEqual([...owners.keys()], ["pending", "notifications", "guard"]);
+    const retained = [...owners.values()].map(row => row.binding);
+    const plan = api.textRetainedCleanup(body, retained);
+    const region = plan.regions[root.scope.position];
+    assert.equal(api.variantRegion(region.form), "Ordered");
+    const names = region.form.value.ends.map(end => {
+        const storage = api.variantWork(end.work) === "ReleaseStorage";
+        const id = storage ? end.work.value.binding : end.work.value.value.root.value;
+        const name = api.textBinding(body, id.position).name;
+        assert.equal(end.condition, null);
+        if (storage) {
+            assert.equal(end.fails, false);
+        }
+        assert.equal(api.variantAcquisition(end.activeFrom), "Point");
+        assert.deepEqual(end.activeFrom.value, owners.get(name).complete);
+        return name;
+    });
+    assert.deepEqual(names, ["notifications", "pending"]);
+}
+
 function selectedRoutes(api, body) {
     const cleanup = api.textCleanup(body);
     const statement = ref => api.textStatement(body, ref);
@@ -325,6 +366,7 @@ function proofRoutes(code, names) {
 }
 
 export function compareBrokerExits(api, assembly, body) {
+    compareBrokerIntervals(api, body);
     const instances = assembly.program.rows.instances.facts;
     const code = instances[body.id.value.position].code;
     const proof = proofRoutes(
