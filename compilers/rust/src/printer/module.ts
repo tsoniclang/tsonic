@@ -1,4 +1,4 @@
-import { RustFile, RustVariant } from "../project/files.js";
+import { RustFile, RustVariant } from "./files.js";
 import { move } from "@platform/core";
 import { published } from "./types.js";
 import { queues } from "./release/work.js";

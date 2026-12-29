@@ -19,7 +19,7 @@ import type { Program } from "@program/rows/program";
 import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
 import { descendingField } from "../emit/releases/step.js";
-import { emitTypes } from "../emit/types/struct.js";
+import { emitArrows, emitTypes } from "../emit/types/struct.js";
 import type { Mark } from "../tree/attribute.js";
 import { resolved } from "../layout/attributes.js";
 import { EntryContext, Layout } from "../layout/layout.js";
@@ -35,7 +35,7 @@ import { entryPoint } from "../emit/adapters/entry.js";
 import { Forms } from "../emit/types/typing.js";
 
 import { Tree } from "../tree/tree.js";
-import { RustFile } from "./files.js";
+import { RustFile } from "../printer/files.js";
 import { RustExport, RustManifest } from "./manifest.js";
 import { startModule } from "./start.js";
 
@@ -133,6 +133,10 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     }
     types.usage.privateTypes = program.main !== null;
     types.usage.include(root.usage);
+    const arrows = emitArrows(types, program, layout, structs);
+    if (arrows !== null) {
+        return refused(arrows);
+    }
     if (types.items.count() !== 0) {
         addTypes(root, types, manifest, files);
     }

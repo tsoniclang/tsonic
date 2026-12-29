@@ -1,3 +1,7 @@
+import type { ExpressionKind } from "@core/bodies/expressions";
+import type { Suspension } from "@program/targets/control/events";
+import { BindingRef } from "@core/bodies/structure";
+import { Read } from "@core/bodies/expressions";
 import type { CallSignature } from "@core/storage/signature";
 import type { TypeId } from "@types/rows/type-rows";
 import { optionalPayload } from "@program/types/type-contents";
@@ -32,7 +36,7 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Call } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import type { Expression as SelectedExpression, Invocation } from "@program/targets/control/bodies";
-import type { IdList } from "@base/identity/list";
+import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 
 export function prepareCall(
@@ -112,11 +116,40 @@ export function invoke(
     if (is<MachineTarget>(destination)) {
         return machineCall(frame, page, destination, call, values);
     }
+    const callee: borrow<Use | null> = call.callee;
+    if (is<Callable>(destination) && callee !== null) {
+        const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(callee.expression).kind;
+        if (is<Read>(read) && is<BindingRef>(read.root)) {
+            const closure = frame.directTarget(read.root);
+            if (closure !== null) {
+                const type = page.program.closure(closure).type;
+                const exclusive = page.layout.environments.changes(type);
+                let receiver = target;
+                if (!page.program.callableOnce(type)) {
+                    if (exclusive) {
+                        const home = frame.name(read.root);
+                        frame.tree.markWrite(home);
+                    }
+                    if (!is<Address>(frame.tree.expressions.at(target))) {
+                        receiver = frame.expression(new Address(target, exclusive, false));
+                    }
+                }
+                let inputs = new IdList<Expression>();
+                inputs.append(receiver);
+                for (let i: uint32 = 0; i < values.count(); i += 1) {
+                    inputs.append(values.at(i));
+                }
+                const path = concat("crate::", page.layout.routines.closure(closure));
+                const direct = new Builtin(path, frame.tree.expressions.run(inputs), invocation.fails);
+                const id = frame.expression(direct);
+                return invocation.retainsTask ? frame.expression(new Launch(id, 0, "retain", null)) : id;
+            }
+        }
+    }
     const args = frame.tree.expressions.run(values);
     const fails = invocation.fails;
     let result: ExpressionId;
     if (is<Callable>(destination)) {
-        const callee: borrow<Use | null> = call.callee;
         if (callee === null) {
             throw new Error("Missing Rust callable value");
         }

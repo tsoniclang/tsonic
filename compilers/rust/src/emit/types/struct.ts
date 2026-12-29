@@ -42,6 +42,17 @@ export function emitTypes(program: Program, forms: mut<Layout>, structs: OutputS
     return failed === null ? move(tree) : failed;
 }
 
+export function emitArrows(tree: mut<Tree>, program: Program, forms: Layout, structs: OutputStructs): Refusal | null {
+    const typesOf = new Forms(program, forms);
+    for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
+        const type = structs.types.at(i);
+        if (program.types.kind(type).same(kindCallable) && !arrow(tree, typesOf, type)) {
+            return internal("function signature", null);
+        }
+    }
+    return null;
+}
+
 function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs: OutputStructs): Refusal | null {
     const typesOf = new Forms(program, forms);
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
@@ -54,9 +65,6 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
             continue;
         }
         if (program.types.kind(type).same(kindCallable)) {
-            if (!arrow(tree, typesOf, type)) {
-                return internal("function signature", null);
-            }
             continue;
         }
         if (tagged(program, type)) {

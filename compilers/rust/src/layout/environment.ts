@@ -1,3 +1,4 @@
+import type { Dispatch } from "@program/targets/selection/dispatch";
 import type { List } from "@platform/list";
 import type { BindingRef } from "@core/bodies/structure";
 import { Host } from "@program/targets/control/bodies";
@@ -32,6 +33,12 @@ function ordinary(program: Program, type: TypeId): boolean {
 // Only the private synchronous convention is a Rust function pointer.
 // The checked supplier set and the reachable ownership graph are shared.
 export function functionStorage(program: Program, selected: Selection, type: TypeId): boolean {
+    const dispatch: borrow<Dispatch> = selected.facts.dispatch;
+    for (let i: uint32 = 0; i < dispatch.callableCount(); i += 1) {
+        if (dispatch.seenType(i).same(type)) {
+            return true;
+        }
+    }
     return (
         program.callableOnce(type) ||
         !selected.facts.environmentFree(type) ||
@@ -115,6 +122,25 @@ export class Environments {
                 }
             }
         }
+        // A Rust enum containing a supplier must be able to carry its
+        // references and to call it with the appropriate receiver.
+        const dispatch: borrow<Dispatch> = selected.facts.dispatch;
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (let i: uint32 = 0; i < dispatch.callableCount(); i += 1) {
+                const from = dispatch.supplierType(i).position;
+                const to = dispatch.seenType(i).position;
+                if (this.mutable.at(from) !== 0 && this.mutable.at(to) === 0) {
+                    this.mutable.replace(to, 1);
+                    changed = true;
+                }
+                if (this.borrowed.at(from) !== 0 && this.borrowed.at(to) === 0) {
+                    this.borrowed.replace(to, 1);
+                    changed = true;
+                }
+            }
+        }
         this.inherit();
     }
 
@@ -153,9 +179,6 @@ export class Environments {
         return this.tokens.at(type.position) !== 0;
     }
 
-    stored(body: uint32): boolean {
-        return !this.bounded(body);
-    }
     changes(type: TypeId): boolean {
         return this.mutable.at(type.position) !== 0;
     }

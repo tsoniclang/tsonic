@@ -450,6 +450,10 @@ function writeFunctionValue(
     const name = environmentName(target);
     const record = new ObjectValue(concat("crate::tsonic_types::", name), frame.tree.initializers.run(fields), false);
     const object = frame.expression(record);
+    if (frame.directRecord(id)) {
+        return object;
+    }
+    frame.tree.usage.store(name);
     return frame.expression(new Captured(entry, name, object, form.group === null));
 }
 

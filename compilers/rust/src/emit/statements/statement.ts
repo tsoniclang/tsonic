@@ -1,6 +1,10 @@
+import type { ExpressionKind } from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
 import { pack } from "../values/arm.js";
 import { optionalPayload } from "@program/types/type-contents";
-import type { Id } from "@base/identity/id";
+import type { ClosureKey } from "@core/storage/key";
+import { FunctionValue } from "@core/bodies/expressions";
+import { Id } from "@base/identity/id";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import type { StatementKind } from "@core/bodies/statements";
@@ -173,6 +177,25 @@ function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: 
 
 function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: Declare<Use>): void {
     const initial: borrow<Use | null> = node.initial;
+    if (initial !== null && initial.save === null) {
+        const home = rowAt(frame.storage, node.binding.position);
+        const binding = page.body.binding(node.binding);
+        if (
+            binding.storage.directCallOnly &&
+            !binding.storage.conditional &&
+            !home.explicitEnd &&
+            home.field === null
+        ) {
+            const source = page.body.expression(initial.expression);
+            const fn: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+            if (is<FunctionValue<Use>>(fn) && rowCount(fn.captures) > 0) {
+                const target = fn.functionId;
+                if (is<Id<ClosureKey>>(target)) {
+                    frame.bindDirect(node.binding, initial.expression, target);
+                }
+            }
+        }
+    }
     const value = initial === null ? null : writeUse(frame, page, initial);
     const name = frame.name(node.binding);
     const parameter = new Parameter(name, frame.type(node.binding));

@@ -1,3 +1,4 @@
+import type { Dispatch } from "@program/targets/selection/dispatch";
 import { Host } from "@program/targets/control/bodies";
 import type { Layout } from "../../layout/layout.js";
 import type { Environments } from "../../layout/environment.js";
@@ -57,6 +58,22 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
         tree.queues.group(group, form.executor);
     }
     let suppliers = new IdList<Supplier>();
+    const pairs: borrow<Dispatch> = forms.layout.selection.facts.dispatch;
+    for (let i: uint32 = 0; i < pairs.callableCount(); i += 1) {
+        if (!pairs.seenType(i).same(id)) {
+            continue;
+        }
+        const from = pairs.supplierType(i);
+        const source = forms.layout.arrow(forms.program, from);
+        tree.usage.name(arrowPath(from));
+        tree.usage.invoke(arrowPath(from));
+        const base = forms.program.types.parameterCount(from);
+        const count: uint32 = valueExecutor(forms.layout.selection, from) ? base + 1 : base;
+        if (count > run.count) {
+            return false;
+        }
+        suppliers.append(tree.suppliers.add(new Supplier(arrowName(from), supplierTag(from), source, count)));
+    }
     const cases = tree.suppliers.run(suppliers);
     let row = new Arrow(arrowName(id), run, result, form, cases);
     row.firstCase = tree.closures.count();
@@ -78,7 +95,7 @@ function environments(tree: mut<Tree>, forms: Forms, type: TypeId): void {
         }
         const id = new Id<ClosureKey>(names.rightAt(i));
         const body = layout.selection.facts.bodies.closure(id);
-        if (!records.stored(body) || records.independent(type, body)) {
+        if (!tree.usage.constructs(environmentName(id)) || records.independent(type, body)) {
             continue;
         }
         const closure: borrow<Closure> = forms.program.closure(id);

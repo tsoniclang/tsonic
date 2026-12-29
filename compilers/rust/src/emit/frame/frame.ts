@@ -10,7 +10,8 @@ import { StatementRef } from "@core/bodies/structure";
 import { Binding } from "../../tree/binding.js";
 import type { Type } from "../../tree/type.js";
 import type { Guard } from "@program/targets/control/events";
-import type { BindingRef, Point } from "@core/bodies/structure";
+import type { ClosureId, ClosureKey } from "@core/storage/key";
+import type { BindingRef, ExpressionRef, Point } from "@core/bodies/structure";
 import type { borrow, mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -42,6 +43,7 @@ export class Frame {
     context: uint32;
     private blocks: Uint32Vector;
     private pending: IdList<Statement>;
+    private direct: PairIndex;
     private flags: PairIndex;
     private parts: PairIndex;
     private handlers: PairIndex;
@@ -54,6 +56,17 @@ export class Frame {
     private points: PairIndex;
     private joins: PairIndex;
     readonly first: uint32;
+    bindDirect(this: mut<Frame>, home: BindingRef, value: ExpressionRef, target: ClosureId): void {
+        this.direct.insert(home.position, 0, target.position);
+        this.direct.insert(value.position, 1, target.position);
+    }
+    directRecord(value: ExpressionRef): boolean {
+        return this.direct.lookup(value.position, 1) !== null;
+    }
+    directTarget(home: BindingRef): ClosureId | null {
+        const target = this.direct.lookup(home.position, 0);
+        return target === null ? null : new Id<ClosureKey>(target);
+    }
     name(id: BindingRef): Id<Binding> {
         if (id.owner.serial !== this.owner || id.position >= rowCount(this.storage)) {
             throw new Error("Invalid Rust binding reference");
@@ -90,6 +103,7 @@ export class Frame {
         this.context = 0;
         this.blocks = new Uint32Vector(0xffff_ffff);
         this.pending = new IdList<Statement>();
+        this.direct = new PairIndex();
         this.flags = new PairIndex();
         this.parts = new PairIndex();
         this.handlers = new PairIndex();

@@ -6,7 +6,9 @@ import { IdList } from "@base/identity/list";
 import { type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { optionalPayload } from "@program/types/type-contents";
-import { kindInt32, kindString, kindUnion } from "@types/domains/domains";
+import { arrowPath, supplierTag } from "../../selection/names.js";
+import { Builtin } from "../../tree/expression.js";
+import { kindCallable, kindInt32, kindString, kindUnion } from "@types/domains/domains";
 import { type TypeId } from "@types/rows/type-rows";
 import { type Cast, type TypeTest } from "@core/bodies/expressions";
 import { type Use } from "@program/targets/control/events";
@@ -65,6 +67,15 @@ export function widen(
         return value;
     }
     const forms = new Forms(page.program, page.layout);
+    if (page.program.types.kind(target).same(kindCallable) && page.program.types.kind(type).same(kindCallable)) {
+        const path = arrowPath(target);
+        frame.tree.usage.name(path);
+        let inputs = new IdList<Expression>();
+        inputs.append(value);
+        const variant = concat(path, concat("::", supplierTag(type)));
+        const args = frame.tree.expressions.run(inputs);
+        return frame.expression(new Builtin(variant, args, false));
+    }
     if (page.program.types.kind(target).same(kindUnion)) {
         if (absence(page.program, type)) {
             return frame.expression(new Optional(null));
