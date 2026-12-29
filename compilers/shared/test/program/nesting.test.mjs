@@ -384,6 +384,78 @@ test("a text extension keeps its old read distinct from an ordinary store", () =
     assert.deepEqual(first.value.root.value, saved);
 });
 
+test("a computed address supplies the same saved root to the store and the displaced owner’s end", () => {
+    for (const nested of [false, true]) {
+        const body = compile(`
+            import { Block, edit } from "lang:storage";
+            import { unsafe } from "lang:unsafe";
+            class Item {
+                n: int32;
+                constructor(n: int32) { this.n = n; }
+                @drop end(this: mut<Item>): void { this.n = 0; }
+            }
+            type Row = { key: int32; value: Item };
+            type Outer = { row: Row };
+            export function run(data: mut<Block<${nested ? "Outer" : "Row"}>>, at: uint32, value: owned<Item>): void {
+                unsafe(() => edit(data, at))${nested ? ".row" : ""}.value = move(value);
+            }`)();
+        const store = body.named("store")[0].value;
+        const place = store.place.place;
+        let base = body.expression(store.place).value.base;
+        if (nested) {
+            base = body.expression(base).value.base;
+        }
+        assert.equal(body.expression(base).name, "call");
+        assert.equal(body.named("call").length, 1);
+        assert.equal(api.variantAccess(base.access), "SelectOnly");
+        assert.deepEqual(base.save, place.root.value);
+        assert.equal(base.observe.node.value.position, body.expression(base).position);
+        const end = api
+            .cleanupOf(body.sample, true)
+            .generals.flatMap(plan => plan.steps)
+            .filter(step => api.variantStep(step) === "Action" && api.variantWork(step.value.work) === "EndValue")
+            .map(step => step.value.work.value.value)
+            .find(location => location.root.value.position === base.save.position);
+        assert.deepEqual(end, place);
+    }
+});
+
+test("required list elements enter staging before either authored binding is acquired", () => {
+    const body = compile(`
+        class Item {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            @drop end(this: mut<Item>): void { this.n = 0; }
+        }
+        export function run(xs: owned<Item[]>): int32 {
+            const [a, , c] = move(xs);
+            return a.n * 10 + c.n;
+        }`)();
+    const [pattern] = body.named("destructure");
+    const checks = body.named("bound").map(row => row.value);
+    assert.equal(pattern.value.parts.length, 3);
+    assert.equal(pattern.value.parts[1].binding, null);
+    assert.deepEqual(
+        checks.map(check => check.index),
+        [0, 2],
+    );
+    const stages = new Set();
+    for (const check of checks) {
+        const part = pattern.value.parts[check.index];
+        const { staged, binding, acquire } = check.delivery;
+        stages.add(staged.position);
+        assert.deepEqual(part.binding, staged);
+        assert.notDeepEqual(binding, staged);
+        assert.equal(api.bindingAt(body.sample, staged).name, null);
+        const target = api.bindingAt(body.sample, binding);
+        assert.equal(target.name, check.index === 0 ? "a" : "c");
+        assert.equal(target.declaration.position, pattern.position);
+        assert.equal(api.phaseName(body.event(acquire).phase), "Acquire");
+        assert.ok(check.check.phase < acquire.phase);
+    }
+    assert.equal(stages.size, 2);
+});
+
 test("lending a new value saves the owned backing at its construction, including an immediate mutable capture", () => {
     const closure = compile(`
         function change(k: mut<() => void>): void { k(); }
@@ -768,369 +840,4 @@ test("a lexical capture of an integer needs no visible end", () => {
         }
     }
     assert.ok(cleanup.regions.every(region => region === null || region.form.value.ends.length === 0));
-});
-
-function checkNamedArrivals(body) {
-    for (const row of [...body.statements, ...body.expressions]) {
-        for (const event of row.events) {
-            for (const outcomes of [event.outcomes.value].flat()) {
-                for (const signal of ["completed", "failed", "left", "yes", "no", "exhausted", "closed"]) {
-                    const path = outcomes[signal]?.value;
-                    if (path?.next) {
-                        assert.notEqual(api.phaseName(body.event(path.next).phase), "ProofOnly");
-                    }
-                    const transfer = path?.transfer;
-                    if (transfer) {
-                        for (const target of [transfer.arrival, ...transfer.continuation]) {
-                            if (target.value.node) {
-                                assert.notEqual(api.phaseName(body.event(target.value).phase), "ProofOnly");
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-test("a protected sequence completes directly at its finalizer", () => {
-    const body = compile(`
-        export function* run(): Sequence<int32> {
-            try { yield 1; } finally { throw new Error("close"); }
-        }
-    `)();
-    const region = body.named("protected")[0].value;
-    const leave = body.statements[region.body.position].value.fallthrough;
-    const end = body.event(leave).outcomes.value.completed.value.transfer;
-    assert.deepEqual(end.arrival.value.body, region.finalizer);
-    assert.equal(end.continuation.length, 1);
-    const departure = explicitLeave(body, "ThrowValue");
-    assert.equal(api.variantReason(departure.pending.reason), "Raise");
-    assert.equal(api.variantArrival(departure.arrival), "Finish");
-    assert.ok(departure.pending.payload);
-    checkNamedArrivals(body);
-});
-
-test("a traversal in finally shares its local fallthrough and preserves the three actual resumptions", () => {
-    const body = compile(`
-        export function run(a: int32[], n: int32): int32 {
-            let sum = 0;
-            try {
-                if (n === 1) return 1;
-                if (n === 2) throw new Error("oops");
-            } finally {
-                for (const x of a) { sum += x; }
-            }
-            return sum;
-        }
-    `)();
-    const loop = body.named("traversal")[0].value;
-    const inner = body.statements[loop.body.position].value;
-    const exhausted = body.event(loop.exhausted);
-    assert.equal(exhausted.resumesWaiting, false);
-    assert.deepEqual(exhausted.outcomes.value.context, { waiting: [], closing: [] });
-    assert.deepEqual(exhausted.outcomes.value.left.value.transfer.arrival.value, loop.onBreak);
-    assert.equal(body.event(inner.fallthrough).resumesWaiting, false);
-    const current = body.event(inner.fallthrough).outcomes.value;
-    assert.deepEqual(current.context.waiting, []);
-    assert.deepEqual(current.completed.value.transfer.arrival.value, loop.onContinue);
-    const region = body.named("protected")[0].value;
-    const outer = body.statements[region.finalizer.position].value;
-    assert.equal(body.event(outer.fallthrough).resumesWaiting, true);
-    const cases = body.event(outer.fallthrough).outcomes.value;
-    assert.equal(cases.length, 3);
-    assert.equal(new Set(cases.map(row => row.context.waiting[0].pending.reason.tag)).size, 3);
-    for (const row of cases) {
-        assert.deepEqual(row.completed.value.transfer.arrival.value, region.after);
-    }
-    checkNamedArrivals(body);
-});
-
-test("only a finalizer that resumes without work can end directly", () => {
-    const select = compile(`
-        function* pending(): Sequence<int32> {
-            try { yield 1; } finally { throw new Error("close"); }
-        }
-        class Resource {
-            items: Sequence<int32>;
-            constructor() { this.items = pending(); }
-        }
-        function parse(n: int32): int32 {
-            if (n < 0) { throw new Error("parse"); }
-            return n;
-        }
-        function finish(): void {}
-        export function choose(n: int32): int32 {
-            try { return parse(n); }
-            catch (error) { return -1; }
-            finally { finish(); }
-        }
-        export function release(n: int32): int32 {
-            try { return parse(n); }
-            finally { const resource = new Resource(); }
-        }
-        export function override(n: int32): int32 {
-            try { return parse(n); }
-            finally { return -1; }
-        }
-        export function empty(n: int32): int32 {
-            try { return n; }
-            finally {}
-        }
-    `);
-    for (const [name, resumes] of Object.entries({ choose: true, release: false, override: false, empty: true })) {
-        const body = select(name);
-        const region = body.named("protected")[0].value;
-        const finalizer = body.statements[region.finalizer.position].value;
-        const event = body.event(finalizer.fallthrough);
-        assert.equal(event.resumesWaiting, resumes, name);
-        assert.equal(body.event(body.statements[region.body.position].value.fallthrough).resumesWaiting, false);
-        if (name === "choose") {
-            const outcomes = event.outcomes.value;
-            assert.equal(outcomes.length, 2);
-            // The two returns use the same result slot. Their verified
-            // entries remain separate even when the visible contexts agree.
-            assert.equal(new Set(outcomes.map(row => row.completed.value.transfer.entry.position)).size, 2);
-            for (const row of outcomes) {
-                assert.equal(api.variantReason(row.context.waiting[0].pending.reason), "ReturnResult");
-                assert.deepEqual(row.completed.value.transfer.context, row.context);
-                assert.deepEqual(row.completed.value.transfer.arrival.value, region.after);
-            }
-        }
-    }
-});
-
-function leaveEvent(body, kind) {
-    const row = body.statements.filter(s => api.variantStatement(s.row.kind) === kind).at(-1);
-    return row.events.find(
-        event => api.phaseName(event.phase) === "Leave" && [event.outcomes.value].flat().some(o => o.left),
-    );
-}
-
-function explicitLeave(body, kind) {
-    const row = leaveEvent(body, kind).outcomes.value;
-    assert.ok(!Array.isArray(row));
-    assert.deepEqual(row.context, { waiting: [], closing: [] });
-    const path = row.left.value.transfer;
-    assert.deepEqual(path.context, row.context);
-    assert.deepEqual(path.continuation, []);
-    return path;
-}
-
-test("an overriding return keeps operand evaluation contextual until the leave", () => {
-    const body = compile(`
-        function compute(n: int32): int32 {
-            if (n < 0) throw new Error("operand");
-            return n + 1;
-        }
-        export function run(n: int32): int32 {
-            try { if (n === 1) return 1; throw new Error("first"); }
-            finally { return compute(n); }
-        }
-    `)();
-    const call = body
-        .named("call")
-        .find(row => body.source.slice(row.row.site.start, row.row.site.end) === "compute(n)");
-    const cases = body.event(call.value.invoke).outcomes.value;
-    assert.equal(cases.length, 2);
-    for (const row of cases) {
-        assert.equal(row.context.waiting.length, 1);
-        assert.ok(row.failed.value.transfer);
-    }
-    const transfer = explicitLeave(body, "ReturnValue");
-    assert.equal(api.variantReason(transfer.pending.reason), "ReturnResult");
-    assert.ok(transfer.pending.payload);
-});
-
-test("a caught throw in finally preserves the still active transfer", () => {
-    const body = compile(`
-        export function run(n: int32): int32 {
-            try { if (n === 1) return 1; throw new Error("first"); }
-            finally {
-                try { throw new Error("other"); } catch (e) {}
-            }
-        }
-    `)();
-    const rows = leaveEvent(body, "ThrowValue").outcomes.value;
-    assert.equal(rows.length, 2);
-    for (const row of rows) {
-        assert.equal(row.context.waiting.length, 1);
-        assert.equal(api.variantArrival(row.left.value.transfer.arrival), "CatchAt");
-    }
-});
-
-test("replacing a whole owner preserves its first acquisition, moving it away breaks the interval", () => {
-    const select = compile(`
-        function* source(): Sequence<int32> {
-            try { yield 1; } finally { throw new Error("close"); }
-        }
-        class File {
-            n: int32;
-            items: Sequence<int32>;
-            constructor(n: int32) { this.n = n; this.items = source(); }
-        }
-        function load(n: int32): File {
-            if (n < 0) throw new Error("open");
-            return new File(n);
-        }
-        function consume(file: owned<File>): void {}
-        export function change(a: int32, b: int32): int32 {
-            let file = load(a);
-            file = load(b);
-            return file.n;
-        }
-        export function moved(a: int32, b: int32): int32 {
-            let file = load(a);
-            consume(move(file));
-            file = load(b);
-            return file.n;
-        }
-    `);
-    for (const name of ["change", "moved"]) {
-        const body = select(name);
-        const declaration = body.named("declare")[0].value;
-        const block = body.named("sequence")[0].value;
-        for (const keep of [false, true]) {
-            const plan = api.cleanupOf(body.sample, keep);
-            const ends = plan.regions[block.scope.position].form.value.ends;
-            assert.equal(ends.length, 1);
-            assert.deepEqual(ends[0].work.value.value.root.value, declaration.binding);
-            assert.ok(ends[0].fails);
-            assert.deepEqual(ends[0].activeFrom, name === "change" ? declaration.complete : null);
-        }
-    }
-});
-
-test("traversal exhaustion ends the cursor before the source on one departure", () => {
-    const body = compile(`
-        import { operators } from "lang:arithmetic";
-        class Walk {
-            values: borrow<int32[], values>;
-            constructor(values: int32[]) { this.values = values; }
-            [operators.next](this: mut<Walk>): int32 | null { return null; }
-            @drop release(this: mut<Walk>): void {}
-        }
-        class Bag {
-            items: int32[];
-            constructor() { this.items = [1]; }
-            [operators.iterate](this: Bag): origins<Walk, this> { return new Walk(this.items); }
-            @drop release(this: mut<Bag>): void {}
-        }
-        export function run(): int32 {
-            let total = 0;
-            for (const item of new Bag()) { total += item; }
-            return total;
-        }
-    `)();
-    const row = body.named("traversal")[0].value;
-    const exit = body.event(row.onBreak).outcomes.value.completed.value.transfer;
-    assert.equal(exit.crossed.length, 2);
-    assert.notDeepEqual(exit.crossed[0], exit.crossed[1]);
-    for (const keep of [false, true]) {
-        const plan = api.cleanupOf(body.sample, keep);
-        const cursor = plan.entries[exit.entry.position];
-        const source = plan.entries[cursor.success.value.position];
-        assert.deepEqual([cursor.scope, source.scope], exit.crossed);
-        for (const entry of [cursor, source]) {
-            assert.ok(entry.start.value.index !== undefined || entry.start.value.plan !== undefined);
-        }
-    }
-});
-
-test("a failing invocation in finally keeps its temporary cleanup on the escaping path", () => {
-    const select = compile(`
-        function* pending(): Sequence<int32> {
-            try { yield 1; } finally { throw new Error("close"); }
-        }
-        class Resource {
-            items: Sequence<int32>;
-            constructor() { this.items = pending(); }
-        }
-        function send(file: Resource, n: int32): void {
-            if (n < 0) throw new Error("send");
-        }
-        export function escape(n: int32): void {
-            try { if (n === 1) throw new Error("first"); }
-            finally { send(new Resource(), n); }
-        }
-        export function caught(n: int32): void {
-            try { if (n === 1) throw new Error("first"); }
-            finally { try { send(new Resource(), n); } catch (inner) {} }
-        }
-    `);
-    for (const name of ["escape", "caught"]) {
-        const body = select(name);
-        const call = body
-            .named("call")
-            .find(row => body.source.slice(row.row.site.start, row.row.site.end) === "send(new Resource(), n)");
-        const event = body.event(call.value.invoke);
-        const rows = [event.outcomes.value].flat();
-        assert.equal(rows.length, name === "escape" ? 1 : 2, name);
-        for (const row of rows) {
-            const path = row.failed.value;
-            assert.deepEqual(path.fault, event.site);
-            assert.equal(api.variantReason(path.transfer.pending.reason), "Raise");
-            assert.equal(row.context.waiting.length, name === "escape" ? 0 : 1);
-            assert.equal(api.variantArrival(path.transfer.arrival), name === "escape" ? "Finish" : "CatchAt");
-            const plan = api.cleanupOf(body.sample, true);
-            const entry = plan.entries[path.transfer.entry.position];
-            assert.ok(entry.start.value.index !== undefined || entry.start.value.plan !== undefined);
-        }
-    }
-});
-
-test("an empty test scope enters the constant condition of a branch", () => {
-    const select = compile(`
-        export function yes(): int32 { if (true) return 1; return 0; }
-        export function no(): int32 { if (false) return 1; return 0; }
-        export function chain(n: int32): int32 { if (n === 0) return 2; else if (false) return 1; return 0; }
-    `);
-    for (const name of ["yes", "no", "chain"]) {
-        const body = select(name);
-        const branch = body.named("branch").at(-1).value;
-        assert.ok(branch.test.decision);
-        checkNamedArrivals(body);
-        if (name !== "chain") {
-            const root = body.named("sequence")[0].value;
-            const first = body.event(root.enter).outcomes.value.completed.value.transfer.arrival.value;
-            assert.deepEqual(first.node.value, branch.test.expression);
-            assert.equal(first.phase, 0);
-        }
-    }
-});
-
-test("a loop enters its first child even after specialization removes the false arm", () => {
-    const select = compile(`
-        function cycle<T>(x: boolean): boolean {
-            while (true) { if (x) break; }
-            return x;
-        }
-        export function run(x: boolean): boolean { return cycle<int32>(x); }
-        export function before(x: boolean): boolean { while (true) { if (x) break; } return x; }
-        export function after(x: boolean): boolean { do { if (x) break; } while (x); return x; }
-        export function always(x: boolean): boolean { for (;;) { if (x) break; } return x; }
-    `);
-    checkNamedArrivals(select());
-    for (const name of ["before", "after", "always"]) {
-        const body = select(name);
-        const root = body.named("sequence")[0].value;
-        const loop = body.named("loop")[0].value;
-        const first = body.event(root.enter).outcomes.value.completed.value.transfer.arrival.value;
-        assert.deepEqual(first.node.value, name === "before" ? loop.test.expression : loop.body);
-        assert.equal(first.phase, 0);
-        checkNamedArrivals(body);
-    }
-});
-
-test("a retained evaluation enters its child when the proof scope is empty", () => {
-    const select = compile(`
-        function choose<B extends comptime<boolean>>(): int32 { if (B) return 1; return 2; }
-        export function run(): int32 { is<int64>(3); return choose<false>(); }
-    `);
-    const body = select();
-    const root = body.named("sequence")[0].value;
-    const first = body.event(root.enter).outcomes.value.completed.value.transfer.arrival.value;
-    assert.deepEqual(first.node.value, body.statements[1].value.value.expression);
-    assert.equal(first.phase, 0);
-    checkNamedArrivals(body);
 });

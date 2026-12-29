@@ -126,7 +126,19 @@ function selectedRoutes(api, body) {
     const handler = inside.failed.value.transfer.arrival.value;
     assert.deepEqual(handler.handler, protectedStatement.handler.body);
     assert.deepEqual(handler.error, protectedStatement.handler.error);
-    const finalizer = statement(protectedStatement.finalizer).kind.value;
+    const finalizerRow = statement(protectedStatement.finalizer);
+    const finalizer = finalizerRow.kind.value;
+    const normal = contexts(finalizerRow, finalizer.fallthrough)
+        .map(row => row.context.waiting[0])
+        .filter(wait => api.variantReason(wait.pending.reason) === "Normal");
+    assert.equal(normal.length, 2);
+    for (const wait of normal) {
+        assert.deepEqual(wait.resume[0].value, protectedStatement.after);
+    }
+    const protectedRow = statement(protectedStatement.after.node.value);
+    const completed = contexts(protectedRow, protectedStatement.after);
+    assert.equal(completed.length, 1);
+    assert.ok(completed[0].completed.value.transfer.crossed.length > 0);
     const traversal = finalizer.children.map(statement).find(row => api.variantStatement(row.kind) === "Traversal");
     const notify = statement(statement(traversal.kind.value.body).kind.value.children[0]);
     const branch = declarations.find(row => api.variantStatement(row.kind) === "Branch").kind.value;

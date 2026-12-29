@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkAccess } from "./access.mjs";
 
 const sets = ["none", "all"];
 const fields = [
@@ -65,16 +66,18 @@ export function measure(api, assembly, library) {
     const result = totals();
     for (const root of roots) {
         const seen = new Set();
-        const rows = api.readings(assembly, root);
+        const selection = api.readingSelection(assembly, root);
+        const rows = api.readings(assembly, selection);
         assert.ok(rows.length > 0, "empty selection");
         result.selections++;
-        for (const { number, device, stamp, scopes, projections } of rows) {
+        for (const { number, device, stamp, scopes, projections, proof } of rows) {
             const domain = device ? "device" : "host";
             const key = domain + "/" + number;
             assert.ok(!seen.has(key), "repeated body " + key);
             seen.add(key);
             assert.ok(!stamps.has(stamp), "reused body stamp " + stamp);
             stamps.add(stamp);
+            checkAccess(api, api.readingBody(selection, number, device), proof);
             result[domain]++;
             const { none, all } = projections;
             assert.equal(none.releases, 0, "storage omitted");

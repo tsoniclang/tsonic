@@ -7,7 +7,13 @@ import {
     Action,
     type ActionId,
     Always,
+    AfterLoop,
+    Caller,
     CallerError,
+    Closer,
+    Finalizer,
+    LoopStep,
+    type Route,
     Handler,
     IfReady,
     Start,
@@ -25,7 +31,18 @@ import {
     Possible,
 } from "../../../core/bodies/release.js";
 import type { Verified } from "../../../core/bodies/verified.js";
-import { Raising, Value } from "../../../core/bodies/ways.js";
+import { Edge, wayFailed, wayLeft } from "../../../core/bodies/edge.js";
+import { Call } from "../../../core/operations/call.js";
+import { BreakExit, ContinueExit, Leave, ReturnExit, ThrowExit } from "../../../core/operations/control.js";
+import {
+    Breaking,
+    ClosingBody,
+    Continuing,
+    Raising,
+    type Reason,
+    Returning,
+    Value,
+} from "../../../core/bodies/ways.js";
 import { Cleanup } from "../../../core/storage/layout.js";
 import { Place, type PlaceId } from "../../../core/storage/place.js";
 import { type borrow, invalidRange, is, type mut, type uint32 } from "../../../platform/core.js";
@@ -311,9 +328,11 @@ function sameDuty(code: Verified, pairs: mut<PairIndex>, a: Work, b: Work): bool
     if (is<Select>(a)) {
         return is<Select>(b) && a.flag.same(b.flag) && pair(pairs, a.yes, b.yes) && pair(pairs, a.no, b.no);
     }
+    if (is<Install>(a)) {
+        // Installations checks both arms against this unique write.
+        return is<Install>(b) && a.write.same(b.write);
+    }
     if (!is<RunEnd>(a) || !is<RunEnd>(b)) {
-        // Other work, including a particular installation, requires the
-        // same action identity, already handled by pair.
         return false;
     }
     const x = code.release(a.step);
@@ -395,4 +414,132 @@ export function sameExit(
         }
     }
     return true;
+}
+
+function samePayload(x: Reason, y: Reason): boolean {
+    if (is<Breaking>(x)) {
+        return is<Breaking>(y) && x.loop.same(y.loop);
+    }
+    if (is<Continuing>(x)) {
+        return is<Continuing>(y) && x.loop.same(y.loop);
+    }
+    if (is<Returning>(x)) {
+        if (!is<Returning>(y)) {
+            return false;
+        }
+        const left = x.result;
+        const right = y.result;
+        if (is<Value>(left)) {
+            return (
+                is<Value>(right) &&
+                left.slot.same(right.slot) &&
+                left.type.same(right.type) &&
+                left.mode.same(right.mode)
+            );
+        }
+        return !is<Value>(right);
+    }
+    const left = is<Raising>(x) ? x.error : is<ClosingBody>(x) ? x.error : null;
+    const right = is<Raising>(y) ? y.error : is<ClosingBody>(y) ? y.error : null;
+    return left !== null && right !== null && left.same(right);
+}
+
+function terminal(code: Verified, edge: Edge, route: Route): boolean {
+    const op = code.body.row(edge.operation).operation;
+    const reason = route.reason;
+    const to = route.to;
+    if (is<Leave>(op) && edge.way.same(wayLeft)) {
+        const exit = op.exit;
+        if (is<ReturnExit>(exit)) {
+            return is<Returning>(reason) && is<Caller>(to);
+        }
+        if (is<BreakExit>(exit)) {
+            return (
+                is<Breaking>(reason) && exit.loop.same(reason.loop) && is<AfterLoop>(to) && to.loop.same(reason.loop)
+            );
+        }
+        if (is<ContinueExit>(exit)) {
+            return (
+                is<Continuing>(reason) && exit.loop.same(reason.loop) && is<LoopStep>(to) && to.loop.same(reason.loop)
+            );
+        }
+        if (!is<ThrowExit>(exit)) {
+            return false;
+        }
+    } else if (!is<Call>(op) || !edge.way.same(wayFailed)) {
+        return false;
+    }
+    if (is<Raising>(reason)) {
+        return is<CallerError>(to) || is<Handler>(to);
+    }
+    return is<ClosingBody>(reason) && reason.error !== null && is<Closer>(to) && to.error !== null;
+}
+
+export function sameEscape(code: Verified, left: StartId, right: StartId): boolean {
+    const x = code.start(left);
+    const y = code.start(right);
+    const edge = x.site;
+    const other = y.site;
+    const a = code.answer(left);
+    const b = code.answer(right);
+    if (
+        !is<Edge>(edge) ||
+        !is<Edge>(other) ||
+        !edge.same(other) ||
+        x.waiting === null ||
+        y.waiting === null ||
+        !is<Possible>(a) ||
+        !is<Possible>(b)
+    ) {
+        return false;
+    }
+    let first = a.route;
+    let second = b.route;
+    for (let i: uint32 = 0; i <= code.waitingCount(); i += 1) {
+        const u = code.route(first);
+        const v = code.route(second);
+        if (!samePayload(u.reason, v.reason)) {
+            return false;
+        }
+        const p = u.to;
+        const q = v.to;
+        const next = code.arrival(first);
+        const following = code.arrival(second);
+        if (is<Finalizer>(p) && is<Finalizer>(q)) {
+            const one = code.waiting(p.waiting);
+            const two = code.waiting(q.waiting);
+            if (
+                one.parent !== null ||
+                two.parent !== null ||
+                !one.protect.same(two.protect) ||
+                !samePayload(one.reason, two.reason) ||
+                !samePayload(u.reason, one.reason)
+            ) {
+                return false;
+            }
+            first = one.resume;
+            second = two.resume;
+            const f = code.route(first).first;
+            const g = code.route(second).first;
+            if (f === null ? g !== null : g === null || !f.same(g)) {
+                return false;
+            }
+            continue;
+        }
+        if (
+            next.waiting !== null ||
+            following.waiting !== null ||
+            next.closing !== null ||
+            following.closing !== null ||
+            !terminal(code, edge, u) ||
+            !terminal(code, edge, v)
+        ) {
+            return false;
+        }
+        if (is<Handler>(p)) {
+            return is<Handler>(q) && p.protect.same(q.protect) && p.error.same(q.error);
+        }
+        return !is<Handler>(q);
+    }
+    return false;
 }
