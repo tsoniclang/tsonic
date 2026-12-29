@@ -3,7 +3,7 @@ import type { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import { Call } from "../../../src/core/bodies/expressions.js";
-import type { Site } from "../../../src/core/bodies/links.js";
+import type { Site, Structure } from "../../../src/core/bodies/links.js";
 import { Sequence } from "../../../src/core/bodies/statements.js";
 import {
     ExpressionRef,
@@ -13,6 +13,7 @@ import {
     type Point,
     StatementRef,
 } from "../../../src/core/bodies/structure.js";
+import type { Verified } from "../../../src/core/bodies/verified.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
@@ -179,4 +180,22 @@ export function readings(assembly: mut<Assembly>, root: uint32 | null): List<Rea
         }
     }
     return move(result);
+}
+
+// Let the negative tests change a single piece of evidence in an isolated
+// project copy without knowing how BodyRows keeps open and sealed storage.
+export function entryCode(assembly: Assembly): borrow<Verified, assembly> {
+    const root = assembly.program.entry(0).instance;
+    return assembly.program.instance(root).code;
+}
+
+export function entryStructure(assembly: Assembly): borrow<Structure, assembly> {
+    return entryCode(assembly).body.structure();
+}
+
+export function publicationIssue(assembly: mut<Assembly>): SelectionIssue | null {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const result = select(assembly, choices);
+    return is<SelectionIssue>(result) ? result : null;
 }
