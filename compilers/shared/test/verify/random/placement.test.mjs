@@ -15,7 +15,10 @@ test("Ticket places the test at Choose and keeps the request in its own frame", 
     }
 });
 
-const source = () => compileClient("src/index.ts", { roots: ["test/verify/random/placement.tsonic.ts"] });
+const source = () =>
+    compileClient("src/index.ts", {
+        roots: ["test/verify/random/placement.tsonic.ts", "test/program/growth.tsonic.ts"],
+    });
 let client;
 
 async function runner() {
@@ -34,8 +37,8 @@ async function runner() {
         if (result.diagnostics.length) {
             throw Error(result.diagnostics.map(d => d.code + "@" + d.site.start).join(","));
         }
-        assert.ok(result.program, JSON.stringify(result.issue ?? result.limit));
-        return inspect(result.program);
+        assert.ok(result.assembly, JSON.stringify(result.issue ?? result.limit));
+        return inspect(result.assembly.program);
     };
 }
 
@@ -195,6 +198,43 @@ test("a later spread can read the same list, including through a slice", async (
         trace(next + "export function f():void { let xs:int32[]=[1]; xs=[...xs,next(xs)]; }"),
         "[push:append append+" + end,
     );
+});
+
+test("only the verified leading spread names its selected store, including nested arms", async () => {
+    const trace = await runner();
+    const api = await client;
+    const prefix =
+        "function next():int32 { return 3; } export function f(a:boolean,b:boolean):void { let xs:int32[]=[1]; let ys:int32[]=[2]; ";
+    const list = rhs => prefix + "xs=" + rhs + "; }";
+    const cases = [
+        ["[...xs,next()]", "+"],
+        ["[...xs,...ys]", "+-"],
+        ["[...xs,...xs]", "--"],
+        ["[1,...xs]", "-"],
+        ["a ? [...xs,1] : [...ys,2]", "+-"],
+        ["a ? [...ys,1] : b ? [...xs,2] : [...ys,3]", "-+-"],
+        ["a ? [...xs,1] : [...xs,2]", "++"],
+    ];
+    const errors = [];
+    for (const [rhs, expected] of cases) {
+        try {
+            const actual = trace(list(rhs), program => api.growthTrace(program, false));
+            if (actual !== expected) {
+                errors.push({ rhs, expected, actual });
+            }
+        } catch (error) {
+            errors.push({ rhs, error: String(error) });
+        }
+    }
+    assert.deepEqual(errors, []);
+    assert.throws(() => trace(list("[...xs,1]"), program => api.growthTrace(program, true)), /Foreign growth point/);
+});
+
+test("the selected store keeps the half-open assignment range in its original module", async () => {
+    const trace = await runner();
+    const text = "export function f():void { let xs:int32[]=[1]; xs=[...xs,2]; }";
+    const site = trace(text, (await client).storeRange);
+    assert.deepEqual([site.instance, site.source, text.slice(site.start, site.end)], ["app", "entry", "xs=[...xs,2];"]);
 });
 
 test("a repeated indexed write needs the same saved index", async () => {

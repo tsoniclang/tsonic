@@ -28,7 +28,11 @@ export function explicit(frame: mut<Frame>, node: NodeId, place: PlaceId, moving
     design();
 }
 
-/** [lld] Give the actual move or copy its acquisition point before installation. */
+/** [lld]
+ * Give a move its acquisition point and a plain copy its observation.
+ * A transfer selecting a routine is lowered as a call by the expression
+ * or capture forming it. Never attach an invocation to a place read.
+ */
 export function transfer(frame: mut<Frame>, origin: Origin, place: PlaceId, result: SlotId, moving: boolean): void {
     design();
 }

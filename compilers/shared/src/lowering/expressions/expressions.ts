@@ -1,5 +1,5 @@
 import { Complete as Completed } from "../../core/operations/build.js";
-import { invocation, type Invoked } from "../frame/invocation.js";
+import { invocation, type Invoked, unary as invokeUnary } from "../frame/invocation.js";
 import { Handoff as HandoffPhase, Acquire, Complete, Convert, Observe } from "../../core/bodies/structure.js";
 import { Child, OpenQuotation, OpenScalar, type Pause } from "../../core/bodies/links.js";
 import {
@@ -24,7 +24,7 @@ import { pause } from "../frame/occurrences.js";
 import type { Target } from "../../core/operations/call.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Background } from "../../core/operations/control.js";
-import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { Origin, roleTransfer, roleWritten } from "../../core/storage/origin.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { EvaluationTarget } from "../../core/operations/call.js";
 import {
@@ -124,6 +124,7 @@ import { converts, test, tested, widen } from "../places/unions.js";
 import { constant, resultOfExpression, stored } from "../values/values.js";
 import {
     Arm,
+    CloneInput,
     Computed,
     ConvertInput,
     CopiedInput,
@@ -375,6 +376,14 @@ class Expressions {
             this.put(deliver(frame, row.node, result, visit.mode));
             end(frame, visit, new Construct<Child>(binding, createList<ConstructionPart<Child>>(), complete));
             return;
+        }
+        if (is<Transfer>(op) && !op.moving) {
+            const target = frame.targets.copy(row.type);
+            if (target !== null) {
+                this.push(new CloneInput(visit, target));
+                this.push(Visit.value(op.operand, readPassing));
+                return;
+            }
         }
         if (is<Read | Building | Element | Projection | View | Present | Transfer>(op)) {
             const leaf = is<Transfer>(op) ? op.operand : visit.id;
@@ -938,6 +947,13 @@ class Expressions {
             } else if (is<CopiedInput>(task)) {
                 const input = popRow(this.values);
                 this.put(task.finish(frame, rows, input));
+            } else if (is<CloneInput>(task)) {
+                const row = rows.expressions.at(task.visit.id);
+                const value = popRow(this.values);
+                const input = is<Id<Constant>>(value) ? stored(frame, row.node, row.type, value, readPassing) : value;
+                const result = input === null ? null : frame.temporary(row.type);
+                const call = invokeUnary(frame, new Origin(row.node, roleTransfer), task.target, result, input);
+                this.called(frame, row, task.visit, call, 1, false);
             } else if (is<JobInput>(task)) {
                 const input = popRow(this.values);
                 this.put(task.finish(frame, rows, input));

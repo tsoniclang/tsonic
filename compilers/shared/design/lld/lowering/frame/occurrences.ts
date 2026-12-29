@@ -44,6 +44,15 @@ export class Occurrences {
     }
 
     /** [lld]
+     * Open an implicit unary call around the last completed input. Transfer
+     * that single unconsumed child to the call without consuming a sibling
+     * or evaluating the input again. The call supplies the parent's input.
+     */
+    wrap(this: mut<Occurrences>, builder: mut<Builder>, origin: Origin, type: TypeId): void {
+        design();
+    }
+
+    /** [lld]
      * Read the decision reserved on the next completed test before consuming it.
      * Preserve that point through both arms. Reject a child without a decision.
      */

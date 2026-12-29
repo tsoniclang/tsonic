@@ -6,6 +6,10 @@
  * read of the proof temporary. Lower default array initialization to Fill
  * without child inputs. The same completion point owns its ArrayFill proof.
  * Written array elements are individual inputs of Construct.
+ * A clone with a selected routine evaluates its operand once as a read
+ * of the checked view and invokes that routine with the read argument.
+ * Preserve the ordinary call handoff and invoke even for a symbolic
+ * clone. A clone without a routine is a plain copy of the place.
  */
 
 import { design } from "../../design.js";

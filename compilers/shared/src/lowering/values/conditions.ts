@@ -1,3 +1,5 @@
+import { Id } from "../../base/identity/id.js";
+import type { Constant } from "../../core/storage/constant.js";
 import type { Point } from "../../core/bodies/structure.js";
 import type { Block } from "../../core/storage/block.js";
 import { Choose } from "../../core/operations/control.js";
@@ -16,6 +18,9 @@ import { constant, install, operand, resultOfExpression } from "./values.js";
 export function predicate(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, value: Taken | null): Operand | null {
     if (value === null) {
         return null;
+    }
+    if (is<Id<Constant>>(value)) {
+        return value;
     }
     const known = rows.known.test(rows.expressions, id);
     if (known === null) {
