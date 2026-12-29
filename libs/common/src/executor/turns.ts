@@ -82,6 +82,7 @@ export class Subscription {
 export class Turns {
     private serial: uint64;
     private claims: uint64;
+    holdingMain: boolean;
     private workers: uint32;
     frames: Map<uint64, Frame>;
     waits: Map<uint64, Subscription>;
@@ -102,6 +103,7 @@ export class Turns {
     constructor() {
         this.serial = 0;
         this.claims = 0;
+        this.holdingMain = false;
         this.workers = 0;
         this.frames = new Map<uint64, Frame>();
         this.waits = new Map<uint64, Subscription>();
@@ -256,13 +258,13 @@ export class Turns {
         return this.ready.hasValue() ? this.ready.take() : 0;
     }
     holdMain(this: mut<Turns>): void {
-        this.claims += 1;
+        this.holdingMain = true;
     }
     releaseMain(this: mut<Turns>): void {
-        this.claims -= 1;
+        this.holdingMain = false;
     }
     live(): boolean {
-        return this.claims !== 0;
+        return this.holdingMain || this.claims !== 0;
     }
     producer(): boolean {
         return this.waits.len() !== 0 || this.workers !== 0;

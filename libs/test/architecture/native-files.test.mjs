@@ -103,9 +103,9 @@ const approved = [
     ],
     [
         "platform/js/src/native/loop.js",
-        110,
-        "fd2a9c0fd1e4a89b51ce834d224e9d9ac5188f31b826bcd5bfad19fa445f3d3f",
-        "Claude and Ada, 29 December 2026, 339, A-2624 and A-2627, c99d6c6 and coordination/signatures/js-native-loop.txt.",
+        159,
+        "bcb1fc41f552fd0a8baefe74bcbd920e1111ec79ec3b9b89ce48596313ed8b9f",
+        "Claude and Ada, 29 December 2026, host turns",
     ],
     [
         "platform/js/src/native/pattern.js",
@@ -303,6 +303,12 @@ const remaining = [
 
 // LLD 16. Each row names a path, core team decision, measurements and shared tests.
 checkTargetFiles(root, [
+    {
+        path: "common/src/executor/drive.js.ts",
+        decision: "Claude and Ada, 29 December 2026, host turns",
+        measurements: "Node runs the host event loop. A blocking wait would prevent delivery.",
+        tests: "platform/js/test/turns.test.mjs",
+    },
     ...[
         ["child_process/system", "Own the child wait, monitor and reaper.", "child_process/spawn.ts"],
         ["fs/source", "Keep the watch tree and registrations under one mutex.", "fs/recursive-watch.ts"],

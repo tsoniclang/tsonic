@@ -2,11 +2,10 @@ import { Rc } from "../rc";
 import { replace } from "../ownership";
 import { Mutex } from "../mutex";
 import { damaged } from "../host-failure";
-import { slot, executor } from "../threads";
-import { now } from "platform:clock";
-import { eventOwner, offer } from "../events/program";
-import { notifyEnding } from "../process/status";
-import { arm, wait, shutdown } from "./broker";
+import { slot } from "../threads/slot";
+import { executor } from "platform:loop";
+import { arm, drive, changed, poll, timeNow } from "./drive";
+import { offer } from "../events/program";
 import { Port } from "./posts";
 import { Turns, Job, Frame, Subscription, Question, Action, Poll, Deliver } from "./turns";
 
@@ -14,7 +13,7 @@ export { Port, post } from "./posts";
 
 type Register = (resume: owned<Deliver>) => void;
 
-class Loop {
+export class Loop {
     readonly port: Port;
     readonly state: Mutex<Turns>;
 
@@ -115,7 +114,7 @@ class Loop {
 
     admit(): uint32 {
         const posts = this.port.take();
-        const time = now(false);
+        const time = timeNow();
         let guard = this.state.lock();
         if (posts !== null) {
             for (const id of posts) {
@@ -150,8 +149,14 @@ class Loop {
         }
     }
 
+    deadline(): int32 {
+        const time = timeNow();
+        let guard = this.state.lock();
+        return guard.value.timeout(time);
+    }
+
     // null means drain. Zero means recheck owner work without sleeping.
-    timeout(): int32 | null {
+    timeout(host: boolean): int32 | null {
         let questions: uint64[] | null = null;
         let revision: uint64 = 0;
         {
@@ -170,7 +175,7 @@ class Loop {
                 }
             }
         }
-        const time = now(false);
+        const time = timeNow();
         let stalled: uint64 = 0;
         {
             let guard = this.state.lock();
@@ -180,7 +185,7 @@ class Loop {
             if (!live && !guard.value.live()) {
                 return null;
             }
-            if (guard.value.producer()) {
+            if (host || guard.value.producer()) {
                 return guard.value.timeout(time);
             }
             stalled = guard.value.claimant();
@@ -225,65 +230,33 @@ class Loop {
         return true;
     }
 
-    private drain(): void {
-        let notified = false;
-        while (true) {
-            try {
-                const action = this.micro();
-                if (action !== null) {
-                    if (this.failed()) {
-                        continue;
-                    }
-                    notified = false;
-                    try {
-                        action.value.invoke();
-                    } catch (error) {
-                        this.report(move(error), false);
-                    }
-                    continue;
+    // One ready turn, with priority for the owner's microtasks.
+    ready(): boolean {
+        const action = this.micro();
+        if (action !== null) {
+            if (!this.failed()) {
+                try {
+                    action.value.invoke();
+                } catch (error) {
+                    this.report(move(error), false);
                 }
-                if (!this.failed()) {
-                    const depth = this.admit();
-                    if (depth !== 0) {
-                        wait(0, depth);
-                        this.admit();
-                        const id = this.next();
-                        if (id !== 0) {
-                            notified = false;
-                            this.dispatch(id);
-                        }
-                        continue;
-                    }
-                    const delay = this.timeout();
-                    if (this.port.pending()) {
-                        continue;
-                    }
-                    if (delay !== null) {
-                        if (delay !== 0) {
-                            wait(delay, 0);
-                        }
-                        continue;
-                    }
-                    if (!notified) {
-                        notified = true;
-                        try {
-                            notifyEnding(eventOwner(), true, 0);
-                        } catch (error) {
-                            this.report(move(error), false);
-                        }
-                        continue;
-                    }
-                }
-                if (this.retireOne()) {
-                    continue;
-                }
-                if (this.port.retire(this.failed())) {
-                    return;
-                }
-            } catch (error) {
-                this.report(move(error), true);
             }
+            return true;
         }
+        if (this.failed()) {
+            return false;
+        }
+        const depth = this.admit();
+        if (depth === 0) {
+            return false;
+        }
+        poll(depth);
+        this.admit();
+        const id = this.next();
+        if (id !== 0) {
+            this.dispatch(id);
+        }
+        return true;
     }
 
     drive(): int32 {
@@ -294,17 +267,17 @@ class Loop {
             }
             guard.value.started = true;
         }
-        this.drain();
+        return drive(this);
+    }
+
+    ended(): void {
         {
             let guard = this.state.lock();
             guard.value.ended = true;
         }
-        try {
-            shutdown();
-        } catch (error) {
-            this.report(move(error), true);
-        }
-        const code = notifyEnding(eventOwner(), false, this.failed() ? 1 : 0);
+    }
+
+    checkFailure(): void {
         let finalError: Error | null = null;
         {
             let guard = this.state.lock();
@@ -313,11 +286,10 @@ class Loop {
         if (finalError !== null) {
             throw move(finalError);
         }
-        return code;
     }
 }
 
-function create(): Loop {
+export function create(): Loop {
     return new Loop();
 }
 
@@ -332,6 +304,7 @@ export function enter(resume: owned<Poll>, end: owned<Action>, main: boolean, in
     const frame = new Frame(id, move(resume), move(end), main, independent);
     let guard = owner.value.state.lock();
     guard.value.start(move(frame));
+    changed();
     return id;
 }
 
@@ -354,6 +327,7 @@ export function worker(): void {
 export function stop(ticket: uint64): void {
     const owner = slot<Loop>(executor, create);
     owner.value.stop(ticket);
+    changed();
 }
 
 export function uncaught(error: owned<Error>): void {
@@ -372,6 +346,7 @@ export function microtask(action: owned<Action>): void {
         throw new Error("Executor ended");
     }
     guard.value.microtasks.push(new Rc<Job>(new Job(move(action))));
+    changed();
 }
 
 export function handler(end: owned<Action>): uint64 {
@@ -399,6 +374,7 @@ function signal(id: uint64, error: owned<Error | null>): void {
     let guard = owner.value.state.lock();
     if (guard.value.pending(id)) {
         guard.value.signal(id, move(error));
+        changed();
     }
 }
 
@@ -406,6 +382,7 @@ export function cancel(id: uint64): void {
     const owner = slot<Loop>(executor, create);
     const item = owner.value.take(id);
     if (item !== null) {
+        changed();
         item.detach();
     }
 }
@@ -413,6 +390,7 @@ export function cancel(id: uint64): void {
 function add(loop: Loop, item: owned<Subscription>, due: int64 | null): void {
     let guard = loop.state.lock();
     guard.value.subscribe(move(item), due);
+    changed();
 }
 
 export function subscribe(
@@ -451,7 +429,7 @@ export function timerTicket(): uint64 {
 
 export function timer(id: uint64, delay: uint32, referenced: boolean, deliver: owned<Deliver>): void {
     const owner = slot<Loop>(executor, create);
-    const time = now(false);
+    const time = timeNow();
     const nanos = int64(delay) * 1000000;
     if (time > 9223372036854775807 - nanos) {
         throw new Error("Timer deadline overflow");
@@ -471,6 +449,7 @@ export function endMain(failure: owned<Error | null>): void {
     const owner = slot<Loop>(executor, create);
     let guard = owner.value.state.lock();
     guard.value.releaseMain();
+    changed();
     if (failure !== null) {
         guard.value.failure = move(failure);
     }

@@ -1,4 +1,5 @@
-import { slot, executor } from "../threads";
+import { slot } from "../threads/slot";
+import { executor } from "platform:loop";
 import { Owner } from "./registry";
 
 function create(): Owner {

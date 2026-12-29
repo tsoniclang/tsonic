@@ -1,0 +1,79 @@
+import { operators } from "lang:arithmetic";
+import { Clone } from "lang:capabilities";
+import { Bell, arm as open, ring, watch, sleep, unfinished } from "platform:turns";
+import { slot } from "../threads/slot";
+import { executor } from "platform:loop";
+import { Loop, create } from "./loop";
+
+export { timeNow, changed } from "platform:turns";
+
+export class Wake implements Clone {
+    private readonly bell: Bell;
+
+    constructor(bell: Bell) {
+        this.bell = bell;
+    }
+
+    [operators.clone](this: Wake): Wake {
+        return new Wake(this.bell);
+    }
+
+    signal(): void {
+        ring(this.bell);
+    }
+}
+
+export function arm(): Wake {
+    return new Wake(open());
+}
+
+// Node polls its descriptors before entering the turn.
+export function poll(depth: uint32): void {}
+
+function turn(idle: boolean): boolean {
+    let atExit = idle;
+    const owner = slot<Loop>(executor, create);
+    const loop: borrow<Loop> = owner.value;
+    while (true) {
+        try {
+            if (loop.ready()) {
+                atExit = false;
+                continue;
+            }
+            if (!loop.failed()) {
+                const delay = loop.timeout(true);
+                if (loop.port.pending() || (delay !== null && delay === 0)) {
+                    continue;
+                }
+                if (delay !== null && (delay > 0 || !atExit)) {
+                    sleep(delay, true);
+                    return true;
+                }
+                // Promise reactions can still publish a ready result.
+                if (!atExit) {
+                    sleep(loop.deadline(), false);
+                    return true;
+                }
+            }
+            if (!loop.retireOne() && loop.port.retire(loop.failed())) {
+                break;
+            }
+        } catch (error) {
+            loop.report(move(error), true);
+        }
+    }
+    {
+        let guard = loop.state.lock();
+        if (guard.value.holdingMain && guard.value.failure === null) {
+            unfinished();
+        }
+    }
+    loop.ended();
+    loop.checkFailure();
+    return false;
+}
+
+export function drive(loop: Loop): int32 {
+    watch(turn);
+    return 0;
+}
