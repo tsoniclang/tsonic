@@ -756,7 +756,7 @@ export class Departures {
             }
             const to = next < count ? new ContinueHere(this.view.point(new Point(point.node, next))) : null;
             return new Outcomes(
-                new Completion(to, null, null),
+                new Completion(to, null, null, false),
                 new Alternatives(null, null, null, null),
                 context(this.view, this.outline, null, null),
                 null,
@@ -770,6 +770,7 @@ export class Departures {
             this.outcome(row.completed, null, shared),
             this.outcome(row.failed, origin, shared),
             this.outcome(row.left, null, shared),
+            row.completesReceiver,
         );
         const choices = new Alternatives(
             this.outcome(row.yes, null, shared),

@@ -16,7 +16,8 @@ import { type uint32 } from "../../platform/core.js";
 import type { SubjectId, Subjects } from "./subjects.js";
 
 export class Scopes {
-    builds: boolean;
+    /** [lld] The result slot opened by Begin. A temporary object never becomes this receiver. */
+    receiver: SlotId | null;
 
     constructor(body: Body, subjects: Subjects, consuming: boolean) {
         design();

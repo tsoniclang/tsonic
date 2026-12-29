@@ -29,7 +29,7 @@ import { dutyNothing } from "../state/evidence.js";
 import type { Fallible } from "../obligations/fallible.js";
 import { hole, setState, settle, stateOf, mergedHolding } from "../obligations/holdings.js";
 import { Known, rouse } from "../obligations/known.js";
-import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "../places/journal.js";
+import { Departure, Drain, Fill, Misuse, Pause, ReceiverInstall, Replacement } from "../places/journal.js";
 import { Escapes } from "../effects/escapes.js";
 import { type ListId, noReleases } from "../places/lists.js";
 import type { Recording } from "../state/recording.js";
@@ -461,7 +461,21 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (all && isResult(this.body.rows.slots.at(root))) {
             this.stored = operation;
         }
-        return this.fill(held, target.subject, operation, reports);
+        const receiver = this.records.receiverAt(row.place);
+        if (receiver === null) {
+            return this.fill(held, target.subject, operation, reports);
+        }
+        if (!this.charge(this.records.subjects.parts(receiver), operation, reports)) {
+            return false;
+        }
+        // Only the destination can change from missing to full at this install.
+        const missing = !whole(stateOf(this.records.subjects, held, target.subject));
+        if (!this.fill(held, target.subject, operation, reports)) {
+            return false;
+        }
+        const ready = hole(this.records.subjects, held, receiver) === null;
+        this.records.note(new ReceiverInstall(missing, ready));
+        return true;
     }
 
     private divide(
@@ -575,7 +589,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private release(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         const waited = this.abandoned;
         this.abandoned = noReleases();
-        const result = this.records.scopes.builds ? givenBy(this.body, edge) : null;
+        const result = this.records.scopes.receiver !== null ? givenBy(this.body, edge) : null;
         if (result !== null && this.body.rows.slots.at(result).scope.same(scope)) {
             this.complete(held, result, edge.operation);
         }
@@ -690,7 +704,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         slot: SlotId,
         reports: mut<Reports>,
     ): boolean {
-        if (this.records.scopes.builds) {
+        if (this.records.scopes.receiver !== null) {
             return true;
         }
         const subject = this.records.subjects.slot(slot);
@@ -719,7 +733,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         slot: SlotId,
         reports: mut<Reports>,
     ): boolean {
-        const building = this.records.scopes.builds;
+        const building = this.records.scopes.receiver !== null;
         if (building && !scope.same(rootScope())) {
             return true;
         }

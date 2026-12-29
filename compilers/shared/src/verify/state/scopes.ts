@@ -29,7 +29,7 @@ export class Scopes {
     // One more than the last operation that fills each slot, or zero.
     private fillers: Uint32Vector;
     // The result is an object that this body builds.
-    builds: boolean;
+    receiver: SlotId | null;
 
     constructor(body: Body, subjects: Subjects, consuming: boolean) {
         const scopes = body.rows.scopes.count();
@@ -40,7 +40,7 @@ export class Scopes {
         this.operations = zeros(scopes);
         this.ranks = zeros(body.rows.slots.count());
         this.fillers = zeros(body.rows.slots.count());
-        this.builds = false;
+        this.receiver = null;
         // Start each run at its first slot. Each insertion advances it to the next free position.
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const id = new Id<Slot>(position);
@@ -98,7 +98,7 @@ export class Scopes {
                 this.operations.replace(operation.mark.position, row);
             }
             if (is<Begin>(operation) && isResult(body.rows.slots.at(operation.result))) {
-                this.builds = true;
+                this.receiver = operation.result;
             }
             if (is<Parts>(operation)) {
                 const slots = partSlots(body.rows, operation);

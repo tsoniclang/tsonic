@@ -59,6 +59,11 @@ export class AlternativesAt {
     exhausted: StartId | null;
     closed: StartId | null;
     replacement: StartId | null;
+    /** [lld]
+     * Preserve a single receiver completion even when a later internal completion
+     * supplies the continuation at that phase. Reject duplicate or misplaced marks.
+     */
+    completesReceiver: boolean;
     constructor(first: StartId) {
         design();
     }
