@@ -48,6 +48,11 @@ export class Visited implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Keep the producer, suspension and element checks of delegation. Determine
+ * implicit copy of the delivered element with the ordinary copy relation.
+ * A move-only element is transferred. It need not provide a copy operation.
+ */
 export function relayed(
     context: mut<Context>,
     rows: mut<TypedRows>,

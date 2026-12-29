@@ -260,7 +260,10 @@ export class Relaying implements ImplicitlyCopyable {
     readonly source: ExpressionId;
     readonly element: TypeId;
 
-    constructor(source: ExpressionId, element: TypeId) {
+    /** [lld] The round item allows an implicit copy. Otherwise transfer ownership to the offer. */
+    readonly copy: boolean;
+
+    constructor(source: ExpressionId, element: TypeId, copy: boolean) {
         design();
     }
 }
