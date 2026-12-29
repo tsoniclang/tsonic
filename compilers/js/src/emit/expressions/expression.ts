@@ -417,7 +417,7 @@ export function writeShortCircuit(
     id: ExpressionRef,
     node: ShortCircuit<Use>,
 ): Stored {
-    return shortcut(frame, source, node.left, node, false);
+    return shortcut(frame, source, id, node, false);
 }
 
 export function writeCoalesce(
@@ -427,7 +427,7 @@ export function writeCoalesce(
     node: Coalesce<Use>,
     passLocation: boolean,
 ): Stored {
-    return shortcut(frame, source, node.left, node, passLocation);
+    return shortcut(frame, source, id, node, passLocation);
 }
 
 function initializer(frame: mut<Frame>, source: Source, type: TypeId, part: Initializer<Use>): Stored {
@@ -811,14 +811,17 @@ function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result: Stored
 function shortcut(
     frame: mut<Frame>,
     source: Source,
-    left: Use,
+    id: ExpressionRef,
     node: ShortCircuit<Use> | Coalesce<Use>,
     passLocation: boolean,
 ): Stored {
+    const type = source.body.expression(id).type;
+    const left: borrow<Use> = is<ShortCircuit<Use>>(node) ? node.left : node.left;
     const right: borrow<Use> = is<ShortCircuit<Use>>(node) ? node.right : node.fallback;
     const decisive: boolean | null = is<ShortCircuit<Use>>(node) ? node.decisive : null;
     const given = operand(frame, source, left, passLocation);
-    const initial = decision(frame, source, left, given, decisive === null);
+    const tested = decision(frame, source, left, given, decisive === null);
+    const initial = writeAs(frame, source, left, type, tested);
     if (!source.body.expression(right.expression).reachable) {
         return initial;
     }
@@ -828,10 +831,12 @@ function shortcut(
             return initial;
         }
         frame.effect(initial.value);
-        return operand(frame, source, right, passLocation);
+        const chosen = operand(frame, source, right, passLocation);
+        return writeAs(frame, source, right, type, chosen);
     }
     frame.enter();
-    const alternative = operand(frame, source, right, passLocation);
+    const fallback = operand(frame, source, right, passLocation);
+    const alternative = writeAs(frame, source, right, type, fallback);
     let items = frame.leave();
     if (items.count() === 0 && initial.key === null && alternative.key === null) {
         const op = decisive === null ? operatorCoalesce : decisive ? operatorOr : operatorAnd;

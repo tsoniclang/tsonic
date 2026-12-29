@@ -311,3 +311,29 @@ test("a specialized switch shares its final tested destination with the miss", a
     `);
     assert.equal(api.select(), 1159);
 });
+
+test("coalescing a nullable class and a wider union preserves the tag on each path", async () => {
+    const { api } = await run(`
+        class A { n: int32; constructor(n: int32) { this.n = n; } }
+        class B { n: int32; constructor(n: int32) { this.n = n; } }
+        function first(take: boolean): A | null { return take ? new A(3) : null; }
+        function other(take: boolean): A | B | null { return take ? new B(7) : null; }
+        function read(x: A | B | null): int32 {
+            if (is<A>(x)) return x.n;
+            if (is<B>(x)) return x.n * 10;
+            return -1;
+        }
+        export function select(take: boolean, fallback: boolean): int32 {
+            const chosen = first(take) ?? other(fallback);
+            return read(chosen);
+        }
+        export function either(take: boolean): int32 {
+            return read(first(take) ?? new B(8));
+        }
+    `);
+    assert.equal(api.select(true, false), 3);
+    assert.equal(api.select(false, true), 70);
+    assert.equal(api.select(false, false), -1);
+    assert.equal(api.either(true), 3);
+    assert.equal(api.either(false), 80);
+});
