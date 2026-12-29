@@ -27,7 +27,7 @@ import { placeText } from "../emit/frame/link.js";
 import type { Ending } from "../emit/releases/ending.js";
 import { Forms } from "../emit/types/typing.js";
 import { lift } from "../emit/values/union.js";
-import { pointer } from "../layout/loan.js";
+import { callerLoan, pointer } from "../layout/loan.js";
 import { pointerClass } from "../layout/class.js";
 import { Address, type Expression, NativeField } from "../tree/expression.js";
 import type { Run } from "../tree/run.js";
@@ -49,7 +49,14 @@ function lower(
     let growth: Growth | null = null;
     if (clone !== null) {
         const body = selection.bodies.instance(clone);
-        growth = new Growth(layout.routines.at(clone), selection.failures.body(body), bodyExecutor(selection, body));
+        const instance = program.instance(clone);
+        const contract = callerLoan(program, layout, instance.signature, instance.form.waits || instance.form.yields);
+        growth = new Growth(
+            layout.routines.at(clone),
+            selection.failures.body(body),
+            bodyExecutor(selection, body),
+            contract,
+        );
     }
     const carrier = program.types.carrier(target.type);
     const type =

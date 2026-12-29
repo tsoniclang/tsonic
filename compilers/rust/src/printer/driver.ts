@@ -91,8 +91,19 @@ function frameCall(out: mut<Writer>, row: FrameCall): void {
     out.text("pub(crate) fn background(task: Task<()>, executor: &Executor) -> Result<Action, Failure> { ");
     out.text("task.detach(|poll, end, independent| admit(poll, end, independent, executor)) }");
     out.line();
-    out.text("pub(crate) fn detach(task: Task<()>, executor: &Executor) -> Result<(), Failure> { ");
-    out.text("let action = background(task, executor)?; cancellation(action, executor)(false) }");
+}
+
+// The task has already closed the child on refusal. Report only the final failure.
+function reportCall(out: mut<Writer>, report: DriverCall): void {
+    out.text("pub(crate) fn detach(task: Task<()>, executor: &Executor) { ");
+    out.text("let result = background(task, executor).and_then(|action| cancellation(action, executor)(false)); ");
+    out.text("if let Err(error) = result { ");
+    out.text(report.path);
+    out.text(report.caller ? "(error, true, executor)" : "(error, true)");
+    if (report.fails) {
+        out.text('.expect("failure reporting failed")');
+    }
+    out.text("; } }");
     out.line();
 }
 
@@ -122,6 +133,10 @@ export function driverModule(out: mut<Writer>, tree: Tree, calls: DriverCalls): 
     const frame = calls.frame;
     if (frame !== null) {
         frameCall(out, frame);
+    }
+    const report = calls.report;
+    if (report !== null) {
+        reportCall(out, report);
     }
     const install = calls.install;
     if (install !== null) {

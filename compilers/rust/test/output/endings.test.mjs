@@ -102,7 +102,7 @@ fn main() {
         for fail in [true, false] {
             for (a, b) in [(true, true), (false, true), (true, false), (false, false)] {
                 let ends = Rc::new(RefCell::new(Vec::new()));
-                let text = library::run(pending(&ends, 0, a), pending(&ends, 1, b), fail)?;
+                let text = library::run(pending(&ends, 0, a), pending(&ends, 1, b), fail);
                 let expected = if a { first.as_str() } else if b { second.as_str() }
                     else if fail { "body" } else { "ok" };
                 assert_eq!(text.as_str(), expected);

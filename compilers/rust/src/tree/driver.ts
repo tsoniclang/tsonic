@@ -68,7 +68,15 @@ export class DriverCalls implements ImplicitlyCopyable {
     readonly frame: FrameCall | null;
     readonly install: InstallCall | null;
     readonly stop: DriverAction;
-    constructor(executor: string, frame: FrameCall | null, install: InstallCall | null, stop: DriverAction) {
+    readonly report: DriverCall | null;
+    constructor(
+        executor: string,
+        frame: FrameCall | null,
+        install: InstallCall | null,
+        stop: DriverAction,
+        report: DriverCall | null,
+    ) {
+        this.report = report;
         this.executor = executor;
         this.frame = frame;
         this.install = install;

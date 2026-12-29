@@ -247,8 +247,16 @@ function resize(out: mut<Writer>, tree: Tree, row: Instruction, propagate: boole
         if (clone.fails) {
             out.text("match ");
         }
+        // The fill loan is live throughout growth, including each selected clone call.
+        const access = clone.contract && !out.access;
+        if (access) {
+            out.text("unsafe { ");
+        }
         routinePath(out, clone.routine);
         out.text(clone.executor ? "(ts0_value, ts0_executor)" : "(ts0_value)");
+        if (access) {
+            out.text(" }");
+        }
         if (clone.fails) {
             out.text(" { Ok(v) => v, Err(e) => { ts0_result = Err(e); break; } }");
         }

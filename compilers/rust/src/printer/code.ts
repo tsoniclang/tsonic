@@ -824,7 +824,7 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
     if (row.action === "detach" && tree.installed) {
         out.text("crate::tsonic_driver::detach(");
         expression(out, tree, row.value);
-        return out.text(propagate ? ", ts0_executor)?" : ", ts0_executor)");
+        return out.text(", ts0_executor)");
     }
     const completion = row.completion;
     if (completion !== null) {
