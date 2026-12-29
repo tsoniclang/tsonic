@@ -255,3 +255,18 @@ function simpleBlock(symbols: Symbols, row: Routine, index: uint32): string | nu
     const text = statement(symbols, row, first);
     return nodes.len() === 1 ? "{ " + text + " }" : "{ " + text + " throw; }";
 }
+
+export function unopened(
+    symbols: mut<Symbols>,
+    lines: mut<string[]>,
+    row: Routine,
+    block: uint32,
+    tree: Tree | null,
+): void {
+    lines.push("        protected override void CloseUnopened()");
+    lines.push("        {");
+    let stack: Piece[] = [];
+    pushNodes(stack, row, "            ", block);
+    render(symbols, lines, row, stack, tree);
+    lines.push("        }");
+}

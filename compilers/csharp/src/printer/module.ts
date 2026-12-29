@@ -7,12 +7,12 @@ import { quoted } from "./machine/words.js";
 import { attributes, automatic } from "./attribute.js";
 import { work, policy } from "./runtime/work.js";
 import { operand } from "./code.js";
-import { type Routine, Direct, ReadyTask, IteratorBody } from "../tree/routine.js";
+import { type Routine, Direct, ReadyTask, IteratorBody, GatedBody } from "../tree/routine.js";
 import { Symbols, typeName } from "./types.js";
 import { type Type } from "../tree/type.js";
 import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
-import { control } from "./control.js";
+import { control, unopened } from "./control.js";
 
 function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
     let args: string[] = [];
@@ -94,6 +94,10 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         activation(symbols, lines, row, row.outcome);
         control(symbols, lines, row, "            ", tree);
         lines.push("        }");
+        const initial = row.unopened;
+        if (initial !== null && is<IteratorBody | GatedBody>(form) && form.asyncRequest) {
+            unopened(symbols, lines, row, initial, tree);
+        }
         lines.push("    }");
         return;
     }

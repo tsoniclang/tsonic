@@ -5,7 +5,14 @@ import type { ClosureKey } from "@core/storage/key";
 import { Read, FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
 import { Declare, type StatementKind } from "@core/bodies/statements";
 import { Lend, type Use, type ItemDelivery, type Suspension } from "@program/targets/control/events";
-import { ConstructorBody, Ordinary, Host, type Invocation } from "@program/targets/control/bodies";
+import {
+    ConstructorBody,
+    Ordinary,
+    SequenceBody,
+    AsyncSequence,
+    Host,
+    type Invocation,
+} from "@program/targets/control/bodies";
 import type { Shapes } from "../../layout/size.js";
 import type { Program } from "@program/rows/program";
 import type { Signature } from "@program/targets/control/bodies";
@@ -86,6 +93,13 @@ export class Homes {
         this.functions = new Map<uint32, uint32>();
         this.releases = createList<BindingRef>();
         this.issue = null;
+        if (is<SequenceBody | AsyncSequence>(body.form)) {
+            routine.taken.insert("Produce");
+            routine.taken.insert("Interrupted");
+            routine.taken.insert("CloseCurrent");
+            routine.taken.insert("CloseUnopened");
+            routine.taken.insert("__resumeClose");
+        }
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const id = new BindingRef(body.owner, i);
             const row = body.binding(id);

@@ -8,7 +8,7 @@ import { Path, type Event, type Outcome, type Departure } from "@program/targets
 import { Try, Assign, Declare, Evaluate, Raise } from "../../tree/statement.js";
 import { Reference } from "../../tree/expression.js";
 import { outcomesAt } from "../frame/events.js";
-import { lend } from "../../layout/loan.js";
+import { lend, resultType } from "../../layout/loan.js";
 import { BindingRef } from "@core/bodies/structure";
 import type { Target } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
@@ -106,8 +106,11 @@ export function invoke(
                 : mode(use.mode, type.interior),
         );
     }
-    const value = frame.add(move(code));
     const signature = invocation.signature;
+    if (is<CallSignature>(signature) && signature.content.read() && frame.type.union) {
+        frame.type = resultType(frame.type, true, false, false);
+    }
+    const value = frame.add(move(code));
     const type = frame.routine.expressionTypes[value];
     let reference = "";
     if (

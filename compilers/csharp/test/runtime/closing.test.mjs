@@ -716,6 +716,16 @@ sealed class Deferred : AsyncIterator<int>
     }
 }
 
+sealed class Lazy : AsyncIterator<int>
+{
+    protected override void CloseUnopened() => Probe.End();
+    protected override async IAsyncEnumerator<int> Produce()
+    {
+        await Task.CompletedTask;
+        yield return 42;
+    }
+}
+
 class Probe
 {
     static int count;
@@ -743,6 +753,12 @@ class Probe
         Check(new Sync().Start(), true);
         Check(new Deferred().Start(), false);
         Check(new Deferred().Start(), true);
+        count = 0;
+        var lazy = new Lazy().Start();
+        try { lazy.End(); throw new Exception("missing initial fault"); }
+        catch (Fault error) when (error == failure) {}
+        lazy.End();
+        if (count != 1) throw new Exception("initial close repeated");
     }
 }`,
     );

@@ -5,7 +5,7 @@ import { type Expression, Invoke, Await, TextCall, MachineUnit, CollectionCall }
 import { Cursor } from "@core/bodies/statements";
 import { kindNever } from "@types/domains/domains";
 import { CopyValue, Impossible, Outcomes } from "@program/targets/control/events";
-import { armTag } from "../../layout/union.js";
+import { armOf } from "../values/place.js";
 import { armType } from "../../layout/shape.js";
 import { FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
@@ -143,7 +143,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
         declareGuards(frame, region);
     }
     const unopened = frame.routine.unopened;
-    if (unopened !== null && id.position === source.body.root.position) {
+    if (unopened !== null && is<SequenceBody>(source.body.form) && id.position === source.body.root.position) {
         const interrupted = frame.add(new Syntax(["Interrupted"], []));
         frame.emit(new If(interrupted, unopened, null));
     }
@@ -966,7 +966,8 @@ function writeCursor(
     frame.routine.leave();
     frame.emit(new If(empty, stop, null));
     const item = source.body.binding(loop.item);
-    const tag = armTag(source.program, item.type);
+    const previous = frame.type;
+    const payload = armOf(frame, source, result, item.type);
     const type = frame.routine.variables[frame.homes.local(loop.item)].type;
     const access = loop.deliver.access;
     let suffix = "";
@@ -977,7 +978,8 @@ function writeCursor(
             suffix = ".Copy()";
         }
     }
-    const value = frame.add(new Syntax(["", `.Data.a${tag}${suffix}`], [result]));
+    const value = suffix.isEmpty() ? payload : frame.add(new Syntax(["", suffix], [payload]));
+    frame.type = previous;
     deliver(frame, source, loop, value);
     writeStatement(frame, source, loop.body);
     frame.routine.leave();

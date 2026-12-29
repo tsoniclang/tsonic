@@ -1,3 +1,4 @@
+import { SequenceBody } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
 import { Type } from "../../tree/type.js";
 import type { Outcome } from "@program/targets/control/events";
@@ -23,9 +24,11 @@ export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspen
         enterCleanup(frame, source, outcome.transfer, null);
         frame.routine.leave();
         if (frame.routine.blocks[block].nodes.len() !== 0) {
-            frame.routine.enter(block);
-            frame.emit(new Yield(null));
-            frame.routine.leave();
+            if (is<SequenceBody>(source.body.form)) {
+                frame.routine.enter(block);
+                frame.emit(new Yield(null));
+                frame.routine.leave();
+            }
             frame.routine.unopened = block;
         }
     }

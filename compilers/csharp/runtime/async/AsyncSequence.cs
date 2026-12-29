@@ -137,9 +137,15 @@ internal abstract class AsyncIterator<T> : Flow, Source<T> where T : struct
         end.GetAwaiter().GetResult();
     }
 
+    protected virtual void CloseUnopened() {}
+
     internal override Fault? Discard(bool interrupted)
     {
-        if (iterator == null) return null;
+        if (iterator == null)
+        {
+            try { CloseUnopened(); return null; }
+            catch (Fault error) { return error; }
+        }
         if (reading)
         {
             // If the wait was interrupted, its close has run through

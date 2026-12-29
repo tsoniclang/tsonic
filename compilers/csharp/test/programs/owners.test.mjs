@@ -653,9 +653,19 @@ for (const asynchronous of [false, true]) {
         const cwd = run(`import { Arc } from "common:arc";
 import { Atomic } from "common:atomic";
 import { ${sequence} } from "lang:sequences";
+import { drop } from "lang:classes";
 class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
 function mark(log: Arc<Log>, d: int32): void {
     log.value.n.store(log.value.n.load() * 100 + d);
+}
+class Token {
+    log: Arc<Log>;
+    constructor(log: Arc<Log>) { this.log = log.clone(); }
+    @drop end(this: mut<Token>): void { mark(this.log, 7); }
+}
+${prefix}function* untouched(Produce: owned<Token>, CloseCurrent: owned<int32>, Interrupted: owned<int32>, CloseUnopened: owned<int32>, __resumeClose: owned<int32>): ${sequence}<int32> {
+    mark(Produce.log, 1);
+    yield CloseCurrent + Interrupted + CloseUnopened + __resumeClose;
 }
 ${prefix}function* steps(log: owned<Arc<Log>>, start: owned<int32>): ${sequence}<int32> {
     let n = start;
@@ -675,7 +685,10 @@ ${prefix}function* steps(log: owned<Arc<Log>>, start: owned<int32>): ${sequence}
 }
 export ${prefix}function main(): ${asynchronous ? "Task<void>" : "void"} {
     const log = new Arc<Log>(new Log());
-    { const untouched = steps(log.clone(), 2); }
+    { const lazy = untouched(new Token(log), 1, 2, 3, 4); }
+    if (log.value.n.load() !== 7) throw new Error("unopened input");
+    log.value.n.store(0);
+    { const pending = steps(log.clone(), 2); }
     ${loop} (const item of steps(log.clone(), 2)) { break; }
     if (log.value.n.load() !== 0) throw new Error("unrequested item");
     ${loop} (const item of steps(log.clone(), 2)) { if (item === 2) break; }
