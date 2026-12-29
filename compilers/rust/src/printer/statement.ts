@@ -395,8 +395,15 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
     out.text("{");
     out.depth += 1;
     out.line();
-    out.text(binding(tree, row.error));
-    out.text(" = 'catch");
+    const local = tree.localName(row.error);
+    if (local !== null && local.authored) {
+        bindingAttributes(out, tree, row.error);
+        out.text(tree.mutable(row.error) ? "let mut " : "let ");
+        origin(out, tree, row.error, true, false);
+        out.text(binding(tree, row.error));
+        out.text(" = ");
+    }
+    out.text("'catch");
     out.text(label);
     out.text(": {");
     out.depth += 1;

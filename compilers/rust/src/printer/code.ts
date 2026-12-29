@@ -722,7 +722,7 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
         return out.executor();
     }
     if (name === "executor-owner") {
-        expression(out, tree, row.value);
+        out.executorName();
         return out.text(".clone()");
     }
     if (name === "retirement") {
@@ -927,7 +927,9 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
         out.text(")");
     }
     if (row.retainExecutor) {
-        out.text("; let ts0_executor = ts0_executor.clone()");
+        out.text("; let ts0_executor = ");
+        out.executorName();
+        out.text(".clone()");
     }
     out.text("; move |");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {

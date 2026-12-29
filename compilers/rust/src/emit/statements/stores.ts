@@ -37,7 +37,7 @@ export function replace(
     const selected: borrow<Location | null> = is<WrittenStore<Use>>(node) ? node.place.place : node.place.place;
     const root = selected === null ? null : selected.root;
     const written = is<BindingRef>(root) ? root : null;
-    const entry = outcomesAt(event, frame.context).replacement;
+    const entry = outcomesAt(page.body, event, frame.context).replacement;
     if (entry === null) {
         let store = new Store(place, value);
         store.authored = written === null ? null : frame.name(written);

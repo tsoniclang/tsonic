@@ -6,6 +6,8 @@ import { type mut, type uint32 } from "@platform/core";
 // Text only grows. Nothing is read back or indented a second time.
 export class Writer {
     private pieces: TextPieces;
+    private suffix: TextPieces | null;
+    private usesExecutor: boolean;
     authored: List<Authored>;
     lineNumber: uint32;
     depth: uint32;
@@ -16,6 +18,8 @@ export class Writer {
 
     constructor() {
         this.pieces = createText();
+        this.suffix = null;
+        this.usesExecutor = false;
         this.authored = createList<Authored>();
         this.lineNumber = 1;
         this.surface = false;
@@ -29,11 +33,34 @@ export class Writer {
         if (this.ownsExecutor) {
             this.text("&");
         }
+        this.executorName();
+    }
+
+    executorName(this: mut<Writer>): void {
+        this.usesExecutor = true;
         this.text("ts0_executor");
     }
 
+    beginExecutor(this: mut<Writer>): void {
+        this.suffix = createText();
+        this.usesExecutor = false;
+    }
+
+    endExecutor(this: mut<Writer>): void {
+        if (this.suffix !== null) {
+            const body = finishText(this.suffix);
+            this.suffix = null;
+            appendText(this.pieces, this.usesExecutor ? "ts0_executor" : "_");
+            appendText(this.pieces, body);
+        }
+    }
+
     text(this: mut<Writer>, part: string): void {
-        appendText(this.pieces, part);
+        if (this.suffix !== null) {
+            appendText(this.suffix, part);
+        } else {
+            appendText(this.pieces, part);
+        }
     }
 
     line(this: mut<Writer>): void {

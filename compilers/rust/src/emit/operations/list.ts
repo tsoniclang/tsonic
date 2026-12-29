@@ -67,7 +67,7 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
     args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));
     const call = new Builtin(path, frame.tree.expressions.run(args), true);
     const value = frame.expression(call);
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
     if (
         is<Path>(outcome) &&
         (!is<Raise>(outcome.transfer.pending.reason) ||
@@ -97,7 +97,7 @@ export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: 
     const event = eventAt(page.body, row.begin);
     args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));
     const name = row.mode.mutable() ? "tsonic_runtime::slice::split_mut" : "tsonic_runtime::slice::split";
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
     const call = new Builtin(name, frame.tree.expressions.run(args), is<Path>(outcome));
     const value = frame.expression(call);
     let result = value;

@@ -151,8 +151,17 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
             const form = page.body.form;
             const split = !frame.assembled && is<ConstructorBody>(form) && form.receiver.position === root.position;
             if (!split) {
-                const name = frame.name(root);
-                frame.tree.markWrite(name);
+                let changesRoot = rowCount(place.path) !== 0 || !is<SelectOnly>(use.access);
+                for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+                    if (is<Deref>(rowAt(place.path, i))) {
+                        changesRoot = false;
+                        break;
+                    }
+                }
+                if (changesRoot) {
+                    const name = frame.name(root);
+                    frame.tree.markWrite(name);
+                }
             } else if (is<Lend>(use.access) && rowCount(place.path) !== 0) {
                 const head = rowAt(place.path, 0);
                 if (is<FieldPath>(head)) {

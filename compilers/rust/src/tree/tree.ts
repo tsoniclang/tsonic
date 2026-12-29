@@ -167,13 +167,13 @@ export class Tree {
             const place = this.expressions.at(row.place);
             if (is<Variable>(place)) {
                 const name = place.name;
-                const wanted = this.bindings.at(name).wanted;
-                if (wanted !== null && wanted === "part") {
+                const target = this.bindings.at(name);
+                if (target.local !== null || target.wanted === "part") {
                     this.writeBinding(name, loop);
                 }
             }
         } else if (is<Handled>(row)) {
-            this.assigned(row.error, loop);
+            this.assigned(row.error, false);
         } else if (is<Hold>(row)) {
             this.assigned(row.target, false);
         } else if (is<Assign>(row)) {

@@ -18,7 +18,7 @@ import { Path, MoveValue, CopyValue } from "@program/targets/control/events";
 import { Evaluate, Request, RequestExits, Traversal as NativeLoop, Hold, exitLoop } from "../../tree/statement.js";
 import { Method } from "../../tree/expression.js";
 import { operand, writeUse } from "../expressions/expression.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { contextIndex, eventAt, outcomesAt } from "../frame/events.js";
 import { suspend } from "../suspension/resume.js";
 import { depart } from "./exits.js";
 
@@ -72,12 +72,12 @@ export function request(
         if (waiting !== null) {
             for (let i: uint32 = 0; i < rowCount(waiting.cases); i += 1) {
                 const active = rowAt(waiting.cases, i);
-                if (active.context === frame.context) {
+                if (active.context === contextIndex(page.body, eventAt(page.body, waiting.point), frame.context)) {
                     closing = suspend(frame, page, waiting, active);
                 }
             }
         }
-        const answers = outcomesAt(request, frame.context);
+        const answers = outcomesAt(page.body, request, frame.context);
         const failure: borrow<Outcome | null> = answers.failed;
         frame.begin();
         if (is<Path>(failure)) {
@@ -89,7 +89,7 @@ export function request(
         return null;
     }
     const access = loop.deliver.access;
-    const index = is<Elements>(kind) ? kind.index : null;
+    const index = is<Elements | Scalars>(kind) ? kind.index : null;
     const scalar = is<Scalars>(kind);
     const changing = !scalar && !loop.deliver.sourceUnchanged;
     const binding = page.body.binding(loop.item);
@@ -100,7 +100,8 @@ export function request(
     let iter = source;
     const collectionType = page.body.expression(loop.source.expression).type;
     if (scalar) {
-        iter = frame.expression(new Method(source, "chars"));
+        const chars = frame.expression(new Method(source, "chars"));
+        iter = index === null ? chars : frame.expression(new Method(chars, "enumerate"));
     } else if (!changing && index !== null) {
         const method = is<MoveValue>(access)
             ? "into_iter"
@@ -118,14 +119,9 @@ export function request(
     return new NativeLoop(iter, target, index === null ? null : frame.name(index), copy, changing);
 }
 
-export function deliver(
-    frame: mut<Frame>,
-    page: Source,
-    loop: Traversal<Use, Suspension, ItemDelivery>,
-    item: ExpressionId,
-): void {
+export function deliver(frame: mut<Frame>, page: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     const event = eventAt(page.body, loop.deliver.point);
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
+    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).completed;
     if (is<Path>(outcome)) {
         depart(frame, page, outcome.transfer, null, null);
     }
@@ -137,7 +133,11 @@ export function exhaust(
     loop: Traversal<Use, Suspension, ItemDelivery>,
     label: uint32,
 ): void {
-    const result: borrow<Outcome | null> = outcomesAt(eventAt(page.body, loop.request), frame.context).exhausted;
+    const result: borrow<Outcome | null> = outcomesAt(
+        page.body,
+        eventAt(page.body, loop.request),
+        frame.context,
+    ).exhausted;
     if (is<Path>(result)) {
         depart(frame, page, result.transfer, null, null);
         if (!is<Point>(result.transfer.arrival)) {

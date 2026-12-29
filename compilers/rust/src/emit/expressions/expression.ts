@@ -583,7 +583,7 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
         if (!event.reachable) {
             continue;
         }
-        const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+        const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
         if (!is<Path>(outcome)) {
             continue;
         }

@@ -144,8 +144,9 @@ function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: A
         return;
     }
     const label = arrival.body.position;
-    const failed = is<Raise>(exit.pending.reason);
     const source = exit.pending.payload;
+    const reason = exit.pending.reason;
+    const failed = is<Raise>(reason) || (is<Closing>(reason) && source !== null);
     const payload = is<ReturnResult>(exit.pending.reason) && source !== null ? frame.name(source) : null;
     frame.begin();
     if (next < rowCount(exit.continuation)) {
@@ -156,7 +157,7 @@ function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: A
     const resume = new Resume(index, continuation, failed, payload);
     const last = next + 1 === rowCount(exit.continuation) ? rowAt(exit.continuation, next) : null;
     const after = is<Normal>(exit.pending.reason) && is<Point>(last) ? last : null;
-    appendRow(frame.routes, new FinalizerRoute(label, resume, after, failed && is<Finish>(last)));
+    appendRow(frame.routes, new FinalizerRoute(arrival, resume, after, is<Raise>(reason) && is<Finish>(last)));
     frame.statement(new Pause(label, index, failed, payload));
 }
 
@@ -263,7 +264,7 @@ function unitCall(frame: Frame, page: Source, node: Sequence, id: StatementRef):
     if (!invokeAt.reachable || !continues(frame, page, invokeAt)) {
         return false;
     }
-    const failed: borrow<Outcome | null> = outcomesAt(invokeAt, frame.context).failed;
+    const failed: borrow<Outcome | null> = outcomesAt(page.body, invokeAt, frame.context).failed;
     return is<Path>(failed) && is<Raise>(failed.transfer.pending.reason) && terminalEnd(page, node, failed.transfer);
 }
 
@@ -280,7 +281,7 @@ export function chainStart(frame: Frame, page: Source, node: Sequence): uint32 {
     if (!event.reachable || !continues(frame, page, event)) {
         return first;
     }
-    const left: borrow<Outcome | null> = outcomesAt(event, frame.context).left;
+    const left: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
     if (!is<Path>(left) || left.transfer.pending.payload !== null || !terminalEnd(page, node, left.transfer)) {
         return first;
     }
@@ -333,7 +334,7 @@ export function proceed(frame: mut<Frame>, page: Source, at: Point): void {
     if (!event.reachable) {
         return;
     }
-    const answers = outcomesAt(event, frame.context);
+    const answers = outcomesAt(page.body, event, frame.context);
     if (answers.completesReceiver) {
         assembleReceiver(frame, page);
     }
@@ -347,6 +348,6 @@ export function continues(frame: Frame, page: Source, event: Event): boolean {
     if (!event.reachable) {
         return true;
     }
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
+    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).completed;
     return !is<Path>(outcome) || (is<Point>(outcome.transfer.arrival) && unchanged(page, outcome.transfer));
 }

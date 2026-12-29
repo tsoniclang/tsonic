@@ -19,7 +19,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { Error, is, type uint32 } from "@platform/core";
 import { Path, ValueDelivery, ErrorDelivery, ExhaustedDelivery } from "@program/targets/control/events";
 import { Delivery as Receive } from "../../tree/statement.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { contextIndex, eventAt, deliveryAt, outcomesAt } from "../frame/events.js";
 import { depart } from "../statements/exits.js";
 import { closePaused } from "./close.js";
 
@@ -34,12 +34,12 @@ export function awaitValue(
 ): ExpressionId {
     for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
         const active = rowAt(wait.cases, i);
-        if (active.context !== frame.context) {
+        if (active.context !== contextIndex(page.body, eventAt(page.body, wait.point), frame.context)) {
             continue;
         }
         const target = frame.fresh();
         const closed = suspend(frame, page, wait, active);
-        const answer = outcomesAt(eventAt(page.body, wait.point), active.context);
+        const answer = deliveryAt(page.body, eventAt(page.body, wait.point), wait, active);
         const failure: borrow<Outcome | null> = answer.failed;
         frame.begin();
         if (is<Path>(failure)) {
@@ -62,7 +62,7 @@ import type { Suspension, Resumption, Delivery } from "@program/targets/control/
 
 export function suspend(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): Block | null {
     proceed(frame, page, wait.point);
-    const closed: borrow<Outcome | null> = outcomesAt(eventAt(page.body, wait.pending), active.context).closed;
+    const closed: borrow<Outcome | null> = deliveryAt(page.body, eventAt(page.body, wait.pending), wait, active).closed;
     if (!is<Path>(closed)) {
         return null;
     }
@@ -79,7 +79,7 @@ export function resume(
     delivery: Delivery,
 ): void {
     const at = is<ErrorDelivery | ExhaustedDelivery>(delivery) ? wait.point : wait.resume;
-    const answers = outcomesAt(eventAt(page.body, at), active.context);
+    const answers = deliveryAt(page.body, eventAt(page.body, at), wait, active);
     const outcome: borrow<Outcome | null> = is<ErrorDelivery>(delivery)
         ? answers.failed
         : is<ExhaustedDelivery>(delivery)
@@ -102,10 +102,13 @@ function sameResumeEnd(frame: Frame, page: Source, node: Sequence, wait: Suspens
     }
     const active = rowAt(wait.cases, 0);
     const event = eventAt(page.body, wait.resume);
-    if (active.context !== frame.context || !continues(frame, page, event)) {
+    if (
+        active.context !== contextIndex(page.body, eventAt(page.body, wait.point), frame.context) ||
+        !continues(frame, page, event)
+    ) {
         return false;
     }
-    const closed: borrow<Outcome | null> = outcomesAt(eventAt(page.body, wait.pending), active.context).closed;
+    const closed: borrow<Outcome | null> = deliveryAt(page.body, eventAt(page.body, wait.pending), wait, active).closed;
     if (!is<Path>(closed)) {
         return false;
     }
@@ -113,12 +116,12 @@ function sameResumeEnd(frame: Frame, page: Source, node: Sequence, wait: Suspens
     if (!is<EntryKey>(suffix) || !lastEnd(page, node.scope, suffix, true)) {
         return false;
     }
-    const answers = outcomesAt(event, active.context);
+    const answers = deliveryAt(page.body, event, wait, active);
     const completed: borrow<Outcome | null> = answers.completed;
     if (is<Path>(completed) && (!is<Point>(completed.transfer.arrival) || !unchanged(page, completed.transfer))) {
         return false;
     }
-    const failed: borrow<Outcome | null> = outcomesAt(eventAt(page.body, wait.point), active.context).failed;
+    const failed: borrow<Outcome | null> = deliveryAt(page.body, eventAt(page.body, wait.point), wait, active).failed;
     return (
         !is<Path>(failed) ||
         (is<Raise>(failed.transfer.pending.reason) &&
@@ -138,7 +141,7 @@ function sameReturnEnd(frame: Frame, page: Source, node: Sequence, id: Statement
         if (!continues(frame, page, event)) {
             return false;
         }
-        const left: borrow<Outcome | null> = outcomesAt(event, frame.context).left;
+        const left: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
         if (is<Path>(left)) {
             return (
                 is<ReturnResult>(left.transfer.pending.reason) &&
@@ -162,7 +165,10 @@ function deliveredValue(frame: Frame, page: Source, use: Use): boolean {
     const expression = page.body.expression(use.expression);
     for (let i: uint32 = 0; i < rowCount(expression.events); i += 1) {
         const event = rowAt(expression.events, i);
-        if (event.reachable && (!continues(frame, page, event) || is<Path>(outcomesAt(event, frame.context).failed))) {
+        if (
+            event.reachable &&
+            (!continues(frame, page, event) || is<Path>(outcomesAt(page.body, event, frame.context).failed))
+        ) {
             return false;
         }
     }

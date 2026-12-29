@@ -5,7 +5,6 @@ import { createList, rowCount, rowAt } from "@platform/list";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { PairIndex } from "@base/identity/pair-index";
-import { StatementRef } from "@core/bodies/structure";
 
 import { Binding } from "../../tree/binding.js";
 import { Type } from "../../tree/type.js";
@@ -13,7 +12,7 @@ import { environmentName } from "../../layout/environment.js";
 import { concat } from "../../platform/format.js";
 import { Forms, contentType } from "../types/typing.js";
 import type { Source } from "./source.js";
-import type { Guard } from "@program/targets/control/events";
+import type { FinalizeAt, Guard } from "@program/targets/control/events";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
 import type { BindingRef, ExpressionRef, Point } from "@core/bodies/structure";
 import type { borrow, mut, owned, uint32 } from "@platform/core";
@@ -30,12 +29,12 @@ import type { Expression } from "../../tree/expression.js";
 export type ExpressionId = Id<Expression>;
 
 export class FinalizerRoute implements ImplicitlyCopyable {
-    readonly label: uint32;
+    readonly entry: FinalizeAt;
     readonly resume: Resume;
     readonly after: Point | null;
     readonly raises: boolean;
-    constructor(label: uint32, resume: Resume, after: Point | null, raises: boolean) {
-        this.label = label;
+    constructor(entry: FinalizeAt, resume: Resume, after: Point | null, raises: boolean) {
+        this.entry = entry;
         this.resume = resume;
         this.after = after;
         this.raises = raises;
@@ -46,7 +45,7 @@ export class Frame {
     tree: mut<Tree, tree>;
     readonly owner: uint32;
     readonly storage: List<Home>;
-    context: uint32;
+    context: FinalizeAt | null;
     assembled: boolean;
     private blocks: Uint32Vector;
     private pending: IdList<Statement>;
@@ -60,8 +59,6 @@ export class Frame {
     private exits: Uint32Vector;
     private continues: Uint32Vector;
     environment: Id<Binding> | null;
-    private points: PairIndex;
-    private joins: PairIndex;
     readonly first: uint32;
     bindDirect(this: mut<Frame>, home: BindingRef, value: ExpressionRef, target: ClosureId): void {
         this.direct.insert(home.position, 0, target.position);
@@ -117,7 +114,7 @@ export class Frame {
         this.owner = body.owner.serial;
         this.storage = move(storage);
 
-        this.context = 0;
+        this.context = null;
         this.assembled = false;
         this.blocks = new Uint32Vector(0xffff_ffff);
         this.pending = new IdList<Statement>();
@@ -131,8 +128,6 @@ export class Frame {
         this.exits = new Uint32Vector(0xffff_ffff);
         this.continues = new Uint32Vector(0xffff_ffff);
         this.environment = null;
-        this.points = new PairIndex();
-        this.joins = new PairIndex();
         this.blocks.append(0);
     }
     openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
@@ -173,22 +168,6 @@ export class Frame {
     local(this: mut<Frame>, id: BindingRef): ExpressionId {
         const name = this.name(id);
         return this.tree.read(name);
-    }
-    destination(this: mut<Frame>, point: Point, context: uint32): uint32 {
-        const node = point.node;
-        const pos = is<StatementRef>(node) ? node.position * 2 : node.position * 2 + 1;
-        const number = this.points.lookup(pos, point.phase);
-        const index = number === null ? this.points.count() : number;
-        if (number === null) {
-            this.points.insert(pos, point.phase, index);
-        }
-        const label = this.joins.lookup(index, context);
-        if (label !== null) {
-            return label;
-        }
-        const next = this.joins.count();
-        this.joins.insert(index, context, next);
-        return next;
     }
     begin(this: mut<Frame>): void {
         this.blocks.append(this.pending.count());

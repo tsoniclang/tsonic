@@ -22,7 +22,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { is, type uint32 } from "@platform/core";
 import { Path } from "@program/targets/control/events";
 import { Offer } from "../../tree/statement.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { contextIndex, eventAt, deliveryAt } from "../frame/events.js";
 import { depart, lastEnd } from "../statements/exits.js";
 
 import type { mut } from "@platform/core";
@@ -32,7 +32,7 @@ import type { Suspension, Resumption } from "@program/targets/control/events";
 export function closeUnopened(frame: mut<Frame>, page: Source, initial: Suspension): void {
     for (let i: uint32 = 0; i < rowCount(initial.cases); i += 1) {
         const active = rowAt(initial.cases, i);
-        if (active.context === frame.context) {
+        if (active.context === contextIndex(page.body, eventAt(page.body, initial.point), frame.context)) {
             frame.begin();
             closePaused(frame, page, initial, active);
             const closed = frame.end();
@@ -44,7 +44,7 @@ export function closeUnopened(frame: mut<Frame>, page: Source, initial: Suspensi
 
 export function closePaused(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): void {
     const event = eventAt(page.body, wait.pending);
-    const outcome: borrow<Outcome | null> = outcomesAt(event, active.context).closed;
+    const outcome: borrow<Outcome | null> = deliveryAt(page.body, event, wait, active).closed;
     if (is<Path>(outcome)) {
         if (!forwardClose(frame, page, outcome.transfer, active)) {
             depart(frame, page, outcome.transfer, null, active.outstanding);

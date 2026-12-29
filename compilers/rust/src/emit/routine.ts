@@ -89,9 +89,11 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
         );
     }
     const held = effects.waits && !effects.yields;
+    let hasExecutor = false;
     for (let i: uint32 = 0; i < rowCount(signature.implicit); i += 1) {
         const input = rowAt(signature.implicit, i);
         if (is<Executor>(input.purpose)) {
+            hasExecutor = true;
             const key = callerParameter(frame.tree, page.layout, inputs, held);
             if (key === null) {
                 return internal("selected executor parameter", body.definition.site);
@@ -103,7 +105,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const form = body.form;
     const owner = is<ConstructorBody>(form) ? form.receiver : signature.receiver;
     item.ownerBorrowed = owner !== null && page.layout.lifetime(body.binding(owner).type);
-    item.holdsExecutor = held && rowCount(signature.implicit) !== 0;
+    item.hasExecutor = hasExecutor;
     return item;
 }
 

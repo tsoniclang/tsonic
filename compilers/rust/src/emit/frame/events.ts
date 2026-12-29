@@ -1,12 +1,18 @@
-import type { List } from "@platform/list";
+import { Error, is, type borrow, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
-import { is } from "@platform/core";
-import { StatementRef } from "@core/bodies/structure";
-
-import type { Point } from "@core/bodies/structure";
-import type { borrow, uint32 } from "@platform/core";
+import { StatementRef, type Point } from "@core/bodies/structure";
+import { Sequence, type StatementKind } from "@core/bodies/statements";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import { type Event, Outcomes } from "@program/targets/control/events";
+import {
+    type Event,
+    type FinalizeAt,
+    type ItemDelivery,
+    Outcomes,
+    type Resumption,
+    samePoint,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
 
 export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
     const node = point.node;
@@ -16,10 +22,34 @@ export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
     return rowAt(body.expression(node).events, point.phase);
 }
 
-export function outcomesAt(event: Event, context: uint32): borrow<Outcomes, event> {
-    const answers: borrow<Outcomes | List<Outcomes>> = event.outcomes;
-    if (is<Outcomes>(answers)) {
-        return answers;
+export function contextIndex(body: SelectedBody, event: Event, active: FinalizeAt | null): uint32 {
+    if (active === null && is<Outcomes>(event.outcomes)) {
+        return 0;
     }
-    return rowAt(answers, context);
+    const id = active === null ? body.root : active.body;
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(id).kind;
+    if (!is<Sequence>(node)) {
+        throw new Error("Expected a selected sequence entry");
+    }
+    const entry = active === null ? 0 : active.context;
+    if (samePoint(event.point, node.enter)) {
+        return entry;
+    }
+    return event.index(eventAt(body, node.enter).at(entry).context);
+}
+
+export function outcomesAt(body: SelectedBody, event: Event, active: FinalizeAt | null): borrow<Outcomes, event> {
+    return event.at(contextIndex(body, event, active));
+}
+
+export function deliveryAt(
+    body: SelectedBody,
+    event: Event,
+    wait: Suspension,
+    active: Resumption,
+): borrow<Outcomes, event> {
+    if (samePoint(event.point, wait.point)) {
+        return event.at(active.context);
+    }
+    return event.at(event.index(eventAt(body, wait.point).at(active.context).context));
 }

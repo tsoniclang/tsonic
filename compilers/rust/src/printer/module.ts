@@ -87,6 +87,10 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
                         ? "mut self"
                         : "self",
             );
+        } else if (row.hasExecutor && i + 1 === row.inputs.count) {
+            out.beginExecutor();
+            out.text(": ");
+            printType(out, tree, input.type);
         } else {
             parameter(out, tree, input);
         }
@@ -108,10 +112,13 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         producer(out, tree, row);
     } else {
         out.text(" ");
-        out.ownsExecutor = row.holdsExecutor;
+        out.ownsExecutor = row.hasExecutor && row.effects.waits;
         block(out, tree, row.body);
         out.ownsExecutor = false;
         endImplementation(out, row);
+    }
+    if (row.hasExecutor) {
+        out.endExecutor();
     }
     if (symbol !== null) {
         fixedExport(out, tree, row, symbol);

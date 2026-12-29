@@ -1,3 +1,5 @@
+import { Literal as NativeLiteral } from "../../tree/literal.js";
+import { samePoint } from "@program/targets/control/events";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { logicalRight } from "../values/number.js";
 import { proceed, continues } from "../statements/exits.js";
@@ -58,13 +60,13 @@ import {
     type Statement,
 } from "../../tree/statement.js";
 import { Negated, Truth, IfValue, TailValue, Binary, Optional, Method } from "../../tree/expression.js";
-import { Type, Parameter } from "../../tree/type.js";
+import { Parameter } from "../../tree/type.js";
 
 import { type Block } from "../../tree/block.js";
 import { type Binding } from "../../tree/binding.js";
 import { fieldPath } from "../../layout/packed.js";
 import { type ExpressionId } from "../frame/frame.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { contextIndex, eventAt, outcomesAt } from "../frame/events.js";
 import { placeText } from "../frame/link.js";
 import { writeUse, writeExpression, operand } from "../expressions/expression.js";
 import { assembleReceiver } from "../expressions/construction.js";
@@ -320,7 +322,7 @@ function writePatternCheck(frame: mut<Frame>, page: Source, id: StatementRef, no
     const check: borrow<Fault | BoundCheck | null> = event.check;
     const proven =
         is<BoundCheck>(check) && (is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !page.layout.test));
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
     if (!proven && is<Path>(outcome)) {
         frame.begin();
         depart(frame, page, outcome.transfer, null, null);
@@ -473,7 +475,10 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
         frame.statement(new If(inverted, yes, no));
     }
     const next = frame.end();
-    const head = frame.closeLoop(label, prepare, test);
+    const literal = test === null ? null : frame.tree.expressions.at(test);
+    const always =
+        prepare.count === 0 && is<NativeLiteral>(literal) && literal.type.name === "bool" && literal.bits.word3 !== 0;
+    const head = frame.closeLoop(label, prepare, always ? null : test);
     frame.statement(new Repeat(label, body, next, null, head));
 }
 
@@ -493,8 +498,7 @@ function writeTraversal(
     frame.openLoop(id.position, true);
     frame.begin();
     const scan = request(frame, page, node, new TraversalInput(id.position, source, cursor));
-    const item = frame.local(node.item);
-    deliver(frame, page, node, item);
+    deliver(frame, page, node);
     writeStatement(frame, page, node.body);
     const body = frame.end();
     const none = empty(frame);
@@ -520,12 +524,12 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
     protectedBody(frame, page, node);
     const body = frame.end();
     const cleanup = block(frame, page, finalizer);
-    let forward = native && page.body.signature.fails;
+    let forward = native && !node.leavesFinalizer && page.body.signature.fails;
     let present = false;
     let carries = false;
     for (let i: uint32 = start; i < rowCount(frame.routes); i += 1) {
         const route = rowAt(frame.routes, i);
-        if (route.label !== finalizer.position) {
+        if (route.entry.body.position !== finalizer.position) {
             continue;
         }
         present = true;
@@ -533,7 +537,7 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
             carries = true;
         }
         const after = route.after;
-        if (!route.raises && (after === null || !sameAfter(after, node.after))) {
+        if (!route.raises && (after === null || !samePoint(after, node.after))) {
             forward = false;
         }
     }
@@ -551,7 +555,7 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
             let routes = new IdList<Statement>();
             for (let i: uint32 = start; i < rowCount(frame.routes); i += 1) {
                 const route = rowAt(frame.routes, i);
-                if (route.label === finalizer.position) {
+                if (route.entry.body.position === finalizer.position) {
                     routes.append(frame.tree.addStatement(route.resume, false));
                 }
             }
@@ -560,18 +564,6 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
         }
     }
     point(frame, page, node.after);
-}
-
-function sameAfter(a: Point, b: Point): boolean {
-    const left = a.node;
-    const right = b.node;
-    return (
-        is<StatementRef>(left) &&
-        is<StatementRef>(right) &&
-        left.position === right.position &&
-        left.owner.serial === right.owner.serial &&
-        a.phase === b.phase
-    );
 }
 
 function resumesWaiting(page: Source, finalizer: StatementRef): boolean {
@@ -623,7 +615,7 @@ function throughFinalizer(
         if (!continues(frame, page, event)) {
             return null;
         }
-        const left: borrow<Outcome | null> = outcomesAt(event, frame.context).left;
+        const left: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
         if (is<Path>(left)) {
             const exit: borrow<Departure> = left.transfer;
             const arrival = exit.arrival;
@@ -669,7 +661,7 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
         return false;
     }
     const invoke = eventAt(page.body, call.invoke);
-    const failed: borrow<Outcome | null> = outcomesAt(invoke, frame.context).failed;
+    const failed: borrow<Outcome | null> = outcomesAt(page.body, invoke, frame.context).failed;
     if (
         !is<Path>(failed) ||
         !is<Raise>(failed.transfer.pending.reason) ||
@@ -755,7 +747,7 @@ function writeOffer(frame: mut<Frame>, page: Source, id: StatementRef, node: Off
     const wait: borrow<Suspension> = node.waiting;
     for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
         const active = rowAt(wait.cases, i);
-        if (active.context !== frame.context) {
+        if (active.context !== contextIndex(page.body, eventAt(page.body, wait.point), frame.context)) {
             continue;
         }
         const closing = suspend(frame, page, wait, active);
@@ -781,7 +773,7 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
     if (event.resumesWaiting) {
         return;
     }
-    const answers = outcomesAt(event, frame.context);
+    const answers = outcomesAt(page.body, event, frame.context);
     if (answers.completesReceiver) {
         assembleReceiver(frame, page);
     }
@@ -811,7 +803,7 @@ function returnsCall(frame: Frame, page: Source, id: StatementRef): boolean {
         return false;
     }
     const event = eventAt(page.body, call.invoke);
-    const failed: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+    const failed: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
     return is<Path>(failed) && is<Raise>(failed.transfer.pending.reason) && directFinish(page, failed.transfer);
 }
 
@@ -822,7 +814,7 @@ function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: Express
         if (!event.reachable) {
             continue;
         }
-        const answers = outcomesAt(event, frame.context);
+        const answers = outcomesAt(page.body, event, frame.context);
         const exit: borrow<Outcome | null> = answers.left;
         if (is<Path>(exit)) {
             if (value !== null && directFinish(page, exit.transfer) && returnsCall(frame, page, id)) {
@@ -912,10 +904,6 @@ function protectedBody(frame: mut<Frame>, page: Source, node: Protected): void {
     }
     const error = handler.error;
     const name = frame.handler(handler.body.position, error);
-    const type = error === null ? new Type("tsonic_runtime::Failure", null, null, null) : frame.type(page, error);
-    let declaration = new Local(new Parameter(name, type));
-    declaration.authored = error !== null;
-    frame.statement(declaration);
     const body = block(frame, page, node.body);
     const caught = block(frame, page, handler.body);
     const fallsThrough = completes(frame, page, node.body);
@@ -934,6 +922,6 @@ function completes(frame: Frame, page: Source, id: StatementRef): boolean {
     if (event.resumesWaiting) {
         return true;
     }
-    const normal: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
+    const normal: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).completed;
     return is<ContinueHere>(normal) || (is<Path>(normal) && is<Point>(normal.transfer.arrival));
 }
