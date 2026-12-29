@@ -16,9 +16,9 @@
  * its stamps across all drafts, nested functions and relocations.
  *
  * evaluate/client/{bodies,builder,functions,instances,operations,references,releases,routes}
- * program/{client,machine-ends,publication,walk,entry/conversions,typing/instances}
+ * program/{client,machine-ends,publication,walk,entry/conversions,typing/expressions,typing/instances}
  * program/ownership/{construction,ending,forms,mutations,pattern,replay,ticket,ticket/frame}
- * verify/{draft,model,random/observations,random/placement}
+ * verify/{cleanup/produced,draft,model,random/observations,random/placement}
  * evaluate/build.mjs and verify/bodies.mjs pass the test project to the draft.
  * Verification homes and error slots added after sealing stay with verification.
  */
@@ -35,7 +35,7 @@ import { type PlaceId } from "../storage/place.js";
 import { type SlotId, type SlotName } from "../storage/slot.js";
 import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { BindingRef, BodyStamp, ExpressionRef, Phase, Point, ScopeRef, StatementRef } from "./structure.js";
-import type { Child, OpenScalar, Pause } from "./links.js";
+import type { Child, OpenQuotation, OpenScalar, Pause } from "./links.js";
 import type { StatementKind } from "./statements.js";
 import type { ExpressionKind } from "./expressions.js";
 import type { Target } from "../operations/call.js";
@@ -106,7 +106,7 @@ export class Builder {
     endExpression(
         this: mut<Builder>,
         id: ExpressionRef,
-        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar>,
+        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation>,
     ): void {
         design();
     }

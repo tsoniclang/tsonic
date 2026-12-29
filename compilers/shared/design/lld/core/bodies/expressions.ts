@@ -282,17 +282,8 @@ export class Construct<U> {
     }
 }
 
-/** [lld] Initialize the selected number of elements. */
-export class Fill<U> {
-    /** [lld] Element count with its checks. */
-    readonly count: origins<U, count>;
-    /** [lld] Selected initializer for the fill. */
-    readonly value: origins<U, value>;
-
-    constructor(count: owned<U>, value: owned<U>) {
-        design();
-    }
-}
+/** [lld] Initialize every element to zero. The closed array type supplies extent and element type. */
+export class Fill implements ImplicitlyCopyable {}
 
 /** [lld] Evaluate and combine the written pieces. */
 export class Interpolate<U> {
@@ -382,7 +373,7 @@ export type ExpressionKind<U, C, W> =
     | ShortCircuit<U>
     | Coalesce<U>
     | Construct<U>
-    | Fill<U>
+    | Fill
     | Interpolate<U>
     | FunctionValue<U>
     | Call<U, C>
