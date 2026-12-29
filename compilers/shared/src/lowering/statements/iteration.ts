@@ -63,7 +63,7 @@ import { granted } from "../expressions/expressions.js";
 import type { Frame } from "../frame/frame.js";
 import { extended, through } from "../places/places.js";
 import { widen } from "../places/unions.js";
-import { explicit, read } from "../places/transfers.js";
+import { copied, explicit, read } from "../places/transfers.js";
 import { install } from "../values/values.js";
 
 // One loop over the values of a source. Between `open` and `close` the current block is that of one round.
@@ -339,9 +339,7 @@ export function relay(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: 
     frame.beginExpression();
     frame.occurrences.expression(frame.builder, origin, action.element);
     const place = frame.builder.place(item);
-    const value = action.copy
-        ? read(frame, node, place, ownedPassing, new Acquire())
-        : explicit(frame, node, place, true);
+    const value = action.copy ? copied(frame, node, place).slot : explicit(frame, node, place, true);
     const use = new Read(binding, frame.builder.acquisition(null));
     frame.occurrences.endExpression(frame.builder, use, ownedPassing, null);
     const transfer = frame.builder.point(new Acquire());

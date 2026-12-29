@@ -1,7 +1,6 @@
 import {
     Test as DecisionPhase,
     Activate,
-    Acquire,
     ProofOnly,
     Complete as CompletePhase,
     Install as InstallPhase,
@@ -43,7 +42,7 @@ import { partsOf } from "../calls/joining.js";
 import { pinParent, unpin } from "../places/pins.js";
 import { projected, through } from "../places/places.js";
 import { test, widen, widenArm } from "../places/unions.js";
-import { deliverSlot, read, viewedAt } from "../places/transfers.js";
+import { copied, deliverSlot, read, viewed } from "../places/transfers.js";
 import { operand } from "../values/values.js";
 
 function destination(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, cell: boolean): PlaceId | null {
@@ -235,11 +234,10 @@ function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Exte
     const held = through(frame, loan);
     frame.occurrences.expression(frame.builder, origin, target.type);
     let inputs = new IdList<Taken>();
-    const old = frame.builder.point(new ObservePhase());
-    const previous = viewedAt(frame, target.node, held, ownedPassing, target.type, old);
-    const operand = new StoreOperand(old, frame.builder.binding(previous));
-    retainedRead(frame, origin, previous);
-    inputs.append(frame.builder.rows.taken.add(previous));
+    const previous = copied(frame, target.node, held);
+    const operand = new StoreOperand(previous.at, frame.builder.binding(previous.slot));
+    retainedRead(frame, origin, previous.slot);
+    inputs.append(frame.builder.rows.taken.add(previous.slot));
     const parts = partsOf(rows, action.value);
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
         const value = expression(frame, rows, parts.at(position));
@@ -277,13 +275,12 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     const loan = read(frame, target.node, place, mutablePassing, new ProofOnly());
     const held = through(frame, loan);
     const mode = is<DirectCall>(call) ? frame.targets.access(call.target, 0) : readPassing;
-    const copied = is<DirectCall>(call) && rows.copies(rows.argument(call.first, 0));
-    const access = copied ? ownedPassing : mode;
-    const old = frame.builder.point(access.owned() ? new ObservePhase() : new Acquire());
+    const copies = is<DirectCall>(call) && rows.copies(rows.argument(call.first, 0));
+    const access = copies ? ownedPassing : mode;
     const stored = frame.builder.rows.places.at(held).type;
-    const previous = viewedAt(frame, target.node, held, access, stored, old);
-    const lent = deliverSlot(frame, target.node, previous, mode, new ProofOnly());
-    const operand = new StoreOperand(old, frame.builder.binding(lent));
+    const previous = viewed(frame, target.node, held, access, stored);
+    const lent = deliverSlot(frame, target.node, previous.slot, mode, new ProofOnly());
+    const operand = new StoreOperand(previous.at, frame.builder.binding(lent));
     const input = supplied(frame, rows, action.call, lent);
     const value = widen(frame, result, result.type, target.type, input);
     if (!frame.stopped()) {
