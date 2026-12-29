@@ -334,7 +334,7 @@ export class Known {
         if (is<Comparison>(meaning)) {
             return this.both(meaning.left, meaning.right);
         }
-        if (is<Calculation | BoundCalculation>(meaning)) {
+        if (is<Calculation>(meaning)) {
             return this.both(meaning.left, meaning.right);
         }
         if (is<ShortCircuit>(meaning)) {
