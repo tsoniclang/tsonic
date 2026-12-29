@@ -211,7 +211,7 @@ export class ElementsPart implements ImplicitlyCopyable {
     }
 }
 
-// The value inside a `Shared` or a `Mutex`.
+// The payload of an `UnsafeCell` that needs cleanup.
 export class PayloadPart implements ImplicitlyCopyable {
     readonly type: TypeId;
 
