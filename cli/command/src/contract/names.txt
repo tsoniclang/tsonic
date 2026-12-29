@@ -19,6 +19,7 @@ $ check
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"], "archives": { "buffer": { "linux": "lib/linux/libfill.a" } } }
 -- src/main.ts
+import { unsafe } from "lang:unsafe";
 import { fill } from "./native";
 export function main(): void { let data: uint8[] = [0]; unsafe(() => fill(data, 1)); }
 -- src/native.ts
@@ -193,7 +194,7 @@ $ check
 
 == a limit has the places that led to it
 -- tsonic.json
-{ "main": "src/main.ts", "targets": ["x"] }
+{ "main": "src/main.ts", "targets": ["x"], "autoImport": ["lang:defaults", "lang:comptime"] }
 -- src/main.ts
 function deep(n: int32): int32 {
     return deep(n) + 1;
@@ -207,10 +208,13 @@ $ check
 = 1
 
 == a limit in a text of code has the place in the text
+-- installed
+common@1 ../schema
 -- tsonic.json
-{ "main": "src/main.ts", "targets": ["x"] }
+{ "main": "src/main.ts", "targets": ["x"], "autoImport": ["lang:defaults", "lang:comptime"] }
 -- src/main.ts
 export function main(): void { code<() => int32>({ text: "() => absent + missing", types: [] })(); }
+import { TypeAst, TypeReference, FunctionAst } from "common:ast";
 $ check --diagnostics 1
 ! The budget for diagnostics is exceeded during BIND04: 1 used, 1 requested, 1 allowed.
 !   at src/main.ts:1:32

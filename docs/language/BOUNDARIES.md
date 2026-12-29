@@ -30,14 +30,14 @@ operation:
 **What is not stated.** A fact without a statement has the most careful value:
 the operation can fail, an owned input is kept, a `mut` input is replaced. Where
 no value is careful enough, reject the contract. An authored external
-declaration must state its calling thread and caller obligations and
-identify the source of every returned loan (`EXTERNAL02`).
+declaration must state its calling thread and identify the source of
+every returned loan (`EXTERNAL02`).
 
-**Ordinary raw calls.** A target reader may describe an ordinary operation
-without evidence about its caller obligations. Preserve that absence
-when comparing a binding. It cannot justify `requires: "nothing"`.
-Only when forming the contract of a direct raw call, treat the missing
-evidence as a residual obligation. A plain call gives `UNSAFE01`.
+**Ordinary raw calls.** An authored native declaration or a target
+description can omit evidence about caller obligations. Preserve the
+absence of evidence when comparing a binding. It cannot justify
+`requires: "nothing"`. When forming the contract of a direct call,
+treat that absence as an unchecked obligation. A plain call gives `UNSAFE01`.
 With `unsafe(() => operation())` the author vouches for the native
 preconditions of that call. The same rule applies when the reader
 requires a check but gives no wording. Keep those two kinds of
@@ -47,6 +47,12 @@ No acknowledgement supplies a missing thread, storage guarantee,
 loan origin, implementation or overload. Keep all checks for operations
 with a special contract. An implicit operation with no acknowledgement
 site cannot use this permission.
+
+An authored declaration can give `device` and `encoded` together with
+`binds`. The binding identifies the native export and its shape. Check
+the device facts against the declaration, including the requirement
+that an encoded type be a device type. A binding alone establishes no
+device capability.
 
 **What is left out.** A target names each part of a library that has no form
 here, with the reason. Its use is LINK10. This includes a call that could mean an

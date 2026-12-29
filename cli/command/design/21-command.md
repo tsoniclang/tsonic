@@ -376,7 +376,10 @@ Test a library whose replacement keeps the common signature and whose
 displaced implementation depends on a different platform. An installed
 consumer must succeed without that platform. The library check must
 reject a changed public result or constant with LINK08. Check LINK09
-for a common import of a target-only module in both roles. A missing
+for an import missing one of the importing file's targets in both roles.
+Accept a common file in a single-target package importing a module for
+that target. Also accept a common file importing one logical module
+with a separate implementation for each required target. A missing
 dependency of the selected implementation must still fail.
 
 Resolve driver inputs with the same selected target and package
@@ -399,7 +402,8 @@ The package of the command is the instance `project`. One round answers every op
 
 - **Paths.** For each file, including an installed file or an inactive form, give `nameModule` the logical module, the file path relative to the source folder of its own package and the display path. Use the physical directory also for a hint about an incorrect relative import. A file and its form have the same logical path and each has its own physical path.
 - **Automatic imports.** With the first module of each package, pass a written `autoImport` array to `beginAutoImports`, then `useAmbient` for each entry with its settings span. For an omitted list send neither. The compiler resolves `lang:` internally. Refuse any package claim on that prefix.
-- **File selection.** Apply [the file selection rules](../../../docs/handbook/modules/targets.md) to every package. For example, on C# select `sort.csharp.ts` if present. Supply `sort.ts` as its form only for a pair in the package under check. A target file without a common sibling remains restricted (LINK09). Resolve explicit native imports of the selected source during collection, before checking the program.
+- **File selection.** Apply [the file selection rules](../../../docs/handbook/modules/targets.md) to every package. For example, on C# select `sort.csharp.ts` if present. Supply `sort.ts` as its form only for a pair in the package under check. Apply the coverage rule below to a target file without a common sibling. Resolve explicit native imports of the selected source during collection, before checking the program.
+- **Target coverage (LINK09).** A common importer requires the declared targets of its own package. A target implementation requires its one target, including an installed replacement whose common form is absent from the check. For each import or re-export the resolved logical module must exist on every required target. Count only targets supported by its package and covered by its common file or the corresponding target file. Use the configured file pattern and installed identity. The same requirement applies to names used through automatic imports. Preserve ordinary resolution errors when the selected module is missing. Compare availability for other targets without reading their implementation bodies. A common declaration used for comparison still needs its own dependencies. Availability establishes neither visibility nor an agreement between signatures.
 - **Source contracts.** Supply the selected module and any form required for this package intact. The frontend reads [native declarations](../../../docs/handbook/modules/external.md) from each and compares their checked promises. No source directive executes during collection.
 - A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic packages whose modules were reached, each with its `folder` and its `instance`. The instance is the identity under which the project has its modules, so a reader passes it to [`referSource`](../../../docs/guide/frontend.md#answer-requests-for-modules) and computes none. The target can check their native prerequisites together.
 - The compiler asks again about nothing that is described, so this happens once.

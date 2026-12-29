@@ -326,6 +326,8 @@ $ check
 -- tsonic.json
 { "name": "acme", "targets": ["x", "y"], "files": "{target}/{path}",
   "internal": ["a", "deep/b", "c", "x/deep/b", "a.ts"] }
+-- src/index.ts
+export function entry(): void {}
 -- src/y/deep/b.ts
 this is for the other target
 $ check
