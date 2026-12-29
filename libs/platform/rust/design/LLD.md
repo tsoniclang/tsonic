@@ -152,6 +152,20 @@ remains noncopyable. Only the driver closes it, once, after retirement.
 Check that a native clone sees a slot published through the original
 and that a single close retires that slot once.
 
+The native process table checks the Rust type of every published
+allocation under its language type key. It accepts only Send + Sync
+process roots. Keep local entries inside the actual thread or executor
+table. Hold the reserved typed cell until publication or rollback. Never
+recover an allocation by casting an untyped pointer. Retire detached
+jobs once in reverse order after releasing the table borrow.
+
+Lock.enter returns a Grant borrowing that exact Lock. The grant alone
+holds the standard mutex guard. The lock has no stored grant. Move the
+guard into the condition wait and restore it before returning, including
+poison recovery. Keep the holder marker clear while unlocked. A failed
+identity check retains the guard. Grant.leave releases once, and dropping
+a live grant must also relinquish its acquisition on the same thread.
+
 For the scalar credential queries call the matching libc getuid,
 geteuid, getgid or getegid from a safe Tsonic function. Each accepts
 no argument, accesses no user memory, has no failure result and
@@ -666,8 +680,8 @@ prior read lease after reinstallation, without disturbing the new owner.
 
 ### S2.1. Descriptor and account imports
 
-Select poll with an explicit system branch before checking the count
-type. Pass nfds_t as uint64 on Linux and uint32 on Darwin. Each
+Use the single platform wait in native/wait.rs. Convert the row count
+to the selected libc nfds_t without truncation. Each
 setgroups call takes the slice beginning at zero. Both calls preserve
 the empty list. Keep all passwd and group pointer outputs in the
 dedicated system/accounts module. Import this module last in process.ts
@@ -1144,7 +1158,7 @@ Never use unsafe to discard the reader's failure or reentry facts.
 
 #### S2.11.2. System-specific worker declarations
 
-Use the selected libc widths of nfds_t and the resource selector. Pass RLIMIT_AS directly to getrlimit on both systems. Keep
+Use the selected libc width of the resource selector. Pass RLIMIT_AS directly to getrlimit on both systems. Keep
 the fixed-system choices at the calls whose names differ. Require each
 active name and explicit re-export. Omit only imports whose uses the
 shared system choice has proved inactive.

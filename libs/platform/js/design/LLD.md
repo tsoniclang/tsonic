@@ -54,7 +54,7 @@ Applications use [`common:threads`](../../../common/README.md#running-work-on-an
 Use the bounded inputs in the external contract. The writer refuses a
 reachable start, submit, scope, spawn or join. The provider supplies
 no parallel operations. On the single executing thread, Lock.enter
-returns false on reentry. A WaitSet remembers the first lock. A wait
+returns a Grant tied to this lock and throws on reentry. A WaitSet remembers the first lock. A wait
 with another lock returns false. No other execution could notify a
 blocked waiter, so report this at wait with the grant still held.
 Notifications have no current waiter and save no signal.

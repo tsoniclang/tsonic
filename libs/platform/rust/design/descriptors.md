@@ -78,8 +78,9 @@ subslice. A nonnegative return is the count transferred. Propagate
 errors immediately as in §11. No loop, seek, resizing of a borrowed
 buffer, decoding of a status string or buffering of standard streams.
 
-poll takes initialized descriptors and requested directions from live
-leases in the same order. All leases outlive the wait. Compute a single
+Use one libc poll in native/wait.rs for both endpoint and descriptor
+waits. It borrows initialized rows in input order. Preserve duplicate
+rows, including both directions on an ordinary file. All leases outlive the wait. Compute a single
 saturating deadline, round a positive remainder up to milliseconds and
 honor the original timeout on the first call. After EINTR retry even if
 the remainder is zero. Keep negative waits indefinite. Check every
