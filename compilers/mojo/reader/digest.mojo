@@ -66,7 +66,7 @@ struct Digest(Movable):
         self.waiting.clear()
 
     # The digest as 64 digits.
-    def finish(mut self) -> String:
+    def finish(mut self) raises -> String:
         var bits = self.count * 8
         self.update([0x80])
         while len(self.waiting) != 56:
@@ -79,4 +79,4 @@ struct Digest(Movable):
             for i in range(7, -1, -1):
                 text.append(digits[Int((word >> UInt32(i * 4)) & 15)])
         # The digest alphabet contains only ASCII bytes.
-        return String(unsafe_from_utf8=text)
+        return String(from_utf8=Span(text))
