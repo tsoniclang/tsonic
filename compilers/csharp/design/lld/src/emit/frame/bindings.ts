@@ -14,7 +14,7 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     design();
 }
 
-/** [lld] Choose a CLR list, private array or borrowed range from storage.list and requiresBacking. Storage.storedLoan excludes a transient span. A null list answer keeps the standard representation. */
+/** [lld] Choose a CLR list, private array or borrowed range from storage.list and requiresBacking. Storage.storedLoan excludes a transient span. A null list answer keeps the standard representation. A slice with requiresBacking keeps its managed descriptor, even if the caller itself does not return the full input. */
 export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     design();
 }

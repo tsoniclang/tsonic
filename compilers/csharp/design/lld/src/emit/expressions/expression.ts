@@ -27,7 +27,7 @@ import type {
 import type { Use, Suspension } from "@program/targets/control/events";
 import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
 
-/** [lld] Read body.expression once at this position. Return the native expression index, retaining addressability. Dispatch using its kind, passing kernel to the relevant forms. */
+/** [lld] Read body.expression once at this position. Return the native expression index, retaining addressability. Dispatch using its kind, passing kernel to the relevant forms. For a conditional operation, keep its result before a nonempty normal join. The arm writer has already made the predicate decision. Preserve by reference when required. */
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, writable: boolean): uint32 {
     design();
 }
@@ -201,7 +201,7 @@ function lazy(frame: mut<Frame>, source: Source, left: uint32, node: ShortCircui
     design();
 }
 
-/** [lld] Write one reachable result in its required loan or value form. Finish its installation only once it is produced. */
-function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | null, stored: boolean): uint32 {
+/** [lld] Write one reachable result in its required loan or value form. Finish its installation only once it is produced. A null target requests the stored address. Otherwise convert to the specified type before the installation, even for an arm without a result slot. */
+function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | null, target: TypeId | null): uint32 {
     design();
 }
