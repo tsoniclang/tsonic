@@ -3,7 +3,7 @@
  * The working indices die when publication finishes.
  */
 
-import type { Initializations } from "./flags.js";
+import type { Initializations } from "./exits.js";
 import { design } from "../../../design.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
 import type { StorageUses } from "../selection/storage.js";

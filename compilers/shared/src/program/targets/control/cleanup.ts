@@ -254,10 +254,12 @@ export type Step = Guarded | Action;
 export class InitialFlag implements ImplicitlyCopyable {
     readonly guard: Guard;
     readonly value: boolean;
+    readonly initialRead: boolean;
 
-    constructor(guard: Guard, value: boolean) {
+    constructor(guard: Guard, value: boolean, initialRead: boolean) {
         this.guard = guard;
         this.value = value;
+        this.initialRead = initialRead;
     }
 }
 
