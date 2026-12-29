@@ -374,3 +374,13 @@ indexes native routines. At the declaration it schedules the nested
 block on the existing control stack. Each node carries its containing
 method number so printing resumes in the right symbol scope. Generated
 release routines own no lexical declarations.
+
+### Cursor traversal
+
+`Traversal.source.save` is the owned cursor, distinct from the collection.
+The selected `Cursor.advance` uses it as the receiver on every request.
+Read the optional result once. On absence emit `exhausted` then leave
+the loop. Otherwise bind the selected arm with `deliver.access`, apply
+`deliver.point` and enter the body. A continue starts at the next
+request. Enclose the loop in a finalizer only for an explicit closing
+use. A producer's `MoveNext` and `Current` belong to the producer protocol.

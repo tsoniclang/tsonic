@@ -19,7 +19,12 @@ export function applyAttributes(
 }
 
 /** [lld] Attach the selected member or parameter attributes and claim any exported symbol on the native signature. */
-export function methodAttributes(program: Program, options: CSharpOptions, layout: mut<Layout>, method: mut<Routine>): Refusal | null {
+export function methodAttributes(
+    program: Program,
+    options: CSharpOptions,
+    layout: mut<Layout>,
+    method: mut<Routine>,
+): Refusal | null {
     design();
 }
 

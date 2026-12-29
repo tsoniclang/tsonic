@@ -17,12 +17,6 @@ export function replace(
 }
 
 /** [lld] Return the native block writing the prepared value to the evaluated destination, preserving the installation event and occupancy changes. */
-export function install(
-    frame: mut<Frame>,
-    source: Source,
-    at: Point,
-    location: uint32,
-    value: uint32,
-): uint32 {
+export function install(frame: mut<Frame>, source: Source, at: Point, location: uint32, value: uint32): uint32 {
     design();
 }

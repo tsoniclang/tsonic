@@ -16,6 +16,12 @@ export function dispatch(
 }
 
 /** [lld] Resolve one distinct requested native table and all of its executor and managed demands before publishing it. */
-function publish(program: Program, layout: mut<Layout>, choices: Alternatives, tree: mut<Tree>, request: DispatchRequest): Refusal | null {
+function publish(
+    program: Program,
+    layout: mut<Layout>,
+    choices: Alternatives,
+    tree: mut<Tree>,
+    request: DispatchRequest,
+): Refusal | null {
     design();
 }

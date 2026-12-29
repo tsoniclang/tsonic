@@ -6,7 +6,12 @@ import type { Dispatch } from "../../tree/tree.js";
 import type { Adapter } from "../../tree/binding.js";
 
 /** [lld] Finalize public bridges with the already selected executor and root admission convention. */
-export function executorInputs(selected: Selection, type: string, admission: boolean, exports: mut<Publication[]>): void {
+export function executorInputs(
+    selected: Selection,
+    type: string,
+    admission: boolean,
+    exports: mut<Publication[]>,
+): void {
     design();
 }
 

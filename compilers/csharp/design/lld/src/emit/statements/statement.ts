@@ -48,22 +48,12 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
 }
 
 /** [lld] Evaluate the subject once. Bind each field, selector and rest in order at the supplied acquire event. */
-export function writeDestructure(
-    frame: mut<Frame>,
-    source: Source,
-    id: StatementRef,
-    node: Destructure<Use>,
-): void {
+export function writeDestructure(frame: mut<Frame>, source: Source, id: StatementRef, node: Destructure<Use>): void {
     design();
 }
 
 /** [lld] Evaluate the limit once after preceding defaults and check the index. Only on success transfer delivery.staged into delivery.binding and apply delivery.acquire. */
-export function writePatternCheck(
-    frame: mut<Frame>,
-    source: Source,
-    id: StatementRef,
-    node: PatternCheck<Use>,
-): void {
+export function writePatternCheck(frame: mut<Frame>, source: Source, id: StatementRef, node: PatternCheck<Use>): void {
     design();
 }
 
@@ -98,7 +88,12 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
 }
 
 /** [lld] Use foreach for a stable source and a value item when request and close match. Otherwise use the supplied protocol, item and destinations. */
-export function writeTraversal(frame: mut<Frame>, source: Source, id: StatementRef, node: Traversal<Use, Suspension, ItemDelivery>): void {
+export function writeTraversal(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    node: Traversal<Use, Suspension, ItemDelivery>,
+): void {
     design();
 }
 
@@ -108,12 +103,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
 }
 
 /** [lld] Evaluate once. Carry a result through cleanup, keeping its support and displacement work until arrival. */
-export function writeReturnValue(
-    frame: mut<Frame>,
-    source: Source,
-    id: StatementRef,
-    node: ReturnValue<Use>,
-): void {
+export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
     design();
 }
 
@@ -163,7 +153,13 @@ function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint3
 }
 
 /** [lld] Write the selected Leave as a native prefix. Keep the payload first only when this prefix emits work. */
-function leaving(frame: mut<Frame>, source: Source, id: StatementRef, payload: uint32 | null, mode: string): uint32 | null {
+function leaving(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    payload: uint32 | null,
+    mode: string,
+): uint32 | null {
     design();
 }
 
@@ -174,5 +170,16 @@ function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Bre
 
 /** [lld] Place the condition prefix and negative break at the actual loop test point. */
 function testInBody(frame: mut<Frame>, block: uint32, test: uint32): void {
+    design();
+}
+
+/** [lld] Advance the saved cursor once per request. Break on absence after the selected exhaustion transfer. Deliver only the present payload and keep the iterator across continues. Protect explicit close when supplied. */
+function writeCursor(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    cursor: uint32,
+    body: uint32,
+): void {
     design();
 }

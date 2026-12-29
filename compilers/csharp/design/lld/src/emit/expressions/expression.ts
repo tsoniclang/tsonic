@@ -47,12 +47,7 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
 }
 
 /** [lld] Evaluate base and selector once. Project the actual field, shared member, active arm, saved element or dereferenced loan. */
-export function writeProjection(
-    frame: mut<Frame>,
-    source: Source,
-    id: ExpressionRef,
-    node: Projection<Use>,
-): uint32 {
+export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): uint32 {
     design();
 }
 
@@ -87,12 +82,7 @@ export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef
 }
 
 /** [lld] Keep each arm local. Choose a C# conditional or an assigned local when a branch has statements. */
-export function writeConditional(
-    frame: mut<Frame>,
-    source: Source,
-    id: ExpressionRef,
-    node: Conditional<Use>,
-): uint32 {
+export function writeConditional(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Conditional<Use>): uint32 {
     design();
 }
 
@@ -122,12 +112,7 @@ export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, 
 }
 
 /** [lld] Evaluate parts once with the requested numeric formatting and invariant text conversion. */
-export function writeInterpolate(
-    frame: mut<Frame>,
-    source: Source,
-    id: ExpressionRef,
-    node: Interpolate<Use>,
-): uint32 {
+export function writeInterpolate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Interpolate<Use>): uint32 {
     design();
 }
 

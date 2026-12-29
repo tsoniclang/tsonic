@@ -6,11 +6,7 @@ import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 
 /** [lld] Use selection.body with the chosen host variant number or dense device position. Preserve the returned stamp. */
-export function selectedBody(
-    selection: Selection,
-    number: uint32,
-    domain: Domain,
-): borrow<SelectedBody, selection> {
+export function selectedBody(selection: Selection, number: uint32, domain: Domain): borrow<SelectedBody, selection> {
     design();
 }
 

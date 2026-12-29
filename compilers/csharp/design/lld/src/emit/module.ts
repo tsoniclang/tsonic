@@ -7,7 +7,13 @@ import type { Layout } from "../layout/layout.js";
 import { Tree } from "../tree/tree.js";
 
 /** [lld] Reserve and write each reached host variant and closure before sealing the native type inventory. Device demands have already been refused before binding. */
-export function reserveModule(program: Program, choices: Alternatives, layout: mut<Layout>, options: CSharpOptions, main: uint32 | null): Tree | Refusal {
+export function reserveModule(
+    program: Program,
+    choices: Alternatives,
+    layout: mut<Layout>,
+    options: CSharpOptions,
+    main: uint32 | null,
+): Tree | Refusal {
     design();
 }
 

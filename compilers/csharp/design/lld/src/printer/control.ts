@@ -4,7 +4,13 @@ import type { Routine } from "../tree/routine.js";
 import type { Symbols } from "./types.js";
 
 /** [lld] Render native children of the requested block in insertion order. Use a work stack for arbitrary nesting. */
-export function control(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, indent: string, tree: Tree | null): void {
+export function control(
+    symbols: mut<Symbols>,
+    lines: mut<string[]>,
+    row: Routine,
+    indent: string,
+    tree: Tree | null,
+): void {
     design();
 }
 
@@ -26,7 +32,13 @@ class Piece {
 }
 
 /** [lld] Drain the printer stack for a whole method, one release action, or an embedded control structure. */
-function render(symbols: mut<Symbols>, lines: mut<string[]>, origin: Routine, stack: mut<Piece[]>, tree: Tree | null): void {
+function render(
+    symbols: mut<Symbols>,
+    lines: mut<string[]>,
+    origin: Routine,
+    stack: mut<Piece[]>,
+    tree: Tree | null,
+): void {
     design();
 }
 

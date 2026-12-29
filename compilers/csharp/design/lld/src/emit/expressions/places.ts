@@ -19,13 +19,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
 }
 
 /** [lld] Check the evaluated operands at the original fault site only for the selected policy. Preserve the unsigned boundary and inclusion rule. */
-export function checkBound(
-    frame: mut<Frame>,
-    source: Source,
-    check: BoundCheck,
-    index: uint32,
-    length: uint32,
-): void {
+export function checkBound(frame: mut<Frame>, source: Source, check: BoundCheck, index: uint32, length: uint32): void {
     design();
 }
 
