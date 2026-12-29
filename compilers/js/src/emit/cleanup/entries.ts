@@ -1,5 +1,5 @@
 import type { Point } from "@core/bodies/structure";
-import { dispatch, eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
+import { dispatch, finalizerEntry, eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, popRow, rowAt, rowCount } from "@platform/list";
@@ -12,7 +12,7 @@ import {
     OrderedStart,
     StepRef,
 } from "@program/targets/control/cleanup";
-import { type Arrival, type Event, Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
+import { type Arrival, Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Caught, Protect, Raise } from "../../tree/statement.js";
@@ -123,11 +123,18 @@ function selectArrival(frame: mut<Frame>, source: Source, arrival: Arrival): voi
     }
 }
 
-export function resumeWaiting(frame: mut<Frame>, source: Source, end: Event): void {
-    const exits = outcomesAt(end, frame, source);
-    const path: borrow<Outcome | null> = exits.completed;
-    if (is<Path>(path) && rowCount(path.transfer.continuation) !== 0) {
-        selectArrival(frame, source, rowAt(path.transfer.continuation, 0));
+export function resumeWaiting(frame: mut<Frame>, source: Source): void {
+    const active = frame.active;
+    if (active === null) {
+        throw new Error("A waiting transfer needs its finalizer");
+    }
+    const entry = finalizerEntry(source.body, active.body);
+    const row = entry.at(active.context);
+    if (rowCount(row.context.waiting) !== 0) {
+        const waiting = rowAt(row.context.waiting, 0);
+        if (rowCount(waiting.resume) !== 0) {
+            selectArrival(frame, source, rowAt(waiting.resume, 0));
+        }
     }
 }
 

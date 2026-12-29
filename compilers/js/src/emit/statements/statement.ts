@@ -135,7 +135,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     }
     const end = eventAt(source.body, node.fallthrough);
     if (end.reachable && end.resumesWaiting) {
-        resumeWaiting(frame, source, end);
+        resumeWaiting(frame, source);
     } else if (end.reachable) {
         const exits = outcomesAt(end, frame, source);
         onExit(frame, source, exits.completed);

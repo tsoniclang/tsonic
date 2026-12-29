@@ -134,11 +134,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
     if (home.mode.owned()) {
         ready = represented(frame, source, source.body.expression(use.expression).type, home.type, ready);
     }
-    if (pendingOperand(frame, source, use, id)) {
-        storePending(frame, source, id, ready);
-    } else {
-        declare(frame, source, id, ready);
-    }
+    establish(frame, source, use, id, ready);
     if (boxed) {
         return new Stored(frame.homes.value(id), null);
     }
@@ -157,4 +153,15 @@ function pendingOperand(frame: Frame, source: Source, use: Use, id: BindingRef):
     }
     const payload = left.transfer.pending.payload;
     return payload !== null && payload.position === id.position;
+}
+
+export function establish(frame: mut<Frame>, source: Source, use: Use, id: BindingRef, value: Stored): void {
+    const saved = use.save;
+    if (saved !== null && saved.position === id.position && pendingOperand(frame, source, use, id)) {
+        if (value.key !== null || value.value.position !== frame.homes.value(id).position) {
+            storePending(frame, source, id, value);
+        }
+        return;
+    }
+    declare(frame, source, id, value);
 }

@@ -89,13 +89,14 @@ import { checkBound } from "./bounds.js";
 import { invoke } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, installField } from "./construction.js";
-import { observe, represented, save, wholeBinding } from "./places.js";
+import { establish, observe, represented, save, wholeBinding } from "./places.js";
 
-export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, passLocation: boolean): Stored {
+export function writeExpression(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
+    const id = use.expression;
     const site = source.body.expression(id).site;
     const mark = frame.link.tree.current;
     frame.link.from(source.program, site);
-    let result = selected(frame, source, id, passLocation);
+    let result = selected(frame, source, use, passLocation);
     const row = source.body.expression(id);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     const acquire = is<Read>(kind) ? kind.acquire : is<Projection<Use>>(kind) ? kind.acquire : null;
@@ -117,7 +118,7 @@ export function writeValue(frame: mut<Frame>, source: Source, use: Use): Express
 }
 
 function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
-    const value = writeExpression(frame, source, use.expression, passLocation);
+    const value = writeExpression(frame, source, use, passLocation);
     const child = source.body.expression(use.expression);
     if (source.program.types.kind(child.type).same(kindTask)) {
         const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = child.kind;
@@ -130,7 +131,7 @@ function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: bool
 }
 
 export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored {
-    const value = writeExpression(frame, source, use.expression, true);
+    const value = writeExpression(frame, source, use, true);
     return observedUse(frame, source, use, value, true);
 }
 
@@ -436,8 +437,8 @@ function initializer(frame: mut<Frame>, source: Source, type: TypeId, part: Init
     return writeAs(frame, source, part.value, target, input);
 }
 
-export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): Stored {
-    const type = source.body.expression(id).type;
+export function writeConstruct(frame: mut<Frame>, source: Source, use: Use, node: Construct<Use>): Stored {
+    const type = source.body.expression(use.expression).type;
     const shape = source.layout.shapes.at(type);
     if (
         is<ListShape>(shape) &&
@@ -457,7 +458,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
     } else {
         initial = emptyObject(frame, source, type);
     }
-    declare(frame, source, node.receiver, new Stored(initial, null));
+    establish(frame, source, use, node.receiver, new Stored(initial, null));
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<AppendRange<Use>>(part)) {
@@ -549,7 +550,7 @@ export function writeCall(
     let first: uint32 = 0;
     const callee: borrow<Use | null> = node.callee;
     if (callee !== null) {
-        const callable = writeExpression(frame, source, callee.expression, false);
+        const callable = writeExpression(frame, source, callee, false);
         const name = observedUse(frame, source, callee, callable, false);
         // Calling a member would bind its base as this. Read the function first.
         const direct = frame.link.tree.isName(name.value);
@@ -679,7 +680,8 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     return saved;
 }
 
-function selected(frame: mut<Frame>, source: Source, id: ExpressionRef, passLocation: boolean): Stored {
+function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
+    const id = use.expression;
     const row = source.body.expression(id);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     if (is<Literal>(kind)) {
@@ -719,7 +721,7 @@ function selected(frame: mut<Frame>, source: Source, id: ExpressionRef, passLoca
         return writeCoalesce(frame, source, id, kind, passLocation);
     }
     if (is<Construct<Use>>(kind)) {
-        return writeConstruct(frame, source, id, kind);
+        return writeConstruct(frame, source, use, kind);
     }
     if (is<Fill>(kind)) {
         return writeFill(frame, source, id, kind);
