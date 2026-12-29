@@ -14,6 +14,7 @@ import { type Use } from "@program/targets/control/events";
 import { type Tree } from "../../tree/tree.js";
 import { type Expression, VariantPath } from "../../tree/expression.js";
 import { type Frame, type ExpressionId } from "../frame/frame.js";
+import type { ArmSource } from "./arm.js";
 import { Forms } from "../types/typing.js";
 
 /** [lld] Build the selected Rust arm tag for the union representation. */
@@ -64,6 +65,17 @@ export function deliverUnion(
     use: Use,
     value: ExpressionId,
     wanted: TypeId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Convert the stored enum to the selected view or owner at a cast, save, iteration delivery or handoff. Keep only the selected arms. */
+export function convertUnion(
+    frame: mut<Frame>,
+    page: Source,
+    source: ArmSource,
+    target: TypeId,
+    read: boolean,
 ): ExpressionId {
     design();
 }

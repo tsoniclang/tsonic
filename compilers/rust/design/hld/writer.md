@@ -137,6 +137,8 @@ For a constant text switch, match the subject’s as_str() against the given str
 
 Discarding a value preserves its computation. Do not emit an isolated None literal after its effects have already been written. An unused borrow is explicitly discarded. For an evaluated local whose value must be consumed, move it into a scoped discard binding so its lifetime ends at the statement. A record pattern uses Rust shorthand when the field and binding spellings coincide, retaining any required mutability.
 
+A Sequence directly nested as a child of another Sequence keeps its lexical braces. A later statement in the parent must see the parent's bindings even if an inner declaration used the same spelling. Emit the inner block as a scoped Group. Bodies of branches and loops already have braces. Groups used only to splice a protected body or a continuation into its enclosing block stay flat.
+
 ### Read delivery and predicates
 
 Use.access selects the source operation. Use.mode describes the receiving representation. A CopyValue with read mode and an address representation can pass an already selected reference directly if no saved observation is required. For a through-loan projection keep the pointer. For an owned place take its address. A saved observation across a potentially invalidating evaluation must still take its own copy before handing out the address. The same rule applies to a copied scalar, except that its read representation is by value.
@@ -174,6 +176,10 @@ At a projection or split, emit the supplied BoundCheck at its own event before f
 A use describes the requested delivery. A binding, field or invocation result supplies the stored representation. Consult the result passing convention on the selected direct signature or the callable result binding for a call. An owned producer passed to a read parameter still produces an owner. Keep that owner through handoff and convert its arms to the loan form once. In the opposite direction, copy scalar payloads directly and materialize a borrowed payload only for an authorized value copy. Preserve the outer Option independently of the arm. Do not create a new owner for a noncopyable value merely to fit a signature. Publishing a public loan enum alias also marks its declaration as used.
 
 A saved CopyValue holds the owned snapshot until the call takes its address. The receiving read mode does not turn that snapshot into a stored reference. For a saved read loan materialize its declared enum view before saving. Convert a known absence at the typed boundary so no unconstrained None temporary remains. A lifted call and its argument can have the same union type and still require different Rust representations.
+
+At a saved union observation, materialize the representation of the save binding before Hold. Read the unsaved expression's representation at that point. On a later use of the saved local its binding mode is authoritative. In particular, assigning a Copy union parameter into a local through a saved operand must copy its payload into the owner exactly once. Reuse values/union.convertUnion for the conversion into the save as well as at handoff. When the source is a read view, perform that conversion instead of cloning the view itself. The selected access still governs whether the payload may be copied.
+
+A native collection iterator yields the element representation stored in the collection. A read of an owned union element supplies a reference to the stored enum. Bind that reference as a temporary and remap its arms into the item binding's read representation at delivery. Keep scalar payloads by value and lend addressable payloads directly. Do this before visiting the body and without copying the enum out of the collection. Move and mutable traversals keep their selected access. This rule also applies to the indexed form. Match a reference directly when the input place is an explicit safe dereference.
 
 ### Present arm acquisition
 

@@ -399,9 +399,11 @@ export class CatchError implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Keep lexical braces on a nested source sequence and splice generated continuation groups directly. */
 export class Group implements ImplicitlyCopyable {
     readonly body: Block;
-    constructor(body: Block) {
+    readonly scoped: boolean;
+    constructor(body: Block, scoped: boolean) {
         design();
     }
 }
