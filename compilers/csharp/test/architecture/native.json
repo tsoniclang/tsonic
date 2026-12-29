@@ -32,8 +32,7 @@
     ["runtime/text/Text.cs", 78, "e1a0d9419b4fc277923ffaee07b442d952860a496c3b14548eddc41f2c8e9965", "Claude and Ada, 29 December 2026, A-2817"],
     ["runtime/sharing/Bounded.cs", 47, "43e78bd169ac78aa86d5e4e60c914ae7ce68cfa0cdd6dcfb84567e8510683d70", "Claude and Ada, 29 December 2026, host failure interface"],
     ["reader/packages/assets.cs", 224, "995e43b757bafd01d4bbf67d141cc78eb6536a8c2bee4610ac6524619f52ab20", "Claude and Ada, 28 December 2026, 260 and A-2468. LLD 6 §21, inspector patch faecbe59."],
-    ["reader/inspection/Fields.cs", 390, "41340f2c844e23d3a20c913ebdc1ea6848fb98899e7934cc1eab4ae6c431783e", "Claude 360 and 362, Ada A-2563. LLD 6 §21. Isolated inspection of explicitly imported unsafe source and ordinary SDK files."],
-    ["runtime/storage/Endpoint.cs", 129, "d5885f0ea7524ead080e240a30f1e2c943b62e818185457a9a1ab88fdc07a9f7", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40. Claude and Ada, 28 December 2026, 268 and A-2481, LLD 1 §7 namespace only."]
+    ["reader/inspection/Fields.cs", 390, "41340f2c844e23d3a20c913ebdc1ea6848fb98899e7934cc1eab4ae6c431783e", "Claude 360 and 362, Ada A-2563. LLD 6 §21. Isolated inspection of explicitly imported unsafe source and ordinary SDK files."]
   ],
   "remaining": [
     ["runtime/async/Closed.cs", 11, "6f7526af2f6ad94dd90330e1594d416d2a2e1c2b943e2a5b872250429a72a1f1"],
