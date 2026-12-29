@@ -40,6 +40,12 @@ export class Frame {
     readonly initial: Context;
     /** [lld] Active finalizer and entry row during emission, restored after each nested finalizer. */
     active: FinalizeAt | null;
+    /** [lld] Number of enclosing native source catches while emitting their protected children. */
+    handlers: uint32;
+    /** [lld] Count the emitted offers guarded against close. A catch only needs a rethrow when this changes across its body. */
+    guardedOffers: uint32;
+    /** [lld] Routine-local flag, allocated on the first offer enclosed by a source catch. */
+    closing: Id<Binding> | null;
     /** [lld] Per-finalizer native selectors for entries with several destinations. */
     selectors: PairIndex;
     /** [lld] Per scope, first ordered end handled by an open native finally, initially the end count. Ineligible scopes have no native suffix. */
