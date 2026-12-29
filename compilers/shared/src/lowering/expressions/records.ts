@@ -32,7 +32,7 @@ import type { TypedRows } from "../../typing/rows/body.js";
 import { type ExpressionId, RecordSource, RecordValue, type TypedExpression } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 import { extended, through } from "../places/places.js";
-import { read } from "../places/transfers.js";
+import { copied } from "../places/transfers.js";
 import { widen } from "../places/unions.js";
 
 // A field of the new record, and the node of its value.
@@ -113,7 +113,7 @@ export function takeFields(
             const whole = through(frame, held);
             const step = frame.builder.rows.steps.add(new FieldStep(at, field.type));
             const place = extended(frame, whole, step, field.type);
-            value = read(frame, row.node, place, ownedPassing, new AcquirePhase());
+            value = copied(frame, row.node, place).slot;
         } else if (held !== null) {
             value = slots.at(at);
         }

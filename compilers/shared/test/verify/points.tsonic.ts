@@ -14,7 +14,15 @@ import {
 } from "../../src/core/bodies/expressions.js";
 import { Child } from "../../src/core/bodies/links.js";
 import type { LivePlace, Start, Support, Waiting } from "../../src/core/bodies/release.js";
-import { Branch, Evaluate, Sequence, Store, StoreCondition, PatternCheck } from "../../src/core/bodies/statements.js";
+import {
+    Branch,
+    Evaluate,
+    Sequence,
+    Store,
+    StorePoints,
+    StoreCondition,
+    PatternCheck,
+} from "../../src/core/bodies/statements.js";
 import {
     Acquire,
     Activate,
@@ -377,7 +385,7 @@ export function conditional(fault: uint32): boolean {
     const condition = new StoreCondition(old, fault === 4, test, fault !== 1);
     const lhs = new Child(place, ownedPassing, selected, null);
     const rhs = new Child(value, ownedPassing, activate, null);
-    builder.endStatement(statement, new Store<Child>(lhs, rhs, activate, install, condition, null));
+    builder.endStatement(statement, new Store<Child>(lhs, rhs, new StorePoints(activate, install), condition, null));
     let children = createList<StatementRef>();
     appendRow(children, statement);
     const end = builder.point(new Complete());

@@ -16,12 +16,13 @@ import {
     type ClosureKey,
     type DeliveryKey,
     type ExternalId,
+    type ExternalKey,
     InstanceKey,
 } from "../../../core/storage/key.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import type { Place, Taken } from "../../../core/storage/place.js";
 import { isLocal, isTemporary, type Slot, type SlotId } from "../../../core/storage/slot.js";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { kindCallable } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
@@ -65,6 +66,21 @@ export class Nodes implements ImplicitlyCopyable {
     requirement(id: Id<Requirement>): uint32 {
         return this.externals + id.position;
     }
+
+    decodeCallable(source: uint32, target: uint32): CallableLink | null {
+        const first = this.bodies + this.perType;
+        if (target < first || target >= this.types) {
+            return null;
+        }
+        const type = new Id<TypeRow>(target - first);
+        if (source < this.bodies) {
+            return new CallableLink(type, source);
+        }
+        if (source < this.constants || source >= this.externals) {
+            throw new Error("Invalid callable supplier");
+        }
+        return new CallableLink(type, new Id<ExternalKey>(source - this.constants));
+    }
 }
 
 export function valueType(program: Program, rows: Body, value: Taken): TypeId | null {
@@ -73,6 +89,16 @@ export function valueType(program: Program, rows: Body, value: Taken): TypeId | 
     }
     const constant = program.value(value);
     return is<CallableConstant>(constant) ? constant.type : null;
+}
+
+export class CallableLink implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly supplier: uint32 | ExternalId;
+
+    constructor(type: TypeId, supplier: uint32 | ExternalId) {
+        this.type = type;
+        this.supplier = supplier;
+    }
 }
 
 export class Dispatch {
@@ -172,6 +198,9 @@ export class Dispatch {
     }
     count(): uint32 {
         return this.links.count();
+    }
+    callable(link: uint32): CallableLink | null {
+        return this.nodes.decodeCallable(this.links.leftAt(link), this.links.rightAt(link));
     }
     source(link: uint32): uint32 {
         return this.links.leftAt(link);

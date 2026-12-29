@@ -69,6 +69,7 @@ import {
     Split,
     type StatementKind,
     Store,
+    StorePoints,
     StoreCondition,
     StoreOperand,
     ThrowValue,
@@ -345,8 +346,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
         return new Store<Use>(
             view.use(op.place),
             view.use(op.value),
-            view.point(op.replace),
-            view.point(op.install),
+            new StorePoints(view.point(op.replace), view.point(op.install)),
             condition,
             previous === null ? null : new StoreOperand(view.point(previous.old), binding(view, previous.saved)),
         );

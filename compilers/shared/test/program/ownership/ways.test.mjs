@@ -6,6 +6,7 @@ import { projectOf, readCases } from "../../cases/read.mjs";
 import { build as closeBody, compileChecker } from "../../verify/bodies.mjs";
 import { compileClient, inlineDeclarations } from "../build.mjs";
 import { storageTests } from "./projection.mjs";
+import { caseFrame, withCaseDriver } from "../entry/executor.mjs";
 
 let api;
 before(async () => {
@@ -14,14 +15,25 @@ before(async () => {
 
 const range = count => Array.from({ length: count }, (_, i) => i);
 
+// The source check runs on the original project. Only the selected
+// execution plan needs a driver, including for suspended library roots.
+function comparePlans(project) {
+    const driver = withCaseDriver(api, caseFrame);
+    const selected = driver.checkSource(build(driver, project));
+    assert.ok(selected.assembly, "driver rejected accepted source");
+    driver.comparePlans(selected.assembly);
+}
+
 function compile(source, change = project => project) {
-    const { assembly, diagnostics } = api.checkSource(build(api, change(projectOf({ source, library: true }))));
+    const project = change(projectOf({ source, library: true }));
+    const { assembly, diagnostics } = api.checkSource(build(api, project));
     const program = assembly?.program ?? null;
     assert.deepEqual(
         [...diagnostics].map(row => [row.code, row.site.start]),
         [],
     );
     assert.ok(program !== null);
+    comparePlans(project);
     return program;
 }
 
@@ -154,15 +166,18 @@ export function run(flag: boolean, t: owned<Task<void>>): int32 {
     }
 });
 
-test("in every shared case the projection preserves every departure with and without native storage", async () => {
+// bodies/coverage checks both public plans for every selected root.
+// This oracle also covers unselected bodies and individual proof demands.
+test("in every shared case proof actions and flags preserve each departure with and without native storage", async () => {
     const wrong = [];
     let bodies = 0;
     for (const { name, content } of await readCases()) {
         if (content.accepted === undefined) {
             continue;
         }
-        const program = api.checkSource(build(api, projectOf(content))).assembly?.program ?? null;
-        assert.ok(program, name);
+        const { assembly } = api.checkSource(build(api, projectOf(content)));
+        assert.ok(assembly, name);
+        const program = assembly.program;
         for (const body of range(api.bodyCount(program))) {
             for (const all of [false, true]) {
                 const text = api.wrongIn(program, body, all);

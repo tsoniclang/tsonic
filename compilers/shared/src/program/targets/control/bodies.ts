@@ -1,7 +1,10 @@
+import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import { appendNumber } from "../../../base/text/digits.js";
+import { appendText, createText, finishText } from "../../../platform/unicode.js";
 import type { DeviceSupplier } from "../selection/demand.js";
 import type { StorageNeeds } from "../selection/storage.js";
 import { Error, is, move } from "../../../platform/core.js";
-import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
+import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
 import { createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { PassingMode, TypeId } from "../../../types/rows/type-rows.js";
 import type { ResultBindingId } from "../../../types/rows/origins.js";
@@ -9,6 +12,8 @@ import {
     BindingRef,
     type BodyStamp,
     ExpressionRef,
+    type Occurrence,
+    samePoint,
     type ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
@@ -18,8 +23,17 @@ import type { BodyId, ExternalId } from "../../../core/storage/key.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
-import type { Event, ItemDelivery, Location, Support, Suspension, Use } from "./events.js";
-import type { Cleanup } from "./cleanup.js";
+import {
+    type Event,
+    Impossible,
+    type ItemDelivery,
+    type Location,
+    Outcomes,
+    type Support,
+    type Suspension,
+    type Use,
+} from "./events.js";
+import { type Cleanup, NativeGroup } from "./cleanup.js";
 import type { CleanupPlan } from "./projection.js";
 
 export class Host implements ImplicitlyCopyable {}
@@ -569,5 +583,243 @@ export class SelectedBody {
 
     cleanup(retained: List<BindingRef>): Cleanup {
         return this.rows.cleanup.project(retained);
+    }
+
+    emission(): Emission {
+        return new Emission(this.owner, this.number, this.rows);
+    }
+}
+
+class Signal implements ImplicitlyCopyable {
+    readonly bit: uint32;
+    readonly name: string;
+
+    constructor(bit: uint32, name: string) {
+        this.bit = bit;
+        this.name = name;
+    }
+}
+
+export type { Signal };
+export const signalCompleted = new Signal(1, "completed");
+export const signalFailed = new Signal(2, "failed");
+export const signalLeft = new Signal(4, "left");
+export const signalYes = new Signal(8, "yes");
+export const signalNo = new Signal(16, "no");
+export const signalExhausted = new Signal(32, "exhausted");
+export const signalClosed = new Signal(64, "closed");
+export const signalReplacement = new Signal(128, "replacement");
+
+class Disposition implements ImplicitlyCopyable {
+    readonly shift: uint32;
+
+    constructor(shift: uint32) {
+        this.shift = shift;
+    }
+}
+
+export type { Disposition };
+export const writtenSignal = new Disposition(8);
+export const nativeSignal = new Disposition(16);
+export const impossibleSignal = new Disposition(24);
+
+function supplied(row: Outcomes): uint32 {
+    let bits: uint32 = 0;
+    if (row.completed !== null) {
+        bits = bits | signalCompleted.bit;
+    }
+    if (row.failed !== null) {
+        bits = bits | signalFailed.bit;
+    }
+    if (row.left !== null) {
+        bits = bits | signalLeft.bit;
+    }
+    if (row.yes !== null) {
+        bits = bits | signalYes.bit;
+    }
+    if (row.no !== null) {
+        bits = bits | signalNo.bit;
+    }
+    if (row.exhausted !== null) {
+        bits = bits | signalExhausted.bit;
+    }
+    if (row.closed !== null) {
+        bits = bits | signalClosed.bit;
+    }
+    if (row.replacement !== null) {
+        bits = bits | signalReplacement.bit;
+    }
+    return bits;
+}
+
+function excluded(row: Outcomes, bit: uint32): boolean {
+    if (bit === signalCompleted.bit) {
+        return is<Impossible>(row.completed);
+    }
+    if (bit === signalFailed.bit) {
+        return is<Impossible>(row.failed);
+    }
+    if (bit === signalLeft.bit) {
+        return is<Impossible>(row.left);
+    }
+    if (bit === signalYes.bit) {
+        return is<Impossible>(row.yes);
+    }
+    if (bit === signalNo.bit) {
+        return is<Impossible>(row.no);
+    }
+    if (bit === signalExhausted.bit) {
+        return is<Impossible>(row.exhausted);
+    }
+    return bit === signalClosed.bit && is<Impossible>(row.closed);
+}
+
+function firstMissing(bits: uint32): string {
+    if ((bits & signalCompleted.bit) !== 0) {
+        return signalCompleted.name;
+    }
+    if ((bits & signalFailed.bit) !== 0) {
+        return signalFailed.name;
+    }
+    if ((bits & signalLeft.bit) !== 0) {
+        return signalLeft.name;
+    }
+    if ((bits & signalYes.bit) !== 0) {
+        return signalYes.name;
+    }
+    if ((bits & signalNo.bit) !== 0) {
+        return signalNo.name;
+    }
+    if ((bits & signalExhausted.bit) !== 0) {
+        return signalExhausted.name;
+    }
+    if ((bits & signalClosed.bit) !== 0) {
+        return signalClosed.name;
+    }
+    return signalReplacement.name;
+}
+
+// Dense prefix offsets avoid allocating a table for each node or event.
+// The low byte is the selection. The other bytes record written, native
+// and impossible outcomes, independently of reads and of each other.
+export class Emission {
+    private readonly owner: BodyStamp;
+    private readonly number: uint32;
+    private readonly expressions: uint32;
+    private readonly nodes: Uint32Vector;
+    private readonly phases: Uint32Vector;
+    private masks: Uint32Vector;
+
+    constructor(owner: BodyStamp, number: uint32, rows: SelectedRows) {
+        this.owner = owner;
+        this.number = number;
+        const n = rowCount(rows.statements);
+        this.expressions = n;
+        let nodes = new Uint32Vector(0xffff_ffff);
+        let phases = new Uint32Vector(0xffff_ffff);
+        let masks = new Uint32Vector(0xffff_ffff);
+        for (let i: uint32 = 0; i < n + rowCount(rows.expressions); i += 1) {
+            nodes.append(phases.count());
+            const events: borrow<List<Event>> =
+                i < n ? rowAt(rows.statements, i).events : rowAt(rows.expressions, i - n).events;
+            for (let j: uint32 = 0; j < rowCount(events); j += 1) {
+                phases.append(masks.count());
+                const choices: borrow<Outcomes | List<Outcomes>> = rowAt(events, j).outcomes;
+                if (is<Outcomes>(choices)) {
+                    masks.append(supplied(choices));
+                } else {
+                    for (let k: uint32 = 0; k < rowCount(choices); k += 1) {
+                        masks.append(supplied(rowAt(choices, k)));
+                    }
+                }
+            }
+        }
+        nodes.append(phases.count());
+        phases.append(masks.count());
+        this.nodes = move(nodes);
+        this.phases = move(phases);
+        this.masks = move(masks);
+    }
+
+    private record(
+        this: mut<Emission>,
+        event: Event,
+        phase: uint32,
+        index: uint32,
+        signal: Signal,
+        how: Disposition,
+    ): void {
+        const first = this.phases.at(phase);
+        if (index >= this.phases.at(phase + 1) - first) {
+            throw new Error("Invalid emission row");
+        }
+        const bits = this.masks.at(first + index);
+        if ((bits & signal.bit) === 0) {
+            throw new Error("Absent emission signal");
+        }
+        if (excluded(event.at(index), signal.bit) !== (how.shift === impossibleSignal.shift)) {
+            throw new Error("Invalid disposition for selected outcome");
+        }
+        this.masks.replace(first + index, bits | (signal.bit << how.shift));
+    }
+
+    private nodeIndex(node: Occurrence): uint32 {
+        if (is<StatementRef>(node)) {
+            if (node.owner.serial === this.owner.serial && node.position < this.expressions) {
+                return node.position;
+            }
+        } else if (
+            node.owner.serial === this.owner.serial &&
+            node.position < this.nodes.count() - 1 - this.expressions
+        ) {
+            return this.expressions + node.position;
+        }
+        throw new Error("Foreign emission event");
+    }
+
+    handle(this: mut<Emission>, event: Event, row: uint32 | NativeGroup, signal: Signal, how: Disposition): void {
+        const point = event.point;
+        const index = this.nodeIndex(point.node);
+        const first = this.nodes.at(index);
+        if (point.phase >= this.nodes.at(index + 1) - first) {
+            throw new Error("Invalid emission phase");
+        }
+        const phase = first + point.phase;
+        if (is<NativeGroup>(row)) {
+            if (!samePoint(row.point, point) || rowCount(row.indices) === 0) {
+                throw new Error("Foreign emission group");
+            }
+            for (let i: uint32 = 0; i < rowCount(row.indices); i += 1) {
+                this.record(event, phase, rowAt(row.indices, i), signal, how);
+            }
+        } else {
+            this.record(event, phase, row, signal, how);
+        }
+    }
+
+    check(): void {
+        for (let i: uint32 = 0; i < this.masks.count(); i += 1) {
+            const bits = this.masks.at(i);
+            const handled =
+                (bits >> writtenSignal.shift) | (bits >> nativeSignal.shift) | (bits >> impossibleSignal.shift);
+            const missing = bits & 255 & ~handled;
+            if (missing === 0) {
+                continue;
+            }
+            const phase = this.phases.last(i);
+            const node = this.nodes.last(phase);
+            let text = createText();
+            appendText(text, "Unhandled ");
+            appendText(text, firstMissing(missing));
+            appendText(text, " in body ");
+            appendNumber(text, this.number);
+            appendText(text, node < this.expressions ? " statement " : " expression ");
+            appendNumber(text, node < this.expressions ? node : node - this.expressions);
+            appendText(text, " phase ");
+            appendNumber(text, phase - this.nodes.at(node));
+            appendText(text, " row ");
+            appendNumber(text, i - this.phases.at(phase));
+            throw new Error(finishText(text));
+        }
     }
 }
