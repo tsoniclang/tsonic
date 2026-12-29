@@ -98,6 +98,11 @@ export class Departures {
         design();
     }
 
+    /** [lld] Read the selected offer mark of this protected child, independently of possible leaves. */
+    offers(part: StatementRef | null): boolean {
+        design();
+    }
+
     /** [lld]
      * While binding reachable starts, mark each active finalizer crossed
      * by a possible nonfailure leave originating in its body. A return

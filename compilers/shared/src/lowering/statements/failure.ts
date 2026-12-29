@@ -8,6 +8,7 @@ import type { mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import type { Handler, Throw } from "../../typing/rows/statements.js";
+import { kindNever } from "../../types/domains/domains.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { expression } from "../expressions/expressions.js";
 import type { Frame } from "../frame/frame.js";
@@ -19,11 +20,14 @@ export function thrown(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
     if (frame.stopped()) {
         return;
     }
+    if (value === null) {
+        frame.endExpression(origin);
+        frame.occurrences.interrupted(frame.builder, origin, frame.targets.primitive(kindNever));
+        return;
+    }
     const leave = frame.builder.point(new LeavePhase());
     const error = frame.occurrences.child(leave);
-    if (value !== null) {
-        frame.emitAt(origin, new Leave(new ThrowExit(value)), leave);
-    }
+    frame.emitAt(origin, new Leave(new ThrowExit(value)), leave);
     frame.endExpression(origin);
     frame.occurrences.endStatement(frame.builder, new ThrowValue<Child>(error));
 }

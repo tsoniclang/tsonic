@@ -13,6 +13,8 @@ import {
     Handler,
     PatternCheck,
     Protected,
+    ProtectedOffers,
+    ProtectedParts,
     Store,
     StorePoints,
     StoreCondition,
@@ -230,7 +232,8 @@ function protectedCode(stamps: mut<BodyStamps>, cleanup: boolean): Code {
     const last = cleanup ? new Finalizer(builder.temporary(type, parent), none) : null;
     let ids = new IdList<OperationRow>();
     builder.append(ids, at(), new Protect(none, new Catch(exception, none), last), after);
-    builder.endStatement(guard, new Protected(body, new Handler(error, handler), finalizer, false, after));
+    const parts = new ProtectedParts(body, new Handler(error, handler), finalizer);
+    builder.endStatement(guard, new Protected(parts, false, new ProtectedOffers(false, false, false), after));
     let children = createList<StatementRef>();
     appendRow(children, guard);
     const end = builder.point(new Complete());
