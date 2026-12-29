@@ -60,6 +60,16 @@ export function addFrame(api, project, source = frameSource) {
     api.addDriver(project, "frame", "driver", "public.ts", "admit");
 }
 
+export function withCaseDriver(api, source) {
+    return {
+        ...api,
+        installCaseDriver(project) {
+            addFrame(api, project, source);
+            addExecutor(api, project);
+        },
+    };
+}
+
 export function addExecutor(api, project) {
     addLaunch(api, project);
     api.addModule(project, "driver", "executor.ts", Buffer.from(executor));

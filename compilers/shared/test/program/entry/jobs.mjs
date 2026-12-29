@@ -5,14 +5,14 @@ import { test } from "node:test";
 export function addLaunch(api, project) {
     api.addModule(
         project,
-        "app",
+        "driver",
         "launch.ts",
         Buffer.from(`
         export function drive(job: owned<once<() => void>>): void { job(); }
         export function drive(job: owned<once<() => Task<void>>>): void {}
     `),
     );
-    api.addDriver(project, "launch", "app", "launch.ts", "drive");
+    api.addDriver(project, "launch", "driver", "launch.ts", "drive");
 }
 
 export function freshJobTests(compile, client, whole) {
