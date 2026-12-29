@@ -4,10 +4,14 @@
 
 Follow shared part 21 section 12 and the [author tool](../../../tools/bridge/design/HLD.md).
 C# and Mojo pin one installation of `@tsonic/service` at 0.3.0. It supplies
-`service:`. Rust and JavaScript do not depend on it. This package never
-imports common. One checked Rust project supplies the public operations.
-Keep the generator independent of the platform. Its checked export and
-failure plans govern the readers, signatures, lifetimes and errors.
+`service:`. Rust and JavaScript do not depend on it. Generated readers may import
+only `common:text/utf8` and `common:host-failure` from common. Use the
+library codec and the platform diagnostic contract. Keep the reader
+independent of any library operation implemented through the service.
+
+One checked Rust project supplies the public operations. Keep the
+generator independent of the platform. The checked exports, roles and
+shapes govern the readers, signatures, lifetimes and errors.
 
 ## Selection
 
