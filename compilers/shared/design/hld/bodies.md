@@ -48,6 +48,8 @@ Each reached instance has its own closed body. A writer emits each instance sepa
 
 For `for (let item of items)`, a read loan on items alone cannot justify a native iterator. Shared checks the entire active traversal for changes to the source or its elements, including aliases, calls, ends, back edges and pauses. Use `deliver.sourceUnchanged` to decide if a native iterator requiring an unchanged collection is eligible. False requires a representation that permits the selected changes. Preserve request, delivery and close in either case. Read `deliver.access` independently. Lend binds in place with the item binding's rights, CopyValue copies and MoveValue consumes. No writer tests the loop body for mutation or infers a copy from the item type.
 
+Both `sum` and `longest` receive Lend for a borrowed element. The native representation of a read loan of a copyable scalar may hold the value when the source is unchanged and the item requires neither an address nor escape, as for a read parameter. Shared sets `Storage.addressRequired` or `Storage.escapes` whenever the loan itself is returned, saved, captured, compared by identity or used to back another loan. In those cases retain the original backing even for a scalar.
+
 Use closed alternatives and typed references throughout. An external without a body has a selected contract and no invented block. A written call and an implicit call use the same call form. A selected machine operation keeps its exact instruction, types, permission, bounds and fault policy.
 
 ### Decisions, arguments and construction

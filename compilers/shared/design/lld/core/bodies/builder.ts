@@ -17,9 +17,13 @@
  *
  * evaluate/client/{bodies,builder,functions,instances,operations,references,releases,routes}
  * program/{client,machine-ends,publication,walk,entry/conversions,typing/expressions,typing/instances}
- * program/ownership/{construction,ending,forms,mutations,pattern,replay,ticket,ticket/frame}
+ * program/ownership/{construction,ending,forms,mutations,pattern,replay,structure,ticket,ticket/frame,ticket/tree,ticket/uses}
  * verify/{cleanup/produced,draft,model,random/observations,random/placement}
  * evaluate/build.mjs and verify/bodies.mjs pass the test project to the draft.
+ * ticket/tree writes the named calls, loop, wait, protected region and
+ * finalizer of the Ticket examples alongside their proof. Each test project
+ * shares its stamp source with the entry, hook and driver and keeps it for
+ * selection. A standalone reader may discard its source after construction.
  * Verification homes and error slots added after sealing stay with verification.
  */
 

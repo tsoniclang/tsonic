@@ -41,7 +41,7 @@ For `f(xs[next()], await step())` the first child owns the receiver evaluation, 
 
 The fixed input contains an Account with a checked positive deposit and a balance, `sum` over positive signed 32-bit elements, `longest` retaining the first name or a later exact match for `"bcd"`, and a caller. The name of the last function does not authorize a length comparison. Preserve its short circuit, string ownership and nullable result.
 
-In `sum` the root declares `total`, traverses `xs` and returns `total`. The traversal has a single source, an element request, item binding `x`, conditional child, normal exhaustion and no observable close. The comparison reads the copied item. The update has wrapping signed arithmetic. No use requests the index. Rust can borrow the container and copy each item. C# can read each by value.
+In `sum` the root declares `total`, traverses `xs` and returns `total`. The traversal has a single source, an element request, item binding `x`, conditional child, normal exhaustion and no observable close. Delivery lends each element. The comparison and wrapping signed addition copy the observed integer. No use requests the index. The source stays unchanged and the loan needs neither an address nor escape, so Rust and C# can represent the item by value.
 
 ```rust
 pub fn sum(xs: &Vec<i32>) -> i32 {
