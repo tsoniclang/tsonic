@@ -177,8 +177,8 @@ signatures. A failed settlement stops construction. The next demand
 starts after these layouts and may rely on their facts.
 
 ```text
-Driver = (start: InstanceId?, install: InstanceId?, uncaught: ExternalId?,
-          host: ExternalId?, claim: ExternalId?, executor: TypeId?)
+Driver = (start: InstanceId?, install: InstanceId?, frame: InstanceId?,
+          uncaught: ExternalId?, host: ExternalId?, claim: ExternalId?, executor: TypeId?)
 Selection.driver = Driver
 ```
 
@@ -194,6 +194,7 @@ application start. A purely synchronous program without background work
 enters main directly. Both `task.suspend` overloads use their own
 checked external id and `executor: "caller"` effect. Both use the
 [same installation function](#suspension-on-the-owner).
+Use [frame](#pending-frames) for runnable work and notifications of readiness.
 `uncaught` consumes a pending
 failure without a caller. `host` preserves the host payload in the
 language error. `claim` changes the offered state once through exclusive
@@ -266,6 +267,7 @@ imports and re-exports.
 | --- | --- | --- | --- |
 | `launch` | `common:executor/driver` | `launch` | Two common overloads accept the synchronous and asynchronous entry respectively. |
 | `install` | `common:tasks/install` | `install` | One common function owns the [suspension handoff](#suspension-on-the-owner). |
+| `frame` | `common:tasks/frame` | `frame` | One common function admits a [pending frame](#pending-frames) on its owner. |
 | `uncaught` | `common:tasks` | `uncaught` | Common declares the external with role `task.uncaught`. |
 | `host` | `common:host-failure` | `raise` | Re-export of `platform:diagnostics` with role `failure.host`. |
 | `claim` | `common:host-failure` | `claim` | Re-export of `platform:diagnostics` with role `failure.claim`. |
@@ -320,6 +322,85 @@ continuation before invoking stop, including after a queued signal.
 During detach a reentrant close cannot detach twice or resume the
 invalidated continuation. End stop without invoking it after delivery.
 Each installation has its own stop right.
+
+### Pending frames
+
+Register `frame` like `install`. Check even an unused registration. It
+must name one ordinary synchronous function with a body, no receiver,
+no type or quoted inputs and this closed signature.
+
+```ts
+type PollRoot = () => boolean | null;
+type Action = () => void;
+type Rights = { stop: Action; wake: Action & Send };
+
+export function frame(
+    poll: owned<PollRoot>,
+    end: owned<Action>,
+    independent: boolean,
+): origins<Rights, never>
+```
+
+Register one frame per independently driven root, once in its lifetime.
+The main task, a background task and work independently awaited by an
+outside caller have roots. The launch package can transfer its main
+completion task through Background. Use the same root in that case. Do not allocate a frame for each child
+await, item request, forwarding call or change of waiting point. For
+example, a main loop awaiting mid which awaits a timer has one frame
+for the whole loop. Each new timer still owns its own subscription.
+
+Select the instance for a reached Background, an asynchronous main
+with its launch, or a task or asynchronous sequence passed out to an
+independent caller. Follow the directions of the checked boundary,
+including results inside records. An ordinary call to the function or
+an Await or Advance inside another task does not select the slot.
+Report a missing entry when needed. Close its body, dependencies
+and both result ends in the same selection. Poll
+and end cross into the package. The two rights cross back. Reject an
+executor requirement on invoking or ending the wake right. Use the
+checked result fields. There is no writer lookup of package names.
+
+Read an already ready await or advance inline. For a pending operation
+publish the waiting state before enabling notification. Pass the caller
+executor to the selected body when it requires one. Poll and end run
+only on that owner, never during admission. The package schedules an
+initial poll and later polls on notification. Recheck readiness on
+each poll. Report the current state on every return.
+
+| Poll result | Meaning | Owner action |
+| --- | --- | --- |
+| `true` | Complete | Retire and end. |
+| `false` | Pending on the owner | Keep the root until wake or close. |
+| `null` | Pending with a foreign producer | Account for the producer until wake or close. |
+
+Coalesce wakes without losing one that races a poll. A root can change
+between local and foreign waits. Never infer a permanent producer from
+a previous poll. Do not recursively resume a chain of pending parents.
+
+Use independent for an independent liveness claim. Launch already holds
+the main claim. Background transfers the prepared task without such a
+claim. A producer alone cannot keep a background task alive.
+All four writers may use native child storage, polling, continuation
+chaining and synchronous delivery of already ready results. For example,
+a Rust future can poll its child and a C# awaiter can retain a managed
+continuation. These choices preserve the checked ownership, order,
+owner affinity, bounded stack, close paths and single result transfer.
+Keep root admission, wake, liveness and retirement with the package.
+Each pending leaf retains its own invalidation state and signals the
+root. Discard stale outcomes at the leaf before they can touch a later
+waiting point. Keep typed results, loans and continuations on the owner. Publish a foreign result before invoking wake. Only that
+Send right goes to the notifying thread. It contains no frame, result
+or executor loan. Submission of a job still uses the ordinary selected
+call and its plain or fresh job choice.
+
+On completion or stop, retire the registration before end. A stop during
+poll takes effect on return. Call end once to close a pending frame or
+release an unread outcome. Offer unobserved failure to selected uncaught.
+An abandoned stop right does not cancel background work. A late wake
+cannot reach a retired or later frame. Reject admission without leaving
+a live registration. Test immediate and delayed completion, a wake during
+poll, repeated wake, stop during poll, stale wake after close, an
+unreferenced background task and foreign publication during shutdown.
 
 ## Representation obligations
 

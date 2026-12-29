@@ -399,6 +399,10 @@ export class Headers {
         design();
     }
 
+    canFrame(bindings: Bindings, id: DeclarationId): boolean {
+        design();
+    }
+
     hasBody(bindings: Bindings, id: DeclarationId): boolean {
         design();
     }

@@ -64,6 +64,7 @@ export class Demand implements ImplicitlyCopyable {
 
 export class DemandIndex {
     readonly install: InstanceId | null;
+    readonly frame: InstanceId | null;
 
     constructor(
         program: Program,
@@ -71,6 +72,7 @@ export class DemandIndex {
         entries: List<Entry>,
         demand: List<Demand>,
         install: InstanceId | null,
+        frame: InstanceId | null,
     ) {
         design();
     }

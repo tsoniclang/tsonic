@@ -54,6 +54,7 @@ import {
 } from "../../../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
+import { kindTask } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Entry, ExportedAlias } from "../../rows/boundary.js";
 import { Demand, DemandIndex, Source, type Subject, UseSite } from "../../rows/demand.js";
@@ -62,6 +63,7 @@ import { Operands } from "../../rows/operands.js";
 import { written } from "../../rows/order.js";
 import type { Program } from "../../rows/program.js";
 import { CapturePart, ImplementationPart, releasedElement } from "../../types/type-contents.js";
+import type { Outside } from "../../types/outside.js";
 import type { Reached } from "./invocations.js";
 import { type Context, Requests } from "./cycles.js";
 
@@ -184,6 +186,7 @@ export class Discovery {
     private operands: Operands;
     private subjects: PairIndex | null;
     private install: InstanceId | null;
+    private frame: InstanceId | null;
 
     jobs: Jobs;
     requests: Requests;
@@ -191,6 +194,7 @@ export class Discovery {
     constructor(rows: mut<List<Demand>>, context: Context) {
         this.jobs = new Jobs();
         this.install = null;
+        this.frame = null;
         this.requests = new Requests();
         const program: borrow<Program> = context.program;
         this.subjects = program.attributes.count() === 0 ? null : new PairIndex();
@@ -339,6 +343,30 @@ export class Discovery {
         }
     }
 
+    // A call to the package function itself is not an implicit driver use.
+    private registration(
+        this: mut<Discovery>,
+        context: Context,
+        at: UseSite,
+        body: InstanceId | null,
+        slot: string,
+    ): InstanceId | null {
+        if (body === null) {
+            this.requests.missing(slot, at);
+            return null;
+        }
+        this.instance(context, body, at);
+        this.put(context.program.instance(body).signature.result, end, at);
+        return body;
+    }
+
+    private rootFrame(this: mut<Discovery>, context: Context, at: UseSite): void {
+        if (this.frame === null) {
+            const frame = this.registration(context, at, context.program.driverRoots.frame, "frame");
+            this.frame = frame;
+        }
+    }
+
     private operation(
         this: mut<Discovery>,
         context: Context,
@@ -351,6 +379,7 @@ export class Discovery {
             this.call(context, op, at);
         } else if (is<Background>(op)) {
             this.required(context.program.driverRoots.uncaught, "uncaught", at);
+            this.rootFrame(context, at);
         } else if (is<Write>(op) && this.subjects !== null) {
             const root = body.place(op.place).root;
             const name = is<Id<Slot>>(root) ? body.slot(root).name : null;
@@ -487,15 +516,9 @@ export class Discovery {
             this.signature(context, external.signature, use);
             this.application(context, external.application, use);
             // An external can also be reached as a function value, without a direct call.
-            if (roleTaskSuspend.same(external.rules.effects.runtime)) {
-                const install = context.program.driverRoots.install;
-                if (install === null) {
-                    this.requests.missing("install", use);
-                } else {
-                    this.install = install;
-                    this.instance(context, install, use);
-                    this.put(context.program.instance(install).signature.result, end, use);
-                }
+            if (this.install === null && roleTaskSuspend.same(external.rules.effects.runtime)) {
+                const install = this.registration(context, use, context.program.driverRoots.install, "install");
+                this.install = install;
             }
         } else if (is<Id<TypeRow>>(id)) {
             const ending = row.reason === "End";
@@ -523,7 +546,7 @@ export class Discovery {
         }
     }
     selected(context: Context, entries: List<Entry>): DemandIndex {
-        let index = new DemandIndex(context.program, context.bodies, entries, this.rows, this.install);
+        let index = new DemandIndex(context.program, context.bodies, entries, this.rows, this.install, this.frame);
         this.jobs.install(index);
         return move(index);
     }
@@ -542,7 +565,7 @@ export class Discovery {
         return true;
     }
 
-    driver(this: mut<Discovery>, context: Context, entries: List<Entry>, executor: Reached): boolean {
+    driver(this: mut<Discovery>, context: Context, entries: List<Entry>, executor: Reached, outside: Outside): boolean {
         if (rowCount(entries) === 0) {
             return false;
         }
@@ -551,9 +574,24 @@ export class Discovery {
         const site = new UseSite(entry.origin, entry.root, new Source(entry.origin, 0), null, null);
         const start = this.requests.start(context.program, context.bodies, executor, site);
         if (start !== null) {
+            // Application main has no library entry in Outside. Launch and
+            // the main completion transfer share one driver registration.
+            const result = context.program.instance(entry.instance).signature.result;
+            if (context.program.types.kind(result).same(kindTask)) {
+                this.rootFrame(context, site);
+            }
             this.instance(context, start, site);
             this.expandFrom(context, first);
             return true;
+        }
+        // Close the new signature and its outgoing rights in another round,
+        // even when the package body was already reachable as an ordinary call.
+        if (this.frame === null && outside.taskRoot()) {
+            this.rootFrame(context, site);
+            if (this.frame !== null) {
+                this.expandFrom(context, first);
+                return true;
+            }
         }
         if (executor.any()) {
             const type = context.program.driverRoots.executor;
