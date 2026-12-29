@@ -166,6 +166,17 @@ export class Omission {
     }
 }
 
+export class NativeBinding implements ImplicitlyCopyable {
+    readonly id: string;
+    readonly owner: string | null;
+    readonly name: string;
+    readonly kind: string;
+    readonly arity: uint32;
+    constructor(id: string, owner: string | null, name: string, kind: string, arity: uint32) {
+        design();
+    }
+}
+
 export class Items {
     constructor() {
         design();
@@ -181,6 +192,22 @@ export class Items {
         design();
     }
     omission(position: owned<uint32>): borrow<Omission> {
+        design();
+    }
+
+    bind(this: mut<Items>, file: uint32, entry: NativeBinding): boolean {
+        design();
+    }
+
+    nativeExport(file: uint32, name: string): uint32 | null {
+        design();
+    }
+
+    nativeMember(owner: uint32, name: string, shared: boolean): uint32 | null {
+        design();
+    }
+
+    binding(position: uint32): NativeBinding {
         design();
     }
 
