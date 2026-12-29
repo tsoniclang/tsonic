@@ -1,5 +1,5 @@
+import { ReturnValue, Declare, Sequence, type StatementKind } from "@core/bodies/statements";
 import { type StatementRef, Enter, type Point, BindingRef, type ScopeRef } from "@core/bodies/structure";
-import { Declare, Sequence, type StatementKind } from "@core/bodies/statements";
 import {
     EntryKey,
     type Use,
@@ -186,9 +186,21 @@ export function lexicalEnds(reading: Reading, frame: Frame, root: Sequence): uin
     if (count === 0) {
         return 0;
     }
+    let throwing: uint32 = 0;
     for (let i: uint32 = 0; i < count; i += 1) {
         const end = rowAt(order.ends, i);
+        if (end.fails) {
+            throwing += 1;
+        }
         if (end.activeFrom === null || end.condition !== null || rowCount(end.before) !== 0) {
+            return 0;
+        }
+    }
+    const size = rowCount(root.children);
+    if (throwing > 1 && size !== 0) {
+        // Mojo 1.3 crashes on a return through nested throwing finally blocks.
+        const last = reading.body.statement(rowAt(root.children, size - 1));
+        if (last.reachable && is<ReturnValue<Use>>(last.kind)) {
             return 0;
         }
     }
@@ -285,6 +297,13 @@ export function endIntervals(reading: Reading, frame: mut<Frame>, scope: ScopeRe
         frame.begin();
         orderedEnd(reading, frame, end, null);
         const after = frame.end();
-        frame.statement(new Protect(body, null, after));
+        if (after.count === 0) {
+            for (let j: uint32 = 0; j < body.count; j += 1) {
+                const part = frame.link.tree.statement(body, j);
+                frame.statement(part);
+            }
+        } else {
+            frame.statement(new Protect(body, null, after));
+        }
     }
 }

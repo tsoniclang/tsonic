@@ -1,3 +1,4 @@
+import { method0, integer, binary, reference, take, type ExpressionId } from "../frame/expression.js";
 import { preserve } from "../values/guard.js";
 import {
     FinalizeAt,
@@ -22,7 +23,6 @@ import {
 } from "@program/targets/control/events";
 import { LoopBoundary, Crossing, heldAs, exposed, holding, type Frame } from "../frame/frame.js";
 import { appendRow, editRow, popRow, type List, rowAt, rowCount } from "@platform/list";
-import { integer, binary, reference, take, type ExpressionId } from "../frame/expression.js";
 import {
     If,
     Inferred,
@@ -105,8 +105,13 @@ export function arrive(
         }
         const value = frame.local(payload);
         const type = reading.body.binding(payload).type;
-        const given =
-            pending.mode.owned() && followed(frame.link.tree, value) ? movedOut(frame.link, type, value) : value;
+        let given = value;
+        if (pending.mode.owned() && frame.kept(payload)) {
+            const home = frame.home(payload);
+            given = method0(frame.link.tree, home, "take");
+        } else if (pending.mode.owned() && followed(frame.link.tree, value)) {
+            given = movedOut(frame.link, type, value);
+        }
         const slot = frame.pendingReturn;
         if (slot !== null && is<FinalizeAt>(arrival)) {
             returnScalar(frame, given);
@@ -121,7 +126,15 @@ export function arrive(
     } else if (is<Raise>(reason)) {
         // Only the current native handler owns the implicit exception.
         // A nested cleanup can reuse the logical payload with another name.
-        const error = failure === null && payload !== null ? frame.local(payload) : failure;
+        let error = failure;
+        if (failure === null && payload !== null) {
+            if (frame.kept(payload)) {
+                const home = frame.home(payload);
+                error = method0(frame.link.tree, home, "take");
+            } else {
+                error = frame.local(payload);
+            }
+        }
         if (error === null) {
             throw new Error("Missing pending failure");
         }
@@ -170,9 +183,16 @@ export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, v
         if (transfer !== null && is<Path>(transfer)) {
             const payload = transfer.transfer.pending.payload;
             if (payload !== null && value !== null) {
-                const direct = passThrough(reading, frame, transfer.transfer);
-                const held = direct ? value : frame.temporary(value, !transfer.transfer.pending.mode.owned());
-                frame.bind(payload, held);
+                if (
+                    frame.route !== null &&
+                    (frame.kept(payload) || rowAt(frame.storage, payload.position).field !== null)
+                ) {
+                    save(reading, frame, payload, value);
+                } else {
+                    const direct = passThrough(reading, frame, transfer.transfer);
+                    const held = direct ? value : frame.temporary(value, !transfer.transfer.pending.mode.owned());
+                    frame.bind(payload, held);
+                }
             }
             depart(reading, frame, transfer.transfer, null, null);
             return true;
@@ -320,7 +340,10 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
 export function passThrough(reading: Reading, frame: Frame, departure: Departure): boolean {
     const destination = departure.arrival;
     const route = frame.route;
-    if (route !== null && is<FinalizeAt>(destination) && route.target.position === destination.body.position) {
+    if (
+        is<FinalizeAt>(destination) &&
+        (rowCount(frame.nativeRoutes) !== 0 || (route !== null && route.target.position === destination.body.position))
+    ) {
         return false;
     }
     const choice = rowAt(reading.cleanup.entries, departure.entry.position).failure;

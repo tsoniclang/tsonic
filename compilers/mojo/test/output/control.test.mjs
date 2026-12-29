@@ -871,3 +871,33 @@ def main():
     );
     assert.equal(out, "3 70 -1\n3 80\n");
 });
+
+test("coalescing preserves exactly one end for the chosen Mark", () => {
+    const source = `
+import { record as note, notes } from "./boundary";
+class Mark {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Mark>): void { note(this.n); }
+}
+function maybe(on: boolean): Mark | null {
+    if (on) return new Mark(1);
+    return null;
+}
+function pick(on: boolean): int32 {
+    const chosen = maybe(on) ?? new Mark(2);
+    return chosen.n;
+}
+function check(on: boolean, expected: int32): void {
+    const n = pick(on);
+    const ended = notes();
+    if (n !== expected || ended.len() !== 1 || ended[0] !== expected) throw new Error("wrong end");
+}
+export function main(): void {
+    check(true, 1);
+    check(false, 2);
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    assert.equal(runOutput(files, "coalescing-mark"), "");
+});

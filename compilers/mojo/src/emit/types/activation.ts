@@ -1,3 +1,6 @@
+import { concreteField, heldAs, holding, fieldName, type Frame } from "../frame/frame.js";
+import { captureIndex, inputFor } from "../../selection/frames.js";
+import { storageType, type Home } from "../frame/bindings.js";
 import { captureName } from "./environment.js";
 import { flagField } from "../cleanup/entries.js";
 import {
@@ -49,7 +52,6 @@ import type { Run } from "../../tree/run.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { conventionChange, Outcome, type Type, type Parameter } from "../../tree/type.js";
 import { applied, applied2, runtimeCall2 } from "../adapters/apply.js";
-import { fieldName, type Frame } from "../frame/frame.js";
 import { ending } from "../releases/ending.js";
 import { sourceRoutine } from "../routine.js";
 import { writeStatement } from "../statements/statement.js";
@@ -57,7 +59,6 @@ import { initialClose } from "../suspension/resume.js";
 import { closeLoan, frameInput, frameType, frameParameter, valueType } from "./typing.js";
 import type { Link } from "../frame/link.js";
 import { Routine } from "../../tree/routine.js";
-import type { Home } from "../frame/bindings.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 
 export class FrameMethods implements ImplicitlyCopyable {
@@ -79,6 +80,8 @@ export function activation(
     const step = routines.step;
     const inner = link.program.types.argument(body.signature.result.type, 0);
     let rows = new IdList<StructField>();
+    const outer = link.inside;
+    link.inside = true;
     const first = baseType(link, body);
     rows.append(link.tree.fields.add(new StructField("base", first)));
     for (let i: uint32 = 0; i < rowCount(reading.cleanup.regions); i += 1) {
@@ -98,8 +101,11 @@ export function activation(
         if (fields.at(i) === 0 || field.field === null || field.type === null) {
             continue;
         }
-        rows.append(link.tree.fields.add(new StructField(fieldName(field.field), field.type)));
+        const row = rowAt(body.bindings, i);
+        const type = storageType(link, row, field.guarded);
+        rows.append(link.tree.fields.add(new StructField(fieldName(field.field), type)));
     }
+    link.inside = outer;
     let methods = new IdList<Method>();
     const action = is<Task>(body.form) ? new Method("step", conventionChange, null, step) : traversal(body, step);
     methods.append(link.tree.methods.add(action));
@@ -145,7 +151,11 @@ function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     const demanding = closeLoan(link, body);
     const loop = frameParameter(link, inputs, demanding);
     const self = link.tree.addExpression(receiver);
-    const base = member(link.tree, self, "base");
+    const field = member(link.tree, self, "base");
+    const result = valueType(link, type);
+    const binding = link.runtime(runtimeBase);
+    const form = link.typeOf1(binding, result);
+    const base = concreteField(link, form, field);
     const kept = member(link.tree, base, "value");
     const value = method0(link.tree, kept, "take");
     const statement = ending(link, type, value, demanding ? loop : null);
@@ -194,18 +204,10 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
             continue;
         }
         const environment = frame.environment;
-        let captured = false;
-        if (environment !== null && !field.guarded) {
-            for (let j: uint32 = 0; j < rowCount(sig.captures); j += 1) {
-                if (rowAt(sig.captures, j).position === i) {
-                    const input = member(frame.link.tree, environment, captureName(j));
-                    args.append(named(frame.link.tree, fieldName(field.field), input));
-                    captured = true;
-                    break;
-                }
-            }
-        }
-        if (captured) {
+        const captured = captureIndex(sig, i);
+        if (environment !== null && !field.guarded && captured !== null) {
+            const input = member(frame.link.tree, environment, captureName(captured));
+            args.append(named(frame.link.tree, fieldName(field.field), input));
             continue;
         }
         const source = inputFor(sig, i);
@@ -291,7 +293,6 @@ export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<
     if (demanding || is<Task>(body.form)) {
         frame.loop = frameParameter(frame.link, parameters, demanding);
     }
-    frame.begin();
     const initial: borrow<Suspension | null> = body.initial;
     if (initial !== null) {
         initialClose(reading, frame, initial);
@@ -325,28 +326,10 @@ export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<
     const routines = new FrameMethods(step, close);
     activation(frame.link, reading, frame.storage, frame.fields, routines);
     frame.loop = entryLoop;
+    frame.begin();
     return wrapper(reading, frame, inputs, entryLoop);
 }
 
-function inputFor(sig: Signature, position: uint32): BindingRef | null {
-    for (let i: uint32 = 0; i < rowCount(sig.homes); i += 1) {
-        const init = rowAt(sig.homes, i);
-        if (init.home.position === position) {
-            return init.input;
-        }
-    }
-    const object = sig.receiver;
-    if (object !== null && object.position === position) {
-        return object;
-    }
-    for (let i: uint32 = 0; i < rowCount(sig.parameters); i += 1) {
-        const input = rowAt(sig.parameters, i);
-        if (input.position === position) {
-            return input;
-        }
-    }
-    return null;
-}
 function wrapperInput(reading: Reading, frame: mut<Frame>, source: BindingRef, id: BindingRef): ExpressionId {
     const name = frame.name(source);
     const value = reference(frame.link.tree, name);
@@ -354,5 +337,9 @@ function wrapperInput(reading: Reading, frame: mut<Frame>, source: BindingRef, i
     if (source.position !== id.position) {
         return plainType(reading.program, row.type) ? value : method0(frame.link.tree, value, "copy");
     }
-    return row.mode.owned() && !plainType(reading.program, row.type) ? take(frame.link.tree, value) : value;
+    if (!row.mode.owned()) {
+        const held = heldAs(frame.link, row.type, row.mode);
+        return holding(frame.link, value, held);
+    }
+    return plainType(reading.program, row.type) ? value : take(frame.link.tree, value);
 }

@@ -1,7 +1,6 @@
-import { ActiveRow, type Frame } from "../frame/frame.js";
-import type { Block } from "../../tree/block.js";
-import { operatorOr, operatorGreater, operatorLessEqual, operatorEqual, operatorAnd } from "../../tree/operator.js";
+import { concreteField, ActiveRow, type Frame } from "../frame/frame.js";
 import {
+    runtimeBase,
     runtimeAsks,
     runtimeWaits,
     runtimeArrived,
@@ -12,6 +11,8 @@ import {
     runtimeStepwaits,
     runtimeStepends,
 } from "../../runtime/catalog.js";
+import type { Block } from "../../tree/block.js";
+import { operatorOr, operatorGreater, operatorLessEqual, operatorEqual, operatorAnd } from "../../tree/operator.js";
 import { runtimeCalls, runtimeCall2, runtimeCall3, applied2 } from "../adapters/apply.js";
 import { stepFrames, closeFrames } from "../types/frames.js";
 import {
@@ -197,13 +198,7 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     resume(reading, frame, wait, active, new ValueDelivery());
     return value;
 }
-export function offer(
-    reading: Reading,
-    frame: mut<Frame>,
-    wait: Suspension,
-    item: ExpressionId,
-    delegated: boolean,
-): void {
+export function offer(reading: Reading, frame: mut<Frame>, wait: Suspension, item: ExpressionId): void {
     const active = activeCase(frame, wait);
     const state = headField(frame, "state");
     const label = frame.destination(wait.resume, active.context);
@@ -218,7 +213,12 @@ export function offer(
 export function finishStep(frame: mut<Frame>, item: ExpressionId | null): void {
     if (item !== null) {
         const self = frame.link.tree.addExpression(receiver);
-        const base = member(frame.link.tree, self, "base");
+        const field = member(frame.link.tree, self, "base");
+        const inner = frame.link.program.types.argument(frame.body.signature.result.type, 0);
+        const value = valueType(frame.link, inner);
+        const binding = frame.link.runtime(runtimeBase);
+        const form = frame.link.typeOf1(binding, value);
+        const base = concreteField(frame.link, form, field);
         const finish = method1(frame.link.tree, base, "completed", item);
         frame.statement(new Return(finish));
         return;

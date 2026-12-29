@@ -1,3 +1,4 @@
+import { savedOperand, reserveBackings, readCarrier, observe, save, projectField } from "./places.js";
 import { tagged, absence, onlyArm } from "../../layout/union.js";
 import { operatorNotEqual, operatorNot, operatorIsNot } from "../../tree/operator.js";
 import {
@@ -15,7 +16,6 @@ import {
 } from "../frame/expression.js";
 import { followed, movedOut } from "../slots/moved.js";
 import { Error, type borrow, is, move, type uint32, type mut } from "@platform/core";
-import { reserveBackings, readCarrier, observe, save, projectField } from "./places.js";
 import { constantLoan, kept, inMemory, textPlace, constantOperand } from "../values/constant.js";
 import { homeKept, homeStatic } from "../../layout/constant.js";
 import { kindString, floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
@@ -122,7 +122,7 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     const saved = use.save;
     let result = observed;
     if (saved !== null) {
-        result = save(reading, frame, saved, observed);
+        result = savedOperand(reading, frame, use, saved, observed);
         if (is<Call<Use, Invocation>>(kind)) {
             complete(reading, frame, kind.invoke);
         }
@@ -217,7 +217,11 @@ function writeLiteral(
     use: Use | null,
 ): ExpressionId | null {
     const actual = reading.body.expression(id).type;
-    if (use !== null && !use.mode.owned() && !loanForm(reading.program, actual, false).whole) {
+    if (
+        use !== null &&
+        (!use.mode.owned() || (use.save !== null && !reading.body.binding(use.save).mode.owned())) &&
+        !loanForm(reading.program, actual, false).whole
+    ) {
         return constantLoan(frame, reading.program, node.constant, actual, false);
     }
     const value = constantOperand(frame.link, reading.program, node.constant);
@@ -466,21 +470,28 @@ function writeCoalesce(
     const payload = onlyArm(reading.program, type);
     const hasFallback = reading.body.expression(node.fallback.expression).reachable;
     const ownedLeft = node.left.mode.owned();
-    const value = !hasFallback || followed(frame.link.tree, first) ? first : frame.temporary(first, !ownedLeft);
+    const source = node.left.save;
+    const kept =
+        source !== null && frame.kept(source) && (is<Lend>(node.left.access) || is<SelectOnly>(node.left.access));
+    const value = !hasFallback || kept || followed(frame.link.tree, first) ? first : frame.temporary(first, !ownedLeft);
     const needsPayload = payload !== null && !target.same(type);
     const transfer = ownedLeft && (!hasFallback || node.fallback.mode.owned());
     let inner = value;
-    if (payload !== null && needsPayload) {
-        if (transfer) {
-            const moved = followed(frame.link.tree, value) ? movedOut(frame.link, type, value) : value;
-            inner = armOut(frame.link, type, payload, moved);
-        } else {
-            inner = method0(frame.link.tree, value, "value");
+    if (transfer) {
+        if (kept && source !== null) {
+            const home = frame.home(source);
+            inner = method0(frame.link.tree, home, "take");
+        } else if (followed(frame.link.tree, value)) {
+            inner = movedOut(frame.link, type, value);
         }
-    } else if (transfer && followed(frame.link.tree, value)) {
-        inner = movedOut(frame.link, type, value);
+    }
+    if (payload !== null && needsPayload) {
+        inner = transfer ? armOut(frame.link, type, payload, inner) : method0(frame.link.tree, value, "value");
     }
     if (!hasFallback) {
+        if (node.acquire !== null) {
+            complete(reading, frame, node.acquire);
+        }
         return inner;
     }
     const none = frame.link.tree.addExpression(absent);
@@ -494,6 +505,9 @@ function writeCoalesce(
     const result = joinPlace(reading, frame, id, node.fallback);
     const mode = heldAs(frame.link, target, node.fallback.mode);
     frame.begin();
+    if (node.acquire !== null) {
+        complete(reading, frame, node.acquire);
+    }
     if (result !== null) {
         const selected = holding(frame.link, inner, mode);
         frame.statement(new Assign(result, selected));
@@ -559,7 +573,16 @@ function writeConstruct(
             installGroup(reading, frame, part, value);
             for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
                 const field = rowAt(part.fields, j);
-                const item = writeUse(reading, frame, field.value);
+                const saved = field.value.save;
+                let item: ExpressionId | null = null;
+                if (saved !== null && rowCount(part.parts) !== 0) {
+                    const source = frame.local(saved);
+                    const type = reading.body.binding(saved).type;
+                    item = is<MoveValue>(field.value.access) ? movedOut(frame.link, type, source) : source;
+                    complete(reading, frame, field.value.observe);
+                } else {
+                    item = writeUse(reading, frame, field.value);
+                }
                 if (item === null) {
                     return null;
                 }

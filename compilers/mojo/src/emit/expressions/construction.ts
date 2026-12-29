@@ -67,7 +67,11 @@ export function appendRange(
 }
 
 export function installGroup(reading: Reading, frame: mut<Frame>, group: FieldGroup<Use>, value: ExpressionId): void {
-    const source = save(reading, frame, group.binding, value);
+    const saved = group.source.save;
+    const source =
+        saved !== null && saved.position === group.binding.position
+            ? frame.local(saved)
+            : save(reading, frame, group.binding, value);
     const type = reading.body.binding(group.binding).type;
     for (let i: uint32 = 0; i < rowCount(group.parts); i += 1) {
         const binding = rowAt(group.parts, i);

@@ -1,4 +1,12 @@
-import { Host, Task, SequenceBody, AsyncSequence, type SelectedBody } from "@program/targets/control/bodies";
+import type { BindingRef } from "@core/bodies/structure";
+import {
+    type Signature,
+    Host,
+    Task,
+    SequenceBody,
+    AsyncSequence,
+    type SelectedBody,
+} from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
@@ -82,9 +90,17 @@ export class FrameNames {
             const row = new FrameName(number, module, name, body.signature.result.type);
             appendRow(this.rows, row);
             this.positions.replace(number, rowCount(this.rows));
+            const result = program.types.argument(body.signature.result.type, 0);
+            const key = this.origins.index(number, false);
+            if (layout.reads(result)) {
+                this.origins.reads.replace(key, 1);
+            }
+            if (layout.changes(result)) {
+                this.origins.changes.replace(key, 1);
+            }
             for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
                 const binding = rowAt(body.bindings, j);
-                if (!binding.storage.suspended || suppliedAtStep(body, j)) {
+                if (!frameField(body, j)) {
                     continue;
                 }
                 const index = this.origins.index(number, false);
@@ -197,4 +213,42 @@ function suppliedAtStep(body: SelectedBody, position: uint32): boolean {
         }
     }
     return false;
+}
+
+export function inputFor(sig: Signature, position: uint32): BindingRef | null {
+    for (let i: uint32 = 0; i < rowCount(sig.homes); i += 1) {
+        const init = rowAt(sig.homes, i);
+        if (init.home.position === position) {
+            return init.input;
+        }
+    }
+    const object = sig.receiver;
+    if (object !== null && object.position === position) {
+        return object;
+    }
+    for (let i: uint32 = 0; i < rowCount(sig.parameters); i += 1) {
+        const input = rowAt(sig.parameters, i);
+        if (input.position === position) {
+            return input;
+        }
+    }
+    return null;
+}
+export function frameField(body: SelectedBody, position: uint32): boolean {
+    if (suppliedAtStep(body, position)) {
+        return false;
+    }
+    if (rowAt(body.bindings, position).storage.suspended || inputFor(body.signature, position) !== null) {
+        return true;
+    }
+    return captureIndex(body.signature, position) !== null;
+}
+
+export function captureIndex(sig: Signature, position: uint32): uint32 | null {
+    for (let i: uint32 = 0; i < rowCount(sig.captures); i += 1) {
+        if (rowAt(sig.captures, i).position === position) {
+            return i;
+        }
+    }
+    return null;
 }

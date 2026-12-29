@@ -1,8 +1,11 @@
+import { samePoint, type ScopeRef, StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
+import { intrinsicRebind } from "../../tree/intrinsic.js";
+import { typeValue, load, integer, binary, type ExpressionId, member, method0, reference } from "./expression.js";
+import { wildcard } from "../types/typing.js";
+import { type Expression, Invoke, receiver } from "../../tree/expression.js";
 import { eventAt } from "./events.js";
-import { type Event, samePoint, type Guard } from "@program/targets/control/events";
+import type { Event, Guard } from "@program/targets/control/events";
 import { createList, type List, rowAt, rowCount } from "@platform/list";
-import { load, integer, binary, type ExpressionId, member, method0, reference } from "./expression.js";
-import { type ScopeRef, StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
 import {
     Error,
     type ImplicitlyCopyable,
@@ -25,7 +28,6 @@ import { loanForm } from "../../layout/loan.js";
 import { runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { type Expression, receiver } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
 import type { Link } from "./link.js";
@@ -51,6 +53,7 @@ export class Frame {
 
     context: ActiveRow | null;
     route: FinalRoute | null;
+    nativeRoutes: List<FinalRoute>;
     contextAt(event: Event): uint32 {
         const active = this.context;
         if (active === null) {
@@ -106,7 +109,10 @@ export class Frame {
         return true;
     }
     kept(id: BindingRef): boolean {
-        return rowAt(this.storage, id.position).guarded || this.outer.at(id.position) !== 0;
+        return (
+            this.aliases.at(id.position) === 0 &&
+            (rowAt(this.storage, id.position).guarded || this.outer.at(id.position) !== 0)
+        );
     }
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {
         const row = this.body.binding(id);
@@ -134,7 +140,9 @@ export class Frame {
         if (field !== null) {
             this.fields.replace(id.position, 1);
             const self = this.link.tree.addExpression(receiver);
-            return member(this.link.tree, self, fieldName(field));
+            const place = member(this.link.tree, self, fieldName(field));
+            const type = rowAt(this.storage, id.position).type;
+            return type === null ? place : concreteField(this.link, type, place);
         }
         const name = this.name(id);
         return reference(this.link.tree, name);
@@ -164,6 +172,7 @@ export class Frame {
 
         this.context = null;
         this.route = null;
+        this.nativeRoutes = createList<FinalRoute>();
         this.names = zeros(rowCount(body.bindings));
         this.aliases = zeros(rowCount(body.bindings));
         this.aliasesUsed = zeros(rowCount(body.bindings));
@@ -184,6 +193,9 @@ export class Frame {
         this.resumes = new Uint32Vector(0xffff_ffff);
         this.fields = zeros(rowCount(body.bindings));
         this.outstanding = null;
+    }
+    prepend(this: mut<Frame>, value: owned<Statement>): void {
+        this.prefix.append(this.link.tree.addStatement(move(value)));
     }
     statement(this: mut<Frame>, value: owned<Statement>): void {
         this.statements.append(this.link.tree.addStatement(move(value)));
@@ -258,6 +270,7 @@ export class Frame {
             for (let i: uint32 = 0; i < this.prefix.count(); i += 1) {
                 items.append(this.prefix.at(i));
             }
+            this.prefix.truncate(0);
         }
         for (let i = start; i < this.statements.count(); i += 1) {
             items.append(this.statements.at(i));
@@ -376,4 +389,17 @@ export class FinalRoute implements ImplicitlyCopyable {
         this.boundary = boundary;
         this.selector = selector;
     }
+}
+
+export function concreteField(link: mut<Link>, type: Id<Type>, place: ExpressionId): ExpressionId {
+    if (!wildcard(link, type)) {
+        return place;
+    }
+    // The maker instantiates the parameterized field with this exact type.
+    const form = link.typeOf1(intrinsicRebind, type);
+    const callee = typeValue(link.tree, form);
+    let argumentsList = new IdList<Expression>();
+    argumentsList.append(place);
+    const argumentsRun = link.tree.expressions.run(argumentsList);
+    return link.tree.addExpression(new Invoke(callee, argumentsRun, true));
 }

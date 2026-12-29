@@ -1,9 +1,9 @@
+import { captureIndex, inputFor, frameField, needsFrame } from "../../selection/frames.js";
 import { scalar } from "../../layout/union.js";
 import type { Storage, Binding, SelectedBody } from "@program/targets/control/bodies";
 import { createList, appendRow, rowAt, rowCount, type List } from "@platform/list";
 import { move, type borrow, type mut, type uint32 } from "@platform/core";
 import { runtimeBox, runtimeKeep } from "../../runtime/catalog.js";
-import { needsFrame } from "../../selection/frames.js";
 import { contentType } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
 import { BindingRef } from "@core/bodies/structure";
@@ -34,29 +34,23 @@ export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
         const id = new BindingRef(body.owner, position);
         const row = binding(body, id);
         const rights: borrow<Storage> = row.storage;
+        const field: uint32 | null = suspended && frameField(body, position) ? position : null;
         const register =
-            suspended &&
+            field !== null &&
             !rights.sharedCell &&
             !row.mode.mutable() &&
             scalar(link.program.types.kind(row.type)) &&
-            entryRegister(body, position);
-        const field: uint32 | null = suspended && (rights.suspended || register) ? position : null;
+            inputFor(body.signature, position) !== null;
         const release = row.mode.owned() && link.layout.releasing.has(row.type);
+        const capturedLoan = field !== null && !row.mode.owned() && captureIndex(body.signature, position) !== null;
         const guarded =
+            !capturedLoan &&
             (field !== null || rights.conditional) &&
             (release ||
                 (!row.mode.owned() && !register) ||
                 rights.sharedCell ||
                 !scalar(link.program.types.kind(row.type)));
-        let form = contentType(link, row.type, row.mode);
-        if (rights.sharedCell) {
-            const box = link.runtime(runtimeBox);
-            form = link.typeOf1(box, form);
-        }
-        if (guarded) {
-            const keep = link.runtime(runtimeKeep);
-            form = link.typeOf1(keep, form);
-        }
+        const form = storageType(link, row, guarded);
         appendRow(result, new Home(form, field, release, guarded));
     }
     return move(result);
@@ -72,16 +66,15 @@ export function retained(body: SelectedBody, storage: List<Home>): List<BindingR
     return move(ids);
 }
 
-function entryRegister(body: SelectedBody, position: uint32): boolean {
-    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
-        if (rowAt(body.signature.parameters, i).position === position) {
-            return true;
-        }
+export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id<Type> {
+    let form = contentType(link, row.type, row.mode);
+    if (row.storage.sharedCell) {
+        const box = link.runtime(runtimeBox);
+        form = link.typeOf1(box, form);
     }
-    for (let i: uint32 = 0; i < rowCount(body.signature.captures); i += 1) {
-        if (rowAt(body.signature.captures, i).position === position) {
-            return true;
-        }
+    if (guarded) {
+        const keep = link.runtime(runtimeKeep);
+        form = link.typeOf1(keep, form);
     }
-    return false;
+    return form;
 }

@@ -1,20 +1,35 @@
+import { movedOut } from "../slots/moved.js";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
+import { kindList, kindSlice, kindNever, kindVoid } from "@types/domains/domains";
 import {
-    Inferred,
-    Assign,
-    Evaluate as Discard,
-    If,
-    While,
-    Raise,
-    Return,
-    Variable,
-    Handler,
-    Protect,
-    jumpBreak,
-} from "../../tree/statement.js";
-import { ActiveRow, FinalRoute, ReturnSlot, holding, heldAs, type Frame } from "../frame/frame.js";
-import { restore } from "../values/guard.js";
-import { childBlock, returning, atEntry, freshPrefix, finishStep, offer } from "../suspension/resume.js";
+    runtimeSkippedof,
+    runtimeSkippedfrom,
+    runtimeTakeelement,
+    runtimeSpentlist,
+    runtimeForget,
+    runtimeUnreached,
+    runtimeTailof,
+    runtimeFirstpart,
+    runtimeSecondpart,
+    runtimeCheckindex,
+} from "../../runtime/catalog.js";
+import { runtimeCall, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
 import {
+    list,
+    take,
+    invoke0,
+    reference,
+    method0,
+    type ExpressionId,
+    integer,
+    binary,
+    unary,
+    truth,
+} from "../frame/expression.js";
+import { type Expression, Subscript } from "../../tree/expression.js";
+import { IdList } from "@base/identity/list";
+import {
+    Producer,
     type Handler as CatchSuite,
     type StatementKind,
     Sequence,
@@ -38,18 +53,7 @@ import {
     Offer,
 } from "@core/bodies/statements";
 import {
-    take,
-    invoke0,
-    reference,
-    method0,
-    type ExpressionId,
-    integer,
-    binary,
-    unary,
-    truth,
-} from "../frame/expression.js";
-import { unionInput } from "../values/union.js";
-import {
+    type Context,
     Impossible,
     Outcomes,
     ReturnResult,
@@ -61,21 +65,31 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
+import { reserveHome, save, projectField } from "../expressions/places.js";
+import {
+    Inferred,
+    Assign,
+    Evaluate as Discard,
+    If,
+    While,
+    Raise,
+    Return,
+    Variable,
+    Handler,
+    Protect,
+    jumpBreak,
+} from "../../tree/statement.js";
+import { ActiveRow, FinalRoute, ReturnSlot, holding, heldAs, type Frame } from "../frame/frame.js";
+import { restore, finishWaiting, nativeSelector } from "../values/guard.js";
+import { childBlock, returning, atEntry, freshPrefix, finishStep, offer } from "../suspension/resume.js";
+import { unionInput } from "../values/union.js";
 import { returnScalar, follow, checkAt, complete, leaving, openLoop, finishLoop, loopJump } from "./exits.js";
-import { kindSlice, kindNever, kindVoid } from "@types/domains/domains";
 import { counted, viewed } from "../adapters/view.js";
 import { Binding } from "../../tree/binding.js";
 import { scalar } from "../../layout/union.js";
 import { Ordinary, Task, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
 import { valueType } from "../types/typing.js";
 import { lexicalEnds, beginIntervals, endIntervals } from "../cleanup/ordered.js";
-import {
-    runtimeUnreached,
-    runtimeTailof,
-    runtimeFirstpart,
-    runtimeSecondpart,
-    runtimeCheckindex,
-} from "../../runtime/catalog.js";
 import { plainType } from "../../layout/shape.js";
 import { armOut } from "../values/arm.js";
 import { enterCleanup, enterScope } from "../cleanup/entries.js";
@@ -85,20 +99,16 @@ import { Error, type borrow, is, type uint32, type mut } from "@platform/core";
 import { outcomesAt, eventAt } from "../frame/events.js";
 import { operatorOr, operatorEqual, operatorIsNot, operatorNot } from "../../tree/operator.js";
 import type { ConstantId } from "@core/storage/constant";
-import { type List, rowAt, rowCount } from "@platform/list";
+import { type List, rowAt, rowCount, appendRow, popRow } from "@platform/list";
 import { constantOperand } from "../values/constant.js";
 import type { Reading } from "../frame/source.js";
 import { deviceSplit } from "../adapters/slice.js";
 import { needsFrame } from "../../selection/frames.js";
 import type { Block } from "../../tree/block.js";
-import { Subscript } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
-import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
-import { save, projectField } from "../expressions/places.js";
 import { arithmetic } from "../values/number.js";
 import { request } from "./iteration.js";
 import { replace } from "./stores.js";
-import type { StatementRef } from "@core/bodies/structure";
 
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     if (!reading.body.statement(id).reachable) {
@@ -187,7 +197,7 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         const answers = outcomesAt(exit, frame.contextAt(exit));
         const edge: borrow<Outcome | null> = answers.left === null ? answers.completed : answers.left;
         if (exit.resumesWaiting) {
-            // Native finally resumes by itself. A suspended finalizer has an explicit continuation.
+            finishWaiting(reading, frame, id, exit);
         } else if (
             root &&
             !needsFrame(reading.body) &&
@@ -235,6 +245,9 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
             frame.statement(new Variable(name, type, null));
         }
     } else {
+        if (frame.body.canSuspend && rowCount(reading.body.binding(node.binding).storage.support) !== 0) {
+            reserveHome(frame, node.binding);
+        }
         const value = writeUse(reading, frame, initial);
         if (value === null) {
             return;
@@ -256,6 +269,12 @@ function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef,
     if (count !== null) {
         const size = counted(frame.link, base);
         save(reading, frame, count, size);
+    }
+    const skipped = node.skipped;
+    if (skipped !== null && node.source.mode.owned()) {
+        splitOwner(reading, frame, node, base, skipped);
+        complete(reading, frame, node.complete);
+        return;
     }
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
@@ -295,7 +314,8 @@ function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef
         const input = frame.local(delivery.staged);
         const union = reading.body.binding(delivery.staged).type;
         const target = reading.body.binding(delivery.binding).type;
-        const value = armOut(frame.link, union, target, input);
+        const taken = movedOut(frame.link, union, input);
+        const value = armOut(frame.link, union, target, taken);
         save(reading, frame, delivery.binding, value);
         complete(reading, frame, delivery.acquire);
     }
@@ -499,6 +519,9 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(initial).kind;
         const local = is<Declare<Use>>(kind) && rowAt(frame.storage, kind.binding.position).field === null;
         if (local) {
+            if (frame.body.canSuspend && is<Declare<Use>>(kind)) {
+                reserveHome(frame, kind.binding);
+            }
             freshPrefix(frame);
         }
         writeStatement(reading, frame, initial);
@@ -508,6 +531,8 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
     } else {
         freshPrefix(frame);
     }
+    const before = frame.mark();
+    frame.begin();
     openLoop(frame, id);
     const step = node.step;
     const test: borrow<Use | null> = node.test;
@@ -547,6 +572,8 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         frame.statement(new While(null, body));
     }
     finishLoop(frame);
+    const code = frame.end();
+    childBlock(frame, before, code);
     complete(reading, frame, node.onBreak);
 }
 
@@ -556,10 +583,18 @@ function writeTraversal(
     id: StatementRef,
     node: Traversal<Use, Suspension, ItemDelivery>,
 ): void {
+    const saved = node.source.save;
+    if (is<Producer>(node.protocol) && saved !== null) {
+        reserveHome(frame, saved);
+    }
     const source = required(reading, frame, node.source);
+    const before = frame.mark();
+    frame.begin();
     openLoop(frame, id);
     request(reading, frame, node, source);
     finishLoop(frame);
+    const code = frame.end();
+    childBlock(frame, before, code);
     complete(reading, frame, node.onBreak);
 }
 
@@ -608,6 +643,10 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
         complete(reading, frame, node.after);
         return;
     }
+    const native = finalizer !== null && finishes ? nativeSelector(reading, frame, id, finalizer) : null;
+    if (native !== null) {
+        appendRow(frame.nativeRoutes, native);
+    }
     const outer = frame.pendingReturn;
     const slot = finishes && !catches ? returnSlot(reading, frame, id, node.body) : null;
     frame.pendingReturn = slot ?? outer;
@@ -631,6 +670,9 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
         handler = new Handler(name, body);
     }
     const final = finalizer !== null && finishes ? inside(reading, frame, finalizer) : null;
+    if (native !== null) {
+        popRow(frame.nativeRoutes);
+    }
     frame.statement(new Protect(code, handler, final));
     if (slot !== null) {
         returnScalar(frame, slot.value);
@@ -706,7 +748,7 @@ function writeCloseBody(reading: Reading, frame: mut<Frame>, id: StatementRef, n
 function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Offer<Use, Suspension>): void {
     const item = required(reading, frame, node.value);
     complete(reading, frame, node.transfer);
-    offer(reading, frame, node.waiting, item, node.delegated);
+    offer(reading, frame, node.waiting, item);
 }
 
 function inside(reading: Reading, frame: mut<Frame>, id: StatementRef): Block {
@@ -856,6 +898,19 @@ function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     const exit = eventAt(reading.body, suite.fallthrough);
     const tag = frame.link.tree.bindings.add(new Binding(null));
     const selected = reference(frame.link.tree, tag);
+    const rows: borrow<Outcomes | List<Outcomes>> = enter.outcomes;
+    if (!is<Outcomes>(rows)) {
+        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+            const context: borrow<Context> = rowAt(rows, i).context;
+            if (rowCount(context.waiting) === 0) {
+                continue;
+            }
+            const payload = rowAt(context.waiting, 0).pending.payload;
+            if (payload !== null) {
+                reserveHome(frame, payload);
+            }
+        }
+    }
     const action = finalStep(reading, frame, finalizer, selected);
     const last = frame.mark();
     if (before === last && is<Outcomes>(enter.outcomes)) {
@@ -904,4 +959,56 @@ function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         const stop = invoke0(frame.link.tree, callee);
         frame.statement(new Discard(stop, true));
     }
+}
+
+function splitOwner(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Destructure<Use>,
+    owner: ExpressionId,
+    skipped: BindingRef,
+): void {
+    const type = reading.body.expression(node.source.expression).type;
+    const view = viewed(frame.link, type, owner);
+    let gaps = new IdList<Expression>();
+    let width: uint32 = 0;
+    let rest = false;
+    let open = false;
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        const index = integer(frame.link.tree, part.field ?? i);
+        const binding = part.binding;
+        if (binding === null) {
+            if (!open) {
+                gaps.append(index);
+                open = true;
+            }
+        } else {
+            if (open) {
+                gaps.append(index);
+                open = false;
+            }
+            const item = runtimeCall2(frame.link, part.rest ? runtimeTailof : runtimeTakeelement, view, index);
+            save(reading, frame, binding, item);
+        }
+        if (part.rest) {
+            rest = true;
+        } else {
+            width += 1;
+        }
+        complete(reading, frame, part.acquire);
+    }
+    const end = integer(frame.link.tree, width);
+    if (open) {
+        gaps.append(end);
+    }
+    const intervals = list(frame.link.tree, gaps);
+    const remainder = rest
+        ? runtimeCall2(frame.link, runtimeSkippedof, view, intervals)
+        : runtimeCall3(frame.link, runtimeSkippedfrom, view, intervals, end);
+    save(reading, frame, skipped, remainder);
+    const moved = movedOut(frame.link, type, owner);
+    const dynamic = reading.program.types.kind(type).same(kindList);
+    const empty = runtimeCall(frame.link, dynamic ? runtimeSpentlist : runtimeForget, moved);
+    frame.statement(new Discard(empty, true));
 }

@@ -1,5 +1,5 @@
-import { samePoint, type Departure, EntryKey } from "@program/targets/control/events";
-import type { Point, BindingRef } from "@core/bodies/structure";
+import { samePoint, type Point, type BindingRef } from "@core/bodies/structure";
+import { type Departure, EntryKey } from "@program/targets/control/events";
 import { Variable, Assign } from "../../tree/statement.js";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";

@@ -1,7 +1,5 @@
-import { type borrow, is, type uint32, type mut } from "@platform/core";
-import { type ExpressionKind, Read, SharedField } from "@core/bodies/expressions";
-import type { Invocation } from "@program/targets/control/bodies";
 import {
+    CopyValue,
     type Suspension,
     FieldPath,
     ArmPath,
@@ -12,10 +10,13 @@ import {
     type Location,
     type Use,
 } from "@program/targets/control/events";
+import { heldValue, heldAs, holding, type Frame } from "../frame/frame.js";
+import { type borrow, is, type uint32, type mut } from "@platform/core";
+import { type ExpressionKind, Read, SharedField } from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { kindUnion, kindArray, kindList } from "@types/domains/domains";
 import { copiedArm, armOut } from "../values/arm.js";
-import { heldAs, holding, type Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { rowAt, rowCount } from "@platform/list";
 import type { TypeId } from "@types/rows/type-rows";
@@ -128,10 +129,7 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
     const field = form.field;
     if (frame.kept(id)) {
         if (field === null && frame.outer.at(id.position) === 0) {
-            const name = frame.name(id);
-            const make = typeValue(frame.link.tree, type);
-            const empty = invoke0(frame.link.tree, make);
-            frame.statement(new Variable(name, type, empty));
+            reserveHome(frame, id);
         }
         const place = frame.home(id);
         const fill = method1(frame.link.tree, place, "fill", given);
@@ -190,20 +188,60 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
         if (!is<BindingRef>(root) || !reading.body.binding(root).mode.owned()) {
             continue;
         }
-        const form = rowAt(frame.storage, root.position);
-        const type = form.type;
-        const guarded = form.guarded;
-        if (type === null || !frame.reserve(root)) {
-            continue;
+        reserveHome(frame, root);
+    }
+}
+
+export function savedOperand(
+    reading: Reading,
+    frame: mut<Frame>,
+    use: Use,
+    id: BindingRef,
+    value: ExpressionId,
+): ExpressionId {
+    const binding = reading.body.binding(id);
+    const held = heldAs(frame.link, binding.type, binding.mode);
+    let place = value;
+    // A computed result can itself have a projected place. Only an
+    // anonymous native temporary needs an explicit transfer here.
+    if (binding.mode.owned() && (is<Lend>(use.access) || is<SelectOnly>(use.access))) {
+        place = onward(frame.link, binding.type, value);
+    }
+    if (!held.same(heldValue) && (is<CopyValue>(use.access) || is<MoveValue>(use.access))) {
+        const backing: borrow<Location | null> = use.wholeBacking;
+        if (
+            backing !== null &&
+            is<BindingRef>(backing.root) &&
+            backing.root.position !== id.position &&
+            rowCount(backing.path) === 0 &&
+            reading.body.binding(backing.root).mode.owned()
+        ) {
+            place = save(reading, frame, backing.root, value);
+        } else {
+            place = frame.temporary(value, false);
         }
-        let container = type;
-        if (!guarded) {
-            const keep = frame.link.runtime(runtimeKeep);
-            container = frame.link.typeOf1(keep, type);
-        }
-        const name = frame.name(root);
-        const make = typeValue(frame.link.tree, container);
-        const empty = invoke0(frame.link.tree, make);
+    }
+    return save(reading, frame, id, place);
+}
+
+export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
+    const form = rowAt(frame.storage, root.position);
+    const type = form.type;
+    const guarded = form.guarded;
+    if (type === null || !frame.reserve(root)) {
+        return;
+    }
+    let container = type;
+    if (!guarded) {
+        const keep = frame.link.runtime(runtimeKeep);
+        container = frame.link.typeOf1(keep, type);
+    }
+    const name = frame.name(root);
+    const make = typeValue(frame.link.tree, container);
+    const empty = invoke0(frame.link.tree, make);
+    if (frame.body.canSuspend || guarded) {
+        frame.prepend(new Variable(name, container, empty));
+    } else {
         frame.statement(new Variable(name, container, empty));
     }
 }

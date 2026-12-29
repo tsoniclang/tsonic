@@ -1,7 +1,11 @@
-import { kindList, kindSlice } from "@types/domains/domains";
-import { intrinsicUInt32, intrinsicOptional, intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
-import { rowAt } from "@platform/list";
+import type { Point, BindingRef } from "@core/bodies/structure";
 import { Producer, Scalars, type Protocol, Cursor, Elements, type Traversal } from "@core/bodies/statements";
+import { Error, type borrow, is, type mut } from "@platform/core";
+import { rowAt } from "@platform/list";
+import { activeCase, awaitItem, freshPrefix, atEntry, awaitTask } from "../suspension/resume.js";
+import { kindList, kindSlice } from "@types/domains/domains";
+import { heldAs, exposed, type Frame } from "../frame/frame.js";
+import { intrinsicUInt32, intrinsicOptional, intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
 import {
     Path,
     type Outcome,
@@ -10,7 +14,6 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
-import { Error, type borrow, is, type mut } from "@platform/core";
 import {
     runtimeTakeitem,
     runtimeAddress,
@@ -34,7 +37,6 @@ import {
 } from "../frame/expression.js";
 import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { plainInvoke, counted } from "../adapters/view.js";
-import { activeCase, awaitItem, freshPrefix, atEntry, awaitTask } from "../suspension/resume.js";
 import { frameArgument, valueType } from "../types/typing.js";
 import { releaseProducer } from "../releases/ending.js";
 import { onFailure, passThrough, complete, follow } from "./exits.js";
@@ -47,7 +49,6 @@ import { save } from "../expressions/places.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { movedOut } from "../slots/moved.js";
 import { writeStatement } from "./statement.js";
-import type { Frame } from "../frame/frame.js";
 
 export function request(
     reading: Reading,
@@ -98,12 +99,18 @@ export function request(
         // that binding and performs its own receiver observation.
         const type = reading.body.expression(loop.source.expression).type;
         const loan = !loop.source.mode.owned() && !reading.program.types.kind(type).same(kindSlice);
-        const iterator = is<Cursor<Use>>(protocol) ? source : frame.temporary(source, loan);
+        const saved = loop.source.save;
+        const iterator =
+            saved !== null ? frame.local(saved) : is<Cursor<Use>>(protocol) ? source : frame.temporary(source, loan);
         let counter: ExpressionId | null = null;
+        let held = is<Cursor<Use>>(protocol) && saved !== null && rowAt(frame.storage, saved.position).field !== null;
         if (is<Elements>(protocol) || is<Scalars>(protocol)) {
-            const zero = integer(frame.link.tree, 0);
-            const start = is<Elements>(protocol) ? plainInvoke(frame.link, intrinsicUInt32, zero) : zero;
-            counter = frame.temporary(start, false);
+            const index = is<Scalars>(protocol) ? protocol.index : is<Elements>(protocol) ? protocol.index : null;
+            held = index !== null && rowAt(frame.storage, index.position).field !== null;
+            counter = progress(reading, frame, index, is<Scalars>(protocol));
+        }
+        if (held) {
+            freshPrefix(frame);
         }
         frame.begin();
         complete(reading, frame, loop.request);
@@ -112,10 +119,6 @@ export function request(
             const size = counted(frame.link, iterator);
             const finished = binary(frame.link.tree, operatorGreaterEqual, index, size);
             stop(reading, frame, loop, finished);
-            const binding = protocol.index;
-            if (binding !== null) {
-                save(reading, frame, binding, index);
-            }
             const value = frame.link.tree.addExpression(new Subscript(iterator, index));
             deliver(reading, frame, loop, value);
             const one = integer(frame.link.tree, 1);
@@ -124,12 +127,13 @@ export function request(
         } else if (is<Scalars>(protocol) && counter !== null) {
             const bytes = method0(frame.link.tree, iterator, "as_bytes");
             const limit = plainInvoke(frame.link, intrinsicLen, bytes);
-            const finished = binary(frame.link.tree, operatorGreaterEqual, counter, limit);
+            const offset = protocol.index === null ? counter : plainInvoke(frame.link, intrinsicInt, counter);
+            const finished = binary(frame.link.tree, operatorGreaterEqual, offset, limit);
             stop(reading, frame, loop, finished);
-            const scalar = runtimeCall2(frame.link, runtimeCharacterat, iterator, counter);
+            const scalar = runtimeCall2(frame.link, runtimeCharacterat, iterator, offset);
             const code = frame.temporary(scalar, false);
             const size = runtimeCall(frame.link, runtimeCharacterwidth, code);
-            const width = plainInvoke(frame.link, intrinsicInt, size);
+            const width = protocol.index === null ? plainInvoke(frame.link, intrinsicInt, size) : size;
             const next = binary(frame.link.tree, operatorAdd, counter, width);
             frame.statement(new Assign(counter, next));
             deliver(reading, frame, loop, code);
@@ -145,6 +149,9 @@ export function request(
             stop(reading, frame, loop, finished);
             const value = method0(frame.link.tree, result, "take");
             deliver(reading, frame, loop, value);
+        }
+        if (held && rowAt(frame.storage, loop.item.position).field !== null) {
+            freshPrefix(frame);
         }
         writeStatement(reading, frame, loop.body);
         complete(reading, frame, loop.onContinue);
@@ -172,7 +179,12 @@ export function deliver(
     const access = loop.deliver.access;
     const type = reading.body.binding(loop.item).type;
     const fromPlace = is<Elements>(loop.protocol) && is<MoveValue>(access);
-    const value = fromPlace ? movedOut(frame.link, type, item) : item;
+    let value = fromPlace ? movedOut(frame.link, type, item) : item;
+    if (is<Cursor<Use>>(loop.protocol)) {
+        const mode = reading.body.binding(loop.item).mode;
+        const held = heldAs(frame.link, type, mode);
+        value = exposed(frame.link, value, held);
+    }
     save(reading, frame, loop.item, value);
     complete(reading, frame, loop.deliver.point);
 }
@@ -217,7 +229,10 @@ function producer(
     const form = valueType(frame.link, type);
     const waiting: borrow<Suspension | null> = loop.waiting;
     let home = source;
-    if (waiting !== null) {
+    const saved = loop.source.save;
+    if (saved !== null) {
+        home = frame.home(saved);
+    } else if (waiting !== null) {
         const selected = activeCase(frame, waiting).outstanding;
         if (selected === null) {
             throw new Error("Missing suspended sequence home");
@@ -230,8 +245,10 @@ function producer(
         const empty = invoke0(frame.link.tree, make);
         home = frame.temporary(empty, false);
     }
-    const fill = method1(frame.link.tree, home, "fill", source);
-    frame.statement(new Evaluate(fill, true));
+    if (saved === null) {
+        const fill = method1(frame.link.tree, home, "fill", source);
+        frame.statement(new Evaluate(fill, true));
+    }
     complete(reading, frame, loop.source.handoff);
     if (waiting !== null) {
         freshPrefix(frame);
@@ -247,7 +264,8 @@ function producer(
         const input = frameArgument(frame.link, frame.loop, loan);
         next = method1(frame.link.tree, sequence, "next", input);
     }
-    const result = answer(reading, frame, loop, next);
+    const point = waiting === null ? loop.request : waiting.resume;
+    const result = answer(reading, frame, point, next);
     const none = frame.link.tree.addExpression(absent);
     const done = binary(frame.link.tree, operatorIs, result, none);
     stop(reading, frame, loop, done);
@@ -294,14 +312,7 @@ function producer(
     frame.statement(new Protect(code, null, cleanup));
 }
 
-function answer(
-    reading: Reading,
-    frame: mut<Frame>,
-    loop: Traversal<Use, Suspension, ItemDelivery>,
-    advance: ExpressionId,
-): ExpressionId {
-    const waiting: borrow<Suspension | null> = loop.waiting;
-    const point = waiting === null ? loop.request : waiting.resume;
+function answer(reading: Reading, frame: mut<Frame>, point: Point, advance: ExpressionId): ExpressionId {
     const event = eventAt(reading.body, point);
     const failed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).failed;
     const address = frame.link.runtimeType(runtimeAddress);
@@ -330,4 +341,10 @@ function answer(
     }
     complete(reading, frame, point);
     return result;
+}
+
+function progress(reading: Reading, frame: mut<Frame>, id: BindingRef | null, text: boolean): ExpressionId {
+    const zero = integer(frame.link.tree, 0);
+    const start = text && id === null ? zero : plainInvoke(frame.link, intrinsicUInt32, zero);
+    return id === null ? frame.temporary(start, false) : save(reading, frame, id, start);
 }
