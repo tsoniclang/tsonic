@@ -20,7 +20,6 @@ function fixture(serial, base) {
             {
                 point,
                 site,
-                changes: [],
                 phase: variant("Enter"),
                 reachable: true,
                 outcomes: variant("Outcomes", {
@@ -52,6 +51,8 @@ function fixture(serial, base) {
     };
     const reads = [];
     const api = {
+        variantStart: value => value.tag,
+        variantSuccess: value => value.tag,
         textStatement(_, ref) {
             reads.push(ref.position);
             return [row, end][ref.position - base];
@@ -95,6 +96,53 @@ test("body text follows each occurrence once, normalizes local references and pr
         form: { tag: "Ordered", value: { ends: [] } },
     };
     assert.notEqual(changed.read(), expected);
+});
+
+test("a NoWork entry still records the sampled flags and transfer writes in order", () => {
+    function reading(serial, base) {
+        const { read, row, plan, id } = fixture(serial, base);
+        const scope = row.kind.value.scope;
+        const guard = { scope, position: 0 };
+        const other = { scope, position: 1 };
+        const key = id(0);
+        const entry = {
+            key,
+            scope,
+            sample: [guard],
+            changes: [
+                { guard, value: true, unless: null },
+                { guard: other, value: false, unless: guard },
+            ],
+            start: { tag: "NoWork", value: {} },
+            success: { tag: "Arrive", value: {} },
+            onFailure: null,
+            failure: null,
+            install: null,
+        };
+        plan.regions[0] = {
+            scope,
+            initial: [
+                { guard, value: false },
+                { guard: other, value: true },
+            ],
+            form: { tag: "Ordered", value: { ends: [{ condition: guard }, { condition: other }] } },
+        };
+        plan.entries.push(entry);
+        row.events[0].outcomes.value.completed = { tag: "Path", value: { transfer: { entry: key, crossed: [] } } };
+        const expected = read();
+        entry.sample = [];
+        assert.notEqual(read(), expected);
+        entry.sample = [guard];
+        entry.changes[1].unless = null;
+        assert.notEqual(read(), expected);
+        entry.changes[1].unless = guard;
+        entry.changes.reverse();
+        assert.notEqual(read(), expected);
+        entry.changes = [];
+        assert.notEqual(read(), expected);
+        return expected;
+    }
+    assert.equal(reading(4, 5), reading(7, 21));
 });
 
 test("a stale child and an unclassified union both invalidate text", () => {
