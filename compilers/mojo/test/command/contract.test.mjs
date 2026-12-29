@@ -14,8 +14,8 @@ await checkContract((cwd, words, options) => launch(process.execPath, [invented]
 
 const { checkPackages } = await shared("packages.mjs");
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
-// Common and platform sources, pending the generated service source count.
-const preludeModules = 97;
+// Common, platform and generated service sources requested by the driver.
+const preludeModules = 117;
 checkPackages(folder, {
     name: "mojo",
     preludeModules,

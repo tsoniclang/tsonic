@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -759,36 +759,54 @@ export function main(): void { const x = render(twice(1)); }`;
     }
 });
 
-test("Rust shutdown saves work only after an accepted failure", async () => {
-    const shared = new URL("../../../cli/command/test/shutdown.mjs", import.meta.resolve("@tsonic/host/build"));
-    const { shutdown } = await import(shared);
-    const command = await executable();
+async function platformProject(context, name, source) {
     const libs = process.env.TSONIC_LIBS ?? fileURLToPath(new URL("../../../../libs", import.meta.url));
-    for (const item of shutdown) {
-        const dir = mkdtempSync(join(tmpdir(), "rust-" + item.name + "-"));
-        const dependencies = await installProvider(dir, runtime, libs);
-        mkdirSync(join(dir, "src"));
-        const write = (name, text) => writeFileSync(join(dir, name), text);
-        write("src/main.ts", item.source);
-        write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
-        write("package.json", JSON.stringify({ name: "shutdown", private: true, dependencies }));
-        write(
-            "Cargo.toml",
-            `[package]
-name = "shutdown"
+    const dir = mkdtempSync(join(tmpdir(), "rust-" + name + "-"));
+    context.after(() => rmSync(dir, { recursive: true, force: true }));
+    const dependencies = await installProvider(dir, runtime, libs);
+    mkdirSync(join(dir, "src"));
+    const write = (name, text) => writeFileSync(join(dir, name), text);
+    write("src/main.ts", source);
+    write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
+    write("package.json", JSON.stringify({ name, private: true, dependencies }));
+    write(
+        "Cargo.toml",
+        `[package]
+name = "${name}"
 version = "0.1.0"
 edition = "2024"
 [[bin]]
-name = "shutdown"
+name = "${name}"
 path = "out/rust/main.rs"
 [dependencies]
 tsonic_runtime = { path = "node_modules/@tsonic/rust/runtime" }
 platform_rust = { path = "node_modules/@tsonic/platform-rust" }
 libc = "0.2"
 `,
-        );
-        const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);
-        assert.equal(lock.status, 0, lock.stderr);
+    );
+    const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);
+    assert.equal(lock.status, 0, lock.stderr);
+    return dir;
+}
+
+test("Rust resolves common allocation and pointer contracts with their native providers", async context => {
+    const dir = await platformProject(
+        context,
+        "memory",
+        `import { Allocation } from "common:allocation";
+import { Heap } from "common:pointers";
+export function memory(a: Allocation<int32, int32>, h: Heap<int32>): void {}
+export function main(): void {}`,
+    );
+    commandResult([process.execPath, await executable()], dir, "check", 0);
+});
+
+test("Rust shutdown saves work only after an accepted failure", async context => {
+    const shared = new URL("../../../cli/command/test/shutdown.mjs", import.meta.resolve("@tsonic/host/build"));
+    const { shutdown } = await import(shared);
+    const command = await executable();
+    for (const item of shutdown) {
+        const dir = await platformProject(context, item.name, item.source);
         const built = execute(dir, process.execPath, [command, "build"]);
         assert.equal(built.status, 0, built.stderr);
         const run = execute(dir, "cargo", ["run", "--offline", "--locked", "--quiet"]);

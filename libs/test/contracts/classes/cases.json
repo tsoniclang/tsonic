@@ -266,7 +266,7 @@
     "timeoutMs": 10000,
     "use": "atomic/use.ts",
     "refused": "atomic/refused.ts",
-    "reason": "Release success permits only Relaxed failure.",
+    "reason": "A failed comparison is a load and cannot use Release.",
     "independent": "atomic/independent.ts",
     "speed": "atomic/speed.ts",
     "operation": "Sum the old values of sequentially consistent increments",
