@@ -104,7 +104,8 @@ unapproved until both reviewers have read and recorded it.
 The target binds the headers in this package to the same-named JavaScript
 files. An allocation keeps a header and a payload. Aliases retain the
 same identity. Take clears the payload once. Release then returns the
-header once. Neither operation invokes user code. KeyIndex stores only
+header once. Follow the [common ownership contract](../../../common/design/LLD.md#public-value-ownership-and-service-libraries).
+Neither operation invokes user code. KeyIndex stores only
 the association between the checked key and the numeric slot. The
 common ordered table owns iteration and cleanup. A sequentially
 consistent operation on a shared word supplies each requested fence.

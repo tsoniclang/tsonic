@@ -36,6 +36,10 @@ function* omission({ id, owner, name, inputs, reason }) {
 export function* answerSteps(modules, found) {
     for (const row of modules) {
         yield ["module", row.instance, row.module, row.native, row.content];
+        for (const binding of row.bindings ?? []) {
+            const { id, owner, name, form, arity } = binding;
+            yield ["binding", id, owner, name, form, arity];
+        }
         for (const item of row.items) {
             yield [item.members === undefined ? "item" : "type", item.id, item.name, item.native, item.text];
             for (const member of item.members ?? []) {
@@ -90,7 +94,25 @@ function* conversion(value) {
 // How the backend calls the kinds of the reader that need no form of their own. A member has no access: it is reached by its object.
 const forms = { method: "function", static: "function" };
 
-function* call({ id, kind, access, name, inputs, result }, path) {
+function* call({ id, kind, access, name, inputs, result, form }, path) {
+    if (kind === "native") {
+        if (form === "method") {
+            yield ["function", id, "native", "", "object", name];
+        } else {
+            yield [
+                "function",
+                id,
+                form === "constructor" ? "native new" : "native",
+                path(access.source),
+                "named",
+                access.name,
+            ];
+            if (form === "static") {
+                yield ["static", name];
+            }
+        }
+        return;
+    }
     const { module, how, name: exported } = access ?? { module: "", how: "object", name };
     yield ["function", id, forms[kind] ?? kind, access?.source ? path(access.source) : module, how, exported];
     if (kind === "static") {
@@ -119,8 +141,15 @@ function* object({ id, fields }) {
 // The links for the functions that a program can reach. `loads` says whether the output can load the module of an import,
 // and `contentOf` gives the state of a library now.
 export function* linkSteps(sites, modules, { loads, path, contentOf }) {
+    // A bound function carries its authored source location and its provider's id.
     const homes = new Map(modules.map(row => [JSON.stringify([row.instance, row.module]), row])),
+        providers = new Map(),
         states = new Map();
+    for (const home of modules) {
+        for (const link of home.links) {
+            providers.set(link.id, home);
+        }
+    }
     const current = ({ instance, content, origin }) => {
         if (!states.has(instance)) {
             try {
@@ -135,7 +164,7 @@ export function* linkSteps(sites, modules, { loads, path, contentOf }) {
         return states.get(instance);
     };
     for (const { id, instance, module, name } of sites) {
-        const home = homes.get(JSON.stringify([instance, module]));
+        const home = providers.get(id) ?? homes.get(JSON.stringify([instance, module]));
         if (home === undefined) {
             continue;
         }

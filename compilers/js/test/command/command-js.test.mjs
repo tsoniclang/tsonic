@@ -83,7 +83,7 @@ test("the file that starts the command is the one that a program gets", async ()
     await writeFile(join(at, "main.ts"), "export function main(): void {}\n");
     assert.equal((await command(at, ["build"])).code, 0);
     assert.equal(
-        startText([{ name: "main", module: "module0.mjs" }], "."),
+        startText([{ name: "main", module: "module0.mjs", parameters: [], result: "Direct" }], "."),
         await readFile(join(at, "out/js/start.mjs"), "utf8"),
     );
 });

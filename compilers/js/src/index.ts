@@ -1,4 +1,3 @@
-import type { RuntimeRole } from "@source/facts";
 import {
     type float64,
     type ImplicitlyCopyable,
@@ -87,7 +86,7 @@ export class ExternalSite implements ImplicitlyCopyable {
     readonly plain: boolean;
     readonly locations: boolean;
     readonly arity: uint32;
-    readonly runtime: RuntimeRole | null;
+    readonly runtime: string | null;
     readonly foreign: boolean;
 
     constructor(program: Program, external: External) {
@@ -106,7 +105,8 @@ export class ExternalSite implements ImplicitlyCopyable {
         this.plain = this.method && plain(program, program.input(program.at(inputs, 0)).type);
         this.locations = loans !== 0;
         this.arity = inputs.count + loans;
-        this.runtime = external.rules.effects.runtime;
+        const role = external.rules.effects.runtime;
+        this.runtime = role === null ? null : role.key;
         this.foreign = external.rules.effects.foreign !== null;
     }
 }

@@ -29,8 +29,7 @@ export function link(
 ): void {
     const sites = externals(request);
     for (let i: uint32 = 0; i < rowCount(sites); i += 1) {
-        const site = rowAt(sites, i);
-        const reason = runtimeProblem(site.foreign, site.runtime);
+        const reason = runtimeProblem(request.program.external(request.externals.at(i)));
         if (reason === null) {
             continue;
         }
@@ -47,7 +46,7 @@ export function link(
     let pending = new Map<string, uint32>();
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
-        if (site.runtime !== null || pending.has(site.id)) {
+        if (site.runtime !== null || pending.containsKey(site.id)) {
             continue;
         }
         pending.set(site.id, position);

@@ -1,9 +1,7 @@
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { formats } from "@tsonic/host/build";
+import { formats, importPlatform } from "@tsonic/host/build";
 
 const approved = JSON.parse(await readFile(new URL("../../runtime/node.json", import.meta.url), "utf8"));
 
@@ -35,16 +33,7 @@ export function identity(modules) {
 }
 
 export async function verifyImport(directory, reviewed) {
-    const child = spawnSync(process.execPath, ["--input-type=module", "-e", 'import "./platform.mjs";'], {
-        cwd: directory,
-        env: {},
-        encoding: "utf8",
-        timeout: 15000,
-    });
-    if (child.error || child.status !== 0 || child.stderr || child.stdout) {
-        throw child.error ?? new Error("Node platform import failed " + child.stderr + child.stdout);
-    }
-    const api = await import(pathToFileURL(join(directory, "platform.mjs")));
+    const api = await importPlatform(directory);
     const symbols = Object.fromEntries(
         Object.entries(api).map(([name, operation]) => {
             if (typeof operation !== "function") {

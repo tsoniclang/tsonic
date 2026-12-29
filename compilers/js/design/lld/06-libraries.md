@@ -62,7 +62,7 @@ its source ending. The command passes the same nullable `Use.source` through
 both reader transports. Only null requests installed lookup. The shared
 command owns aliasing, ambiguity, system choice and containment.
 
-For `import {draw} from "./art/pen.js"`, take the exact supplied file
+For a direct use of `import {draw} from "./art/pen.js"`, take the exact supplied file
 and its adjacent `pen.d.ts`. Require both to be readable files. Report a
 missing declaration or invalid unit at the import. Do not probe other
 extensions or run the source. Use the actual Node format. Bind this
@@ -258,7 +258,9 @@ It is used for every call and wherever the program uses the function as a value.
 
 ## 8. Native files
 
-A selected Tsonic source imports a JavaScript file by relative path with its `.js` extension. Its adjacent `.d.ts` supplies the ordinary TypeScript declaration. Apply the same reader as for an installed module. See [part 7 §8.6](07-command.md#86-shared-language-inputs-and-character-values).
+A selected Tsonic source imports a JavaScript file by relative path with its `.js` extension. A direct import uses the ordinary reader and its adjacent `.d.ts`. For an import used only by `attr(native({ binds: X }))`, the authored declaration alone supplies the signature, generic constraints, numeric widths and effects. Require no TypeScript declaration for that binding. Check the actual export, class or function form, named members, static or instance placement, and parameter counts. Ignore the Tsonic receiver in the JavaScript count. Reject a direct use without a typed description. Keep the same rules for application and installed files. See [part 7 §8.6](07-command.md#86-shared-language-inputs-and-character-values).
+
+When the adjacent declaration exists, report its typed exports and the actual JavaScript shapes in the same module. Give each description its own id. Include every file used to resolve a shape in the package content check. Shared selects the shape at an authored binding and the typed declaration at a direct use. The reader never scans importing source to make this choice.
 
 **The exports.** For selected native files resolve the requested binding statically from parsed modules. Follow explicit re-exports first, then star exports excluding default. Track module and name to terminate cycles. Merge identical defining bindings. Report missing files, ambiguity and missing exports with `JS_PROVIDER` at the declaration before output. An opaque provider still has its declared contract. Never execute a provider, a project file or a package to inspect its exports.
 
