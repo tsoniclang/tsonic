@@ -284,7 +284,9 @@ cannot be copied and the scalar path needs no field operations.
 
 ## 7. Text and scalar values
 
-For Join, prepare the parts in order. Borrow their ranges through the
+For Join, prepare the parts in order. Keep the checked kind even for a
+folded literal. A `char` writes one Unicode scalar into the inline part
+buffer as one or two UTF-16 units. A `uint32` writes decimal digits. Borrow their ranges through the
 length and fill passes. A caught Fault retains its immutable range.
 Scalar traversal produces one validated `char` per Unicode scalar.
 
