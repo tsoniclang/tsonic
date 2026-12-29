@@ -14,6 +14,15 @@ import type { Outline } from "../../rows/outline.js";
 import type { Flags } from "./flags.js";
 import type { Actions } from "./exits.js";
 
+/** [lld]
+ * Return Store.replace or Update.replace only for its exact install point.
+ * An earlier conversion can itself install a staging value in that statement.
+ * Its write keeps its own completion and cannot displace the destination.
+ */
+export function replacementAt(code: Verified, point: Point): Point | null {
+    design();
+}
+
 /** [lld] Index lexical exits once per body by their verified scope. */
 export class SignalOwners {
     /** [lld] Reject distinct lexical owners for a scope. Empty arms referring to the root do not own it. */
