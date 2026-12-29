@@ -9,11 +9,17 @@
         },
           {
           "name": "it-may-have-to-be-finished", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "first(move(items))", "start": 394, "end": 412, "related": [{ "at": "return move(item);", "start": 201, "end": 219 }] }]
+          "refused": [
+            {"code": "FINISH02", "at": "for await (const item of move(items)) re…", "start": 163, "end": 219, "related": [{"at": "Ticket", "start": 6, "end": 12}, {"at": "first(move(items))", "start": 394, "end": 412}]},
+            { "code": "FINISH02", "at": "first(move(items))", "start": 394, "end": 412, "related": [{ "at": "return move(item);", "start": 201, "end": 219 }] }
+          ]
         },
           {
           "name": "only-the-return-with-an-item-can-lose-it", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "first(skip, move(items))", "start": 397, "end": 421, "related": [{ "at": "return move(item);", "start": 247, "end": 265 }] }]
+          "refused": [
+            {"code": "FINISH02", "at": "for await (const item of move(items)) re…", "start": 209, "end": 265, "related": [{"at": "Ticket", "start": 6, "end": 12}, {"at": "first(skip, move(items))", "start": 397, "end": 421}]},
+            { "code": "FINISH02", "at": "first(skip, move(items))", "start": 397, "end": 421, "related": [{ "at": "return move(item);", "start": 247, "end": 265 }] }
+          ]
         },
           {
           "name": "a-plain-sequence-can-hold-it", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "evaluation": "CONST03" }]
@@ -69,7 +75,10 @@
           },
           {
           "name": "a-sequence-of-an-open-type-must-finish", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "run<Ticket>(move(v))", "start": 267, "end": 287, "related": [{ "at": "}", "start": 114, "end": 115 }] }]
+          "refused": [
+            {"code": "FINISH02", "at": "for await (const item of move(items)) {}", "start": 75, "end": 115, "related": [{"at": "Ticket", "start": 124, "end": 130}, {"at": "run<Ticket>(move(v))", "start": 267, "end": 287}]},
+            { "code": "FINISH02", "at": "run<Ticket>(move(v))", "start": 267, "end": 287, "related": [{ "at": "}", "start": 114, "end": 115 }] }
+          ]
         }
       ]
     },

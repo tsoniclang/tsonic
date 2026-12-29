@@ -2,6 +2,9 @@
 // the first one, or only the second one, does something that matters. In the twin the two functions have a name of their own.
 
 const lines = [
+    'import { drop, finish } from "lang:classes";',
+    'import { Send } from "lang:capabilities";',
+    'import { Sequence } from "lang:sequences";',
     "import { free, tied } from \"native\";",
     "type F = () => void;",
     "class K { n: int32; constructor() { this.n = 1; } look(): void {} @drop close(this: mut<K>): void { tied(); } }",
@@ -12,7 +15,7 @@ const lines = [
     "function maybe(c: boolean): void { if (c) throw new Error(\"on the way\"); }",
     "async function later(g: owned<F>): Task<F> { return move(g); }",
     "function* items(g: owned<F>): Sequence<F> { yield move(g); }",
-    "function send<T extends Sendable>(t: T): void {}",
+    "function send<T extends Send>(t: T): void {}",
 ];
 // What a function does: nothing, something tied to the thread when it is called, or when it is released. `h` is a function of the
 // caller, so its release can also fail.
@@ -86,6 +89,11 @@ function twin(first, b, one, two, { apart = false, either = false }) {
 
 const made = functions.map(([name, make]) => [name, n => { const [first, value] = make(n); return { first, value }; }]);
 
+// The named form releases its first value before the ticket unless both
+// remain live. The thread proof counts both constructions, even without a call.
+const tied = name => name === "the call" || name === "the release";
+const mayFail = name => name === "unknown" || name === "a release that fails";
+
 function* two(kept) {
     for (const [form, how, write] of forms) for (const [nameA, a] of how.caller ? [["unknown", null]] : made) for (const [nameB, b] of made) {
         if (how.inner && nameB === "a release that fails") continue;
@@ -93,6 +101,7 @@ function* two(kept) {
             const second = b(2), needs = how.lent ? [`function put(g: mut<F>): void { ${second.first} g = ${second.value}; }`] : [];
             const parts = how.caller ? [second, one, other] : [a(1), second, one, other];
             yield { name: [form, nameA, nameB, use].join(" / "), exact: false,
+                refused: kept ? !how.apart && mayFail(nameA) : tied(nameA) || tied(nameB),
                 slot: program(write(...parts), { ...how, input: how.caller ? how.input ?? "g: owned<F>" : undefined }, needs, kept),
                 named: program(twin(how.caller ? null : a(1), second, one, other, how), { ...how, input: how.caller ? "x: owned<F>" : undefined }, [], kept) };
         }
@@ -104,7 +113,7 @@ function* alone(kept) {
         if (form === "variable in a loop" && name === "a release that fails") continue;
         const { first, value } = a(1);
         // The block ends before the value is finished.
-        yield { name: [form, name, use].join(" / "), exact: true, slot: program(`{ ${write(a(1), one)} }`, {}, [], kept),
+        yield { name: [form, name, use].join(" / "), exact: true, refused: kept ? mayFail(name) : tied(name), slot: program(`{ ${write(a(1), one)} }`, {}, [], kept),
             named: program(`{ ${first} const x: F = ${value}; ${one("x")} }`, {}, [], kept) };
     }
 }
@@ -114,7 +123,7 @@ function* owned() {
     for (const [name, b] of made.slice(0, 3)) {
         const { first, value } = b(2), start = "const t = new Ticket();", end = "move(t).end();";
         const inside = (inputs, code) => [...lines, `export function go(${inputs}): void { ${code} }`].join("\n");
-        yield { name: `slot of an arrow / ${name}`, exact: false,
+        yield { name: `slot of an arrow / ${name}`, exact: false, refused: true,
             slot: inside("g: owned<F>", `let run = move(() => { ${start} ${first} g = ${value}; ${end} }); run();`),
             named: inside("x: owned<F>", `${start} move(x); ${first} const y: F = ${value}; ${end}`) };
     }

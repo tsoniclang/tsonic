@@ -123,6 +123,14 @@ function offered(bindings: Bindings, headers: mut<Headers>, id: DeclarationId): 
 }
 
 // Word ids follow first mention, which can precede the export. Sort by the actual export site.
+function exportOrder(positions: Uint32Vector): OrderedPositions {
+    return new OrderedPositions(positions.count(), (a, b) => {
+        const first = positions.at(a);
+        const second = positions.at(b);
+        return first === second ? 0 : first < second ? -1 : 1;
+    });
+}
+
 export function aliasesOf(bindings: Bindings, headers: mut<Headers>, roots: Roots): Arena<ExportedAlias> {
     let aliases = new Arena<ExportedAlias>();
     const syntax = bindings.syntax();
@@ -144,11 +152,7 @@ export function aliasesOf(bindings: Bindings, headers: mut<Headers>, roots: Root
             items.add(new ExportedAlias(root, file.parsed.rows.words.key(j), header.target, origin));
             positions.append(syntax.span(site).start());
         }
-        const order = new OrderedPositions(items.count(), (a, b) => {
-            const first = positions.at(a);
-            const second = positions.at(b);
-            return first === second ? 0 : first < second ? -1 : 1;
-        });
+        const order = exportOrder(positions);
         for (let j: uint32 = 0; j < items.count(); j += 1) {
             aliases.add(items.at(new Id<ExportedAlias>(order.at(j))));
         }
@@ -200,10 +204,22 @@ export function reserveExports(bindings: Bindings, headers: mut<Headers>, positi
         const root = new Id<ModuleKey>(file.position);
         const count = file.parsed.rows.words.count();
         if (!reports.admitWork(chargeSelection, count, syntax.span(file.root()))) return null;
+        let words = new Uint32Vector(count);
+        let sites = new Uint32Vector(count);
         for (let j: uint32 = 0; j < count; j += 1) {
             const name = new Id<string>(file.nameBase + j);
             const value = bindings.exportedValue(name);
             if (!is<Family>(value)) continue;
+            const site = bindings.exportValueSite(name) ?? bindings.nameNode(value.first);
+            words.append(j);
+            sites.append(syntax.span(site).start());
+        }
+        const order = exportOrder(sites);
+        for (let slot: uint32 = 0; slot < order.count(); slot += 1) {
+            const j = words.at(order.at(slot));
+            const name = new Id<string>(file.nameBase + j);
+            const value = bindings.exportedValue(name);
+            if (!is<Family>(value)) throw new Error("Missing exported function family");
             const site = bindings.exportValueSite(name);
             for (let k: uint32 = 0; k < value.count(); k += 1) {
                 const declaration = bindings.overload(value, k);
@@ -324,12 +340,20 @@ export class DriverBindings {
 
     resolve(this: mut<DriverBindings>, roots: Roots, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
+        const start = demand.layouts.count();
         for (let i: uint32 = 0; i < rowCount(roots.drivers); i += 1) {
             const input = rowAt(roots.drivers, i);
             if (this.bind(input, headers, demand, reports)) continue;
             const file = driverFile(demand.bindings, input.key);
             if (!reports.hasErrors()) reports.report(Finding.plain(issueEXTERNAL02, demand.bindings.syntax().span(file.root()), null));
             return false;
+        }
+        // A driver can introduce a receiver or external signature before the first body.
+        // The next demand starts at the end of these layouts, so settle their loans here.
+        if (demand.layouts.count() !== start) {
+            const file = driverFile(demand.bindings, rowAt(roots.drivers, 0).key);
+            const site = demand.bindings.syntax().span(file.root());
+            if (!demand.settle(headers, start, site, reports)) return false;
         }
         const driver = roots.wrappers;
         if (driver === null) return true;

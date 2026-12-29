@@ -237,7 +237,7 @@ export class Fallible {
 }
 
 // Adds the slots that a closure takes over.
-export function captured(course: Course, closure: ClosureBuild, slots: mut<IdList<Slot>>): void {
+function captured(course: Course, closure: ClosureBuild, slots: mut<IdList<Slot>>): void {
     const rows: borrow<BodyRows> = course.body.rows;
     for (let position: uint32 = 0; position < closure.captures.count; position += 1) {
         slots.append(rows.captures.at(rows.pool.at(closure.captures, position)).value);

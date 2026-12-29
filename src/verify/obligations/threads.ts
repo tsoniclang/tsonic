@@ -25,11 +25,9 @@ import type { Course } from "../effects/course.js";
 import { bodyOf, Owner, ownerOf } from "../places/demands.js";
 import { dutyRelease } from "../state/evidence.js";
 import { remainder } from "../state/remainder.js";
-import { captured } from "./fallible.js";
 import { ForkStep, type ListStep, OwnerStep } from "../places/lists.js";
 import type { Outcome } from "../../core/bodies/verified.js";
 import type { Records } from "../places/records.js";
-import type { Suppliers } from "../effects/suppliers.js";
 
 // A body, in the graph of calls.
 export class Runner implements ImplicitlyCopyable {
@@ -219,16 +217,12 @@ class Names implements InputSink {
 class Reader {
     private readonly owner: Owner;
     private readonly course: borrow<Course, course>;
-    private readonly suppliers: borrow<Suppliers, suppliers>;
     private threads: mut<Threads, threads>;
-    private released: PairIndex;
 
-    constructor(owner: Owner, course: Course, suppliers: Suppliers, threads: mut<Threads>) {
+    constructor(owner: Owner, course: Course, threads: mut<Threads>) {
         this.owner = owner;
         this.course = course;
-        this.suppliers = suppliers;
         this.threads = threads;
-        this.released = new PairIndex();
     }
 
     private runs(this: mut<Reader>, target: BodyId | ExternalId, site: Span): void {
@@ -247,8 +241,18 @@ class Reader {
             const target = this.course.evidence.supplied(names.values.at(i));
             if (target !== null) this.runs(target, site);
         }
-        if (is<ClosureBuild>(operation)) this.threads.call(this.owner, operation.body);
-        else if (is<InterfaceBuild>(operation)) {
+        if (is<ClosureBuild>(operation)) {
+            this.threads.call(this.owner, operation.body);
+            // The closure may leave this slot before its captures are released.
+            for (let i: uint32 = 0; i < operation.captures.count; i += 1) {
+                const rows: borrow<BodyRows> = this.course.body.rows;
+                const capture = rows.captures.at(rows.pool.at(operation.captures, i));
+                const slot = rows.slots.at(capture.value);
+                if (!slot.content.owned()) continue;
+                const type = slot.type;
+                this.type(type);
+            }
+        } else if (is<InterfaceBuild>(operation)) {
             const methods = this.course.evidence.methods(operation.delivery);
             for (let i: uint32 = 0; i < methods.count(); i += 1) this.threads.call(this.owner, methods.at(i));
             const concrete = this.course.body.rows.slots.at(operation.value).type;
@@ -279,20 +283,6 @@ class Reader {
             this.clean(types.at(position));
         }
     }
-
-    // A function that is known releases what it owns.
-    slot(this: mut<Reader>, slot: SlotId): void {
-        let pending = new IdList<Slot>();
-        pending.append(slot);
-        while (pending.count() !== 0) {
-            const id = pending.pop();
-            const row: Slot = this.course.body.rows.slots.at(id);
-            if (!row.content.owned() || this.released.insert(id.position, 0, 0) !== null) continue;
-            const source = this.course.evidence.conceals(row.type) ? this.suppliers.of(id) : null;
-            if (is<ClosureBuild>(source)) captured(this.course, source, pending);
-            else this.type(row.type);
-        }
-    }
 }
 
 // The declaration of the slot, or where a temporary was filled.
@@ -305,9 +295,9 @@ export function declaration(records: Records, slot: SlotId): Span {
 }
 
 // Notes what an accepted body calls and releases.
-export function relate(threads: mut<Threads>, owner: Owner, records: Records, outcomes: List<Outcome>, by: Reading): void {
+export function relate(threads: mut<Threads>, owner: Owner, records: Records, outcomes: List<Outcome>, course: Course): void {
     let names = new Names();
-    let reader = new Reader(owner, by.course, by.suppliers, threads);
+    let reader = new Reader(owner, course, threads);
     const rows: borrow<BodyRows> = records.body.rows;
     for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
         const id = new Id<OperationRow>(position);
@@ -321,24 +311,13 @@ export function relate(threads: mut<Threads>, owner: Owner, records: Records, ou
             const subject = step.subject;
             if (!records.subjects.lenient(subject).same(dutyRelease)) continue;
             const root = records.subjects.root(subject);
-            if (records.subjects.slot(root).same(subject)) reader.slot(root);
-            else reader.type(records.subjects.type(subject));
+            if (records.subjects.slot(root).same(subject) && !rows.slots.at(root).content.owned()) continue;
+            reader.type(records.subjects.type(subject));
         } else if (!step.plain) {
             const place = rows.places.at(step.place);
             const root = place.root;
             if (!is<Id<Slot>>(root)) throw new Error("A write to a constant");
             reader.type(place.type);
         }
-    }
-}
-
-// What a body is read with, besides what the rule for ownership has found.
-export class Reading {
-    readonly course: borrow<Course, course>;
-    readonly suppliers: borrow<Suppliers, suppliers>;
-
-    constructor(course: Course, suppliers: Suppliers) {
-        this.course = course;
-        this.suppliers = suppliers;
     }
 }

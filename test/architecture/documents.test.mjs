@@ -5,11 +5,13 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { applications, applicationFiles } from "../applications/run.mjs";
+import { graphFiles } from "../project/graph-schema.mjs";
 import { host } from "./inventory.ts";
 import { checkTestImports } from "./rules.ts";
 
 test("all relative test imports resolve to actual inputs of the test runners", () => {
     const supplied = new Set(host.map(file => "src/" + file));
+    for (const [file] of graphFiles) supplied.add("test/project/reader/" + file);
     for (const name of applications) {
         for (const file of Object.keys(applicationFiles(name))) supplied.add("test/applications/" + name + "/" + file);
     }

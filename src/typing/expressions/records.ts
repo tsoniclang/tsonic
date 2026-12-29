@@ -15,7 +15,6 @@ import type { Types } from "../../types/formation/formation.js";
 import { FieldNames, RecordFields } from "../../types/rows/records.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { stored } from "../collections/arrays.js";
-import { Probe } from "../context/attempt.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId, Faulty, RecordPart, type TypedExpression } from "../rows/expressions.js";
@@ -138,22 +137,9 @@ class Trial {
 // Record literals in one expression.
 export class RecordSite {
     private trials: List<Trial>;
-    // Name discovery and member trials can nest in either order.
-    private probes: List<Probe>;
 
     constructor() {
         this.trials = createList<Trial>();
-        this.probes = createList<Probe>();
-    }
-
-    private discard(this: mut<RecordSite>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): boolean {
-        const probe = popRow(this.probes);
-        return probe.discard(context, rows, reports);
-    }
-
-    // The expression stopped before the pending sources and members could finish.
-    stop(this: mut<RecordSite>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
-        while (rowCount(this.probes) !== 0) this.discard(context, rows, reports);
     }
 
     // What the place asks for says which record it is. Several members of a union are tried one after the other.
@@ -179,7 +165,7 @@ export class RecordSite {
             return;
         }
         if (several) {
-            appendRow(this.probes, new Probe(context, rows, reports));
+            stack.probe(context, rows, reports);
             stack.push(new Sources(task));
             for (let position = task.data.fields.count; position > 0; position -= 1) {
                 const inner = context.bindings.syntax();
@@ -215,7 +201,7 @@ export class RecordSite {
                 if (name !== null && names.find(name) === null) names.add(name, value.node);
             }
         }
-        const clean = this.discard(context, rows, reports);
+        const clean = stack.discard(context, rows, reports);
         if (reports.stopped()) return;
         if (clean && sound) this.choose(context, rows, stack, new Literal(task, move(names)), reports);
         else gather(context, stack, task, null);
@@ -243,7 +229,7 @@ export class RecordSite {
         if (members.count() === 1) gather(context, stack, task, members.at(0));
         else if (members.count() !== 0) {
             const first = members.at(0);
-            appendRow(this.probes, new Probe(context, rows, reports));
+            stack.probe(context, rows, reports);
             appendRow(this.trials, new Trial(move(members)));
             stack.push(task);
             gather(context, stack, task, first);
@@ -260,11 +246,11 @@ export class RecordSite {
         const sound = !is<Faulty>(rows.expressions.at(stack.results.pop()).meaning);
         let trial = popRow(this.trials);
         const member = trial.members.at(trial.next);
-        if (this.discard(context, rows, reports) && sound) trial.fitting.append(member);
+        if (stack.discard(context, rows, reports) && sound) trial.fitting.append(member);
         trial.next += 1;
         if (trial.next < trial.members.count()) {
             const next = trial.members.at(trial.next);
-            appendRow(this.probes, new Probe(context, rows, reports));
+            stack.probe(context, rows, reports);
             appendRow(this.trials, move(trial));
             stack.push(task);
             gather(context, stack, task, next);

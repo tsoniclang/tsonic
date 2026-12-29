@@ -161,7 +161,7 @@ export function relativeImports(file: string, text: string): string[] {
     const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest), found: string[] = [];
     function visit(node: ts.Node): void {
         if ((ts.isNewExpression(node) || ts.isCallExpression(node)) && node.arguments?.length) {
-            const first = node.arguments[0];
+            const first = node.arguments[0]!;
             const prefix = ts.isStringLiteralLike(first) ? first.text :
                 ts.isTemplateExpression(first) ? first.head.text : "";
             const call = node.expression.getText(tree);

@@ -200,7 +200,10 @@ class Filling {
         reports: mut<Reports>): InstanceId | ExternalId | SlotTarget | null {
         if (is<SlotTarget>(key)) return key;
         const header = headers.at(key.declaration());
-        if (is<CallableHeader>(header) && header.external !== null) return this.external(headers, demand, key, origin, reports);
+        if (is<CallableHeader>(header) && header.external !== null) {
+            if (!demand.supplies(headers, key.declaration(), header, this.site, reports)) return null;
+            return this.external(headers, demand, key, origin, reports);
+        }
         const place = this.place(demand, origin);
         return demand.requestAt(key, this.site, place, reports);
     }

@@ -253,6 +253,18 @@ function checkTied(source, expected) {
     check(project, expected);
 }
 
+test("a closure contributes the ends of owned captures at construction", () => {
+    const program = (inputs, body) => `import { tied } from "./x.rs";
+        class K { look(): void {} @drop close(this: mut<K>): void { tied(); } }
+        class A { go(${inputs}): void { ${body} } }
+        function send<T extends Send>(value: T): void {}
+        export function run(a: A): void { send(a); }`;
+    checkTied(program("g: owned<() => void>", "const k = new K(); g = move(() => { k.look(); });"), "SEND01");
+    checkTied(program("gs: mut<(() => void)[]>", "const k = new K(); gs.push(move(() => { k.look(); }));"), "SEND01");
+    checkTied(program("k: K", "const g = () => { k.look(); }; g();"));
+    checkTied(program("g: owned<() => void>", "g();"));
+});
+
 test("trusted claims are independent and stop exactly the promised method proof", () => {
     const checkClass = (source, expected) => checkTied(`import { tied } from "./x.rs"; ${source} export function run():void {}`, expected);
     const read = '{ report(): void { tied(); } }';

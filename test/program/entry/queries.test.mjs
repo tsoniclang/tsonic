@@ -1,4 +1,3 @@
-import { addLaunch } from "./jobs.mjs";
 import { addExecutor } from "./executor.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
@@ -25,10 +24,7 @@ function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances 
         api.addForm(project, "app", path, Buffer.from(text));
         api.nameModule(project, path, path, path);
     }
-    if (executor) {
-        addLaunch(api, project);
-        addExecutor(api, project);
-    }
+    if (executor) addExecutor(api, project);
     for (const path of roots) api.addRoot(project, "app", path);
     const result = api.checkSource(project);
     assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);

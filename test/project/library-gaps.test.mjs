@@ -16,6 +16,32 @@ function check(text, expected = null) {
     return diagnostics;
 }
 
+test("replace preserves the declared union of the old value after a test", () => check(`
+    import { comptime } from "lang:comptime";
+    import { replace } from "lang:storage";
+    function run(): int32 {
+        let x: int32 | null = 4;
+        if (x !== null) {
+            const old = replace(x, null);
+            if (x === null) return old ?? 0;
+        }
+        return 0;
+    }
+    function other(): int32 {
+        let x: int32 | string = 4;
+        if (is<int32>(x)) {
+            const old = replace(x, "new");
+            if (is<string>(x) && is<int32>(old)) return old * 10;
+        }
+        return 0;
+    }
+    function verify(): boolean {
+        if (run() !== 4 || other() !== 40) throw new Error("wrong arm");
+        return true;
+    }
+    export const right: boolean = comptime(verify());
+`));
+
 const bounds = `import { NonNull } from "lang:capabilities";
     function keep<T extends NonNull>(v: T): boolean { return true; }`;
 const clone = `import { Clone } from "lang:capabilities";
@@ -306,3 +332,36 @@ test("overwriting the source leaves the clone tied to the first loan", () => {
     const [d] = check(source, "LOAN02");
     assert.equal(source.slice(d.site.start, d.site.end), "t.x");
 });
+
+test("a projected method evaluates one key and only its selected receiver form", () => check(`
+    import { operators } from "lang:arithmetic";
+    class Cell {
+        n: int32;
+        constructor() { this.n = 0; }
+        put(this: mut<Cell>, n: int32): void { this.n = n; }
+        read(this: Cell): int32 { return this.n; }
+    }
+    class Row {
+        cell: Cell;
+        items: int32[];
+        constructor() { this.cell = new Cell(); this.items = []; }
+    }
+    class Rows {
+        row: Row;
+        changes: int32;
+        constructor() { this.row = new Row(); this.changes = 0; }
+        [operators.index](this: Rows, key: int32): borrow<Row, this> { return this.row; }
+        [operators.indexMut](this: mut<Rows>, key: int32): mut<Row, this> { this.changes += 1; return this.row; }
+    }
+    function key(count: mut<int32>): int32 { count += 1; return 0; }
+    function run(): int32 {
+        let rows = new Rows();
+        let count: int32 = 0;
+        (rows[key(count)].cell).put(7);
+        rows[key(count)].items.push(9);
+        const n = rows[key(count)].cell.read();
+        if (n !== 7 || count !== 3 || rows.changes !== 2 || rows.row.items[0] !== 9) throw new Error("receiver");
+        return n;
+    }
+    export const result = run();
+`));

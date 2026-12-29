@@ -21,7 +21,7 @@ import type { Items } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../../types/relations/relations.js";
 import { kindBlock, kindUnsafeCell, kindWord, kindCallable, kindVoid, kindArray, kindNominal, kindRecord, kindUnion, grows, insideAt,
-    produces } from "../../types/domains/domains.js";
+    kindAsyncSequence, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../../verify/state/evidence.js";
@@ -238,8 +238,10 @@ export class Layouts {
     private contain(this: mut<Layouts>, headers: Headers, type: TypeId, child: TypeId): void {
         this.include(headers, child);
         // Nobody can finish an element of a list or a value in a map. Verify asks for it where a list is made or filled.
-        const passes = !this.shared(headers, type) && !grows(headers.types().kind(type));
-        const asks = passes && !produces(headers.types().kind(type));
+        // An async sequence holds no item between requests. The step checks the open request.
+        const kind = headers.types().kind(type);
+        const passes = !this.shared(headers, type) && !grows(kind) && !kind.same(kindAsyncSequence);
+        const asks = passes && !produces(kind);
         if (passes && this.owes(headers, child)) this.finishes.mark(type);
         if (asks && undecided(headers, child)) this.unknown.mark(type);
         if (releasable(headers, child)) this.releases.mark(type);

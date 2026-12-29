@@ -1,3 +1,5 @@
+import { items, owner } from "../support/owners.mjs";
+
 // Programs that put a value into a container and let the container out of its function, by every way that leads out. If the value has
 // a loan of a local, the program is wrong. With a loan of a constant, or without one, the same program is right.
 
@@ -24,11 +26,11 @@ const containers = [
     plain("generic-class", t => `Box<${t}>`, (x, t) => `new Box<${t}>(${x})`, "class Box<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }"),
     plain("class-that-contains-itself", t => `Tree<${t}>`, (x, t) => `new Tree<${t}>(${x})`, tree),
     { id: "inner-object-of-the-same-class", type: t => `Tree<${t}>`, value: (x, t) => `move(tree${t})`, lines: [tree],
-        before: (x, t, other) => `let tree${t} = new Tree<${t}>(${other}); tree${t}.kids.add(new Tree<${t}>(${x}));` },
+        before: (x, t, other) => `let tree${t} = new Tree<${t}>(${other}); tree${t}.kids.push(new Tree<${t}>(${x}));` },
     plain("interface-value", () => "Shown", (x, t) => `new Hidden<${t}>(${x})`, "interface Shown { go(): int32; }",
         "class Hidden<T> implements Shown { t: T; constructor(t: owned<T>) { this.t = move(t); } go(): int32 { return 1; } }"),
-    { id: "map", type: t => `Map<int32, ${t}>`, before: (x, t) => `let map${t} = new Map<int32, ${t}>(); map${t}.set(1, ${x});`, value: (x, t) => `move(map${t})`, lines: [] },
-    { id: "list-that-is-filled", type: t => `${t}[]`, before: (x, t) => `let list${t}: ${t}[] = []; list${t}.add(${x});`, value: (x, t) => `move(list${t})`, lines: [] },
+    { id: "items", type: t => `Items<${t}>`, before: (x, t) => `let items${t} = new Items<${t}>(); items${t}.values.push(${x});`, value: (x, t) => `move(items${t})`, lines: [] },
+    { id: "list-that-is-filled", type: t => `${t}[]`, before: (x, t) => `let list${t}: ${t}[] = []; list${t}.push(${x});`, value: (x, t) => `move(list${t})`, lines: [] },
     { id: "function", type: () => "() => int32", before: (x, t) => `const inner${t}: ${t} = ${x};`, value: (x, t) => `move(() => see(inner${t}))`, lines: ["function see<T>(t: T): int32 { return 1; }"] },
 ];
 
@@ -45,21 +47,21 @@ const ways = [
     ["field", (v, first) => `export function run(o: mut<Out<C>>): void { ${first} o.t = ${v}; }`, out],
     ["field-of-a-new-object", (v, first, from) => `export function run(given: int32): ${from("Out<C>")} { ${first} let o = new Out<C>(); o.t = ${v}; return move(o); }`, out],
     ["element", (v, first) => `export function run(o: mut<Out<C>[]>): void { ${first} o[0].t = ${v}; }`, out],
-    ["added", (v, first) => `export function run(o: mut<C[]>): void { ${first} o.add(${v}); }`],
-    ["set", (v, first) => `export function run(o: mut<Map<int32, C>>): void { ${first} o.set(1, ${v}); }`],
+    ["added", (v, first) => `export function run(o: mut<C[]>): void { ${first} o.push(${v}); }`],
+    ["set", (v, first) => `export function run(o: mut<Items<C>>): void { ${first} o.set(1, ${v}); }`],
     ["assignment", (v, first) => `export function run(o: mut<C>): void { ${first} o = ${v}; }`],
     ["constructor", (v, first, from) => `export class Run { t: ${from("C")}; constructor(given: int32) { ${first} this.t = ${v}; } }`],
-    ["constructor-that-fills", (v, first, from) => `export class Run { all: ${from("C[]")}; constructor(given: int32) { this.all = []; ${first} this.all.add(${v}); } }`],
+    ["constructor-that-fills", (v, first, from) => `export class Run { all: ${from("C[]")}; constructor(given: int32) { this.all = []; ${first} this.all.push(${v}); } }`],
     ["capture", (v, first) => `export function run(): () => int32 { ${first} const v: C = ${v}; return move(() => look(v)); }`, "function look(c: C): int32 { return 1; }"],
     ["function-value", (v, first) => `export function run(to: (c: owned<C>) => void): void { ${first} to(${v}); }`],
-    ["function-of-an-interface", (v, first) => `export function run(to: mut<Sink>): void { ${first} to.add(${v}); }`, "interface Sink { add(this: mut<this>, c: owned<C>): void; }"],
-    ["function-that-keeps-it", (v, first) => `export function run(to: mut<Shared<C>[]>): void { ${first} keep<C>(to, ${v}); }`,
-        "function keep<T>(to: mut<Shared<T>[]>, t: owned<T>): void { to.add(new Shared<T>(move(t))); }"],
+    ["function-of-an-interface", (v, first) => `export function run(to: mut<Sink>): void { ${first} to.push(${v}); }`, "interface Sink { push(this: mut<this>, c: owned<C>): void; }"],
+    ["function-that-keeps-it", (v, first) => `export function run(to: mut<Owner<C>[]>): void { ${first} keep<C>(to, ${v}); }`,
+        "function keep<T>(to: mut<Owner<T>[]>, t: owned<T>): void { to.push(new Owner<T>(move(t))); }"],
     ["yield", (v, first) => `export function* run(): Sequence<C> { ${first} yield ${v}; }`],
     ["result-of-a-task", (v, first) => `export async function run(): Task<C> { ${first} return ${v}; }`],
-    ["shared", (v, first) => `export function run(): Shared<C> { ${first} return new Shared<C>(${v}); }`],
-    ["weak", (v, first) => `export function run(): Weak<C> { ${first} return new Shared<C>(${v}).weak(); }`],
-    ["mutex", (v, first) => `export function run(): Mutex<C> { ${first} return new Mutex<C>(${v}); }`],
+    ["owner", (v, first, from) => `export function run(given: int32): ${from("Owner<C>")} { ${first} return new Owner<C>(${v}); }`],
+    ["optional-owner", (v, first, from) => `export function run(given: int32): ${from("Owner<C> | null")} { ${first} return new Owner<C>(${v}); }`],
+    ["owner-of-a-list", (v, first, from) => `export function run(given: int32): ${from("Owner<C[]>")} { ${first} return new Owner<C[]>([${v}]); }`],
     ["object-with-identity", (v, first) => `export function run(): Own<C> { ${first} return new Own<C>(${v}); }`, "@reference class Own<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }"],
     ["input-of-a-task", (v, first) => `export function run(): Task<void> { ${first} return later(${v}); }`,
         "async function wait(): Task<void> {}", "async function later(t: owned<C>): Task<void> { await wait(); const c = move(t); }"],
@@ -67,10 +69,15 @@ const ways = [
     ["block", (v, first) => `export function run(): void { let o: Out<C> = new Out<C>(); { ${first} o.t = ${v}; } look(o); }`, out, "function look(o: Out<C>): void {}"],
 ];
 
-function program(value, make, container, [, write, ...needs]) {
+function program(value, make, container, [way, write, ...needs]) {
     const first = `const n: int32 = 1; const all: int32[] = [1]; ${container.before(make, "X", value.free)}`;
     const from = type => value.named ? `origins<${type}, given>` : type;
     return [
+        'import { reference } from "lang:classes";',
+        'import { Slice } from "lang:collections";',
+        'import { Sequence } from "lang:sequences";',
+        ...container.id.includes("items") || way === "set" ? [items] : [],
+        ...way.includes("owner") || way === "function-that-keeps-it" ? [owner] : [],
         "const one: int32 = 1;", "const ones: int32[1] = [1];", ...value.lines, ...container.lines, `type C = ${container.type("X")};`, ...needs,
         write(container.value(make, "X"), first, from),
     ].join("\n");

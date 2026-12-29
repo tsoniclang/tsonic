@@ -1,3 +1,4 @@
+import { withDriver } from "./executor.mjs";
 import { outsideSlots } from "./outside-slots.mjs";
 import { nativeReleaseTests } from "./native-releases.mjs";
 import assert from "node:assert/strict";
@@ -441,6 +442,25 @@ export function run(pid: int32): void { apply(move((): int32 => { ${body} return
     }
 });
 
+function exerciseEntries(program, project, name) {
+    let chosen;
+    try {
+        chosen = selections(program);
+    } catch (error) {
+        if (!["Missing driver executor", "Missing driver uncaught", "Missing driver start"].includes(error.message)) throw error;
+        const checked = withDriver(api, build(api, project), name);
+        return inspectSelection(checked, selections(checked));
+    }
+    inspectSelection(program, chosen);
+}
+
+function inspectSelection(program, entries) {
+    for (const entry of entries) {
+        api.owners(program, entry);
+        api.releases(program, entry, 0);
+    }
+}
+
 test("the answers for every program of the corpus are those of a second calculation", async () => {
     let programs = 0;
     const wrong = [];
@@ -451,10 +471,7 @@ test("the answers for every program of the corpus are those of a second calculat
         const other = slow.checkSource(build(slow, project)).program;
         assert.ok(program !== null && other !== null, name);
         programs += 1;
-        for (const selected of selections(program)) {
-            api.owners(program, selected);
-            api.releases(program, selected, 0);
-        }
+        exerciseEntries(program, project, name);
         wrong.push(...differences(program, other).map(text => name + ": " + text));
     }
     console.log(`Compared ${programs} accepted programs, ${wrong.length} differences`);
