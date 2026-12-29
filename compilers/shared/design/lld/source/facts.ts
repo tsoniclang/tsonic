@@ -326,6 +326,7 @@ export const rolePointer = new RuntimeRole("pointer.Pointer", true);
 export const roleSimdPacked = new RuntimeRole("simd.Packed", true);
 export const roleGpuLaunch = new RuntimeRole("gpu.launch", false);
 export const roleTargetLinux = new RuntimeRole("target.linux", false);
+export const roleTaskBackground = new RuntimeRole("task.background", false);
 export const roleTaskSuspend = new RuntimeRole("task.suspend", false);
 export const roleFailureHost = new RuntimeRole("failure.host", false);
 export const roleFailureClaim = new RuntimeRole("failure.claim", false);

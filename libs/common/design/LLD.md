@@ -1199,6 +1199,12 @@ on both sides of delivery and failed registration.
 
 #### Task entry on the common executor
 
+Use the checked `task.background` role for the existing background
+declaration. It hands an owned Task<void> to the caller executor's frame,
+returns its stop action and makes no independent liveness claim.
+Throw on failed admission. Dropping the stop action leaves the work
+with the frame. The statement form uses the same handoff.
+
 Keep both suspend overloads and background with their checked attributes
 in tasks/subscription. Every common:tasks entry re-exports them.
 All targets re-export uncaught from executor/loop. The function offers
