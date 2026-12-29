@@ -28,6 +28,9 @@ import type { CleanupPlan } from "./projection.js";
  * write. Preserve each group's pre-write samples. Never publish a second
  * installation or leave the activation on an unvisited replacement.
  *
+ * Resolve both the displaced value's end and the installation
+ * through PointUses.destination. Keep the store's verified selectors
+ * and owner. No private change loan is a selected storage home.
  * Bind InstallValue.source to the selected saved value or constant.
  * Use null only for a result computed within this same operation and
  * consumed solely by its install. Prove that correspondence on each
@@ -62,6 +65,7 @@ import type { CleanupPlan } from "./projection.js";
  * verified boundary, preserving an enclosing transfer on a locally caught
  * failure. A later escaping failure replaces the pending error.
  *
+ * Use the same endedSlot as operand observation to name each cleanup owner.
  * Read closed type kinds and arguments directly from the selected program.
  * Plan construction neither forms a type nor owns type formation.
  *

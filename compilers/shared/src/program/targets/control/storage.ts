@@ -16,7 +16,15 @@ import { ClosureBuild, Widen } from "../../../core/operations/build.js";
 import { resultOf } from "../../../core/bodies/inputs.js";
 import { Id } from "../../../base/identity/id.js";
 import { filled, type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
-import { Install, Possible, type SupportId } from "../../../core/bodies/release.js";
+import {
+    type ActionId,
+    EndRemaining,
+    Install,
+    Lose,
+    Possible,
+    RunEnd,
+    type SupportId,
+} from "../../../core/bodies/release.js";
 import {
     type Subject,
     type Use,
@@ -33,6 +41,7 @@ import { Arithmetic, Compare, Convert, Not, Test, Unary } from "../../../core/op
 import { Choose as Branch, Loop, Protect, Scope } from "../../../core/operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
+import { Value } from "../../../core/bodies/ways.js";
 import type { Block } from "../../../core/storage/block.js";
 import {
     ArmStep,
@@ -246,6 +255,17 @@ export function jointActivation(
     return (
         is<Id<Slot>>(a) && is<Id<Slot>>(b) && !a.same(b) && immediate(code, fillers, a) && immediate(code, fillers, b)
     );
+}
+
+export function endedSlot(code: Verified, id: ActionId): SlotId | null {
+    const work = code.action(id).work;
+    if (is<RunEnd>(work)) {
+        return slotOf(code, code.release(work.step).place);
+    }
+    if (is<EndRemaining>(work)) {
+        return code.remaining(work.parts).source;
+    }
+    return is<Lose>(work) && is<Value>(work.result) ? work.result.slot : null;
 }
 
 export function slotOf(code: Verified, subject: Subject): SlotId | null {

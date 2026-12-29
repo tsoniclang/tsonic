@@ -12,21 +12,24 @@ import type { Outside } from "../../types/outside.js";
 import { CapturePart, copiedHandle, type TypeContents } from "../../types/type-contents.js";
 import type { Dispatch } from "./dispatch.js";
 
-// 0 has no supplier, 1 only named or empty internal functions,
-// 2 an internal environment, 3 at least one unknown outside supplier.
+// Zero means no supplier. Retain the largest requirement on each node.
+const noEnvironment: uint32 = 1;
+const internalEnvironment: uint32 = 2;
+const externalSupplier: uint32 = 3;
+
 function suppliers(program: Program, bodies: BodyList, dispatch: Dispatch): Uint32Vector {
     let result = zeros(dispatch.nodes.count);
     for (let i: uint32 = 0; i < dispatch.count(); i += 1) {
         const source = dispatch.source(i);
         const target = dispatch.target(i);
-        let kind: uint32 = 1;
+        let requirement = noEnvironment;
         if (source >= bodies.count) {
-            kind = 3;
+            requirement = externalSupplier;
         } else if (source >= bodies.instances && bodies.code(program, source).body.captures.count !== 0) {
-            kind = 2;
+            requirement = internalEnvironment;
         }
-        if (kind > result.at(target)) {
-            result.replace(target, kind);
+        if (requirement > result.at(target)) {
+            result.replace(target, requirement);
         }
     }
     return move(result);
@@ -72,9 +75,9 @@ export class SelectedEnds {
             }
             if (kind.same(kindCallable) && !outside.gives(type) && !contents.hasExplicitHook(type)) {
                 const known = selected.at(dispatch.nodes.value(type));
-                if (known === 1 || known === 2) {
+                if (known === noEnvironment || known === internalEnvironment) {
                     internal.replace(i, 1);
-                    if (known === 1) {
+                    if (known === noEnvironment) {
                         empty.replace(i, 1);
                     }
                     continue;

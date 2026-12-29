@@ -416,6 +416,143 @@ test("a text extension keeps its old read distinct from an ordinary store", () =
     assert.deepEqual(first.value.root.value, saved);
 });
 
+test("a compound expression reads the retained previous operand once and produces a fresh value", () => {
+    const select = compile(`
+        class All { list: string; constructor(s: string) { this.list = s; } }
+        function g(): string { return "g"; }
+        export function run(s: string): string { let result = s; result += g(); return result; }
+        export function field(all: mut<All>, n: int32): void { all.list += \`\${n}\`; }
+    `);
+    for (const name of ["run", "field"]) {
+        const body = select(name);
+        const store = body.named("store")[0].value;
+        const joined = body.expression(store.value);
+        const first = joined.value.parts[0];
+        assert.ok(store.place.place);
+        assert.deepEqual(body.expression(first).value.root.value, store.previous.saved);
+        assert.equal(first.save, null);
+        assert.equal(joined.row.place, null);
+        assert.equal(store.value.place, null);
+        assert.equal(api.variantAccess(store.value.access), "MoveValue");
+    }
+});
+
+test("an update installs its own computed result and keeps no anonymous source", () => {
+    const body = compile(`export function run(x: mut<int32>, n: int32): void { x += n; }`)();
+    const update = body.named("update")[0].value;
+    const entries = api.cleanupOf(body.sample, true).entries;
+    const writes = entries.map(row => row.install).filter(Boolean);
+    assert.equal(writes.length, 1);
+    assert.deepEqual(writes[0].at, update.install);
+    assert.deepEqual(writes[0].destination, update.place.place);
+    assert.equal(writes[0].source, null);
+});
+
+test("a conditional store keeps its selection when the replacement cannot return", () => {
+    const select = compile(`
+        function stop(): never { throw new Error("stop"); }
+        export function run(x: int32 | null): int32 { let r = x; r ??= stop(); return r; }
+        export function flag(x: boolean): boolean { let r = x; r &&= stop(); return r; }
+    `);
+    for (const name of ["run", "flag"]) {
+        const body = select(name);
+        const store = body.named("store")[0].value;
+        assert.ok(store.condition);
+        assert.equal(api.bindingAt(body.sample, store.place.place.root.value).name, "r");
+        assert.deepEqual(store.place.place, body.expression(store.place).row.place);
+    }
+});
+
+test("an owned spread supplies the discarded part as well as the installed part", () => {
+    const body = compile(`
+        class A { n: int32; constructor(n: int32) { this.n = n; } }
+        export function run(): int32 {
+            const p = { a: new A(1), b: new A(2) };
+            const q = { ...move(p), b: new A(3) };
+            return q.a.n * 10 + q.b.n;
+        }
+    `)();
+    const groups = body.expressions
+        .filter(row => api.variantExpression(row.row.kind) === "Construct")
+        .flatMap(row => row.value.parts)
+        .filter(part => api.variantConstruction(part) === "FieldGroup");
+    assert.equal(groups.length, 1);
+    const { fields, parts } = groups[0].value;
+    assert.equal(fields.length, 1);
+    assert.equal(parts.length, 2);
+    assert.notDeepEqual(parts[0], parts[1]);
+    const cleanup = api.cleanupOf(body.sample, true);
+    const steps = cleanup.regions.flatMap(region => region?.form.value.ends ?? []);
+    assert.ok(
+        steps.some(
+            end =>
+                end.work.value.binding?.position === parts[1].position ||
+                end.work.value.value?.root?.value.position === parts[1].position,
+        ),
+    );
+});
+
+test("a borrowed interface delivery retains its constructed referent", () => {
+    const body = compile(`
+        interface Shape { area(): int32; }
+        class Rectangle implements Shape {
+            side: int32;
+            constructor(side: int32) { this.side = side; }
+            area(): int32 { return this.side * this.side; }
+        }
+        function size(s: Shape): int32 { return s.area(); }
+        export function run(): int32 { return size(new Rectangle(3)); }`)();
+    const cast = body.expressions.find(row => api.variantExpression(row.row.kind) === "Cast");
+    assert.ok(cast.value.delivery);
+    const operand = cast.value.value;
+    assert.equal(body.expression(operand).name, "call");
+    assert.equal(api.variantAccess(operand.access), "Lend");
+    assert.deepEqual(operand.save, operand.place.root.value);
+});
+
+test("a discarded owning result is saved for its end and an installed result for its replacement", () => {
+    const select = compile(`
+        class Token {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            @drop end(this: mut<Token>): void { this.n = 0; }
+        }
+        function make(): Token { return new Token(1); }
+        export function run(): void { let list: Token[] = [make()]; list.pop(); }
+        export function discard(): void { make(); }
+        export function replace(value: mut<Token>): void { value = make(); }
+    `);
+    for (const name of ["run", "discard"]) {
+        const body = select(name);
+        const operand = body.statements.find(row => api.variantStatement(row.row.kind) === "Evaluate").value.value;
+        assert.equal(body.expression(operand).name, "call");
+        assert.ok(operand.save);
+        const cleanup = api.cleanupOf(body.sample, true);
+        const ends = cleanup.regions.flatMap(region => region?.form.value.ends ?? []);
+        assert.ok(ends.some(end => end.work.value.value?.root?.value.position === operand.save.position));
+        if (name === "run") {
+            const declaration = body.named("declare")[0].value;
+            const initial = declaration.initial;
+            assert.equal(initial.save, null);
+            const receiver = body.expression(initial).value.receiver;
+            assert.equal(api.bindingAt(body.sample, receiver).name, null);
+            assert.notDeepEqual(receiver, declaration.binding);
+            assert.ok(body.event(declaration.complete).reachable);
+            // A declaration supplies its own initial value. Only a replacement needs Install.
+            assert.equal(
+                cleanup.entries.some(entry => entry.install),
+                false,
+            );
+        }
+    }
+    const body = select("replace");
+    const store = body.named("store")[0].value;
+    const install = api.cleanupOf(body.sample, true).entries.find(entry => entry.install).install;
+    assert.equal(body.expression(store.value).name, "call");
+    assert.deepEqual(store.value.save, install.source.value);
+    assert.deepEqual(store.place.place, install.destination);
+});
+
 test("a computed address supplies the same saved root to the store and the displaced owner’s end", () => {
     for (const nested of [false, true]) {
         const body = compile(`

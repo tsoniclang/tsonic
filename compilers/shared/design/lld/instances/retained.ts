@@ -124,7 +124,8 @@ export class Retained {
     }
 
     /**
-     * [lld] Include parameters, captures and protocol locals. Keep initialized declarations and their
+     * [lld] Include parameters, captures and protocol locals. Retain each Unpack destination
+     * of a retained spread, even a field that is only ended. Keep initialized declarations and their
      * initializer effects even if the result is unused. Storage requires a surviving installation,
      * read, write or capture. An initializer that never delivers a value still executes at its own
      * statement, with no binding or cleanup demand for a value that was never installed. The

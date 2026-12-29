@@ -133,10 +133,10 @@ export class EndValue {
 
 export class InstallValue {
     readonly destination: Location;
-    readonly source: BindingRef | ConstantId;
+    readonly source: BindingRef | ConstantId | null;
     readonly at: Point;
 
-    constructor(destination: owned<Location>, source: BindingRef | ConstantId, at: Point) {
+    constructor(destination: owned<Location>, source: BindingRef | ConstantId | null, at: Point) {
         this.destination = move(destination);
         this.source = source;
         this.at = at;
