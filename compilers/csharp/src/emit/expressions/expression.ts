@@ -421,7 +421,7 @@ export function writeShortCircuit(
 }
 
 export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Coalesce<Use>): uint32 {
-    return coalesce(frame, source, node.left, node.fallback, source.body.expression(id).type);
+    return coalesce(frame, source, node, source.body.expression(id).type);
 }
 
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): uint32 {

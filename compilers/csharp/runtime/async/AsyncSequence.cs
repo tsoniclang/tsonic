@@ -130,6 +130,13 @@ internal abstract class AsyncIterator<T> : Flow, Source<T> where T : struct
     void Source<T>.Close() => Close();
     internal override void Finish() => Read(out _);
 
+    protected virtual void CloseCurrent(IAsyncEnumerator<T> active)
+    {
+        var end = active.DisposeAsync();
+        if (!end.IsCompleted) throw new InvalidOperationException("Suspension during close");
+        end.GetAwaiter().GetResult();
+    }
+
     internal override Fault? Discard(bool interrupted)
     {
         if (iterator == null) return null;
@@ -144,9 +151,7 @@ internal abstract class AsyncIterator<T> : Flow, Source<T> where T : struct
         Interrupted = true;
         try
         {
-            var end = iterator.DisposeAsync();
-            if (!end.IsCompleted) throw new InvalidOperationException("Suspension during close");
-            end.GetAwaiter().GetResult();
+            CloseCurrent(iterator);
             return null;
         }
         catch (Fault error) { return error; }

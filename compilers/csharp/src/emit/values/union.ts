@@ -1,3 +1,4 @@
+import { completeAt } from "../cleanup/entries.js";
 import { Type } from "../../tree/type.js";
 import { armOf } from "./place.js";
 import { kindNever } from "@types/domains/domains";
@@ -13,7 +14,7 @@ import { armTag, tagged } from "../../layout/union.js";
 import { Aggregate, ArmTest, Child, DefaultValue, Widening } from "../../tree/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Cast, TypeTest } from "@core/bodies/expressions";
+import type { Cast, Coalesce, TypeTest } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 
 export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, value: uint32): uint32 {
@@ -81,9 +82,12 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     return result;
 }
 
-export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback: Use, result: TypeId): uint32 {
+export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
+    const left: borrow<Use> = node.left;
+    const fallback: borrow<Use> = node.fallback;
+    const acquire = node.acquire;
     if (left.mode.mutable() && fallback.mode.mutable()) {
-        return coalescePlace(frame, source, left, fallback, result);
+        return coalescePlace(frame, source, node, result);
     }
     const first = writeUse(frame, source, left);
     const original = source.body.expression(left.expression).type;
@@ -92,6 +96,11 @@ export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback:
         return writeInto(frame, source, fallback, result);
     }
     if (!tagged(source.program, original)) {
+        if (acquire !== null) {
+            const resultValue = left.save === null ? frame.keep(first) : first;
+            completeAt(frame, source, acquire);
+            return resultValue;
+        }
         return first;
     }
     const held = left.save === null ? frame.keep(first) : first;
@@ -103,6 +112,9 @@ export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback:
     const right = writeInto(frame, source, fallback, result);
     frame.routine.leave();
     frame.routine.enter(present);
+    if (acquire !== null) {
+        completeAt(frame, source, acquire);
+    }
     const live =
         original.position === result.position
             ? held
@@ -200,7 +212,10 @@ function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target
     return result;
 }
 
-function coalescePlace(frame: mut<Frame>, source: Source, left: Use, fallback: Use, result: TypeId): uint32 {
+function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
+    const left: borrow<Use> = node.left;
+    const fallback: borrow<Use> = node.fallback;
+    const acquire = node.acquire;
     const first = writeUse(frame, source, left);
     const original = source.body.expression(left.expression).type;
     if (absence(source.program, original)) {
@@ -208,6 +223,11 @@ function coalescePlace(frame: mut<Frame>, source: Source, left: Use, fallback: U
         return writeUse(frame, source, fallback);
     }
     if (!tagged(source.program, original)) {
+        if (acquire !== null) {
+            const resultPlace = left.save === null ? frame.hold(first, "ref ") : first;
+            completeAt(frame, source, acquire);
+            return resultPlace;
+        }
         return first;
     }
     const row: borrow<Expression> = frame.routine.expressions[first];
@@ -220,8 +240,15 @@ function coalescePlace(frame: mut<Frame>, source: Source, left: Use, fallback: U
     frame.routine.enter(block);
     const right = writeUse(frame, source, fallback);
     frame.routine.leave();
-    if (frame.routine.blocks[block].nodes.len() !== 0) {
-        frame.emit(new If(condition, block, null));
+    const present = frame.routine.child();
+    frame.routine.enter(present);
+    if (acquire !== null) {
+        completeAt(frame, source, acquire);
+    }
+    frame.routine.leave();
+    const hasWork = frame.routine.blocks[present].nodes.len() !== 0;
+    if (frame.routine.blocks[block].nodes.len() !== 0 || hasWork) {
+        frame.emit(new If(condition, block, hasWork ? present : null));
     }
     let choice = new Conditional(condition, right, payload);
     choice.byRef = true;

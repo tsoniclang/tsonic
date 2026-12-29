@@ -57,6 +57,10 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, nati
 export function lend(use: Use, binding: Binding): boolean {
     return (
         is<Lend>(use.access) &&
-        (use.mode.mutable() || binding.storage.addressRequired || binding.storage.escapes || binding.storage.sharedCell)
+        (use.mode.mutable() ||
+            binding.storage.addressRequired ||
+            binding.storage.escapes ||
+            binding.storage.storedLoan ||
+            binding.storage.sharedCell)
     );
 }

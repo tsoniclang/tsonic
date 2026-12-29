@@ -1,9 +1,9 @@
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { type Outcome, Path, Outcomes } from "@program/targets/control/events";
+import { type Outcome, Path } from "@program/targets/control/events";
 import type { Point } from "@core/bodies/structure";
 import { Syntax } from "../../tree/expression.js";
 import { replace } from "lang:storage";
-import { rowAt, rowCount, type List } from "@platform/list";
+import { rowAt, rowCount } from "@platform/list";
 import { OrderedStart, Ordered, StepRef, Arrive } from "@program/targets/control/cleanup";
 import { retained } from "../frame/bindings.js";
 import { Type } from "../../tree/type.js";
@@ -114,24 +114,10 @@ export function freshGuards(frame: mut<Frame>, source: Source): void {
 
 export function completedAt(frame: Frame, source: Source, at: Point): borrow<Departure | null, source> {
     const event = eventAt(source.body, at);
-    if (!event.reachable || event.resumesWaiting) {
+    if (!event.reachable) {
         return null;
     }
-    if (!is<Outcomes>(event.outcomes)) {
-        const rows: borrow<List<Outcomes>> = event.outcomes;
-        let local = true;
-        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-            const done: borrow<Outcome | null> = rowAt(rows, i).completed;
-            if (is<Path>(done) && !is<Arrive>(source.cleanup.first(done.transfer.entry))) {
-                local = false;
-                break;
-            }
-        }
-        if (local) {
-            return null;
-        }
-    }
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
+    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context, source.cleanup).completed;
     return is<Path>(outcome) ? outcome.transfer : null;
 }
 

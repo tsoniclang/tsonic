@@ -644,3 +644,52 @@ export async function main(): Task<void> {
     if (log.value.load() !== 2) throw new Error("returned");
 }`);
 });
+
+for (const asynchronous of [false, true]) {
+    const sequence = asynchronous ? "AsyncSequence" : "Sequence";
+    const prefix = asynchronous ? "async " : "";
+    const loop = asynchronous ? "for await" : "for";
+    test(sequence + " closes the inner finally before the overriding loop exit", () => {
+        const cwd = run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { ${sequence} } from "lang:sequences";
+class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
+function mark(log: Arc<Log>, d: int32): void {
+    log.value.n.store(log.value.n.load() * 100 + d);
+}
+${prefix}function* steps(log: owned<Arc<Log>>, start: owned<int32>): ${sequence}<int32> {
+    let n = start;
+    yield 0;
+    while (n <= 3) {
+        try {
+            try { yield n; } finally { mark(log, 20 + n); }
+            mark(log, 88);
+        } finally {
+            mark(log, 10 + n);
+            if (n === 2) break;
+            if (n === 3) throw new Error("finalizer");
+        }
+        n += 1;
+    }
+    mark(log, 99);
+}
+export ${prefix}function main(): ${asynchronous ? "Task<void>" : "void"} {
+    const log = new Arc<Log>(new Log());
+    { const untouched = steps(log.clone(), 2); }
+    ${loop} (const item of steps(log.clone(), 2)) { break; }
+    if (log.value.n.load() !== 0) throw new Error("unrequested item");
+    ${loop} (const item of steps(log.clone(), 2)) { if (item === 2) break; }
+    if (log.value.n.load() !== 221299) throw new Error("close order");
+    log.value.n.store(0);
+    let caught = false;
+    try {
+        ${loop} (const item of steps(log.clone(), 3)) { if (item === 3) break; }
+    } catch { caught = true; }
+    if (!caught || log.value.n.load() !== 2313) throw new Error("close fault");
+}
+`);
+        const code = moduleSource(cwd);
+        assert.match(code, /override void CloseCurrent\(/);
+        assert.match(code, /yield return [^;]+;\s*if \(this\.Interrupted\)/);
+    });
+}

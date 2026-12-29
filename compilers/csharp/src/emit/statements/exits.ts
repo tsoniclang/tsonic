@@ -71,7 +71,7 @@ export function leaving(
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
         if (event.reachable && is<Leave>(event.phase)) {
-            const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).left;
+            const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context, source.cleanup).left;
             if (is<Path>(outcome)) {
                 const prefix = frame.routine.child();
                 frame.routine.enter(prefix);
@@ -168,7 +168,7 @@ function openJoin(frame: mut<Frame>, last: StatementRef, entry: Event): void {
     frame.joins.push(move(join));
 }
 
-function redirect(
+export function redirect(
     frame: mut<Frame>,
     destination: FinalizeAt,
     payload: uint32 | null,

@@ -78,6 +78,7 @@ export class Routine {
     unopened: uint32 | null;
     paused: uint32[];
     gated: boolean;
+    resumeOnClose: boolean;
     result: Type;
     attributes: Attribute[];
     captures: uint32[];
@@ -145,6 +146,7 @@ export class Routine {
         this.unopened = null;
         this.paused = [];
         this.gated = false;
+        this.resumeOnClose = false;
         this.attributes = [];
         this.captures = [];
         this.inputs = [];

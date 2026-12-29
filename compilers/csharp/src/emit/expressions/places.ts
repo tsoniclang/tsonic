@@ -132,7 +132,7 @@ export function checkBound(frame: mut<Frame>, source: Source, event: Event, inde
         if (is<Proven>(check.policy) || (!source.layout.test && is<TestOnly>(check.policy))) {
             return;
         }
-    } else if (!is<Path>(outcomesAt(event, frame.context).failed)) {
+    } else if (!is<Path>(outcomesAt(event, frame.context, source.cleanup).failed)) {
         return;
     }
     const op = !is<BoundCheck>(check) || check.inclusive ? " > (uint)" : " >= (uint)";
@@ -142,7 +142,7 @@ export function checkBound(frame: mut<Frame>, source: Source, event: Event, inde
     frame.requests.runtime.faults = true;
     const at = mark(source.program, source.layout.sourceRoot, event.site);
     const error = frame.value(new BoundFailure(), at);
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context, source.cleanup).failed;
     if (is<Path>(outcome)) {
         enterCleanup(frame, source, outcome.transfer, null);
     }

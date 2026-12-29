@@ -182,8 +182,10 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     }
     const exit = eventAt(source.body, node.fallthrough);
     if (exit.reachable) {
-        if (!exit.resumesWaiting) {
-            const choices = outcomesAt(exit, frame.context);
+        if (exit.resumesWaiting) {
+            completeAt(frame, source, node.fallthrough);
+        } else {
+            const choices = outcomesAt(exit, frame.context, source.cleanup);
             const result: borrow<Outcome | null> = choices.completed;
             const implicit: borrow<Outcome | null> = choices.left;
             if (is<Path>(result)) {
@@ -808,7 +810,9 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
         frame.type = outer;
         emitOffer(frame, source, node.waiting, element);
         frame.routine.leave();
-        frame.emit(new ForEach(item, value, body, is<AsyncSequence>(source.body.form)));
+        const asyncSource = is<AsyncSequence>(source.body.form);
+        const iterable = asyncSource ? frame.add(new AsyncReader(value)) : value;
+        frame.emit(new ForEach(item, iterable, body, asyncSource));
     } else {
         emitOffer(frame, source, node.waiting, value);
     }
@@ -1000,7 +1004,7 @@ export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
     if (!event.reachable || !is<Outcomes>(event.outcomes)) {
         return value;
     }
-    const outcomes = outcomesAt(event, frame.context);
+    const outcomes = outcomesAt(event, frame.context, source.cleanup);
     const no = is<Impossible>(outcomes.no);
     const yes = is<Impossible>(outcomes.yes);
     if (no === yes) {

@@ -60,8 +60,10 @@ internal abstract class Iterator<T> : Source<T> where T : struct
             // The generated Start runs its close edge and stops right here.
             if (iterator.MoveNext()) throw new InvalidOperationException("Unopened sequence yielded");
         }
-        iterator.Dispose();
+        CloseCurrent(iterator);
     }
+
+    protected virtual void CloseCurrent(IEnumerator<T> active) => active.Dispose();
 }
 
 internal readonly struct Turn<T> where T : struct

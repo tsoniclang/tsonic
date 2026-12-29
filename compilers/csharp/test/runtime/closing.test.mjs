@@ -687,3 +687,63 @@ class Probe
 }`,
     );
 });
+
+test("sync and async cursor close claim an offer once even if cleanup fails", () => {
+    run(
+        sequences,
+        `using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+namespace Tsonic.Runtime;
+
+sealed class Sync : Iterator<int>
+{
+    protected override IEnumerator<int> Produce()
+    {
+        if (Interrupted) yield break;
+        try { yield return 1; }
+        finally { Probe.End(); }
+    }
+}
+
+sealed class Deferred : AsyncIterator<int>
+{
+    protected override async IAsyncEnumerator<int> Produce()
+    {
+        await Task.CompletedTask;
+        try { yield return 1; }
+        finally { Probe.End(); }
+    }
+}
+
+class Probe
+{
+    static int count;
+    static readonly Fault failure = new("close");
+
+    internal static void End()
+    {
+        count++;
+        throw failure;
+    }
+
+    static void Check(Cursor<int> cursor, bool opened)
+    {
+        count = 0;
+        if (opened && (!cursor.MoveNext(out int item) || item != 1)) throw new Exception("missing item");
+        try { cursor.End(); if (opened) throw new Exception("lost fault"); }
+        catch (Fault error) when (error == failure && opened) {}
+        cursor.End();
+        if (count != (opened ? 1 : 0)) throw new Exception("wrong end count");
+    }
+
+    static void Main()
+    {
+        Check(new Sync().Start(), false);
+        Check(new Sync().Start(), true);
+        Check(new Deferred().Start(), false);
+        Check(new Deferred().Start(), true);
+    }
+}`,
+    );
+});

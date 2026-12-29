@@ -20,7 +20,7 @@ export function replace(
     value: uint32,
 ): void {
     const at = eventAt(source.body, node.replace);
-    const choices = outcomesAt(at, frame.context);
+    const choices = outcomesAt(at, frame.context, source.cleanup);
     const replacement = choices.replacement;
     if (replacement === null) {
         completeAt(frame, source, node.replace);

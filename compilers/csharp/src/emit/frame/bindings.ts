@@ -35,6 +35,7 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
         !facts.suspended &&
         !facts.captured &&
         !facts.escapes &&
+        !facts.storedLoan &&
         !binding.mode.owned()
     ) {
         return spanType(type, binding.mode.mutable());
@@ -152,6 +153,9 @@ export class Homes {
                 routine.variables[receiverSlot].localStorage = false;
             } else {
                 installInput(layout, routine, body.binding(receiver), receiverSlot);
+                if (routine.outcome !== null) {
+                    routine.inputs.push(receiverSlot);
+                }
             }
             routine.explicitReceiver = true;
             const origins = layout.shapes.program.types.binding(signature.result.origins);
@@ -211,6 +215,7 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
     const type = row.variables[receiver].type;
     const key = memberKey(row, receiver);
     row.explicitReceiver =
+        row.outcome !== null ||
         type.address ||
         layout.detached.contains(row.method) ||
         (row.constructs && type.separate && key === type.keyword + ".ctor()") ||
@@ -238,7 +243,7 @@ function memberKey(row: Routine, receiver: uint32): string {
         const name = variable.type.keyword;
         inputs.push(variable.mode.isEmpty() ? name : `&${name}`);
     }
-    const member = row.constructs ? ".ctor" : row.authored;
+    const member = row.constructs ? "ctor" : row.authored;
     return `${row.variables[receiver].type.keyword}.${member}(${inputs.join(",")})`;
 }
 
@@ -308,11 +313,11 @@ function capturedName(body: SelectedBody, row: Routine, use: Use): string | null
 export function storedInput(input: Binding, type: Type): boolean {
     return (
         !input.mode.owned() &&
-        input.storage.escapes &&
+        (input.storage.escapes || input.storage.storedLoan) &&
         !type.view &&
         !(
             input.mode.read() &&
-            (type.scalar ||
+            ((type.scalar && !input.storage.addressRequired) ||
                 type.union ||
                 type.borrowed ||
                 type.keyword === "global::Tsonic.Runtime.Binding" ||

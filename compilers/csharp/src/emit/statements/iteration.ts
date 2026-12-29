@@ -54,7 +54,7 @@ export function deliver(
 export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     const at = eventAt(source.body, loop.exhausted);
     if (at.reachable) {
-        const outcome: borrow<Outcome | null> = outcomesAt(at, frame.context).exhausted;
+        const outcome: borrow<Outcome | null> = outcomesAt(at, frame.context, source.cleanup).exhausted;
         if (is<Path>(outcome)) {
             depart(frame, source, outcome.transfer);
         }

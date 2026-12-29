@@ -130,7 +130,7 @@ function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: ui
     if (!event.reachable) {
         return call;
     }
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context, source.cleanup).failed;
     if (!is<Path>(outcome)) {
         return call;
     }
