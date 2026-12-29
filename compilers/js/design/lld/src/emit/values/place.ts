@@ -53,6 +53,17 @@ export function fieldRow(source: Source, type: TypeId, position: uint32): Field 
     design();
 }
 
+/** [lld] Select the field and its optional companion key from one evaluated receiver. Keep this address for an installation or consume the pair at a selected Deref. */
+export function fieldAddress(
+    frame: mut<Frame>,
+    source: Source,
+    type: TypeId,
+    position: uint32,
+    object: ExpressionId,
+): Address {
+    design();
+}
+
 /** [lld] Decide whether this field's calling convention stores an address key. */
 export function fieldKeyed(source: Source, type: TypeId, position: uint32): boolean {
     design();

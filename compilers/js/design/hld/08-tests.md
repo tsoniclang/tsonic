@@ -489,3 +489,9 @@ Use the manifest to find the emitted entry, then read its statements and require
 ### Output of the shared cases
 
 Parse each selected module, including printed classes, switch clauses, spreads and postfix operations. Preserve lexical scopes in the comparison. Supply the identity provider for the nonretaining forward control. Report the case name for a failed emission and check each successful call against the shared trace. For list growth, exercise successful and failed clones and compare the installed prefix and the order of ends.
+
+## Installed broker in the reading suite
+
+Use the installed common package for reading 4 as well as the executable small case. Collect its unchanged executor/broker.ts with the command's installed resolver and its actual collections, mutex, driver and task sources. Select the exported shutdown entry to reach the private retire. Only the test supplies the four platform imports unavailable to a JS application (io, clock, descriptor and worker_threads/native). Provide them as ordinary source modules with the required contracts, confined to the fixture. Resolve every other dependency normally.
+
+Require the selected retirement body and its printed function. Charge the original printer span by the shared reading rule. Examine both collection ends and the two failure routes. The installed case measures emission. The small case separately exercises entry, success and failure in Node. An unsupported dependency or rejected selection is a gate failure.

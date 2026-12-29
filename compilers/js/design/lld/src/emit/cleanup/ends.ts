@@ -15,6 +15,11 @@ import type { SourceSite } from "@program/rows/program";
 import type { End } from "@program/targets/control/cleanup";
 import type { Guard, Change } from "@program/targets/control/events";
 
+/** [lld] An EndValue needs native work for an explicit hook or an active release. The platform reclaims other owners. Other kinds keep their projected work. */
+export function nativeEnd(source: Source, work: End): boolean {
+    design();
+}
+
 /** [lld] Use the selected hook for EndValue, descending shortened range for EndRange and the held offer for EndOffer. An explicit physical release is inconsistent with the empty retained set. */
 export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: SourceSite): void {
     design();
