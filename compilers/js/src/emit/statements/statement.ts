@@ -31,7 +31,7 @@ import { type Event, type ItemDelivery, type Suspension, type Use } from "@progr
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { ConstantId } from "@core/storage/constant";
@@ -463,23 +463,37 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     }
     const before = frame.guardedOffers;
     const hasInnerOffer = before !== entry;
-    if (catches) {
-        frame.handlers += 1;
+    if (handler !== null && catches) {
+        frame.handlers.append(handler.body.position);
     }
     const body = block(frame, source, node.body);
     let name: Id<Binding> | null = null;
     let caught: Block | null = null;
     if (handler !== null && catches) {
-        frame.handlers -= 1;
+        const current = frame.handlers.pop();
+        const bypass = frame.bypasses.lookup(current, 0);
+        if (bypass !== null) {
+            const initial = frame.link.tree.addExpression(new TruthLiteral(false));
+            frame.statement(new Variable(new Id<Binding>(bypass), initial));
+        }
         const guarded = frame.guardedOffers !== before;
         const error = handler.error;
         const boxed = error !== null && cell(source.program.types, binding(source.body, error));
         if (error !== null && !boxed) {
             name = frame.homes.name(error);
-        } else if (boxed || guarded) {
+        } else if (boxed || guarded || bypass !== null) {
             name = frame.link.tree.bindings.add(new Binding("caught"));
         }
         frame.enter();
+        if (bypass !== null && name !== null) {
+            const test = reference(frame.link.tree, new Id<Binding>(bypass));
+            const thrown = reference(frame.link.tree, name);
+            frame.enter();
+            frame.statement(new Raise(thrown));
+            const failure = frame.leave();
+            const rethrow = frame.link.tree.block(failure);
+            frame.statement(new If(test, rethrow, null));
+        }
         if (guarded && name !== null) {
             bypassClosed(frame, name);
         }

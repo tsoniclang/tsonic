@@ -1,4 +1,4 @@
-import { dispatch, silentChain, soleInstall } from "../frame/events.js";
+import { bypassesCatch, dispatch, silentChain, soleInstall } from "../frame/events.js";
 import { type Departure, EntryKey } from "@program/targets/control/events";
 import { type uint32, type borrow, Error, is, type mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -79,6 +79,7 @@ function installOnBoth(frame: Frame, source: Source, step: Action, failure: Depa
     if (
         successor === null ||
         dispatch(frame, failure.arrival) !== null ||
+        bypassesCatch(frame, failure) ||
         !soleInstall(source.cleanup, successor, owner)
     ) {
         return false;

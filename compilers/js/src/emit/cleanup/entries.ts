@@ -1,7 +1,10 @@
+import { Id } from "@base/identity/id";
+import { TruthLiteral } from "../../tree/literal.js";
+import { Assign } from "../../tree/expression.js";
 import { completed, explicitWork, failed, writeSignal } from "./groups.js";
 import { operatorEqual } from "../../tree/operator.js";
 import type { Point } from "@core/bodies/structure";
-import { contexts, dispatch, finalizerEntry, eventAt, silentTransfer } from "../frame/events.js";
+import { bypassesCatch, contexts, dispatch, finalizerEntry, eventAt, silentTransfer } from "../frame/events.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, popRow, rowAt, rowCount } from "@platform/list";
@@ -14,7 +17,15 @@ import {
     OrderedStart,
     StepRef,
 } from "@program/targets/control/cleanup";
-import { type Arrival, Departure, type Event, EntryKey, type Outcome, Path } from "@program/targets/control/events";
+import {
+    type Arrival,
+    CatchAt,
+    Departure,
+    type Event,
+    EntryKey,
+    type Outcome,
+    Path,
+} from "@program/targets/control/events";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Caught, If, Protect, Raise } from "../../tree/statement.js";
@@ -119,6 +130,9 @@ export function enterCleanup(
         key = entry.success;
     }
     if (is<Departure>(start)) {
+        if (bypassesCatch(frame, start)) {
+            bypass(frame, start);
+        }
         selectArrival(frame, source, start.arrival);
     }
 }
@@ -171,4 +185,25 @@ export function complete(frame: mut<Frame>, source: Source, point: Point): void 
 export function quiet(frame: Frame, source: Source, point: Point): boolean {
     const event = eventAt(source.body, point);
     return !explicitWork(frame, source, event, completed);
+}
+
+// A return can retire an outer owner while its text is still inside a source try.
+function bypass(frame: mut<Frame>, departure: Departure): void {
+    const arrival = departure.arrival;
+    for (let i = frame.handlers.count(); i > 0; i -= 1) {
+        const handler = frame.handlers.at(i - 1);
+        if (is<CatchAt>(arrival) && arrival.handler.position === handler) {
+            break;
+        }
+        let flag = frame.bypasses.lookup(handler, 0);
+        if (flag === null) {
+            const binding = frame.link.tree.bindings.add(new Binding("leaving"));
+            flag = binding.position;
+            frame.bypasses.insert(handler, 0, binding.position);
+        }
+        const target = reference(frame.link.tree, new Id<Binding>(flag));
+        const yes = frame.link.tree.addExpression(new TruthLiteral(true));
+        const set = frame.link.tree.addExpression(new Assign(target, yes));
+        frame.effect(set);
+    }
 }

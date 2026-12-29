@@ -1,3 +1,4 @@
+import { CatchAt, Finish, Raise } from "@program/targets/control/events";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import {
     type Work,
@@ -33,16 +34,13 @@ export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
     return rowAt(body.expression(node).events, point.phase);
 }
 
-export function samePoint(left: Point, right: Point): boolean {
-    const a = left.node;
-    const b = right.node;
-    if (left.phase !== right.phase) {
+export function bypassesCatch(frame: Frame, departure: Departure): boolean {
+    const count = frame.handlers.count();
+    if (count === 0 || !is<Raise>(departure.pending.reason)) {
         return false;
     }
-    if (is<StatementRef>(a)) {
-        return is<StatementRef>(b) && a.owner.serial === b.owner.serial && a.position === b.position;
-    }
-    return !is<StatementRef>(b) && a.owner.serial === b.owner.serial && a.position === b.position;
+    const arrival = departure.arrival;
+    return is<Finish>(arrival) || (is<CatchAt>(arrival) && arrival.handler.position !== frame.handlers.at(count - 1));
 }
 
 export function finalizerEntry(body: SelectedBody, id: StatementRef): borrow<Event, body> {
@@ -66,7 +64,7 @@ export function dispatch(frame: Frame | null, arrival: Arrival): FinalizeAt | nu
 }
 
 export function silentTransfer(source: Source, departure: Departure, frame: Frame | null): boolean {
-    if (dispatch(frame, departure.arrival) !== null) {
+    if (dispatch(frame, departure.arrival) !== null || (frame !== null && bypassesCatch(frame, departure))) {
         return false;
     }
     const first = source.cleanup.first(departure.entry);

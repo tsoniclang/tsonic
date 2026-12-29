@@ -1,7 +1,7 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { type ScopeRef, Enter, Point } from "@core/bodies/structure";
+import { type ScopeRef, Enter, Point, samePoint } from "@core/bodies/structure";
 import { type Departure, EntryKey } from "@program/targets/control/events";
-import { samePoint, silentChain, silentTransfer } from "../frame/events.js";
+import { silentChain, silentTransfer } from "../frame/events.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { type Cleanup, Ordered, OrderedStart } from "@program/targets/control/cleanup";

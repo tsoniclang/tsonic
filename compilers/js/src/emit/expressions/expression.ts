@@ -49,7 +49,7 @@ import {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import { BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
+import { BindingRef, type ExpressionRef, type Point, samePoint } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { type Location, type Suspension, Use } from "@program/targets/control/events";
 import {
@@ -83,7 +83,7 @@ import {
 import { Caught, Protect, Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
 import { complete, quiet, protectedWork } from "../cleanup/entries.js";
 import { releaser } from "../cleanup/release.js";
-import { contexts, eventAt, samePoint } from "../frame/events.js";
+import { contexts, eventAt } from "../frame/events.js";
 import { invoke2, list, binary, type ExpressionId, integer, member, reference, unary } from "../frame/expression.js";
 import { FaultSite } from "../frame/frame.js";
 import { resume, suspend } from "../suspension/resume.js";
@@ -244,21 +244,24 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     const type = source.body.expression(node.value.expression).type;
     const input = writeUse(frame, source, node.value);
     const value = frame.keep(input.value, null);
-    if (rowCount(node.types) === 0 || !is<UnionShape>(source.layout.shapes.at(type))) {
-        let matches = false;
-        for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
-            if (type.same(rowAt(node.types, i))) {
-                matches = true;
-            }
+    const union = is<UnionShape>(source.layout.shapes.at(type));
+    let result: ExpressionId | null = null;
+    for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
+        const arm = rowAt(node.types, i);
+        if (source.program.types.kind(arm).same(kindNever)) {
+            continue;
         }
-        return new Stored(frame.link.tree.addExpression(new TruthLiteral(matches)), null);
+        if (!union) {
+            if (type.same(arm)) {
+                return new Stored(frame.link.tree.addExpression(new TruthLiteral(true)), null);
+            }
+            continue;
+        }
+        const test = active(frame.link.tree, source.layout, type, value, arm);
+        result = result === null ? test : binary(frame.link.tree, operatorOr, result, test);
     }
-    let result = active(frame.link.tree, source.layout, type, value, rowAt(node.types, 0));
-    for (let i: uint32 = 1; i < rowCount(node.types); i += 1) {
-        const test = active(frame.link.tree, source.layout, type, value, rowAt(node.types, i));
-        result = binary(frame.link.tree, operatorOr, result, test);
-    }
-    return new Stored(result, null);
+    const matches = result === null ? frame.link.tree.addExpression(new TruthLiteral(false)) : result;
+    return new Stored(matches, null);
 }
 
 export function writeCast(

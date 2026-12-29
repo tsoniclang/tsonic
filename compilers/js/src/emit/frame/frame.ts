@@ -44,7 +44,8 @@ export class Frame {
     readonly initial: Context;
     active: StatementRef | null;
     delegated: BindingRef | null;
-    handlers: uint32;
+    handlers: Uint32Vector;
+    bypasses: PairIndex;
     guardedOffers: uint32;
     closing: Id<Binding> | null;
     selectors: PairIndex;
@@ -71,7 +72,8 @@ export class Frame {
         this.initial = new Context(createList<Waiting>(), createList<Point>());
         this.active = null;
         this.delegated = null;
-        this.handlers = 0;
+        this.handlers = new Uint32Vector(0xffff_ffff);
+        this.bypasses = new PairIndex();
         this.guardedOffers = 0;
         this.closing = null;
         this.selectors = new PairIndex();

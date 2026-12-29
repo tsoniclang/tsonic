@@ -23,7 +23,7 @@ export function closePaused(frame: mut<Frame>, source: Source, waiting: Suspensi
 }
 
 export function beginClose(frame: mut<Frame>): void {
-    if (frame.handlers === 0) {
+    if (frame.handlers.count() === 0) {
         return;
     }
     frame.guardedOffers += 1;

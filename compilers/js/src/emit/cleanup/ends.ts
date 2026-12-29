@@ -1,4 +1,4 @@
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, samePoint } from "@core/bodies/structure";
 import type { Sequence } from "@core/bodies/statements";
 import type { Fault } from "@types/domains/operators";
 import { Id } from "@base/identity/id";
@@ -16,7 +16,7 @@ import { Constant, If, Variable } from "../../tree/statement.js";
 import { runtimeCutList } from "../../runtime/catalog.js";
 
 import { Closed } from "../frame/closed.js";
-import { eventAt, samePoint } from "../frame/events.js";
+import { eventAt } from "../frame/events.js";
 import { type ExpressionId, reference, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
