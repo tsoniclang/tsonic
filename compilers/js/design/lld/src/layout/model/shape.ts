@@ -152,7 +152,7 @@ function nullable(types: Types, union: TypeId): boolean {
     design();
 }
 
-export const locations = new NativeSlots(true, false, true);
+export const locations = new NativeSlots(true, false, true, true);
 
 export function replaceable(types: Types, type: TypeId, mode: ResultMode): boolean {
     design();
