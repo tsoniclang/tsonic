@@ -11,7 +11,7 @@ export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
     design();
 }
 
-/** [lld] Resolve the projected entry, sample its guards, apply departure and entry changes and choose NoWork, OrderedStart or StepRef. Preserve local installations. */
+/** [lld] Resolve the projected entry, sample its guards, apply the selected entry changes once and choose NoWork, OrderedStart or StepRef. Preserve local installations. */
 export function enterCleanup(
     frame: mut<Frame>,
     source: Source,

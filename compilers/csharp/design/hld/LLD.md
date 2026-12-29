@@ -478,7 +478,7 @@ supplies an ordered typed part via `Of`, `Character` or `Brain`.
 The request for the text formatter belongs to construction of the
 call. The test executor used by a public export must itself be public.
 
-On a reachable sequence exit consume its changes once. Where
+On a reachable sequence exit use the projected entry once. Where
 `Event.resumesWaiting` holds, native finally completes the waiting
 transfer directly. All other completions retain their selected paths.
 
@@ -717,3 +717,45 @@ A stored field follows its selected native representation. Use
 capture the actual backing, at a `ThroughLoan` follow `Value`,
 and when forwarding preserve the descriptor. A scalar copy and
 a stored view have no separate managed field to follow.
+
+### Numeric delivery and the bounds of an integer
+
+`runtime/numbers/Number.cs` replaces `Read<T>(T)` with
+`T Truncate<T>(double value, uint site) where T : struct, IBinaryInteger<T>, IMinMaxValue<T>`.
+The printer passes the operand once, before the site, converting
+a smaller floating value exactly to double. This is solely the
+`convertTruncateOrFault` rule in shared `types/domains/domains`.
+For integer inputs the shared rule selects integer modulo. Continue
+to emit the unchecked target cast for that case.
+
+Compute `n = Math.Truncate(value)`, `lo = double.CreateChecked(T.MinValue)`
+and `hi = lo < 0 ? -lo : double.CreateChecked(T.MaxValue) + 1.0`.
+Accept exactly `lo <= n && n < hi`. The floating comparison rejects NaN
+and either infinity. The lower limit is exact. For unsigned 64 and
+128 the conversion of the all-ones maximum rounds to the exclusive
+power of two, and adding one leaves that endpoint unchanged.
+A signed 64-bit destination therefore excludes 2^63, even when
+the source cannot represent the preceding integer. Use
+`T.CreateTruncating(n)` only after these comparisons. Otherwise
+throw `Fault.At(site, Messages.ConversionRange)`. Keep the normal
+path free of a handler. A caller's cleanup entry remains in force.
+
+The runtime probe covers signed and unsigned 8, 16, 32, 64 and
+128 bits. Check inclusive lower and exclusive upper limits, the
+adjacent representable in-range and out-of-range values after
+truncation, negative fractions truncating to zero, NaN and infinities,
+and the failure site.
+
+### Protected completion and projected entry changes
+
+Read `Protected.after` after normal completion of the native protected
+statement. Keep its selected onward work outside both handler and
+finalizer. Use the single supplied local answer for a shared operation
+in a finalizer. Distinct answers require the active waiting context.
+For a projected first entry sample all guards before its changes,
+also on a continuation, failure during cleanup or `NoWork`. Read
+changes from that entry only. A skipped action does no work.
+The enabled action still consumes its own `before` list.
+A constructor whose identity uses `Owner` starts with
+`Owner.Create<T>()` so its fields address an allocated payload.
+An ordinary struct constructor keeps CLR initialization.
