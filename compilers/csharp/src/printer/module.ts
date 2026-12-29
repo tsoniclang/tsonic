@@ -322,7 +322,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch): void {
     const output = typeName(row.result);
     const slot = row.slot;
     const name = slot === null ? `D${row.id}` : `I${row.id}_${slot}`;
-    lines.push(`    private static ${output} ${name}(${parameters.join(", ")})`);
+    lines.push(`    internal static ${output} ${name}(${parameters.join(", ")})`);
     lines.push("    {");
     if (row.managed) {
         const tail = native.len() === 0 ? "" : ", " + native.join(", ");

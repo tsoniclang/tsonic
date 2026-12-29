@@ -1,4 +1,5 @@
-import { Deref, type Location } from "@program/targets/control/events";
+import { distinct } from "../../tree/item.js";
+import { Lend, Deref, type Location } from "@program/targets/control/events";
 import type { Expression } from "../../tree/expression.js";
 import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
 import { Id } from "@base/identity/id";
@@ -24,7 +25,7 @@ import {
     relationLessEqual,
     relationGreater,
 } from "@types/domains/operators";
-import { floating } from "@types/domains/domains";
+import { floating, kindNever } from "@types/domains/domains";
 import { BindingRef } from "@core/bodies/structure";
 import { location, measured } from "./places.js";
 import { CopyValue, BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
@@ -51,7 +52,7 @@ import {
     TaskStart,
 } from "../../tree/expression.js";
 import { Type } from "../../tree/type.js";
-import { Declare, Evaluate, Assign, If, Try } from "../../tree/statement.js";
+import { Declare, Evaluate, Assign, If, Try, Raise } from "../../tree/statement.js";
 import { observe, save, checkBound } from "./places.js";
 import { invoke, handoff } from "./calls.js";
 import { sliceOf, array, beginAggregate, extentOf, elementOf } from "../values/array.js";
@@ -96,7 +97,9 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     frame.site = entry.site;
     const outer = frame.type;
     frame.line = mark(source.program, source.layout.sourceRoot, entry.site);
-    frame.type = armType(source.layout.shapes, entry.type);
+    frame.type = source.program.types.kind(entry.type).same(kindNever)
+        ? new Type("void")
+        : armType(source.layout.shapes, entry.type);
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = entry.kind;
     const kernel: borrow<Forward | Submissions | null> = entry.kernel;
     let value: uint32;
@@ -171,7 +174,8 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
         operand = frame.add(new Syntax(["", ".Value"], [value]));
     }
     const observed = observe(frame, source, use, operand);
-    const result = save(frame, source, use, observed);
+    const result =
+        frame.routine.expressionTypes[observed].keyword === "void" ? observed : save(frame, source, use, observed);
     const path = completedAt(frame, source, use.observe);
     let observedValue = result;
     if (path !== null) {
@@ -258,7 +262,11 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
 }
 
 export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): uint32 {
-    const value = writeUse(frame, source, node.value);
+    const loan =
+        node.delivery !== null &&
+        !node.value.mode.owned() &&
+        !armType(source.layout.shapes, source.body.expression(node.value.expression).type).view;
+    const value = loan ? writeStoredLoan(frame, source, node.value) : writeUse(frame, source, node.value);
     if (node.numeric !== null) {
         return conversion(frame, source, node, value);
     }
@@ -329,6 +337,21 @@ export function writeConditional(
     if (!source.body.expression(node.yes.expression).reachable) {
         discard(frame, condition);
         return writeInto(frame, source, node.no, source.body.expression(id).type);
+    }
+    const yesNever = source.program.types.kind(source.body.expression(node.yes.expression).type).same(kindNever);
+    const noNever = source.program.types.kind(source.body.expression(node.no.expression).type).same(kindNever);
+    if (yesNever || noNever) {
+        const test = yesNever ? condition : frame.add(new Syntax(["!(", ")"], [condition]));
+        const stopped = frame.routine.child();
+        frame.routine.enter(stopped);
+        const op = yesNever ? writeUse(frame, source, node.yes) : writeUse(frame, source, node.no);
+        discard(frame, op);
+        const unreachable = frame.add(new Syntax(["new global::System.Diagnostics.UnreachableException()"], []));
+        frame.emit(new Raise(unreachable));
+        frame.routine.leave();
+        frame.emit(new If(test, stopped, null));
+        const target = source.body.expression(id).type;
+        return yesNever ? writeInto(frame, source, node.no, target) : writeInto(frame, source, node.yes, target);
     }
     const yes = frame.routine.child();
     frame.routine.enter(yes);
@@ -464,7 +487,9 @@ export function writeFunctionValue(
 ): uint32 {
     let captures: uint32[] = [];
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
-        captures.push(writeUse(frame, source, rowAt(node.captures, i)));
+        const use = rowAt(node.captures, i);
+        const value = is<Lend>(use.access) ? writeStoredLoan(frame, source, use) : writeUse(frame, source, use);
+        captures.push(value);
     }
     return environment(frame, source, node, captures, forward);
 }
@@ -611,14 +636,6 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
     frame.type.address = true;
     frame.requests.runtime.addresses = true;
     const row: borrow<Expression> = frame.routine.expressions[value];
-    if (is<Reference>(row) && !row.constant) {
-        const backing = frame.routine.variables[row.slot].backing;
-        if (!backing.isEmpty()) {
-            const loan = frame.add(new Syntax([backing], []));
-            frame.type = outer;
-            return loan;
-        }
-    }
     const whole: borrow<Location | null> = use.wholeBacking;
     let selected = value;
     if (whole !== null) {
@@ -628,7 +645,55 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
     } else if (use.place === null && !is<Reference>(row)) {
         selected = frame.keep(value);
     }
+    const place: borrow<Location | null> = use.place;
+    if (whole !== null && is<BindingRef>(whole.root)) {
+        const home = frame.homes.local(whole.root);
+        stableHome(frame, source, home);
+    } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
+        const root = rowAt(use.support, 0).backing.root;
+        if (is<BindingRef>(root)) {
+            const home = frame.homes.local(root);
+            stableHome(frame, source, home);
+        }
+    } else if (place !== null && is<BindingRef>(place.root)) {
+        const home = frame.homes.local(place.root);
+        stableHome(frame, source, home);
+    }
+    frame.type = native;
+    frame.type.address = true;
+    const item: borrow<Expression> = frame.routine.expressions[selected];
+    if (is<Reference>(item) && !item.constant) {
+        const slot: uint32 = item.slot;
+        stableHome(frame, source, slot);
+        const backing = frame.routine.variables[slot].backing;
+        if (!backing.isEmpty()) {
+            const loan = frame.add(new Syntax([backing], []));
+            frame.type = outer;
+            return loan;
+        }
+    }
     const result = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [selected]));
     frame.type = outer;
     return result;
+}
+
+export function stableHome(frame: mut<Frame>, source: Source, slot: uint32): void {
+    const local = frame.routine.variables[slot];
+    if (
+        !local.backing.isEmpty() ||
+        !local.mode.isEmpty() ||
+        local.type.address ||
+        local.type.stackOnly ||
+        local.type.view
+    ) {
+        return;
+    }
+    if (slot < rowCount(source.body.bindings)) {
+        const binding = source.body.binding(new BindingRef(source.body.owner, slot));
+        if (binding.declaration === null || !binding.mode.owned()) {
+            return;
+        }
+    }
+    const backing = distinct(local.name, frame.routine.taken);
+    frame.routine.variables[slot].backing = backing;
 }

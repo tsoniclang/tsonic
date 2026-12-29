@@ -56,7 +56,7 @@ export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine,
             lines.push(`        flow.loan${id} = loan${id};`);
         }
     }
-    if (iterator) {
+    if (sequence) {
         lines.push("        return flow.Start();");
     } else if (row.result.item !== "") {
         lines.push("        return flow.Start(flow.Execute());");

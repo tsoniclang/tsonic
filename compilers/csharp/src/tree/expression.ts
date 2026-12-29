@@ -374,28 +374,13 @@ export class TextCall {
 }
 
 // A load has no replacement. A conditional exchange also has a comparand.
-export class CaptureValue implements ImplicitlyCopyable {
-    place: uint32 | null;
-    readonly source: uint32;
-    readonly loan: boolean;
-    readonly take: boolean;
-    constructor(source: uint32, loan: boolean, take: boolean) {
-        this.place = null;
-        this.source = source;
-        this.loan = loan;
-        this.take = take;
-    }
-}
-
 export class Environment {
-    stack: boolean;
     readonly method: uint32;
     readonly local: uint32 | null;
-    captures: CaptureValue[];
+    captures: uint32[];
     constructor(method: uint32, local: uint32 | null) {
         this.method = method;
         this.local = local;
-        this.stack = false;
         this.captures = [];
     }
 }

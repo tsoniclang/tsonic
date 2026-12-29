@@ -224,11 +224,11 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry:
           : ctor !== null
             ? "new " + ctor
             : slot !== null
-              ? `I${value.method}_${slot}`
+              ? `M0.I${value.method}_${slot}`
               : value.native
                 ? `M0.N${value.method}`
                 : !value.direct
-                  ? `D${value.method}`
+                  ? `M0.D${value.method}`
                   : `M0.${symbols.method(value.method)}`;
     const call = `${name}(${args.join(", ")})`;
     if (value.retainsTask) {
@@ -297,7 +297,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
             return `${symbols.support("Binding")}.Range(${value.armIndex}U, ${source})`;
         }
         if (!value.own) {
-            return `${symbols.support("Binding")}.Borrow(${value.armIndex}U, loan${value.source})`;
+            return `${symbols.support("Binding")}.Borrow(${value.armIndex}U, ${source})`;
         }
         const argument = value.type.storage() ? source + ".Take()" : source;
         return binding(
@@ -576,24 +576,10 @@ function environment(symbols: Symbols, row: Routine, value: Environment): string
     }
     let fields: string[] = [];
     for (let i: uint32 = 0; i < value.captures.len(); i += 1) {
-        const capture = value.captures[i];
-        const slot = symbols.slots[capture.source];
-        const place = capture.place;
-        const input = capture.loan
-            ? value.stack
-                ? "ref " + slot
-                : place !== null
-                  ? `${symbols.support("Loan")}.Of(() => ref ${childCode(symbols, row, place)})`
-                  : symbols.backing[capture.source]
-            : capture.take
-              ? slot + ".Take()"
-              : slot;
+        const input = symbols.slots[value.captures[i]];
         fields.push(`f${i} = ${input}`);
     }
     const data = `new E${value.method} { ${fields.join(", ")} }`;
-    if (value.stack) {
-        return data;
-    }
     const type = `E${value.method}`;
     if (symbols.environmentEnds.contains(value.method)) {
         return binding(symbols, value.local, value.method, `${type}, ${type}`, data);
