@@ -62,7 +62,7 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
     design();
 }
 
-/** [lld] Evaluate the tested operand once and branch on the selected arms using the representation of the closed union. */
+/** [lld] Evaluate the tested operand once. An empty set of matching alternatives yields false even for a tagged union. Branch on the selected arms using the representation of the closed union. */
 export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionRef, node: TypeTest<Use>): Stored {
     design();
 }
@@ -173,7 +173,7 @@ export function writeCall(
     design();
 }
 
-/** [lld] Start at the selected point. Distinguish retained tasks from background admission, including the selected error reporter. */
+/** [lld] Start at the selected point. Distinguish retained tasks from background admission, including the selected error reporter. Keep task creation outside the admission handler and notify the selected report function of admission or synchronous retirement failure once. */
 export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Start<Use>): Stored {
     design();
 }

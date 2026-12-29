@@ -70,7 +70,7 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
     design();
 }
 
-/** [lld] Observe the source value and boundary once, preserving both supplied intervals and access modes without copying either backing. */
+/** [lld] Observe the source value and boundary once. At a fallible Split.begin call Whole.check on the prefix before granting either right. Preserve failure cleanup at that point, preserving both supplied intervals and access modes without copying either backing. */
 export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, node: Split<Use>): void {
     design();
 }
