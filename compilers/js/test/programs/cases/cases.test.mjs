@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import * as api from "@tsonic/javascript";
-import { emit, links } from "../../support/adapter.mjs";
+import * as javascript from "@tsonic/javascript";
+import { checkWithDriver, emit, links } from "../../support/adapter.mjs";
 import { prepared } from "../../../build/project.mjs";
 import { parsed } from "../../output/shape.mjs";
 
 // The cases of the frontend belong to its repository. Their calls run there with no backend.
+const api = { ...javascript, checkSource: checkWithDriver };
 const cases = new URL("../test/cases/", import.meta.resolve("@tsonic/host/build"));
 const load = name => import(new URL(name, cases));
 const [{ addedTo, takes }, { build, compiler }, { projectOf, readCases }, { calledCases, everyOutput, runCalls }] =
@@ -82,7 +83,9 @@ test("only selected declarations supply markers, even when two aliases share a l
         'attr(cname("foreign"));',
         "export function foreign(): int32 { return 1; }",
     ].join("\n");
-    const { program } = api.checkSource(build(api, projectOf({ source, library: true })));
+    const { program } = api.checkSource(
+        build(api, projectOf({ source, library: true, ambient: { app: ["lang:all"] } })),
+    );
     assert.ok(program);
     const entry = name => api.programEntries(program).findIndex(row => row.name === name);
     const current = entry("current"),

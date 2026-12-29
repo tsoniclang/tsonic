@@ -151,17 +151,11 @@ test("copy helpers follow 300 nested classes and leave the two values independen
 });
 
 function constant(depth, shared) {
-    const values = chain(
-        depth,
-        i =>
-            "const v" +
-            i +
-            " = new T" +
-            i +
-            "(" +
-            (i === 1 ? "7" : shared ? "v" + (i - 1) + ".clone()" : "move(v" + (i - 1) + ")") +
-            ");",
-    );
+    const values = chain(depth, i => {
+        const previous = "v" + (i - 1);
+        const input = i === 1 ? "7" : shared ? previous + ".clone()" : "move(" + previous + ")";
+        return "const v" + i + " = new T" + i + "(" + input + ");";
+    });
     const name = "T" + depth,
         slot = "v" + depth;
     return (
@@ -181,6 +175,12 @@ function constant(depth, shared) {
     );
 }
 
+test("a compiler limit reports its exact work count", () => {
+    const limit = { dimension: "work", requested: 9007199254740993n };
+    const api = { checkSource: () => ({ program: null, issue: null, limit, diagnostics: [] }) };
+    assert.throws(() => accepted(api, null), { message: '{"dimension":"work","requested":"9007199254740993"}' });
+});
+
 test("nested constants reach 256 levels and refuse the next one at its origin", async () => {
     for (const shared of [false, true]) {
         const { api } = await run(constant(256, shared));
@@ -190,12 +190,14 @@ test("nested constants reach 256 levels and refuse the next one at its origin", 
         }
         assert.equal(item, 7);
         const source = constant(257, shared);
-        const request = selected(await checked(source));
+        // Exercise the emitter limit independently of the constant evaluator's default 256 frames.
+        const request = selected(await checked(source, {}, { evaluationFrames: 512 }));
         const { project, diagnostic, internal } = target.emitJavaScript(request, target.createOptions(false));
         assert.equal(project, null);
         assert.equal(internal, null);
         const { code, message, site } = diagnostic;
-        assert.deepEqual([code, message, site.source], ["JS_LIMIT", "Constant is nested too deep", "src/entry.ts"]);
+        // projectOf publishes module "entry" with physical path src/entry.ts.
+        assert.deepEqual([code, message, site.source], ["JS_LIMIT", "Constant is nested too deep", "entry"]);
         assert.ok(
             site.start >= source.indexOf(shared ? "const v257" : "export function get") && site.start < source.length,
         );

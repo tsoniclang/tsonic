@@ -1,5 +1,5 @@
 import { channel } from "common:threads";
-// JavaScript refuses the reached wait even when this input is ready.
+// Both operations are ready. Neither requires a wait, even on JavaScript.
 export function main(): void {
     const jobs = channel<uint32>(1);
     jobs.sender.send(17);

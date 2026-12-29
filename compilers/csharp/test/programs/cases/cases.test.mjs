@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { adapter, engine, runAll } from "../../support/adapter.mjs";
+import { adapter, caseEngine, runAll } from "../../support/adapter.mjs";
 import { joined } from "../../support/build.mjs";
 
 const load = file => import(new URL("../test/cases/" + file, import.meta.resolve("@tsonic/host/build")));
 const { compiler } = await load("current.mjs");
 const { readCases } = await load("read.mjs");
 const { calledCases, everyOutput, runCalls } = await load("runner.mjs");
-const api = await engine();
+const api = await caseEngine();
 const { selected, emit } = adapter(api);
 
 for (const direct of [false, true]) {

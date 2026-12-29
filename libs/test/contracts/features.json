@@ -121,8 +121,7 @@
     {
         "entry": "threads/channel-blocking.ts",
         "expect": "pass",
-        "timeoutMs": 15000,
-        "js": "JS_PROVIDER"
+        "timeoutMs": 15000
     },
     {
         "entry": "threads/channel-worker.ts",

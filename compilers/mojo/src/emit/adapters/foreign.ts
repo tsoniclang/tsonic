@@ -1,3 +1,5 @@
+import { roleTaskSuspend } from "@source/facts";
+import { subscribe } from "./subscription.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
@@ -5,7 +7,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { boundReceiver } from "@source/external";
 import { kindSequence, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import { runtimeAnswers, runtimeFromnative } from "../../runtime/catalog.js";
+import { runtimeFromnative } from "../../runtime/catalog.js";
 import { ArchiveLink, convertInt, convertNothing, convertUInt, RuntimeLink } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Invoke, Member, Specialize } from "../../tree/expression.js";
@@ -13,10 +15,9 @@ import { intrinsicInt, intrinsicStringSpan, intrinsicUInt } from "../../tree/int
 import { Handler, Protect, Raise, type Statement } from "../../tree/statement.js";
 import { nativeCount, numberKind } from "../../layout/shape.js";
 import { CountName, type Type } from "../../tree/type.js";
-import { runtimeCall2, runtimeCalls } from "./apply.js";
+import { runtimeCall2 } from "./apply.js";
 import {
     type ExpressionId,
-    integer,
     invoke,
     invoke1,
     invoke2,
@@ -162,15 +163,12 @@ function calling(
     return link.tree.expressions.add(new Invoke(callee, run, true));
 }
 
-// The call, with its result as the program has it: a task for a result that comes later, `Int64(…)` for an `Int`. `place` is where
-// it stands in the source.
 // The closed effect alone selects the trailing executor input.
 export function foreignCall(
     link: mut<Link>,
     caller: ExpressionId | null,
     id: ExternalId,
     given: IdList<Expression>,
-    place: ExpressionId,
 ): ExpressionId {
     const loop = callerExecutor(link.program.external(id).rules.effects.needsExecutor, caller);
     const binding = link.names.functions.binding(id);
@@ -178,19 +176,12 @@ export function foreignCall(
         return archiveCall(link, id, binding.symbol, given);
     }
     if (is<RuntimeLink>(binding)) {
+        if (roleTaskSuspend.same(binding.role)) {
+            return subscribe(link, id, loop, given);
+        }
         return runtimeExpression(link, id, binding.role, given);
     }
     const value = calling(link, caller, loop, id, given);
-    const number = link.names.frames.answer(id);
-    if (number !== null && loop !== null) {
-        // answers(7, sleep(ms, loop), loop, "src/main.ts:3:5")
-        let parts = new IdList<Expression>();
-        parts.append(integer(link.tree, number));
-        parts.append(value);
-        parts.append(loop);
-        parts.append(place);
-        return runtimeCalls(link, runtimeAnswers, parts);
-    }
     const row = link.names.functions.at(id);
     const signature = link.program.external(id).signature;
     if (link.program.types.kind(signature.result).same(kindSequence)) {

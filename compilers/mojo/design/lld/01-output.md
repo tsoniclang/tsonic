@@ -265,7 +265,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       target.ts               the class that implements `Target`
     test/
       architecture/
-        gates.tsonic.ts       checked writer constraints
         dependencies.test.mjs  dependency closure and native runtime inventory
         packages.mjs          shared package discovery for both inventories
         native.test.mjs       admission of native files under part 8A

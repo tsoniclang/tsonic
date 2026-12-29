@@ -10,10 +10,10 @@ const { projectOf } = await import(new URL("cases/read.mjs", tests));
 const { build } = await import(new URL("cases/current.mjs", tests));
 
 // A single library root. Only declared functions are supplied by the test.
-export async function checked(text, rules = {}) {
+export async function checked(text, rules = {}, limits) {
     const entries = Object.entries(rules).map(([name, facts]) => ({ name, facts }));
     const source = inlineDeclarations(text, entries);
-    const project = projectOf({ source, library: true, ambient: { app: ["lang:all"] } });
+    const project = projectOf({ source, limits, library: true, ambient: { app: ["lang:all"] } });
     return accepted({ checkSource: checkWithDriver }, build(api, project));
 }
 

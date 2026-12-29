@@ -1,8 +1,6 @@
 from std.memory import bitcast
 from max.gpu.host import DeviceContext
-from src.device import At
-from src.memory import Note, View, Room
-from src.shape import NativeGrid, Triple
+from native.gpu_memory import At, NativeGrid, Triple, Note, View, Room
 
 comptime Words = Pointer[UInt32, MutUntrackedOrigin]
 

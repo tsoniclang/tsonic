@@ -8,7 +8,6 @@ import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
-import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { Selection } from "@program/targets/selection/selection";
 import { kindBlock, kindInt32, kindUnsafeCell, kindWord } from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
@@ -19,14 +18,14 @@ import { wordName } from "../../src/emit/operations/word.js";
 import { loopInput, valueType } from "../../src/emit/types/typing.js";
 import { Layout } from "../../src/layout/layout.js";
 import { emitSelected, type MojoEmission } from "../../src/project/emission.js";
-import { OutputOrder, selectForOutput } from "../../src/selection/exports.js";
+import { OutputOrder, selectExports } from "../../src/selection/exports.js";
 import { OutputNames } from "../../src/selection/names.js";
 import type { MojoOptions } from "../../src/project/options.js";
 import { selectLinks } from "../../src/selection/select.js";
 import { conventionRead } from "../../src/tree/type.js";
 
 export function selectionOf(program: Program, options: MojoOptions): Selection {
-    const selection = selectForOutput(program, options.entries, null, null, null);
+    const selection = selectExports(program, options.entries);
     if (is<Refusal>(selection)) {
         throw new Error(selection.message);
     }
@@ -48,7 +47,7 @@ export function otherBody(program: Program): InstanceId {
 
 export function selectedEmission(program: Program, options: MojoOptions, selection: Selection): MojoEmission {
     const order = new OutputOrder(program, selection);
-    return emitSelected(program, order, options, null, null, null);
+    return emitSelected(program, order, options);
 }
 
 export function addCarriers(types: mut<Types>): void {
@@ -71,8 +70,7 @@ export function selectedInput(program: Program, options: MojoOptions, selection:
         throw new Error(functions.message);
     }
     const layout = new Layout(program, selection, functions.calls());
-    const previous: ExecutorPlan | null = null;
-    const names = new OutputNames(program, order, layout, move(functions), selection.entries, null, previous, null);
+    const names = new OutputNames(program, order, layout, move(functions), selection.entries);
     let link = new Link(program, layout, names, "fixture", false);
     const input = loopInput(link);
     const actual = valueType(link, executor);

@@ -1,8 +1,6 @@
 from max.gpu import WARP_SIZE
 from max.gpu.host import DeviceContext
-from src.device import At, Combine
-from src.memory import Note
-from src.shape import NativeGrid, Triple
+from native.gpu_memory import At, Combine, NativeGrid, Triple, Note
 
 
 @fieldwise_init

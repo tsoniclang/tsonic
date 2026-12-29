@@ -1,12 +1,17 @@
 import { Engine as HostEngine, test as HostTest, search as HostSearch } from "./native/pattern.js";
 import { attr, native } from "lang:attributes";
-// Dynamic construction owns its engines. A call retains no input or cursor.
+import { Send, Sync } from "lang:capabilities";
+import { Unsafe } from "lang:unsafe";
+
+// The owner stays within one isolate. Synchronous operations cannot overlap
+// or call back. Only a fresh result escapes. Search clears its private cursor
+// in finally and the checked flags give the boolean test no cursor.
 attr(native({ binds: HostEngine, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
     test: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: true, reenters: false }),
     search: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: true, reenters: false }),
 });
-export declare class Engine {
+export declare class Engine implements Unsafe<Send>, Unsafe<Sync> {
     constructor(pattern: string, flags: string);
     test(text: string): boolean;
     search(text: string, from: uint32): int64[] | null;

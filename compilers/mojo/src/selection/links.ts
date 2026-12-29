@@ -9,6 +9,7 @@ import {
     rolePointerOffset,
     rolePointerRead,
     rolePointerWrite,
+    roleTaskSuspend,
     roleTargetLinux,
 } from "@source/facts";
 import { NativeCalls } from "../layout/raising.js";
@@ -117,6 +118,9 @@ export class ArchiveLink implements ImplicitlyCopyable {
 }
 
 function operation(role: RuntimeRole): RuntimeLink | null {
+    if (roleTaskSuspend.same(role)) {
+        return new RuntimeLink(role, new Needs(true, true, null));
+    }
     if (roleFailureHost.same(role)) {
         return new RuntimeLink(role, new Needs(true, false, null));
     }

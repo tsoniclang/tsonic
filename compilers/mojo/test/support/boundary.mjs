@@ -24,8 +24,26 @@ const operations = new Map([
     ["Conn.close", { state: "Count" }],
 ]);
 
-function link(options, site) {
-    const key = site.id.slice("boundary#".length);
+function operation(site) {
+    if (site.id.startsWith("boundary#")) {
+        return site.id.slice("boundary#".length);
+    }
+    if (site.instance !== "app" || site.source !== "boundary") {
+        return null;
+    }
+    if (site.name === "abs") {
+        return new Map([
+            ["Int32", "abs(int32)"],
+            ["Bool", "abs(boolean)"],
+        ]).get(site.inputs[0].type);
+    }
+    if (site.declaringClass !== null) {
+        return site.declaringClass + "." + (site.constructs ? "constructor" : site.name);
+    }
+    return site.name;
+}
+
+function link(options, site, key) {
     const parts = key.split("."),
         member = parts.pop();
     const row = operations.get(key) ?? {};
@@ -55,24 +73,27 @@ function struct(name, used) {
     return name;
 }
 
-// Inline class declarations have their local name as id.
+// Reader descriptions also supply IDs for their local classes.
 const local = new Set(["S", "Deque", "Stats", "Port", "It", "Conn", "A", "B"]);
 
-export function linkBoundary(program, options) {
+export function linkBoundary(program, options, linked = new Set()) {
     const used = new Set();
     for (const site of api.externals(program)) {
-        if (!site.id.startsWith("boundary#") || used.has(site.id)) {
+        const key = operation(site);
+        if (!key || linked.has(site.id)) {
             continue;
         }
-        link(options, site);
-        used.add(site.id);
+        link(options, site, key);
+        linked.add(site.id);
+        used.add("boundary#" + key);
     }
-    for (const { id, name } of api.externalClasses(program)) {
-        if (!id.startsWith("boundary#") && (!used.size || !local.has(id))) {
+    for (const { id, name, instance, source } of api.externalClasses(program)) {
+        const authored = instance === "app" && source === "boundary";
+        if (!authored && !id.startsWith("boundary#") && (!used.size || !local.has(id))) {
             continue;
         }
         api.linkClass(options, id, module, struct(name, used));
-        used.add(id);
+        linked.add(id);
     }
     return used;
 }

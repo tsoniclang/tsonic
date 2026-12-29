@@ -6,7 +6,8 @@ import { slot } from "../threads/slot";
 import { executor } from "platform:loop";
 import { arm, drive, changed, poll, timeNow } from "./drive";
 import { offer } from "../events/program";
-import { Port } from "./posts";
+import { Port, type Posted } from "./posts";
+import { suspend } from "../tasks/subscription";
 import { Turns, Job, Frame, Subscription, Question, Action, Poll, Deliver } from "./turns";
 
 export { Port, post } from "./posts";
@@ -425,6 +426,23 @@ export function subscribe(
 }
 
 function nothing(): void {}
+
+// The suspended task already owns its liveness claim. Its notification
+// uses a separate, unreferenced ticket in the same owner and ready queue.
+export function posted(): Posted {
+    const owner = slot<Loop>(executor, create);
+    const port = owner.value.port.clone();
+    const ticket = owner.value.ticket();
+    const task = suspend(
+        move((resume: owned<Deliver>): void => {
+            add(owner.value, new Subscription(ticket, move(resume), nothing, null, false), null);
+        }),
+        move((): void => {
+            cancel(ticket);
+        }),
+    );
+    return { port: move(port), ticket, task: move(task) };
+}
 
 export function timerTicket(): uint64 {
     const owner = slot<Loop>(executor, create);

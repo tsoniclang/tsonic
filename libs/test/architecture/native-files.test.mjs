@@ -263,20 +263,53 @@ const approved = [
         "c0e3521b8d500cf048578b688dae8868c4a3650f08db9d8c7b4d3ac9b5d23ed6",
         "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
     ],
+    [
+        "packages/gpu/test/cost/checked.mojo",
+        384,
+        "39fa62bfca2da85a67925e2dd5b5ac3acda8788ac7b5831c33076fc974b73f94",
+        "Claude and Ada, 29 December 2026, A-2860. Mojo GPU operations and owner-side checkpoint handoff.",
+    ],
+    [
+        "packages/gpu/test/native/checkpoint.mojo",
+        121,
+        "9567a5c0c7d11d316bd62e9b4d92676fa5457e45cb62f4160b57eb710873f144",
+        "Claude and Ada, 29 December 2026, A-2860. Mojo GPU operations and owner-side checkpoint handoff.",
+    ],
+    [
+        "packages/gpu/test/native/kernel.mojo",
+        184,
+        "53f4a45dc29418dc4f9fdfacc849d349f5edcd071d406361fe178cb920647535",
+        "Claude and Ada, 29 December 2026, A-2860 and Milo part-211, reply 476. GPU operations on the queue storage and device layout.",
+    ],
+    [
+        "packages/gpu/test/native/waves.mojo",
+        93,
+        "d8065192af027f809fc0e74a70f4d0119016fb01a04092e2d23f604fea077aaa",
+        "Claude and Ada, 29 December 2026, A-2860 and Milo part-211, reply 476. GPU operations on the queue storage and device layout.",
+    ],
+    [
+        "platform/mojo/src/native/gpu_memory.mojo",
+        947,
+        "abbfbacc00ce3264b1d040f56e393fc753895c32631f497c5831a074f91c016e",
+        "Claude and Ada, 29 December 2026, A-2860 and Milo part-211, reply 476. GPU operations on the queue storage and device layout.",
+    ],
+    [
+        "platform/mojo/src/native/gpu_schedule.mojo",
+        230,
+        "ffbd150b95a0f682c72ce5cfb986cc258bd63783ad6e5bd0c87905d6c7d185cd",
+        "Claude and Ada, 29 December 2026, A-2860. Mojo GPU operations and owner-side checkpoint handoff.",
+    ],
+    [
+        "platform/mojo/src/native/gpu_transfer.mojo",
+        139,
+        "8ff1d6de0a51106798eadbce904ff66aa73841f3a32de6ede68387ddea70bd0c",
+        "Claude and Ada, 29 December 2026, A-2860. Mojo GPU operations and owner-side checkpoint handoff.",
+    ],
 ];
 // Frozen unapproved source. Retire a row with its file. Never add rows here.
 const remaining = [
     ["packages/gpu/src/__init__.mojo", 0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"],
-    ["packages/gpu/src/atomics.mojo", 62, "1b112f83863f62e6986eb1fef151a2de1c59688054bb35b145d79026741fb7a4"],
-    ["packages/gpu/src/cooperate.mojo", 125, "a2e272069bf0920d38f50bd51a38e4be7a0eae86a94467e429fd5f169c1de94a"],
-    ["packages/gpu/src/device.mojo", 318, "572ed64a86851857759505163a368908852e8a6724c75b0d464ffbab0dafb5b8"],
     ["packages/gpu/src/math.mojo", 129, "b4a07037f6663f5b5b317f5099ea1fa99954ff88bcf10d7a2fe0462d53599fef"],
-    ["packages/gpu/src/memory.mojo", 484, "8cf309e595a7ad46e3c6d2e7b72c9449ad76bfaa53757868f063d43a0c65150a"],
-    ["packages/gpu/src/schedule.mojo", 171, "5ec1f1a586a121c2475b790780b19152af17d5d2eed4ddd321b21fedd2221308"],
-    ["packages/gpu/src/transfer.mojo", 170, "087173cd8355cd36fada1c31dfad304f5f931df51fd3ec144194b9602c2ca636"],
-    ["packages/gpu/test/cost/checked.mojo", 407, "495bc045a1d0c32cd622ef9516fa6ba7c0b1eb827040899a7e6fa60a1d8b10c2"],
-    ["packages/gpu/test/native/kernel.mojo", 186, "5686b13c4bbb394dcac5e7471b5b54c98c45208f61e54bff2e8da4f45d543811"],
-    ["packages/gpu/test/native/waves.mojo", 95, "d30286cf72db9858a1fcb968817fe06437e7aef49fc3b7a1b5e7d83f2fa6970a"],
     ["packages/json/test/cost/json.cs", 51, "7a811fd9e6a4c2f90a2671332a5868d0cb4e7f32f17291f1185aa8147643ebab"],
     ["packages/json/test/cost/json.mojo", 126, "90afa04040fa7afaf52a9371e4fa74dfe2eb143be4317a4e3bf840ba69216ac4"],
     ["packages/json/test/cost/json.rs", 56, "ed0f4fab5fcfbe0f3d4ad49969b6c4e26814e8c0f16b951b3857ff2c042c8011"],
@@ -334,8 +367,9 @@ checkTargetFiles(root, [
     })),
     {
         path: "common/src/threads/notice.js.ts",
-        decision: "Claude and Ada, 29 December 2026, A-2851. Use the local Wake for same-thread notifications.",
-        measurements: "A blocking wait prevents Node from delivering a notification. No cross-thread ticket is needed.",
+        decision: "Claude and Ada, 29 December 2026, A-2858. Post channel notices to the owning JavaScript loop.",
+        measurements:
+            "Only a port and numeric ticket travel. Use the existing loop subscriptions without a readiness broker.",
         tests: "test/contracts/threads/channel-async.ts and test/contracts/threads/reached-pooled.ts",
     },
     ...["js", "mojo"].map(target => ({
