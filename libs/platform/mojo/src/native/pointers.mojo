@@ -19,12 +19,12 @@ def free[T: AnyType](first: Pointer[T, MutUntrackedOrigin], count: UInt32):
         first.unsafe_free()
 
 
-def view[T: AnyType](first: Pointer[T, MutUntrackedOrigin], count: UInt32) -> Span[T, origin_of(first)]:
+def view[T: AnyType](first: Pointer[T, MutUntrackedOrigin], count: UInt32) -> Span[T, ImmUntrackedOrigin]:
     # The grant covers exactly this initialized prefix until the loan ends.
-    var address = first.unsafe_mut_cast[False]().unsafe_origin_cast[origin_of(first)]()
+    var address = first.unsafe_mut_cast[False]()
     return Span(unsafe_ptr=address, length=Int(count))
 
 
-def edit[T: AnyType](mut first: Pointer[T, MutUntrackedOrigin], count: UInt32) -> Span[T, origin_of(first)]:
+def edit[T: AnyType](mut first: Pointer[T, MutUntrackedOrigin], count: UInt32) -> Span[T, MutUntrackedOrigin]:
     # The caller excludes every other use for the full span lifetime.
-    return Span(unsafe_ptr=first.unsafe_origin_cast[origin_of(first)](), length=Int(count))
+    return Span(unsafe_ptr=first, length=Int(count))
