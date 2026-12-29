@@ -1,3 +1,5 @@
+import { save } from "./expressions/places.js";
+import { movedOut } from "./slots/moved.js";
 import { heldAs, exposed, type Frame } from "./frame/frame.js";
 import type { Reading } from "./frame/source.js";
 import {
@@ -158,11 +160,16 @@ export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<P
 function parameter(reading: Reading, frame: mut<Frame>, id: BindingRef, inputs: mut<IdList<Parameter>>): ExpressionId {
     const row = reading.body.binding(id);
     const form = inputForm(frame.link, row.type, row.mode);
-    const name = frame.name(id);
+    const local = rowAt(frame.storage, id.position).field === null;
+    const kept = local && row.mode.owned() && frame.kept(id);
+    const name = kept ? frame.link.tree.bindings.add(new Binding(row.name)) : frame.name(id);
     const item = frame.link.tree.parameters.add(new Parameter(form.convention, name, form.type));
     inputs.append(item);
     const value = reference(frame.link.tree, name);
-    if (rowAt(frame.storage, id.position).field === null) {
+    if (kept) {
+        const incoming = movedOut(frame.link, row.type, value);
+        save(reading, frame, id, incoming);
+    } else if (local) {
         frame.bind(id, value);
     }
     return value;

@@ -1,4 +1,9 @@
+import type { Block } from "../../tree/block.js";
+import { method0, binary, reference, integer, type ExpressionId } from "../frame/expression.js";
+import type { NativeGroup } from "@program/targets/control/cleanup";
 import {
+    Outcomes,
+    ReturnResult,
     type Outcome,
     type Event,
     Path,
@@ -6,21 +11,20 @@ import {
     type Context,
     type Pending,
 } from "@program/targets/control/events";
+import { type List, rowAt, rowCount } from "@platform/list";
+import { reserveHome, save } from "../expressions/places.js";
 import { is, type borrow, type uint32, Error, type mut } from "@platform/core";
 import { type StatementRef, sameNode, type Point } from "@core/bodies/structure";
 import { Sequence } from "@core/bodies/statements";
 import { FinalRoute, type Frame } from "../frame/frame.js";
 import { Binding } from "../../tree/binding.js";
 import { If, Inferred, Assign } from "../../tree/statement.js";
-import { binary, reference, integer, type ExpressionId } from "../frame/expression.js";
 import { operatorOr, operatorEqual } from "../../tree/operator.js";
 import { enterCleanup } from "../cleanup/entries.js";
-import { rowAt, rowCount } from "@platform/list";
 import { eventAt } from "../frame/events.js";
 import type { Reading } from "../frame/source.js";
 import { arrive, loopJump } from "../statements/exits.js";
 import { movedOut, followed } from "../slots/moved.js";
-import { save } from "../expressions/places.js";
 
 export function preserve(
     reading: Reading,
@@ -36,12 +40,34 @@ export function preserve(
         }
         return false;
     }
-    const payload = pending.payload;
-    if (payload !== null && failure !== null) {
-        const type = reading.body.binding(payload).type;
-        const held =
-            pending.mode.owned() && followed(frame.link.tree, failure) ? movedOut(frame.link, type, failure) : failure;
-        save(reading, frame, payload, held);
+    const source = pending.payload;
+    if (source !== null || failure !== null) {
+        const suite = reading.body.statement(arrival.body);
+        if (!is<Sequence>(suite.kind)) {
+            throw new Error("Expected a lexical finalizer sequence");
+        }
+        const enter = eventAt(reading.body, suite.kind.enter);
+        const active: borrow<Context> = enter.at(arrival.context).context;
+        const waiting = rowAt(active.waiting, 0).pending;
+        const payload = waiting.payload;
+        if (payload !== null && (failure !== null || (source !== null && payload.position !== source.position))) {
+            let value = failure;
+            if (value === null && source !== null) {
+                if (pending.mode.owned() && frame.kept(source)) {
+                    const home = frame.home(source);
+                    value = method0(frame.link.tree, home, "take");
+                } else {
+                    value = frame.local(source);
+                }
+            }
+            if (value === null) {
+                throw new Error("Missing waiting value");
+            }
+            const type = reading.body.binding(payload).type;
+            const held =
+                waiting.mode.owned() && followed(frame.link.tree, value) ? movedOut(frame.link, type, value) : value;
+            save(reading, frame, payload, held);
+        }
     }
     const context = integer(frame.link.tree, arrival.context + 1);
     frame.statement(new Assign(route.selector, context));
@@ -125,29 +151,101 @@ export function finishWaiting(reading: Reading, frame: mut<Frame>, id: Statement
     }
     const selector = rowAt(frame.nativeRoutes, count - 1).selector;
     const groups = reading.cleanup.nativeGroups(event);
-    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
-        const group = rowAt(groups, i);
+    let rest: Block | null = null;
+    for (let i = rowCount(groups); i > 0; i -= 1) {
+        const group = rowAt(groups, i - 1);
         const edge: borrow<Outcome | null> = event.at(group.representative).completed;
-        if (edge === null || !is<Path>(edge)) {
-            continue;
-        }
         frame.begin();
-        enterCleanup(reading, frame, edge.transfer, null);
+        if (edge !== null && is<Path>(edge)) {
+            enterCleanup(reading, frame, edge.transfer, null);
+        }
         const body = frame.end();
-        if (body.count === 0) {
+        if (rest === null) {
+            rest = body;
             continue;
         }
-        let selected: ExpressionId | null = null;
-        for (let j: uint32 = 0; j < rowCount(group.indices); j += 1) {
-            const context: borrow<Context> = event.at(rowAt(group.indices, j)).context;
-            const entry = rowAt(context.waiting, 0).entry;
-            const index = integer(frame.link.tree, entry + 1);
-            const match = binary(frame.link.tree, operatorEqual, selector, index);
-            selected = selected === null ? match : binary(frame.link.tree, operatorOr, selected, match);
+        const selected = inGroup(frame, event, group, selector);
+        frame.begin();
+        frame.statement(new If(selected, body, rest));
+        rest = frame.end();
+    }
+    if (rest !== null) {
+        for (let i: uint32 = 0; i < rest.count; i += 1) {
+            const part = frame.link.tree.statement(rest, i);
+            frame.statement(part);
         }
-        if (selected === null) {
-            throw new Error("Empty native finalizer group");
+    }
+}
+
+export function holdsResult(reading: Reading, frame: Frame, target: StatementRef): boolean {
+    const suite = reading.body.statement(target);
+    if (!is<Sequence>(suite.kind)) {
+        throw new Error("Expected a lexical finalizer sequence");
+    }
+    const enter = eventAt(reading.body, suite.kind.enter);
+    const rows: borrow<Outcomes | List<Outcomes>> = enter.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const context: borrow<Context> = enter.at(i).context;
+        if (rowCount(context.waiting) === 0) {
+            continue;
         }
-        frame.statement(new If(selected, body, null));
+        const pending = rowAt(context.waiting, 0).pending;
+        const payload = pending.payload;
+        if (
+            payload !== null &&
+            is<ReturnResult>(pending.reason) &&
+            rowAt(frame.storage, payload.position).explicitEnd
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function reserveWaiting(frame: mut<Frame>, event: Event): void {
+    const rows: borrow<Outcomes | List<Outcomes>> = event.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const context: borrow<Context> = event.at(i).context;
+        if (rowCount(context.waiting) === 0) {
+            continue;
+        }
+        const payload = rowAt(context.waiting, 0).pending.payload;
+        if (payload !== null) {
+            reserveHome(frame, payload);
+        }
+    }
+}
+
+export function inGroup(frame: mut<Frame>, event: Event, group: NativeGroup, selector: ExpressionId): ExpressionId {
+    let selected: ExpressionId | null = null;
+    for (let j: uint32 = 0; j < rowCount(group.indices); j += 1) {
+        const context: borrow<Context> = event.at(rowAt(group.indices, j)).context;
+        const entry = rowAt(context.waiting, 0).entry;
+        const index = integer(frame.link.tree, entry + 1);
+        const match = binary(frame.link.tree, operatorEqual, selector, index);
+        selected = selected === null ? match : binary(frame.link.tree, operatorOr, selected, match);
+    }
+    if (selected === null) {
+        throw new Error("Empty native finalizer group");
+    }
+
+    return selected;
+}
+
+export function restoreSelected(reading: Reading, frame: mut<Frame>, enter: Event, selector: ExpressionId): void {
+    const rows: borrow<Outcomes | List<Outcomes>> = enter.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        frame.begin();
+        restore(reading, frame, enter.point, i);
+        const action = frame.end();
+        if (action.count === 0) {
+            continue;
+        }
+        const index = integer(frame.link.tree, i + 1);
+        const selected = binary(frame.link.tree, operatorEqual, selector, index);
+        frame.statement(new If(selected, action, null));
     }
 }

@@ -1,3 +1,4 @@
+import { Install, Leave, type Point, ExpressionRef, type StatementRef } from "@core/bodies/structure";
 import { method0, integer, binary, reference, take, type ExpressionId } from "../frame/expression.js";
 import { preserve } from "../values/guard.js";
 import {
@@ -56,7 +57,6 @@ import type { Fault } from "@types/domains/operators";
 import { type borrow, Error, is, type uint32, type mut } from "@platform/core";
 import { deviceBound } from "../adapters/checks.js";
 import { needsFrame } from "../../selection/frames.js";
-import { Leave, type Point, ExpressionRef, type StatementRef } from "@core/bodies/structure";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -203,6 +203,12 @@ export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, v
                         const held = frame.temporary(value, true);
                         frame.bind(payload, held);
                     }
+                }
+            }
+            for (let j: uint32 = 0; j < i; j += 1) {
+                const prior = rowAt(events, j);
+                if (is<Install>(prior.phase)) {
+                    complete(reading, frame, prior.point);
                 }
             }
             depart(reading, frame, transfer.transfer, null, null);

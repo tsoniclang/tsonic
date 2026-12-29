@@ -34,8 +34,8 @@ export function writeBody(
     const cleanup = projectCleanup(body, kept);
     const reading = new Reading(program, body, move(cleanup));
     let frame = new Frame(link, body, move(storage));
-    const inputs = bindInputs(reading, frame);
     frame.begin();
+    const inputs = bindInputs(reading, frame);
     initializeFlags(reading, frame, suspended);
     if (suspended) {
         return writeSuspended(reading, frame, inputs);

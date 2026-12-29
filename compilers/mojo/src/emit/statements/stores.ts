@@ -1,3 +1,7 @@
+import { If, Evaluate, Assign } from "../../tree/statement.js";
+import type { Block } from "../../tree/block.js";
+import { inGroup } from "../values/guard.js";
+import { ActiveRow, type Frame } from "../frame/frame.js";
 import { Store, type Update } from "@core/bodies/statements";
 import { type Use, type Location, Deref } from "@program/targets/control/events";
 import { method1, type ExpressionId } from "../frame/expression.js";
@@ -7,12 +11,10 @@ import { runtimeCall2 } from "../adapters/apply.js";
 import { followed, movedOut } from "../slots/moved.js";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
-import { Evaluate, Assign } from "../../tree/statement.js";
 import type { Reading } from "../frame/source.js";
 import { entryBlock } from "../cleanup/entries.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { complete } from "./exits.js";
-import type { Frame } from "../frame/frame.js";
 import type { InstallValue } from "@program/targets/control/cleanup";
 
 export class Installation implements ImplicitlyCopyable {
@@ -29,6 +31,52 @@ export class Installation implements ImplicitlyCopyable {
 }
 
 export function replace(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Store<Use> | Update<Use>,
+    place: ExpressionId,
+    value: ExpressionId,
+): boolean {
+    const count = rowCount(frame.nativeRoutes);
+    if (count === 0) {
+        return replaceAt(reading, frame, node, place, value);
+    }
+    const at = is<Store<Use>>(node) ? node.replace : node.replace;
+    const event = eventAt(reading.body, at);
+    const groups = reading.cleanup.nativeGroups(event);
+    if (rowCount(groups) < 2) {
+        return replaceAt(reading, frame, node, place, value);
+    }
+    const selector = rowAt(frame.nativeRoutes, count - 1).selector;
+    const outer = frame.context;
+    let rest: Block | null = null;
+    for (let n = rowCount(groups); n > 0; n -= 1) {
+        const group = rowAt(groups, n - 1);
+        frame.context = new ActiveRow(at, group.representative);
+        frame.begin();
+        if (!replaceAt(reading, frame, node, place, value)) {
+            const installAt = is<Store<Use>>(node) ? node.install : node.install;
+            complete(reading, frame, installAt);
+        }
+        const branch = frame.end();
+        frame.context = outer;
+        if (rest === null) {
+            rest = branch;
+        } else {
+            const test = inGroup(frame, event, group, selector);
+            const choice = new If(test, branch, rest);
+            if (n === 1) {
+                frame.statement(choice);
+            } else {
+                frame.begin();
+                frame.statement(choice);
+                rest = frame.end();
+            }
+        }
+    }
+    return true;
+}
+function replaceAt(
     reading: Reading,
     frame: mut<Frame>,
     node: Store<Use> | Update<Use>,

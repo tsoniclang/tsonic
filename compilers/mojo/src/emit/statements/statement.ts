@@ -1,3 +1,11 @@
+import {
+    holdsResult,
+    reserveWaiting,
+    restoreSelected,
+    restore,
+    finishWaiting,
+    nativeSelector,
+} from "../values/guard.js";
 import { movedOut } from "../slots/moved.js";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import { kindList, kindSlice, kindNever, kindVoid } from "@types/domains/domains";
@@ -53,7 +61,6 @@ import {
     Offer,
 } from "@core/bodies/statements";
 import {
-    type Context,
     Impossible,
     Outcomes,
     ReturnResult,
@@ -80,7 +87,6 @@ import {
     jumpBreak,
 } from "../../tree/statement.js";
 import { ActiveRow, FinalRoute, ReturnSlot, holding, heldAs, type Frame } from "../frame/frame.js";
-import { restore, finishWaiting, nativeSelector } from "../values/guard.js";
 import { childBlock, returning, atEntry, freshPrefix, finishStep, offer } from "../suspension/resume.js";
 import { unionInput } from "../values/union.js";
 import { returnScalar, follow, checkAt, complete, leaving, openLoop, finishLoop, loopJump } from "./exits.js";
@@ -654,7 +660,7 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
         complete(reading, frame, node.after);
         return;
     }
-    if (reading.body.canSuspend) {
+    if (reading.body.canSuspend || (finishes && finalizer !== null && holdsResult(reading, frame, finalizer))) {
         protectedStep(reading, frame, id, node);
         complete(reading, frame, node.after);
         return;
@@ -857,13 +863,24 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
     return frame.end();
 }
 
-function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, selector: ExpressionId): Block {
+function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route: FinalRoute): Block {
     const sequence: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(id).kind;
     if (!is<Sequence>(sequence)) {
         throw new Error("Missing finalizer sequence");
     }
     const enter = eventAt(reading.body, sequence.enter);
     const exit = eventAt(reading.body, sequence.fallthrough);
+    const selector = route.selector;
+    if (!reading.body.canSuspend) {
+        frame.begin();
+        appendRow(frame.nativeRoutes, route);
+        writeStatement(reading, frame, id);
+        popRow(frame.nativeRoutes);
+        if (exit.resumesWaiting) {
+            restoreSelected(reading, frame, enter, selector);
+        }
+        return frame.end();
+    }
     const rows: borrow<Outcomes | List<Outcomes>> = enter.outcomes;
     const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
     const outer = frame.context;
@@ -914,22 +931,13 @@ function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     const exit = eventAt(reading.body, suite.fallthrough);
     const tag = frame.link.tree.bindings.add(new Binding(null));
     const selected = reference(frame.link.tree, tag);
-    const rows: borrow<Outcomes | List<Outcomes>> = enter.outcomes;
-    if (!is<Outcomes>(rows)) {
-        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-            const context: borrow<Context> = rowAt(rows, i).context;
-            if (rowCount(context.waiting) === 0) {
-                continue;
-            }
-            const payload = rowAt(context.waiting, 0).pending.payload;
-            if (payload !== null) {
-                reserveHome(frame, payload);
-            }
-        }
+    const route = new FinalRoute(finalizer, id, selected);
+    if (!reading.body.canSuspend || !is<Outcomes>(enter.outcomes)) {
+        reserveWaiting(frame, enter);
     }
-    const action = finalStep(reading, frame, finalizer, selected);
+    const action = finalStep(reading, frame, finalizer, route);
     const last = frame.mark();
-    if (before === last && is<Outcomes>(enter.outcomes)) {
+    if (reading.body.canSuspend && before === last && is<Outcomes>(enter.outcomes)) {
         const code = caughtStep(reading, frame, node.body, node.handler);
         frame.begin();
         const ready = atEntry(frame);
@@ -940,7 +948,7 @@ function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         const zero = integer(frame.link.tree, 0);
         frame.statement(new Inferred(tag, zero, false));
         const outer = frame.route;
-        frame.route = new FinalRoute(finalizer, id, selected);
+        frame.route = route;
         frame.begin();
         openLoop(frame, id);
         const code = caughtStep(reading, frame, node.body, node.handler);

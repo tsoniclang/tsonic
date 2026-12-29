@@ -932,3 +932,36 @@ export function main(): void {
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     assert.equal(runOutput(files, "clear-failure"), "");
 });
+
+test("a failed replacement displaces exactly the selected pending result", () => {
+    const source = `
+import { record, notes, started } from "./boundary";
+function* child(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("old"); }
+}
+class Job {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @drop end(this: mut<Job>): void {
+        record(this.id);
+        if (this.id === 3) { const items = started(child()); }
+    }
+}
+function choose(first: boolean, a: owned<Job>, b: owned<Job>): Job {
+    let x = new Job(3);
+    try {
+        if (first) return move(a);
+        return move(b);
+    } finally { x = new Job(4); }
+}
+export function main(): void {
+    try { const result = choose(false, new Job(1), new Job(2)); }
+    catch (e) { if (e.message === "old") record(5); }
+    const log = notes();
+    if (log.len() !== 5 || log[0] !== 3 || log[1] !== 2 || log[2] !== 4 ||
+        log[3] !== 1 || log[4] !== 5) throw new Error("wrong displacement");
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    assert.equal(runOutput(files, "pending-displacement"), "");
+});
