@@ -118,6 +118,9 @@ export class Observations {
      * After decomposition, require the first source binding, layout
      * position and consumed field slot to match the same Unpack.
      * Never infer a copy from missing evidence.
+     * Publish a predicate's handoff at the parent's acceptance of its
+     * truth value. Complete that transfer, including the evaluation
+     * scope's ends, before following the separate decision when present.
      * Save only the value or selectors required at the observation.
      * When the child creates an owned temporary and lends that whole
      * value, name the newly filled backing as its save, even for immediate
@@ -129,6 +132,8 @@ export class Observations {
      * for the selection, the displaced value's end and installation.
      * SelectOnly does not fetch the contents of that location. The
      * first argument remains owned across a failing sibling until handoff.
+     * Count the direct non-write consumers of each slot once for switch
+     * subjects and read arguments, apart from transitive support demands.
      * For read arguments follow the delivered loan back through widening to
      * the original observation. Check stability through the whole call,
      * including mutable inputs of that same call.
