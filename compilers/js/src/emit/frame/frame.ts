@@ -43,6 +43,9 @@ export class Frame {
     readonly homes: Homes;
     readonly initial: Context;
     active: FinalizeAt | null;
+    handlers: uint32;
+    guardedOffers: uint32;
+    closing: Id<Binding> | null;
     selectors: PairIndex;
     limits: Uint32Vector;
     labels: PairIndex;
@@ -64,6 +67,9 @@ export class Frame {
         this.homes = move(homes);
         this.initial = new Context(createList<Waiting>(), createList<Point>());
         this.active = null;
+        this.handlers = 0;
+        this.guardedOffers = 0;
+        this.closing = null;
         this.selectors = new PairIndex();
         this.limits = move(limits);
         this.labels = new PairIndex();

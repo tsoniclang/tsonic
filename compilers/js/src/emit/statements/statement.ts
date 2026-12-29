@@ -93,7 +93,7 @@ import {
     unary,
 } from "../frame/expression.js";
 import { FaultSite } from "../frame/frame.js";
-import { closePaused } from "../suspension/close.js";
+import { beginClose, bypassClosed, closePaused, preserveClose } from "../suspension/close.js";
 import { activeCase, resume, suspend } from "../suspension/resume.js";
 import { arithmetic } from "../values/number.js";
 import { Address, content, fieldRow, Stored } from "../values/place.js";
@@ -478,29 +478,47 @@ function finalizerBlock(frame: mut<Frame>, source: Source, id: StatementRef): Bl
 }
 
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
-    const body = block(frame, source, node.body);
     const handler = node.handler;
-    const last = node.finalizer;
-    const finalizer =
-        last === null || !source.body.statement(last).reachable ? null : finalizerBlock(frame, source, last);
-    if (handler !== null && source.body.statement(handler.body).reachable) {
+    const catches = handler !== null && source.body.statement(handler.body).reachable;
+    const before = frame.guardedOffers;
+    if (catches) {
+        frame.handlers += 1;
+    }
+    const body = block(frame, source, node.body);
+    let name: Id<Binding> | null = null;
+    let caught: Block | null = null;
+    if (handler !== null && catches) {
+        frame.handlers -= 1;
+        const guarded = frame.guardedOffers !== before;
         const error = handler.error;
         const boxed = error !== null && cell(source.program.types, binding(source.body, error));
-        const name =
-            error === null
-                ? null
-                : boxed
-                  ? frame.link.tree.bindings.add(new Binding("caught"))
-                  : frame.homes.name(error);
+        if (error !== null && !boxed) {
+            name = frame.homes.name(error);
+        } else if (boxed || guarded) {
+            name = frame.link.tree.bindings.add(new Binding("caught"));
+        }
         frame.enter();
+        if (guarded && name !== null) {
+            bypassClosed(frame, name);
+        }
         if (boxed && error !== null && name !== null) {
             const given = reference(frame.link.tree, name);
             declare(frame, source, error, new Stored(given, null));
         }
         writeStatement(frame, source, handler.body);
         const items = frame.leave();
-        const code = frame.link.tree.block(items);
-        frame.statement(new Protect(body, new Caught(name, code, finalizer)));
+        caught = frame.link.tree.block(items);
+    }
+    const last = node.finalizer;
+    let finalizer: Block | null = null;
+    if (last !== null && source.body.statement(last).reachable) {
+        const at = frame.guardedOffers;
+        const code = finalizerBlock(frame, source, last);
+        const protectedClose = at !== before && (node.leavesFinalizer || frame.guardedOffers !== at);
+        finalizer = protectedClose ? preserveClose(frame, code) : code;
+    }
+    if (caught !== null) {
+        frame.statement(new Protect(body, new Caught(name, caught, finalizer)));
     } else if (finalizer !== null) {
         frame.statement(new Protect(body, new Finalized(finalizer)));
     } else {
@@ -566,6 +584,7 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
     suspend(frame, source, waiting);
     const offer = frame.link.tree.addExpression(new YieldValue(value.value, node.delegated));
     frame.enter();
+    beginClose(frame);
     closePaused(frame, source, waiting, active);
     const end = frame.leave();
     if (end.count() === 0) {

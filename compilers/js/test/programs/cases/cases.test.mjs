@@ -17,9 +17,19 @@ async function agrees(current, cases) {
 }
 
 const { checkForms } = await load("evidence/check.mjs");
-const called = await calledCases();
+const taskLosses = new Map([
+    ["failure/releases/failed-releases:failed-task-in-synchronous-drop", [["main", "run"], ["pending"], 354, 370]],
+    ["failure/releases/failed-releases:task-in-drop", [["main"], ["pending"], 247, 232]],
+    ["failure/releases/failed-releases:producer-task-in-drop", [["f", "run"], ["start"], 114, 105]],
+    ["failure/releases/failed-releases:producer-pending-in-drop", [["f", "run"], ["start"], 162, 153]],
+    ["concurrency/waiting/sequences:closing-task-sequence-can-fail-1", [["f"], ["pau", "main"], 153, 163]],
+    ["ownership/control/departures:l17", [["run"], ["observe"], 131, null]],
+]);
 
-test("the output of every case that the frontend accepts as written gives the results of its calls", async t => {
+// Each target refusal below checks the entry, diagnostic and sites instead of invoking missing output.
+const called = (await calledCases()).filter(row => !taskLosses.has(row.name));
+
+test("every executable JavaScript case gives the specified results of its calls", async t => {
     await agrees(compiler(api, emit), called);
     t.diagnostic(checkForms(called));
 });
@@ -102,14 +112,6 @@ test("only selected declarations supply markers, even when two aliases share a l
         assert.equal(diagnostic.site.start, source.indexOf("cname"));
     }
 });
-
-const taskLosses = new Map([
-    ["failure/releases/failed-releases:task-in-drop", [["main"], ["pending"], 247, 232]],
-    ["failure/releases/failed-releases:producer-task-in-drop", [["f", "run"], ["start"], 114, 105]],
-    ["failure/releases/failed-releases:producer-pending-in-drop", [["f", "run"], ["start"], 162, 153]],
-    ["concurrency/waiting/sequences:closing-task-sequence-can-fail-1", [["f"], ["pau", "main"], 153, 163]],
-    ["ownership/control/departures:l17", [["run"], ["observe"], 131, null]],
-]);
 
 for (const [name, [lost, others, start, related]] of taskLosses) {
     test("opening " + name + " exposes the lost task only through " + lost.join(", "), async () => {
