@@ -1,3 +1,4 @@
+import type { Storage as SharedStorage } from "@program/targets/control/bodies";
 import { is } from "@platform/core";
 import { AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
 import { needsFrame } from "../routine.js";
@@ -12,7 +13,9 @@ import type { borrow, mut, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 import type { Type } from "../../tree/type.js";
-import type { Link } from "./link.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Layout } from "../../layout/layout.js";
+import type { Program } from "@program/rows/program";
 
 export class Home {
     readonly type: Id<Type> | null;
@@ -29,23 +32,23 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     return body.binding(id);
 }
 
-export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
+export function homes(tree: mut<Tree>, program: Program, layout: Layout, body: SelectedBody): List<Home> {
     let result = createList<Home>();
     let next: uint32 = 0;
-    const forms = new Forms(link.program, link.layout);
+    const forms = new Forms(program, layout);
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const id = new BindingRef(body.owner, i);
         const row = binding(body, id);
-        const store = row.storage;
+        const store: borrow<SharedStorage> = row.storage;
         const field = store.suspended && needsFrame(body) && is<SequenceBody | AsyncSequence>(body.form) ? next : null;
         if (field !== null) next += 1;
-        const type = contentType(link.tree, forms, row.type, row.mode, false);
-        const item = type === null ? null : link.tree.types.add(type);
-        const explicitEnd = row.mode.owned() && link.layout.ends(row.type);
+        const type = contentType(tree, forms, row.type, row.mode, false);
+        const item = type === null ? null : tree.types.add(type);
+        const explicitEnd = row.mode.owned() && layout.ends(row.type);
         const word = row.name;
         const name = word === null ? null : new LocalName(word, row.declaration === null, true);
-        const home = link.tree.bindings.add(new Name(null, name, store.conditional && explicitEnd, null));
-        if (!row.mode.owned()) link.tree.markReference(home);
+        const home = tree.bindings.add(new Name(null, name, store.conditional && explicitEnd, null));
+        if (!row.mode.owned()) tree.markReference(home);
         appendRow(result, new Home(item, field, explicitEnd));
     }
     return move(result);

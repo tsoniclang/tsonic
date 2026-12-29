@@ -1,3 +1,6 @@
+import type { borrow } from "@platform/core";
+import type { Signature } from "@program/targets/control/bodies";
+import type { Suspension } from "@program/targets/control/events";
 import { is, move } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
 import { Id } from "@base/identity/id";
@@ -10,7 +13,7 @@ import { Binding, Member } from "../tree/binding.js";
 import { Hold } from "../tree/statement.js";
 import { Field } from "../tree/expression.js";
 import { localField } from "../layout/class.js";
-import { selectedBody } from "./frame/source.js";
+import { Source, selectedBody } from "./frame/source.js";
 import { homes, retained } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
 import { marks, compatible } from "./attributes.js";
@@ -26,10 +29,10 @@ import { Refusal } from "@program/targets/refusal";
 import type { Routine } from "../tree/routine.js";
 import type { Link } from "./frame/link.js";
 
-export function writeBody(link: mut<Link>, selection: Selection, number: uint32, domain: Domain): Routine | Refusal {
-    const body = selectedBody(selection, number, domain);
+export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Routine | Refusal {
+    const body = selectedBody(link.layout.selection, number, domain);
     const id = body.id;
-    const signature = body.signature;
+    const signature: borrow<Signature> = body.signature;
     const waits = is<Task | AsyncSequence>(body.form);
     const yields = is<SequenceBody | AsyncSequence>(body.form);
     const pinned = needsFrame(body);
@@ -52,23 +55,25 @@ export function writeBody(link: mut<Link>, selection: Selection, number: uint32,
         !pinned &&
         body.cost <= 64 &&
         link.program.attributes.find(origin, attrInline) === null;
-    let storage = homes(link, body);
+    let storage = homes(link.tree, link.program, link.layout, body);
     const selected = retained(body, storage);
     let cleanup = projectCleanup(body, selected);
-    let frame = new Frame(link, body, move(storage), move(cleanup));
+    const page = new Source(link.program, link.layout, body, move(cleanup));
+    let frame = new Frame(link.tree, body, move(storage));
     if (rowCount(signature.captures) > 0) {
-        const environment = frame.link.tree.bindings.add(new Binding(null, "environment", false, null));
+        const environment = frame.tree.bindings.add(new Binding(null, "environment", false, null));
         frame.environment = environment;
-        const value = frame.link.tree.read(environment);
+        const value = frame.tree.read(environment);
         for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
             const field = frame.expression(new Field(value, localField(i)));
-            frame.statement(new Hold(frame.name(rowAt(signature.captures, i)), field));
+            const capture = frame.name(rowAt(signature.captures, i));
+            frame.statement(new Hold(capture, field));
         }
     }
-    const initial = body.initial;
-    if (initial !== null) closeUnopened(frame, initial);
-    writeStatement(frame, body.root);
+    const initial: borrow<Suspension | null> = body.initial;
+    if (initial !== null) closeUnopened(frame, page, initial);
+    writeStatement(frame, page, body.root);
     const block = frame.end();
     const effects = new Effects(signature.fails, new Convention(waits, yields, false, false), attributes, inline);
-    return sealRoutine(frame, block, effects);
+    return sealRoutine(frame, page, block, effects);
 }

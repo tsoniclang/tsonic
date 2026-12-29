@@ -1,3 +1,7 @@
+import type { RoutineName } from "../tree/routine.js";
+import type { Source } from "./frame/source.js";
+import type { borrow } from "@platform/core";
+import type { Signature } from "@program/targets/control/bodies";
 import { Binding } from "../tree/binding.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -19,13 +23,12 @@ import type { mut, uint32 } from "@platform/core";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
 import type { Link } from "./frame/link.js";
 import type { Frame } from "./frame/frame.js";
-import type { Frame } from "./frame/frame.js";
 import { Refusal } from "@program/targets/refusal";
 import { Routine, type Effects } from "../tree/routine.js";
 import type { Block } from "../tree/block.js";
 
 export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusal | null {
-    const item = writeBody(link, link.layout.selection, number, domain);
+    const item = writeBody(link, number, domain);
     if (is<Refusal>(item)) return item;
     link.tree.items.add(item);
     return null;
@@ -35,24 +38,24 @@ export function needsFrame(body: SelectedBody): boolean {
     return is<SequenceBody | AsyncSequence>(body.form) || (is<Task>(body.form) && body.canSuspend);
 }
 
-export function sealRoutine(frame: mut<Frame>, block: Block, effects: Effects): Routine | Refusal {
-    const body = frame.body;
+export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effects: Effects): Routine | Refusal {
+    const body: borrow<SelectedBody> = page.body;
     const id = body.id;
-    const signature = body.signature;
+    const signature: borrow<Signature> = body.signature;
     const result = signature.result;
-    const forms = new Forms(frame.link.program, frame.link.layout);
-    const output = contentType(frame.link.tree, forms, result.type, result.mode, false);
+    const forms = new Forms(page.program, page.layout);
+    const output = contentType(frame.tree, forms, result.type, result.mode, false);
     if (output === null) return internal("selected result representation", body.definition.site);
     let inputs = new IdList<Parameter>();
     if (is<Id<ClosureKey>>(id) && rowCount(signature.captures) > 0) {
         const environment = new Type(concat("crate::tsonic_types::", environmentName(id)), null, null, null);
-        const closure = frame.link.program.closure(id);
-        const mode = frame.link.program.callableOnce(closure.type)
+        const closure = page.program.closure(id);
+        const mode = page.program.callableOnce(closure.type)
             ? environment
-            : new Type("&mut", frame.link.tree.types.add(environment), null, null);
+            : new Type("&mut", frame.tree.types.add(environment), null, null);
         const owner = frame.environment;
         if (owner === null) return internal("closure receiver", body.definition.site);
-        inputs.append(frame.link.tree.parameters.add(new Parameter(owner, mode)));
+        inputs.append(frame.tree.parameters.add(new Parameter(owner, mode)));
     }
     const receiver = signature.receiver;
     if (receiver !== null) parameter(frame, inputs, receiver);
@@ -62,12 +65,12 @@ export function sealRoutine(frame: mut<Frame>, block: Block, effects: Effects): 
     for (let i: uint32 = 0; i < rowCount(signature.implicit); i += 1) {
         const input = rowAt(signature.implicit, i);
         if (is<Executor>(input.purpose)) {
-            const key = callerParameter(frame.link.tree, frame.link.layout, inputs, held);
+            const key = callerParameter(frame.tree, page.layout, inputs, held);
             if (key === null) return internal("selected executor parameter", body.definition.site);
         }
     }
-    const name = is<Id<InstanceKey>>(id) ? frame.link.layout.routines.at(id) : closureName(id);
-    let item = new Routine(name, frame.link.tree.parameters.run(inputs), output, block, effects);
+    const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
+    let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
     item.holdsExecutor = held && rowCount(signature.implicit) !== 0;
     return item;
 }
@@ -75,5 +78,5 @@ export function sealRoutine(frame: mut<Frame>, block: Block, effects: Effects): 
 function parameter(frame: mut<Frame>, inputs: mut<IdList<Parameter>>, id: BindingRef): void {
     const name = frame.name(id);
     const type = frame.type(id);
-    inputs.append(frame.link.tree.parameters.add(new Parameter(name, type)));
+    inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
 }

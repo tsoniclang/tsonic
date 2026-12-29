@@ -3,6 +3,7 @@
  * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.
  */
 
+import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -11,16 +12,16 @@ import type { Location, Use } from "@program/targets/control/events";
 import type { BindingRef } from "@core/bodies/structure";
 
 /** [lld] Load the selected root of a projection, including module storage. */
-export function location(frame: mut<Frame>, place: Location): ExpressionId {
+export function location(frame: mut<Frame>, page: Source, place: Location): ExpressionId {
     design();
 }
 /** [lld] Address the evaluated root and path with their original saved selectors. Do not fetch contents or activate a later right. */
-export function selectPlace(frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
+export function selectPlace(frame: mut<Frame>, page: Source, place: Location, value: ExpressionId): ExpressionId {
     design();
 }
 
 /** [lld] At observe choose a copy, move, loan or pure selection. Keep backing and reborrow permission even when the native expression is short. */
-export function observe(frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     design();
 }
 

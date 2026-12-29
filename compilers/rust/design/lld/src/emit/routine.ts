@@ -3,11 +3,11 @@
  * Excludes: Converting a producer to a second entry by inspecting consumers.
  */
 
+import type { Source } from "./frame/source.js";
 import { design } from "../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
 import type { Link } from "./frame/link.js";
-import type { Frame } from "./frame/frame.js";
 import type { Frame } from "./frame/frame.js";
 import type { Refusal } from "@program/targets/refusal";
 import type { Routine, Effects } from "../tree/routine.js";
@@ -24,6 +24,6 @@ export function needsFrame(body: SelectedBody): boolean {
 }
 
 /** [lld] Bind the selected implicit and authored parameters, result and failure type and put the completed block in its lexical, ready or pinned Rust form. */
-export function sealRoutine(frame: mut<Frame>, block: Block, effects: Effects): Routine | Refusal {
+export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effects: Effects): Routine | Refusal {
     design();
 }

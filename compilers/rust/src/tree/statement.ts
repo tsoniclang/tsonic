@@ -282,7 +282,6 @@ export class Request implements ImplicitlyCopyable {
     readonly waits: boolean;
     readonly exits: RequestExits;
     constructor(source: Id<Binding>, target: Id<Binding>, waits: boolean, exits: RequestExits) {
-        this.mode = mode;
         this.source = source;
         this.target = target;
         this.waits = waits;

@@ -87,7 +87,7 @@ export function foreign(
     let rows = new IdList<Statement>();
     const condition = external.rules.effects.condition;
     const premise = link.unsafe() ? (condition === null ? external.rules.id : condition) : null;
-    const place = placeText(program, external.origin);
+    const place = placeText(program, site);
     const native = tree.expressions.add(new Foreign(target, args.values, premise, args.worker));
     let value = tree.expressions.add(new NativeResult(native, link.error, place));
     let adapter: Completion | null = null;

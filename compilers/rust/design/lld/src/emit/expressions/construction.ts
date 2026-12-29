@@ -3,6 +3,7 @@
  * Excludes: Choosing the acquired prefix or pairing a store with a nearby build.
  */
 
+import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -12,12 +13,13 @@ import type { AppendRange, FieldGroup, Initializer } from "@core/bodies/expressi
 import type { Use } from "@program/targets/control/events";
 
 /** [lld] Assemble the selected receiver only after all installs have succeeded. */
-export function completeReceiver(frame: mut<Frame>, receiver: BindingRef): ExpressionId {
+export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
     design();
 }
 /** [lld] Install at the selected position and phase. Publish this duty only when the field has been acquired. */
 export function installField(
     frame: mut<Frame>,
+    page: Source,
     receiver: BindingRef,
     field: Initializer<Use>,
     value: ExpressionId,
@@ -28,6 +30,7 @@ export function installField(
 /** [lld] Reserve space including remaining elements. Use Event.giveTo at install for the named store only. Otherwise perform the given range transfer. */
 export function appendRange(
     frame: mut<Frame>,
+    page: Source,
     receiver: BindingRef,
     range: AppendRange<Use>,
     value: ExpressionId,

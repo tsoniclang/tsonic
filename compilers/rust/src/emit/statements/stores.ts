@@ -1,3 +1,6 @@
+import type { Source } from "../frame/source.js";
+import type { Store as WrittenStore, Update as WrittenUpdate } from "@core/bodies/statements";
+import type { Use } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
 import { is, Error } from "@platform/core";
 import { eventAt, outcomesAt } from "../frame/events.js";
@@ -16,32 +19,35 @@ import type { InstallValue } from "@program/targets/control/cleanup";
 
 export function replace(
     frame: mut<Frame>,
-    at: Point,
+    page: Source,
+    node: WrittenStore<Use> | WrittenUpdate<Use>,
     place: ExpressionId,
     value: ExpressionId,
-    installation: Point,
 ): void {
-    const event = eventAt(frame.body, at);
+    const at = is<WrittenStore<Use>>(node) ? node.replace : node.replace;
+    const installation = is<WrittenStore<Use>>(node) ? node.install : node.install;
+    const event = eventAt(page.body, at);
     const entry = outcomesAt(event, frame.context).replacement;
     if (entry === null) {
         frame.statement(new Store(place, value));
-        applyChanges(frame, eventAt(frame.body, installation).changes);
+        applyChanges(frame, eventAt(page.body, installation).changes);
         return;
     }
     const before = frame.replacement;
     const destination = frame.replacementPlace;
     const saved = frame.fresh();
     frame.statement(new Hold(saved, value));
-    frame.replacement = frame.link.tree.read(saved);
+    const staged = frame.tree.read(saved);
+    frame.replacement = staged;
     frame.replacementPlace = place;
-    entryBlock(frame, entry);
+    entryBlock(frame, page, entry);
     frame.replacement = before;
     frame.replacementPlace = destination;
 }
 
-export function install(frame: mut<Frame>, work: InstallValue): void {
+export function install(frame: mut<Frame>, page: Source, work: InstallValue): void {
     const current = frame.replacementPlace;
-    const destination = current === null ? location(frame, work.destination) : current;
+    const destination = current === null ? location(frame, page, work.destination) : current;
     const source = work.source;
     const prepared = frame.replacement;
     const value =
@@ -49,8 +55,8 @@ export function install(frame: mut<Frame>, work: InstallValue): void {
             ? prepared
             : is<BindingRef>(source)
               ? frame.local(source)
-              : constant(frame.link.tree, new Forms(frame.link.program, frame.link.layout), source);
+              : constant(frame.tree, new Forms(page.program, page.layout), source);
     if (value === null) throw new Error("Missing Rust installation source");
     frame.statement(new Store(destination, value));
-    applyChanges(frame, eventAt(frame.body, work.at).changes);
+    applyChanges(frame, eventAt(page.body, work.at).changes);
 }

@@ -13,21 +13,20 @@ import type { BindingRef, Point } from "@core/bodies/structure";
 import type { borrow, mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Cleanup } from "@program/targets/control/cleanup";
+
 import type { Block } from "../../tree/block.js";
 import type { Statement } from "../../tree/statement.js";
 import type { Home } from "./bindings.js";
-import type { Link } from "./link.js";
+import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
 import type { Expression } from "../../tree/expression.js";
 
 export type ExpressionId = Id<Expression>;
 
 export class Frame {
-    link: mut<Link, link>;
-    readonly body: borrow<SelectedBody, body>;
+    tree: mut<Tree, tree>;
+    readonly owner: uint32;
     readonly storage: List<Home>;
-    readonly cleanup: Cleanup;
     context: uint32;
     private blocks: Uint32Vector;
     private pending: IdList<Statement>;
@@ -52,32 +51,33 @@ export class Frame {
     private joins: PairIndex;
     readonly first: uint32;
     name(id: BindingRef): Id<Binding> {
-        this.body.binding(id);
+        if (id.owner.serial !== this.owner || id.position >= rowCount(this.storage))
+            throw new Error("Invalid Rust binding reference");
         return new Id<Binding>(this.first + id.position);
     }
     expression(this: mut<Frame>, value: Expression): ExpressionId {
-        return this.link.tree.expressions.add(value);
+        return this.tree.expressions.add(value);
     }
     flag(this: mut<Frame>, guard: Guard): Id<Binding> {
         const scope = guard.scope.position;
         const found = this.flags.lookup(scope, guard.position);
         if (found !== null) return new Id<Binding>(found);
-        const id = this.link.tree.bindings.add(new Binding(null, null, false, null));
+        const id = this.tree.bindings.add(new Binding(null, null, false, null));
         this.flags.insert(scope, guard.position, id.position);
         return id;
     }
     type(id: BindingRef): Type {
         const type = rowAt(this.storage, id.position).type;
         if (type === null) throw new Error("Missing Rust storage type");
-        return this.link.tree.types.at(type);
+        return this.tree.types.at(type);
     }
 
-    constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>, cleanup: owned<Cleanup>) {
-        this.link = link;
-        this.body = body;
-        this.first = link.tree.bindings.count() - rowCount(storage);
+    constructor(tree: mut<Tree>, body: SelectedBody, storage: owned<List<Home>>) {
+        this.first = tree.bindings.count() - rowCount(storage);
+        this.tree = tree;
+        this.owner = body.owner.serial;
         this.storage = move(storage);
-        this.cleanup = move(cleanup);
+
         this.context = 0;
         this.blocks = new Uint32Vector(0xffff_ffff);
         this.pending = new IdList<Statement>();
@@ -103,15 +103,15 @@ export class Frame {
         this.blocks.append(0);
     }
     statement(this: mut<Frame>, value: owned<Statement>): void {
-        this.pending.append(this.link.tree.addStatement(value));
+        this.pending.append(this.tree.addStatement(value));
     }
     local(this: mut<Frame>, id: BindingRef): ExpressionId {
         const name = this.name(id);
-        return this.link.tree.read(name);
+        return this.tree.read(name);
     }
     destination(this: mut<Frame>, point: Point, context: uint32): uint32 {
         const node = point.node;
-        const pos = node.position * 2 + (is<StatementRef>(node) ? 0 : 1);
+        const pos = is<StatementRef>(node) ? node.position * 2 : node.position * 2 + 1;
         const number = this.points.lookup(pos, point.phase);
         const index = number === null ? this.points.count() : number;
         if (number === null) this.points.insert(pos, point.phase, index);
@@ -129,7 +129,7 @@ export class Frame {
         let block = new IdList<Statement>();
         for (let i: uint32 = start; i < this.pending.count(); i += 1) block.append(this.pending.at(i));
         this.pending.truncate(start);
-        return this.link.tree.block(block);
+        return this.tree.block(block);
     }
     part(this: mut<Frame>, id: BindingRef, index: uint32): Id<Binding> {
         const found = this.parts.lookup(id.position, index);
@@ -139,7 +139,7 @@ export class Frame {
         return key;
     }
     fresh(this: mut<Frame>): Id<Binding> {
-        return this.link.tree.bindings.add(new Binding(null, null, false, null));
+        return this.tree.bindings.add(new Binding(null, null, false, null));
     }
     handler(this: mut<Frame>, index: uint32): Id<Binding> {
         const found = this.handlers.lookup(index, 0);

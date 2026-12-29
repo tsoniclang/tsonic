@@ -1,3 +1,7 @@
+import type { Source } from "../frame/source.js";
+import type { borrow } from "@platform/core";
+import type { Work } from "@program/targets/control/cleanup";
+import type { Departure } from "@program/targets/control/events";
 import { is, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Guarded, Install } from "@program/targets/control/cleanup";
@@ -10,44 +14,45 @@ import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import { type GeneralRef, StepRef } from "@program/targets/control/cleanup";
 
-export function writeGeneral(frame: mut<Frame>, plan: GeneralRef): void {
-    const planBody = rowAt(frame.cleanup.generals, plan.position);
-    if (rowCount(planBody.steps) !== 0) writeStep(frame, new StepRef(plan, 0));
+export function writeGeneral(frame: mut<Frame>, page: Source, plan: GeneralRef): void {
+    const planBody = rowAt(page.cleanup.generals, plan.position);
+    if (rowCount(planBody.steps) !== 0) writeStep(frame, page, new StepRef(plan, 0));
 }
 
-export function writeStep(frame: mut<Frame>, at: StepRef): void {
-    const graph = rowAt(frame.cleanup.generals, at.plan.position);
+export function writeStep(frame: mut<Frame>, page: Source, at: StepRef): void {
+    const graph = rowAt(page.cleanup.generals, at.plan.position);
     const step = rowAt(graph.steps, at.position);
     if (is<Guarded>(step)) {
         const test = sampled(frame, step.sample);
         const chosen = step.yes;
         const other = step.no;
         frame.begin();
-        if (chosen !== null) writeStep(frame, chosen);
+        if (chosen !== null) writeStep(frame, page, chosen);
         const yes = frame.end();
         frame.begin();
-        if (other !== null) writeStep(frame, other);
+        if (other !== null) writeStep(frame, page, other);
         const no = frame.end();
         frame.statement(new Branch(test, yes, no));
         return;
     }
     applyChanges(frame, step.before);
-    const work = step.work;
-    if (is<Install>(work)) entryBlock(frame, work.entry);
+    const work: borrow<Work> = step.work;
+    if (is<Install>(work)) entryBlock(frame, page, work.entry);
     else {
         const before = frame.selectedFailure;
         const remember = frame.rememberFailure;
-        const failed = step.failure;
+        const failed: borrow<Departure | null> = step.failure;
         if (failed !== null) {
             frame.begin();
-            depart(frame, failed);
-            frame.selectedFailure = frame.end();
+            depart(frame, page, failed);
+            const completedBlock = frame.end();
+            frame.selectedFailure = completedBlock;
         } else frame.selectedFailure = null;
         frame.rememberFailure = false;
-        writeEnd(frame, work, step.site);
+        writeEnd(frame, page, work, step.site);
         frame.selectedFailure = before;
         frame.rememberFailure = remember;
     }
     const next = step.success;
-    if (next !== null) writeStep(frame, next);
+    if (next !== null) writeStep(frame, page, next);
 }

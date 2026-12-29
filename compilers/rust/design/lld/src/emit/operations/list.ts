@@ -3,6 +3,7 @@
  * Excludes: Visiting operands or recovering a shared decision.
  */
 
+import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -11,7 +12,13 @@ import type { Split } from "@core/bodies/statements";
 import type { Pair } from "../../tree/statement.js";
 
 /** [lld] Compare the saved index and length with the selected policy before native indexing. */
-export function bound(frame: mut<Frame>, check: BoundCheck, index: ExpressionId, length: ExpressionId): void {
+export function bound(
+    frame: mut<Frame>,
+    page: Source,
+    check: BoundCheck,
+    index: ExpressionId,
+    length: ExpressionId,
+): void {
     design();
 }
 

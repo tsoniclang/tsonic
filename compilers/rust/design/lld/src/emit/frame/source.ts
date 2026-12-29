@@ -3,6 +3,10 @@
  * Excludes: Program body tables, substitution and verification pools.
  */
 
+import type { Program } from "@program/rows/program";
+import type { Layout } from "../../layout/layout.js";
+import type { Cleanup } from "@program/targets/control/cleanup";
+import { type owned } from "@platform/core";
 import { design } from "../../../design.js";
 import type { borrow, uint32 } from "@platform/core";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
@@ -11,4 +15,20 @@ import type { Selection } from "@program/targets/control/select";
 /** [lld] Return selection.body(number, domain). Rust admission has already rejected any device demand. Borrow only within this selection. */
 export function selectedBody(selection: Selection, number: uint32, domain: Domain): borrow<SelectedBody, selection> {
     design();
+}
+
+/** [lld] Read shared answers throughout native tree construction. */
+export class Source {
+    /** [lld] Immutable program declarations. */
+    readonly program: borrow<Program, program>;
+    /** [lld] Selected layouts and linked facts. */
+    readonly layout: borrow<Layout, layout>;
+    /** [lld] Stamped body supplying statements, expressions, bindings and events. */
+    readonly body: borrow<SelectedBody, body>;
+    /** [lld] Single projection for the chosen Rust storage. */
+    readonly cleanup: Cleanup;
+    /** [lld] Retain the inputs independently of the mutable native tree. */
+    constructor(program: Program, layout: Layout, body: SelectedBody, cleanup: owned<Cleanup>) {
+        design();
+    }
 }

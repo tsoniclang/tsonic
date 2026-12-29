@@ -1,3 +1,5 @@
+import type { List } from "@platform/list";
+import type { BindingRef } from "@core/bodies/structure";
 import { Host } from "@program/targets/control/bodies";
 import { type ClosureKey, type DeliveryKey } from "@core/storage/key";
 import { rowCount, rowAt } from "@platform/list";
@@ -109,7 +111,7 @@ export class Environments {
             const number = selected.facts.bodies.closure(key);
             if (!selected.facts.index.body(number)) continue;
             const body = selected.body(number, host);
-            const captures = body.signature.captures;
+            const captures: borrow<List<BindingRef>> = body.signature.captures;
             if (rowCount(captures) === 0) continue;
             const type = program.closure(key).type;
             this.variants.insert(type.position, key.position, 1);

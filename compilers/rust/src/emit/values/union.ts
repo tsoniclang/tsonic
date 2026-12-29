@@ -1,3 +1,6 @@
+import type { Source } from "../frame/source.js";
+import type { borrow } from "@platform/core";
+import type { Program } from "@program/rows/program";
 import { type Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type mut, type uint32 } from "@platform/core";
@@ -39,34 +42,41 @@ export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: I
     return tree.expressions.add(new Remap(value, tree.mappings.run(arms), false, false));
 }
 
-export function test(frame: mut<Frame>, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
-    const type = frame.body.expression(row.value.expression).type;
-    const forms = new Forms(frame.link.program, frame.link.layout);
+export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
+    const type = page.body.expression(row.value.expression).type;
+    const forms = new Forms(page.program, page.layout);
     let tags = new IdList<VariantPath>();
     for (let i: uint32 = 0; i < rowCount(row.types); i += 1) {
-        const arm = tag(frame.link.tree, forms, type, rowAt(row.types, i), row.value.mode.read());
-        tags.append(frame.link.tree.tags.add(arm));
+        const arm = tag(frame.tree, forms, type, rowAt(row.types, i), row.value.mode.read());
+        tags.append(frame.tree.tags.add(arm));
     }
-    return frame.expression(new Matches(value, frame.link.tree.tags.run(tags)));
+    const pattern = new Matches(value, frame.tree.tags.run(tags));
+    return frame.expression(pattern);
 }
-export function widen(frame: mut<Frame>, row: Cast<Use>, value: ExpressionId, target: TypeId): ExpressionId | null {
-    const type = frame.body.expression(row.value.expression).type;
+export function widen(
+    frame: mut<Frame>,
+    page: Source,
+    row: Cast<Use>,
+    value: ExpressionId,
+    target: TypeId,
+): ExpressionId | null {
+    const type = page.body.expression(row.value.expression).type;
     if (type.same(target)) return value;
-    const forms = new Forms(frame.link.program, frame.link.layout);
-    if (frame.link.program.types.kind(target).same(kindUnion)) {
-        if (absence(frame.link.program, type)) return frame.expression(new Optional(null));
-        if (!frame.link.program.types.kind(type).same(kindUnion))
-            return pack(frame.link.tree, forms, target, type, value);
+    const forms = new Forms(page.program, page.layout);
+    if (page.program.types.kind(target).same(kindUnion)) {
+        if (absence(page.program, type)) return frame.expression(new Optional(null));
+        if (!page.program.types.kind(type).same(kindUnion)) return pack(frame.tree, forms, target, type, value);
         let maps = new IdList<Mapping>();
-        for (let i: uint32 = 0; i < frame.link.program.types.memberCount(type); i += 1) {
-            const arm = frame.link.program.types.member(type, i);
-            const from = tag(frame.link.tree, forms, type, arm, row.value.mode.read());
-            const to = tag(frame.link.tree, forms, target, arm, row.value.mode.read());
-            maps.append(frame.link.tree.mappings.add(new Mapping(from, to, "same")));
+        for (let i: uint32 = 0; i < page.program.types.memberCount(type); i += 1) {
+            const arm = page.program.types.member(type, i);
+            const from = tag(frame.tree, forms, type, arm, row.value.mode.read());
+            const to = tag(frame.tree, forms, target, arm, row.value.mode.read());
+            maps.append(frame.tree.mappings.add(new Mapping(from, to, "same")));
         }
-        return frame.expression(new Remap(value, frame.link.tree.mappings.run(maps), row.value.mode.read(), false));
+        const mapping = new Remap(value, frame.tree.mappings.run(maps), row.value.mode.read(), false);
+        return frame.expression(mapping);
     }
-    if (frame.link.program.types.kind(type).same(kindUnion))
-        return selectArm(frame.link.tree, forms, new ArmSource(type, value, row.value.mode.read(), false), target);
+    if (page.program.types.kind(type).same(kindUnion))
+        return selectArm(frame.tree, forms, new ArmSource(type, value, row.value.mode.read(), false), target);
     return value;
 }

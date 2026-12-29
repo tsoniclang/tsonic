@@ -1,3 +1,5 @@
+import type { Source } from "../frame/source.js";
+import { Error } from "@platform/core";
 import { array } from "../values/array.js";
 import { IdList } from "@base/identity/list";
 import { type uint32 } from "@platform/core";
@@ -16,58 +18,59 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { AppendRange, FieldGroup, Initializer } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 
-export function completeReceiver(frame: mut<Frame>, receiver: BindingRef): ExpressionId {
-    const type = frame.body.binding(receiver).type;
-    const kind = frame.link.program.types.kind(type);
+export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
+    const type = page.body.binding(receiver).type;
+    const kind = page.program.types.kind(type);
     if (kind.same(kindList)) return frame.local(receiver);
     if (kind.same(kindArray)) {
         let elements = new IdList<Expression>();
-        const length = frame.link.program.types.size(frame.link.program.types.extent(type));
+        const length = page.program.types.size(page.program.types.extent(type));
+        if (length === null) throw new Error("Missing closed Rust array length");
         for (let i: uint32 = 0; i < length; i += 1) {
             const part = frame.part(receiver, i);
-            elements.append(frame.link.tree.read(part));
+            elements.append(frame.tree.read(part));
         }
-        return array(frame, type, elements);
+        return array(frame, page, type, elements);
     }
-    const fields = frame.link.program.fieldsOf(type);
+    const fields = page.program.fieldsOf(type);
     let initializers = new IdList<Named>();
     if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const part = frame.part(receiver, i);
-            const value = frame.link.tree.read(part);
-            const name = fieldPath(frame.link.program, frame.link.layout.fields, type, i);
-            initializers.append(frame.link.tree.initializers.add(new Named(name, value)));
+            const value = frame.tree.read(part);
+            const name = fieldPath(page.program, page.layout.fields, type, i);
+            initializers.append(frame.tree.initializers.add(new Named(name, value)));
         }
     }
-    const values = frame.link.tree.initializers.run(initializers);
-    return frame.expression(
-        new ObjectValue(frame.link.layout.structs.path(type), values, identity(frame.link.program, type)),
-    );
+    const values = frame.tree.initializers.run(initializers);
+    return frame.expression(new ObjectValue(page.layout.structs.path(type), values, identity(page.program, type)));
 }
 export function installField(
     frame: mut<Frame>,
+    page: Source,
     receiver: BindingRef,
     field: Initializer<Use>,
     value: ExpressionId,
 ): void {
-    const type = frame.body.binding(receiver).type;
-    if (frame.link.program.types.kind(type).same(kindList)) {
+    const type = page.body.binding(receiver).type;
+    if (page.program.types.kind(type).same(kindList)) {
         const target = frame.local(receiver);
         frame.statement(new PushItem(target, value));
     } else {
         const fieldName = frame.part(receiver, field.position);
         frame.statement(new Hold(fieldName, value));
     }
-    applyChanges(frame, eventAt(frame.body, field.install).changes);
+    applyChanges(frame, eventAt(page.body, field.install).changes);
 }
 
 export function appendRange(
     frame: mut<Frame>,
+    page: Source,
     receiver: BindingRef,
     range: AppendRange<Use>,
     value: ExpressionId,
 ): void {
-    const at = eventAt(frame.body, range.install);
+    const at = eventAt(page.body, range.install);
     const target = frame.local(receiver);
     frame.statement(new Grow(target, value, !range.source.mode.owned()));
     applyChanges(frame, at.changes);

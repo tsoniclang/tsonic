@@ -12,6 +12,6 @@ import type { Routine } from "../tree/routine.js";
 import type { Link } from "./frame/link.js";
 
 /** [lld] Borrow selectedBody, read needsFrame, assign homes in binding order, project cleanup once and emit the root sequence. Seal native continuations and return the single closed routine, including the pinned future only for a resumable activation. */
-export function writeBody(link: mut<Link>, selection: Selection, number: uint32, domain: Domain): Routine | Refusal {
+export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Routine | Refusal {
     design();
 }

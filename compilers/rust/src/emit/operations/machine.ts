@@ -1,3 +1,8 @@
+import type { Facts } from "@program/targets/selection/facts";
+import type { Source } from "../frame/source.js";
+import type { borrow } from "@platform/core";
+import type { Layout } from "../../layout/layout.js";
+import type { Program } from "@program/rows/program";
 import { is, type mut, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
 import { type IdList } from "@base/identity/list";
@@ -43,13 +48,14 @@ function instruction(
 
 export function machineCall(
     frame: mut<Frame>,
+    page: Source,
     target: MachineTarget,
     call: Call<Use, Invocation>,
     values: IdList<Expression>,
 ): ExpressionId | null {
-    const layout = frame.link.layout;
-    const selection = layout.selection.facts;
-    const program = frame.link.program;
+    const layout: borrow<Layout> = page.layout;
+    const selection: borrow<Facts> = layout.selection.facts;
+    const program: borrow<Program> = page.program;
     const op = target.operation;
     const clone = cloneOf(op);
     let growth: Growth | null = null;
@@ -71,12 +77,12 @@ export function machineCall(
     let kind = program.types.kind(type);
     if (is<ListAction>(op) && listAppendOwned.same(op.action)) {
         const source = rowAt(call.inputs, 2);
-        kind = program.types.kind(frame.body.expression(source.expression).type);
+        kind = program.types.kind(page.body.expression(source.expression).type);
     }
     const executor = policy !== 0 && layout.releaseExecutor(type) !== null;
     const element = new MachineElement(carrier, kind, pointerClass(program, type), policy, executor);
-    const place = placeText(program, eventAt(frame.body, call.invoke).site);
-    const native = instruction(target, frame.link.tree.expressions.run(values), element, place, growth);
+    const place = placeText(program, eventAt(page.body, call.invoke).site);
+    const native = instruction(target, frame.tree.expressions.run(values), element, place, growth);
     if (native === null || (native.premise !== null && !call.target.acknowledged)) return null;
     return frame.expression(native);
 }

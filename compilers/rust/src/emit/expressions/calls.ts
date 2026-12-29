@@ -1,3 +1,6 @@
+import type { Source } from "../frame/source.js";
+import type { borrow } from "@platform/core";
+import type { Target as SharedTarget } from "@program/targets/control/bodies";
 import { jobAt } from "../operations/job.js";
 import { Id } from "@base/identity/id";
 import { rowCount, rowAt } from "@platform/list";
@@ -26,48 +29,52 @@ import type { Expression } from "../../tree/expression.js";
 
 export function prepareCall(
     frame: mut<Frame>,
-    expression: SelectedExpression,
+    page: Source,
     call: Call<Use, Invocation>,
     values: mut<IdList<Expression>>,
 ): ExpressionId {
-    const callee = call.callee;
-    const dest = callee === null ? frame.expression(new Truth(false)) : operand(frame, callee);
-    const receiver = call.receiver;
-    if (receiver !== null) values.append(operand(frame, receiver));
+    const callee: borrow<Use | null> = call.callee;
+    const dest = callee === null ? frame.expression(new Truth(false)) : operand(frame, page, callee);
+    const receiver: borrow<Use | null> = call.receiver;
+    if (receiver !== null) values.append(operand(frame, page, receiver));
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
-        const value = operand(frame, rowAt(call.inputs, i));
-        values.append(jobAt(frame, call.target, i, value));
+        const value = operand(frame, page, rowAt(call.inputs, i));
+        values.append(jobAt(frame, page, call.target, i, value));
     }
     return dest;
 }
 
-export function handoff(frame: mut<Frame>, call: Call<Use, Invocation>, values: mut<IdList<Expression>>): void {
-    const receiver = call.receiver;
+export function handoff(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): void {
+    const receiver: borrow<Use | null> = call.receiver;
     const offset: uint32 = receiver === null ? 0 : 1;
     for (let i: uint32 = 0; i < values.count(); i += 1) {
-        const use = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
+        const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         if (use.activation !== null && is<Lend>(use.access)) {
             const value = values.at(i);
-            values.replace(
-                i,
-                frame.expression(new Address(value, use.mode.mutable(), frame.link.tree.isReference(value))),
-            );
+            const byReference = frame.tree.isReference(value);
+            values.replace(i, frame.expression(new Address(value, use.mode.mutable(), byReference)));
         }
     }
-    applyChanges(frame, eventAt(frame.body, call.handoff).changes);
-    if (call.target.requiresExecutor) callerArgument(frame.link.tree, values, call.target.retainsTask);
+    applyChanges(frame, eventAt(page.body, call.handoff).changes);
+    if (call.target.requiresExecutor) callerArgument(frame.tree, values, call.target.retainsTask);
 }
 
 export function invoke(
     frame: mut<Frame>,
+    page: Source,
     call: Call<Use, Invocation>,
     target: ExpressionId,
     values: IdList<Expression>,
 ): ExpressionId | null {
-    const invocation = call.target;
-    const destination = invocation.target;
-    if (is<MachineTarget>(destination)) return machineCall(frame, destination, call, values);
-    const args = frame.link.tree.expressions.run(values);
+    const invocation: borrow<Invocation> = call.target;
+    const destination: borrow<SharedTarget> = invocation.target;
+    if (is<MachineTarget>(destination)) return machineCall(frame, page, destination, call, values);
+    const args = frame.tree.expressions.run(values);
     const fails = invocation.fails;
     let result: ExpressionId;
     if (is<Callable>(destination)) {
@@ -75,10 +82,10 @@ export function invoke(
     } else if (is<DispatchSlot>(destination)) {
         result = frame.expression(new Dispatch(destination.position, args, fails, null));
     } else if (is<Id<InstanceKey>>(destination)) {
-        result = frame.expression(new Invoke(frame.link.layout.routines.at(destination), args, fails));
+        result = frame.expression(new Invoke(page.layout.routines.at(destination), args, fails));
     } else {
         const path = is<Id<ClosureKey>>(destination)
-            ? frame.link.layout.routines.closure(destination)
+            ? page.layout.routines.closure(destination)
             : externalName(destination);
         result = frame.expression(new Builtin(concat("crate::", path), args, fails));
     }

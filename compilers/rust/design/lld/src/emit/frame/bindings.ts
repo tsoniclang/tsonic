@@ -10,7 +10,9 @@ import type { borrow, mut, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 import type { Type } from "../../tree/type.js";
-import type { Link } from "./link.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Layout } from "../../layout/layout.js";
+import type { Program } from "@program/rows/program";
 
 /** [lld] The physical representation chosen once for this binding. */
 export class Home {
@@ -32,7 +34,7 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
 }
 
 /** [lld] Use body.bindings in position order. Choose scalar, Rust reference, stable cell, separate initialized parts or frame field. Honor requiresBacking and the six storage.list demands. A null list never permits specialization. */
-export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
+export function homes(tree: mut<Tree>, program: Program, layout: Layout, body: SelectedBody): List<Home> {
     design();
 }
 

@@ -1,3 +1,4 @@
+import type { Source } from "../frame/source.js";
 import { type uint32, is } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
@@ -12,19 +13,24 @@ import type { Change } from "@program/targets/control/events";
 import type { List } from "@platform/list";
 import type { SourceSite } from "@program/rows/program";
 
-export function writeEnd(frame: mut<Frame>, end: End, site: SourceSite): void {
+export function writeEnd(frame: mut<Frame>, page: Source, end: End, site: SourceSite): void {
     if (is<EndValue>(end)) {
-        const value = location(frame, end.value);
-        const executor = frame.link.layout.releaseExecutor(end.type) !== null;
-        if (frame.link.layout.drops(frame.link.program, end.type) && frame.selectedFailure === null) {
+        const value = location(frame, page, end.value);
+        const executor = page.layout.releaseExecutor(end.type) !== null;
+        if (page.layout.drops(page.program, end.type) && frame.selectedFailure === null) {
             frame.statement(new Destroy(value, true, executor));
-        } else frame.statement(new EndCall(value, frame.selectedFailure, frame.rememberFailure, executor));
+        } else {
+            const action = new EndCall(value, frame.selectedFailure, frame.rememberFailure, executor);
+            frame.statement(action);
+        }
     } else if (is<EndOffer>(end)) {
-        frame.statement(new EndCall(null, frame.selectedFailure, frame.rememberFailure, false));
+        const action = new EndCall(null, frame.selectedFailure, frame.rememberFailure, false);
+        frame.statement(action);
     } else if (is<EndRange>(end)) {
         const value = frame.local(end.source);
-        const executor = frame.link.layout.releaseExecutor(end.element) !== null;
-        frame.statement(new EndCall(value, frame.selectedFailure, frame.rememberFailure, executor));
+        const executor = page.layout.releaseExecutor(end.element) !== null;
+        const action = new EndCall(value, frame.selectedFailure, frame.rememberFailure, executor);
+        frame.statement(action);
     } else {
         const value = frame.local(end.binding);
         frame.statement(new Destroy(value, true, false));
@@ -40,7 +46,7 @@ export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
         if (except === null) frame.statement(new Assign(target, value));
         else {
             const key = frame.flag(except);
-            const test = frame.link.tree.read(key);
+            const test = frame.tree.read(key);
             frame.begin();
             frame.statement(new Assign(target, value));
             const no = frame.end();

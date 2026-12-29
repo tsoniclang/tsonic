@@ -1,3 +1,4 @@
+import type { borrow } from "@platform/core";
 import { type Assembly } from "@program/rows/program";
 import { is, move, type mut, type owned } from "@platform/core";
 
@@ -25,7 +26,7 @@ export class Selected {
 
 export function selectExports(assembly: mut<Assembly>, options: RustOptions): Selected | Refusal {
     const result = select(assembly, options.entries);
-    const program = assembly.program;
+    const program: borrow<Program> = assembly.program;
     if (is<SelectionIssue>(result)) {
         const at = result.position;
         const message = at === null ? result.reason : concat(result.reason, concat(" at choice ", decimal(at)));

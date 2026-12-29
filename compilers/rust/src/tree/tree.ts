@@ -527,7 +527,7 @@ export class Tree {
     addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
         this.destinationsOf(statement);
         if (is<PushItem | Grow>(statement)) {
-            const expr = this.expressions.at(statement.target);
+            const expr = this.expressions.at(is<PushItem>(statement) ? statement.target : statement.target);
             if (is<Variable>(expr)) this.assigned(expr.name, true);
         }
         if (is<Request>(statement)) this.assigned(statement.source, true);
