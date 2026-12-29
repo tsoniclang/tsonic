@@ -367,14 +367,16 @@ export class LoopControl implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Supply the tested value and its false edge together, or omit both. */
-export class LoopTest<U> {
-    /** [lld] Move the pair apart once in the Loop constructor. */
-    readonly predicate: origins<U, predicate>;
-    /** [lld] The false edge has its own Leave before the break destination. */
-    readonly leave: Point;
+/** [lld]
+ * The position of the test and its false edge are copyable control facts.
+ * Keep the predicate as a direct owned input. Its generic type may carry a
+ * finish duty and cannot be taken through a narrowed optional container.
+ */
+export class LoopTest implements ImplicitlyCopyable {
+    readonly testAfterBody: boolean;
+    readonly exhausted: Point | null;
 
-    constructor(predicate: owned<U>, leave: Point) {
+    constructor(testAfterBody: boolean, exhausted: Point | null) {
         design();
     }
 }
@@ -404,8 +406,8 @@ export class Loop<U> {
 
     constructor(
         initial: StatementRef | null,
-        test: owned<LoopTest<U> | null>,
-        testAfterBody: boolean,
+        test: owned<U | null>,
+        controlTest: LoopTest,
         control: LoopControl,
         step: StatementRef | null,
     ) {
