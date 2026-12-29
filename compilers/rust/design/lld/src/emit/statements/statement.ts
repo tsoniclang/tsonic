@@ -96,7 +96,7 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     design();
 }
 
-/** [lld] Evaluate source once. Use native for only for a compatible protocol, access, unchanged source and close. Emit the selected request, delivery, body and exhaustion. */
+/** [lld] Evaluate source once. Bind a saved producer to its one current rest slot. Use native for only for a compatible protocol, access, unchanged source and close. Emit the selected request, delivery, body and exhaustion. */
 function writeTraversal(
     frame: mut<Frame>,
     page: Source,

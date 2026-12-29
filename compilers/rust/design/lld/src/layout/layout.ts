@@ -85,6 +85,7 @@ export class Layout {
         design();
     }
 
+    /** [lld] Pass the selected executor at release unless the native AsyncSequence already owns it from the factory. */
     releaseExecutor(type: TypeId): string | null {
         design();
     }

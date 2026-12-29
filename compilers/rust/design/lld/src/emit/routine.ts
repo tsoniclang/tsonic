@@ -13,7 +13,7 @@ import type { Refusal } from "@program/targets/refusal";
 import type { Routine, Effects } from "../tree/routine.js";
 import type { Block } from "../tree/block.js";
 
-/** [lld] Use layout.selection, call writeBody once and attach the result to its module. Propagate the first refusal before output. */
+/** [lld] Use layout.selection and the associated instance owner for the impl lifetime, call writeBody once and attach the result to its module. Propagate the first refusal before output. */
 export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusal | null {
     design();
 }

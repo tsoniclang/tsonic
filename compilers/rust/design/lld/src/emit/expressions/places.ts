@@ -36,7 +36,7 @@ export function projectionPlace(page: Source, use: Use): borrow<Location | null,
     design();
 }
 
-/** [lld] At observe choose a copy, move, loan or pure selection. For a direct mutable read without a place use wholeBacking to mark an owned root mutable. Respect the receiving mode of an unsaved copy and retain any saved observation before addressing it. */
+/** [lld] At observe choose a copy, move, loan or pure selection. Keep an owned save intact until delivery. For a direct mutable read without a place use wholeBacking to mark an owned root mutable. Respect the receiving mode of an unsaved copy and retain any saved observation before addressing it. */
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     design();
 }

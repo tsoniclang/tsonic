@@ -89,7 +89,7 @@ export class Frame {
     directTarget(home: BindingRef): ClosureId | null {
         design();
     }
-    /** [lld] Query the body-local index of scopes that own at least one binding. */
+    /** [lld] Query the body-local index of scopes that own at least one binding with a declaration. */
     binds(scope: ScopeRef): boolean {
         design();
     }

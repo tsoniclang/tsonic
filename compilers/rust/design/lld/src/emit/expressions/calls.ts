@@ -15,7 +15,7 @@ import type { Expression as SelectedExpression, Invocation } from "@program/targ
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 
-/** [lld] Bind the native destination and prepare the observed arguments. The Rust provider has already excluded kernel demand. Perform all fallible adapter preparation while the caller still owns the values. */
+/** [lld] Bind the native destination and prepare arguments through each named deferred child before borrowing its place. The Rust provider has already excluded kernel demand. Perform all fallible adapter preparation while the caller still owns the values. */
 export function prepareCall(
     frame: mut<Frame>,
     page: Source,

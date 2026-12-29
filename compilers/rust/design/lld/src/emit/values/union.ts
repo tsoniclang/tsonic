@@ -58,7 +58,7 @@ export function storedView(page: Source, use: Use): boolean {
     design();
 }
 
-/** [lld] Construct the receiving union once at a call or return whose supplied operand is a narrower type. */
+/** [lld] Construct the receiving union once from the materialized save type and mode, or the original operand if unsaved. */
 export function deliverUnion(
     frame: mut<Frame>,
     page: Source,
