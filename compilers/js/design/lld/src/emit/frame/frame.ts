@@ -13,7 +13,7 @@ import { Protect, type Statement } from "../../tree/statement.js";
 import { type ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import type { Homes } from "./bindings.js";
-import type { StatementRef } from "@core/bodies/structure";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Context } from "@program/targets/control/events";
 import type { SourceSite } from "@program/rows/program";
 
@@ -40,6 +40,8 @@ export class Frame {
     readonly initial: Context;
     /** [lld] Active lexical finalizer during emission, restored after each nested finalizer. */
     active: StatementRef | null;
+    /** [lld] Only while emitting close work for native yield*, the selected producer binding whose return the delegation performs. */
+    delegated: BindingRef | null;
     /** [lld] Number of enclosing native source catches while emitting their protected children. */
     handlers: uint32;
     /** [lld] Count the emitted offers guarded against close. A catch only needs a rethrow when this changes across its body. */

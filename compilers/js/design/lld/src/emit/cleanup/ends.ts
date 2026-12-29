@@ -20,8 +20,8 @@ import type { SourceSite } from "@program/rows/program";
 import type { End } from "@program/targets/control/cleanup";
 import type { Guard, Change } from "@program/targets/control/events";
 
-/** [lld] An EndValue needs native work for an explicit hook or an active release. The platform reclaims other owners. Other kinds keep their projected work. */
-export function nativeEnd(source: Source, work: End): boolean {
+/** [lld] An EndValue needs native work for an explicit hook or an active release. The platform reclaims other owners. A native delegation consumes the direct end of that exact producer during close. Other kinds keep their projected work. */
+export function nativeEnd(frame: Frame, source: Source, work: End): boolean {
     design();
 }
 

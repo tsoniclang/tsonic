@@ -140,7 +140,7 @@ export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Evaluate the offer once. Transfer on delivery, delegate only when selected and end any held offer on its supplied close path. Begin a guarded close before the closed-path work. */
+/** [lld] Evaluate the offer once. Transfer on delivery, delegate only when selected and end any held offer on its supplied close path. Begin a guarded close before the closed-path work. For native yield* mark Offer.value.save as already closed only while emitting that path. */
 export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     design();
 }
