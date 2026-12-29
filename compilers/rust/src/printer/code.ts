@@ -1,9 +1,9 @@
 import { Truth, TailValue, IfValue, Fallible } from "../tree/expression.js";
-import { sequence } from "./statement.js";
+import { block, sequence } from "./statement.js";
 import type { ArrowForm } from "../tree/type.js";
 import { Instruction } from "../tree/expression.js";
 import { MachinePrinter } from "./machine.js";
-import { beginInvocation, functionItem, jobEnd, beginTask, openCall, closeCall, taskResult } from "./types.js";
+import { functionItem, jobEnd, beginTask, openCall, closeCall, taskResult } from "./types.js";
 import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
@@ -86,12 +86,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
         return;
     }
     if (is<Fallible>(row)) {
-        out.text("match ");
-        printExpression(out, tree, row.value, false);
-        out.text(" { Ok(value) => value, Err(ts0_error) => { ");
-        sequence(out, tree, row.failed);
-        out.text(" } }");
-        return;
+        return fallible(out, tree, row);
     }
     if (is<IfValue>(row)) {
         const yes = row.yes;
@@ -188,6 +183,21 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
         invocation(out, tree, row, propagate);
     }
 }
+function fallible(out: mut<Writer>, tree: Tree, row: Fallible): void {
+    out.text("match ");
+    printExpression(out, tree, row.value, false);
+    out.text(" {");
+    out.depth += 1;
+    out.line();
+    out.text(row.unit ? "Ok(()) => ()," : "Ok(value) => value,");
+    out.line();
+    out.text("Err(ts0_error) => ");
+    block(out, tree, row.failed);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
 function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressions.at(id);
     if (is<Literal>(row)) {
@@ -611,21 +621,22 @@ function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean)
 }
 function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolean): void {
     const form = row.form;
-    const exclusive = form !== null && (form.consumes || form.exclusive);
-    out.text(exclusive ? "{ let function = &mut " : "{ let function = &");
-    if (tree.isReference(row.callee)) {
-        out.text("*");
+    const grouped = !is<Variable>(tree.expressions.at(row.callee));
+    if (grouped) {
+        out.text("(");
     }
     plain(out, tree, row.callee, true);
-    out.text("; ");
-    beginInvocation(out, form);
+    if (grouped) {
+        out.text(")");
+    }
+    out.text(form !== null && form.pointer ? "(" : ".call(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) {
             out.text(", ");
         }
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
-    out.text(") }");
+    out.text(")");
     callResult(out, row.fails, propagate);
 }
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {

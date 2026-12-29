@@ -1,4 +1,4 @@
-import { NextItem, CloseResult } from "../tree/statement.js";
+import { UnitChain, PassEnd, ReportEnd, SaveEnd, NextItem, CloseResult } from "../tree/statement.js";
 import { Remember } from "../tree/statement.js";
 import { quote } from "./words.js";
 import { enqueue } from "./release/work.js";
@@ -85,6 +85,20 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<UnitChain>(row)) {
+        return unitChain(out, tree, row);
+    }
+    if (is<ReportEnd>(row)) {
+        const failed = row.failed;
+        if (failed === null) {
+            out.text(concat(binding(tree, row.result), "?;"));
+        } else {
+            out.text(concat("if let Err(ts0_error) = ", binding(tree, row.result)));
+            out.text(" ");
+            block(out, tree, failed);
+        }
+        return;
+    }
     if (is<NextItem>(row)) {
         out.text("let Some(");
         out.text(binding(tree, row.target));
@@ -166,6 +180,10 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         block(out, tree, row.failed);
         return;
     }
+    continuation(out, tree, row);
+}
+
+function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<PinnedFrame>(row)) {
         return pinned(out, tree, row);
     }
@@ -392,8 +410,35 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
     out.line();
     out.text("}");
 }
+function unitChain(out: mut<Writer>, tree: Tree, row: UnitChain): void {
+    const name = binding(tree, row.result);
+    out.text(concat("let ", concat(name, " = ")));
+    printExpression(out, tree, tree.expressions.item(row.calls, 0), false);
+    out.depth += 1;
+    for (let i: uint32 = 1; i < row.calls.count; i += 1) {
+        out.line();
+        out.text(".and_then(|()| ");
+        printExpression(out, tree, tree.expressions.item(row.calls, i), false);
+        out.text(")");
+    }
+    out.depth -= 1;
+    out.text(";");
+    out.line();
+    out.text(endCall(true, row.executor));
+    expression(out, tree, row.owner);
+    endTail(out, row.executor);
+    out.text("?;");
+    out.line();
+    out.text(name);
+}
+
 function returned(out: mut<Writer>, tree: Tree, row: Return): void {
     const value = row.value;
+    if (row.direct && value !== null) {
+        out.text("return ");
+        printExpression(out, tree, value, false);
+        return;
+    }
     out.text("return");
     if (row.failure) {
         out.text(" Err(");
@@ -492,7 +537,9 @@ function endings(out: mut<Writer>, tree: Tree, row: Endings): void {
 function end(out: mut<Writer>, tree: Tree, row: End): void {
     const value = row.value;
     const failed = row.failed;
-    if (failed !== null) {
+    if (is<SaveEnd>(failed)) {
+        out.text(concat("let ", concat(binding(tree, failed.result), " = ")));
+    } else if (failed !== null && !is<PassEnd>(failed)) {
         out.text("if let Err(ts0_error) = ");
     }
     if (value === null) {
@@ -504,6 +551,10 @@ function end(out: mut<Writer>, tree: Tree, row: End): void {
     }
     if (failed === null) {
         out.text('.expect("infallible end");');
+    } else if (is<PassEnd>(failed)) {
+        out.text("?;");
+    } else if (is<SaveEnd>(failed)) {
+        out.text(";");
     } else if (is<Remember>(failed)) {
         out.text(" { ts0_last_end = Some(ts0_error); }");
     } else {

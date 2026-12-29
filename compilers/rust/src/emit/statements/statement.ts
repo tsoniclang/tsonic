@@ -3,7 +3,10 @@ import type { Invocation } from "@program/targets/control/bodies";
 import { pack } from "../values/arm.js";
 import { optionalPayload } from "@program/types/type-contents";
 import type { ClosureKey } from "@core/storage/key";
-import { FunctionValue } from "@core/bodies/expressions";
+import { Return as NativeReturn } from "../../tree/statement.js";
+import { Raise } from "@program/targets/control/events";
+import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
+import { Call, FunctionValue } from "@core/bodies/expressions";
 import { Id } from "@base/identity/id";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
@@ -67,7 +70,7 @@ import { suspend } from "../suspension/resume.js";
 import { save } from "../expressions/places.js";
 import { replace } from "./stores.js";
 import { TraversalInput, request, deliver, close } from "./iteration.js";
-import { depart } from "./exits.js";
+import { depart, chainStart, writeChain, directFinish } from "./exits.js";
 import type { ConstantId } from "@core/storage/constant";
 import type { Expression } from "../../tree/expression.js";
 import { constant } from "../values/constant.js";
@@ -162,10 +165,15 @@ function writeSequence(frame: mut<Frame>, page: Source, id: StatementRef, node: 
     const region = rowAt(page.cleanup.regions, node.scope.position);
     finishScope(frame, region);
     point(frame, page, node.enter);
-    for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
+    const first = chainStart(frame, page, node);
+    for (let i: uint32 = 0; i < first; i += 1) {
         writeStatement(frame, page, rowAt(node.children, i));
     }
-    point(frame, page, node.fallthrough);
+    if (first < rowCount(node.children)) {
+        writeChain(frame, page, node, first);
+    } else {
+        point(frame, page, node.fallthrough);
+    }
 }
 
 function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: Evaluate<Use>): void {
@@ -570,6 +578,28 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
         depart(frame, page, left.transfer, null, null);
     }
 }
+function returnsCall(frame: Frame, page: Source, id: StatementRef): boolean {
+    if (!page.body.signature.fails || is<SequenceBody | AsyncSequence | Task>(page.body.form)) {
+        return false;
+    }
+    const statement: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    if (!is<ReturnValue<Use>>(statement)) {
+        return false;
+    }
+    const input: borrow<Use | null> = statement.value;
+    if (input === null || input.save !== null) {
+        return false;
+    }
+    const source = page.body.expression(input.expression);
+    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    if (!is<Call<Use, Invocation>>(call) || !call.target.fails || !source.type.same(page.body.signature.result.type)) {
+        return false;
+    }
+    const event = eventAt(page.body, call.invoke);
+    const failed: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+    return is<Path>(failed) && is<Raise>(failed.transfer.pending.reason) && directFinish(page, failed.transfer);
+}
+
 function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: ExpressionId | null): void {
     const events: borrow<List<SharedEvent>> = page.body.statement(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
@@ -580,6 +610,12 @@ function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: Express
         const answers = outcomesAt(event, frame.context);
         const exit: borrow<Outcome | null> = answers.left;
         if (is<Path>(exit)) {
+            if (value !== null && directFinish(page, exit.transfer) && returnsCall(frame, page, id)) {
+                let result = new NativeReturn(value, false, false);
+                result.direct = true;
+                frame.statement(result);
+                return;
+            }
             depart(frame, page, exit.transfer, value, null);
             return;
         }

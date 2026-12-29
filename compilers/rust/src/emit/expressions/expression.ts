@@ -3,6 +3,7 @@ import { Host } from "@program/targets/control/bodies";
 import type { Departure } from "@program/targets/control/events";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
+import { kindVoid } from "@types/domains/domains";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import type { Element as SharedElement } from "@core/bodies/expressions";
 import type { Facts } from "@program/targets/selection/facts";
@@ -518,7 +519,8 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
         frame.begin();
         depart(frame, page, exit, null, null);
         const failed = frame.end();
-        return frame.expression(new Fallible(value, failed));
+        const unit = page.program.types.kind(page.body.expression(id).type).same(kindVoid);
+        return frame.expression(new Fallible(value, failed, unit));
     }
     return value;
 }

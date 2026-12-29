@@ -1,3 +1,17 @@
+import { type borrow } from "@platform/core";
+import { kindVoid } from "@types/domains/domains";
+import { type Sequence, Evaluate, type StatementKind } from "@core/bodies/statements";
+import { type StatementRef } from "@core/bodies/structure";
+import { type ExpressionKind, Call, Read, Literal } from "@core/bodies/expressions";
+import { type Invocation } from "@program/targets/control/bodies";
+import { type ItemDelivery, type Suspension, type Outcome, type Use, Path } from "@program/targets/control/events";
+import { type End, type GeneralRef, OrderedStart, Ordered, EndValue } from "@program/targets/control/cleanup";
+import { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
+import { UnitChain } from "../../tree/statement.js";
+import { prepareCall, handoff, invoke } from "../expressions/calls.js";
+import { location } from "../expressions/places.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
 import { appendRow } from "@platform/list";
 import { FinalizerRoute } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/frame.js";
@@ -146,4 +160,167 @@ function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: A
     const branch = frame.tree.addStatement(resume, false);
     appendRow(frame.routes, new FinalizerRoute(label, branch, payload !== null));
     frame.statement(new Pause(label, index, failed, payload));
+}
+
+// Compare the effective entry within the selected scope. Empty links can
+// separate the call site from the shared ordered end.
+function terminalEnd(page: Source, node: Sequence, exit: Departure): boolean {
+    if (!is<Finish>(exit.arrival) || rowCount(exit.changes) !== 0 || rowCount(exit.continuation) !== 0) {
+        return false;
+    }
+    let key = exit.entry;
+    for (let i: uint32 = 0; i < rowCount(page.cleanup.entries); i += 1) {
+        const entry = rowAt(page.cleanup.entries, key.position);
+        if (rowCount(entry.changes) !== 0 || rowCount(entry.sample) !== 0 || entry.install !== null) {
+            return false;
+        }
+        const start = entry.start;
+        const next = entry.success;
+        if (is<NoWork>(start)) {
+            if (is<Arrive>(next)) {
+                return false;
+            }
+            key = next;
+            continue;
+        }
+        const scope = entry.scope;
+        if (!is<OrderedStart>(start) || !is<Arrive>(next) || scope === null || scope.position !== node.scope.position) {
+            return false;
+        }
+        const region = rowAt(page.cleanup.regions, scope.position);
+        if (region === null) {
+            return false;
+        }
+        const order: borrow<Ordered | GeneralRef> = region.form;
+        if (!is<Ordered>(order) || start.index + 1 !== rowCount(order.ends)) {
+            return false;
+        }
+        const action = rowAt(order.ends, start.index);
+        const failed: borrow<Departure | null> = entry.onFailure;
+        return (
+            action.fails &&
+            action.condition === null &&
+            rowCount(action.before) === 0 &&
+            is<EndValue>(action.work) &&
+            failed !== null &&
+            is<Raise>(failed.pending.reason) &&
+            directFinish(page, failed)
+        );
+    }
+    return false;
+}
+
+function inlineInput(page: Source, use: Use): boolean {
+    if (
+        use.save !== null ||
+        rowCount(eventAt(page.body, use.observe).changes) !== 0 ||
+        rowCount(eventAt(page.body, use.handoff).changes) !== 0
+    ) {
+        return false;
+    }
+    const leaf: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    return is<Read | Literal>(leaf);
+}
+
+function unitCall(frame: Frame, page: Source, node: Sequence, id: StatementRef): boolean {
+    const statement: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    if (!is<Evaluate<Use>>(statement) || statement.value.save !== null) {
+        return false;
+    }
+    const source = page.body.expression(statement.value.expression);
+    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    if (
+        !is<Call<Use, Invocation>>(call) ||
+        !call.target.fails ||
+        !page.program.types.kind(source.type).same(kindVoid)
+    ) {
+        return false;
+    }
+    if (
+        rowCount(eventAt(page.body, call.handoff).changes) !== 0 ||
+        rowCount(eventAt(page.body, statement.value.observe).changes) !== 0 ||
+        rowCount(eventAt(page.body, statement.value.handoff).changes) !== 0
+    ) {
+        return false;
+    }
+    const callee: borrow<Use | null> = call.callee;
+    const receiver: borrow<Use | null> = call.receiver;
+    if ((callee !== null && !inlineInput(page, callee)) || (receiver !== null && !inlineInput(page, receiver))) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
+        if (!inlineInput(page, rowAt(call.inputs, i))) {
+            return false;
+        }
+    }
+    const invokeAt = eventAt(page.body, call.invoke);
+    if (!invokeAt.reachable || rowCount(invokeAt.changes) !== 0) {
+        return false;
+    }
+    const failed: borrow<Outcome | null> = outcomesAt(invokeAt, frame.context).failed;
+    return is<Path>(failed) && is<Raise>(failed.transfer.pending.reason) && terminalEnd(page, node, failed.transfer);
+}
+
+export function chainStart(frame: Frame, page: Source, node: Sequence): uint32 {
+    let first = rowCount(node.children);
+    if (
+        !page.body.signature.fails ||
+        is<ConstructorBody | Task | SequenceBody | AsyncSequence>(page.body.form) ||
+        !page.program.types.kind(page.body.signature.result.type).same(kindVoid)
+    ) {
+        return first;
+    }
+    const event = eventAt(page.body, node.fallthrough);
+    if (!event.reachable || rowCount(event.changes) !== 0) {
+        return first;
+    }
+    const left: borrow<Outcome | null> = outcomesAt(event, frame.context).left;
+    if (!is<Path>(left) || left.transfer.pending.payload !== null || !terminalEnd(page, node, left.transfer)) {
+        return first;
+    }
+    while (first > 0 && unitCall(frame, page, node, rowAt(node.children, first - 1))) {
+        first -= 1;
+    }
+    return first;
+}
+
+export function writeChain(frame: mut<Frame>, page: Source, node: Sequence, first: uint32): void {
+    let calls = new IdList<Expression>();
+    for (let i = first; i < rowCount(node.children); i += 1) {
+        const id = rowAt(node.children, i);
+        const statement: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+        if (!is<Evaluate<Use>>(statement)) {
+            throw new Error("Missing unit statement");
+        }
+        const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
+            statement.value.expression,
+        ).kind;
+        if (!is<Call<Use, Invocation>>(call)) {
+            throw new Error("Missing unit call");
+        }
+        let values = new IdList<Expression>();
+        const target = prepareCall(frame, page, call, values);
+        handoff(frame, page, call, values);
+        const result = invoke(frame, page, call, target, values);
+        if (result === null) {
+            throw new Error("Missing unit invocation");
+        }
+        calls.append(result);
+    }
+    const region = rowAt(page.cleanup.regions, node.scope.position);
+    if (region === null) {
+        throw new Error("Missing release region");
+    }
+    const order: borrow<Ordered | GeneralRef> = region.form;
+    if (!is<Ordered>(order)) {
+        throw new Error("Missing ordered end");
+    }
+    const end: borrow<End> = rowAt(order.ends, rowCount(order.ends) - 1).work;
+    if (!is<EndValue>(end)) {
+        throw new Error("Missing common release");
+    }
+    const owner = location(frame, page, end.value);
+    const run = frame.tree.expressions.run(calls);
+    const name = frame.fresh();
+    frame.statement(new UnitChain(name, run, owner, page.layout.releaseExecutor(end.type) !== null));
 }

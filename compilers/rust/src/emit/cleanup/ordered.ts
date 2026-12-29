@@ -1,6 +1,8 @@
 import { is, Error } from "@platform/core";
 import { OrderedStart } from "@program/targets/control/cleanup";
-import { Remember, type EndFailure } from "../../tree/statement.js";
+import { Task, AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
+import { Raise } from "@program/targets/control/events";
+import { PassEnd, Remember, type EndFailure } from "../../tree/statement.js";
 import type { CleanupInput } from "./entries.js";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
@@ -8,7 +10,7 @@ import type { Departure } from "@program/targets/control/events";
 import { type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Endings, Branch } from "../../tree/statement.js";
-import { depart } from "../statements/exits.js";
+import { directFinish, depart } from "../statements/exits.js";
 import { sampled } from "./entries.js";
 import { writeEnd, applyChanges } from "./ends.js";
 
@@ -25,11 +27,21 @@ export function writeOrdered(frame: mut<Frame>, page: Source, entry: Entry, orde
     frame.begin();
     const empty = frame.end();
     const combined = failure !== null && start.index + 1 < rowCount(order.ends);
-    let failed = empty;
-    if (failure !== null) {
+    let failed: EndFailure = null;
+    let finalFailure = empty;
+    if (
+        !combined &&
+        failure !== null &&
+        is<Raise>(failure.pending.reason) &&
+        !is<Task | AsyncSequence | SequenceBody>(page.body.form) &&
+        directFinish(page, failure)
+    ) {
+        failed = new PassEnd();
+    } else if (failure !== null) {
         frame.begin();
         depart(frame, page, failure, null, input);
-        failed = frame.end();
+        finalFailure = frame.end();
+        failed = finalFailure;
     }
     if (combined) {
         frame.begin();
@@ -51,6 +63,6 @@ export function writeOrdered(frame: mut<Frame>, page: Source, entry: Entry, orde
     }
     if (combined) {
         const ends = frame.end();
-        frame.statement(new Endings(ends, failed));
+        frame.statement(new Endings(ends, finalFailure));
     }
 }

@@ -48,11 +48,13 @@ export class Evaluate implements ImplicitlyCopyable {
 }
 
 export class Return implements ImplicitlyCopyable {
+    direct: boolean;
     readonly success: boolean;
     readonly failure: boolean;
     readonly value: Id<Expression> | null;
 
     constructor(value: Id<Expression> | null, success: boolean, failure: boolean) {
+        this.direct = false;
         this.success = success;
         this.failure = failure;
         this.value = value;
@@ -276,6 +278,20 @@ export class NextItem implements ImplicitlyCopyable {
     }
 }
 
+export class UnitChain implements ImplicitlyCopyable {
+    readonly result: Id<Binding>;
+    readonly calls: Run<Expression>;
+    readonly owner: Id<Expression>;
+    readonly executor: boolean;
+
+    constructor(result: Id<Binding>, calls: Run<Expression>, owner: Id<Expression>, executor: boolean) {
+        this.result = result;
+        this.calls = calls;
+        this.owner = owner;
+        this.executor = executor;
+    }
+}
+
 export class CloseResult implements ImplicitlyCopyable {
     readonly value: Id<Expression> | null;
     readonly executor: boolean;
@@ -353,7 +369,27 @@ export class Endings implements ImplicitlyCopyable {
 }
 
 export class Remember implements ImplicitlyCopyable {}
-export type EndFailure = Remember | Block | null;
+export class PassEnd implements ImplicitlyCopyable {}
+
+export class SaveEnd implements ImplicitlyCopyable {
+    readonly result: Id<Binding>;
+
+    constructor(result: Id<Binding>) {
+        this.result = result;
+    }
+}
+
+export class ReportEnd implements ImplicitlyCopyable {
+    readonly result: Id<Binding>;
+    readonly failed: Block | null;
+
+    constructor(result: Id<Binding>, failed: Block | null) {
+        this.result = result;
+        this.failed = failed;
+    }
+}
+
+export type EndFailure = Remember | PassEnd | SaveEnd | Block | null;
 
 export class End implements ImplicitlyCopyable {
     readonly value: Id<Expression> | null;
@@ -458,12 +494,14 @@ export type Statement =
     | ReserveList
     | Offer
     | NextItem
+    | UnitChain
     | CloseResult
     | Request
     | CatchError
     | Group
     | Installed
     | Delivery
+    | ReportEnd
     | Endings
     | End
     | ErrorValue
