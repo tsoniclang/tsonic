@@ -12,11 +12,7 @@ import {
 } from "../../../core/bodies/edge.js";
 import {
     type ActionId,
-    Caller,
-    CallerError,
-    Closer,
     Completed,
-    Handler,
     Context,
     Empty,
     EnterBody,
@@ -41,7 +37,7 @@ import { ExpressionRef, Point, ProofOnly, StatementRef } from "../../../core/bod
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Call } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
-import { Leave, Loop as Repeat, ReturnExit, Scope, ThrowExit } from "../../../core/operations/control.js";
+import { Leave, Loop as Repeat, Protect, Scope } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
 import { Write } from "../../../core/operations/transfer.js";
@@ -56,8 +52,8 @@ import {
 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
-import { Breaking, ClosingBody, Normal, Raising, Returning, Value } from "../../../core/bodies/ways.js";
-import { type Actions, sameExit } from "./exits.js";
+import { Breaking, Normal } from "../../../core/bodies/ways.js";
+import { type Actions, sameEscape, sameExit } from "./exits.js";
 
 export function proofOnly(code: Verified, point: Point): boolean {
     const tree = code.body.structure();
@@ -111,6 +107,21 @@ function loopExit(code: Verified, outline: Outline, scope: ScopeId): Point | nul
     return null;
 }
 
+// A Protect is entered at its linked point. A normal exit from the
+// body or handler, including through a finalizer, completes at after.
+function completionPoint(code: Verified, id: OperationId): Point {
+    const tree = code.body.structure();
+    const linked = tree.link(id).point;
+    const node = linked.node;
+    if (is<StatementRef>(node) && is<Protect>(code.body.row(id).operation)) {
+        const row = rowAt(tree.statements, node.position);
+        if (is<Protected>(row.kind)) {
+            return row.kind.after;
+        }
+    }
+    return linked;
+}
+
 // An operation can finish a statement and exit a surrounding scope at
 // the same time. The start carries the exact scopes, even for a final
 // declaration whose last operation only groups expression temporaries.
@@ -134,6 +145,9 @@ export class SignalOwners {
     point(code: Verified, actions: Actions, id: StartId, linked: Point, outline: Outline): Point | null {
         const site = code.start(id).site;
         const tree = code.body.structure();
+        if (is<Edge>(site) && site.way.same(wayCompleted) && is<Protect>(code.body.row(site.operation).operation)) {
+            return completionPoint(code, site.operation);
+        }
         if (is<Empty>(site) || (is<Edge>(site) && site.way.same(wayCompleted))) {
             const run = code.exits(id);
             for (let i: uint32 = 0; i < run.count; i += 1) {
@@ -536,7 +550,7 @@ export class Landings {
                     target = entrance(code, code.body.operation(block, 0));
                 }
             } else if (is<Completed>(to)) {
-                const point = code.body.structure().link(to.operation).point;
+                const point = completionPoint(code, to.operation);
                 target = point;
                 if (proofOnly(code, point)) {
                     const step = completed(code, to.operation, code.arrival(id));
@@ -791,83 +805,46 @@ export function resumesWaiting(
     return possible;
 }
 
-function leaves(code: Verified, id: StartId): boolean {
-    const start = code.start(id);
-    const edge = start.site;
-    const answer = code.answer(id);
-    if (!is<Edge>(edge) || !is<Possible>(answer) || start.waiting === null) {
-        return false;
-    }
-    const op = code.body.row(edge.operation).operation;
-    const after = code.arrival(answer.route);
-    if (after.waiting !== null || after.closing !== null) {
-        return false;
-    }
-    const route = code.route(answer.route);
-    const to = route.to;
-    const reason = route.reason;
-    if (is<Leave>(op) && edge.way.same(wayLeft)) {
-        if (is<ReturnExit>(op.exit)) {
-            return is<Returning>(reason) && is<Caller>(to);
-        }
-        if (!is<ThrowExit>(op.exit)) {
+export function commonReplacement(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+    let prior: StartId | null = null;
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const row = rowAt(rows, i);
+        const id = row.replacement;
+        if (
+            id === null ||
+            row.completed !== null ||
+            row.left !== null ||
+            row.failed !== null ||
+            row.yes !== null ||
+            row.no !== null ||
+            row.exhausted !== null ||
+            row.closed !== null
+        ) {
             return false;
         }
-    } else if (!is<Call>(op) || !edge.way.same(wayFailed)) {
-        return false;
+        const from = code.start(id);
+        const site = from.site;
+        if (from.waiting === null || !is<Replace>(site)) {
+            return false;
+        }
+        if (prior !== null) {
+            const other = code.start(prior).site;
+            if (!is<Replace>(other) || !other.write.same(site.write) || !localPath(code, landings, prior, id, false)) {
+                return false;
+            }
+        }
+        prior = id;
     }
-    if (is<Raising>(reason)) {
-        return is<CallerError>(to) || is<Handler>(to);
-    }
-    return is<ClosingBody>(reason) && reason.error !== null && is<Closer>(to) && to.error !== null;
+    return prior !== null;
 }
 
-function sameLeave(a: Route, b: Route): boolean {
-    const x = a.reason;
-    const y = b.reason;
-    if (is<Returning>(x)) {
-        if (!is<Returning>(y)) {
-            return false;
-        }
-        const left = x.result;
-        const right = y.result;
-        if (is<Value>(left)) {
-            return (
-                is<Value>(right) &&
-                left.slot.same(right.slot) &&
-                left.type.same(right.type) &&
-                left.mode.same(right.mode)
-            );
-        }
-        return !is<Value>(right);
-    }
-    const u = a.to;
-    const v = b.to;
-    if (is<Handler>(u)) {
-        if (!is<Handler>(v) || !u.protect.same(v.protect) || !u.error.same(v.error)) {
-            return false;
-        }
-    } else if (is<Handler>(v)) {
+function equivalent(code: Verified, landings: Landings, previous: StartId | null, id: StartId): boolean {
+    const first = previous === null ? id : previous;
+    if (!sameEscape(code, first, id)) {
         return false;
     }
-    const left = is<Raising>(x) ? x.error : is<ClosingBody>(x) ? x.error : null;
-    const right = is<Raising>(y) ? y.error : is<ClosingBody>(y) ? y.error : null;
-    return left !== null && right !== null && left.same(right);
-}
-
-function equivalent(code: Verified, landings: Landings, first: StartId, current: StartId): boolean {
-    const x = code.start(first).site;
-    const y = code.start(current).site;
-    const a = code.answer(first);
-    const b = code.answer(current);
     return (
-        is<Edge>(x) &&
-        is<Edge>(y) &&
-        x.same(y) &&
-        is<Possible>(a) &&
-        is<Possible>(b) &&
-        sameLeave(code.route(a.route), code.route(b.route)) &&
-        landings.sameWork(code, first, current)
+        previous === null || (!landings.changes(first) && !landings.changes(id) && landings.sameWork(code, first, id))
     );
 }
 
@@ -885,13 +862,7 @@ export function commonLeave(code: Verified, landings: Landings, rows: List<Alter
             row.closed !== null ||
             row.exhausted !== null ||
             row.replacement !== null ||
-            !leaves(code, id)
-        ) {
-            return false;
-        }
-        if (
-            first !== null &&
-            (landings.changes(first) || landings.changes(id) || !equivalent(code, landings, first, id))
+            !equivalent(code, landings, first, id)
         ) {
             return false;
         }
@@ -916,7 +887,7 @@ export function commonCall(code: Verified, landings: Landings, rows: List<Altern
             row.closed !== null ||
             row.exhausted !== null ||
             row.replacement !== null ||
-            !leaves(code, failed) ||
+            !equivalent(code, landings, prior, failed) ||
             landings.changes(failed)
         ) {
             return false;
@@ -924,9 +895,6 @@ export function commonCall(code: Verified, landings: Landings, rows: List<Altern
         const x = code.start(failed).site;
         const y = code.start(completed).site;
         if (!is<Edge>(x) || !is<Edge>(y) || !x.operation.same(y.operation)) {
-            return false;
-        }
-        if (prior !== null && !equivalent(code, landings, prior, failed)) {
             return false;
         }
         if (!localPath(code, landings, local === null ? completed : local, completed, false)) {

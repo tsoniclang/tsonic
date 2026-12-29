@@ -128,6 +128,7 @@ import { Flags } from "./flags.js";
 import {
     type AlternativesAt,
     commonLocal,
+    commonReplacement,
     commonCall,
     commonLeave,
     coversSignals,
@@ -156,16 +157,21 @@ function proofPoint(view: Observations, op: OperationId): Point {
     return view.code.body.structure().link(op).point;
 }
 
+function replacementOf(kind: NodeKind): Point | null {
+    if (is<Store<Child>>(kind)) {
+        return kind.replace;
+    }
+    return is<Update<Child>>(kind) ? kind.replace : null;
+}
+
 function replacementPoint(view: Observations, write: OperationId): Point {
     const point = proofPoint(view, write);
     const node = point.node;
     if (is<StatementRef>(node)) {
         const kind: borrow<NodeKind> = rowAt(view.code.body.structure().statements, node.position).kind;
-        if (is<Store<Child>>(kind)) {
-            return kind.replace;
-        }
-        if (is<Update<Child>>(kind)) {
-            return kind.replace;
+        const replacement = replacementOf(kind);
+        if (replacement !== null) {
+            return replacement;
         }
     }
     return point;
@@ -838,6 +844,14 @@ export class Departures {
         if (is<StatementRef>(node)) {
             const code: borrow<Verified> = this.view.code;
             const row = rowAt(code.body.structure().statements, node.position);
+            const replacement = replacementOf(row.kind);
+            if (
+                replacement !== null &&
+                replacement.phase === at.phase &&
+                commonReplacement(code, this.outline.landings, groups)
+            ) {
+                return this.outcomes(at, 0, origin, true);
+            }
             const exhaustion = is<Traversal<Child, Pause, Point>>(row.kind) && row.kind.exhausted.phase === at.phase;
             const completion = is<Sequence>(row.kind) && row.kind.fallthrough.phase === at.phase;
             if ((completion || exhaustion) && commonLocal(code, this.outline.landings, groups, exhaustion)) {
