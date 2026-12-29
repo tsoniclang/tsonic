@@ -44,12 +44,10 @@ import {
     StatementRef,
 } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
-import { Call } from "../../../core/operations/call.js";
-import { Bound } from "../../../core/operations/compute.js";
-import { Leave, Loop as Repeat, Protect, Scope } from "../../../core/operations/control.js";
+import { Loop as Repeat, Protect, Scope } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
-import { Borrow, Move, Write } from "../../../core/operations/transfer.js";
+import { Borrow, Move } from "../../../core/operations/transfer.js";
 import {
     Error,
     type borrow,
@@ -63,16 +61,8 @@ import {
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
 import { Breaking, Normal } from "../../../core/bodies/ways.js";
+import { completionPoint, proofOnly } from "./reachability.js";
 import { type Actions, arrives, completed, type Flags, replacementAt, sameEscape, sameExit } from "./exits.js";
-
-export function proofOnly(code: Verified, point: Point): boolean {
-    const tree = code.body.structure();
-    const node = point.node;
-    if (is<ExpressionRef>(node)) {
-        return is<ProofOnly>(rowAt(rowAt(tree.expressions, node.position).site.phases, point.phase));
-    }
-    return is<ProofOnly>(rowAt(rowAt(tree.statements, node.position).site.phases, point.phase));
-}
 
 export function carriesWork(code: Verified, actions: Actions, id: StartId): boolean {
     const answer = code.answer(id);
@@ -117,26 +107,12 @@ function loopExit(code: Verified, outline: Outline, scope: ScopeId): Point | nul
     return null;
 }
 
-// A Protect is entered at its linked point. A normal exit from the
-// body or handler, including through a finalizer, completes at after.
-function completionPoint(code: Verified, id: OperationId): Point {
-    const tree = code.body.structure();
-    const linked = tree.link(id).point;
-    const node = linked.node;
-    if (is<StatementRef>(node) && is<Protect>(code.body.row(id).operation)) {
-        const row = rowAt(tree.statements, node.position);
-        if (is<Protected>(row.kind)) {
-            return row.kind.after;
-        }
-    }
-    return linked;
-}
-
 // An operation can finish a statement and exit a surrounding scope at
 // the same time. The start carries the exact scopes, even for a final
 // declaration whose last operation only groups expression temporaries.
 export class SignalOwners {
     readonly valid: boolean;
+    private readonly code: borrow<Verified, code>;
     private readonly sequences: Uint32Vector;
 
     constructor(code: Verified) {
@@ -158,20 +134,22 @@ export class SignalOwners {
                 sequences.replace(proof.position, i + 1);
             }
         }
+        this.code = code;
         this.sequences = move(sequences);
         this.valid = valid;
     }
 
-    enter(code: Verified, scope: ScopeId): Point | null {
+    enter(scope: ScopeId): Point | null {
         const number = this.sequences.at(scope.position);
         if (number === 0) {
             return null;
         }
-        const row = rowAt(code.body.structure().statements, number - 1);
+        const row = rowAt(this.code.body.structure().statements, number - 1);
         return is<Sequence>(row.kind) ? row.kind.enter : null;
     }
 
-    point(code: Verified, actions: Actions, flags: Flags, id: StartId, linked: Point, outline: Outline): Point | null {
+    point(actions: Actions, flags: Flags, id: StartId, linked: Point, outline: Outline): Point | null {
+        const code: borrow<Verified> = this.code;
         const site = code.start(id).site;
         const tree = code.body.structure();
         if (
@@ -211,37 +189,6 @@ export class SignalOwners {
         }
         return linked;
     }
-}
-
-// Validate the link in the opposite direction as well. A missing failure
-// cannot be represented as a phase on which failure is inapplicable.
-export function coversSignals(code: Verified): boolean {
-    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const op = code.body.row(id).operation;
-        if (proofOnly(code, code.body.structure().link(id).point) && (is<Call | Write | Bound>(op) || code.fails(id))) {
-            return false;
-        }
-        const run = code.starts(id);
-        let complete = false;
-        let failed = false;
-        for (let i: uint32 = 0; i < run.count; i += 1) {
-            const at = code.start(code.at(run, i)).site;
-            if (is<Edge>(at)) {
-                if (!at.operation.same(id)) {
-                    return false;
-                }
-                complete = complete || at.way.same(wayCompleted);
-                failed = failed || at.way.same(wayFailed);
-            }
-        }
-        if (
-            (!complete && code.completes(id)) ||
-            (!failed && code.fails(id) && !is<Leave>(code.body.row(id).operation))
-        ) {
-            return false;
-        }
-    }
-    return true;
 }
 
 function same(left: Start, right: Start): boolean {
@@ -514,6 +461,14 @@ export function roundEntry(code: Verified, loop: Loop<Child>): Point {
     return publicEntry(code, test !== null && !loop.testAfterBody ? test.expression : loop.body, 0);
 }
 
+function firstOperation(code: Verified, to: Next | First): OperationId | null {
+    if (is<Next>(to)) {
+        return to.operation;
+    }
+    const block = code.block(to.block);
+    return block.count === 0 ? null : code.body.operation(block, 0);
+}
+
 function entrance(code: Verified, op: OperationId): Point | OperationId {
     const tree = code.body.structure();
     let id = op;
@@ -708,15 +663,7 @@ export class Landings {
                     conflict = code.body.structure().link(saved.protect).point;
                 }
             } else if (is<Next | First>(to)) {
-                let first: OperationId | null = null;
-                if (is<Next>(to)) {
-                    first = to.operation;
-                } else {
-                    const block = code.block(to.block);
-                    if (block.count > 0) {
-                        first = code.body.operation(block, 0);
-                    }
-                }
+                const first = firstOperation(code, to);
                 if (first !== null) {
                     const at = entrance(code, first);
                     if (is<Point>(at)) {

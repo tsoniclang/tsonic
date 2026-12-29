@@ -3,7 +3,7 @@
  * The working indices die when publication finishes.
  */
 
-import type { Initializations } from "./exits.js";
+import type { Homes } from "./homes.js";
 import { design } from "../../../design.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
 import type { StorageUses } from "../selection/storage.js";
@@ -46,8 +46,8 @@ export class Observations {
     readonly code: borrow<Verified, program>;
     /** [lld] Index that body's links once for uses, outcomes and suspension. */
     readonly points: PointUses;
-    /** [lld] Share direct completion ownership with departures and cleanup. Only a separate replacement names an installation source. */
-    readonly initial: Initializations;
+    /** [lld] Share the indexed homes and completion owners with departures and cleanup. */
+    readonly homes: Homes;
 
     /** [lld] First expression lacking a proven access after indexing a valid body. Never publish a partial answer. */
     readonly unresolved: ExpressionRef | null;

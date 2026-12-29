@@ -1,15 +1,16 @@
 /** [lld]
- * Owns: Occurrence entry, reached phases and crossed finalizers in selected control.
+ * Owns: Occurrence entry, reached phase coverage and crossed finalizers in selected control.
  * Excludes: Computing operation outcomes, individual departures and native layout.
  */
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import type { Verified } from "../../../core/bodies/verified.js";
 import type { Start } from "../../../core/bodies/release.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { LoopId } from "../../../core/storage/marks.js";
 import type { mut, uint32 } from "../../../platform/core.js";
 import type { Outline } from "../../rows/outline.js";
-import type { Occurrence, StatementRef } from "../../../core/bodies/structure.js";
+import type { Occurrence, Point, StatementRef } from "../../../core/bodies/structure.js";
 import type { Observations } from "./observations.js";
 
 /** [lld]
@@ -75,5 +76,24 @@ export class Reachability {
 
 /** [lld] Identify the checked protected statement for a handler, finalizer or crossing. */
 export function protect(view: Observations, id: OperationId): StatementRef {
+    design();
+}
+
+/** [lld] Test the recorded phase at the supplied occurrence. */
+export function proofOnly(code: Verified, point: Point): boolean {
+    design();
+}
+
+/** [lld]
+ * Check the reverse direction for every reached operation. Require its actual
+ * completion and failure signals. Reject calls, writes and fallible checks
+ * at a proof-only point, including in a body with no outward failure.
+ */
+export function coversSignals(code: Verified): boolean {
+    design();
+}
+
+/** [lld] A protected body finishes at its after point. Other operations finish at their linked point. */
+export function completionPoint(code: Verified, id: OperationId): Point {
     design();
 }
