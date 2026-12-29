@@ -534,6 +534,14 @@ export class Outcomes {
     /** [lld] At a store or update's replace point, enter this work before completing the store. */
     readonly replacement: EntryKey | null;
     /** [lld]
+     * The constructor receiver becomes definitely whole at this point in
+     * this context. At root entry for an empty receiver or immediately after
+     * installation, assemble the receiver on any still split incoming path.
+     * Keep an already assembled receiver on other paths through the same
+     * point. A false value makes no change to the receiver's representation.
+     */
+    readonly completesReceiver: boolean;
+    /** [lld]
      * Payload type actually deliverable from this return, successful provider task
      * call, wait or offer in this context. Null if none can reach the recipient,
      * including a saved return displaced along every continuation.
@@ -545,6 +553,7 @@ export class Outcomes {
         alternatives: owned<Alternatives>,
         context: owned<Context>,
         replacement: EntryKey | null,
+        completesReceiver: boolean,
         delivered: TypeId | null,
     ) {
         design();
@@ -743,7 +752,12 @@ export class PausePoints implements ImplicitlyCopyable {
 export class Suspension {
     /** [lld] Event owning the applicable outcomes, including closed. */
     readonly point: Point;
-    /** [lld] Selected immediate producer when proved. The target owns native delivery order. */
+    /** [lld]
+     * Selected immediate delivery proof, when available. Null leaves
+     * readiness unproved. It says nothing about task admission. A directly awaited call
+     * with Invocation.retainsTask false still awaits its native future
+     * directly. Preserve both ready and pending paths and native order.
+     */
     readonly immediate: ImmediateProducer | null;
     /** [lld]
      * Whether this operation may be closed while pending. Keep its close

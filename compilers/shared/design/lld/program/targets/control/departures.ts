@@ -93,6 +93,21 @@ export class Departures {
      * end. ContinueHere is internal to a construct. Impossible requires proof.
      * Null is reserved for a signal inapplicable to the phase.
      *
+     * Bind completesReceiver from the final ownership proof in each
+     * reachable constructor context. Mark the root Sequence.enter when the
+     * receiver has no fields. Otherwise mark the install that takes the
+     * receiver from possibly incomplete to definitely whole, counting
+     * trivial fields too. Use the same point for installation after a
+     * failed old end. An exit before installation never completes it.
+     *
+     * Independent branches can complete at different installs. At a join
+     * of complete paths keep the common whole receiver with no new mark.
+     * If some incoming paths remain incomplete, the next completing install
+     * assembles only those paths. Preserve that distinction through loops,
+     * handlers and finalizers. Replacing a field of a whole receiver does
+     * not construct it again. Reject missing or inconsistent evidence before
+     * publication. All other outcomes have completesReceiver false.
+     *
      * Follow each possible saved return through finalizers and failed ends to
      * delivery of that same payload to the caller. Record delivered only on
      * the originating return's leave in that context. At a completing provider

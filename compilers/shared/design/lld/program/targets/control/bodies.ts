@@ -49,7 +49,11 @@ export class SequenceBody implements ImplicitlyCopyable {}
 /** [lld] A producer with waiting requests. */
 export class AsyncSequence implements ImplicitlyCopyable {}
 
-/** [lld] Initialize the receiver selected for this constructor. */
+/** [lld]
+ * Initialize this one receiver. A target needing separate field storage
+ * assembles it at Outcomes.completesReceiver. Preserve the same receiver
+ * and any existing field addresses. Never infer readiness from field order.
+ */
 export class ConstructorBody implements ImplicitlyCopyable {
     /** [lld] Storage that becomes the constructed result. */
     readonly receiver: BindingRef;
@@ -257,11 +261,19 @@ export class Invocation {
     readonly signature: CallSignature | TypeId;
     /** [lld] Whether this call may fail locally. */
     readonly fails: boolean;
-    /** [lld] Whether the receiver needs an implicit executor. */
+    /** [lld] Supply the implicit executor to this call, independently of task retention and readiness. */
     readonly requiresExecutor: boolean;
     /** [lld] Whether this operation has explicit acknowledgement. */
     readonly acknowledged: boolean;
-    /** [lld] The producer needs a root while its task remains pending independently of its consumer. */
+    /** [lld]
+     * An owned task result may stay pending independently of its consumer.
+     * If true, admit the pending result once unless it already has a root.
+     * If false and the consuming operation is a direct wait, await the
+     * producer in the waiting chain without admitting a separate task.
+     * This includes a call requiring the executor with no proof of immediate
+     * completion. A forwarding return or background handoff also needs no
+     * separate admission at the call. Its own operation determines delivery.
+     */
     readonly retainsTask: boolean;
     /** [lld]
      * One set per formal input in Call.inputs order, excluding the separate receiver.
