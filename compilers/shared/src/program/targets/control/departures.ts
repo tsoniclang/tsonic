@@ -461,7 +461,13 @@ function context(view: Observations, outline: Destinations, id: WaitingId | null
         const after = resumes(view, outline, item.resume, true);
         appendRow(
             rows,
-            new Waiting(point, pending(view, outline, item.reason), move(after), closings(view, item.closing)),
+            new Waiting(
+                point,
+                outline.starts.context(at),
+                pending(view, outline, item.reason),
+                move(after),
+                closings(view, item.closing),
+            ),
         );
         at = item.parent;
     }
