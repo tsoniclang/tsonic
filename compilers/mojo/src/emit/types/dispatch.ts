@@ -47,6 +47,7 @@ import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Parameter, type Convention, conventionEnd, conventionRead, Outcome, type Type } from "../../tree/type.js";
 import { applied, applied2 } from "../adapters/apply.js";
+import { movedOut } from "../slots/moved.js";
 import { ending, structForm } from "../releases/ending.js";
 import { borrowsExecutor, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
 import { endObject, environmentType, objectName } from "./environment.js";
@@ -473,7 +474,7 @@ function callbackEnd(link: mut<Link>, type: TypeId): Method {
         const self = link.tree.expressions.add(receiver);
         const value = member(link.tree, self, "f");
         let given = new IdList<Expression>();
-        const action = take(link.tree, value);
+        const action = movedOut(link, type, value);
         const callee = member(link.tree, action, releaseName);
         if (link.layout.releaseLooped(type)) {
             const loop = loopParameter(link, inputs);

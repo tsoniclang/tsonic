@@ -12,7 +12,7 @@ attr(native({ binds: line, thread: "any", requires: "nothing", fails: false, ree
 });
 `;
 
-export async function emitInstalled(name, files, exports) {
+export async function emitInstalled(name, files, exports, autoImport) {
     const { run } = await import("../support/command.mjs");
     const at = scratch(name);
     environment(at, [], { common: true });
@@ -22,7 +22,7 @@ export async function emitInstalled(name, files, exports) {
     if (name === "mixed") {
         config.slash = { module: "common:pattern", export: "literal" };
     }
-    write(at, "tsonic.json", JSON.stringify(config));
+    write(at, "tsonic.json", JSON.stringify({ ...config, autoImport }));
     for (const [path, text] of Object.entries(files)) {
         write(at, "src/" + path, path === "console.ts" ? consoleContract + text : text);
     }

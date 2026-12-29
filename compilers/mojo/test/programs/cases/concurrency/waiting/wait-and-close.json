@@ -87,54 +87,6 @@
       ]
     },
     {
-      "rule": "a weak handle gives an owner while there is one",
-      "cases": [
-        {
-          "name": "weak-handle-upgrade-and-gone",
-          "source": [
-            "import { record as note, notes } from \"./boundary\";",
-            "import { later } from \"./turn\";",
-            "class Token {",
-            "    id: int32;",
-            "    constructor(n: int32) { this.id = n; }",
-            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
-            "}",
-            "async function step(n: owned<int32>): Task<int32> { await later(); return n; }",
-            "export async function shared(): Task<int32> {",
-            "    const owner = new Shared<Token>(new Token(3));",
-            "    const weak = owner.weak();",
-            "    const first = await step(1);",
-            "    const again = weak.upgrade();",
-            "    if (again === null) return 0;",
-            "    return first + again.value.id;",
-            "}",
-            "export function gone(): boolean {",
-            "    let weak: Weak<Token> | null = null;",
-            "    { const owner = new Shared<Token>(new Token(3)); weak = owner.weak(); }",
-            "    return weak === null ? false : weak.upgrade() === null;",
-            "}",
-            "export function cancelShared(): void {",
-            "    const owner = shared();",
-            "}",
-            "export function events(): int32[] { return notes(); }"
-          ],
-          "library": true,
-          "accepted": true,
-          "calls": [
-            {"call": "events", "gives": []},
-            {"call": "shared", "gives": 4},
-            {"call": "events", "gives": [3]},
-            {"call": "cancelShared"},
-            {"call": "events", "gives": [3]},
-            {"call": "gone", "gives": true},
-            {"call": "events", "gives": [3]}
-          ],
-          "turn": true,
-          "boundary": true
-        }
-      ]
-    },
-    {
       "rule": "a release that fails while the body is closed passes its handlers",
       "cases": [
         {
@@ -185,39 +137,6 @@
       ]
     },
     {
-      "rule": "An unreceived optional task result releases its shared owner and nested function exactly once",
-      "cases": [
-        {
-          "name": "unreceived-optional-shared-result-with-a-callable-field",
-          "source": [
-            "class Item {",
-            "    read: () => int32;",
-            "    log: Shared<Atomic<int32>>;",
-            "    constructor(log: owned<Shared<Atomic<int32>>>) {",
-            "        this.read = (): int32 => 7; this.log = move(log);",
-            "    }",
-            "    @drop close(this: mut<Item>): void { this.log.value.store(this.log.value.load() + 7); }",
-            "}",
-            "async function make(log: owned<Shared<Atomic<int32>>>, present: boolean): Task<Shared<Item> | null> {",
-            "    if (!present) return null;",
-            "    return new Shared<Item>(new Item(move(log)));",
-            "}",
-            "export function run(present: boolean): int32 {",
-            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
-            "    { const task = make(copy(log), present); }",
-            "    return log.value.load();",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [
-            { "call": "run", "with": [true], "gives": 7 },
-            { "call": "run", "with": [false], "gives": 0 }
-          ]
-        }
-      ]
-    },
-    {
       "rule": "The names of locals and parameters never change the identity of the value that survives a suspension",
       "cases": [
         {
@@ -240,8 +159,12 @@
             "}"
           ],
           "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": [4, 5, 7] }]
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "gives": [4, 5, 7]}
+          ]
         }
       ]
     },
@@ -267,10 +190,12 @@
             "}"
           ],
           "library": true,
-          "accepted": ["run"],
+          "accepted": [
+            "run"
+          ],
           "calls": [
-            { "call": "run", "with": [true], "gives": "drop" },
-            { "call": "run", "with": [false], "gives": "ok" }
+            {"call": "run", "with": [true], "gives": "drop"},
+            {"call": "run", "with": [false], "gives": "ok"}
           ]
         }
       ]

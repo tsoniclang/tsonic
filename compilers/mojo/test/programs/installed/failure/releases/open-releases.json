@@ -1,0 +1,101 @@
+{
+  "rules": [
+    {
+      "rule": "a handler stays if only the release of an open type can lead to it",
+      "cases": [
+        {
+          "name": "end-of-a-scope",
+          "turn": true,
+          "source": [
+            "import { Arc } from \"common:arc\";",
+            "import { Clone } from \"lang:capabilities\";",
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class H { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }",
+            "function f<T extends Clone>(x: owned<T>): int32 { try { const y = move(x); } catch (e) { return 2; } return 1; }",
+            "export function throws(): int32 { return f(new Arc<H>(new H([start()]))); }",
+            "export function plain(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
+        },
+        {
+          "name": "old-value-of-a-store",
+          "turn": true,
+          "source": [
+            "import { Arc } from \"common:arc\";",
+            "import { Clone } from \"lang:capabilities\";",
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class H { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }",
+            "function f<T extends Clone>(x: mut<T>, y: owned<T>): int32 { try { x = move(y); } catch (e) { return 2; } return 1; }",
+            "export function throws(): int32 { let a = new Arc<H>(new H([start()])); return f(a, new Arc<H>(new H([]))); }",
+            "export function plain(): int32 { let a: int32 = 1; return f(a, 2); }"
+          ],
+          "library": true,
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
+        },
+        {
+          "name": "release-on-the-way-of-a-return",
+          "turn": true,
+          "source": [
+            "import { Arc } from \"common:arc\";",
+            "import { Clone } from \"lang:capabilities\";",
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class H { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }",
+            "function f<T extends Clone>(x: owned<T>): int32 { try { const y = move(x); return 1; } catch (e) { return 2; } }",
+            "export function throws(): int32 { return f(new Arc<H>(new H([start()]))); }",
+            "export function plain(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
+        },
+        {
+          "name": "release-of-a-loop",
+          "turn": true,
+          "source": [
+            "import { Arc } from \"common:arc\";",
+            "import { Clone } from \"lang:capabilities\";",
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class H { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }",
+            "function f<T extends Clone>(x: owned<T>): int32 { let n: int32 = 0; let keep: T | null = move(x); while (n < 3) { n += 1; try { keep = null; } catch (e) { n += 10; } } return n; }",
+            "export function throws(): int32 { return f(new Arc<H>(new H([start()]))); }",
+            "export function plain(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 11},
+            {"call": "plain", "with": [], "gives": 3}
+          ]
+        }
+      ]
+    }
+  ]
+}
