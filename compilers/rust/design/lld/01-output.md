@@ -182,8 +182,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         needle.rs             search by character or retained text
         position.rs           positions in retained text
         split.rs              splitting and replacement
-        unicode.rs            generated case tables
-        words.rs              comparison and case conversion
+        words.rs              comparison, conversion and extension
     reader/                reading crates and staging native package sources
       packages/
         memory/
@@ -230,7 +229,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       target-sources.mjs      native build entry to the shared source inventory
       target.mjs              what the build of the shared compiler has to know about this package
       identifiers.mjs         writes the Rust identifier ranges for the pinned Unicode edition
-      unicode.mjs             build case conversion and context tables
     host/                 what the shared compiler leaves to the platform, for Rust (part 7, section 6)
       bitcast.ts              exact word and float conversions through std::primitive
       choice.ts               one of two values
@@ -479,8 +477,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `text/needle.rs` | Give character and substring search the same byte boundary operations. |
 | `text/position.rs` | Keep each offset on a UTF-8 boundary of its original backing. |
 | `text/split.rs` | Split and replace with checked size and boundary handling. |
-| `text/unicode.rs` | Supply only the pinned case mappings and context classes used by text conversion. |
-| `text/words.rs` | Use the language ordering and the context of the original string for case conversion. |
+| `text/words.rs` | Convert scalar and byte values and append a suffix even when it shares the original allocation. Case conversion belongs to common text. |
 
 - A file knows no type of a program. Functions that depend on a type get it as a parameter.
 - Not in the runtime: files, output, time as a date, starting a thread for a program. A program gets them from a library.
