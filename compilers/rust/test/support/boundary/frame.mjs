@@ -1,0 +1,47 @@
+import * as api from "@tsonic/rust";
+import { fileURLToPath } from "node:url";
+
+const modulePath = JSON.stringify(fileURLToPath(new URL("./frame.rs", import.meta.url)));
+const native = new Map([
+    ["registerFrame", ["register", ["Fn", "Fn", "direct"]]],
+    ["wakeFrame", ["wake", ["direct"]]],
+    ["stopFrame", ["stop", ["direct"]]],
+    ["enter", ["Executor::enter", ["&", "FnOnce(&,direct)"]]],
+]);
+
+export function linkFrame(program, options) {
+    for (const site of api.externalClasses(program)) {
+        if (site.instance === "driver" && site.source === "executor.ts" && site.name === "Executor") {
+            api.linkClass(options, site.id, "crate::case_driver::Executor");
+            api.linkTrait(options, site.id, "core::clone::Clone");
+        }
+    }
+    for (const [i, site] of api.externals(program).entries()) {
+        if (site.instance !== "driver" || !["frame.ts", "executor.ts"].includes(site.source)) {
+            continue;
+        }
+        const [name, inputs] = native.get(site.name);
+        api.linkApplication(options, program, i, "crate::case_driver::" + name);
+        for (const form of inputs) {
+            api.linkValue(options, form);
+        }
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, site.fails ? "failure" : "none", null, null, "safe");
+    }
+}
+
+export function emitClient(program, options) {
+    linkFrame(program,options);
+    const result = api.emitRust(program, options);
+    const project = result.project;
+    if (!project?.files.some(file => file.text.includes("crate::case_driver::"))) {
+        return result;
+    }
+    const files = project.files.map(file => {
+        if (file.path !== "lib.rs" && file.path !== "main.rs") {
+            return file;
+        }
+        return { ...file, text: file.text + "\n#[path = " + modulePath + "]\npub mod case_driver;\n" };
+    });
+    return { ...result, project: { ...project, files, frame: true } };
+}

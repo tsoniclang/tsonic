@@ -18,7 +18,6 @@ import {
     LoanEnum,
     StaticValue,
     Notice,
-    Pattern,
     Trait,
     Arrow,
     Enumeration,
@@ -269,16 +268,6 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
             quote(out, item.subject);
             out.text(" ");
             quote(out, item.text);
-        } else if (is<Pattern>(item)) {
-            out.text("static PATTERN_");
-            out.text(decimal(item.index));
-            out.text(
-                ": std::sync::LazyLock<tsonic_runtime::pattern::RegExp> = std::sync::LazyLock::new(|| tsonic_runtime::pattern::RegExp::literal(",
-            );
-            quote(out, item.text);
-            out.text(item.lines ? ", true" : ", false");
-            out.text(item.dotAll ? ", true" : ", false");
-            out.text(item.fold ? ", true));" : ", false));");
         } else if (is<NativeAlias>(item)) {
             nativeAlias(out, tree, item);
         } else if (is<SliceView>(item)) {
@@ -366,7 +355,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     }
     const gate = row.gate;
     const site = gate.site;
-    const fails = site !== null || row.fails;
+    const fails = gate.waits || row.fails;
     functionSpelling(out, name);
     out.text("pub fn ");
     out.text(name);
@@ -409,7 +398,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
         out.text(")?; ");
     }
     if (gate.waits) {
-        out.text("tsonic_runtime::task::begin(");
+        out.text(site === null ? "tsonic_runtime::task::started(" : "tsonic_runtime::task::begin(");
     } else {
         out.text("let result = ");
     }
@@ -420,8 +409,8 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     if (gate.contract) {
         out.text(" }");
     }
-    if (gate.waits && site !== null) {
-        taskResult(out, gate.release, site, false);
+    if (gate.waits) {
+        taskResult(out, gate.release, site, site === null);
         out.text(" }");
         return;
     }
@@ -468,6 +457,13 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
         }
         const type = tree.types.at(tree.types.item(item.inputs, i));
         const inner = type.inner;
+        const boundary = item.boundary;
+        if (boundary !== null && boundary.executor && boundary.gate.waits && i + 1 === item.inputs.count) {
+            out.text("a");
+            out.text(decimal(i));
+            out.text(".clone()");
+            continue;
+        }
         const change = type.name === "&mut" || type.name === "&'a mut";
         if (
             (change || type.name === "&" || type.name === "&'a") &&

@@ -6,7 +6,6 @@ import { Loans, freshToken, boxedAction } from "./lifetimes";
 import { Bounds, defaults, family, traitOf } from "./bounds";
 import {
     Form,
-    lockInput,
     direct,
     missing,
     argumentsOf,
@@ -340,9 +339,6 @@ export class Forms {
         if (!child.error.isEmpty()) {
             return move(child);
         }
-        if (!child.lock.isEmpty() && (slice !== 0 || write !== (child.lock === "Guard"))) {
-            return missing("expected a shared mutex or an exclusive guard");
-        }
         if (!write && slice === 0 && child.conversion === "direct" && this.copyable(type)) {
             child.copy = true;
         }
@@ -451,13 +447,6 @@ export class Forms {
                 return missing("a bounded job is a consuming input");
             }
             return new Form("() => void", "job");
-        }
-        if (thread === "tsonic_runtime::mutex::Mutex" || thread === "tsonic_runtime::mutex::Guard") {
-            if (args.len() !== 1 || side !== "read-owner") {
-                return missing("expected a borrowed lock with one payload");
-            }
-            let payload = this.read(args[0], "inner");
-            return lockInput(thread, move(payload));
         }
         if (args.len() === 1 && (name === "alloc::vec::Vec" || name === "core::option::Option")) {
             return this.container(args[0], name === "alloc::vec::Vec" ? "vec" : "option", "", side);

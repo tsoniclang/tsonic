@@ -46,12 +46,6 @@ export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | V
     throw new Error("Expected a literal pattern");
 }
 
-export function patternValue(out: mut<Writer>, index: uint32): void {
-    out.text("crate::PATTERN_");
-    out.text(decimal(index));
-    out.text(".clone()");
-}
-
 export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void {
     if (tag.path === "") {
         out.text("None");

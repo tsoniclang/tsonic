@@ -1,3 +1,4 @@
+import { stagePlatform } from "../programs/applications/packages.mjs";
 import { temporaryDirectory } from "./temporary.mjs";
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
@@ -45,6 +46,9 @@ tsonic_runtime = { path = ${JSON.stringify(runtime)} }
 panic = "abort"
 `,
     );
+    if (project.files.some(file=>file.text.includes("platform_rust::"))) {
+        stagePlatform(folder,runtime);
+    }
     return folder;
 }
 
@@ -172,6 +176,9 @@ library = { path = "library" }
 ${dependency}
 `,
     );
+    if (project.files.some(file=>file.text.includes("platform_rust::"))) {
+        stagePlatform(join(dir,"library"),runtime);
+    }
     write("src/main.rs", client);
     const result = execute(dir, build(dir, release, "public_client"), []);
     assert.equal(result.status, 0, result.stderr);

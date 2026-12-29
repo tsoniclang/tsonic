@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { commandSources } from "../../build/command-package.mjs";
+import { commandSources, compilerImports } from "../../build/command-package.mjs";
 import { bootstrap } from "../../build/bootstrap.mjs";
 import test from "node:test";
 import { boundedClient, boundedFixture } from "./bounded.mjs";
@@ -530,7 +530,7 @@ export function main(): void {
 async function runReader(folder, program) {
     const sources = await commandSources();
     sources.set("backend/libraries/main.ts", { text: program, native: null });
-    const settings = { main: "src/backend/libraries/main.ts", autoImport: ["lang:all"] };
+    const settings = { main: "src/backend/libraries/main.ts", autoImport: compilerImports };
     const command = await bootstrap({ sources, output: realpathSync(folder), settings });
     execFileSync(process.execPath, [command], { cwd: folder });
 }

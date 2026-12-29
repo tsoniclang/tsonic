@@ -1,3 +1,6 @@
+import { emitText } from "./source.mjs";
+import { caseApi } from "../support/adapter.mjs";
+import { emitClient } from "../support/boundary/frame.mjs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
@@ -165,7 +168,7 @@ test("a repeated selection reports the second position and emits nothing", () =>
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.selectEntry(options, 0);
-    const { project, diagnostic } = api.emitRust(program, options);
+    const { project, diagnostic } = emitClient(program, options);
     assert.equal(project, null);
     assert.equal(diagnostic.code, "RUST_EXPORT");
     assert.match(diagnostic.message, /repeat|duplicate/i);
@@ -198,7 +201,7 @@ export function read(value:Box):int32 {return value.n;}`),
     assert.ok(program, JSON.stringify(diagnostics));
     const options = api.createOptions();
     api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
-    const { project, diagnostic } = api.emitRust(program, options);
+    const { project, diagnostic } = emitClient(program, options);
     assert.equal(diagnostic, null);
     const exports = Object.fromEntries(project.manifest.exports.map(e => [e.symbol, e.types[0]]));
     assert.match(exports.count, /::types::Label$/);
@@ -241,14 +244,14 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         "loops/indexed:an-absent-value-is-tested-first",
     ];
     for (const { name, content } of await readCases(cases)) {
-        const { program, diagnostics } = api.checkSource(build(api, { ...projectOf(content), library: true }));
+        const { program, diagnostics } = api.checkSource(build(caseApi, { ...projectOf(content), library: true }));
         assert.ok(program, JSON.stringify(diagnostics));
         const options = api.createOptions();
         const selected = name.includes("weak-after-release") ? "weak" : "run";
         const index = api.programEntries(program).findIndex(e => e.name === selected);
         assert.ok(index >= 0, name);
         api.selectEntry(options, index);
-        const { project, diagnostic } = api.emitRust(program, options);
+        const { project, diagnostic } = emitClient(program, options);
         if (name.startsWith("modules/")) {
             assert.equal(diagnostic.code, "RUST_LINK");
             assert.match(diagnostic.message, /GPU/);
@@ -311,8 +314,8 @@ export function run():int32 {return new Count().get();}`);
 });
 
 test("an exported task finishes its initial read at call and stays on its loop thread", () => {
-    const { project, diagnostic } = emit(`
-        export async function bytes(s: string): Task<uint32> { return s.byteCount; }
+    const { project, diagnostic } = emitText(`
+        export async function bytes(s: string): Task<uint32> { return s.byteCount(); }
         export async function identity(n: int32): Task<int32> { return n; }
     `);
     assert.equal(diagnostic, null);
@@ -389,7 +392,7 @@ test("kernel demand names the first selected launch before Rust provider lookup"
     const first = modules.find(row => row.module === "entry.ts").text.indexOf("each(i");
     assert.ok(first >= 0);
     const { program, diagnostics } = api.checkSource(
-        build(api, { ...projectOf({ ...content, modules }), library: true }),
+        build(caseApi, { ...projectOf({ ...content, modules }), library: true }),
     );
     assert.ok(program, JSON.stringify(diagnostics));
     const names = api.programEntries(program).map(entry => entry.name);
@@ -398,7 +401,7 @@ test("kernel demand names the first selected launch before Rust provider lookup"
             const options = api.createOptions();
             options.test = testBuild;
             api.selectEntry(options, names.indexOf(name));
-            return api.emitRust(program, options);
+            return emitClient(program, options);
         };
         const cpu = select("cpu");
         assert.equal(cpu.diagnostic, null);
@@ -547,7 +550,7 @@ fn main() {
 });
 
 test("a finish duty warns through the public re-export and a consuming call satisfies it", () => {
-    const { project, diagnostic } = emit(`import { finish } from "lang:classes";
+    const { project, diagnostic } = emitText(`import { finish } from "lang:classes";
 
 class Work {
     n: int32;
@@ -598,7 +601,7 @@ ${extra}`),
         for (const i of order) {
             api.selectEntry(options, i);
         }
-        const { project, diagnostic } = api.emitRust(program, options);
+        const { project, diagnostic } = emitClient(program, options);
         assert.equal(diagnostic, null);
         assert.deepEqual(project.manifest.exports.map(e => e.symbol).sort(), [
             "other::main",

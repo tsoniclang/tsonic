@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { collect, stagePlatform } from "../programs/applications/packages.mjs";
-import { sourceProject } from "./adapter.mjs";
+import { collect } from "../programs/applications/packages.mjs";
+import { emitClient } from "./boundary/frame.mjs";
+import { caseApi,sourceProject } from "./adapter.mjs";
 import * as api from "@tsonic/rust";
 import { application, build, execute } from "./build.mjs";
 
@@ -11,7 +12,7 @@ export function compile(text, path = "main.ts") {
     api.addRoot(source, "project", path);
     const checked = api.checkSource(source);
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
-    const result = api.emitRust(checked.program, api.createOptions());
+    const result = emitClient(checked.program, api.createOptions());
     assert.equal(result.diagnostic, null, JSON.stringify(result.diagnostic));
     return application(result.project);
 }
@@ -55,7 +56,8 @@ function check(files, options, slash) {
         api.addModule(project, "app", name, Buffer.from(text));
     }
     api.addRoot(project, "app", "main.ts");
-    const platform = collect(project, options);
+    caseApi.installCaseDriver(project);
+    collect(project, options);
     api.mapModule(project, "app", "./print.rs", "native", "print.rs");
     api.describeModule(project, "native", "print.rs", "print.rs", native);
     api.declareBinding(project, "console#print", null, "print", "function", 1);
@@ -64,17 +66,17 @@ function check(files, options, slash) {
     assert.equal(checked.limit, null);
     assert.deepEqual(checked.diagnostics, []);
     assert.ok(checked.program);
-    return { program: checked.program, platform };
+    return { program: checked.program };
 }
 
 export function runProgram(files, args, slash = false, inspect) {
     const options = api.createOptions();
-    const { program, platform } = check(files, options, slash);
+    const { program } = check(files, options, slash);
     api.linkFunction(options, "console#print", "native::print");
     api.linkValue(options, "str");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = api.emitRust(program, options);
+    const { project, diagnostic } = emitClient(program, options);
     assert.equal(diagnostic, null);
     inspect?.(project.files);
     const sources = project.files.map(file =>
@@ -82,9 +84,6 @@ export function runProgram(files, args, slash = false, inspect) {
     );
     sources.push({ path: "native.rs", text: native });
     const folder = application({ ...project, files: sources });
-    if (platform) {
-        stagePlatform(folder);
-    }
     const child = execute(folder, build(folder, false), args);
     return { code: child.status, output: child.stdout, errors: child.stderr };
 }

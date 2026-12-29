@@ -1,3 +1,4 @@
+import { emitClient } from "./boundary/frame.mjs";
 import { boundary } from "./boundary/links.mjs";
 import * as api from "@tsonic/rust";
 
@@ -11,11 +12,15 @@ const { caseFrame, withCaseDriver } = await import(
 
 export const caseApi = withCaseDriver(api, caseFrame);
 
-export function sourceProject(application, text = null) {
+export function sourceProject(application, text = null, imports = []) {
     const instance = text === null ? "project" : "app";
     const modules = text === null ? [] : [{ instance, module: "main.ts", text }];
     const roots = text === null ? [] : [[instance, "main.ts"]];
-    return build(caseApi, projectOf({ modules, roots, library: !application, ambient: { [instance]: ["lang:all"] } }));
+    const source = build(caseApi, projectOf({ modules, roots, library: !application, ambient: { [instance]: ["lang:all", ...imports] } }));
+    if (text !== null) {
+        api.nativeEnding(source, ".rs");
+    }
+    return source;
 }
 
 export function emit(program, root, names) {
@@ -29,7 +34,7 @@ export function emit(program, root, names) {
 
 export function selected(program, options) {
     const support = boundary(program, options);
-    const { project, diagnostic } = api.emitRust(program, options);
+    const { project, diagnostic } = emitClient(program, options);
     return { diagnostic, project: support && project ? { ...project, support } : project };
 }
 

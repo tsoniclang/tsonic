@@ -11,7 +11,6 @@ import { Type } from "../../tree/type.js";
 import {
     Builtin,
     Global,
-    PatternValue,
     FunctionValue,
     type Expression,
     Filled,
@@ -207,7 +206,7 @@ function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage): St
         if (is<FunctionValue>(expression) && !expression.form.pointer) {
             lazy = true;
         }
-        if (is<PatternValue>(expression) || (is<Vector>(expression) && !expression.fixed)) {
+        if ((is<Vector>(expression) && !expression.fixed)) {
             lazy = true;
         }
     }

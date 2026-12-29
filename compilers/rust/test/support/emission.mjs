@@ -127,23 +127,26 @@ function input(project, locals, value, type) {
 export function invocation(project, call) {
     const entry = signature(project, call.call);
     const values = call.with ?? [];
-    assert.equal(values.length, entry.types.length);
     const locals = [];
-    const run =
-        "crate::" +
-        entry.symbol +
-        "(" +
-        values.map((v, i) => input(project, locals, v, entry.types[i])).join(", ") +
-        ")";
+    const inputs = values.map((v, i) => input(project, locals, v, entry.types[i]));
+    if (project.frame && entry.types.at(-1) === "&crate::case_driver::Executor") {
+        inputs.push("&crate::case_driver::Executor");
+    }
+    assert.equal(inputs.length, entry.types.length);
+    const run = "crate::" + entry.symbol + "(" + inputs.join(", ") + ")";
     const result = entry.fails ? run : "Ok(" + run + ")";
     const task = entry.fails ? run + "?" : run;
     const handle = entry.task ? "unsafe { " + task + ".transfer() }" : task;
-    const entered =
-        entry.task || entry.waits
-            ? "finish(async { use tsonic_runtime::task::Delivery::*; match " +
-              handle +
-              ".wait().await { Delivered(value) => Ok(value), Failed(e) => Err(e), Closed(_) => unreachable!() } })"
-            : "enter(|| " + result + ")";
+    const waits = entry.task || entry.waits;
+    const action = waits
+        ? "use tsonic_runtime::task::Delivery::*; match " +
+          handle +
+          ".wait().await { Delivered(value) => Ok(value), Failed(e) => Err(e), Closed(_) => unreachable!() }"
+        : result;
+    const future = "async { " + action + " }";
+    const entered = project.frame
+        ? "finish(crate::case_driver::drive(" + future + "))"
+        : waits ? "finish(" + future + ")" : "enter(|| " + result + ")";
     return (
         locals.join("\n") +
         "\n    match tsonic_runtime::start::" +

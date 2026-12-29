@@ -50,7 +50,10 @@ export class Boundary implements ImplicitlyCopyable {
     readonly changes: boolean;
     readonly fails: boolean;
 
-    constructor(output: Type, changes: boolean, fails: boolean, gate: Gate) {
+    readonly executor: boolean;
+
+    constructor(output: Type, changes: boolean, fails: boolean, gate: Gate, executor: boolean) {
+        this.executor = executor;
         this.gate = gate;
         this.output = output;
         this.changes = changes;
@@ -197,22 +200,6 @@ export class Struct implements ImplicitlyCopyable {
     }
 }
 
-export class Pattern implements ImplicitlyCopyable {
-    readonly index: uint32;
-    readonly text: string;
-    readonly lines: boolean;
-    readonly fold: boolean;
-    readonly dotAll: boolean;
-
-    constructor(index: uint32, text: string, lines: boolean, dotAll: boolean, fold: boolean) {
-        this.fold = fold;
-        this.index = index;
-        this.text = text;
-        this.lines = lines;
-        this.dotAll = dotAll;
-    }
-}
-
 export class Notice implements ImplicitlyCopyable {
     readonly subject: string;
     readonly text: string;
@@ -267,7 +254,6 @@ export type Item =
     | LoanEnum
     | StaticValue
     | Notice
-    | Pattern
     | Trait
     | Arrow
     | Enumeration

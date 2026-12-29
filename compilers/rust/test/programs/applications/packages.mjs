@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { appendFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as api from "@tsonic/rust";
-import { runtime } from "../../support/build.mjs";
+import { platformFunctions, standard } from "./providers.mjs";
+import { pathToFileURL } from "node:url";
+import { existsSync } from "node:fs";
 
-const libraries = new URL("../../../../../libs/", import.meta.url);
+export const libraries = process.env.TSONIC_LIBS ? pathToFileURL(join(process.env.TSONIC_LIBS,"/")) : new URL("../../../../../libs/", import.meta.url);
 const platform = new URL("platform/rust/", libraries);
 const packages = new Map([
     ["common", new URL("common/src/", libraries)],
@@ -51,8 +53,13 @@ function addSource(project, added, request) {
     const key = instance + ":" + path;
     if (!added.has(key)) {
         added.add(key);
-        const bytes = readFileSync(new URL(path, packages.get(instance)));
+        const root = packages.get(instance);
+        assert.ok(root,key);
+        const variant = new URL(path.replace(/\.ts$/, ".rust.ts"),root);
+        const bytes = readFileSync(existsSync(variant) ? variant : new URL(path, root));
         api.addModule(project, instance, path, bytes);
+        api.useTarget(project,instance,path,"rust");
+        api.offerTarget(project,instance,path,false,"rust");
     }
 }
 
@@ -63,7 +70,7 @@ export function collect(project, options) {
         if (state !== "open") {
             return false;
         }
-        const sources = rows.filter(request => !request.specifier.endsWith(".rs"));
+        const sources = rows.filter(request => !request.specifier.endsWith(".rs") && !request.specifier.includes("::"));
         if (sources.length > 0) {
             for (const request of sources) {
                 addSource(project, added, request);
@@ -75,6 +82,13 @@ export function collect(project, options) {
             if (request.instance === "platform" && request.specifier === "./native/allocation.rs") {
                 allocationModule(project, request, options);
                 needsPlatform = true;
+            } else if (request.instance === "platform") {
+                if (request.specifier.includes("::")) {
+                    standard(project,options,request);
+                } else {
+                    platformFunctions(project,options,request,packages.get("platform"));
+                }
+                needsPlatform = true;
             } else {
                 assert.equal(request.instance, "app");
                 assert.equal(request.specifier, "./print.rs");
@@ -84,7 +98,7 @@ export function collect(project, options) {
     }
 }
 
-export function stagePlatform(folder) {
+export function stagePlatform(folder,runtime) {
     const crate = join(folder, "platform");
     mkdirSync(crate);
     const manifest = readFileSync(new URL("Cargo.toml", platform), "utf8");
