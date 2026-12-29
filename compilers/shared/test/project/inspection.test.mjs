@@ -63,10 +63,27 @@ test("syntax only retains comments, CRLF, supplementary characters, parser conte
     assert.equal(c.nodeInfo(v, file).kind, "InvalidQuery");
     const other = c.parseFile("one.ts", Buffer.from(source));
     assert.equal(c.fileInfo(other, file).kind, "InvalidQuery");
-    assert.throws(() => {
-        all[0].site.line = 123;
-    }, TypeError);
+    const bad = c.files(v).at(-1);
+    bad.kind = "Value";
+    assert.equal(c.files(v).at(-1).kind, "InvalidQuery");
+    file.index = 3;
+    assert.equal(c.fileInfo(v, { ...file }).kind, "InvalidQuery");
+    assert.equal(read(c.fileInfo(v, file)).length, source.length);
+    all[0].site.line = 123;
     assert.equal(read(c.tokens(v, file))[0].site.line, 0);
+});
+
+test("module paths and text literals expose decoded values alongside their original spelling", () => {
+    const source = 'import { x } from "./\\u0061"; export const s = "b\\nc";';
+    const v = c.parseFile("main.ts", Buffer.from(source));
+    const file = c.files(v)[0];
+    const facts = nodes(v, file)
+        .map(node => read(c.nodeInfo(v, node)))
+        .filter(row => row.value !== null);
+    assert.deepEqual(facts.map(row => [row.kind, row.value, text(v, row.site)]).sort(), [
+        ["ModulePath", "./a", '"./\\u0061"'],
+        ["TextLiteral", "b\nc", '"b\\nc"'],
+    ]);
 });
 
 test("the parser retains completed children and the refused span in a broken file", () => {
@@ -77,6 +94,15 @@ test("the parser retains completed children and the refused span in a broken fil
     assert.equal(read(c.fileInfo(v, file)).complete, false);
     assert.ok(c.findings(v).every(f => f.message && f.site.line === 1));
     assert.ok(c.findings(v).some(f => f.code === "SYN01"));
+    const outcome = c.outcome(v);
+    outcome.kind = "Parsed";
+    assert.equal(c.outcome(v).kind, "Rejected");
+    const finding = c.findings(v)[0];
+    const count = finding.related.count();
+    finding.site.line = 123;
+    finding.related.push(finding.site);
+    assert.equal(c.findings(v)[0].site.line, 1);
+    assert.equal(c.findings(v)[0].related.count(), count);
     assert.ok(nodes(v, file).some(node => text(v, read(c.nodeInfo(v, node)).site) === "x"));
     assert.equal(read(c.tokens(v, file)).filter(t => text(v, t.site) === "/* open").length, 1);
 });
@@ -399,6 +425,11 @@ test("closed contexts follow forwarded type and comptime arguments in order", ()
         assert.ok(selected.target.instance);
         assert.notEqual(selected.target.instance, target.instance);
         assert.equal(read(c.signatureInfo(v, selected.target.signature)).result, target.actuals[0]);
+        info.actuals.length = 0;
+        info.instance = null;
+        const again = read(c.contextInfo(v, selected.context));
+        assert.equal(again.instance, target.instance);
+        assert.deepEqual([...again.actuals], [...target.actuals]);
     }
 });
 

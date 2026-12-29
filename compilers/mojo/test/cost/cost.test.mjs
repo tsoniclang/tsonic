@@ -60,39 +60,35 @@ function unionOf(arms, count = 1) {
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const types = projects[0].files.find(file => file.path.endsWith("tsonic_types.mojo")).text;
     const unions = types.split(/\n(?=\S)/).filter(item => item.startsWith("struct Union_"));
-    assert.equal(unions.length, count);
-    return unions.join("\n");
+    const owners = unions.filter(row => !/^struct Union_\w+Read[[(]/.test(row));
+    const views = unions.filter(row => /^struct Union_\w+Read[[(]/.test(row));
+    assert.equal(owners.length, count);
+    for (const owner of owners) {
+        assert.match(owner, /var payload: Variant\[/);
+        assert.doesNotMatch(owner, /words|__deinit__|Unsafe/);
+    }
+    return { owners, views };
 }
 
-test("a union tests its tag once per operation and skips arms already copied in the words", () => {
+test("native union owners use one variant and each read tests each possible tag once", () => {
     const scalar = unionOf("boolean | int32");
-    assert.match(scalar, /ImplicitlyCopyable\):\n    var payload: Variant\[(Bool, Int32|Int32, Bool)\]/);
-    assert.doesNotMatch(scalar, /words|\.tag|__deinit__|Unsafe/);
-    const bits = unionOf("Byte | int32 | null");
-    assert.doesNotMatch(bits, /copy: Self|__deinit__/);
-    assert.match(bits, /putbits\(self.words,/);
-    const nested = unionOf("Pair | boolean", 2);
-    assert.doesNotMatch(nested, /copy: Self|__deinit__/);
-    const mixed = unionOf("Byte | int32 | Label | string | null");
-    const methods = mixed.split("\n    def ");
-    for (const [signature, tag, arms] of [
-        ["copy: Self", "copy", 2],
-        ["loan: UnionLoan", "loan", 4],
-        ["lent(", "self", 4],
-        ["__deinit__", "self", 2],
+    assert.match(scalar.owners[0], /ImplicitlyCopyable\):\n    var payload: Variant\[(Bool, Int32|Int32, Bool)\]/);
+    assert.equal(scalar.views.length, 0);
+    for (const [arms, sizes] of [
+        ["Byte | int32 | null", [3]],
+        ["Pair | boolean", [2, 2]],
+        ["Byte | int32 | Label | string | null", [5]],
     ]) {
-        const body = methods.find(part => part.includes(signature));
-        assert.ok(body, signature);
-        const tests = [...body.matchAll(/^        (if|elif) (\w+)\.tag == /gm)];
-        assert.deepEqual(
-            tests.map(test => test[1]),
-            ["if", ...Array(arms - 1).fill("elif")],
-            body,
-        );
-        assert.ok(
-            tests.every(test => test[2] === tag),
-            body,
-        );
+        const { views } = unionOf(arms, sizes.length);
+        assert.equal(views.length, sizes.length);
+        for (const [index, view] of views.entries()) {
+            assert.match(view, /def copied\(self\)/);
+            const tags = [...view.matchAll(/^        if self\.tag == (\d+):/gm)].map(match => match[1]);
+            assert.equal(tags.length, sizes[index], view);
+            assert.equal(new Set(tags).size, tags.length, view);
+            assert.equal(tags.includes("0"), arms.includes("null"));
+            assert.doesNotMatch(view, /words|__deinit__|Unsafe/);
+        }
     }
 });
 
@@ -359,22 +355,6 @@ test("only the jumps that cross a loop need storage for the transferred owner", 
         }
     }
     assert.deepEqual([direct, outer], [1, 8]);
-});
-
-test("an optional in a suspended frame keeps the checked copy or transfer", async () => {
-    const seen = [];
-    for await (const row of emittedCases("concurrency/waiting/optional-owners:")) {
-        assert.equal(row.failed, undefined, row.name);
-        const text = row.projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
-        const type = row.name.split(":")[1].split("-")[1];
-        const storage = type === "text" || type === "position" ? "Keep" : "Space";
-        assert.ok(text.includes("var next: " + storage + "[Optional["), row.name);
-        const moves = type === "shared" || type === "list";
-        assert.equal(text.match(/takeoption\(frame\.next\.take\(\)\)/g)?.length ?? 0, moves ? 1 : 0, row.name);
-        assert.equal(text.match(/frame\.next\.at\(\)\.value\(/g)?.length ?? 0, moves ? 0 : 1, row.name);
-        seen.push(row.name);
-    }
-    assert.equal(seen.length, 8);
 });
 
 test("a narrowed position is read before the copy into a field", async () => {

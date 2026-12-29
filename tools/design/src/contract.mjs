@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { syntax } from "./compiler.mjs";
 import { attribute, exposed, fn, nameOf, target, visible } from "./tree.mjs";
 
 export function issue(rule, file, declaration, problem, line = 1) {
@@ -9,47 +10,15 @@ export function lineAt(unit, pos) {
     return unit.getLineAndCharacterOfPosition(pos).line + 1;
 }
 
-// Scan trivia only between syntax tokens. Slashes in literals, templates and regular expressions are data.
 export function comments(unit) {
-    if (!/\/\/|\/\*/.test(unit.text)) {
-        return [];
-    }
-    const list = [];
-    let end = 0;
-    function visit(node) {
-        if (ts.isJSDoc(node)) {
-            return;
-        }
-        if (!ts.isToken(node)) {
-            for (const child of node.getChildren(unit)) {
-                visit(child);
-            }
-            return;
-        }
-        const start = node.getStart(unit);
-        if (start > end + 1) {
-            const gap = unit.text.slice(end, start);
-            for (const match of gap.matchAll(/\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g)) {
-                const raw = match[0],
-                    pos = end + match.index;
-                const body = (raw.startsWith("//") ? raw.slice(2) : raw.slice(2, -2))
-                    .split(/\r?\n/)
-                    .map(s => s.trim().replace(/^\*\s?/, ""))
-                    .join("\n")
-                    .trim();
-                list.push({
-                    pos,
-                    end: pos + raw.length,
-                    raw,
-                    marked: body.startsWith("[lld]"),
-                    text: body.replace(/^\[lld\]\s*/, ""),
-                });
-            }
-        }
-        end = node.end;
-    }
-    visit(unit);
-    return list;
+    return syntax(unit).comments.map(({ pos, end, raw }) => {
+        const body = (raw.startsWith("//") ? raw.slice(2) : raw.slice(2, -2))
+            .split(/\r?\n/)
+            .map(s => s.trim().replace(/^\*\s?/, ""))
+            .join("\n")
+            .trim();
+        return { pos, end, raw, marked: body.startsWith("[lld]"), text: body.replace(/^\[lld\]\s*/, "") };
+    });
 }
 
 function origin(checker, node) {

@@ -4,13 +4,6 @@ import { boundaryFiles, linkBoundary } from "./boundary.mjs";
 import { targetFiles } from "./target.mjs";
 import { runJoined } from "./join.mjs";
 
-export const turn = site => site.instance === "app" && site.source === "turn" && site.name === "later";
-
-export function linkTurn(options, id) {
-    api.linkFunction(options, id, "support", "", "later");
-    api.linkNeeds(options, false);
-}
-
 const frameFunctions = new Set(["registerFrame", "wakeFrame", "stopFrame"]);
 export const driverSite = site =>
     site.instance === "driver" &&
@@ -46,10 +39,6 @@ export function emit(program, root, names) {
     const options = api.createOptions();
     for (const name of names) {
         api.selectName(options, root, name);
-    }
-    const later = api.externals(program).find(turn);
-    if (later) {
-        linkTurn(options, later.id);
     }
     const used = linkBoundary(program, options, linkDriver(program, options));
     const { project, diagnostic } = api.emitMojo(program, options);
@@ -91,14 +80,26 @@ export function drive(job: owned<once<() => Task<void>>>): void {
     drive(move((): void => { job(); }));
 }`;
 
+const subscription = `
+type Delivery = (error: owned<Error | null>) => void;
+type Register = (resume: owned<Delivery>) => void;
+type Action = () => void;
+type Live = () => boolean;
+export function attach(register: owned<Register>, detach: owned<Action>, question: owned<Live | null>, deliver: owned<Delivery>): origins<Action, never> {
+    register(move(deliver));
+    return move(detach);
+}`;
+
 export const caseApi = {
     ...api,
-    installCaseDriver(project, refuseStart = false) {
+    installCaseDriver(project, refuseStart = false, installer = subscription) {
         if (refuseStart) {
             addFrame(api, project, caseFrame, null, true);
         } else {
             addFrame(api, project, caseFrame);
         }
+        api.addModule(project, "driver", "install.ts", Buffer.from(installer));
+        api.addDriver(project, "install", "driver", "install.ts", "attach");
         api.addModule(project, "driver", "executor.ts", Buffer.from(launch));
         api.addDriver(project, "executor", "driver", "executor.ts", "Executor");
         api.addDriver(project, "launch", "driver", "executor.ts", "drive");

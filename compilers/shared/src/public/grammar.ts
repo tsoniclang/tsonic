@@ -80,11 +80,13 @@ export class EdgeRow {
 
 export class Grammar {
     readonly production: string;
+    value: string | null;
     flags: List<string>;
     children: List<EdgeRow>;
 
     constructor(production: string) {
         this.production = production;
+        this.value = null;
         this.flags = createList<string>();
         this.children = createList<EdgeRow>();
     }
@@ -108,10 +110,12 @@ function identifierFields(syntax: Syntax, node: NodeId, data: Production): Gramm
     }
     if (is<TextLiteral>(data)) {
         let row = new Grammar("TextLiteral");
+        row.value = data.text;
         return move(row);
     }
     if (is<ModulePath>(data)) {
         let row = new Grammar("ModulePath");
+        row.value = data.text;
         return move(row);
     }
     if (is<Module>(data)) {

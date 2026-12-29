@@ -67,7 +67,7 @@ test("preserve spacing and check signatures without overwriting edited prose or 
         spawnSync(
             process.execPath,
             [join(import.meta.dirname, "../src/design.mjs"), "generate", "--check", "--component", "tiny", src, out],
-            { encoding: "utf8", timeout: 15000 },
+            { cwd: dir, encoding: "utf8", timeout: 15000 },
         );
     assert.equal(dry().status, 0);
     writeFileSync(join(src, "value.ts"), code.replace("int32", "int64"));

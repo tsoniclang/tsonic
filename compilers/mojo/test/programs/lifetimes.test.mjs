@@ -17,31 +17,33 @@ const { limits } = await fromHost("cases/read");
 function dequeProgram(text) {
     const facts = { fails: false, thread: "any", requires: "nothing", inputs: [] };
     const receiver = { escapes: "no", writes: ["contents", "none"] };
-    const named = Object.entries({
-        Deque: { category: "owner", release: "platform", types: [{ takes: "any", storage: "stored" }] },
-        "Deque.constructor": facts,
-        "Deque.push": { ...facts, inputs: [{ keeps: true }], receiver },
-        "Deque.pop": { ...facts, receiver: { ...receiver, escapes: "result" } },
-    }).map(([name, facts]) => ({ name, facts, id: "boundary#" + name }));
-    const boundary = `export declare class Deque<T> {
-    private items: T[];
-    constructor();
-    push(this: mut<Deque<T>>, item: owned<T>): void;
-    pop(this: mut<Deque<T>>): T | null;
-}`;
-    const file = (module, text) => ({
-        instance: "app",
-        module,
-        logical: module + ".ts",
-        path: module + ".ts",
-        text,
-        bytes: Buffer.from(text),
-    });
-    const modules = [file("entry", text), { ...file("boundary", boundary), named }];
+    const item = {
+        id: "boundary#Deque",
+        name: "Deque",
+        text: "export declare class Deque<T>",
+        facts: { category: "owner", release: "platform", types: [{ takes: "any", storage: "stored" }] },
+        members: [
+            { id: "boundary#Deque.items", text: "private items: T[];", facts: {} },
+            { id: "boundary#Deque.constructor", text: "constructor();", facts },
+            {
+                id: "boundary#Deque.push",
+                text: "push(this: mut<Deque<T>>, item: owned<T>): void;",
+                facts: { ...facts, inputs: [{ keeps: true }], receiver },
+            },
+            {
+                id: "boundary#Deque.pop",
+                text: "pop(this: mut<Deque<T>>): T | null;",
+                facts: { ...facts, receiver: { ...receiver, escapes: "result" } },
+            },
+        ],
+    };
     const { outcome, program } = engine().prepare({
-        modules,
+        modules: [
+            { instance: "app", module: "entry", logical: "entry.ts", path: "entry.ts", text, bytes: Buffer.from(text) },
+        ],
         roots: [["app", "entry"]],
         library: true,
+        libraries: [{ instance: "app", module: "boundary", native: "Deque", content: "1", items: [item] }],
         maps: [],
         limits,
     });
@@ -402,16 +404,24 @@ function fold(make: () => int32): int32 {
     for (const item of items(1)) sum += item + make();
     return sum;
 }
-export function run(): int32 { return fold((): int32 => 3); }`,
-            calls: [{ call: "run", gives: 7 }],
+export function run(value: int32): int32 { return fold((): int32 => value); }`,
+            calls: [{ call: "run", with: [3], gives: 7 }],
         },
     ];
+    // A function with no captured state carries no wildcard origin. Both loops can use visitors.
+    cases.push({
+        name: "function input without an environment",
+        source: cases[0].source.replace("run(value: int32)", "run()").replace("=> value", "=> 3"),
+        calls: [{ call: "run", gives: 7 }],
+    });
     await runSet(engine(), cases, {
         runAll(rows) {
-            const entry = rows[0].output.files.find(file => file.path.endsWith("/entry.mojo"));
-            const visitors = entry.text.match(/def body_\d+\(.*\) raises Failure \{.*\} -> Bool:/g) ?? [];
-            assert.equal(visitors.length, 1);
-            assert.doesNotMatch(visitors[0], /imm make\b/);
+            for (const row of rows) {
+                const entry = row.output.files.find(file => file.path.endsWith("/entry.mojo"));
+                const visitors = entry.text.match(/def body_\d+\(.*\) raises Failure \{.*\} -> Bool:/g) ?? [];
+                assert.equal(visitors.length, row.name === cases[0].name ? 1 : 2, row.name);
+                assert.doesNotMatch(visitors[0], /imm make\b/);
+            }
             return runAll(rows);
         },
     });

@@ -9,7 +9,7 @@ from tsonic_runtime.inbox import Condition, Lock
 
 
 trait CasePoll(Movable):
-    def invoke(self, executor: Executor) raises Failure -> Int32:
+    def invoke(self, loop: Executor) raises Failure -> Int32:
         ...
 
     def end(deinit self) raises Failure:
@@ -17,7 +17,7 @@ trait CasePoll(Movable):
 
 
 trait CaseEnd(Movable):
-    def invoke(self, executor: Executor) raises Failure:
+    def invoke(self, loop: Executor) raises Failure:
         ...
 
     def end(deinit self) raises Failure:

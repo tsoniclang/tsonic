@@ -1,0 +1,113 @@
+{
+  "rules": [
+    {
+      "rule": "such a throw is one of the source, so a cleanup method cannot let it out",
+      "cases": [
+        {
+          "name": "a-drop-may-catch-the-release-failure",
+          "library": true,
+          "source": [
+            "import { Arc } from \"common:arc\";",
+            "import { Atomic } from \"common:atomic\";",
+            "import { drop } from \"lang:classes\";",
+            "import { later } from \"./turn\";",
+            "async function bad(): Task<void> {",
+            "    try { await later(); }",
+            "    finally { throw new Error(\"close\"); }",
+            "}",
+            "class Q {",
+            "    log: Arc<Atomic<int32>>;",
+            "    constructor(log: Arc<Atomic<int32>>) { this.log = log.clone(); }",
+            "    @drop end(this: mut<Q>): void {",
+            "        try { const pending = bad(); }",
+            "        catch (e) { if (e.message === \"close\") this.log.value.store(7); }",
+            "    }",
+            "}",
+            "export function run(): int32 {",
+            "    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));",
+            "    { const value = new Q(log); }",
+            "    return log.value.load();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "gives": 7}
+          ],
+          "turn": true
+        }
+      ]
+    },
+    {
+      "rule": "what the caller has is released on the way",
+      "cases": [
+        {
+          "name": "throw-in-the-handler",
+          "source": [
+            "import { Arc } from \"common:arc\";",
+            "import { Atomic } from \"common:atomic\";",
+            "import { drop } from \"lang:classes\";",
+            "async function tick(): Task<void> { }",
+            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
+            "function f(): void { try { const pending = bad(); } catch { throw new Error(\"again\"); } }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class R { l: Arc<Log>; constructor(l: owned<Arc<Log>>) { this.l = move(l); } look(): void { } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() + 1); } }",
+            "export function run(): int32 { const l = new Arc<Log>(new Log()); try { const r = new R(l.clone()); f(); } catch { } return l.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [], "gives": 1}
+          ]
+        },
+        {
+          "name": "task-given-away-in-the-region",
+          "source": [
+            "import { Arc } from \"common:arc\";",
+            "import { Atomic } from \"common:atomic\";",
+            "import { drop } from \"lang:classes\";",
+            "async function tick(): Task<void> { }",
+            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
+            "function waste(t: owned<Task<void>>): void { }",
+            "function f(t: owned<Task<void>>): void { try { waste(move(t)); } catch { throw new Error(\"again\"); } }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class R { l: Arc<Log>; constructor(l: owned<Arc<Log>>) { this.l = move(l); } look(): void { } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() + 1); } }",
+            "export function run(): int32 { const l = new Arc<Log>(new Log()); try { const r = new R(l.clone()); f(bad()); } catch { } return l.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [], "gives": 1}
+          ]
+        },
+        {
+          "name": "moved-in-the-handler",
+          "source": [
+            "import { Arc } from \"common:arc\";",
+            "import { Atomic } from \"common:atomic\";",
+            "import { drop } from \"lang:classes\";",
+            "async function tick(): Task<void> { }",
+            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
+            "function take(r: owned<R>): void { }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class R { l: Arc<Log>; constructor(l: owned<Arc<Log>>) { this.l = move(l); } look(): void { } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() + 1); } }",
+            "function f(l: Arc<Log>): void { const r = new R(l.clone()); try { const pending = bad(); } catch { take(move(r)); } }",
+            "export function run(): int32 { const l = new Arc<Log>(new Log()); f(l); return l.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [], "gives": 1}
+          ]
+        }
+      ]
+    }
+  ]
+}
