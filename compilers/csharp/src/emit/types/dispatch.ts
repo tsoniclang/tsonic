@@ -102,24 +102,34 @@ function providers(
     done: mut<Set<string>>,
 ): Refusal | null {
     let ids = new Set<uint32>();
+    const root = tree.root;
+    if (root !== null) {
+        ids.insert(root.cancel);
+        ids.insert(root.notify);
+    }
     let imported = new Set<uint32>();
     for (const adapter of tree.adapters) {
         if (adapter.impossible) {
             continue;
         }
-        for (const input of adapter.inputs) {
-            const id = input.callback;
-            if (id === null) {
-                continue;
-            }
-            if (input.conversion !== "Method") {
-                ids.insert(id);
-            } else if (done.insert(`I${id}_0`)) {
-                const method = delivery(program, layout, choices, id, 0);
-                if (method === null) {
-                    return internal("callback delivery", null);
+        const subscription = adapter.subscription;
+        if (subscription !== null) {
+            ids.insert(subscription.stop);
+        } else {
+            for (const input of adapter.inputs) {
+                const id = input.callback;
+                if (id === null) {
+                    continue;
                 }
-                tree.dispatches.push(move(method));
+                if (input.conversion !== "Method") {
+                    ids.insert(id);
+                } else if (done.insert(`I${id}_0`)) {
+                    const method = delivery(program, layout, choices, id, 0);
+                    if (method === null) {
+                        return internal("callback delivery", null);
+                    }
+                    tree.dispatches.push(move(method));
+                }
             }
         }
         for (const delegate of adapter.delegates) {

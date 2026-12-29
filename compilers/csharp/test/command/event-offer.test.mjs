@@ -10,7 +10,7 @@ const program = `
 import { eventOwner } from "common:events/program";
 import { start as delay } from "common:executor/timer";
 import { uncaught } from "common:executor/loop";
-import { suspend, background } from "common:tasks/subscription";
+import { suspend } from "common:tasks/subscription";
 import { Environment } from "System";
 import { File } from "System.IO";
 import { Rc } from "common:rc";
@@ -61,15 +61,13 @@ function staged(resume: owned<(error: owned<Error | null>) => void>): void {
     throw new Error("registration");
 }
 async function reentrant(): Task<void> {
-    const state = new Rc<Cell<(() => void) | null>>(new Cell<(() => void) | null>(null));
+    const state = new Rc<Cell<Task<void> | null>>(new Cell<Task<void> | null>(null));
     const token = state.clone();
     const pending = suspend(immediate, move((): void => {
         trace("detach");
-        const cancel = token.value.replace(null);
-        if (cancel !== null) { cancel(); }
+        token.value.set(null);
     }));
-    const stop = background(watch(move(pending)));
-    state.value.set(move(stop));
+    state.value.set(watch(move(pending)));
     await sibling();
 }
 export async function main(): Task<void> {
@@ -82,11 +80,11 @@ export async function main(): Task<void> {
         owner.failureListener(true, task);
     }
     if (action === "live" || action === "unreferenced") {
-        background(suspend(never, detach, question));
+        suspend(never, detach, question);
         return;
     }
     if (action === "kept") {
-        background(short());
+        short();
         await delay(10, true);
         trace("done");
         return;
@@ -107,12 +105,12 @@ export async function main(): Task<void> {
         return;
     }
     if (action === "main") {
-        background(sibling());
+        sibling();
         throw new Error("original");
     }
     if (action === "task" || action === "join" || action === "stop") {
-        background(failed());
-        if (action === "task") { background(sibling()); }
+        failed();
+        if (action === "task") { sibling(); }
         else { await sibling(); }
     } else { uncaught(new Error("original")); }
     trace("after");

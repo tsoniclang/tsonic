@@ -1,3 +1,4 @@
+import { selectFrame } from "../selection/runtime/frame.js";
 import { replace } from "lang:storage";
 import { executorInputs } from "../selection/runtime/executor.js";
 import { reportSource } from "../printer/runtime/reports.js";
@@ -114,7 +115,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         return refused(exports);
     }
     let layout = new Layout(shapes, options.test, options.sourceRoot);
-    const adapters = buildAdapters(program, layout, options.names, links);
+    const adapters = buildAdapters(program, selected, layout, options.names, links);
     if (is<Refusal>(adapters)) {
         return refused(adapters);
     }
@@ -123,6 +124,10 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         return refused(tree);
     }
     tree.adapters = move(adapters);
+    const frameIssue = selectFrame(program, selected, layout, tree);
+    if (frameIssue !== null) {
+        return refused(frameIssue);
+    }
     const handles = preparePublications(exports, layout, tree);
     let types = emitTypes(program, layout);
     const missing = emitModule(program, selected, layout, tree);
@@ -253,6 +258,10 @@ function publish(project: mut<CSharpProject>, space: string, exports: Publicatio
 
 function publicRuntime(exports: Publication[], used: mut<Runtime>): void {
     for (const row of exports) {
+        if (row.waits) {
+            used.publications = true;
+            used.tasks = true;
+        }
         used.published(row.result);
         for (const shape of row.shapes) {
             for (const field of shape.fields) {

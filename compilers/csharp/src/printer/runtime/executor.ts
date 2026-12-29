@@ -40,6 +40,10 @@ export class ExecutorInputs {
         this.requirements = move(requirements);
     }
 
+    callable(id: uint32): boolean {
+        return this.values.contains(id);
+    }
+
     passes(value: Invoke): boolean {
         const slot = value.slot;
         if (slot !== null) {
