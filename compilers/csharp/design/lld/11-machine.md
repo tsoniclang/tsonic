@@ -11,7 +11,10 @@ validMachineShape and validWord before laying out a call. The order
 matrix comes from shared. An unsupported or missing selected answer
 stops publication at that site.
 
-Read `Call.target` and dispatch by action before requesting a carrier.
+Use `selection.index.target(bodyNumber, operationId, call)` for emission,
+placement and job preparation. Read operands in order from the verified
+body with `body.taken(body.at(call.inputs, i))`. Dispatch by action
+before requesting a carrier.
 Use `layout/carrier.ts` for Storage, Interior and Atomic, `selection/machine.ts`
 for selected support, `printer/machine.ts` for the instruction,
 `printer/indexed.ts` for list and slice actions and `printer/word.ts` for
@@ -75,9 +78,10 @@ publication is a transfer. No movement of a published carrier.
 
 Init constructs a struct containing the selected integer field.
 Boolean uses one byte, and a pointer with no managed origin uses nint.
-Only a pointer with managed provenance has a dedicated lock. Its inline
-struct protects the complete address and owner, comparing the selected
-logical identity. No atomic operation extends a lifetime grant.
+Refuse an atomic pointer at its first selected use if its representation
+requires a managed owner. The CLR cannot atomically compare and update
+both fields. Never insert a lock or discard provenance. No atomic
+operation extends a lifetime grant.
 
 | Action | Integer instruction |
 | --- | --- |

@@ -393,9 +393,10 @@ start exactly once when selected. With no start, an application enters
 its synchronous main directly. A library accepts the caller executor
 where required. A managed wrapper must preserve the same closed type,
 ownership and entry effects. Never install a second executor.
-Return Environment.ExitCode on success and report an unhandled error
-as in shared part 0. Send a failure with no caller to the selected
-uncaught entry. Retain its original site and single claim.
+Return Environment.ExitCode on success. At the process boundary report
+an escaping Fault once at its original site and exit unsuccessfully.
+Route a detached task failure to the selected uncaught entry on its
+executor. Neither entry creates a second event loop.
 
 ## 12. Tests
 
