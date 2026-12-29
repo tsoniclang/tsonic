@@ -219,7 +219,7 @@ shared question chooses active names before the reader sees them.
 Keep the ordinary target query in generated code. Do not repeat the
 branch analysis in the writer.
 
-Supply `plan.driver(wrapper, slot, specifier, exported)` only for installed registrations. Preserve their identity through the shared resolver. An executor registration requires launch. Shared owns private module admission and makes the closed selection. Emit from that one selection, including the actual entry, executor type and failure links. Never discover roots by inspecting source or package names.
+Register the six slots in [the shared table](../../../shared/design/hld/writers.md#installed-driver-inputs) from the installed `@tsonic/mojo` wrapper. Resolve `common:pointers.Pointer` through the wrapper's source type request. When a native module uses it, give the resolved identity to `referSource`. Preserve their identity through the shared resolver. An executor registration requires launch. Shared owns private module admission and makes the closed selection. Emit from that one selection, including the actual entry, executor type and failure links. Never discover roots by inspecting source or package names.
 
 Stop before linking on a selection issue. Only an export issue indexes the
 requested entries. A driver issue can instead name a body. Use the same
