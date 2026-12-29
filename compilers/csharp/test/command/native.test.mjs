@@ -1,7 +1,7 @@
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
-import { cpSync, symlinkSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, symlinkSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import test from "node:test";
@@ -18,7 +18,7 @@ function invoke(cwd, action, status) {
 }
 
 test("adjacent text installation keeps the suffix claim without extra owner slots", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "text installation "));
+    const cwd = temporaryDirectory("text installation ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -49,7 +49,7 @@ export function main(): void {
 });
 
 test("a type-only import selects the provider value even with no visible fields", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "native opaque "));
+    const cwd = temporaryDirectory("native opaque ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -79,7 +79,7 @@ export declare class Stamp implements Copy {}`,
 });
 
 test("a provider scalar read keeps its verified origin through forwarding", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "native scalar "));
+    const cwd = temporaryDirectory("native scalar ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -111,7 +111,7 @@ export function main(): void {
 });
 
 test("a mismatched native result points at the first call and keeps the last output", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp result mismatch "));
+    const cwd = temporaryDirectory("csharp result mismatch ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -146,7 +146,7 @@ export declare function answer(): int32;`,
 });
 
 test("link input positions and results must match one overload", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "native input "));
+    const cwd = temporaryDirectory("native input ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -172,7 +172,7 @@ export declare function add(a: int32, b: int32): int32;`,
 });
 
 test("ordinary builds work with AllowUnsafeBlocks disabled, absent, or enabled by the caller", () => {
-    const root = mkdtempSync(join(tmpdir(), "csharp evaluated parent "));
+    const root = temporaryDirectory("csharp evaluated parent ");
     const cwd = join(root, "app");
     mkdirSync(cwd);
     invoke(cwd, "new", 0);
@@ -208,7 +208,7 @@ test("ordinary builds work with AllowUnsafeBlocks disabled, absent, or enabled b
 
 // C# LLD 07, provider identity. Whitespace and comments are trivia.
 test("the installed provider requires its actual file-scoped namespace", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp namespace "));
+    const cwd = temporaryDirectory("csharp namespace ");
     invoke(cwd, "new", 0);
     application(cwd);
     const lib = join(cwd, "node_modules/provider");
@@ -252,7 +252,7 @@ export declare function answer(): int32;`,
     write("// provider documentation\n/* license */ namespace /* section */ provider ;");
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], { cwd, timeout: 30000 });
-    const alias = join(mkdtempSync(join(tmpdir(), "linked parent ")), "app");
+    const alias = join(temporaryDirectory("linked parent "), "app");
     symlinkSync(cwd, alias, "dir");
     const generated = path => readFileSync(join(cwd, "out/csharp", path), "utf8");
     const first = generated("manifest.json");
@@ -269,7 +269,7 @@ export declare function answer(): int32;`,
 });
 
 test("eight CLR tuple members explain the nested tail and named record alternative", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "tuple signature "));
+    const cwd = temporaryDirectory("tuple signature ");
     invoke(cwd, "new", 0);
     application(cwd);
     const lib = join(cwd, "node_modules", "eight");
@@ -312,7 +312,7 @@ export function main():void { const x=Values.Read(); }`,
 });
 
 test("read text slices bind only to a read-only span of strings", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "text slice "));
+    const cwd = temporaryDirectory("text slice ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -340,7 +340,7 @@ export declare function first(values: Slice<string>): string;`,
 });
 
 test("a split supplier returns an array of the declared platform owner", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "partial owner "));
+    const cwd = temporaryDirectory("partial owner ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -376,7 +376,7 @@ export declare function rows(): Item[];`,
 });
 
 test("SDK implicit imports, removals, aliases and conditional symbols determine signatures", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "using scope "));
+    const cwd = temporaryDirectory("using scope ");
     invoke(cwd, "new", 0);
     application(cwd);
     const project = join(cwd, "Example.csproj");
@@ -436,7 +436,7 @@ export declare function count(values: Slice<uint8>): int32;`,
 });
 
 test("a static SDK import supplies a nested provider type", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "static using "));
+    const cwd = temporaryDirectory("static using ");
     invoke(cwd, "new", 0);
     application(cwd);
     const project = join(cwd, "Example.csproj");
@@ -469,7 +469,7 @@ export function main(): void { const value = fetch(); }`,
 });
 
 test("a provider references another provider and both compile the same linked source", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "project links "));
+    const cwd = temporaryDirectory("project links ");
     invoke(cwd, "new", 0);
     application(cwd);
     const app = join(cwd, "Example.csproj");
@@ -546,7 +546,7 @@ export declare function use(item: Ticket): int32;`,
 import { use } from "beta:index";
 export function main(): void { if (use(issue()) !== 17) throw new Error("ticket"); }`,
     );
-    const other = mkdtempSync(join(tmpdir(), "relocated links "));
+    const other = temporaryDirectory("relocated links ");
     cpSync(cwd, other, { recursive: true });
     const manifests = [cwd, other].map(root => {
         execFileSync("dotnet", ["restore", "Example.csproj", "-m:1"], { cwd: root, timeout: 60000 });
@@ -559,7 +559,7 @@ export function main(): void { if (use(issue()) !== 17) throw new Error("ticket"
 });
 
 test("the SDK chooses compatible targets for ordinary project references", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "frameworks "));
+    const cwd = temporaryDirectory("frameworks ");
     invoke(cwd, "new", 0);
     application(cwd);
     const app = join(cwd, "Example.csproj");
@@ -614,7 +614,7 @@ export function main(): void { const value = fresh(); }`,
 });
 
 test("unchanged field arguments borrow native storage until the reader returns", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "spare text "));
+    const cwd = temporaryDirectory("spare text ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -680,7 +680,7 @@ export function main(): void {
 });
 
 test("only a single loan to byteCount can consume a slice or decimal width directly", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "placed counts "));
+    const cwd = temporaryDirectory("placed counts ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -718,7 +718,7 @@ export function main():void {
 });
 
 test("a synchronous cursor steps in place and literal division keeps exceptional cases guarded", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "direct operators "));
+    const cwd = temporaryDirectory("direct operators ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -759,7 +759,7 @@ export function main(): void {
 });
 
 test("a text comparison reads an immutable input field without acquiring it", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "field comparison "));
+    const cwd = temporaryDirectory("field comparison ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(

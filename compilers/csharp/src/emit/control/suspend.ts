@@ -245,6 +245,24 @@ export function frameSlots(shapes: Shapes, code: Verified, row: mut<Routine>): v
     addresses(code, row);
 }
 
+// A replacing finally introduces a filter barrier even without a source catch.
+export function legalIterator(row: Routine): boolean {
+    if (row.caughtYield) {
+        return false;
+    }
+    for (const item of row.nodes) {
+        if (
+            is<Try>(item) &&
+            item.handler === null &&
+            row.blocks[item.other].replacesFailure &&
+            row.blocks[item.body].yieldsItem
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
 export function directIterator(row: Routine): boolean {
     if (!row.iterator || row.captures.len() !== 0 || row.cells.len() !== 0 || row.fallible) {
         return false;
@@ -281,7 +299,7 @@ export function directIterator(row: Routine): boolean {
 // A native async move has no item occupancy beyond the plain CLR value.
 // Unopened disposal will not enter the iterator, even for a finally.
 export function nativeMoves(row: mut<Routine>): void {
-    if (row.hasBlock() || row.captures.len() !== 0 || row.caughtYield) {
+    if (row.hasBlock() || row.captures.len() !== 0 || !legalIterator(row)) {
         return;
     }
     for (const id of row.inputs) {
@@ -295,14 +313,6 @@ export function nativeMoves(row: mut<Routine>): void {
         const item: borrow<Statement> = row.nodes[i];
         if (is<Wait>(item) || (is<RequestItem>(item) && item.waits)) {
             waits = true;
-        }
-        if (
-            is<Try>(item) &&
-            item.handler === null &&
-            row.blocks[item.other].replacesFailure &&
-            row.blocks[item.body].yieldsItem
-        ) {
-            return;
         }
         if (!is<Park>(item)) {
             continue;

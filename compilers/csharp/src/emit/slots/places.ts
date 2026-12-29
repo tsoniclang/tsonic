@@ -137,6 +137,14 @@ function encloses(row: Routine, block: uint32, at: uint32): boolean {
     return cursor === block;
 }
 
+// These producers supply their own output representation and declaration.
+export function producedSlot(item: Statement): uint32 | null {
+    if (is<Scan | RequestItem | ReceiveItem | Round>(item)) {
+        return item.result;
+    }
+    return is<Wait>(item) ? item.result : null;
+}
+
 export function places(access: SlotAccess, row: mut<Routine>): void {
     let homes = new Map<uint32, uint32>();
     let produced = new Set<uint32>();
@@ -144,11 +152,9 @@ export function places(access: SlotAccess, row: mut<Routine>): void {
     for (let block: uint32 = 0; block < row.blocks.len(); block += 1) {
         for (const i of row.blocks[block].nodes) {
             const item: borrow<Statement> = row.nodes[i];
-            if (is<Scan | RequestItem | ReceiveItem | Round>(item)) {
-                produced.insert(item.result);
-            }
-            if (is<Wait>(item) && item.result !== null) {
-                produced.insert(item.result);
+            const output = producedSlot(item);
+            if (output !== null) {
+                produced.insert(output);
             }
             if (!is<Assign>(item) || !item.bind || item.target === null || item.target.constant) {
                 continue;

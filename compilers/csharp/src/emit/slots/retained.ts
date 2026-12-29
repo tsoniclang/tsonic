@@ -174,6 +174,46 @@ class Nodes {
         return this.results.get(name);
     }
 
+    // A scoped local initialized from a vacant slot stays scoped through
+    // later ref assignments. CLR ref returns can also carry the scope of
+    // any byref argument, independently of the checked semantic origin.
+    private scopedReturn(row: Routine, base: uint32): boolean {
+        let limited = zeros(row.slots.len());
+        let links = new Graph(row.slots.len());
+        for (let i: uint32 = 0; i < row.slots.len(); i += 1) {
+            if (!row.slots[i].mode.isEmpty() && !row.atBinding.contains(i) && !this.aliases.contains(base + i)) {
+                limited.replace(i, 1);
+            }
+        }
+        for (const item of row.nodes) {
+            if (!is<Assign>(item) || item.target === null || item.target.constant) {
+                continue;
+            }
+            const target = item.target.slot;
+            const value: borrow<Expression> = item.value;
+            if (item.bind && is<Reference>(value) && !value.constant) {
+                links.connect(value.slot, target);
+            } else if (is<Invoke>(value) && value.address) {
+                for (let i: uint32 = 0; i < value.arguments.len(); i += 1) {
+                    const input: borrow<Operand> = value.arguments[i];
+                    if (is<Reference>(input) && !input.constant && !value.modes[i].isEmpty()) {
+                        links.connect(input.slot, target);
+                    }
+                }
+            }
+        }
+        links.spread(limited);
+        for (const item of row.nodes) {
+            if (is<Return>(item) && item.slot !== null) {
+                const id = item.slot;
+                if (limited.at(id) !== 0 || (!row.atBinding.contains(id) && !this.aliases.contains(base + id))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     record(this: mut<Nodes>, row: Routine, at: uint32): void {
         const base = this.starts[at];
         for (const input of row.inputs) {
@@ -187,16 +227,14 @@ class Nodes {
             }
         }
         const output = this.resultNode(`F${row.method}`);
+        if (output !== null && row.result.address && this.scopedReturn(row, base)) {
+            this.held.replace(output, 1);
+        }
         for (const item of row.nodes) {
             if (is<Return>(item) && item.slot !== null) {
                 const value = base + item.slot;
                 if (output !== null && row.result.address) {
-                    // Returning a location transfers the caller's demand. A
-                    // ref local scoped to a control-flow join cannot escape.
                     this.edges.connect(output, value);
-                    if (!row.atBinding.contains(item.slot) && !this.aliases.contains(value)) {
-                        this.held.replace(output, 1);
-                    }
                 } else if (output !== null) {
                     this.ranges.connect(value, output);
                 } else if ((row.outcome ?? row.result).address) {

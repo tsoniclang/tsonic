@@ -1,6 +1,6 @@
 import { withCaller } from "./runtime/executor.js";
 import { Indexed, listAction, sliceAction } from "./indexed.js";
-import { machineCall } from "./machine.js";
+import { machineCall } from "./machine/machine.js";
 import { MachineUnit } from "../tree/expression.js";
 import { retainedPlace } from "./loan.js";
 import { type Symbols, typeName } from "./types.js";
@@ -214,6 +214,9 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
                   ? `Ready${value.method}`
                   : `M0.${symbols.method(value.method)}`;
     const call = `${name}(${args.join(", ")})`;
+    if (value.retainsTask) {
+        return `${call}.Retain(${symbols.admission()})`;
+    }
     return value.address && entry !== "loan" ? call + ".Value" : call;
 }
 

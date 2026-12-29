@@ -163,7 +163,7 @@ export class Parameters {
         }
         if (callback(type)) {
             const position = this.text.len();
-            const signature = delegate(type, flagsOfType, item, position, scope.names, source.project);
+            const signature = delegate(type, flagsOfType, item, position, scope);
             for (const arg of type.args) {
                 references(item.link, arg, scope.names);
             }

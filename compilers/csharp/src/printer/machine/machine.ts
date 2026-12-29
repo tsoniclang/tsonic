@@ -1,6 +1,6 @@
 // LLD 11. Inputs are already evaluated. A retained result keeps the original place.
-import type { ExecutorInputs } from "./runtime/executor.js";
-import type { MachineUnit } from "../tree/expression.js";
+import type { ExecutorInputs } from "../runtime/executor.js";
+import type { MachineUnit } from "../../tree/expression.js";
 import { wordCall } from "./word.js";
 
 const runtime = "global::Tsonic.Runtime.";

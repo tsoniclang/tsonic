@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { application, moduleSource } from "../support/project.mjs";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
 function run(source) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp owners "));
+    const cwd = temporaryDirectory("csharp owners ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));

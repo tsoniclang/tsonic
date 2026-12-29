@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { application, providerProject } from "../support/project.mjs";
@@ -195,7 +195,7 @@ for (const [type, init] of [
     ["Box", "new Box(name)"],
 ]) {
     test("failed construction frees native field " + type, () => {
-        const cwd = mkdtempSync(join(tmpdir(), "csharp partial "));
+        const cwd = temporaryDirectory("csharp partial ");
         application(cwd);
         mkdirSync(join(cwd, "src"));
         writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));

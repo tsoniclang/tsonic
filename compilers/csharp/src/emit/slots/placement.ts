@@ -77,6 +77,9 @@ export function emitValue(plan: Plan, id: OperationId, routine: mut<Routine>, it
     }
     if (is<Invoke>(item.value)) {
         item.value.operation = id.position;
+        if (is<Call>(plan.code.body.row(id).operation)) {
+            item.value.retainsTask = plan.shapes.selected.index.retainsTask(routine.method, id);
+        }
     }
     item.fails = plan.code.fails(id);
     if (checks(plan, routine.method, id, item.value)) {

@@ -1,7 +1,7 @@
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import test from "node:test";
@@ -29,7 +29,7 @@ export async function main(): Task<void> {
 }`;
 
 test("checked keys survive renaming, executor detach and borrowed failure alternatives", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "checked keys "));
+    const cwd = temporaryDirectory("checked keys ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
@@ -75,7 +75,7 @@ export function main(): void {
 `;
 
 test("a live endpoint lease delays retirement and projects only its exact closed payload", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "checked owner "));
+    const cwd = temporaryDirectory("checked owner ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
@@ -112,7 +112,7 @@ test("a live endpoint lease delays retirement and projects only its exact closed
 });
 
 test("the common broker uses the selected subscription without a generated broker", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "checked wait "));
+    const cwd = temporaryDirectory("checked wait ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
@@ -150,7 +150,7 @@ export async function main(): Task<void> {
 });
 
 test("failure claim needs no reached host factory and distinguishes equal messages", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "failure claim "));
+    const cwd = temporaryDirectory("failure claim ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
@@ -170,7 +170,7 @@ export function main(): void {
 });
 
 function failureProject() {
-    const cwd = mkdtempSync(join(tmpdir(), "failure detail "));
+    const cwd = temporaryDirectory("failure detail ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
@@ -232,7 +232,7 @@ export function main(): void {
 });
 
 test("pointer casts preserve every address bit without raw access or a native dependency", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "typed cast "));
+    const cwd = temporaryDirectory("typed cast ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
@@ -284,7 +284,7 @@ class Probe {
 });
 
 test("CLR object inputs, enum values, native integers and explicit cursors keep their metadata", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "CLR projections "));
+    const cwd = temporaryDirectory("CLR projections ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');

@@ -156,7 +156,7 @@ static class Probe
                 });
                 throw new Exception("missing admission error");
             }
-            catch (Fault error) when (error.Message == "admission") {}
+            catch (Fault error) when (error.Message == (early ? "admission" : "cleanup")) {}
             work.End();
         }
         if (Item.Ends != 2) { throw new Exception("unread value"); }
@@ -267,5 +267,170 @@ static class Probe
         }
     }
 }`,
+    );
+});
+
+test("a retained job progresses once, keeps its result and transfers its wake before await", () => {
+    run(
+        [...tasks, "async/Imports.cs", "async/Publication.cs"],
+        `using System;
+using System.Threading.Tasks;
+using Work = Tsonic.Runtime.Job<int, Tsonic.Runtime.PlainItems<int>>;
+namespace Tsonic.Runtime;
+static class Probe
+{
+    static async Task<int> Join(Flow owner, Work task) => 1 + await task.Wait(owner);
+
+    static void Main()
+    {
+        var driver = new FrameProbe();
+        var ready = new Execution<int, PlainItems<int>>().Attach(Task.FromResult(12)).Retain(driver.Admit);
+        ready.End();
+        if (driver.Admissions != 0) { throw new Exception("inline admission"); }
+
+        var first = new TaskCompletionSource<int>();
+        int converted = 0;
+        var job = Work.Import(first.Task, n => { converted++; return n; }, true).Retain(driver.Admit);
+        var root = driver.Active;
+        var moved = job.Take().Retain(driver.Admit);
+        if (driver.Admissions != 1 || driver.Independent || root.Poll() != null)
+        {
+            throw new Exception("duplicate or independent registration");
+        }
+        first.SetResult(41);
+        if (driver.Wakes != 1 || converted != 0 || root.Poll() != true || converted != 1)
+        {
+            throw new Exception("did not progress before observation");
+        }
+        root.End();
+        var parent = new Execution<int, PlainItems<int>>();
+        var answer = parent.Attach(Join(parent, moved.Take())).Publish(driver.Admit, static n => n);
+        if (driver.Active.Poll() != true || answer.Result != 42 || driver.Stops != 0 || converted != 1)
+        {
+            throw new Exception("consumed by driver");
+        }
+        driver.Active.End();
+
+        var later = new TaskCompletionSource<int>();
+        var pending = Work.Import(later.Task, static n => n, true).Retain(driver.Admit);
+        var old = driver.Active;
+        if (old.Poll() != null) { throw new Exception("first pending poll"); }
+        var outer = new Execution<int, PlainItems<int>>();
+        var next = outer.Attach(Join(outer, pending.Take())).Publish(driver.Admit, static n => n);
+        if (driver.Stops != 1 || driver.Active.Poll() != null) { throw new Exception("no handoff"); }
+        old.Wake.Post();
+        later.SetResult(8);
+        if (driver.Wakes != 2 || driver.Active.Poll() != true || next.Result != 9)
+        {
+            throw new Exception("wrong wake after handoff");
+        }
+        driver.Active.End();
+    }
+}` + frame,
+    );
+});
+
+test("a retained failure belongs to its owner, including refusal followed by a failing close", () => {
+    run(
+        [...tasks, "async/Publication.cs"],
+        `using System;
+namespace Tsonic.Runtime;
+static class Probe
+{
+    static int stops;
+    static Action<Fault> deliver;
+    static readonly Fault refused = new Fault("refused");
+    static readonly Fault release = new Fault("stop");
+
+    static Binding Open(Action<Fault> notify)
+    {
+        deliver = notify;
+        return Binding.Import(new Action(() => { stops++; throw release; }));
+    }
+
+    static void Main()
+    {
+        var driver = new FrameProbe();
+        var failed = Registration.Start(Open, static token => token.Function<Action>()()).Retain(driver.Admit);
+        if (driver.Active.Poll() != false) { throw new Exception("missing wait"); }
+        var fault = new Fault("delivery");
+        deliver(fault);
+        if (driver.Active.Poll() != true) { throw new Exception("pending after delivery"); }
+        driver.Active.End();
+        var result = failed.Publish(driver.Admit, static _ => 0);
+        if (driver.Active.Poll() != true || result.Exception?.InnerException != fault || stops != 0)
+        {
+            throw new Exception("failure consumed by polling");
+        }
+        driver.Active.End();
+
+        var job = Registration.Start(Open, static token => token.Function<Action>()())
+            .Retain(static (_, _) => throw refused);
+        if (stops != 1) { throw new Exception("admission leak"); }
+        deliver(null);
+        var answer = job.Retain(driver.Admit).Publish(driver.Admit, static _ => 0);
+        if (driver.Admissions != 3 || driver.Active.Poll() != true || answer.Exception?.InnerException != release)
+        {
+            throw new Exception("lost admission fault");
+        }
+        driver.Active.End();
+        var clean = Registration.Start(static _ => Binding.Import(new Action(() => {})),
+            static token => token.Function<Action>()()).Retain(static (_, _) => throw refused);
+        var failure = clean.Publish(driver.Admit, static _ => 0);
+        if (driver.Active.Poll() != true || failure.Exception?.InnerException != refused)
+        {
+            throw new Exception("wrong refusal after clean release");
+        }
+        driver.Active.End();
+        var rejected = Registration.Start(Open, static token => token.Function<Action>()());
+        try { rejected.Background(static (_, _) => throw refused); throw new Exception("missing failure"); }
+        catch (Fault error) when (error == release) {}
+        if (stops != 2) { throw new Exception("wrong close count"); }
+    }
+}` + frame,
+    );
+});
+
+test("background transfers the package stop right and dropping that right leaves work live", () => {
+    run(
+        tasks,
+        `using System;
+namespace Tsonic.Runtime;
+static class Probe
+{
+    static int stops;
+    static Action<Fault> deliver;
+
+    static Binding Open(Action<Fault> notify)
+    {
+        deliver = notify;
+        return Binding.Import(new Action(() => stops++));
+    }
+
+    static void Main()
+    {
+        var driver = new FrameProbe();
+        var pending = Registration.Start(Open, static token => token.Function<Action>()()).Retain(driver.Admit);
+        var retired = driver.Active;
+        var stop = pending.Background(driver.Admit).TakeStop();
+        retired.Wake.Post();
+        if (driver.Admissions != 2 || driver.Stops != 1 || driver.Wakes != 0 || driver.Independent)
+        {
+            throw new Exception("background did not replace the old root");
+        }
+        stop.Function<Action>()();
+        stop.End();
+        driver.Active.End();
+        if (driver.Stops != 2 || stops != 1) { throw new Exception("stop lost"); }
+
+        var next = Registration.Start(Open, static token => token.Function<Action>()());
+        var unused = next.Background(driver.Admit).TakeStop();
+        unused.End();
+        if (driver.Active.Poll() != false || stops != 1) { throw new Exception("discard cancelled"); }
+        deliver(null);
+        if (driver.Active.Poll() != true || driver.Wakes != 1) { throw new Exception("lost completion"); }
+        driver.Active.End();
+    }
+}` + frame,
     );
 });
