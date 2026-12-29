@@ -397,7 +397,7 @@ export class Discovery {
             if (form !== null) {
                 this.reach(form);
             }
-            const file = parseModule(catalog.take(module), reports);
+            let file = parseModule(catalog.take(module), reports);
             if (file === null) {
                 return false;
             }
@@ -406,6 +406,9 @@ export class Discovery {
                 return false;
             }
             const outline: Outline | null = file.unit().form() ? new Outline(file) : null;
+            if (outline !== null) {
+                outline.displace(file);
+            }
             const row = this.requests(file, outline, paths, reports);
             if (row === null) {
                 return false;

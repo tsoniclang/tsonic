@@ -504,6 +504,9 @@ export class Members {
         return this.scanner.scan(reports);
     }
 
+    // In a displaced implementation, check the syntax of private methods and constructors.
+    // Retain the existence of a private constructor, without its inputs. Keep hooks that
+    // affect callers. No import is needed for a discarded member or input.
     member(this: mut<Members>, events: mut<Completions>, reports: mut<Reports>): boolean {
         const start = this.scanner.start();
         const first = events.count();
@@ -584,8 +587,13 @@ export class Members {
                 );
             }
             const takes = new InputForms(!this.external, true);
+            const inputsAt = events.count();
             if (!this.scanner.scan(reports) || !this.parameters(events, null, takes, reports)) {
                 return false;
+            }
+            // Its presence suppresses the implicit constructor. Its inputs are private.
+            if (this.headers && mark.prefix.restricted) {
+                events.discard(inputsAt);
             }
             return this.construction(mark, events, reports);
         }
@@ -595,6 +603,10 @@ export class Members {
             }
             if (!this.callable(shared ? routineStaticMethod : routineMethod, mark, name, events, reports)) {
                 return false;
+            }
+            // A decorated method can still contribute a drop or finish obligation.
+            if (this.headers && mark.prefix.restricted && !decorated) {
+                events.discard(mark.first);
             }
             return this.next(reports);
         }

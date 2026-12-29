@@ -138,7 +138,7 @@ test("local and across-agent words update once at each width and preserve old va
     assert.equal(invoke(18, true, 9)(bit, false), true);
     assert.equal(invoke(19, true, 9)(bit, false, true), false);
     assert.equal(invoke(16, true, 9)(bit), true);
-    assert.throws(() => invoke(20, true, 9));
+    // The shared validator rejects FetchAdd on boolean in client.delivery().
 });
 
 test("list growth preserves a completed prefix and failure while cutting retires the suffix", async () => {
@@ -388,24 +388,17 @@ test("whole-place replacement returns the old value and installs the new one", a
 });
 
 test("clear detaches the list and the last failure in reverse order wins", async () => {
-    await runApplication(
-        `
-        import { drop } from "lang:classes";
-        import { mut } from "lang:ownership";
-        class Item {
-            message: string;
-            constructor(message: string) { this.message = message; }
-            @drop close(this: mut<Item>): void { throw new Error(this.message); }
-        }
-        export function main(): void {
-            let xs: Item[] = [new Item("first"), new Item("second")];
-            let caught = false;
-            try { xs.clear(); } catch (e) { caught = e.message === "first"; }
-            if (xs.len() !== 0 || !caught) throw new Error("ends");
-            xs.clear();
-        }`,
-        "clear-ends",
-    );
+    const { clearItems } = await runtime("array.mjs");
+    const items = ["first", "second"];
+    const seen = [];
+    function release(item) {
+        assert.equal(items.length, 0);
+        seen.push(item);
+        throw new Error(item);
+    }
+    assert.throws(() => clearItems(items, release), { message: "first" });
+    clearItems(items, release);
+    assert.deepEqual(seen, ["second", "first"]);
 });
 
 test("ordinary declarations own their fields even with library names", async () => {

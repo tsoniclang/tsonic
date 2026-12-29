@@ -1,5 +1,6 @@
 import {
     type RuntimeRole,
+    roleTaskBackground,
     roleTaskSuspend,
     roleFailureHost,
     roleFailureClaim,
@@ -520,9 +521,15 @@ function lendsTask(program: Program, external: External, native: NativeValues): 
     return false;
 }
 
-// These operations allocate storage of the closed result shape.
-export function allocatesResult(key: RuntimeRole): boolean {
-    return roleMemoryList.same(key) || roleMemoryArray.same(key) || roleSimdLoad.same(key) || roleSimdGather.same(key);
+// The adapter supplies a selected frame or storage of the closed result shape.
+export function needsAdapter(key: RuntimeRole): boolean {
+    return (
+        roleTaskBackground.same(key) ||
+        roleMemoryList.same(key) ||
+        roleMemoryArray.same(key) ||
+        roleSimdLoad.same(key) ||
+        roleSimdGather.same(key)
+    );
 }
 
 // The command and the emitter both use the checked operation key.
@@ -550,7 +557,7 @@ export function runtimeProblem(external: External): string | null {
     if (external.rules.effects.foreign !== null) {
         return "JavaScript cannot call a foreign archive";
     }
-    if (key === null || allocatesResult(key) || provided(key) !== null) {
+    if (key === null || needsAdapter(key) || provided(key) !== null) {
         return null;
     }
     return concat("No JavaScript runtime operation for ", key.key);

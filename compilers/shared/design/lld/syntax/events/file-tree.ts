@@ -47,6 +47,11 @@ export class FileTree {
         design();
     }
 
+    // Remove the marked fields from the contract and from linear visits. Preserve node numbers and spans.
+    omitFields(this: mut<FileTree>, index: uint32, omitted: Uint32Vector): void {
+        design();
+    }
+
     production(index: uint32): Production {
         design();
     }

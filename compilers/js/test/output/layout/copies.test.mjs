@@ -42,6 +42,7 @@ test("a union copy stops with an internal error on the excluded arm and copies t
     const request = await program(
         holder +
             `
+        import { Clone } from "lang:capabilities";
         class Point implements Clone { x:int32; constructor(){this.x=1;} }
         type Either = int32 | Holder | Point;
         export function change(it:Either, h:mut<Holder>, p:mut<Point>):void { h.items[0]=1; p.x=1; }`,
