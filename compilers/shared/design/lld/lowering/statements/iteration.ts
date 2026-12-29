@@ -86,8 +86,16 @@ export class Walk implements ImplicitlyCopyable {
 }
 
 /** [lld]
- * Keep the delegated producer and the transfer of each offered value.
- * Record the request and suspension before entering the next iteration.
+ * Lower yield* once as a Producer Traversal whose body is an ordinary
+ * Offer of the delivered item. Use the existing Walk and the source site
+ * of the delegation. Acquire the producer once. Each successful request
+ * initializes one round binding. Transfer its value with the checked
+ * access and offer it once. End the round before the next request.
+ * Keep any asynchronous request suspension separate from the offer.
+ * Exhaustion leaves the traversal. A failed request can reach a handler
+ * enclosing the yield. Closing a suspended offer follows its closed
+ * departure, including the producer end and its failure successor,
+ * bypassing that handler. Retain no separate delegation protocol.
  */
 export function relay(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Relaying): void {
     design();

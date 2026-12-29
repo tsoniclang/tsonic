@@ -94,7 +94,7 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * an input used only after a wait. Check both stamps and a single
  * initialization per destination. Do not infer pairs from names or types.
  * Require the source save to identify the actual owner for every owned
- * Traversal.source and every delegated Offer.value. Check the binding
+ * Traversal.source, including a delegated producer. Check the binding
  * filled at acquisition against requests and any source cleanup, including
  * a general end after break or suspended close without a closing child.
  * For Cursor require the source save and an advance receiver whose place
