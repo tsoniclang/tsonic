@@ -83,6 +83,10 @@ export class Point implements ImplicitlyCopyable {
     }
 }
 
+export function samePoint(left: Point, right: Point): boolean {
+    return left.phase === right.phase && sameNode(left.node, right.node);
+}
+
 export class Enter implements ImplicitlyCopyable {}
 
 export class SelectPlace implements ImplicitlyCopyable {}

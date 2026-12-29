@@ -863,11 +863,6 @@ export class Suspension {
     }
 }
 
-/** [lld] Compare selected points by body, occurrence kind, position and phase. */
-export function samePoint(left: Point, right: Point): boolean {
-    design();
-}
-
 /** [lld]
  * Compare departure context, pending transfer, arrival and continuation.
  * Use the same context equality as Event.index. The cleanup projection

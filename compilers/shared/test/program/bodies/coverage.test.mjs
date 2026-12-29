@@ -15,6 +15,7 @@ import { projectOf, readCases } from "../../cases/read.mjs";
 import {
     accountReadings,
     traversalStorage,
+    conditionalStorage,
     awaitedAccess,
     callablePairs,
     presentConversions,
@@ -143,6 +144,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("resume a traversal with its source and position and end the right producer", () =>
         traversalStorage(api),
     );
+    await context.test("report conditional occupancy even without a replacement", () => conditionalStorage(api));
     await context.test("initialize owned input homes once before suspension", () => entryHomes(api));
     await context.test("await takes fresh tasks with both owned and scalar results", () => awaitedAccess(api));
     await context.test("call order and replacement failures", () => compareCalls(api));

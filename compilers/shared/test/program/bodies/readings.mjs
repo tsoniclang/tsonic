@@ -59,6 +59,45 @@ export function nestedReading(api) {
 }
 
 export function entryReachability(api) {
+    for (const [value, completes] of [
+        ["stop()", false],
+        ["n > 0 ? n : stop()", true],
+        ["n > 0 ? stop() : n", true],
+        ["n > 0 ? stop() : stop()", false],
+    ]) {
+        const source = `
+            function stop(): never { throw new Error("stop"); }
+            export function run(n: int32): int32 {
+                let x = n;
+                try { x = ${value}; } catch { return x; }
+                return x;
+            }
+        `;
+        const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+        const statement = ref => api.textStatement(body, ref);
+        const root = statement(body.root).kind.value;
+        const attempt = statement(root.children[1]).kind.value;
+        const store = statement(statement(attempt.body).kind.value.children[0]);
+        assert.equal(api.variantStatement(store.kind), "Store");
+        assert.ok(store.reachable);
+        const { place, value: input, replace, install } = store.kind.value;
+        assert.ok(api.textExpression(body, place.expression).reachable);
+        assert.ok(store.events[place.handoff.phase].reachable);
+        const operand = api.textExpression(body, input.expression);
+        assert.ok(operand.reachable);
+        assert.equal(operand.events[input.observe.phase].reachable, completes, value);
+        assert.equal(store.events[replace.phase].reachable, completes, value);
+        assert.equal(store.events[install.phase].reachable, completes, value);
+        if (!completes) {
+            const completion = api.eventAt(store.events[replace.phase], 0).completed;
+            assert.equal(api.variantOutcome(completion), "Impossible");
+        }
+        if (api.variantExpression(operand.kind) === "Call") {
+            const invoke = operand.events[operand.kind.value.invoke.phase];
+            assert.ok(invoke.reachable);
+            assert.equal(api.variantOutcome(api.eventAt(invoke, 0).failed), "Path");
+        }
+    }
     function load(code) {
         const source = `
             function stop(): never { while (true) {} }
@@ -824,9 +863,7 @@ export async function traversalStorage(api) {
     const cleanup = api.textFullCleanup(caller);
     const steps = cleanup.generals.flatMap(plan => plan.steps);
     const actions = steps.filter(step => api.variantStep(step) === "Action").map(step => step.value);
-    const ordered = cleanup.regions.flatMap(region =>
-        region && api.variantRegion(region.form) === "Ordered" ? region.form.value.ends : [],
-    );
+    const ordered = orderedEnds(api, cleanup);
     const ends = [...actions, ...ordered].filter(end => api.variantWork(end.work) === "EndValue");
     assert.deepEqual(
         ends.map(end => end.work.value.value.root.value),
@@ -892,5 +929,44 @@ export async function traversalStorage(api) {
                 expected,
             );
         }
+    }
+}
+
+function orderedEnds(api, cleanup) {
+    return cleanup.regions.flatMap(region =>
+        region && api.variantRegion(region.form) === "Ordered" ? region.form.value.ends : [],
+    );
+}
+
+export async function conditionalStorage(api) {
+    const source = await readFile("test/cases/corpus/unions/narrow-loans/narrow-loans-to-scalars.ts", "utf8");
+    const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+    const kinds = new Set();
+    for (const plan of api.textFullCleanup(body).generals) {
+        for (const step of plan.steps) {
+            if (api.variantStep(step) !== "Guarded" || !step.value.yes) {
+                continue;
+            }
+            const end = plan.steps[step.value.yes.position].value.work;
+            const kind = api.variantWork(end);
+            const ref = kind === "EndValue" ? end.value.value.root.value : end.value.binding;
+            assert.equal(api.textBinding(body, ref.position).storage.conditional, true);
+            kinds.add(kind);
+        }
+    }
+    assert.deepEqual(kinds, new Set(["EndValue", "ReleaseStorage"]));
+
+    for (const test of ["flag && ", ""]) {
+        const example = `
+            class Other { @drop end(this: mut<Other>): void {} }
+            function pass(x: Other): boolean { return true; }
+            export function run(flag: boolean): boolean { return ${test}pass(new Other()); }
+        `;
+        const one = api.textBody(selection(api, { library: true, source: example }, "run"), "run", null);
+        const ends = orderedEnds(api, api.textFullCleanup(one)).filter(end => api.variantWork(end.work) === "EndValue");
+        assert.equal(ends.length, 1);
+        const ref = ends[0].work.value.value.root.value;
+        assert.equal(ends[0].condition !== null, test !== "");
+        assert.equal(api.textBinding(one, ref.position).storage.conditional, test !== "");
     }
 }

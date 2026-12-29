@@ -12,6 +12,7 @@ import {
     type ScopeRef,
     type StatementRef,
     sameNode,
+    samePoint,
 } from "../../../core/bodies/structure.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { SharedField } from "../../../core/bodies/expressions.js";
@@ -531,10 +532,6 @@ export class EventSite implements ImplicitlyCopyable {
         this.reachable = reachable;
         this.resumesWaiting = resumesWaiting;
     }
-}
-
-export function samePoint(left: Point, right: Point): boolean {
-    return left.phase === right.phase && sameNode(left.node, right.node);
 }
 
 function sameBinding(left: BindingRef | null, right: BindingRef | null): boolean {
