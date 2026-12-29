@@ -4,7 +4,7 @@ import type { Binding } from "./binding.js";
 import type { Run } from "./run.js";
 import type { Block } from "./block.js";
 import type { Expression, VariantPath } from "./expression.js";
-import type { Parameter } from "./type.js";
+import type { Parameter, Type } from "./type.js";
 import type { Id } from "@base/identity/id";
 
 export class Declare implements ImplicitlyCopyable {
@@ -19,12 +19,14 @@ export class Declare implements ImplicitlyCopyable {
 
 export class Hold implements ImplicitlyCopyable {
     authored: boolean;
+    annotation: Type | null;
     variant: VariantPath | null;
     readonly target: Id<Binding>;
     readonly value: Id<Expression>;
 
     constructor(target: Id<Binding>, value: Id<Expression>) {
         this.authored = false;
+        this.annotation = null;
         this.variant = null;
         this.target = target;
         this.value = value;

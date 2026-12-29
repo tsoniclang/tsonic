@@ -7,10 +7,18 @@ import { type ExpressionKind, Call, Projection, Read } from "@core/bodies/expres
 import { Callable, type Invocation } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
 import { MoveValue } from "@program/targets/control/events";
-import { Payload, Method, Extract } from "../../tree/expression.js";
+import {
+    Payload,
+    Method,
+    Extract,
+    Filled,
+    Vector,
+    Optional,
+    FunctionValue as NativeFunction,
+} from "../../tree/expression.js";
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { absence } from "../../layout/union.js";
-import { kindUnion } from "@types/domains/domains";
+import { kindUnion, kindInterface } from "@types/domains/domains";
 import { storedView } from "../values/union.js";
 import { kindArray } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
@@ -72,27 +80,31 @@ export function selectPlace(
     let type = is<BindingRef>(root) ? page.body.binding(root).type : page.program.constant(root).type;
     const forms = new Forms(page.program, page.layout);
     let result = value;
-    let first: uint32 = 0;
+    let fieldReference = false;
     const form = page.body.form;
-    if (is<BindingRef>(root) && rowCount(place.path) > 0) {
-        const head = rowAt(place.path, 0);
-        const receiver = is<ConstructorBody>(form) && form.receiver.position === root.position;
-        if (is<FieldPath>(head)) {
-            const part = frame.existingPart(root, head.index);
-            if (receiver) {
-                result = receiverField(frame, page, root, head.index, write);
-            } else if (part !== null) {
-                result = frame.tree.read(part);
-            }
-            if (receiver || part !== null) {
-                type = head.type;
-                first = 1;
-            }
-        }
-    }
-    for (let i: uint32 = first; i < rowCount(place.path); i += 1) {
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
         const part = rowAt(place.path, i);
+        const previousReference = fieldReference;
+        fieldReference = false;
         if (is<FieldPath>(part)) {
+            const fields = page.program.fieldsOf(type);
+            if (fields !== null) {
+                const member = page.program.field(page.program.at(fields, part.index));
+                fieldReference = member.content.mutable();
+            }
+            if (i === 0 && is<BindingRef>(root)) {
+                if (is<ConstructorBody>(form) && form.receiver.position === root.position) {
+                    result = receiverField(frame, page, root, part.index, write);
+                    type = part.type;
+                    continue;
+                }
+                const home = frame.existingPart(root, part.index);
+                if (home !== null) {
+                    result = frame.tree.read(home);
+                    type = part.type;
+                    continue;
+                }
+            }
             const name = fieldPath(page.program, page.layout.fields, type, part.index);
             result = frame.expression(new Field(result, name));
         } else if (is<SavedIndex>(part)) {
@@ -104,7 +116,11 @@ export function selectPlace(
             const fixed = page.program.types.kind(type).same(kindArray);
             result = frame.expression(new Element(result, index, write, null, fixed));
         } else if (is<Deref>(part)) {
-            if (frame.tree.isReference(result) || pointer(page.program, type, readPassing, page.layout)) {
+            if (
+                previousReference ||
+                frame.tree.isReference(result) ||
+                pointer(page.program, type, readPassing, page.layout)
+            ) {
                 result = frame.expression(new Load(result, true));
             }
         } else {
@@ -296,8 +312,28 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     return observed;
 }
 
-export function save(frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
-    const home = frame.name(id);
-    frame.statement(new Hold(home, value));
+export function bindValue(
+    frame: mut<Frame>,
+    page: Source,
+    id: BindingRef,
+    value: ExpressionId,
+    authored: boolean,
+): void {
+    const source = frame.tree.expressions.at(value);
+    const empty = is<Vector>(source) && source.elements.count === 0;
+    const callable = is<NativeFunction>(source) && source.form.pointer;
+    const none = is<Optional>(source) && source.value === null;
+    const binding = page.body.binding(id);
+    const contract = page.program.types.kind(binding.type).same(kindInterface);
+    let initialized = new Hold(frame.name(id), value);
+    initialized.authored = authored;
+    if (empty || callable || none || contract || is<Filled>(source)) {
+        initialized.annotation = frame.type(page, id);
+    }
+    frame.statement(initialized);
+}
+
+export function save(frame: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): ExpressionId {
+    bindValue(frame, page, id, value, false);
     return frame.local(id);
 }

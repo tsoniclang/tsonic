@@ -1,3 +1,4 @@
+import type { Arm } from "@core/bodies/statements";
 import { handled, testEdges, nativeReplacement, written } from "../frame/events.js";
 import {
     nativeSignal,
@@ -185,7 +186,7 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
             saved.mode.owned() &&
             saved.storage.conditional &&
             pointer(page.program, saved.type, use.mode, page.layout);
-        delivered = owner ? frame.saveOwner(page, temporary, actual) : save(frame, temporary, actual);
+        delivered = owner ? frame.saveOwner(page, temporary, actual) : save(frame, page, temporary, actual);
     }
     if (temporary !== null && is<Lend>(use.access) && is<Immediate>(use.activation)) {
         const home = page.body.binding(temporary);
@@ -430,6 +431,25 @@ function writePrefix(frame: mut<Frame>, page: Source, id: ExpressionRef, node: P
     return writeUse(frame, page, node.result);
 }
 
+export function writeKeys(frame: mut<Frame>, page: Source, item: Arm<Use>, index: uint32): ExpressionId {
+    if (index === rowCount(item.keys)) {
+        return frame.expression(new Truth(false));
+    }
+    frame.begin();
+    const key = rowAt(item.keys, index);
+    const compare = operand(frame, page, key);
+    const at = key.decision;
+    testEdges(frame, page, at);
+    let test = compare;
+    if (index + 1 < rowCount(item.keys)) {
+        const hit = frame.expression(new Truth(true));
+        const remaining = writeKeys(frame, page, item, index + 1);
+        test = frame.expression(new IfValue(compare, hit, remaining));
+    }
+    const prefix = frame.end();
+    return prefix.count === 0 ? test : frame.expression(new TailValue(prefix, test));
+}
+
 function writeConditional(
     frame: mut<Frame>,
     page: Source,
@@ -440,8 +460,8 @@ function writeConditional(
     const at = node.test.decision;
     testEdges(frame, page, at);
     frame.openChoice();
-    const yes = arm(frame, page, node.yes, node.installs.yes);
-    const no = arm(frame, page, node.no, node.installs.no);
+    const yes = arm(frame, page, node.yes, node.installs.yes, id);
+    const no = arm(frame, page, node.no, node.installs.no, id);
     frame.closeChoice();
     const result = frame.expression(new IfValue(test, yes, no));
     return afterValue(frame, page, result, at);
@@ -459,9 +479,9 @@ function writeShortCircuit(
     frame.openChoice();
     const yes = node.decisive
         ? decisiveArm(frame, page, true, node.installs.yes)
-        : arm(frame, page, node.right, node.installs.yes);
+        : arm(frame, page, node.right, node.installs.yes, id);
     const no = node.decisive
-        ? arm(frame, page, node.right, node.installs.no)
+        ? arm(frame, page, node.right, node.installs.no, id)
         : decisiveArm(frame, page, false, node.installs.no);
     frame.closeChoice();
     const result = frame.expression(new IfValue(test, yes, no));
@@ -510,7 +530,7 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         proceed(frame, page, installed);
     }
     const present = frame.end();
-    const fallback = arm(frame, page, node.fallback, node.installs.no);
+    const fallback = arm(frame, page, node.fallback, node.installs.no, id);
     frame.closeChoice();
     let choice = new IfValue(test, null, fallback);
     if (present.count !== 0) {
@@ -735,7 +755,7 @@ function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, install: P
     return block.count === 0 ? result : frame.expression(new TailValue(block, result));
 }
 
-function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null): ExpressionId {
+function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null, result: ExpressionRef): ExpressionId {
     frame.begin();
     const answer = writeUse(frame, page, use);
     let value: ExpressionId;
@@ -746,7 +766,13 @@ function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null): 
         const elements = frame.tree.expressions.run(new IdList<Expression>());
         value = frame.expression(new Tuple(elements));
     } else {
-        value = afterValue(frame, page, answer, install);
+        const source = page.body.expression(use.expression);
+        const target = page.body.expression(result).type;
+        const converted =
+            !source.reachable || page.program.types.kind(source.type).same(kindNever)
+                ? answer
+                : deliverUnion(frame, page, use, answer, target);
+        value = afterValue(frame, page, converted, install);
     }
     const block = frame.end();
     return block.count === 0 ? value : frame.expression(new TailValue(block, value));

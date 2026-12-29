@@ -180,7 +180,7 @@ export class Tree {
     }
 
     private assigned(this: mut<Tree>, id: Id<Binding> | null, repeated: boolean): void {
-        if (id !== null && this.bindings.at(id).local !== null) {
+        if (id !== null && (this.bindings.at(id).local !== null || this.liveFlag(id))) {
             this.writeBinding(id, repeated);
         }
     }
@@ -255,7 +255,7 @@ export class Tree {
         if (name === "environment") {
             return false;
         }
-        return name !== "part" || writes > 1;
+        return (name !== "part" && name !== "live") || writes > 1;
     }
 
     liveFlag(id: Id<Binding>): boolean {

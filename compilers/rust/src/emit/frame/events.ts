@@ -2,8 +2,10 @@ import { Error, is, type borrow, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
 import { samePoint, StatementRef, type Point } from "@core/bodies/structure";
 import { Sequence, type StatementKind } from "@core/bodies/statements";
-import type { SelectedBody } from "@program/targets/control/bodies";
+import { ConstructorBody, type SelectedBody } from "@program/targets/control/bodies";
 import {
+    ReturnResult,
+    type Pending,
     type Event,
     type FinalizeAt,
     type ItemDelivery,
@@ -171,4 +173,15 @@ export function nativeReplacement(frame: mut<Frame>, page: Source, event: Event)
         frame.emission.handle(event, rowAt(groups, i), signalReplacement, nativeSignal);
     }
     return true;
+}
+
+export function returningReceiver(body: SelectedBody, pending: Pending): boolean {
+    const form = body.form;
+    const payload = pending.payload;
+    return (
+        is<ConstructorBody>(form) &&
+        is<ReturnResult>(pending.reason) &&
+        payload !== null &&
+        payload.position === form.receiver.position
+    );
 }

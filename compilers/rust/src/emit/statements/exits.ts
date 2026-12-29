@@ -3,7 +3,7 @@ import { smallLiteral } from "../../tree/literal.js";
 import { PendingPart, Excluded } from "../../tree/expression.js";
 import { Match, MatchArm } from "../../tree/statement.js";
 import { type Signal, writtenSignal, impossibleSignal, nativeSignal } from "@program/targets/control/bodies";
-import { written } from "../frame/events.js";
+import { returningReceiver, written } from "../frame/events.js";
 import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
 import { type borrow } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
@@ -92,7 +92,13 @@ export function depart(
         saved = frame.tree.receiverUse(receiver, true, false);
     }
     const direct = directFinish(page, exit);
-    if (!direct && payload !== null && saved !== null && !is<Raise>(exit.pending.reason)) {
+    if (
+        !direct &&
+        payload !== null &&
+        saved !== null &&
+        !is<Raise>(exit.pending.reason) &&
+        !returningReceiver(page.body, exit.pending)
+    ) {
         const target = frame.name(payload);
         frame.statement(new Hold(target, saved));
         saved = null;
@@ -159,7 +165,10 @@ function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: A
     const source = exit.pending.payload;
     const reason = exit.pending.reason;
     const failed = is<Raise>(reason) || (is<Closing>(reason) && source !== null);
-    const payload = is<ReturnResult>(exit.pending.reason) && source !== null ? frame.name(source) : null;
+    const payload =
+        is<ReturnResult>(reason) && source !== null && !returningReceiver(page.body, exit.pending)
+            ? frame.name(source)
+            : null;
     frame.begin();
     if (next < rowCount(exit.continuation)) {
         continueAt(frame, page, exit, rowAt(exit.continuation, next), next + 1);
@@ -412,7 +421,7 @@ export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: 
         }
         if (install !== null && !continues(frame, page, eventAt(page.body, install))) {
             const payload = exit.transfer.pending.payload;
-            if (value !== null && payload !== null) {
+            if (value !== null && payload !== null && !returningReceiver(page.body, exit.transfer.pending)) {
                 const name = frame.name(payload);
                 frame.statement(new Hold(name, value));
                 proceed(frame, page, install);

@@ -13,7 +13,8 @@ function string(text) {
 function literal(value, type) {
     const loan = type.match(/^&(?:'a )?(mut )? *(.*)$/);
     if (loan) {
-        return "&" + (loan[1] ?? "") + literal(value, loan[2]);
+        const inner = literal(value, loan[2]);
+        return "&" + (loan[1] ?? "") + (loan[2] === "f32" ? "(" + inner + ")" : inner);
     }
     if (type === "tsonic_runtime::Text") {
         return "tsonic_runtime::Text::literal(" + string(value) + ")";
@@ -50,7 +51,10 @@ function literal(value, type) {
                 : Object.is(number, -0)
                   ? "-0.0f64"
                   : String(number) + "f64";
-        return type.startsWith("f") ? "(" + source + " as " + type + ")" : type + "::from(" + source + ")";
+        if (type === "f64") {
+            return source;
+        }
+        return type === "f32" ? source + " as f32" : type + "::from(" + source + ")";
     }
     throw new Error("No Rust test input for " + type);
 }

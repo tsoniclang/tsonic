@@ -193,6 +193,11 @@ export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
     }
     out.text(tree.mutable(row.target) ? "let mut " : "let ");
     out.text(binding(tree, row.target));
+    const annotation = row.annotation;
+    if (annotation !== null) {
+        out.text(": ");
+        printType(out, tree, annotation);
+    }
     out.text(" = ");
     const arm = row.variant;
     if (arm === null) {

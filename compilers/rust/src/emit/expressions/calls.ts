@@ -17,7 +17,7 @@ import { Id } from "@base/identity/id";
 import { rowCount, rowAt } from "@platform/list";
 import { is, Error, type uint32 } from "@platform/core";
 import { type InstanceKey, type ExternalKey, type ClosureKey, type ClosureId } from "@core/storage/key";
-import { MachineTarget, ListAction, listPush, listInsert } from "@core/operations/machine";
+import { MachineTarget, ReplaceValue, ListAction, listPush, listInsert } from "@core/operations/machine";
 import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
 import {
     Lend,
@@ -125,7 +125,9 @@ export function handoff(
                 );
             } else if (is<MachineTarget>(call.target.target)) {
                 const operation = call.target.target.operation;
-                if (
+                if (is<ReplaceValue>(operation) && i === 1) {
+                    wanted = call.target.target.type;
+                } else if (
                     is<ListAction>(operation) &&
                     ((i === 1 && listPush.same(operation.action)) || (i === 2 && listInsert.same(operation.action)))
                 ) {

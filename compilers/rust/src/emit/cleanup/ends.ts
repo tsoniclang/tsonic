@@ -1,7 +1,7 @@
 import { Prepared, RangeCall } from "./entries.js";
 import { Sequence, type StatementKind } from "@core/bodies/statements";
 import { ReturnResult, type Use, type Suspension, type ItemDelivery } from "@program/targets/control/events";
-import { eventAt } from "../frame/events.js";
+import { eventAt, returningReceiver } from "../frame/events.js";
 import { Method, PendingPart } from "../../tree/expression.js";
 import type { EndFailure } from "../../tree/statement.js";
 import type { CleanupInput } from "./entries.js";
@@ -47,7 +47,12 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
                 const enter = eventAt(page.body, node.enter).at(active.context);
                 const pending = rowAt(enter.context.waiting, 0).pending;
                 const held = pending.payload;
-                if (is<ReturnResult>(pending.reason) && held !== null && held.position === root.position) {
+                if (
+                    is<ReturnResult>(pending.reason) &&
+                    held !== null &&
+                    held.position === root.position &&
+                    !returningReceiver(page.body, pending)
+                ) {
                     frame.usesPending = true;
                     value = frame.expression(new PendingPart(active.body.position, true));
                 }

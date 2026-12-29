@@ -8,7 +8,7 @@ import { proceed, continues, splitSignal } from "../statements/exits.js";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
 import { pointer } from "../../layout/loan.js";
-import { Address, Cloned, Filled, Vector, FunctionValue as NativeFunction } from "../../tree/expression.js";
+import { Address, Cloned } from "../../tree/expression.js";
 import { split } from "../operations/list.js";
 import { deliverUnion } from "../values/union.js";
 import type { ClosureKey } from "@core/storage/key";
@@ -32,7 +32,7 @@ import { Path, BoundCheck, Proven, TestOnly } from "@program/targets/control/eve
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { Producer } from "@core/bodies/statements";
 import { Point } from "@core/bodies/structure";
-import { kindArray, kindInterface, kindList, kindNever, kindString, kindUnion, kindVoid } from "@types/domains/domains";
+import { kindArray, kindList, kindNever, kindString, kindUnion, kindVoid } from "@types/domains/domains";
 import {
     Declare as Local,
     Storage,
@@ -70,12 +70,12 @@ import { fieldPath } from "../../layout/packed.js";
 import { type ExpressionId } from "../frame/frame.js";
 import { contextIndex, eventAt, outcomesAt } from "../frame/events.js";
 import { placeText } from "../frame/link.js";
-import { writeUse, writeExpression, operand } from "../expressions/expression.js";
+import { writeUse, writeExpression, writeKeys, operand } from "../expressions/expression.js";
 import { assembleReceiver } from "../expressions/construction.js";
 import { arithmetic, checked } from "../values/number.js";
 import { enterCleanup, enterRegion } from "../cleanup/entries.js";
 import { suspend, terminalAwait } from "../suspension/resume.js";
-import { save, ownerValue } from "../expressions/places.js";
+import { bindValue, save, ownerValue } from "../expressions/places.js";
 import { replace } from "./stores.js";
 import { TraversalInput, request, deliver, close, loopTest } from "./iteration.js";
 import { completes, excludesMiss, inlineInput, depart, chainStart, writeChain, leave, unchanged } from "./exits.js";
@@ -247,24 +247,7 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
             frame.statement(assignment);
         }
     } else if (value !== null) {
-        const source = frame.tree.expressions.at(value);
-        const empty = is<Vector>(source) && source.elements.count === 0;
-        const pointer = is<NativeFunction>(source) && source.form.pointer;
-        const none = is<Optional>(source) && source.value === null;
-        const contract = page.program.types.kind(page.body.binding(node.binding).type).same(kindInterface);
-        if (none || contract || empty || is<Filled>(source) || pointer) {
-            const parameter = new Parameter(name, frame.type(page, node.binding));
-            let declaration = new Local(parameter);
-            declaration.authored = true;
-            frame.statement(declaration);
-            let assignment = new Assign(name, value);
-            assignment.authored = true;
-            frame.statement(assignment);
-        } else {
-            let assignment = new Hold(name, value);
-            assignment.authored = true;
-            frame.statement(assignment);
-        }
+        bindValue(frame, page, node.binding, value, true);
     } else {
         const parameter = new Parameter(name, frame.type(page, node.binding));
         let declaration = new Local(parameter);
@@ -406,7 +389,7 @@ function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Up
     const place = operand(frame, page, node.place);
     point(frame, page, node.old);
     const saved = node.saved;
-    const old = saved === null ? place : save(frame, saved, place);
+    const old = saved === null ? place : save(frame, page, saved, place);
     const right = operand(frame, page, node.right);
     const event = eventAt(page.body, node.compute);
     const op = arithmetic(node.operation);
@@ -957,7 +940,7 @@ function testStore(frame: mut<Frame>, page: Source, node: Store<Use>, place: Exp
             : page.layout.bitwise(old.type)
               ? place
               : frame.expression(new Cloned(place));
-        save(frame, previous.saved, observed);
+        save(frame, page, previous.saved, observed);
     }
     const value = operand(frame, page, node.value);
     if (
@@ -996,17 +979,7 @@ function selectionArm(frame: mut<Frame>, page: Source, node: Choose<Use>, index:
     if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0) {
         return selectionArm(frame, page, node, index + 1);
     }
-    let test = frame.expression(new Truth(false));
-    for (let i: uint32 = 0; i < rowCount(arm.keys); i += 1) {
-        frame.begin();
-        const key = rowAt(arm.keys, i);
-        const compare = operand(frame, page, key);
-        testEdges(frame, page, key.decision);
-        const prefix = frame.end();
-        const next = prefix.count === 0 ? compare : frame.expression(new TailValue(prefix, compare));
-        const yes = frame.expression(new Truth(true));
-        test = i === 0 ? next : frame.expression(new IfValue(test, yes, next));
-    }
+    let test = writeKeys(frame, page, arm, 0);
     const guard: borrow<Use | null> = arm.guard;
     if (guard !== null) {
         frame.begin();
