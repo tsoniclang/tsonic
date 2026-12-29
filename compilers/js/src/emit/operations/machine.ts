@@ -11,9 +11,6 @@ import {
     storageEnd,
     storageTransfer,
     storageSlide,
-    Interior,
-    interiorEnclose,
-    interiorOpen,
     Atomic,
     Init,
     Load,
@@ -23,23 +20,20 @@ import {
     FetchAdd,
     ListAction,
     type ListActionKind,
-    listLen,
     listPush,
     listInsert,
     listAppend,
     listAppendOwned,
     listPop,
-    listRemove,
-    listSwap,
     listClear,
     listReserve,
-    SliceAction,
+    Resize,
     ScalarUnit,
     scalarCharCode,
     scalarCode8,
     scalarCode16,
     ErrorAction,
-    errorNativeError,
+    errorError,
 } from "@core/operations/machine";
 import {
     type Kind,
@@ -54,7 +48,6 @@ import {
     kindUInt64,
     kindFloat32,
     kindFloat64,
-    kindSlice,
 } from "@types/domains/domains";
 import { Error, is } from "@platform/core";
 import {
@@ -81,26 +74,20 @@ import {
     machineExchangeBit,
     machineExchangeWord,
     machineFree,
-    machineInline,
     machineInsertItem,
-    machineLengthOf,
-    machineLiveCount,
     machineLoadBit,
     machineLoadPlace,
     machineLoadWord,
     machinePopItem,
     machineProject,
-    machineProjectPlace,
     machinePushItem,
     machinePut,
-    machineRemoveItem,
     machineReplacePlace,
     machineReserveAdditional,
     machineReserveItems,
     machineSlide,
     machineStorePlace,
     machineStoreWord,
-    machineSubrange,
     machineTake,
     machineTransfer,
     runtimeAddByte,
@@ -108,12 +95,9 @@ import {
     runtimeAppendBytes,
     runtimeClearBytes,
     runtimeCreateAtomic,
-    runtimeErrorFrom,
-    runtimeExchange,
     runtimeFailure,
     runtimeInsertByte,
     runtimePopByte,
-    runtimeRemoveByte,
     runtimeResizeBytes,
     runtimeResizeList,
 } from "../../runtime/catalog.js";
@@ -213,7 +197,10 @@ function addition(kind: Kind): RuntimeFunction {
 function word(operation: Atomic, kind: Kind, crosses: boolean): RuntimeFunction {
     const action = operation.action;
     if (is<Init>(action)) {
-        return crosses ? runtimeCreateAtomic : machineInline;
+        if (!crosses) {
+            throw new Error("A local word has no initialization helper");
+        }
+        return runtimeCreateAtomic;
     }
     if (!crosses) {
         if (is<Load>(action)) {
@@ -246,13 +233,7 @@ function word(operation: Atomic, kind: Kind, crosses: boolean): RuntimeFunction 
     return bit ? machineCompareBit : machineCompareWord;
 }
 
-export function sequence(action: ListActionKind, packed: boolean, slice: boolean): RuntimeFunction {
-    if (listLen.same(action)) {
-        return packed || slice ? machineLiveCount : machineLengthOf;
-    }
-    if (listSwap.same(action)) {
-        return runtimeExchange;
-    }
+function sequence(action: ListActionKind, packed: boolean): RuntimeFunction {
     if (listPush.same(action)) {
         return packed ? runtimeAddByte : machinePushItem;
     }
@@ -265,16 +246,16 @@ export function sequence(action: ListActionKind, packed: boolean, slice: boolean
     if (listPop.same(action)) {
         return packed ? runtimePopByte : machinePopItem;
     }
-    if (listRemove.same(action)) {
-        return packed ? runtimeRemoveByte : machineRemoveItem;
-    }
     if (listClear.same(action)) {
         return packed ? runtimeClearBytes : machineClearItems;
     }
     if (listReserve.same(action)) {
         return packed ? machineReserveAdditional : machineReserveItems;
     }
-    return packed ? runtimeResizeBytes : runtimeResizeList;
+    if (is<Resize>(action)) {
+        return packed ? runtimeResizeBytes : runtimeResizeList;
+    }
+    throw new Error("A direct list action has no helper");
 }
 
 // Use shared backing for a crossing word and packed backing for a byte list.
@@ -283,22 +264,13 @@ export function instruction(target: MachineTarget, kind: Kind, specialized: bool
     if (is<Storage>(op)) {
         return storage(op.action);
     }
-    if (is<Interior>(op)) {
-        return interiorEnclose.same(op.action) || interiorOpen.same(op.action) ? machineInline : machineProjectPlace;
-    }
     if (is<Atomic>(op)) {
         return word(op, kind, specialized);
     }
     if (is<ListAction>(op)) {
-        return sequence(op.action, specialized, kind.same(kindSlice));
+        return sequence(op.action, specialized);
     }
-    if (is<SliceAction>(op)) {
-        return machineSubrange;
-    }
-    if (is<ScalarUnit>(op)) {
-        if (scalarCharCode.same(op.action)) {
-            return machineInline;
-        }
+    if (is<ScalarUnit>(op) && !scalarCharCode.same(op.action)) {
         if (scalarCode8.same(op.action)) {
             return machineCode8;
         }
@@ -307,8 +279,8 @@ export function instruction(target: MachineTarget, kind: Kind, specialized: bool
         }
         return machineCharacter;
     }
-    if (is<ErrorAction>(op)) {
-        return errorNativeError.same(op.action) ? runtimeErrorFrom : runtimeFailure;
+    if (is<ErrorAction>(op) && errorError.same(op.action)) {
+        return runtimeFailure;
     }
-    return machineReplacePlace;
+    throw new Error("Expected a machine operation with a linked helper");
 }

@@ -130,7 +130,27 @@ export function useAmbient(
     design();
 }
 
-export function restrictModule(project: mut<SourceProject>, instance: string, module: string): void {
+export function useTarget(project: mut<SourceProject>, instance: string, module: string, target: string): void {
+    design();
+}
+
+export function offerTarget(
+    project: mut<SourceProject>,
+    instance: string,
+    text: string,
+    library: boolean,
+    target: string,
+): void {
+    design();
+}
+
+export function answerUnavailable(
+    project: mut<SourceProject>,
+    instance: string,
+    text: string,
+    library: boolean,
+    reason: string,
+): void {
     design();
 }
 

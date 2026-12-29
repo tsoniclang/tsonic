@@ -36,7 +36,7 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
-import { direct, scan, unitAdvance } from "../slots/arrays.js";
+import { direct, scan, unitAdvance } from "../slots/induction.js";
 import { Written } from "./suspend.js";
 
 // There is one delivery on request and no work on close. The two fields

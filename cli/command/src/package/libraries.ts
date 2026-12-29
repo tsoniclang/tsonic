@@ -24,8 +24,10 @@ export class Meant {
 export class NoMeaning {
     readonly reason: string;
     readonly several: boolean;
+    readonly absent: boolean;
 
-    constructor(reason: string, several: boolean) {
+    constructor(reason: string, several: boolean, absent: boolean) {
+        this.absent = absent;
         this.reason = reason;
         this.several = several;
     }
@@ -82,6 +84,29 @@ export class Libraries {
             const found = this.read(folder, application, target, findings);
             this.direct.set(key, move(found));
         }
+        return this.resolve(key, specifier, target.name());
+    }
+
+    // A single provider per target, from the same direct dependencies as ordinary resolution.
+    offers(asks: uint32, specifier: string): string[] {
+        const key = this.packages[asks].installed ? this.packages[asks].folder : "project";
+        let names: string[] = [];
+        let seen = new Set<string>();
+        for (const position of this.direct[key]) {
+            const library: borrow<Package> = this.packages[position];
+            for (const name of library.settings.targets.names) {
+                if (seen.insert(name)) {
+                    const answer = this.resolve(key, specifier, name);
+                    if (answer !== null && is<Meant>(answer)) {
+                        names.push(name);
+                    }
+                }
+            }
+        }
+        return move(names);
+    }
+
+    private resolve(key: string, specifier: string, selected: string): Meaning | null {
         // The owner is decided first, whatever modules it has.
         let owners: string[] = [];
         let other: string | null = null;
@@ -94,7 +119,7 @@ export class Libraries {
             if (meant === null) {
                 continue;
             }
-            if (!library.settings.isFor(target.name())) {
+            if (!library.settings.isFor(selected)) {
                 if (other === null) {
                     other = library.instance;
                 }
@@ -108,19 +133,19 @@ export class Libraries {
             if (other === null) {
                 return null;
             }
-            return new NoMeaning(`The library ${other} is not made for ${target.name()}.`, false);
+            return new NoMeaning(`The library ${other} is not made for ${selected}.`, false, true);
         }
         if (owners.len() > 1) {
-            return new NoMeaning(`Several installed libraries have this name: ${owners.join(", ")}.`, true);
+            return new NoMeaning(`Several installed libraries have this name: ${owners.join(", ")}.`, true, false);
         }
         const library: borrow<Package> = this.packages[owner];
         const reason = refusal(library, specifier, module);
         if (reason !== null) {
-            return new NoMeaning(reason, false);
+            return new NoMeaning(reason, false, false);
         }
-        const file = locate(library, module, target.name());
+        const file = locate(library, module, selected);
         if (file === null) {
-            return new NoMeaning(`The library ${library.instance} has no module ${module}.`, false);
+            return new NoMeaning(`The library ${library.instance} has no module ${module}.`, false, true);
         }
         return new Meant(owner, module, move(file));
     }

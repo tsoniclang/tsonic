@@ -1,0 +1,66 @@
+import { design } from "../../design.js";
+import type { InstanceId, ModuleConstantId } from "@core/storage/key";
+import { type List } from "@platform/list";
+import type { Entry } from "@program/rows/boundary";
+import type { Program } from "@program/rows/program";
+import type { JavaScriptRequest } from "./request.js";
+import type { ModuleId } from "@source/project";
+import { type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "@platform/core";
+import type { FunctionLinks } from "./library.js";
+import type { OutputModules } from "./modules.js";
+
+export class ImportLink implements ImplicitlyCopyable {
+    readonly specifier: string;
+    readonly name: string;
+
+    constructor(specifier: string, name: string) {
+        design();
+    }
+}
+
+export class ExportLink implements ImplicitlyCopyable {
+    readonly target: InstanceId | ModuleConstantId;
+    readonly name: string;
+
+    constructor(target: InstanceId | ModuleConstantId, name: string) {
+        design();
+    }
+}
+export function constantName(program: Program, id: ModuleConstantId): string {
+    design();
+}
+
+export class Links {
+    readonly modules: OutputModules;
+    readonly functions: FunctionLinks;
+
+    constructor(
+        program: Program,
+        publications: List<Entry>,
+        request: JavaScriptRequest,
+        modules: owned<OutputModules>,
+        functions: owned<FunctionLinks>,
+    ) {
+        design();
+    }
+
+    launcher(id: InstanceId): ImportLink {
+        design();
+    }
+
+    published(id: InstanceId): boolean {
+        design();
+    }
+
+    instance(from: ModuleId, id: InstanceId): ImportLink | null {
+        design();
+    }
+
+    constant(from: ModuleId, id: ModuleConstantId): ImportLink | null {
+        design();
+    }
+
+    exports(file: uint32): borrow<List<ExportLink>, this> {
+        design();
+    }
+}

@@ -421,7 +421,7 @@ ownership and entry effects. Never install a second executor.
 Return Environment.ExitCode on success. If a Fault escapes main or start,
 including a replacement during shutdown, write one `Error: <text>` line
 to standard error and return 1. Route a detached task failure to the
-selected uncaught entry on its executor. Preserve its original site and
+selected package on its executor. Preserve its original site and
 never repeat a rejected claim.
 Neither entry creates a second event loop.
 
@@ -448,7 +448,7 @@ registration before resuming. Never wait for cancellation in cleanup.
 
 Background moves the prepared task into the selected executor's care.
 Observe completion, including result cleanup, once. Hand an unobserved
-failure to the selected uncaught operation. Foreign work still owns
+failure to the selected package through its frame. Foreign work still owns
 late disposal under §9. Exercise early resume, failed registration,
 reentrant close, competing signals, abandonment, listener failure and
 a final failure in cleanup, both with and without a waiting caller.

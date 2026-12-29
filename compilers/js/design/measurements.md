@@ -12,7 +12,7 @@ Use the [timing procedure](../test/cost/README.md) for paired builds and handwri
 
 | Id | What | Result | Program |
 | --- | --- | --- | --- |
-| J1 | ordinary and typed arrays | small typed arrays take 30 to 100 times as long to make; large ones are close to each other. The table is in [part 2](lld/02-values.md#5-fixed-arrays). | not kept |
+| J1 | ordinary and typed arrays | small typed arrays take 30 to 100 times as long to make; large ones are close to each other. The table is in [part 2](hld/02-values.md#5-fixed-arrays). | not kept |
 | J2 | a function that gets two kinds of storage | 1.0 ms, with one kind 0.5 to 0.6 ms | not kept |
 | J3 | a slice as an input, 200,000 calls with 16 elements | three inputs 1.4 ms, an object 1.6 ms, a copy of the part 4.3 ms, `subarray` 5.4 ms | not kept |
 | J6 | 200,000 parts of a text | `join` and `+=` take the same time | not kept |
@@ -24,7 +24,7 @@ Use the [timing procedure](../test/cost/README.md) for paired builds and handwri
 | J13 | loops against the same by hand | 0.50 to 2.40 times. The largest is `location`, a call that changes a field through a loan; `dispatch`, a call through an interface, has 2.01. | recorded before the timing probes were consolidated |
 | J15 | the release of a chain of nodes with a call inside the other for each node | 1,000 and 5,000 nodes are released. Longer ones end with a `RangeError`: 8,000 in a new process, 100,000 after the engine has compiled the functions. | recorded before the timing probes were consolidated |
 | J16 | the release of the output, a loop with a list of pending work | for each node 6.8 to 8.3 ns, with the hook after the rest of the chain 20 ns, and 36 with 1,000,000 nodes; a call for each node 7.0 ns; a loop by hand 4.8 to 6.0 ns | recorded before the timing probes were consolidated |
-| J18 | source maps across several Node releases, including 26.13.1 | the table in [part 9](lld/09-source-maps.md#5-cost) | not kept |
+| J18 | source maps across several Node releases, including 26.13.1 | the table in [part 9](hld/09-source-maps.md#5-cost) | not kept |
 | J20 | a choice between 4, 8, 16, 32 and 64 constants, as a chain of `if` and as a `switch` | the same time for numbers (1.8 to 7.3 ns), for tags (1.8 to 8.0 ns) and for texts (1.8 to 10.3 ns, where two runs of one form differ more than the forms). Only before the engine has compiled the function are 64 numbers faster with a `switch`, 8 and not 14 ns, and 16 numbers slower, 7 and not 3 ns. | `node test/cost/cases.mjs number 64 switch` |
 
 ## 3. Not measured

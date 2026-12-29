@@ -25,7 +25,6 @@ export const support = {
         "[]",
         "Error",
         "Task",
-        "Unknown",
     ],
 };
 
@@ -99,10 +98,6 @@ const missing = (texts, open, known) =>
 const knownIn = (row, kept, names) =>
     new Set([...names, ...[...row.refers, ...row.items].filter(item => kept.has(item.id)).map(item => item.name)]);
 
-// A copy of plain data is made field by field, and the compiler has no copy of a value of any type.
-const anyField = "a field with a value of any type",
-    anything = text => namesIn(text).includes("Unknown");
-
 // What a class needs. No object of plain data can be made without its required fields, which are the inputs of its constructor.
 function classNeeds(row, item, known, given) {
     if (!row.links.some(link => link.id === item.id && link.kind === "data")) {
@@ -112,9 +107,6 @@ function classNeeds(row, item, known, given) {
         return ["plain data that is not copied"];
     }
     const maker = item.members.find(member => member.name === "constructor");
-    if (!given.data && maker.inputs.some(input => anything(input.text))) {
-        return [anyField];
-    }
     return needsOf(maker, known);
 }
 
@@ -170,9 +162,6 @@ function reduced(row, given, { kept, needed }, ids) {
             needs = needsOf(item, known);
         if (!given.data && inputs === undefined && listed.has(id) && optional.has(owner + "." + name)) {
             needs.push("a list of values for a field");
-        }
-        if (!given.data && inputs === undefined && owner !== null && anything(item.text)) {
-            needs.push(anyField);
         }
         if (needs.length === 0) {
             ids.add(id);

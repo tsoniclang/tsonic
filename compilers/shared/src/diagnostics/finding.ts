@@ -104,8 +104,14 @@ export class Finding {
         return new Finding(span, new Reference(code.diagnostic, spelling), related);
     }
 
-    static explainedName(code: Code<Reference>, span: Span, spelling: string, reason: string): Finding {
-        return new Finding(span, new Unavailable(code.diagnostic, spelling, reason), null);
+    static explainedName(
+        code: Code<Reference>,
+        span: Span,
+        spelling: string,
+        reason: string,
+        related: Span | null,
+    ): Finding {
+        return new Finding(span, new Unavailable(code.diagnostic, spelling, reason), related);
     }
 
     static expectedName(

@@ -7,7 +7,7 @@ import { domainFloat16, domainBFloat16, domainFloat32 } from "@names/declaration
 import { floating, kindChar } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { is, type mut, type uint32 } from "@platform/core";
-import { formString, NumberShape, wide } from "../../layout/model/shape.js";
+import { formString, NumberShape } from "../../layout/model/shape.js";
 import {
     type RuntimeFunction,
     runtimeShowHalf,
@@ -15,30 +15,13 @@ import {
     runtimeShowDouble,
     runtimeShowSingle,
 } from "../../runtime/catalog.js";
-import { assign } from "../slots/result.js";
-import { Choice, type Expression } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
 import { intrinsicFromCodePoint } from "../../tree/intrinsic.js";
-import { operatorAdd, operatorGreater } from "../../tree/operator.js";
-import { binary, type ExpressionId, integer, intrinsic1, invokeMember, text } from "../frame/expression.js";
+import { operatorAdd } from "../../tree/operator.js";
+import { binary, type ExpressionId, intrinsic1, text } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { incoming } from "./place.js";
 import { type Source } from "../frame/source.js";
-
-// The char is the code point itself. Advance before a continue can leave the round.
-export function character(frame: mut<Frame>, source: ExpressionId, index: ExpressionId): ExpressionId {
-    let inputs = new IdList<Expression>();
-    inputs.append(index);
-    const read = invokeMember(frame.link.tree, source, "codePointAt", inputs);
-    const code = frame.keep(read, "code");
-    const limit = integer(frame.link.tree, 65535);
-    const wide = binary(frame.link.tree, operatorGreater, code, limit);
-    const two = integer(frame.link.tree, 2);
-    const one = integer(frame.link.tree, 1);
-    const width = frame.link.tree.expressions.add(new Choice(wide, two, one));
-    const next = binary(frame.link.tree, operatorAdd, index, width);
-    assign(frame, index, next);
-    return code;
-}
 
 // The type of a part, or null for a text that is a constant.
 function partType(source: Source, value: Taken): TypeId | null {

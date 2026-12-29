@@ -157,13 +157,17 @@ function restrict({ match, source, file, findings, restricted }, allowed, report
 }
 
 // Compare with the declaration site instead of the import spelling. A writer's checker
-// has its own symbol objects for the same shared declarations.
-function consumers({ source }, rules, shared) {
+// has its own symbol objects for declarations from the other components.
+function consumers({ source }, rules, all) {
     const external = new Map();
-    if (shared && shared !== rules) {
-        for (const [symbol, rule] of shared.restricted) {
+    for (const owner of ["shared", "command"]) {
+        const supplier = all.get(owner);
+        if (!supplier || supplier === rules) {
+            continue;
+        }
+        for (const [symbol, rule] of supplier.restricted) {
             for (const def of symbol.declarations ?? []) {
-                external.set("@shared/" + def.getSourceFile().fileName + ":" + def.pos, rule);
+                external.set("@" + owner + "/" + def.getSourceFile().fileName + ":" + def.pos, rule);
             }
         }
     }
@@ -336,7 +340,7 @@ export function policy(components, moving = false) {
             }
         }
         rules.findings.push(...dependencies(component.source, component.hld, moving, component.name === "shared"));
-        consumers(component, rules, all.get("shared"));
+        consumers(component, rules, all);
     }
     return all;
 }

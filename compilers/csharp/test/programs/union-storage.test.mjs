@@ -21,6 +21,7 @@ function run(source, clock = false) {
 public static class Clock { public static async Task tick() { await Task.Yield(); } }`,
         );
     }
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {
         cwd,
@@ -82,36 +83,38 @@ export function main(): void {
 
 test("whole record ends share their policy, keep a partial constructor separate and deliver the last fault", () => {
     const code = run(
-        `import { tick } from "./Clock";
-async function leaf(log: owned<Shared<Atomic<int32>>>, n: owned<int32>): Task<void> {
+        `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { tick } from "./Clock";
+async function leaf(log: owned<Arc<Atomic<int32>>>, n: owned<int32>): Task<void> {
     try { await tick(); }
     finally {
         log.value.store(log.value.load() * 10 + n);
-        if (n === 2) throw new Error("second");
+        if (n === 2) { throw new Error("second"); }
         throw new Error("first");
     }
 }
 class Pair {
     a: Task<void>;
     b: Task<void>;
-    constructor(log: Shared<Atomic<int32>>, partial: boolean) {
-        this.a = leaf(copy(log), 1);
-        if (partial) throw new Error("constructor");
-        this.b = leaf(copy(log), 2);
+    constructor(log: Arc<Atomic<int32>>, partial: boolean) {
+        this.a = leaf(log.clone(), 1);
+        if (partial) { throw new Error("constructor"); }
+        this.b = leaf(log.clone(), 2);
     }
 }
 function consume(pair: owned<Pair>): void {}
-function finish(log: Shared<Atomic<int32>>, how: int32): void {
+function finish(log: Arc<Atomic<int32>>, how: int32): void {
     const pair = new Pair(log, how === 0);
-    if (how === 1) consume(move(pair));
+    if (how === 1) { consume(move(pair)); }
 }
 export function main(): void {
-    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     for (let i: int32 = 0; i < 3; i += 1) {
         log.value.store(0);
         try { finish(log, i); throw new Error("missing"); }
-        catch (e) { if (e.message !== "first") throw move(e); }
-        if (log.value.load() !== (i === 0 ? 1 : 21)) throw new Error("order");
+        catch (e) { if (e.message !== "first") { throw move(e); } }
+        if (log.value.load() !== (i === 0 ? 1 : 21)) { throw new Error("order"); }
     }
 }`,
         true,
@@ -129,19 +132,25 @@ export function main(): void {
 });
 
 test("infallible fields share one whole end without failure guards", () => {
-    const code = run(`class Label {
-    first: string;
-    second: string;
-    constructor(s: string) { this.first = "a" + s; this.second = "b" + s; }
+    const code = run(`import { drop } from "lang:classes";
+class Part {
+    text: string;
+    constructor(s: string) { this.text = s; }
+    @drop end(this: mut<Part>): void { this.text = ""; }
 }
-function read(x: owned<Label>): string { return x.first + x.second; }
+class Label {
+    first: Part;
+    second: Part;
+    constructor(s: string) { this.first = new Part("a" + s); this.second = new Part("b" + s); }
+}
+function read(x: owned<Label>): string { return x.first.text + x.second.text; }
 export function main(): void {
-    if (read(new Label("x")) !== "axbx") throw new Error("value");
+    if (read(new Label("x")) !== "axbx") { throw new Error("value"); }
 }`);
-    const methods = [...code.matchAll(/public static void End\(ref T(\d+) v0\)\s*\{([^]*?)\n        \}/g)];
-    const label = methods.find(([, , body]) => body.includes("v0.f1.End()") && body.includes("v0.f0.End()"));
-    assert.ok(label);
-    assert.doesNotMatch(label[2], /try |catch |releaseError/);
+    const methods = [...code.matchAll(/public static void End\(ref Label v0\)\s*\{([^]*?)\n        \}/g)];
+    assert.equal(methods.length, 1);
+    assert.match(methods[0][1], /M0\.end\(ref v0\.second\);\s*M0\.end\(ref v0\.first\);/);
+    assert.doesNotMatch(methods[0][1], /try |catch |releaseError/);
 });
 
 test("two checks on one line keep distinct source sites through cleanup and rethrow", () => {
@@ -163,6 +172,7 @@ export function main(): void {
 }
 `,
     );
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const folder = join(cwd, "out/csharp/generated");
     const code = readdirSync(folder)
@@ -250,42 +260,50 @@ export function main(): void {
 });
 
 test("a single owned input moves to the call only after all failing inputs settle", () => {
-    const code = run(`class Tick {
-    ends: Shared<Atomic<int32>>;
-    constructor(ends: Shared<Atomic<int32>>) { this.ends = copy(ends); }
+    const code = run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+class Tick {
+    ends: Arc<Atomic<int32>>;
+    constructor(ends: Arc<Atomic<int32>>) { this.ends = ends.clone(); }
     @drop end(this: mut<Tick>): void { this.ends.value.store(this.ends.value.load() + 1); }
 }
 function mayFail(fail: boolean): int32 {
-    if (fail) throw new Error("before");
+    if (fail) { throw new Error("before"); }
     return 1;
 }
-function saveFirst(item: owned<Shared<Tick>>, n: int32): void {
-    if (n !== 1) throw new Error("first");
+function saveFirst(item: owned<Arc<Tick>>, n: int32): void {
+    if (n !== 1) { throw new Error("first"); }
 }
-function saveLast(n: int32, item: owned<Shared<Tick>>): void {
-    if (n !== 1) throw new Error("last");
+function saveLast(n: int32, item: owned<Arc<Tick>>): void {
+    if (n !== 1) { throw new Error("last"); }
 }
-function attempt(ends: Shared<Atomic<int32>>, first: boolean, fail: boolean): void {
-    const item = new Shared<Tick>(new Tick(ends));
-    if (first) saveFirst(copy(item), mayFail(fail));
-    else saveLast(mayFail(fail), copy(item));
+function attempt(ends: Arc<Atomic<int32>>, first: boolean, fail: boolean): void {
+    const item = new Arc<Tick>(new Tick(ends));
+    if (first) { saveFirst(item.clone(), mayFail(fail)); }
+    else { saveLast(mayFail(fail), item.clone()); }
 }
 export function main(): void {
-    const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const ends = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     for (let i: int32 = 0; i < 4; i += 1) {
         const fail = i >= 2;
         try {
             attempt(ends, i === 0 || i === 2, fail);
-            if (fail) throw new Error("missing");
-        } catch (e) { if (!fail || e.message !== "before") throw move(e); }
-        if (ends.value.load() !== i + 1) throw new Error("release");
+            if (fail) { throw new Error("missing"); }
+        } catch (e) { if (!fail || e.message !== "before") { throw move(e); } }
+        if (ends.value.load() !== i + 1) { throw new Error("release"); }
     }
 }`);
+    const attempt = code.match(/internal static void attempt\([^]*?\n    \}/)?.[0];
+    assert.ok(attempt);
     assert.match(
-        code,
-        /v(\d+)\.Set\(v\d+\.Copy\(\)\);[^]*?v\d+ = F\d+\(v\d+\);[^]*?F\d+\(v\1\.Take\(\), v\d+\);[^]*?v\1\.End\(\);/,
+        attempt,
+        /(v\d+) = v\d+\.clone\(\);[^]*?M0\.mayFail\(v\d+\);[^]*?M0\.saveFirst\(\1, v\d+\);[^]*?finally \{[^]*?M0\.release\w*\(ref \1\);/,
     );
-    assert.match(code, /F\d+\((?:in )?v\d+, v\d+\.Copy\(\)\);/);
+    assert.match(
+        attempt,
+        /else \{[^]*?M0\.mayFail\(v\d+\);[^]*?(v\d+) = v\d+\.clone\(\);[^]*?M0\.saveLast\(v\d+, \1\);/,
+    );
 });
 
 test("a local, a result and a tagged arm take a single copy directly", () => {
@@ -306,41 +324,44 @@ export function main(): void {
     assert.match(code, /\.Payload \{ a\d+ = v\d+\.f0\.Copy\(\) \}/);
 });
 
-test("adjacent moves and copies preserve the hook order at the call and at scope exit", () => {
-    run(`function mark(log: Shared<Atomic<int32>>, n: int32): void {
+test("adjacent moves and clones preserve the hook order at the call and at scope exit", () => {
+    run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+function mark(log: Arc<Atomic<int32>>, n: int32): void {
     log.value.store(log.value.load() * 10 + n);
 }
 class Mark {
-    log: Shared<Atomic<int32>>;
+    log: Arc<Atomic<int32>>;
     n: int32;
-    constructor(log: Shared<Atomic<int32>>, n: int32) { this.log = copy(log); this.n = n; }
+    constructor(log: Arc<Atomic<int32>>, n: int32) { this.log = log.clone(); this.n = n; }
     @drop end(this: mut<Mark>): void { mark(this.log, this.n); }
 }
-function f(x: owned<Shared<Mark>>, y: owned<Shared<Mark>>): void {
+function f(x: owned<Arc<Mark>>, y: owned<Arc<Mark>>): void {
     mark(y.value.log, 9);
 }
-function g(x: owned<Shared<Mark>>, y: Shared<Mark>): void {
+function g(x: owned<Arc<Mark>>, y: Arc<Mark>): void {
     mark(y.value.log, 9);
 }
-function moved(log: Shared<Atomic<int32>>): void {
-    const x = new Shared<Mark>(new Mark(log, 1));
-    const y = new Shared<Mark>(new Mark(log, 2));
-    f(move(x), copy(y));
+function moved(log: Arc<Atomic<int32>>): void {
+    const x = new Arc<Mark>(new Mark(log, 1));
+    const y = new Arc<Mark>(new Mark(log, 2));
+    f(move(x), y.clone());
     mark(log, 8);
 }
-function lent(log: Shared<Atomic<int32>>): void {
-    const x = new Shared<Mark>(new Mark(log, 1));
-    const y = new Shared<Mark>(new Mark(log, 2));
-    g(copy(x), y);
+function lent(log: Arc<Atomic<int32>>): void {
+    const x = new Arc<Mark>(new Mark(log, 1));
+    const y = new Arc<Mark>(new Mark(log, 2));
+    g(x.clone(), y);
     mark(log, 8);
 }
 export function main(): void {
-    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     moved(log);
-    if (log.value.load() !== 9182) throw new Error("move and copy");
+    if (log.value.load() !== 9182) { throw new Error("move and copy"); }
     log.value.store(0);
     lent(log);
-    if (log.value.load() !== 9821) throw new Error("copy and borrow");
+    if (log.value.load() !== 9821) { throw new Error("copy and borrow"); }
 }`);
 });
 
@@ -412,7 +433,8 @@ export async function main(): Task<void> {
 });
 
 test("replacing an inline element ends the displaced owner exactly once", () => {
-    const code = run(`class Ticket {
+    const code = run(`import { drop } from "lang:classes";
+class Ticket {
     n: int32;
     constructor(n:int32) { this.n=n; }
     @drop end(this: mut<Ticket>): void { while (this.n === 0) {} this.n=0; }
@@ -420,7 +442,7 @@ test("replacing an inline element ends the displaced owner exactly once", () => 
 export function main(): void {
     let row: Ticket[2] = [new Ticket(1),new Ticket(2)];
     row[1] = new Ticket(3);
-    if (row[0].n + row[1].n !== 4) throw new Error("bad value");
+    if (row[0].n + row[1].n !== 4) { throw new Error("bad value"); }
 }
 `);
     assert.match(code, /OwnedFixed</);

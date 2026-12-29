@@ -32,7 +32,7 @@ import {
     swapRows,
     type List,
 } from "../../platform/list.js";
-import type { Catalog } from "../../source/catalog.js";
+import { type Catalog, TargetSet } from "../../source/catalog.js";
 import type { Items } from "../../source/items.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../source/limits.js";
 import { languagePath, type ModuleId, ModuleKey, type UnitSource } from "../../source/project.js";
@@ -126,7 +126,7 @@ class LanguageModules {
         while (rowCount(this.files) !== 0) {
             appendRow(files, popRow(this.files));
             closure.add(createList<ModuleTarget>(), null);
-            closure.ambients.addFile(false);
+            closure.ambients.addFile(new TargetSet());
         }
     }
 }
@@ -595,7 +595,7 @@ export class Discovery {
                 const target = this.target(from, slot, paths, open, reports);
                 if (target === null) {
                     appendRow<ModuleTarget>(row, null);
-                } else if (this.allowed(from, slot, target, catalog, reports)) {
+                } else if (this.allowed(from, slot, paths, catalog, reports)) {
                     appendRow<ModuleTarget>(row, new Id<SyntaxFile>(ranks.at(this.visits.at(target.position) - 1)));
                 } else {
                     appendRow<ModuleTarget>(row, null);
@@ -605,7 +605,7 @@ export class Discovery {
                 }
             }
             closure.add(move(row), exchangeRow<Outline | null>(this.outlines, from, null));
-            closure.ambients.addFile(this.targeted(from, catalog));
+            closure.ambients.addFile(catalog.targets(this.modules.at(from)));
         }
         for (let position: uint32 = 0; position < rowCount(this.ambients); position += 1) {
             const row = rowAt(this.ambients, position);
@@ -615,12 +615,15 @@ export class Discovery {
                 if (module === null) {
                     closure.ambients.miss(row.owner);
                 } else {
-                    closure.ambients.add(new AmbientModule(row.owner, row.specifier, row.place, module, false));
+                    closure.ambients.add(
+                        new AmbientModule(row.owner, row.specifier, row.place, module),
+                        new TargetSet(),
+                    );
                 }
                 continue;
             }
             const target = address === null ? null : paths.destination(address);
-            if (target === null) {
+            if (target === null || address === null) {
                 if (address !== null && (open || paths.answered(address))) {
                     reports.report(paths.finding(address, row.place, row.specifier));
                 }
@@ -628,9 +631,7 @@ export class Discovery {
                 continue;
             }
             const file = new Id<SyntaxFile>(ranks.at(this.visits.at(target.position) - 1));
-            closure.ambients.add(
-                new AmbientModule(row.owner, row.specifier, row.place, file, catalog.restricted(target)),
-            );
+            closure.ambients.add(new AmbientModule(row.owner, row.specifier, row.place, file), paths.targets(address));
         }
         this.closeSlashes(paths, ranks, closure, open, reports);
         this.rootsInOrder(ranks, closure);
@@ -672,19 +673,20 @@ export class Discovery {
         return null;
     }
 
-    // Whether the file is for this target only: such a module, or the file of this target for a module of all.
-    private targeted(file: uint32, catalog: Catalog): boolean {
-        const module = this.modules.at(file);
-        return catalog.restricted(module) || catalog.form(module) !== null;
-    }
-
-    // Only such a file can use a module for one target.
-    private allowed(from: uint32, slot: uint32, target: ModuleId, catalog: Catalog, reports: mut<Reports>): boolean {
-        if (!catalog.restricted(target) || this.targeted(from, catalog)) {
+    // An address is relative to its importing installation, including re-exports.
+    private allowed(from: uint32, slot: uint32, paths: ModulePaths, catalog: Catalog, reports: mut<Reports>): boolean {
+        const request = this.request(from, slot);
+        if (request === null || !is<Id<Address>>(request)) {
+            return true;
+        }
+        const available = paths.targets(request);
+        if (available.covers(catalog.targets(this.modules.at(from)))) {
             return true;
         }
         const file: borrow<ParsedFile> = rowAt(this.files, from);
-        reports.report(Finding.named(issueLINK09, file.pathSpan(slot), file.pathText(slot), null));
+        reports.report(
+            Finding.explainedName(issueLINK09, file.pathSpan(slot), file.pathText(slot), available.listed(), null),
+        );
         return false;
     }
 }

@@ -46,6 +46,10 @@ The folder in which the command runs is the package. No other folder can be name
 | no `main`, and functions for callers in the language of the platform, in the settings of the target | the modules of these functions | yes | yes |
 | A Tsonic source library with neither setting | every [public module selected for the target](#6-collecting) | yes, with everything that the frontend and the descriptions can say. `emit` is not called, because there is nothing that starts. What only `emit` finds, such as an unavailable output representation, is found in an application that uses the library. | refused. Such a library is installed with its sources. |
 
+A source library reports the public modules unavailable on the requested
+target, grouped by the missing dependency with a chain for each module.
+The command never removes an application root or a platform entry.
+
 ## 2. Results
 
 | Exit code | Meaning |
@@ -141,6 +145,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings and interpretation of fields |
 | `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
+| `project/availability` | targets of each selected library source, the import edges that remove a target and the resulting chains | typing a body or guessing from errors |
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
 | `project/question` | the package's library status, open names, members, reached library folders and resolved source types | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
@@ -322,19 +327,42 @@ lists it in `internal`. A public module needs no import from an index
 or application to be a root. Keep the diagnostic for an empty root set.
 The other two rows of [section 1](#1-commands) keep their own roots.
 
-A common file offers its module on every declared target. Without that
-file, the target files alone determine availability. A path in
-`internal` remains private on every target. Check the setting against
-the inventory of files for all declared targets, even for an unreached
-module. A missing platform operation never makes a module private or
-unavailable by inference.
+**Availability.** The command owns one set of targets for each logical
+module in each installation. Start with the declared targets on which
+the file pattern selects a file. A replacement wins over the common file
+only on its target. Resolve an import relative to the selected physical
+file or by the direct dependencies of its package. The same library name
+can have a different provider on each target. Keep each resolution tied
+to its installation. A path in `internal` remains private on every target.
+Check the setting against all declared targets even for an unreached path.
+
+For a source library remove a target when an import or re-export of
+the selected implementation needs a source module absent on that target
+and present on another declared target. Repeat until no set changes.
+Start with the full sets so a cycle alone loses nothing. Retain the
+edge that explains each loss. Only the selected body contributes its
+dependencies. For a displaced common form use only the imports needed
+by its declarations and constants. Use the frontend's source questions
+and the ordinary resolver. A native operation or an omitted binding
+is not a source module. Never infer absence from a diagnostic. An unknown
+name, a missing file on every target, a private path, ambiguous owners,
+a broken implementation and an invalid setting remain errors.
+
+Check a public root on the requested target if it survives. Otherwise
+print its chain, grouping roots by the dependency absent on this target.
+A library module with no target left is an error with its chain. An
+application retains the targets required by its settings and files.
+Importing an unavailable module gives LINK09 with its spelling, the
+targets on which it exists and the chain when an import caused the loss.
+For example, `common:process/ports` needs `platform:io`, absent on `js`.
+A source selected on one target does not require any other target.
 
 Starting at the roots, follow the ordinary source questions, including
 imports, re-exports, automatic imports and dependencies of required
 declarations and constants. An internal module reached this way has
 the same checks as any selected module. Check all selected bodies,
 including unused functions. Do not read an unrelated private body or
-request its platform bindings. A missing selected dependency is still
+request its platform bindings. A dependency missing on every target is still
 an error. Keep this choice separate from demand for generated code.
 
 The package under check or build owns comparison of its common and
@@ -392,8 +420,8 @@ The package of the command is the instance `project`. One round answers every op
 | Row | Found | Calls |
 | --- | --- | --- |
 | a path | only the file for all targets | `addModule`, `nameModule` |
-| | only the file of the target | the same, and `restrictModule` |
-| | both | the file of the target as above without `restrictModule`, then `addForm` with the key `/` and the path of the module, and `nameModule` with the same logical path |
+| | only the file of the target | the same |
+| | both | the file of the target as above, then `addForm` with the key `/` and the path of the module, and `nameModule` with the same logical path |
 | | none | `answerMissing` |
 | a name that a Tsonic library covers | its module | the module as above if it is new, then `mapModule` |
 | | the library has no such module, has it in `internal`, or is not made for the target | `answerUnknown` with this reason |
@@ -403,9 +431,10 @@ The package of the command is the instance `project`. One round answers every op
 - **Paths.** For each file, including an installed file or an inactive form, give `nameModule` the logical module, the file path relative to the source folder of its own package and the display path. Use the physical directory also for a hint about an incorrect relative import. A file and its form have the same logical path and each has its own physical path.
 - **Automatic imports.** With the first module of each package, pass a written `autoImport` array to `beginAutoImports`, then `useAmbient` for each entry with its settings span. For an omitted list send neither. The compiler resolves `lang:` internally. Refuse any package claim on that prefix.
 - **File selection.** Apply [the file selection rules](../../../docs/handbook/modules/targets.md) to every package. For example, on C# select `sort.csharp.ts` if present. Supply `sort.ts` as its form only for a pair in the package under check. Apply the coverage rule below to a target file without a common sibling. Resolve explicit native imports of the selected source during collection, before checking the program.
-- **Target coverage (LINK09).** A common importer requires the declared targets of its own package. A target implementation requires its one target, including an installed replacement whose common form is absent from the check. For each import or re-export the resolved logical module must exist on every required target. Count only targets supported by its package and covered by its common file or the corresponding target file. Use the configured file pattern and installed identity. The same requirement applies to names used through automatic imports. Preserve ordinary resolution errors when the selected module is missing. Compare availability for other targets without reading their implementation bodies. A common declaration used for comparison still needs its own dependencies. Availability establishes neither visibility nor an agreement between signatures.
+- **Target coverage (LINK09).** Give the frontend each selected file's required targets with `useTarget` and the targets of each resolved path or name with `offerTarget`. An address is local to its importing instance. Include separate providers for the same name on disjoint targets. A common application file requires its package's targets. A common library file requires the surviving targets on which it is used. A replacement requires only its selected target, also in an installed library. Compare the two sets on every import and re-export and at each use through an automatic import. An empty difference suffices. Availability establishes neither visibility nor agreement of signatures. A missing selected implementation with proved alternatives gets `answerUnavailable`. Other misses keep their ordinary resolution errors.
+- **Coverage tests.** Check common and target bodies, two providers on disjoint targets, a re-export, an automatic import, a surviving cycle and one with a missing dependency. Check grouped omissions, a misspelling, a private dependency, an empty set and an application reaching an unavailable module through a library.
 - **Source contracts.** Supply the selected module and any form required for this package intact. The frontend reads [native declarations](../../../docs/handbook/modules/external.md) from each and compares their checked promises. No source directive executes during collection.
-- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic packages whose modules were reached, each with its `folder` and its `instance`. The instance is the identity under which the project has its modules, so a reader passes it to [`referSource`](../../../docs/guide/frontend.md#answer-requests-for-modules) and computes none. The target can check their native prerequisites together.
+- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. This sorted, unique list includes the names of members declared by source `declare class` contracts as well as names used after a dot. A reader must be able to supply every bound member even if no expression calls it. Discovery works before binding resolution, so this list is a set of candidate names, independent of import aliases. The question also gives `libraries`, an ordered list of the distinct installed Tsonic packages whose modules were reached, each with its `folder` and its `instance`. The instance is the identity under which the project has its modules, so a reader passes it to [`referSource`](../../../docs/guide/frontend.md#answer-requests-for-modules) and computes none. The target can check their native prerequisites together.
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
 

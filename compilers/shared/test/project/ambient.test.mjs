@@ -122,17 +122,17 @@ test("a place in the settings has no line", () => {
     );
 });
 
-test("only a file for this target uses a name of a module for this target", () => {
+test("automatic imports require coverage of every importing target", () => {
     const outcome = restricted => {
         const project = begin(use);
         add(project, "g.ts", "export function now(): int32 { return 1; }", "lib");
         api.mapModule(project, "app", "g", "lib", "g.ts");
         openList(project);
         api.useAmbient(project, "app", "g", "tsonic.json", 3, 6);
-        api.restrictModule(project, "lib", "g.ts");
-        if (restricted) {
-            api.restrictModule(project, "app", "a.ts");
-        }
+        api.offerTarget(project, "app", "g", true, "x");
+        api.offerTarget(project, "app", "g", true, "y");
+        api.useTarget(project, "app", "a.ts", "x");
+        api.useTarget(project, "app", "a.ts", restricted ? "y" : "z");
         return check(project);
     };
     assert.notEqual(outcome(true).program, null);
@@ -193,6 +193,7 @@ test("a local export asks ambient modules only for a name the whole file cannot 
 
 function forwarded(order, source) {
     const project = begin(source);
+    api.useTarget(project, "app", "a.ts", "y");
     add(
         project,
         "p.ts",
@@ -212,7 +213,7 @@ function forwarded(order, source) {
         api.mapModule(project, "app", name, "lib", name + ".ts");
         api.useAmbient(project, "app", name, "tsonic.json", i * 10, i * 10 + name.length);
         if (name.startsWith("only")) {
-            api.restrictModule(project, "lib", name + ".ts");
+            api.offerTarget(project, "app", name, true, "x");
         }
     });
     return check(project);

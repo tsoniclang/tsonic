@@ -68,8 +68,9 @@ for (const group of Object.keys(groups)) {
     test("cost relative to handwritten C# for " + group, () => {
         const dir = join(import.meta.dirname, group);
         const cwd = mkdtempSync(join(tmpdir(), "csharp-cost-"));
-        const shared = join(host, "test/cost");
-        const source = read(join(shared, group + ".ts"));
+        const shared = join(host, "../../tests/cost");
+        const imports = group === "waits" ? 'import { Sequence, AsyncSequence } from "lang:sequences";\n' : "";
+        const source = imports + read(join(shared, group + ".ts"));
         const rows = probes(group, source);
         const lines = source.split("\n");
         for (const row of rows) {
@@ -90,6 +91,7 @@ for (const group of Object.keys(groups)) {
             project,
             read(project).replace("</PropertyGroup>", "<StartupObject>Cost.Measure</StartupObject></PropertyGroup>"),
         );
+        execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
         execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {
             cwd,
             stdio: "inherit",

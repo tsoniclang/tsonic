@@ -312,7 +312,8 @@ remains a provider precondition. No second test of source permissions.
 
 Bind the closed call to mayFail. Bind native task exception conversion to executionMayFail. Require this edge
 for UTF-16 validation and fixed-length checks at delivery. Detach alone is infallible. A task returning an owner
-needs closeMayFail for Dispose. Send that error to the closer, or to Uncaught after detachment.
+needs closeMayFail for Dispose. Send that error to the closer. After detachment,
+use the package delivery of part 5 §9.
 Report a missing edge with CSHARP_LINK at the use. For example, readAsync(): Task<string> needs failslater even with fails false.
 
 For registration keep the callback on its designated thread until

@@ -302,6 +302,14 @@ under test. Keep this test input outside the installed consumer package.
 
 ## Child, watch and parent transfers
 
+In `common:child_process/bridge`, construct the child handle from
+the request. Keep the unclaimed files in its private slot. Claim
+the slot once under the mutex, then adopt the files into ports or
+transfer the descriptors as numbers. Retiring the handle closes
+unclaimed files. Only the selected platform operations expose the
+native file type. The public surface of `common:io` deals in
+endpoints and leases.
+
 The descriptor consumer imports these three operations from
 `service:transfer`. The public names Plan and Launch below belong to that
 module. Handle is the resource type used by signalChild and reapChild.
