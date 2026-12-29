@@ -82,11 +82,21 @@ export class StorageUses {
  * without insertion need not change length. Mark read formals by body and
  * final group after joining owners. A read view does not join unrelated callers.
  *
- * Keep three independent requirements per node. For a whole replacement,
- * start from LoanFlow.replaced and the actual loan of a declared external
- * whole write on either exit. Close replacement first. Require an address
- * where a mutable loan can replace its whole referent across a call (both
- * actual and formal), a return or storage in a local or field. Carry each
+ * Keep three independent requirements per node. Start from LoanFlow.replaced
+ * and each mutable external input's effective writes on success and failure,
+ * including defaults. Follow the selected receiver, input and supplier
+ * edges. Include later writes through a loan returned or retained by the
+ * callee. For a function value with an open target set or an unknown
+ * effect, preserve the possibility of whole replacement wherever authorized.
+ * Exclude it only when every possible use excludes it. A closed set of
+ * contents-only uses stays contents-only even through a stored loan.
+ *
+ * Close replacement first. Require an address where a mutable loan can
+ * replace its whole referent across a call (both actual and formal),
+ * a return or storage in a local or field. Include a named owner lent
+ * through a temporary even when no subsequent local write is visible.
+ * A caller's later write through a returned loan counts as replacement
+ * along that input path. Carry each
  * requirement back through transfers and reborrows of the same whole
  * referent. Use LentPlace.whole, including an arm selected by narrowing.
  * Stop at proper projections and the common outside node. Identity,

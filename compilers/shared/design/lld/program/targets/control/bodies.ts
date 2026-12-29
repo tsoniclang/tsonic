@@ -428,12 +428,13 @@ export class Lifetime implements ImplicitlyCopyable {
 /** [lld] State the representation obligations of a binding. The native layout remains a writer decision. */
 export class Storage {
     /** [lld]
-     * A loan requires this binding's address only when an operation through
-     * it can replace the whole referent. Carry that requirement along the
-     * entire forwarding path, including a loan stored in a field, returned
-     * or passed to a mutable receiver or input that replaces it. Keeping a
-     * loan, lexical capture and changes to contents alone require no binding
-     * address. Preserve loan identity, lifetime and backing independently
+     * Require this binding's address when a mutable loan crossing a
+     * boundary can replace the whole referent. Include a write on either
+     * exit, a later replacement through a returned or retained loan, and
+     * a call whose possible effects do not exclude replacement. Carry the
+     * requirement along the entire forwarding path. A closed contents-only
+     * use needs no address even when it retains the loan.
+     * Preserve loan identity, lifetime and backing independently
      * for comparisons, reborrows and retained references. An immediate
      * read, suspension or a loan of a projected element alone does not require
      * the address of the containing binding. Preserve the actual loan and its
@@ -442,8 +443,9 @@ export class Storage {
      */
     readonly addressRequired: boolean;
     /** [lld]
-     * True exactly when this mutable receiver or parameter may have its whole
-     * referent replaced by this body, directly or through a forwarded loan.
+     * True exactly when a selected use of this mutable receiver or parameter
+     * may replace its whole referent, directly or through a forwarded loan.
+     * Include a later replacement through a returned or retained loan.
      * Writing a field or element alone does not replace the input. False for
      * other bindings. Binding.mutable describes permission, not this effect.
      */

@@ -368,7 +368,11 @@ export class Context {
 export class Guard implements ImplicitlyCopyable {
     /** [lld] Region owning the flag. */
     readonly scope: ScopeRef;
-    /** [lld] Index in the region's initial flag list. */
+    /** [lld]
+     * Stable key within this scope. Exactly one InitialFlag in the projected
+     * region matches each surviving guard. Projection preserves the key
+     * even when it removes earlier flags from the list.
+     */
     readonly position: uint32;
 
     constructor(scope: ScopeRef, position: uint32) {
@@ -480,7 +484,14 @@ export class Completion {
     failed: Outcome | null;
     /** [lld] Supply `Outcomes.left` at construction. */
     left: Outcome | null;
-    constructor(completed: owned<Outcome | null>, failed: owned<Outcome | null>, left: owned<Outcome | null>) {
+    /** [lld] Supply `Outcomes.completesReceiver` for this context. */
+    completesReceiver: boolean;
+    constructor(
+        completed: owned<Outcome | null>,
+        failed: owned<Outcome | null>,
+        left: owned<Outcome | null>,
+        completesReceiver: boolean,
+    ) {
         design();
     }
 }
@@ -553,7 +564,6 @@ export class Outcomes {
         alternatives: owned<Alternatives>,
         context: owned<Context>,
         replacement: EntryKey | null,
-        completesReceiver: boolean,
         delivered: TypeId | null,
     ) {
         design();
