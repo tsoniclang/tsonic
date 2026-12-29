@@ -1,4 +1,4 @@
-import { edges, file, parts, projections, sink } from "./loan-edges.mjs";
+import { edges, file, parts, projections, sink } from "./loans.edges.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compileClient, inlineDeclarations } from "../build.mjs";
