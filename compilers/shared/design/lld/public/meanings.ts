@@ -30,16 +30,32 @@ export class CallRow {
     }
 }
 
+export class OriginRow {
+    readonly input: uint32 | null;
+    readonly carried: boolean;
+    readonly depth: uint32 | null;
+    readonly access: string;
+    readonly extent: string;
+    path: List<uint32>;
+    stored: uint32 | null;
+    constructor(input: uint32 | null, carried: boolean, depth: uint32 | null, access: string, extent: string) {
+        design();
+    }
+}
+
 export class TypeInfoRow {
-    readonly kind: string;
+    readonly form: string;
     readonly text: string;
     declaration: uint32 | null;
     parts: List<uint32>;
     modes: List<string>;
+    resultAccess: string | null;
+    origins: List<OriginRow>;
+    head: uint32 | null;
     result: uint32 | null;
     members: List<MemberRow>;
 
-    constructor(kind: string, text: string) {
+    constructor(form: string, text: string) {
         design();
     }
 }

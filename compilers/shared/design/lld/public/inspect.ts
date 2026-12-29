@@ -27,7 +27,7 @@ export class FileRow {
     readonly module: string;
     readonly path: string;
     readonly logical: string;
-    readonly kind: string;
+    readonly category: string;
     readonly length: uint32;
     readonly complete: boolean;
     readonly root: uint32;
@@ -39,11 +39,11 @@ export class FileRow {
 }
 
 export class TokenRow {
-    readonly kind: string;
+    readonly terminal: string;
     readonly site: SiteRow;
     readonly lineBefore: boolean;
 
-    constructor(kind: string, site: owned<SiteRow>, lineBefore: boolean) {
+    constructor(terminal: string, site: owned<SiteRow>, lineBefore: boolean) {
         design();
     }
 }

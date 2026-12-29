@@ -23,6 +23,13 @@ export class DeclarationRow {
     readonly node: uint32;
     readonly name: uint32;
     readonly parent: uint32 | null;
+    type: uint32 | null;
+    signature: uint32 | null;
+    receiver: string | null;
+    restricted: boolean;
+    rest: uint32 | null;
+    inputs: List<uint32>;
+    parameters: List<uint32>;
 
     constructor(node: uint32, name: uint32, parent: uint32 | null) {
         design();

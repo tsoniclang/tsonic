@@ -51,10 +51,10 @@ export function identifierText(name: SourceText): boolean {
 }
 
 export class Lexeme implements ImplicitlyCopyable {
-    readonly kind: string;
+    readonly terminal: string;
     readonly span: Span;
     readonly lineBefore: boolean;
-    constructor(kind: string, span: Span, lineBefore: boolean) {
+    constructor(terminal: string, span: Span, lineBefore: boolean) {
         design();
     }
 }

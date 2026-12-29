@@ -6,7 +6,7 @@
 import { design } from "../../design.js";
 import { type origins, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Headers } from "../contracts/completed.js";
-import { type Header } from "../types/publication.js";
+import { type Declarations, type Header } from "../types/publication.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import { type TypeStep } from "../../names/resolution/type-order.js";
@@ -19,6 +19,13 @@ import { Types } from "../../types/formation/formation.js";
 import { NeedConstant, type HeaderId, type HeaderState, type PrerequisiteAnswer } from "../inputs/inputs.js";
 import { ReturnSource } from "../types/results.js";
 import { SignatureFormation } from "../types/annotations.js";
+
+export class InspectedHeaders {
+    rows: Declarations | null;
+    constructor() {
+        design();
+    }
+}
 
 export class HeaderTasks {
     at(id: DeclarationId): borrow<Header | null, this> {
@@ -173,7 +180,7 @@ export class HeaderTasks {
     editTypes(this: mut<HeaderTasks>): mut<Types> {
         design();
     }
-    intoTypes(this: owned<HeaderTasks>): Types {
+    intoTypes(this: owned<HeaderTasks>, reports: Reports, inspected: mut<InspectedHeaders>): Types {
         design();
     }
     resolved(syntax: Syntax, id: DeclarationId): boolean {

@@ -200,7 +200,13 @@ package root is the client entry. Use the sentence for each code from
    retirement point. Discard abandoned candidates with their transactions.
    The [program assembler](../../src/program/assembly/compile.ts) still
    produces a closed program without syntax. Keep syntax at the inspecting
-   owner. Never duplicate the symbol or type table. Normal compilation
+   owner. At publication move the completed header table into the inspection
+   alongside the original type identities. Read declared types, receiver
+   modes and written input nodes from those headers and their own binding.
+   A selected signature uses the selected type and its declaration, since
+   two functions with the same type can have different input names. Expose
+   the result binding's ordered origin paths and access without inferring
+   them again from the declaration. Never duplicate the symbol or type table. Normal compilation
    incurs no retention of tokens, syntax or typed bodies for clients.
 6. Print from [TypeWriter](../../src/types/relations/type-text.ts) and
    the same signature formatting rules used for findings. Keep ownership,

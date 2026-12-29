@@ -19,11 +19,11 @@ export class EdgeRow {
 }
 
 export class Grammar {
-    readonly kind: string;
+    readonly production: string;
     flags: List<string>;
     children: List<EdgeRow>;
 
-    constructor(kind: string) {
+    constructor(production: string) {
         design();
     }
 }

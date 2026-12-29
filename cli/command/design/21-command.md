@@ -73,7 +73,7 @@ A limit that was reached has no code. Its first line has the limit, what was in 
 
 For CONST04 the reason after the sentence is the message of the error. Show an empty message as `""`. Show control characters as in an excerpt of a generated text, so that a message stays on one line. The frontend has already bounded the message and chosen the place.
 
-**Codes.** Those of the frontend have their sentences in `output/messages`. Those of a target come from the target with a sentence. The command has these:
+**Codes.** Those of the frontend have their sentences in [the shared compiler](../../../compilers/shared/src/public/messages.ts). Those of a target come from the target with a sentence. The command has these:
 
 | Code | Meaning |
 | --- | --- |
@@ -152,7 +152,6 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `project/plan` | the folders, the functions for other callers, private wrapper imports and the source root of each installation | resolving imports |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
-| `output/messages` | the sentence for each code of the frontend | codes of the command and of targets |
 | `output/report` | the lines for a result of the frontend and for findings | what a code means |
 | `output/output` | the files and links of a target, their paths, what a target refuses | writing |
 | `output/destination` | whether the place of the output is free or can be replaced, FILE04, the text of the marker | changing anything |
@@ -224,7 +223,6 @@ does not suppress a factory. A dependency has its own settings even when its fir
 Use the logical settings name `tsonic.json` within each package, so that `./grammar` names `grammar.ts` in
 that package's source root. Show the installed settings path in a diagnostic by looking up its package instance.
 
-Use the shared public message table for the sentence of a frontend finding.
 For an input issue caused by a finding, follow the registration and rule with
 the inner site and any related site. Show the file, one-based line and column
 and the value at each site. Label a generated driver as generated.

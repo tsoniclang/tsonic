@@ -4,6 +4,7 @@
  * Excludes: Admission
  */
 
+import type { InspectedHeaders } from "../../signatures/headers/headers.js";
 import type { Sources } from "../templates/sources.js";
 import type { Types } from "../../types/formation/formation.js";
 import { design } from "../../design.js";
@@ -14,6 +15,7 @@ import { type Roots } from "../applications/entries.js";
 import { Program } from "../rows/program.js";
 
 export class Evidence {
+    headers: InspectedHeaders;
     sources: Sources | null;
     types: Types | null;
     constructor() {
