@@ -17,6 +17,7 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList
 
 export class Contents {
     // Follow all storage with null, finish obligations with dutyFinish, and cleanup with dutyRelease.
+    // A raw block leaves its element ends to explicit operations. Its own cleanup sees no elements.
     constructor(headers: Headers, layouts: Layouts, type: TypeId, only: Duty | null) {
         design();
     }
