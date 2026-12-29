@@ -4,7 +4,6 @@ import { concat, decimal } from "../platform/format.js";
 import { type Captured, type FunctionValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import type { Arrow } from "../tree/item.js";
-import { quote } from "./words.js";
 
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
@@ -590,19 +589,15 @@ function sequenceAlias(out: mut<Writer>, tree: Tree, type: Type): boolean {
     return false;
 }
 
-export function beginTask(out: mut<Writer>, completion: boolean, installed: boolean): void {
-    if (installed) {
-        out.text("tsonic_runtime::task::");
-        return out.text(completion ? "started_with(tsonic_runtime::native_future(" : "started(");
-    }
+export function beginTask(out: mut<Writer>, completion: boolean): void {
     out.text("tsonic_runtime::task::");
-    out.text(completion ? "begin_with(tsonic_runtime::native_future(" : "begin(");
+    out.text(completion ? "started_with(tsonic_runtime::native_future(" : "started(");
 }
 
 // A fallible table can contain a plain implementation.
 export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     if (is<TaskStart>(effect)) {
-        beginTask(out, false, effect.installed);
+        beginTask(out, false);
     } else if (!effect) {
         out.text("Ok(");
     }
@@ -610,7 +605,7 @@ export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
 
 export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     if (is<TaskStart>(effect)) {
-        taskResult(out, effect.release, effect.place, effect.installed);
+        taskResult(out, effect.release, false);
     } else if (!effect) {
         out.text(")");
     }
@@ -624,15 +619,7 @@ export function releaseArgument(out: mut<Writer>, release: uint32): void {
     }
 }
 
-export function taskResult(out: mut<Writer>, release: uint32, place: string | null, installed: boolean): void {
+export function taskResult(out: mut<Writer>, release: uint32, local: boolean): void {
     releaseArgument(out, release);
-    if (installed) {
-        return out.text(")");
-    }
-    if (place === null) {
-        return out.text(").await");
-    }
-    out.text(", ");
-    quote(out, place);
-    out.text(")");
+    out.text(local ? ").await" : ")");
 }

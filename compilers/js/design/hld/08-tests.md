@@ -480,3 +480,8 @@ Some of the older tests looked for the text of helper functions. This lists the 
 | f03, provider | the program is accepted by the frontend | a missing provider is an error of the emission, not of the source | the code JS_PROVIDER, which only the emission reports |
 
 Use the manifest to find the emitted entry, then read its statements and required runtime imports.
+
+
+### Output of the shared cases
+
+Parse each selected module, including printed classes, switch clauses, spreads and postfix operations. Preserve lexical scopes in the comparison. Supply the identity provider for the nonretaining forward control. Report the case name for a failed emission and check each successful call against the shared trace. For list growth, exercise successful and failed clones and compare the installed prefix and the order of ends.

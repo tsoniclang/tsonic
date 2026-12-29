@@ -23,7 +23,7 @@ two
 all of names
 end of names
 end of names
-caught: The operation ended without a result
+closed: true
 caught: no such number
 end of failing
 caught: from failing

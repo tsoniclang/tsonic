@@ -61,7 +61,6 @@ import type { Parameter, Type } from "./type.js";
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
     driver: DriverCalls | null;
-    installed: boolean;
     unicodeModule: boolean;
     usesAlloc: boolean;
     usage: Usage;
@@ -222,7 +221,7 @@ export class Tree {
         if (this.inlined(slot)) {
             return new Id<Expression>(this.nested.at(slot.position) - 1);
         }
-        if (this.bindings.at(slot).local !== null) {
+        if (this.bindings.at(slot).local !== null || this.liveFlag(slot)) {
             this.observed.insert(slot.position, 0, 1);
         }
         return this.expressions.add(new Variable(slot));
@@ -542,7 +541,6 @@ export class Tree {
 
     constructor() {
         this.driver = null;
-        this.installed = false;
         this.unicodeModule = false;
         this.usesAlloc = false;
         this.usage = new Usage();

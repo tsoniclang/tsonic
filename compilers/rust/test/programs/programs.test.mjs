@@ -99,27 +99,24 @@ export async function main(): Task<void> {
     assert.equal(result.stderr, "");
 });
 
-test("a provider panic aborts on entry, on another thread, in a pool job and in a poll", () => {
+test("a provider panic aborts on entry, on another thread, and in a poll", () => {
     const text = `
-use tsonic_runtime::{native, native_future, wait};
+use tsonic_runtime::{native, native_future};
 fn fail() { panic!("provider crossing"); }
 fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("entry") => native(fail),
         Some("thread") => { let _ = std::thread::spawn(|| native(fail)).join(); }
-        Some("pool") => { let _ = wait::finish(async { wait::work(fail)?.await; Ok(()) }); }
         Some("poll") => {
-            let _ = wait::finish(async {
-                let _ = native_future(async { fail() }, |_| Ok(())).await;
-                Ok(())
-            });
+            let future = std::pin::pin!(native_future(async { fail() }, |_| Ok(())));
+            let _ = future.poll(&mut std::task::Context::from_waker(std::task::Waker::noop()));
         }
         _ => unreachable!(),
     }
 }`;
     const folder = application({ manifest: { start: true }, files: [{ path: "main.rs", text }] });
     const binary = build(folder, process.env.TSONIC_RUST_CASE_RELEASE === "1");
-    for (const mode of ["entry", "thread", "pool", "poll"]) {
+    for (const mode of ["entry", "thread", "poll"]) {
         const child = spawnSync(binary, [mode], { cwd: folder, encoding: "utf8", timeout: 15_000 });
         assert.ifError(child.error);
         assert.match(child.stderr, /provider crossing/, mode);

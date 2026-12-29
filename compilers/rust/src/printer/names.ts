@@ -28,6 +28,9 @@ export function binding(tree: Tree, id: Id<Binding>): string {
     if (source !== null) {
         return source.word;
     }
+    if (tree.liveFlag(id) && !tree.observedName(id)) {
+        return concat("_live", decimal(id.position));
+    }
     const wanted = tree.bindings.at(id).wanted;
     return concat(wanted === null ? "_v" : wanted, decimal(id.position));
 }

@@ -1,18 +1,16 @@
 import assert from "node:assert/strict";
-import { cpSync } from "node:fs";
 import test from "node:test";
 import * as api from "@tsonic/mojo";
 import { linkBoundary } from "../support/boundary.mjs";
 import { engine, runAll } from "../support/adapter.mjs";
 import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "../support/build.mjs";
-import { functions } from "../support/natives.mjs";
+import { fixture, installed } from "../support/installed.mjs";
 import { compileFolder, write } from "../support/program.mjs";
 
 const fromHost = path => import(new URL("../test/" + path + ".mjs", import.meta.resolve("@tsonic/host/build")));
 const { combinations, compareCombinations, compareImmediateClear, compareStoredTasks } =
     await fromHost("cases/generated/combinations");
 const { runSet } = await fromHost("cases/generated/run");
-const { printing } = await import("../../../../tests/programs/applications/run.mjs");
 
 const { limits } = await fromHost("cases/read");
 
@@ -281,22 +279,6 @@ test("leaving the scope closes a pending task before it creates the holder", asy
     context.diagnostic(JSON.stringify(counts));
 });
 
-// The ordinary shared thread cases check transfer at the type boundary. Run the
-// admitted forms on a worker as well, with the same loop and job types as a package.
-function workerSource(name) {
-    const folder = scratch("holder");
-    cpSync("test/programs/" + name, folder, { recursive: true });
-    if (name === "holders") {
-        for (const file of ["later.ts", "later.mojo"]) {
-            cpSync("test/programs/loops/" + file, join(folder, file));
-        }
-    } else {
-        write(folder, "console.ts", printing);
-        cpSync("test/programs/console.mojo", join(folder, "console.mojo"));
-    }
-    return compileFolder(folder, { functions, library: true }).folder;
-}
-
 const output = {
     // The units digit counts the releases of the worker's token.
     holders: "41\n51\n61\n71\n81\n91\n",
@@ -307,12 +289,11 @@ const output = {
 const thread = threadCheck();
 for (const [name, expected] of Object.entries(output)) {
     test(name + " on another thread", async context => {
-        const root = workerSource(name),
-            blocks = join(root, "blocks.o");
+        const blocks = join(scratch(name + "-worker"), "blocks.o");
         assert.equal(limited("cc", ["-O2", "-c", "test/support/blocks.c", "-o", blocks]).code, 0);
         for (const options of [["-O0"], ["-O3", "-Xlinker", blocks], memoryCheck(), thread]) {
-            await context.test(options[0] === "-O3" ? "-O3" : (options.name ?? options.join(" ")), () => {
-                const app = buildMojo(join(root, "use.mojo"), ["-I", root, ...(options.flags ?? options)]);
+            await context.test(options[0] === "-O3" ? "-O3" : (options.name ?? options.join(" ")), async () => {
+                const app = await installed(name, fixture(name), options);
                 const counted = options[0] === "-O3";
                 const { code, out, errors } = limited(
                     app,
@@ -569,26 +550,21 @@ export function run(from: int32): int32 {
     const output = compileFolder(folder, { library: true });
     const file = output.files.find(file => file.path.endsWith("/main.mojo"));
     const module = file.path.replace(/\.mojo$/, "").replaceAll("/", ".");
-    assert.match(file.text, /def down_run\[Visit: def\(mut Loop, var Int32\) -> Bool\]/);
+    assert.match(file.text, /def down_run\[Visit: def\(NoneType, var Int32\) -> Bool\]/);
     write(
         output.folder,
         "use.mojo",
         `from ${module} import down, down_run
-from tsonic_runtime.loop import Loop
 from tsonic_runtime.fault import Failure
 
 def gather(start: Int32, stop: Int32) raises Failure -> Int32:
     var sum = Int32(0)
-    def visit(mut current: Loop, var item: Int32) {imm stop, mut} -> Bool:
+    def visit(current: NoneType, var item: Int32) {imm stop, mut} -> Bool:
         sum = sum * 10 + item
         return item != stop
-    var loop = Loop()
     var stopped = False
-    try:
-        down_run(down(start).leave(), loop, visit, stopped)
-        return -sum if stopped else sum
-    finally:
-        loop^.end()
+    down_run(down(start).leave(), NoneType(), visit, stopped)
+    return -sum if stopped else sum
 
 def main():
     try:

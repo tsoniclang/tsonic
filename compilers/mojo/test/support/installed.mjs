@@ -1,0 +1,47 @@
+// Build complete applications with their actual command and package driver.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { limited, scratch, join } from "./build.mjs";
+import { environment } from "./environment.mjs";
+import { write } from "./program.mjs";
+
+const consoleContract = `import { line } from "./console.mojo";
+import { attr, native } from "lang:attributes";
+attr(native({ binds: line, thread: "any", requires: "nothing", fails: false, reenters: false }), {
+    text: native({ escapes: "no" }),
+});
+`;
+
+export async function installed(name, files, options) {
+    const { buildLine, run } = await import("./command.mjs");
+    const at = scratch(name);
+    environment(at, [], { common: true });
+    const config = { main: "src/main.ts", targets: ["mojo"] };
+    if (name === "mixed") {
+        config.slash = { module: "common:pattern", export: "literal" };
+    }
+    write(at, "tsonic.json", JSON.stringify(config));
+    for (const [path, text] of Object.entries(files)) {
+        write(at, "src/" + path, path === "console.ts" ? consoleContract + text : text);
+    }
+    if (files["console.ts"] !== undefined) {
+        write(at, "src/console.mojo", readFileSync("test/programs/console.mojo"));
+    }
+    const emitted = run(at, "build");
+    assert.equal(emitted.code, 0, emitted.errors);
+    const built = limited(...buildLine(at, emitted.out, options), { cwd: at });
+    assert.equal(built.code, 0, built.errors);
+    return join(at, "app");
+}
+
+const { printing } = await import("../../../../tests/programs/applications/run.mjs");
+
+export function fixture(name, main = readFileSync("test/programs/" + name + "/main.ts", "utf8")) {
+    const files = { "main.ts": main, "console.ts": printing };
+    for (const module of ["later", "worker"]) {
+        if (main.includes('from "./' + module + '.js"')) {
+            files[module + ".ts"] = readFileSync("test/programs/" + module + ".ts", "utf8");
+        }
+    }
+    return files;
+}

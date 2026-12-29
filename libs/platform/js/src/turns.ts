@@ -29,7 +29,7 @@ attr(
         reenters: false,
     }),
 );
-export declare function changed(): void;
+export declare function changed(): boolean;
 attr(
     native({ binds: hostWatch, thread: "any", executor: "caller", requires: "nothing", fails: true, reenters: false }),
     {

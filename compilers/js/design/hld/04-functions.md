@@ -87,6 +87,8 @@ For `this.b = B(); this.a = A(); this.c = C()` write stores to the reserved obje
 
 Place a selected receiver body on its class when the receiver is the object, the binding can stay a receiver at its uses and no caller needs an independent function. Bind input zero to `this` and evaluate it once before the actuals. For example `p.read(n)` passes n as the first written argument. Keep the hidden result key last. An arrow can close over the receiver. A detached call must retain its evaluated receiver. Keep free functions for static and independent calls, exposed and provider conventions, address receivers and uses requiring a callable binding.
 
+The clone selected for a list resize is a callable binding. Keep it as a free function even when every other use has a receiver. The list supplies the seed. When the selected clone also needs the executor, capture the caller's executor and supply it after the seed. A failed clone leaves the previously installed prefix intact.
+
 Use the selected instance identity. Allocate one stable property per specialization and overload. Reserve all field and auxiliary names. Do not introduce `then`, `constructor`, `__proto__`, inherited object hooks or runtime entry names on the prototype. Keep a conflicting operation as a separate function when its spelling cannot be used. Never let promise resolution call a source method.
 
 ## 4. Order of reading

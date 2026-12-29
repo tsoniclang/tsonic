@@ -56,22 +56,8 @@ pub mod scope;
 #[path = "storage/function.rs"]
 pub mod function;
 
-#[path = "async/events.rs"]
-pub mod events;
-#[path = "async/poller.rs"]
-mod poller;
-#[path = "async/pool.rs"]
-mod pool;
-#[path = "async/times.rs"]
-mod times;
-#[path = "async/wait.rs"]
-pub mod wait;
-#[path = "async/turns.rs"]
-mod turns;
 #[path = "async/sequence.rs"]
 pub mod sequence;
-#[path = "async/inbox.rs"]
-mod inbox;
 #[path = "async/task.rs"]
 pub mod task;
 

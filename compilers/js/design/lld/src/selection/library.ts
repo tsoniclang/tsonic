@@ -150,7 +150,6 @@ export function places(program: Program, external: External): uint32 {
 }
 
 export class FunctionLinks {
-    rows: List<FunctionLink>;
     conversions: Conversions;
     readonly native: NativeValues;
 
@@ -199,7 +198,6 @@ export class FunctionLinks {
     }
 }
 
-// Operations that need the closed result layout or the selected task frame.
 export function needsAdapter(key: RuntimeRole): boolean {
     design();
 }

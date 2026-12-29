@@ -67,7 +67,7 @@ test("one release per owner on the common suffix of a fallible exit", context =>
                 pending +
                     `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         let ends = Rc::new(RefCell::new(Vec::new()));
         let result = library::run(${ids.map(i => `pending(&ends, ${i}, true)`).join(", ")});
         assert_eq!(result.unwrap_err().place(), "first");
@@ -96,7 +96,7 @@ export function run(a: owned<Task<int32>>, b: owned<Task<int32>>, fail: boolean)
         pending +
             `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         let first = fault::bounds("first").message();
         let second = fault::wrongorder("other").message();
         for fail in [true, false] {

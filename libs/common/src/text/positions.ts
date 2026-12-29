@@ -8,7 +8,7 @@ function width(code: uint32, utf16: boolean): uint32 {
 }
 
 function unitWidth(code: uint32): uint32 {
-    return width(code, usesUtf16);
+    return width(code, usesUtf16());
 }
 
 // A native offset is private and always lies on a scalar boundary.
@@ -42,7 +42,7 @@ export class Position implements Copy {
     }
 
     static at(text: string, offset: uint32, utf16: boolean): Position | null {
-        if (utf16 === usesUtf16) {
+        if (utf16 === usesUtf16()) {
             return Position.fromUnit(text, offset);
         }
         let remaining = offset;
@@ -70,7 +70,7 @@ export class Position implements Copy {
 
     offset(text: string, utf16: boolean): uint32 {
         this.check(text);
-        if (utf16 === usesUtf16) {
+        if (utf16 === usesUtf16()) {
             return this.index;
         }
         let count: uint32 = 0;
@@ -147,12 +147,12 @@ export function at16(this: string, offset: uint32): Position | null {
 }
 
 export function slice(this: string, from: Position): string {
-    return sliceUnits(this, from.offset(this, usesUtf16), unitLength(this));
+    return sliceUnits(this, from.offset(this, usesUtf16()), unitLength(this));
 }
 
 export function slice(this: string, from: Position, to: Position): string {
-    const first = from.offset(this, usesUtf16);
-    const last = to.offset(this, usesUtf16);
+    const first = from.offset(this, usesUtf16());
+    const last = to.offset(this, usesUtf16());
     if (last < first) {
         throw new Error("The end is before the start");
     }

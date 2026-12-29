@@ -88,7 +88,7 @@ export function run(): Task<int32> {
         false,
     );
     assert.match(task.types, /Function<unsafe fn\(\*mut \(\)\) -> Result</);
-    assert.match(task.code, /call: \|_env\| tsonic_runtime::task::begin/);
+    assert.match(task.code, /call: \|_env\| tsonic_runtime::task::started/);
 });
 
 test("a private call keeps a failure from release at the end of its scope", () => {

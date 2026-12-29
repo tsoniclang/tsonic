@@ -310,6 +310,82 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "The result alone must be independent after alias expansion and substitution",
+      "cases": [
+        {
+          "name": "aliased-result",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 14
+            }
+          ]
+        },
+        {
+          "name": "borrowed-operands",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 15
+            }
+          ]
+        },
+        {
+          "name": "borrowed-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "View",
+              "start": 430,
+              "end": 434,
+              "related": [
+                {
+                  "at": "Add<L, View>",
+                  "start": 306,
+                  "end": 318
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "unused-result-argument",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "U",
+              "start": 78,
+              "end": 79,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "sum-slice",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 11
+            }
+          ]
+        }
+      ]
     }
   ]
 }

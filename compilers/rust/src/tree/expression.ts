@@ -234,15 +234,13 @@ export class Completion implements ImplicitlyCopyable {
 
 export class Launch implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    readonly place: string;
     readonly release: uint32;
     readonly action: string;
     readonly completion: Completion | null;
 
-    constructor(value: Id<Expression>, place: string, release: uint32, action: string, completion: Completion | null) {
+    constructor(value: Id<Expression>, release: uint32, action: string, completion: Completion | null) {
         this.completion = completion;
         this.value = value;
-        this.place = place;
         this.release = release;
         this.action = action;
     }
@@ -462,15 +460,11 @@ export class Remap implements ImplicitlyCopyable {
 }
 
 export class TaskStart implements ImplicitlyCopyable {
-    readonly place: string;
     readonly release: uint32;
 
-    readonly installed: boolean;
     readonly caller: boolean;
-    constructor(place: string, release: uint32, installed: boolean, caller: boolean) {
-        this.installed = installed;
+    constructor(release: uint32, caller: boolean) {
         this.caller = caller;
-        this.place = place;
         this.release = release;
     }
 }

@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Lower, solve effects, verify and deliver a group of bodies for publication or evaluation
+ * Collect the diagnostics of independent requests. A failed body projection leaves its group
+ * incomplete. Do not publish the group or verify callers against partial loan information.
  * Excludes: Choosing the group
  */
 

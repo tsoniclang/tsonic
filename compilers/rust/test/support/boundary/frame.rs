@@ -124,3 +124,26 @@ pub async fn drive<T>(entry: impl Future<Output = Result<T, Failure>>) -> Result
         })
     }).await
 }
+
+// The client owns the thread. A wake racing park leaves a token for this
+// thread, including a wake delivered while an entry is being polled.
+pub fn finish<T>(entry: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
+    use std::sync::Arc;
+    use std::task::{Context, Wake};
+    use std::thread;
+
+    struct Owner(thread::Thread);
+    impl Wake for Owner {
+        fn wake(self: Arc<Self>) { self.0.unpark(); }
+    }
+
+    let owner = Waker::from(Arc::new(Owner(thread::current())));
+    let mut cx = Context::from_waker(&owner);
+    let mut running = pin!(drive(entry));
+    loop {
+        match running.as_mut().poll(&mut cx) {
+            Poll::Ready(value) => return value,
+            Poll::Pending => thread::park(),
+        }
+    }
+}
