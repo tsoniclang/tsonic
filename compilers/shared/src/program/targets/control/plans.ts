@@ -1,5 +1,5 @@
 import type { Verified } from "../../../core/bodies/verified.js";
-import type { ScopeRow } from "../../../core/bodies/links.js";
+import type { Child, ScopeRow } from "../../../core/bodies/links.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -21,12 +21,14 @@ import {
     type Start,
     type StartId,
 } from "../../../core/bodies/release.js";
-import { BindingRef, ScopeRef } from "../../../core/bodies/structure.js";
+import { Declare } from "../../../core/bodies/statements.js";
+import { BindingRef, type Point, ScopeRef } from "../../../core/bodies/structure.js";
 import { ClosingBody, Raising, Value } from "../../../core/bodies/ways.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Cleanup as Duty } from "../../../core/storage/layout.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
-import type { Slot, SlotId } from "../../../core/storage/slot.js";
+import { Move, Write as Store } from "../../../core/operations/transfer.js";
+import { Slot, type SlotId } from "../../../core/storage/slot.js";
 import {
     type borrow,
     type owned,
@@ -489,6 +491,47 @@ function plans(rows: mut<List<List<Step>>>): List<General> {
     return move(result);
 }
 
+// A scope-wide lifetime starts only after the declaration actually
+// acquires the whole value. A departure transferring any of its parts
+// or a further whole assignment rules out one uninterrupted lifetime.
+function acquisitions(view: Observations, count: uint32): List<Point | null> {
+    const code: borrow<Verified> = view.code;
+    const tree = code.body.structure();
+    let writes = zeros(code.body.slotCount());
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (is<Move>(op)) {
+            const moved = code.body.place(op.place).root;
+            if (is<Id<Slot>>(moved)) {
+                writes.replace(moved.position, 2);
+            }
+        } else if (is<Store>(op)) {
+            const place = code.body.place(op.place);
+            const root = place.root;
+            if (is<Id<Slot>>(root) && place.steps.count === 0) {
+                const prior = writes.at(root.position);
+                writes.replace(root.position, prior + 1);
+            }
+        }
+    }
+    let answer = createList<Point | null>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        let at: Point | null = null;
+        if (i < rowCount(tree.bindings)) {
+            const local = rowAt(tree.bindings, i);
+            const declared = local.declaration;
+            if (declared !== null && writes.at(local.slot.position) === 1) {
+                const row = rowAt(tree.statements, declared.position);
+                if (is<Declare<Child>>(row.kind) && row.kind.initial !== null && row.kind.binding.position === i) {
+                    at = view.point(row.kind.complete);
+                }
+            }
+        }
+        appendRow<Point | null>(answer, at);
+    }
+    return move(answer);
+}
+
 export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan | null {
     const view: borrow<Observations> = exits.view;
     const code: borrow<Verified> = view.code;
@@ -548,5 +591,5 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
         }
     }
     const all = new Cleanup(view.owner, move(entries), move(regions), plans(steps));
-    return new CleanupPlan(move(all), bindingCount);
+    return new CleanupPlan(move(all), acquisitions(view, bindingCount));
 }

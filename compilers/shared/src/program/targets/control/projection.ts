@@ -2,7 +2,7 @@ import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
 import { type Member, SharedField } from "../../../core/bodies/expressions.js";
-import { BindingRef, ExpressionRef, Point, type ScopeRef } from "../../../core/bodies/structure.js";
+import { BindingRef, Point, type ScopeRef } from "../../../core/bodies/structure.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import {
@@ -12,6 +12,7 @@ import {
     type End,
     EndOffer,
     EndRange,
+    EndSite,
     EndValue,
     EnterCleanup,
     Entry,
@@ -35,10 +36,6 @@ import {
 } from "./cleanup.js";
 import {
     type Arrival,
-    CatchAt,
-    FinalizeAt,
-    Finish,
-    Raise,
     type Change,
     type Component,
     Context,
@@ -49,6 +46,7 @@ import {
     Transfer,
     Waiting,
 } from "./events.js";
+import { commonOrder, type Order } from "./order.js";
 
 function members(rows: List<Member>): List<Member> {
     let result = createList<Member>();
@@ -132,17 +130,15 @@ function retained(work: Work, keep: Uint32Vector | null): boolean {
 // References within one general plan point to earlier rows. Zero means
 // completion. Every other answer is one past the original surviving step.
 class Suffixes {
-    private readonly target: Uint32Vector;
+    readonly target: Uint32Vector;
     readonly positions: Uint32Vector;
     readonly count: uint32;
-    readonly first: uint32;
 
     constructor(plan: General, keep: Uint32Vector | null) {
         const n = rowCount(plan.steps);
         let target = new Uint32Vector(n);
         let positions = zeros(n);
         let count: uint32 = 0;
-        let first: uint32 = 0;
         for (let i: uint32 = 0; i < n; i += 1) {
             const step = rowAt(plan.steps, i);
             let next = i + 1;
@@ -161,12 +157,10 @@ class Suffixes {
             if (next === i + 1) {
                 positions.replace(i, count);
                 count += 1;
-                first = next;
             }
             target.append(next);
         }
         this.count = count;
-        this.first = first;
         this.target = move(target);
         this.positions = move(positions);
     }
@@ -330,234 +324,50 @@ function reduced(plan: General, suffix: Suffixes, ref: GeneralRef, guards: Guard
     return new General(move(output));
 }
 
-// Each enabled end must rejoin the same residual work as its skipped
-// branch. A guarded action cannot also be entered without its snapshot.
-class Sequence {
-    readonly starts: Uint32Vector;
-    readonly ends: Uint32Vector;
-    readonly conditions: List<Guard | null>;
-    readonly failing: uint32 | null;
-
-    constructor(
-        starts: owned<Uint32Vector>,
-        ends: owned<Uint32Vector>,
-        conditions: owned<List<Guard | null>>,
-        failing: uint32 | null,
-    ) {
-        this.starts = move(starts);
-        this.ends = move(ends);
-        this.conditions = move(conditions);
-        this.failing = failing;
-    }
-
-    ordered(plan: General, guards: Guards): Ordered {
-        let output = createList<OrderedEnd>();
-        for (let i: uint32 = 0; i < this.ends.count(); i += 1) {
-            const action = rowAt(plan.steps, this.ends.at(i));
-            if (!is<Action>(action)) {
-                throw new Error("Expected an end in the proved order");
-            }
-            const changes = guards.changes(action.before);
-            appendRow(
-                output,
-                new OrderedEnd(
-                    end(action.work),
-                    rowAt(this.conditions, i),
-                    move(changes),
-                    action.site,
-                    action.failure !== null,
-                ),
-            );
+// Only an unconditional end of the acquired whole binding protects a region.
+function site(action: Action, guard: Guard | null, acquisitions: List<Point | null>): EndSite {
+    const work: borrow<Work> = action.work;
+    if (guard === null && is<EndValue>(work) && rowCount(work.value.path) === 0) {
+        const root = work.value.root;
+        if (is<BindingRef>(root)) {
+            return new EndSite(action.site, rowAt(acquisitions, root.position));
         }
-        return new Ordered(move(output));
     }
+    return new EndSite(action.site, null);
 }
 
-function order(plan: General, suffix: Suffixes): Sequence | null {
-    let starts = zeros(rowCount(plan.steps));
-    let ends = new Uint32Vector(suffix.count);
-    let conditions = createList<Guard | null>();
-    let visited: uint32 = 0;
-    let cursor = suffix.first;
-    let failing: uint32 | null = null;
-    while (cursor !== 0) {
-        const position = cursor - 1;
-        const step = rowAt(plan.steps, position);
-        starts.replace(position, ends.count() + 1);
-        let condition: Guard | null = null;
-        let index = position;
-        if (is<Guarded>(step)) {
-            const yes = suffix.at(step.yes);
-            if (yes === 0) {
-                return null;
-            }
-            index = yes - 1;
-            condition = step.sample;
-            visited += 1;
+function ordered(sequence: Order, plan: General, guards: Guards, acquisitions: List<Point | null>): Ordered {
+    let output = createList<OrderedEnd>();
+    for (let i: uint32 = 0; i < sequence.ends.count(); i += 1) {
+        const action = rowAt(plan.steps, sequence.ends.at(i));
+        if (!is<Action>(action)) {
+            throw new Error("Expected an end in the proved order");
         }
-        const action = rowAt(plan.steps, index);
-        if (!is<Action>(action) || is<Install>(action.work)) {
-            return null;
-        }
-        cursor = suffix.at(action.success);
-        if (is<Guarded>(step) && suffix.at(step.no) !== cursor) {
-            return null;
-        }
-        if (action.failure !== null) {
-            failing = ends.count();
-        }
-        ends.append(index);
-        appendRow<Guard | null>(conditions, condition);
-        visited += 1;
-    }
-    if (visited !== suffix.count) {
-        return null;
-    }
-    return new Sequence(move(starts), move(ends), move(conditions), failing);
-}
-
-function samePoint(left: Point, right: Point): boolean {
-    return (
-        left.phase === right.phase &&
-        (is<ExpressionRef>(left.node)
-            ? is<ExpressionRef>(right.node) && left.node.position === right.node.position
-            : !is<ExpressionRef>(right.node) && left.node.position === right.node.position)
-    );
-}
-
-function sameBinding(left: BindingRef | null, right: BindingRef | null): boolean {
-    return left === null ? right === null : right !== null && left.position === right.position;
-}
-
-function sameArrival(left: Arrival, right: Arrival): boolean {
-    if (is<Point>(left)) {
-        return is<Point>(right) && samePoint(left, right);
-    }
-    if (is<CatchAt>(left)) {
-        return (
-            is<CatchAt>(right) &&
-            left.handler.position === right.handler.position &&
-            sameBinding(left.error, right.error)
+        const guard = rowAt(sequence.conditions, i);
+        const changes = guards.changes(action.before);
+        appendRow(
+            output,
+            new OrderedEnd(
+                end(action.work),
+                guard,
+                move(changes),
+                site(action, guard, acquisitions),
+                action.failure !== null,
+            ),
         );
     }
-    if (is<FinalizeAt>(left)) {
-        return is<FinalizeAt>(right) && left.body.position === right.body.position;
-    }
-    return is<Finish>(right);
-}
-
-// The error may change, but a different waiting context or continuation
-// cannot be represented by a single ordered failure destination.
-function compatible(left: Departure, right: Departure, skip: uint32): boolean {
-    if (
-        !is<Raise>(left.pending.reason) ||
-        !is<Raise>(right.pending.reason) ||
-        !sameBinding(left.pending.payload, right.pending.payload) ||
-        !left.pending.mode.same(right.pending.mode) ||
-        !sameArrival(left.arrival, right.arrival) ||
-        rowCount(left.continuation) !== rowCount(right.continuation) ||
-        rowCount(left.crossed) !== rowCount(right.crossed) + skip ||
-        rowCount(right.changes) !== 0 ||
-        rowCount(left.context.waiting) !== 0 ||
-        rowCount(right.context.waiting) !== 0 ||
-        rowCount(left.context.closing) !== rowCount(right.context.closing)
-    ) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(left.continuation); i += 1) {
-        if (!sameArrival(rowAt(left.continuation, i), rowAt(right.continuation, i))) {
-            return false;
-        }
-    }
-    for (let i: uint32 = 0; i < rowCount(right.crossed); i += 1) {
-        if (rowAt(left.crossed, i + skip).position !== rowAt(right.crossed, i).position) {
-            return false;
-        }
-    }
-    for (let i: uint32 = 0; i < rowCount(left.context.closing); i += 1) {
-        if (!samePoint(rowAt(left.context.closing, i), rowAt(right.context.closing, i))) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// A failed end may transfer directly out only at the end of the list.
-// Otherwise its entry must resume the same suffix without resampling,
-// changing any guard or altering the transfer on the way to that suffix.
-function onward(all: Cleanup, suffix: Suffixes, plan: GeneralRef, sequence: Sequence): uint32 | null {
-    const steps = rowAt(all.generals, plan.position);
-    let destination: uint32 | null = null;
-    for (let n = sequence.ends.count(); n > 0; n -= 1) {
-        const action = rowAt(steps.steps, sequence.ends.at(n - 1));
-        if (!is<Action>(action)) {
-            throw new Error("Missing ordered action");
-        }
-        const failure: borrow<Departure | null> = action.failure;
-        if (failure === null) {
-            continue;
-        }
-        const next = suffix.at(action.success);
-        const last = sequence.failing;
-        if (last !== null && last !== n - 1) {
-            const final = rowAt(steps.steps, sequence.ends.at(last));
-            if (
-                !is<Action>(final) ||
-                final.failure === null ||
-                !compatible(failure, final.failure, suffix.at(final.success) === 0 ? 1 : 0)
-            ) {
-                return null;
-            }
-        }
-        const target = rowAt(all.entries, failure.entry.position);
-        const start = target.start;
-        if (next === 0) {
-            if (is<StepRef>(start) && start.plan.position === plan.position && suffix.at(start) !== 0) {
-                return null;
-            }
-            destination = failure.entry.position;
-            continue;
-        }
-        if (
-            !is<StepRef>(start) ||
-            start.plan.position !== plan.position ||
-            suffix.at(start) !== next ||
-            target.scope === null ||
-            rowCount(failure.crossed) === 0 ||
-            rowAt(failure.crossed, 0).position !== target.scope.position ||
-            rowCount(target.sample) !== 0 ||
-            rowCount(target.changes) !== 0 ||
-            rowCount(failure.changes) !== 0
-        ) {
-            return null;
-        }
-        const after = target.success;
-        if (!is<EntryKey>(after) || (destination !== null && destination !== after.position)) {
-            return null;
-        }
-        destination = after.position;
-    }
-    return destination;
+    return new Ordered(move(output));
 }
 
 class Layout {
     readonly suffix: Suffixes;
-    sequence: Sequence | null;
-    readonly onward: uint32 | null;
+    sequence: Order | null;
     general: GeneralRef | null;
 
     constructor(all: Cleanup, ref: GeneralRef, keep: Uint32Vector | null, lexical: boolean) {
         const plan = rowAt(all.generals, ref.position);
         const suffix = new Suffixes(plan, keep);
-        let sequence = lexical ? order(plan, suffix) : null;
-        let target: uint32 | null = null;
-        if (sequence !== null && sequence.failing !== null) {
-            target = onward(all, suffix, ref, sequence);
-            if (target === null) {
-                sequence = null;
-            }
-        }
-        this.onward = target;
+        const sequence = lexical ? commonOrder(all, ref, suffix.target) : null;
         this.suffix = move(suffix);
         this.sequence = move(sequence);
         this.general = null;
@@ -568,7 +378,7 @@ class Layout {
         if (step === 0) {
             return new NoWork();
         }
-        const sequence: borrow<Sequence | null> = this.sequence;
+        const sequence: borrow<Order | null> = this.sequence;
         if (sequence !== null) {
             return new OrderedStart(sequence.starts.at(step - 1) - 1);
         }
@@ -579,17 +389,18 @@ class Layout {
         return new StepRef(general, this.suffix.positions.at(step - 1));
     }
 
-    resolve(plan: General, start: OrderedStart, guards: Guards): Departure | null {
-        const sequence: borrow<Sequence | null> = this.sequence;
-        const target = this.onward;
-        if (sequence === null || target === null) {
+    resolve(plan: General, original: StepRef, guards: Guards): Departure | null {
+        const sequence: borrow<Order | null> = this.sequence;
+        if (sequence === null) {
             return null;
         }
-        const index = sequence.failing;
-        if (index === null || start.index > index) {
+        const step = this.suffix.at(original) - 1;
+        const failureAt = sequence.failures.at(step);
+        if (failureAt === 0) {
             return null;
         }
-        const action = rowAt(plan.steps, sequence.ends.at(index));
+        const target = sequence.onward.at(step);
+        const action = rowAt(plan.steps, failureAt - 1);
         if (!is<Action>(action)) {
             throw new Error("Missing failure on ordered end");
         }
@@ -643,7 +454,7 @@ function layouts(all: Cleanup, keep: Uint32Vector | null): List<Layout> {
         if (is<StepRef>(start)) {
             let layout = editRow(result, start.plan.position);
             const at = layout.suffix.at(start);
-            const sequence: borrow<Sequence | null> = layout.sequence;
+            const sequence: borrow<Order | null> = layout.sequence;
             if (at !== 0 && sequence !== null && sequence.starts.at(at - 1) === 0) {
                 layout.sequence = null;
             }
@@ -741,7 +552,16 @@ class Prefix {
             if (this.counts.at(i) !== next) {
                 const item = rowAt(order.ends, i);
                 const before = guards.changes(item.before);
-                appendRow(ends, new OrderedEnd(end(item.work), item.condition, move(before), item.site, item.fails));
+                appendRow(
+                    ends,
+                    new OrderedEnd(
+                        end(item.work),
+                        item.condition,
+                        move(before),
+                        new EndSite(item.site, item.activeFrom),
+                        item.fails,
+                    ),
+                );
             }
         }
         return new Ordered(move(ends));
@@ -764,8 +584,10 @@ class Projection {
     private readonly plans: borrow<List<Layout>, plans>;
     private readonly guards: Guards;
     private readonly prefixes: List<Prefix | null>;
+    private readonly acquisitions: borrow<List<Point | null>, acquisitions>;
 
-    constructor(all: Cleanup, plans: List<Layout>, keep: Uint32Vector | null) {
+    constructor(all: Cleanup, plans: List<Layout>, keep: Uint32Vector | null, acquisitions: List<Point | null>) {
+        this.acquisitions = acquisitions;
         let prefixes = createList<Prefix | null>();
         for (let i: uint32 = 0; i < rowCount(all.regions); i += 1) {
             const region = rowAt(all.regions, i);
@@ -798,10 +620,10 @@ class Projection {
             }
             return new Region(region.scope, move(initial), new Ordered(createList<OrderedEnd>()));
         }
-        const sequence: borrow<Sequence | null> = plan.sequence;
+        const sequence: borrow<Order | null> = plan.sequence;
         if (sequence !== null) {
             const steps = rowAt(this.all.generals, id);
-            return new Region(region.scope, move(initial), sequence.ordered(steps, this.guards));
+            return new Region(region.scope, move(initial), ordered(sequence, steps, this.guards, this.acquisitions));
         }
         const general = plan.general;
         if (general === null) {
@@ -828,7 +650,7 @@ class Projection {
         const original = entry.start;
         if (is<StepRef>(original)) {
             const id = original.plan.position;
-            return rowAt(this.plans, id).resolve(rowAt(this.all.generals, id), start, this.guards);
+            return rowAt(this.plans, id).resolve(rowAt(this.all.generals, id), original, this.guards);
         }
         const last = prefixFor(this.prefixes, entry.scope).failing;
         if (last === null || last < start.index) {
@@ -950,20 +772,24 @@ class Projection {
 export class CleanupPlan {
     private readonly all: Cleanup;
     private readonly unfiltered: List<Layout>;
-    private readonly bindingCount: uint32;
+    private readonly acquisitions: List<Point | null>;
 
-    constructor(all: owned<Cleanup>, bindingCount: uint32) {
+    constructor(all: owned<Cleanup>, acquisitions: owned<List<Point | null>>) {
         this.unfiltered = layouts(all, null);
         this.all = move(all);
-        this.bindingCount = bindingCount;
+        this.acquisitions = move(acquisitions);
     }
 
     project(retained: List<BindingRef>): Cleanup {
-        let keep = zeros(this.bindingCount);
+        let keep = zeros(rowCount(this.acquisitions));
         let count: uint32 = 0;
         for (let i: uint32 = 0; i < rowCount(retained); i += 1) {
             const id = rowAt(retained, i);
-            if (!is<BindingRef>(id) || id.owner.serial !== this.all.owner.serial || id.position >= this.bindingCount) {
+            if (
+                !is<BindingRef>(id) ||
+                id.owner.serial !== this.all.owner.serial ||
+                id.position >= rowCount(this.acquisitions)
+            ) {
                 throw new Error("Retained binding outside this body");
             }
             if (keep.at(id.position) === 0) {
@@ -971,10 +797,10 @@ export class CleanupPlan {
                 keep.replace(id.position, 1);
             }
         }
-        if (count === this.bindingCount) {
-            return new Projection(this.all, this.unfiltered, null).build();
+        if (count === rowCount(this.acquisitions)) {
+            return new Projection(this.all, this.unfiltered, null, this.acquisitions).build();
         }
         const plans = layouts(this.all, keep);
-        return new Projection(this.all, plans, keep).build();
+        return new Projection(this.all, plans, keep, this.acquisitions).build();
     }
 }
