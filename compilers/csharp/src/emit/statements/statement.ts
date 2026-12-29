@@ -20,7 +20,7 @@ import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
 import { type Frame, mark, discard } from "../frame/frame.js";
 import { writeExpression, writeUse, writeInto, writeStoredLoan, finishNever } from "../expressions/expression.js";
 import { storePlace, replace as replaceValue } from "./stores.js";
-import { request, exhaust, close, implicitLeave, nativeRequest, cursorItem } from "./iteration.js";
+import { testInBody, request, exhaust, close, implicitLeave, nativeRequest, cursorItem } from "./iteration.js";
 import { appendTail, collectTail, deliver, retainLocal, traversalElement, traversalSource } from "./iteration.js";
 import { operation } from "../values/number.js";
 import { protectedStarts, suffix } from "../cleanup/ordered.js";
@@ -783,17 +783,6 @@ export function child(frame: mut<Frame>, source: Source, id: StatementRef): uint
     return block;
 }
 
-function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop: uint32): void {
-    frame.routine.appendPrefix(block);
-    const exit = frame.routine.child();
-    frame.routine.enter(exit);
-    frame.routine.appendPrefix(stop);
-    frame.emit(new Break(""));
-    frame.routine.leave();
-    const failed = frame.add(new Syntax(["!(", ")"], [test]));
-    frame.emit(new If(failed, exit, null));
-}
-
 function labels(type: Type, node: Choose<Use>): boolean {
     if (!type.scalar && type.keyword !== "string") {
         return false;
@@ -810,16 +799,23 @@ function labels(type: Type, node: Choose<Use>): boolean {
     return true;
 }
 
-function writeKeys(frame: mut<Frame>, source: Source, arm: Arm<Use>, index: uint32, result: uint32): void {
+function writeKeys(frame: mut<Frame>, source: Source, arm: Arm<Use>, index: uint32, result: uint32 | null): void {
     const key = rowAt(arm.keys, index);
     const value = writeTest(frame, source, key);
-    frame.emit(new Assign(result, value, "="));
-    if (index + 1 < rowCount(arm.keys)) {
+    const more = index + 1 < rowCount(arm.keys);
+    if (result !== null) {
+        frame.emit(new Assign(result, value, "="));
+    } else if (!more) {
+        const ignored = frame.add(new Syntax(["_ = ", ""], [value]));
+        frame.emit(new NativeEvaluate(ignored));
+    }
+    if (more) {
         const rest = frame.routine.child();
         frame.routine.enter(rest);
         writeKeys(frame, source, arm, index + 1, result);
         frame.routine.leave();
-        const no = frame.add(new Syntax(["!(", ")"], [result]));
+        const test = result === null ? value : result;
+        const no = frame.add(new Syntax(["!(", ")"], [test]));
         frame.emit(new If(no, rest, null));
     }
     const decision = key.decision;
@@ -843,6 +839,10 @@ function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
         const guard: borrow<Use | null> = arm.guard;
         for (let j: uint32 = 0; j < 2; j += 1) {
             const joint = arm.decision;
+            if (j === 0 && joint === null && i + 1 === rowCount(node.arms) && rowCount(arm.keys) !== 0) {
+                writeKeys(frame, source, arm, 0, null);
+                continue;
+            }
             const point =
                 j === 0
                     ? joint !== null || rowCount(arm.keys) === 0

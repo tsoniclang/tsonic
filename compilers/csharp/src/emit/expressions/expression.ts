@@ -27,7 +27,7 @@ import {
     relationGreater,
 } from "@types/domains/operators";
 import { floating, kindNever } from "@types/domains/domains";
-import { BindingRef, Observe } from "@core/bodies/structure";
+import { BindingRef, Observe, samePoint } from "@core/bodies/structure";
 import { location, measured } from "./places.js";
 import { CopyValue, BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
 import { Field, FieldGroup, Initializer, AppendRange, SharedField, Element, ArmValue } from "@core/bodies/expressions";
@@ -216,7 +216,12 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     const observed = observe(frame, source, use, evaluated);
     const result =
         frame.routine.expressionTypes[observed].keyword === "void" ? observed : save(frame, source, use, observed);
-    const completes = completedAt(source, use.observe);
+    const producer: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    const atCall = is<Call<Use, Invocation>>(producer) && samePoint(use.observe, producer.invoke);
+    if (atCall && saved !== null) {
+        frame.performed = result;
+    }
+    const completes = !atCall && completedAt(source, use.observe);
     let observedValue = result;
     if (completes) {
         const prefix = frame.routine.child();

@@ -18,7 +18,7 @@ import { suspend } from "../suspension/resume.js";
 import { eventAt, emitGroup, handled } from "../frame/events.js";
 import { depart } from "./exits.js";
 import { Reference, Syntax } from "../../tree/expression.js";
-import { Declare, Evaluate, For } from "../../tree/statement.js";
+import { Declare, Evaluate, For, If, Break } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Traversal } from "@core/bodies/statements";
@@ -316,4 +316,15 @@ export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first
     const after = type.listForm.isEmpty() ? ".ToArray())" : "]";
     const result = frame.add(new Syntax([before, `[${first}..]${after}`], [span]));
     frame.emit(new Declare(home, result, false));
+}
+
+export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop: uint32): void {
+    frame.routine.appendPrefix(block);
+    const exit = frame.routine.child();
+    frame.routine.enter(exit);
+    frame.routine.appendPrefix(stop);
+    frame.emit(new Break(""));
+    frame.routine.leave();
+    const failed = frame.add(new Syntax(["!(", ")"], [test]));
+    frame.emit(new If(failed, exit, null));
 }

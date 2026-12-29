@@ -96,7 +96,8 @@ export function declareGuards(frame: mut<Frame>, region: Region): void {
     for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
         const item = rowAt(region.initial, i);
         const guard = item.guard;
-        const initial = item.initialRead ? frame.add(new Syntax([item.value ? "true" : "false"], [])) : null;
+        // A C# finally checks definite assignment from before the try.
+        const initial = frame.add(new Syntax([item.value ? "true" : "false"], []));
         const home: uint32 = frame.guards[`${guard.scope.position}.${guard.position}`];
         frame.emit(new Declare(home, initial, false));
     }
