@@ -5,7 +5,8 @@
 
 import { design } from "../../../design.js";
 import { type Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import { type mut } from "../../../platform/core.js";
+import type { Graph } from "../../../base/order/graph.js";
+import { type borrow, type mut } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
@@ -18,6 +19,21 @@ export class SelectedEnds {
         design();
     }
 
+    /** [lld] Propagate through owned parts, including exactly the selected closure captures. */
+    owned(): borrow<Graph, this> {
+        design();
+    }
+
+    /** [lld]
+     * Suppress a callable's implicit external end only when every supplier
+     * is internal and the type cannot enter from outside. Its selected owned
+     * captures still contribute work and failure. Keep any explicit hook.
+     */
+    closed(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] A captured loan still needs an environment even when it owes no end. */
     environmentFree(type: TypeId): boolean {
         design();
     }
@@ -25,7 +41,8 @@ export class SelectedEnds {
         design();
     }
 
-    spread(contents: TypeContents, active: mut<Uint32Vector>): void {
+    /** [lld] Spread physical retention through the same selected ownership edges. */
+    spread(active: mut<Uint32Vector>): void {
         design();
     }
 }

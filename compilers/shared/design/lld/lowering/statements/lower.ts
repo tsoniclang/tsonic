@@ -1,6 +1,10 @@
 /** [lld]
  * Owns: Typed body traversal, scopes, returns and body construction
  * Excludes: Syntax
+ *
+ * Resolve direct destinations once at the start of an open pattern.
+ * At the declaration step register the already acquired identity. Emit
+ * no second statement, transfer or write for the same binding.
  */
 
 import { design } from "../../design.js";
