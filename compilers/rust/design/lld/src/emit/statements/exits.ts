@@ -91,13 +91,13 @@ export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: 
     design();
 }
 
-/** [lld] At a grouped site emit one match on the innermost waiting route for a replacement, failure or cancellation. */
+/** [lld] At a grouped site emit one match on the innermost waiting route for a replacement, failure, leave, local finalizer completion or cancellation. Stage a return operand before the choice. */
 export function splitSignal(
     frame: mut<Frame>,
     page: Source,
     event: Event,
     signal: Signal,
-    input: CleanupInput | Suspension,
+    input: CleanupInput | Suspension | ExpressionId,
 ): boolean {
     design();
 }

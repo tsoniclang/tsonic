@@ -8,6 +8,7 @@ import { type MachineOp } from "@core/operations/machine";
 import { type Carrier } from "@types/rows/carrier";
 import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import type { Kind } from "@types/domains/domains";
+import type { Block } from "./block.js";
 import type { RoutineName } from "./routine.js";
 
 export class MachineElement implements ImplicitlyCopyable {
@@ -27,7 +28,9 @@ export class Growth implements ImplicitlyCopyable {
     readonly fails: boolean;
     readonly executor: boolean;
 
-    constructor(routine: RoutineName, fails: boolean, executor: boolean) {
+    readonly failure: Block | null;
+
+    constructor(routine: RoutineName, fails: boolean, executor: boolean, failure: Block | null) {
         design();
     }
 }

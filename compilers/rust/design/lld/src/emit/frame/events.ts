@@ -62,3 +62,8 @@ export function nativeFlow(frame: mut<Frame>, page: Source, events: List<Event>)
 export function writtenExit(frame: mut<Frame>, page: Source, events: List<Event>): void {
     design();
 }
+
+/** [lld] Register the native shortening operation in every group only when no group needs projected replacement work. */
+export function nativeReplacement(frame: mut<Frame>, page: Source, event: Event): boolean {
+    design();
+}
