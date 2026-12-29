@@ -578,7 +578,7 @@ export class Departures {
         let points = createList<Point | null>();
         const owners = new SignalOwners(code);
         const actions = work(view);
-        const flags = new Flags(code, actions);
+        const flags = new Flags(code, actions, view.initial);
         let conflict: Point | null = null;
         let starts = new Starts(code);
         let entries = new Uint32Vector(code.startCount());
@@ -591,7 +591,7 @@ export class Departures {
             const start = code.start(id);
             const at = start.site;
             const answer = code.answer(id);
-            if (flags.initialization(id)) {
+            if (view.initial.owner(id) !== null) {
                 appendRow<Point | null>(points, null);
                 entries.append(next);
                 continue;
@@ -669,7 +669,7 @@ export class Departures {
     entry(start: StartId, position: uint32): EntryKey {
         const code: borrow<Verified> = this.view.code;
         const answer = code.answer(start);
-        if (!is<Possible>(answer) || this.flags().initialization(start) || position > code.exits(start).count) {
+        if (!is<Possible>(answer) || this.view.initial.owner(start) !== null || position > code.exits(start).count) {
             throw new Error("Missing checked cleanup entry");
         }
         const skip = position > 0 && !prelude(code, start, answer.route);

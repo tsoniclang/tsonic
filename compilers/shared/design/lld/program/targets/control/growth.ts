@@ -10,7 +10,7 @@ import type { Verified } from "../../../core/bodies/verified.js";
 /** [lld] Index each certified spread installation by its occurrence and matching store. */
 export class Growth {
     /** [lld]
-     * Follow each write's verified prefix sources, including both arms of nested
+     * Follow each reached write's verified prefix sources, including both arms of nested
      * choices. Resolve each certified list append and its destination through
      * the recorded links. Require the leading AppendRange installation and the
      * matching Store installation in this body. Reject broken or conflicting

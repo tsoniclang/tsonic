@@ -18,11 +18,6 @@ import type { SlotId } from "../storage/slot.js";
 import type { ExpressionRef, Occurrence, Phase, Point, StatementRef } from "./structure.js";
 import type { Use, Verified } from "./verified.js";
 
-/** [lld] Compare family, body stamp and position. */
-export function sameNode(left: Occurrence, right: Occurrence): boolean {
-    design();
-}
-
 /** [lld]
  * Trace the result of the coalescing decision through its unique producer.
  * Return the test on the subject, allowing one outer negation of the absent
@@ -130,7 +125,11 @@ export class OperandSources {
      * this child. Check owner, mode, reachability and decreasing phase on
      * the walk. A Prefix passes on the value of its result child only.
      * Follow that edge through nested prefixes while retaining the
-     * caller's handoff. No earlier effect can supply the result.
+     * caller's handoff. On a folded arm the Prefix can own the
+     * installation of its result literal. Check the unique whole-slot
+     * write at the prefix's Install before that result's Complete,
+     * and the exact constant of the forwarded result. No earlier effect
+     * or different arm can supply the result.
      * Reject another child’s producer even when types agree.
      */
     accepts(code: Verified, edge: Child, parent: Occurrence | null, use: Use): boolean {

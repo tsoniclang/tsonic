@@ -323,6 +323,9 @@ export class Retained {
                 const part = rowAt(op.parts, i);
                 if (is<FieldGroup<Child>>(part)) {
                     this.local(part.binding);
+                    for (let j: uint32 = 0; j < rowCount(part.parts); j += 1) {
+                        this.local(rowAt(part.parts, j));
+                    }
                 }
             }
         }

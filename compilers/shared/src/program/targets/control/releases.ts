@@ -19,7 +19,7 @@ import { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import { Actions, type Retained } from "./exits.js";
-import { Flags } from "./flags.js";
+import { Flags, Initializations } from "./flags.js";
 import { Regions, type Region } from "./regions.js";
 
 export type { Retained };
@@ -59,7 +59,7 @@ export class Projection {
         } else {
             this.actions = new Actions(program, code, retained, scope);
         }
-        this.bits = new Flags(code, this.actions);
+        this.bits = new Flags(code, this.actions, new Initializations(code));
         this.regions = new Regions(code, this.actions, this.bits);
     }
 

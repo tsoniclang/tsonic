@@ -300,6 +300,25 @@ function scanCompare(table: mut<LoanTable>, at: LoanBody, value: Operand): void 
     table.compared.replace(start.node, 1);
 }
 
+// Callers pass their inputs through the widened signature. The supplier
+// returns its own result in the opposite direction.
+function widen(table: mut<LoanTable>, at: LoanBody, operation: Widen): void {
+    table.same(at.loan(operation.value), at.loan(operation.result));
+    const from = operation.from;
+    const to = operation.to;
+    if (
+        from.same(to) ||
+        !at.program.types.kind(from).same(kindCallable) ||
+        !at.program.types.kind(to).same(kindCallable)
+    ) {
+        return;
+    }
+    for (let i: uint32 = 0; i < at.program.types.parameterCount(to); i += 1) {
+        table.same(at.nodes.functionInput(to, i), at.nodes.functionInput(from, i));
+    }
+    table.same(at.nodes.functionResult(at.program, from), at.nodes.functionResult(at.program, to));
+}
+
 function scanOperation(table: mut<LoanTable>, at: LoanBody, operation: Operation, outside: Outside): void {
     if (is<Borrow>(operation)) {
         const start = at.places.start(operation.place);
@@ -323,7 +342,7 @@ function scanOperation(table: mut<LoanTable>, at: LoanBody, operation: Operation
     } else if (is<Call>(operation)) {
         scanCall(table, at, operation, outside);
     } else if (is<Widen>(operation)) {
-        table.same(at.loan(operation.value), at.loan(operation.result));
+        widen(table, at, operation);
     } else if (is<Unpack>(operation)) {
         scanUnpack(table, at, operation);
     } else if (is<Split>(operation)) {
