@@ -15,7 +15,7 @@ import { publishBody } from "./publication.js";
 export { ById, ByName, type Choice, SelectionIssue } from "../selection/facts.js";
 export type { Entry } from "../../rows/boundary.js";
 export type { Demand, Subject, Source } from "../../rows/demand.js";
-export type { DeviceCapture, DeviceSupplier, SelectedKernels } from "../selection/demand.js";
+export type { DeviceCapture, DeviceEnvironment, DeviceSupplier, SelectedKernels } from "../selection/demand.js";
 
 function key(domain: Domain): uint32 {
     return is<Host>(domain) ? 0 : 1;

@@ -76,7 +76,8 @@ function invocation(
 
 /**
  * [lld] Keep the receiver and each part in installation order, including every generated clone field.
- * AppendRange retains its remaining count. FieldGroup keeps one evaluation, binding and ordered field uses,
+ * AppendRange keeps its remaining count and whole-list decision in both passes. Relocate the one source
+ * and install without adding a range adapter. FieldGroup keeps one evaluation, binding and ordered field uses,
  * even for an empty group. Remap each install and the single completion, never the layout order as a schedule.
  */
 function construction(ids: Occurrences, value: Construct<Child>): Construct<Child> {

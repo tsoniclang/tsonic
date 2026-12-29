@@ -2,6 +2,13 @@
  * Owns: Explicit expression stack, ordered inputs and suspended arms
  * Excludes: Statement nesting
  *
+ * A non-returning index ends the path at its reached operands. Keep
+ * the base and the index in order without a fictitious bounds check.
+ * Preserve the exact constant of a switch equality when lowering the
+ * comparison of its retained subject. Retain the predicate as well.
+ * For a coalescing choice with a projected result, save the left operand,
+ * test its presence and project the chosen arm as a Conditional. A bare
+ * coalescing choice uses Coalesce with one left operand and a fallback.
  * Keep a quotation as OpenQuotation at its parameter position, without a
  * read of the proof temporary. Lower default array initialization to Fill
  * without child inputs. The same completion point owns its ArrayFill proof.

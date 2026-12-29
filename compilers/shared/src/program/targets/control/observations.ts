@@ -14,7 +14,7 @@ import {
     Replace,
     type Support as ProofSupport,
 } from "../../../core/bodies/release.js";
-import { type StatementKind, Traversal } from "../../../core/bodies/statements.js";
+import { Choose, type StatementKind, Traversal } from "../../../core/bodies/statements.js";
 import {
     BindingRef,
     type BodyStamp,
@@ -790,6 +790,22 @@ export class Observations {
         }
         if (activation === null && is<Lend>(action)) {
             activation = new Immediate();
+        }
+        const parent = child.take.node;
+        if (is<StatementRef>(parent)) {
+            const row = rowAt(this.code.body.structure().statements, parent.position);
+            if (is<Choose<Child>>(row.kind) && row.kind.subject.expression.position === ref.position) {
+                const acquire = row.kind.subject.take;
+                if (this.points.count(acquire) !== 1) {
+                    throw new Error("Missing switch subject acquisition");
+                }
+                const op = this.code.body.row(this.points.operation(acquire, 0)).operation;
+                const slot = is<Write>(op) ? wholeSlot(this.code.body, op.place) : null;
+                if (slot === null) {
+                    throw new Error("Missing switch subject storage");
+                }
+                save = this.binding(slot);
+            }
         }
         const observed = this.point(this.points.observed(ref));
         const test = child.decision;

@@ -32,12 +32,13 @@ import {
     Install,
     Observe,
     Point,
+    ProofOnly,
     StatementRef,
     Test,
 } from "../../src/core/bodies/structure.js";
 import { Ways } from "../../src/core/bodies/ways.js";
 import { Widen } from "../../src/core/operations/build.js";
-import { Choose } from "../../src/core/operations/control.js";
+import { Choose, Scope } from "../../src/core/operations/control.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
 import type { Constant } from "../../src/core/storage/constant.js";
 import { Copy, Write } from "../../src/core/operations/transfer.js";
@@ -74,7 +75,7 @@ function empty(builder: mut<Builder>, index: uint32): StatementRef {
     return id;
 }
 
-function branches(stamps: mut<BodyStamps>, effect: boolean): Body {
+function branches(stamps: mut<BodyStamps>, effect: boolean, scoped: boolean): Body {
     let builder = new Builder(stamps.next());
     let block = new IdList<OperationRow>();
     const type = new Id<TypeRow>(1);
@@ -95,8 +96,13 @@ function branches(stamps: mut<BodyStamps>, effect: boolean): Body {
     const decision = builder.decision();
     builder.endExpression(test, new Read(binding));
     const yes = empty(builder, 2);
-    const no = empty(builder, 3);
+    const no = scoped ? null : empty(builder, 3);
     const none = new Block(0, 0);
+    if (scoped) {
+        const mark = builder.scope(proof);
+        const boundary = builder.point(new ProofOnly());
+        builder.append(block, at(1), new Scope(mark, none), boundary);
+    }
     builder.append(block, at(1), new Choose(place, none, none), decision);
     builder.endStatement(branch, new Branch<Child>(new Child(test, ownedPassing, take, decision), yes, no));
     let children = createList<StatementRef>();
@@ -164,7 +170,7 @@ export function repeated(): boolean {
     let stamps = new BodyStamps();
     let ways = new Ways();
     ways.add(false, true, 0);
-    const code = new Code(branches(stamps, false), move(ways));
+    const code = new Code(branches(stamps, false, false), move(ways));
     const types = new Types();
     const shapes = new NoFields();
     const fields = new SharedFields(types, shapes);
@@ -185,9 +191,29 @@ export function repeated(): boolean {
     );
 }
 
+export function foldedBoundary(): boolean {
+    let stamps = new BodyStamps();
+    const body = branches(stamps, false, true);
+    let kept = new Kept(body.rows.operations.count());
+    const boundary = new Id<OperationRow>(0);
+    kept.keep(boundary, 0);
+    kept.open(boundary, 1);
+    kept.choose(new Id<OperationRow>(1), 0, false);
+    const uses = new Uses(body, kept);
+    const result = tidy(body, kept, uses, stamps);
+    const tree = result.structure();
+    const owner = tree.link(boundary).point.node;
+    return (
+        rowCount(tree.statements) === 2 &&
+        is<StatementRef>(owner) &&
+        owner.position === 1 &&
+        is<Evaluate<Child>>(rowAt(tree.statements, owner.position).kind)
+    );
+}
+
 export function fold(yes: boolean, effect: boolean): boolean {
     let stamps = new BodyStamps();
-    const body = branches(stamps, effect);
+    const body = branches(stamps, effect, false);
     let kept = new Kept(body.rows.operations.count());
     if (effect) {
         kept.keep(new Id<OperationRow>(0), 0);
@@ -245,13 +271,15 @@ export function declared(mode: uint32): boolean {
     const slot = builder.local(type, ownedPassing, new SlotName("kept", at(2)), proof, true, statement);
     const local = builder.binding(slot);
     const constant = new Id<Constant>(0);
-    if (mode === 1) {
+    if (mode === 1 || mode === 5) {
         const value = builder.expression(at(2), type);
         builder.point(new Observe());
         builder.endExpression(value, new Literal(constant));
         const install = builder.point(new Install());
-        const place = builder.place(slot);
-        builder.append(block, at(2), new Write(place, constant, null), install);
+        if (mode === 1) {
+            const place = builder.place(slot);
+            builder.append(block, at(2), new Write(place, constant, null), install);
+        }
         const input = new Child(value, ownedPassing, install, null);
         builder.endStatement(statement, new Declare<Child>(local, input, install));
     } else {
@@ -317,6 +345,15 @@ export function declared(mode: uint32): boolean {
     }
     const first = rowAt(sequence.children, 0);
     const declaration: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, first.position).kind;
+    if (mode === 5) {
+        return (
+            is<Evaluate<Child>>(declaration) &&
+            declaration.value.expression.owner.serial === tree.owner.serial &&
+            rowCount(tree.expressions) === 1 &&
+            rowCount(tree.bindings) === 0 &&
+            result.slotCount() === 0
+        );
+    }
     const survivor = rowAt(tree.bindings, 0);
     const origin = survivor.declaration;
     const name = survivor.name;
@@ -415,7 +452,7 @@ export function retry(): boolean {
 
 export function invalid(fault: uint32): void {
     let stamps = new BodyStamps();
-    const body = branches(stamps, false);
+    const body = branches(stamps, false, false);
     const kept = allOf(body);
     const uses = new Uses(body, kept);
     const change = new Renumbering(body.rows, uses, kept);

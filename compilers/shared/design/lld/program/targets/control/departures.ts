@@ -21,6 +21,8 @@ import type { Observations } from "./observations.js";
  * level, innermost first. Resolve each destination from its linked occurrence,
  * including an empty block, step, loop exit, handler, finalizer and caller.
  * Reserve entry keys before following failed ends or saved continuations.
+ * Use SignalOwners before partitioning. Each observable start has one
+ * named point per path and context. Never overwrite a start carrying work.
  */
 export class Departures {
     /** [lld] All references use this one binding and point map. */
@@ -32,6 +34,9 @@ export class Departures {
 
     /** [lld] A reached operation has a Suspend start with a Possible answer. Independent of ReadyTasks.completes. */
     readonly canSuspend: boolean;
+
+    /** [lld] First point with an unpublishable transfer or effect, for the selection diagnostic. */
+    readonly conflict: Point | null;
 
     /** [lld] Join the selected local effect and immediate-delivery proofs with the verified starts. */
     constructor(view: Observations, ready: ReadyTasks) {

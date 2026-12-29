@@ -1,3 +1,4 @@
+import type { ConstantId } from "../../../core/storage/constant.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { Id } from "../../../base/identity/id.js";
 import {
@@ -174,14 +175,41 @@ function unpack(view: Observations, value: Destructure<Child>): Destructure<Use>
             new Part<Use>(part.field, optional(view, part.selector), target, part.rest, view.point(part.acquire)),
         );
     }
-    return new Destructure<Use>(view.use(value.source), move(parts), view.point(value.complete));
+    const count = value.count;
+    const skipped = value.skipped;
+    return new Destructure<Use>(
+        view.use(value.source),
+        move(parts),
+        view.point(value.complete),
+        count === null ? null : binding(view, count),
+        skipped === null ? null : binding(view, skipped),
+    );
+}
+
+function labels(constants: List<ConstantId> | null): List<ConstantId> | null {
+    if (constants === null) {
+        return null;
+    }
+    let result = createList<ConstantId>();
+    for (let i: uint32 = 0; i < rowCount(constants); i += 1) {
+        appendRow(result, rowAt(constants, i));
+    }
+    return move(result);
 }
 
 function choose(view: Observations, value: Choose<Child>): Choose<Use> {
     let arms = createList<Arm<Use>>();
     for (let i: uint32 = 0; i < rowCount(value.arms); i += 1) {
         const part = rowAt(value.arms, i);
-        appendRow(arms, new Arm<Use>(operands(view, part.keys), optional(view, part.guard), ref(view, part.body)));
+        appendRow(
+            arms,
+            new Arm<Use>(
+                operands(view, part.keys),
+                optional(view, part.guard),
+                ref(view, part.body),
+                labels(part.constants),
+            ),
+        );
     }
     return new Choose<Use>(view.use(value.subject), move(arms), optionalRef(view, value.miss));
 }
@@ -367,7 +395,7 @@ function construct(view: Observations, value: Construct<Child>): Construct<Use> 
         } else if (is<AppendRange<Child>>(item)) {
             appendRow<ConstructionPart<Use>>(
                 parts,
-                new AppendRange<Use>(view.use(item.source), item.remaining, view.point(item.install)),
+                new AppendRange<Use>(view.use(item.source), item.remaining, view.point(item.install), item.whole),
             );
         } else {
             let fields = createList<Initializer<Use>>();

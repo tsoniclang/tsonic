@@ -54,41 +54,68 @@ function privateModule(path) {
 export function proofGrants(grants) {
     const errors = [];
     for (const [path, names] of grants) {
-        if (privateModule(path)) errors.push(path);
-        else for (const name of names) if (privateNames.has(name)) errors.push(path + "." + name);
+        if (privateModule(path)) {
+            errors.push(path);
+        } else {
+            for (const name of names) {
+                if (privateNames.has(name)) {
+                    errors.push(path + "." + name);
+                }
+            }
+        }
     }
     return errors;
 }
 
 function exposed(checker, symbol) {
-    if (!symbol) return;
+    if (!symbol) {
+        return;
+    }
     const origin = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
     for (const declaration of origin.declarations ?? []) {
         const path = sharedPath(declaration.getSourceFile().fileName);
-        if (!path) continue;
-        if (privateModule(path) || privateNames.has(origin.name)) return path + "." + origin.name;
+        if (!path) {
+            continue;
+        }
+        if (privateModule(path) || privateNames.has(origin.name)) {
+            return path + "." + origin.name;
+        }
         if (ts.isTypeAliasDeclaration(declaration) && ts.isTypeReferenceNode(declaration.type)) {
             const ref = checker.getSymbolAtLocation(declaration.type.typeName);
             const target = ref && ref.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(ref) : ref;
-            if (target && privateNames.has(target.name)) return path + "." + origin.name + " exposes " + target.name;
+            if (target && privateNames.has(target.name)) {
+                return path + "." + origin.name + " exposes " + target.name;
+            }
         }
     }
 }
 
 function dependency(node, specifier, checker, fail) {
-    if (!ts.isStringLiteralLike(specifier)) return fail(node, "nonliteral dependency");
+    if (!ts.isStringLiteralLike(specifier)) {
+        return fail(node, "nonliteral dependency");
+    }
     const path = moduleName(checker, specifier);
-    if (path === undefined) return;
-    if (privateModule(path)) return fail(node, "private body reader @" + path);
+    if (path === undefined) {
+        return;
+    }
+    if (privateModule(path)) {
+        return fail(node, "private body reader @" + path);
+    }
     const names = namesOf(node);
-    if (!names.length && /^(core|program)\//.test(path)) return fail(node, "named imports required for @" + path);
+    if (!names.length && /^(core|program)\//.test(path)) {
+        return fail(node, "named imports required for @" + path);
+    }
     for (const name of names) {
-        if (privateNames.has(name)) fail(node, "proof input @" + path + "." + name);
+        if (privateNames.has(name)) {
+            fail(node, "proof input @" + path + "." + name);
+        }
     }
 }
 
 function member(checker, node, expr, key, reads, fail) {
-    if (key && !bodyReads.includes(key) && key !== "code" && key !== "operations" && key !== "rows") return;
+    if (key && !bodyReads.includes(key) && key !== "code" && key !== "operations" && key !== "rows") {
+        return;
+    }
     for (const { path, name } of owners(checker, expr)) {
         const owner = path + "." + name;
         if (
@@ -109,17 +136,21 @@ function member(checker, node, expr, key, reads, fail) {
 function inspect(source, checker, fail, reads) {
     function visit(node) {
         const specifier = specifierOf(node);
-        if (specifier) dependency(node, specifier, checker, fail);
+        if (specifier) {
+            dependency(node, specifier, checker, fail);
+        }
         if (ts.isImportSpecifier(node) || ts.isExportSpecifier(node)) {
             const issue = exposed(checker, checker.getSymbolAtLocation(node.name));
-            if (issue) fail(node, "private declaration " + issue);
+            if (issue) {
+                fail(node, "private declaration " + issue);
+            }
         } else if (ts.isPropertyAccessExpression(node)) {
             member(checker, node, node.expression, node.name.text, reads, fail);
         } else if (ts.isElementAccessExpression(node)) {
             const key = ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : "";
             member(checker, node, node.expression, key, reads, fail);
         } else if (ts.isObjectBindingPattern(node)) {
-            for (const part of node.elements)
+            for (const part of node.elements) {
                 member(
                     checker,
                     part,
@@ -128,6 +159,7 @@ function inspect(source, checker, fail, reads) {
                     reads,
                     fail,
                 );
+            }
         }
         ts.forEachChild(node, visit);
     }
@@ -143,11 +175,17 @@ export function auditReaders(files, root) {
     for (const file of sources.keys()) {
         const source = program.getSourceFile(file);
         const relativeName = relative(root, file).split(sep).join("/");
-        if (!source) throw new Error("Unread source " + relativeName);
+        if (!source) {
+            throw new Error("Unread source " + relativeName);
+        }
         const path = sharedPath(file);
-        if (path && path !== "index") continue;
+        if (path && path !== "index") {
+            continue;
+        }
         const group = relativeName.startsWith("compilers/") ? relativeName.split("/")[1] : relativeName.split("/")[0];
-        if (!results.has(group)) results.set(group, { issues: [], reads: new Set(), files: 0 });
+        if (!results.has(group)) {
+            results.set(group, { issues: [], reads: new Set(), files: 0 });
+        }
         const result = results.get(group);
         result.files += 1;
         function fail(node, reason) {
@@ -156,14 +194,17 @@ export function auditReaders(files, root) {
         }
         if (path === "index") {
             const entry = checker.getSymbolAtLocation(source);
-            if (!entry) throw new Error("No shared entry module");
+            if (!entry) {
+                throw new Error("No shared entry module");
+            }
             for (const symbol of checker.getExportsOfModule(entry)) {
                 const issue = exposed(checker, symbol);
-                if (issue)
+                if (issue) {
                     fail(
                         symbol.declarations?.find(d => d.getSourceFile() === source) ?? source,
                         "public export " + symbol.name + " exposes " + issue,
                     );
+                }
             }
         } else {
             inspect(source, checker, fail, result.reads);

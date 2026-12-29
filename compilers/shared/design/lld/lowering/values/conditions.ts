@@ -24,6 +24,16 @@ export function predicate(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, 
     design();
 }
 
+/** [lld] Use the evaluated operand together with the decision point on that child. */
+export class Tested implements ImplicitlyCopyable {
+    readonly test: Operand;
+    readonly decision: Point;
+
+    constructor(test: Operand, decision: Point) {
+        design();
+    }
+}
+
 /** [lld]
  * Keep the decision on the evaluating child while proof blocks are built.
  * A decisive operand has no evaluation of the skipped expression on its path.
@@ -38,8 +48,7 @@ export class Fork implements ImplicitlyCopyable {
     readonly no: ExpressionId | null;
 
     constructor(
-        test: Operand,
-        decision: Point,
+        condition: Tested,
         slot: SlotId | null,
         yes: ExpressionId | null,
         no: ExpressionId | null,
@@ -56,8 +65,7 @@ export class Fork implements ImplicitlyCopyable {
         frame: mut<Frame>,
         row: TypedExpression,
         source: Choice | ShortCircuit,
-        test: Operand,
-        decision: Point,
+        condition: Tested,
         mode: PassingMode,
     ): Fork {
         design();

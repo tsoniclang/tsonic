@@ -36,6 +36,10 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
 }
 
 /** [lld]
+ * Before exposing a body, reject any lost or multiply assigned observable
+ * transition at its source site. No writer reconstructs a proof-only exit.
+ * Map the count and skipped homes with the other pattern bindings. Preserve
+ * each switch arm’s closed constants in label order alongside its predicates.
  * Bind the existing statement and expression alternatives in place order.
  * Substitute Use, Invocation, Suspension and ItemDelivery for their private inputs. Carry
  * each point and reference into the selected owner, including decisions,
@@ -73,6 +77,15 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * A nullable link, partial remainder or custom hook alone proves no loss.
  * Preserve the losing site and the field name and declaration or unique
  * creation site. Retain no target-specific refusal or diagnostic wording.
+ *
+ * Check each possible path from its named executable points, through all
+ * applicable outcome contexts and cleanup successors, against the verified
+ * steps. Each required effect must be reachable exactly once on that path,
+ * including EndValue, EndRange, EndOffer, release of owner storage, Install,
+ * Invoke and every check that can fail. ProofOnly may own none of these.
+ * Enter scope ends from Sequence.fallthrough on normal exit or from the
+ * named departure on early exit. Preserve failure work and displaced
+ * payloads. An omitted, repeated or unnamed effect is a located SelectionIssue.
  *
  * Require matching owner, role, type, child order, local effects and complete
  * Departures for every retained phase. Require a valid bound plan and check every

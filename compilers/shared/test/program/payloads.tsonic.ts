@@ -1,5 +1,5 @@
 import { Id } from "../../src/base/identity/id.js";
-import { Call, Literal } from "../../src/core/bodies/expressions.js";
+import { Call, Conditional, Element, Literal, Projection } from "../../src/core/bodies/expressions.js";
 import { TextConstant } from "../../src/core/storage/constant.js";
 import type { Invocation } from "../../src/program/targets/control/bodies.js";
 import type { Use } from "../../src/program/targets/control/events.js";
@@ -188,7 +188,15 @@ export function kernels(assembly: mut<Assembly>): string {
         for (let j: uint32 = 0; j < rowCount(body.signature.captures); j += 1) {
             const supplier = body.binding(rowAt(body.signature.captures, j)).supplier;
             if (supplier !== null) {
-                const fields = rowAt(facts.kernels.environments, supplier.layout);
+                const environment = rowAt(facts.kernels.environments, supplier.layout);
+                const closure = environment.closure;
+                if (closure === null) {
+                    return "missing closure";
+                }
+                const captured = assembly.program.closure(closure);
+                if (captured.code.body.captures.count !== rowCount(environment.fields)) {
+                    return "wrong field count";
+                }
                 const invocation = supplier.invocation;
                 if (invocation === null) {
                     appendText(trace, "layout ");
@@ -199,13 +207,13 @@ export function kernels(assembly: mut<Assembly>): string {
                     }
                     appendText(trace, "capture ");
                 }
-                for (let k: uint32 = 0; k < rowCount(fields); k += 1) {
-                    const nested = rowAt(fields, k).layout;
+                for (let k: uint32 = 0; k < rowCount(environment.fields); k += 1) {
+                    const nested = rowAt(environment.fields, k).layout;
                     if (nested === null) {
                         appendText(trace, "field ");
                     } else {
                         const inner = rowAt(facts.kernels.environments, nested);
-                        appendText(trace, rowCount(inner) === 0 ? "empty " : "nested ");
+                        appendText(trace, rowCount(inner.fields) === 0 ? "empty " : "nested ");
                     }
                 }
             }
@@ -235,7 +243,12 @@ export function uncalled(assembly: Assembly): boolean {
                 }
             }
             if (!found) {
-                return true;
+                const layout = facts.kernels.layoutNumber(fixed);
+                if (layout === null) {
+                    return false;
+                }
+                const closure = rowAt(facts.kernels.environments, layout).closure;
+                return closure !== null && facts.bodies.closure(closure) === fn.body;
             }
         }
     }
@@ -277,4 +290,27 @@ export function deviceText(assembly: mut<Assembly>): string {
         }
     }
     return finishText(trace);
+}
+
+export function projectedChoice(program: Program, owner: BodyStamp): boolean {
+    const facts = select(program);
+    const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
+    const tree = view.code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = rowAt(tree.expressions, i);
+        if (is<Conditional<Child>>(row.kind)) {
+            const yes = rowAt(tree.expressions, row.kind.yes.expression.position);
+            const no = rowAt(tree.expressions, row.kind.no.expression.position);
+            return (
+                yes.type.same(row.type) &&
+                no.type.same(row.type) &&
+                is<Projection<Child>>(yes.kind) &&
+                is<Projection<Child>>(no.kind) &&
+                is<Element<Child>>(yes.kind.part) &&
+                is<Element<Child>>(no.kind.part) &&
+                yes.kind.part.selector.expression.position !== no.kind.part.selector.expression.position
+            );
+        }
+    }
+    return false;
 }

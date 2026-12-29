@@ -58,7 +58,7 @@ import { opAdd } from "../../src/syntax/tokens/operators.js";
 import { modeWrapping, NumericOperation } from "../../src/types/domains/operators.js";
 import { type Operand, Place, type PlaceId, type Taken, TargetStep } from "../../src/core/storage/place.js";
 import { SlotName, type SlotId } from "../../src/core/storage/slot.js";
-import { Copy, Borrow, Write } from "../../src/core/operations/transfer.js";
+import { Copy, Borrow, Move, Write } from "../../src/core/operations/transfer.js";
 import { Run, type VerifiedPool } from "../../src/core/storage/run.js";
 import { move, type uint32, type mut } from "../../src/platform/core.js";
 import { appendRow, createList } from "../../src/platform/list.js";
@@ -209,10 +209,15 @@ export function copied(fault: uint32): boolean {
     let ops = new IdList<OperationRow>();
     const a = builder.expression(site, type);
     const ac = builder.temporary(type, scope);
-    if (fault < 4) {
-        const ap = builder.place(fault === 3 ? right : left);
-        const ao = builder.point(new Observe());
-        builder.append(ops, site, new Copy(ac, ap), ao);
+    if (fault < 4 || fault >= 6) {
+        const ap = builder.place(fault === 3 || fault === 7 ? right : left);
+        if (fault >= 6) {
+            const take = builder.point(new Acquire());
+            builder.append(ops, site, new Move(ac, ap), take);
+        } else {
+            const ao = builder.point(new Observe());
+            builder.append(ops, site, new Copy(ac, ap), ao);
+        }
         const ar = builder.binding(left);
         builder.endExpression(a, new Read(ar));
     } else {
@@ -693,7 +698,8 @@ export function coalesced(fault: uint32): boolean {
     const source = builder.input(type, ownedPassing, new SlotName("value", site));
     const other = builder.input(type, ownedPassing, new SlotName("other", site));
     const scope = builder.root;
-    const held = builder.loan(type, readPassing, scope);
+    const moved = fault >= 7;
+    const held = moved ? builder.temporary(type, scope) : builder.loan(type, readPassing, scope);
     const result = builder.temporary(type, scope);
     const root = builder.statement(site);
     const enter = builder.point(new Enter());
@@ -702,14 +708,18 @@ export function coalesced(fault: uint32): boolean {
     const left = builder.expression(site, type);
     let ops = new IdList<OperationRow>();
     const acquire = builder.point(new Acquire());
-    const from = builder.place(fault === 1 ? other : source);
-    builder.append(ops, site, new Borrow(held, from, readPassing, type), acquire);
+    const from = builder.place(fault === 1 || fault === 8 ? other : source);
+    if (moved) {
+        builder.append(ops, site, new Move(held, from), acquire);
+    } else {
+        builder.append(ops, site, new Borrow(held, from, readPassing, type), acquire);
+    }
     const observe = builder.point(new Observe());
     const step = builder.rows.steps.add(new TargetStep(type));
     const path = builder.rows.pool.single(step);
     const target = builder.rows.places.add(new Place(fault === 2 ? other : held, path, type));
     const arms = builder.rows.pool.single(type);
-    const place = fault === 3 ? builder.place(held) : target;
+    const place = moved || fault === 3 ? builder.place(held) : target;
     const presence = new Presence(result, place, arms, null, type);
     if (fault === 4) {
         builder.append(ops, site, presence, observe);
@@ -728,7 +738,12 @@ export function coalesced(fault: uint32): boolean {
     const empty = builder.rows.block(new IdList<OperationRow>());
     const test = builder.place(fault === 5 ? other : result);
     const id = builder.append(ops, site, new Choose(test, empty, empty), decision);
-    const a = new Child(left, fault === 6 ? mutablePassing : readPassing, decision, decision);
+    const a = new Child(
+        left,
+        moved && fault !== 9 ? ownedPassing : fault === 6 ? mutablePassing : readPassing,
+        decision,
+        decision,
+    );
     const b = new Child(right, ownedPassing, complete, null);
     builder.endExpression(coalesce, new Coalesce<Child>(a, b));
     const finish = builder.point(new Complete());

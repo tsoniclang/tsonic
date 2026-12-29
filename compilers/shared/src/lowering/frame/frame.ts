@@ -165,6 +165,7 @@ export class Frame {
     private loopStatements: List<StatementRef>;
     private key: ExpressionId | null;
     private subject: SlotId | null;
+    private constantKey: ConstantId | null;
     // One plus the slot at each typed local. An outer name or an omitted declaration has no slot here.
     private locals: Uint32Vector;
     private captures: PairIndex;
@@ -196,6 +197,7 @@ export class Frame {
         this.loopStatements = createList<StatementRef>();
         this.key = null;
         this.subject = null;
+        this.constantKey = null;
         let builder = new Builder(owner);
         let locals = new Uint32Vector(0xffff_ffff);
         if (is<TypedBody>(body)) {
@@ -306,9 +308,16 @@ export class Frame {
         return key !== null && key.same(operand) ? this.subject : null;
     }
 
-    release(this: mut<Frame>): void {
+    label(this: mut<Frame>, value: ConstantId): void {
+        this.constantKey = value;
+    }
+
+    release(this: mut<Frame>): ConstantId | null {
+        const value = this.constantKey;
         this.key = null;
         this.subject = null;
+        this.constantKey = null;
+        return value;
     }
 
     loop(): LoopId | null {

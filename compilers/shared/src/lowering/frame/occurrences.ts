@@ -124,8 +124,9 @@ export class Occurrences {
     child(this: mut<Occurrences>, take: Point): Child {
         const top = this.top();
         let current = editRow(this.stack, top);
-        const value = rowAt(current.values, current.input);
+        const index = current.input;
         current.input += 1;
+        const value = rowAt(current.values, index);
         return new Child(value.expression, value.mode, take, value.decision);
     }
 
@@ -140,9 +141,9 @@ export class Occurrences {
     branch(this: mut<Occurrences>): StatementRef {
         const top = this.top();
         let current = editRow(this.stack, top);
-        const id = rowAt(current.branches, current.step);
+        const index = current.step;
         current.step += 1;
-        return id;
+        return rowAt(current.branches, index);
     }
 
     sequence(this: mut<Occurrences>): List<StatementRef> {

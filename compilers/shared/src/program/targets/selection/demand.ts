@@ -51,6 +51,7 @@ import {
     is,
     move,
     type mut,
+    type owned,
     type uint32,
 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
@@ -91,10 +92,20 @@ export class DeviceSupplier implements ImplicitlyCopyable {
     }
 }
 
+export class DeviceEnvironment {
+    readonly closure: ClosureId | null;
+    readonly fields: List<DeviceCapture>;
+
+    constructor(closure: ClosureId | null, fields: owned<List<DeviceCapture>>) {
+        this.closure = closure;
+        this.fields = move(fields);
+    }
+}
+
 // Indices in the original plan. A device instance and a host never share an index space.
 export class SelectedKernels {
     private layouts: PairIndex;
-    environments: List<List<DeviceCapture>>;
+    environments: List<DeviceEnvironment>;
     private numbers: PairIndex;
     private hostNumbers: PairIndex;
     private hostInstances: PairIndex;
@@ -105,7 +116,7 @@ export class SelectedKernels {
 
     constructor() {
         this.layouts = new PairIndex();
-        this.environments = createList<List<DeviceCapture>>();
+        this.environments = createList<DeviceEnvironment>();
         this.launches = new IdList<KernelLaunch>();
         this.hosts = new IdList<KernelInstance>();
         this.devices = new IdList<KernelInstance>();
@@ -186,7 +197,9 @@ export class SelectedKernels {
                 const nested = fixed === null ? null : this.reserve(fixed);
                 appendRow(fields, new DeviceCapture(field.type, field.content, nested));
             }
-            appendRow(this.environments, move(fields));
+            const instances = context.bodies.instances;
+            const closure = fn.body < instances ? null : new Id<ClosureKey>(fn.body - instances);
+            appendRow(this.environments, new DeviceEnvironment(closure, move(fields)));
         }
     }
 
@@ -870,9 +883,9 @@ export class Discovery {
                     const start = rowCount(selected.environments);
                     selected.includeEnvironments(context, index);
                     for (let k = start; k < rowCount(selected.environments); k += 1) {
-                        const fields = rowAt(selected.environments, k);
-                        for (let field: uint32 = 0; field < rowCount(fields); field += 1) {
-                            this.put(rowAt(fields, field).type, layout, site);
+                        const environment = rowAt(selected.environments, k);
+                        for (let field: uint32 = 0; field < rowCount(environment.fields); field += 1) {
+                            this.put(rowAt(environment.fields, field).type, layout, site);
                         }
                     }
                 }

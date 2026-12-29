@@ -14,8 +14,12 @@ export function selectedStores(api, body, names, literal, inputs, env) {
     }
     function write(ref, value) {
         const { name } = api.textBinding(body, ref.position);
-        if (name && bindings.has(ref.position)) env.install(name);
-        if (value?.items && name) value.name = name;
+        if (name && bindings.has(ref.position)) {
+            env.install(name);
+        }
+        if (value?.items && name) {
+            value.name = name;
+        }
         bindings.set(ref.position, value);
     }
 
@@ -87,8 +91,9 @@ export function selectedStores(api, body, names, literal, inputs, env) {
                 const list = { items: [] };
                 for (const part of op.parts) {
                     const form = api.variantConstruction(part);
-                    if (form === "Initializer") list.items.push(expression(part.value.value));
-                    else {
+                    if (form === "Initializer") {
+                        list.items.push(expression(part.value.value));
+                    } else {
                         assert.equal(form, "AppendRange");
                         list.items.push(...env.spread(expression(part.value.source)));
                     }
@@ -99,10 +104,14 @@ export function selectedStores(api, body, names, literal, inputs, env) {
                 const target = op.target.target;
                 const args = op.inputs.map(expression);
                 const type = api.variantTarget(target);
-                if (type === "Instance") return env.invoke(names[target.value.position], args);
+                if (type === "Instance") {
+                    return env.invoke(names[target.value.position], args);
+                }
                 assert.equal(type, "MachineTarget");
                 const { action } = target.value.operation.value;
-                if (action.label === "Part") return args[0];
+                if (action.label === "Part") {
+                    return args[0];
+                }
                 assert.equal(action.value.label, "Len");
                 return args[0].items.length;
             }
@@ -119,7 +128,9 @@ export function selectedStores(api, body, names, literal, inputs, env) {
             case "Sequence":
                 for (const child of op.children) {
                     const result = statement(child);
-                    if (result) return result;
+                    if (result) {
+                        return result;
+                    }
                 }
                 break;
             case "Declare":
@@ -130,7 +141,9 @@ export function selectedStores(api, body, names, literal, inputs, env) {
                 assert.ok(op.count, "missing count result for the default and required element");
                 write(op.count, items.length);
                 for (const part of op.parts) {
-                    if (part.binding !== null) write(part.binding, items[part.field]);
+                    if (part.binding !== null) {
+                        write(part.binding, items[part.field]);
+                    }
                 }
                 break;
             }

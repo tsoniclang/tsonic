@@ -8,6 +8,7 @@ import type { ImplicitlyCopyable, origins, owned, uint32 } from "../../platform/
 import type { List } from "../../platform/list.js";
 import type { NumericOperation } from "../../types/domains/operators.js";
 import type { PassingMode } from "../../types/rows/type-rows.js";
+import type { ConstantId } from "../storage/constant.js";
 import type { BindingRef, Point, ScopeRef, StatementRef } from "./structure.js";
 
 /** [lld] A block retains both boundaries even with no child. */
@@ -82,8 +83,18 @@ export class Destructure<U> {
     readonly parts: List<Part<U>>;
     /** [lld] Exit after all acquisitions. */
     readonly complete: Point;
+    /** [lld] Count saved at source acquisition for later pattern checks, when requested. */
+    readonly count: BindingRef | null;
+    /** [lld] Storage for skipped elements held together until release. */
+    readonly skipped: BindingRef | null;
 
-    constructor(source: owned<U>, parts: owned<List<Part<U>>>, complete: Point) {
+    constructor(
+        source: owned<U>,
+        parts: owned<List<Part<U>>>,
+        complete: Point,
+        count: BindingRef | null,
+        skipped: BindingRef | null,
+    ) {
         design();
     }
 }
@@ -137,12 +148,33 @@ export class Store<U> {
     }
 }
 
+/** [lld] Keep computation, replacement and installation distinct on a compound assignment. */
+export class UpdatePoints implements ImplicitlyCopyable {
+    /** [lld] Compute using the earlier observation and the evaluated right side. */
+    readonly compute: Point;
+    /** [lld] Start displacement after successful computation. */
+    readonly replace: Point;
+    /** [lld] Commit the new value to the prepared destination. */
+    readonly install: Point;
+
+    constructor(compute: Point, replace: Point, install: Point) {
+        design();
+    }
+}
+
 /** [lld] Read a selected numeric place once before evaluating the right side. */
 export class Update<U> {
     /** [lld] Stable destination for the read and write. */
     readonly place: origins<U, place>;
     /** [lld] Observation of the old value. */
     readonly old: Point;
+    /** [lld]
+     * Binding for the value read at old, before right starts. Require a
+     * saved value whenever right can change the destination or suspend.
+     * Preserve it in every applicable live set. Null only if compute can
+     * consume the original observation directly without rereading the place.
+     */
+    readonly saved: BindingRef | null;
     /** [lld] Operand evaluated after the old read. */
     readonly right: origins<U, right>;
     /** [lld] Selected width, operation and arithmetic policy. */
@@ -159,10 +191,20 @@ export class Update<U> {
         old: Point,
         right: owned<U>,
         operation: NumericOperation,
-        compute: Point,
-        replace: Point,
-        install: Point,
+        points: UpdatePoints,
+        saved: BindingRef | null,
     ) {
+        design();
+    }
+}
+
+/** [lld] Keep both rights from one split in the same checked access mode. */
+export class SplitBindings implements ImplicitlyCopyable {
+    readonly left: BindingRef;
+    readonly right: BindingRef;
+    readonly mode: PassingMode;
+
+    constructor(left: BindingRef, right: BindingRef, mode: PassingMode) {
         design();
     }
 }
@@ -184,15 +226,7 @@ export class Split<U> {
     /** [lld] Point where the split rights cease. */
     readonly end: Point;
 
-    constructor(
-        source: owned<U>,
-        at: owned<U>,
-        left: BindingRef,
-        right: BindingRef,
-        mode: PassingMode,
-        begin: Point,
-        end: Point,
-    ) {
+    constructor(source: owned<U>, at: owned<U>, bindings: SplitBindings, begin: Point, end: Point) {
         design();
     }
 }
@@ -215,12 +249,26 @@ export class Branch<U> {
 export class Arm<U> {
     /** [lld] Boolean tests against the retained subject, empty for a final default. */
     readonly keys: List<U>;
+    /** [lld]
+     * For a nonempty arm whose every key is a plain, effect-free equality of
+     * the retained subject with a constant, give the constant ids in key order.
+     * Otherwise null, including for the default. Keep keys in both cases.
+     * Relocate the ids with the closed keys. A guard remains a separate test.
+     * A writer can use labels only when its switch preserves the equality,
+     * ordering and guard semantics. It never infers labels from predicates.
+     */
+    readonly constants: List<ConstantId> | null;
     /** [lld] Additional test after a matching key if present. */
     readonly guard: origins<U | null, guard>;
     /** [lld] Shared destination of the matching labels. */
     readonly body: StatementRef;
 
-    constructor(keys: owned<List<U>>, guard: owned<U | null>, body: StatementRef) {
+    constructor(
+        keys: owned<List<U>>,
+        guard: owned<U | null>,
+        body: StatementRef,
+        constants: owned<List<ConstantId> | null>,
+    ) {
         design();
     }
 }
@@ -235,6 +283,17 @@ export class Choose<U> {
     readonly miss: StatementRef | null;
 
     constructor(subject: owned<U>, arms: owned<List<Arm<U>>>, miss: StatementRef | null) {
+        design();
+    }
+}
+
+/** [lld] The iteration body and its exact continue and break destinations. */
+export class LoopControl implements ImplicitlyCopyable {
+    readonly body: StatementRef;
+    readonly onContinue: Point;
+    readonly onBreak: Point;
+
+    constructor(body: StatementRef, onContinue: Point, onBreak: Point) {
         design();
     }
 }
@@ -260,10 +319,8 @@ export class Loop<U> {
         initial: StatementRef | null,
         test: owned<U | null>,
         testAfterBody: boolean,
-        body: StatementRef,
+        control: LoopControl,
         step: StatementRef | null,
-        onContinue: Point,
-        onBreak: Point,
     ) {
         design();
     }
@@ -298,6 +355,19 @@ export class Producer implements ImplicitlyCopyable {}
 /** [lld] Governs item acquisition independently of the native loop spelling. */
 export type Protocol<U> = Elements | Scalars | Cursor<U> | Producer;
 
+/** [lld] Request and possible suspension, the item home, exhaustion and early close for one traversal. */
+export class TraversalBounds<U, W> {
+    readonly request: Point;
+    waiting: origins<W | null, waiting>;
+    readonly item: BindingRef;
+    readonly exhausted: Point;
+    close: origins<U | null, close>;
+
+    constructor(request: Point, waiting: owned<W | null>, item: BindingRef, exhausted: Point, close: owned<U | null>) {
+        design();
+    }
+}
+
 /** [lld] Bind each delivery once and preserve the exit paths. */
 export class Traversal<U, W, D> {
     /** [lld] Iterable evaluated once. */
@@ -307,7 +377,7 @@ export class Traversal<U, W, D> {
     /** [lld] Start of an item request. */
     readonly request: Point;
     /** [lld] Frame evidence for a suspending request only. */
-    readonly waiting: origins<W | null, waiting>;
+    readonly waiting: origins<W | null, bounds>;
     /** [lld] Item storage initialized on successful delivery. */
     readonly item: BindingRef;
     /** [lld] Private acquisition point, replaced by the selected item delivery at that point. */
@@ -321,20 +391,14 @@ export class Traversal<U, W, D> {
     /** [lld] Exit for a normally exhausted source. */
     readonly exhausted: Point;
     /** [lld] Selected closing use when required. */
-    readonly close: origins<U | null, close>;
+    readonly close: origins<U | null, bounds>;
 
     constructor(
         source: owned<U>,
         protocol: owned<Protocol<U>>,
-        request: Point,
-        waiting: owned<W | null>,
-        item: BindingRef,
+        bounds: owned<TraversalBounds<U, W>>,
         deliver: owned<D>,
-        body: StatementRef,
-        onContinue: Point,
-        onBreak: Point,
-        exhausted: Point,
-        close: owned<U | null>,
+        control: LoopControl,
     ) {
         design();
     }
