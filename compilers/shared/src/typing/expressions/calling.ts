@@ -378,7 +378,10 @@ export class Calls {
                             types.kind(goal).same(new Kind(libraryWord))
                                 ? types.argument(goal, 0)
                                 : null;
-                        this.stack.push(new Request(first, expected, false));
+                        // replace prepares a writable place before evaluating the new value.
+                        this.stack.push(
+                            primitive === null ? Request.destination(first) : new Request(first, expected, false),
+                        );
                     }
                     return;
                 }
