@@ -281,6 +281,14 @@ the call. All other inputs use the ordinary inference rules.
 
 ### S7. Program, selection and handoff
 
+Write the private driver module for every checked project, in the last
+round of admission. It always declares `plain`, declares `fresh` when a
+`launch` input exists and `start` for an application with one. Do not look
+for fresh callbacks in the declarations first: the statements in the source
+are not read at that time. Selection emits a wrapper only if reached work
+uses it, so a project without such a callback emits none of them. Without
+an installed `launch` the module belongs to the first root.
+
 Resolve [driver inputs](../11-interface.md) as ordinary exports once.
 Publish their checked identities in [Driver](../program/writers.md#entry-and-executor).
 The declaring class of the receiver callback supplies the closed executor
