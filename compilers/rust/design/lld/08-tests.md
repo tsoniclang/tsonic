@@ -489,3 +489,9 @@ before handing the path out. Remove only the created directory, including
 on a failed build or assertion. One cached command per test file needs
 the lifetime of that file. Keep supplied command and package directories
 outside cleanup. Run with TMPDIR on disk in the worktree.
+
+## Native case driver
+
+Use withCaseDriver with caseFrame for shared case builds and compilers.
+Install the driver before checking. Keep the original checkSource. Bind
+the frame by its ticket, poll on the owner, and retire the ticket once.
