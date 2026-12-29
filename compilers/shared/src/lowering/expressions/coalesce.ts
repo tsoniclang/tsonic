@@ -1,6 +1,5 @@
 import { Acquire as AcquirePhase } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
-import type { Block } from "../../core/storage/block.js";
 import { Origin, roleTemporary } from "../../core/storage/origin.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
 import { Slot } from "../../core/storage/slot.js";
@@ -21,7 +20,7 @@ import {
     type TypedExpression,
     View,
 } from "../../typing/rows/expressions.js";
-import type { Fork } from "../values/conditions.js";
+import type { ArmResult, Fork } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
 import { widen } from "../places/unions.js";
 
@@ -53,7 +52,7 @@ export function presentArm(
     row: TypedExpression,
     fork: Fork,
     values: mut<List<Taken | null>>,
-): Block | null {
+): ArmResult | null {
     const yes = fork.yes;
     if (yes === null || !fork.mode.read() || !is<Present>(rows.expressions.at(yes).meaning)) {
         return null;

@@ -1,13 +1,22 @@
-import { IdList } from "../base/identity/list.js";
-import { Id } from "../base/identity/id.js";
-import type { Ways } from "../core/bodies/ways.js";
-import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import type { Block } from "../core/storage/block.js";
-import type { Body } from "../core/bodies/body.js";
-import type { OperationId, OperationRow } from "../core/operations/operation.js";
-import { blocksOf } from "../core/bodies/walk.js";
-import { Error, move, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, exchangeRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { IdList } from "../../base/identity/list.js";
+import { Id } from "../../base/identity/id.js";
+import type { Ways } from "../../core/bodies/ways.js";
+import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import type { Block } from "../../core/storage/block.js";
+import type { Body } from "../../core/bodies/body.js";
+import type { OperationId, OperationRow } from "../../core/operations/operation.js";
+import { blocksOf } from "../../core/bodies/walk.js";
+import { Error, move, type mut, type uint32 } from "../../platform/core.js";
+import {
+    appendRow,
+    createList,
+    editRow,
+    exchangeRow,
+    type List,
+    popRow,
+    rowAt,
+    rowCount,
+} from "../../platform/list.js";
 
 // The operations of a body that are left, and what each block then contains.
 export class Kept {

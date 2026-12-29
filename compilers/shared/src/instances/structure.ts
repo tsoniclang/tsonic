@@ -11,7 +11,7 @@ import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { expressions } from "./expressions.js";
 import type { Occurrences } from "./occurrences.js";
-import { Renumbering } from "./renumber.js";
+import { Renumbering } from "./retention/renumber.js";
 import { statements } from "./statements.js";
 
 export function sealStructure(ids: Occurrences, rows: mut<BodyRows>): void {

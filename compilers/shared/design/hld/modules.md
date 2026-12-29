@@ -70,6 +70,7 @@ The last column names the test folder relative to `test`.
 | verify/releases | Determines how control edges discharge the obligations of a scope | handover publish release retention routes standing suspension | verify |
 | verify/checks | Runs the verification rules over a body and commits the resulting facts | coverage occupancy scan verify ways | verify |
 | instances | Specializes a verified template and normalizes its closed operations | checks keys part question relocate shared-fields substitute template tidy witnesses | program |
+| instances/retention | Keeps the operations, occurrences and storage of a specialized body and renumbers their references | kept renumber retained uses | instances |
 | evaluate/state | Maintains the state and resource consumption of a running evaluation | account activity constants frame location machine memory outcome source value | evaluate/client |
 | evaluate/operations | Computes an operation result from the values held by the interpreter | atomics build compute computed describe interior lists parts scalars storage transfer | evaluate |
 | evaluate/control | Determines the next operation and unwinds a completed or failing call | result run | evaluate |
@@ -160,7 +161,8 @@ External library imports have their own contracts.
 | verify/obligations | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, types/rows, verify/effects, verify/places, verify/state |
 | verify/releases | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, types/rows, verify/effects, verify/obligations, verify/places, verify/state |
 | verify/checks | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, types/rows, verify/effects, verify/obligations, verify/places, verify/releases, verify/state |
-| instances | base/identity, base/text, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, types/builtins, types/domains, types/formation, types/relations, types/rows |
+| instances | base/identity, base/text, core/bodies, core/operations, core/storage, diagnostics, flow, instances/retention, platform, source, types/builtins, types/domains, types/formation, types/relations, types/rows |
+| instances/retention | base/identity, core/bodies, core/operations, core/storage, platform, types/domains |
 | evaluate/state | base/identity, base/order, core/bodies, core/operations, core/storage, platform, types/domains, types/formation, types/rows |
 | evaluate/operations | base/identity, core/bodies, core/operations, core/storage, evaluate/state, names/declarations, platform, types/builtins, types/domains, types/formation, types/rows |
 | evaluate/control | base/identity, core/bodies, core/operations, core/storage, evaluate/operations, evaluate/state, platform, types/domains, types/rows |
