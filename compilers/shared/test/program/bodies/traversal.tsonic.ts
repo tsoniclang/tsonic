@@ -62,6 +62,19 @@ export function delivery(body: SelectedBody): Delivery {
         if (!is<Deliver>(event.phase) || !event.reachable) {
             throw new Error("Expected an executable delivery");
         }
+        if (is<Cursor<Use>>(statement.kind.protocol) && statement.kind.protocol.advance.mode.owned()) {
+            const result = statement.kind.protocol.advance.save;
+            const cursor = statement.kind.source.save;
+            if (
+                result === null ||
+                cursor === null ||
+                result.position === cursor.position ||
+                result.position === statement.kind.item.position
+            ) {
+                throw new Error("Expected a separate home for the cursor result before delivery");
+            }
+            body.binding(result);
+        }
         const item = body.binding(statement.kind.item);
         if (item.scope.owner.serial !== body.owner.serial) {
             throw new Error("Item binding belongs to a different body");
