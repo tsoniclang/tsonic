@@ -37,7 +37,7 @@ export function freshGuards(frame: mut<Frame>, source: Source): void {
     design();
 }
 
-/** [lld] Read the reachable phase’s ordinary local completion through outcomesAt. A resumed wait can carry residual work. Let enterCleanup apply Cleanup.first once even for that case. */
+/** [lld] Read the reachable phase’s ordinary local completion through outcomesAt. If each completed signal is absent or Cleanup.first is Arrive, this signal needs no work even when other signals or pending contexts differ. A resumed wait can carry residual work. Let enterCleanup apply Cleanup.first once even for that case. */
 export function completedAt(frame: Frame, source: Source, at: Point): borrow<Departure | null, source> {
     design();
 }

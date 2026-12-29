@@ -30,7 +30,7 @@ export class Homes {
 
     issue: Refusal | null;
 
-    /** [lld] Reserve names and representations in SelectedBody.bindings order. Read actual storage and support requirements, including captured and suspended places. A suspended member carries the receiver as the first activation input. */
+    /** [lld] Reserve names and representations in SelectedBody.bindings order. Read actual storage and support requirements, including captured and suspended places. Reserve the iterator activation names Produce, Interrupted, CloseCurrent, CloseUnopened and __resumeClose before allocating user fields. A suspended member carries the receiver as the first activation input. */
     constructor(body: SelectedBody, layout: mut<Layout>, routine: mut<Routine>) {
         design();
     }

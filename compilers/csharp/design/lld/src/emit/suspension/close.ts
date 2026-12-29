@@ -3,7 +3,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Suspension, Resumption, FinalizeAt } from "@program/targets/control/events";
 
-/** [lld] End owned inputs on the selected initial closed path without running the lazy body. Omit the guard for no work. */
+/** [lld] End owned inputs on the selected initial closed path without running the lazy body. Keep the closing yield break only in a synchronous iterator. An async activation renders this block in CloseUnopened. Omit the guard or override for no work. */
 export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspension): void {
     design();
 }

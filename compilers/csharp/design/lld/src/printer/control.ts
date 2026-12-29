@@ -56,3 +56,14 @@ function localHeader(symbols: Symbols, row: Routine): string {
 function simpleBlock(symbols: Symbols, row: Routine, index: uint32): string | null {
     design();
 }
+
+/** [lld] Render the projected initial close of an async producer as its CloseUnopened override. Use the same scoped block printer and field names. No body statements run. */
+export function unopened(
+    symbols: mut<Symbols>,
+    lines: mut<string[]>,
+    row: Routine,
+    block: uint32,
+    tree: Tree | null,
+): void {
+    design();
+}

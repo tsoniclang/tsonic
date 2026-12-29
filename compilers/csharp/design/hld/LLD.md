@@ -906,10 +906,17 @@ it protects in the supplied order. A move that can skip the action
 requires the individual entry, as do missing or conditional intervals.
 No ordering of point positions is involved.
 
-For a producer with unopened work, attach the supplied close block
-at initial entry before body work and outside protection of the
-started body. The iterator's `Interrupted` flag selects that branch.
-It executes the unopened ends once and exits with `yield break`.
+For a producer with unopened work use the supplied close block before
+any body work and outside protection of the started body. Synchronous
+`Iterator.Close` enters `Produce` with `Interrupted` set. Run the
+initial ends once and exit with `yield break`. `AsyncIterator.Discard`
+checks for an absent iterator before any move. In that existing branch
+call `protected virtual void CloseUnopened()`. The default is empty.
+Only an activation with initial work overrides it. Render that block
+directly against its parameters without a yield, move or user body.
+Report any `Fault` to the closer through `Discard`. Reserve `Produce`,
+`CloseCurrent`, `CloseUnopened`, `Interrupted` and `__resumeClose` with
+the ordinary name allocator before assigning iterator fields.
 A started CLR iterator disposes inside the active native finalizers.
 In particular an inner source finally precedes the local end and
 then the end of the owned input. Preserve an unstarted plain iterator's

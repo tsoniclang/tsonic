@@ -156,7 +156,7 @@ function testInBody(frame: mut<Frame>, block: uint32, test: uint32): void {
     design();
 }
 
-/** [lld] Advance the saved cursor once per request. Break on absence after the selected exhaustion transfer. Deliver only the present payload and keep the iterator across continues. Protect explicit close when supplied. */
+/** [lld] Advance the saved cursor once per request. Break on absence after the selected exhaustion transfer. Deliver only the present payload and keep the iterator across continues. Protect explicit close when supplied. Select the arm through armOf so a read union uses its descriptor instead of owned storage. */
 function writeCursor(
     frame: mut<Frame>,
     source: Source,
