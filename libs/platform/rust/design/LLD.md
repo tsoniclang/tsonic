@@ -680,7 +680,7 @@ prior read lease after reinstallation, without disturbing the new owner.
 
 ### S2.1. Descriptor and account imports
 
-Use the single platform wait in native/wait.rs. Convert the row count
+Use the single platform wait in native/descriptor.rs. Convert the row count
 to the selected libc nfds_t without truncation. Each
 setgroups call takes the slice beginning at zero. Both calls preserve
 the empty list. Keep all passwd and group pointer outputs in the

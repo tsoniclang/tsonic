@@ -78,7 +78,7 @@ subslice. A nonnegative return is the count transferred. Propagate
 errors immediately as in §11. No loop, seek, resizing of a borrowed
 buffer, decoding of a status string or buffering of standard streams.
 
-Use one libc poll in native/wait.rs for both endpoint and descriptor
+Use one libc poll in native/descriptor.rs for both endpoint and descriptor
 waits. It borrows initialized rows in input order. Preserve duplicate
 rows, including both directions on an ordinary file. All leases outlive the wait. Compute a single
 saturating deadline, round a positive remainder up to milliseconds and
@@ -109,14 +109,16 @@ A descriptor has meaning only in the same process.
   indices in input order including repeated descriptors. Reject empty
   or mismatched arrays and apply §12 to interruption and timeout.
 
-`src/descriptor/calls.ts` binds borrowed transfers to `src/native/io.rs`.
+`src/descriptor/calls.ts` binds borrowed transfers to
+`src/native/descriptor.rs`. Keep the single poll and the four borrowed
+transfers together there. These are the only five libc calls in this file.
 Dispatch owned endpoint operations on the live File. Only for a borrowed
 standard stream or a descriptor opened by the service caller, use one
 of the four isolated libc transfers in that file. The kernel validates
 the number. Lend exactly the selected slice and check the count before
 conversion. Never make a File from the borrowed number. The endpoint
-path passes the live lease slice through the wait. Resolve each number once in the corresponding typed
-call. Allocate just the poll rows and result in the wait itself.
+path passes the live lease slice through the wait. Resolve each number
+once in the corresponding typed call. Allocate just the poll rows and result in the wait itself.
 Use the target's actual width for the descriptor count. Preserve the
 endpoint path's native error on WouldBlock. Capture the OS error
 before converting it or dropping a lease.
