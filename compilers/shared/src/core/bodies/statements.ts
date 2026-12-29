@@ -128,31 +128,40 @@ export class Store<U> {
     }
 }
 
+export class UpdatePoints implements ImplicitlyCopyable {
+    readonly compute: Point;
+    readonly replace: Point;
+    readonly install: Point;
+
+    readonly saved: BindingRef | null;
+
+    constructor(compute: Point, replace: Point, install: Point, saved: BindingRef | null) {
+        this.saved = saved;
+        this.compute = compute;
+        this.replace = replace;
+        this.install = install;
+    }
+}
+
 export class Update<U> {
     readonly place: origins<U, place>;
     readonly old: Point;
+    readonly saved: BindingRef | null;
     readonly right: origins<U, right>;
     readonly operation: NumericOperation;
     readonly compute: Point;
     readonly replace: Point;
     readonly install: Point;
 
-    constructor(
-        place: owned<U>,
-        old: Point,
-        right: owned<U>,
-        operation: NumericOperation,
-        compute: Point,
-        replace: Point,
-        install: Point,
-    ) {
+    constructor(place: owned<U>, old: Point, right: owned<U>, operation: NumericOperation, points: UpdatePoints) {
         this.place = move(place);
         this.old = old;
         this.right = move(right);
         this.operation = operation;
-        this.compute = compute;
-        this.replace = replace;
-        this.install = install;
+        this.saved = points.saved;
+        this.compute = points.compute;
+        this.replace = points.replace;
+        this.install = points.install;
     }
 }
 

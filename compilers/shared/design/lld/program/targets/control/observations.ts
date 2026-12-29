@@ -76,9 +76,20 @@ export class Observations {
     }
 
     /** [lld]
+     * Publish the verified old copy of an update across a pause or an
+     * intervening effect. A direct computation consumes it at observation.
+     */
+    updateSave(old: Point, compute: Point, saved: BindingRef | null): BindingRef | null {
+        design();
+    }
+
+    /** [lld]
      * Resolve access from PointUses. SelectOnly performs no load. Save only
      * the value or selectors that the proof requires at the observation. The
      * first argument remains owned across a failing sibling until handoff.
+     * For read arguments follow the delivered loan back through widening to
+     * the original observation. Check stability through the whole call,
+     * including mutable inputs of that same call.
      * A switch saves the subject in the exact destination of its acquisition
      * write so all predicates see that one evaluation.
      * Resolve activation at observation, deferred until the named child or
