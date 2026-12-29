@@ -79,7 +79,11 @@ function installOnBoth(frame: Frame, source: Source, step: Action, failure: Depa
     if (successor === null || !soleInstall(source.cleanup, successor, owner)) {
         return false;
     }
-    const entry = rowAt(source.cleanup.entries, failure.entry.position);
+    const first = source.cleanup.first(failure.entry);
+    if (!is<EntryKey>(first)) {
+        return false;
+    }
+    const entry = rowAt(source.cleanup.entries, first.position);
     const start = entry.start;
     if (
         !is<StepRef>(start) ||

@@ -4,7 +4,14 @@ import { PairIndex } from "@base/identity/pair-index";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, popRow, rowAt, rowCount } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import { type Cleanup, type Entry, Ordered, OrderedStart, StepRef } from "@program/targets/control/cleanup";
+import {
+    type Arrive,
+    type Cleanup,
+    type Entry,
+    Ordered,
+    OrderedStart,
+    StepRef,
+} from "@program/targets/control/cleanup";
 import { Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -85,11 +92,8 @@ export function enterCleanup(
     start: Departure | EntryKey,
     installation: Block | null,
 ): void {
-    let key: EntryKey | null = is<Departure>(start) ? start.entry : start;
-    while (key !== null) {
-        if (key.owner.serial !== source.cleanup.owner.serial) {
-            throw new Error("Departure belongs to another selected body");
-        }
+    let key: EntryKey | Arrive = source.cleanup.first(is<Departure>(start) ? start.entry : start);
+    while (is<EntryKey>(key)) {
         const entry = rowAt(source.cleanup.entries, key.position);
         appendRow(frame.samples, new PairIndex());
         for (let i: uint32 = 0; i < rowCount(entry.sample); i += 1) {
@@ -103,8 +107,7 @@ export function enterCleanup(
             writeGeneral(frame, source, entry, at, installation);
         }
         popRow(frame.samples);
-        const next = entry.success;
-        key = is<EntryKey>(next) ? next : null;
+        key = entry.success;
     }
 }
 

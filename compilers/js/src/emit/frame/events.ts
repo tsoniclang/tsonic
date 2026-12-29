@@ -130,7 +130,8 @@ export function silent(cleanup: Cleanup, signal: Outcome | null, limits: Uint32V
 }
 
 export function silentTransfer(cleanup: Cleanup, departure: Departure, limits: Uint32Vector | null): boolean {
-    return silentChain(cleanup, departure.entry, limits);
+    const first = cleanup.first(departure.entry);
+    return !is<EntryKey>(first) || silentChain(cleanup, first, limits);
 }
 
 export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vector | null): boolean {
@@ -209,7 +210,11 @@ export function outcomesAt(event: Event, active: Context, cleanup: Cleanup): bor
 }
 
 export function directInstall(cleanup: Cleanup, key: EntryKey): boolean {
-    const entry = rowAt(cleanup.entries, key.position);
+    const first = cleanup.first(key);
+    if (!is<EntryKey>(first)) {
+        return false;
+    }
+    const entry = rowAt(cleanup.entries, first.position);
     const start = entry.start;
     if (
         !is<StepRef>(start) ||

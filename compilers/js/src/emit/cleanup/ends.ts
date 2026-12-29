@@ -1,4 +1,4 @@
-import type { ScopeRef } from "@core/bodies/structure";
+import type { Sequence } from "@core/bodies/statements";
 import type { Fault } from "@types/domains/operators";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -15,7 +15,7 @@ import { Constant, If, Variable } from "../../tree/statement.js";
 import { runtimeCutList } from "../../runtime/catalog.js";
 
 import { Closed } from "../frame/closed.js";
-import { eventAt } from "../frame/events.js";
+import { eventAt, samePoint } from "../frame/events.js";
 import { type ExpressionId, reference, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -32,15 +32,15 @@ export function initialize(frame: mut<Frame>, source: Source): void {
             const initial = rowAt(region.initial, i);
             const id = frame.link.tree.bindings.add(new Binding("live"));
             frame.guards.insert(initial.guard.scope.position, initial.guard.position, id.position);
-            const value = frame.link.tree.addExpression(new TruthLiteral(initial.value));
+            const value = region.enter === null ? frame.link.tree.addExpression(new TruthLiteral(initial.value)) : null;
             frame.statement(new Variable(id, value));
         }
     }
 }
 
-export function activate(frame: mut<Frame>, source: Source, scope: ScopeRef): void {
-    const region = rowAt(source.cleanup.regions, scope.position);
-    if (region === null) {
+export function activate(frame: mut<Frame>, source: Source, node: Sequence): void {
+    const region = rowAt(source.cleanup.regions, node.scope.position);
+    if (region === null || region.enter === null || !samePoint(region.enter, node.enter)) {
         return;
     }
     for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {

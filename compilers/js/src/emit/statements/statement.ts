@@ -117,7 +117,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
 }
 
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
-    activate(frame, source, node.scope);
+    activate(frame, source, node);
     openEnd(frame, source, node.scope, new Enter());
     complete(frame, source, node.enter);
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
