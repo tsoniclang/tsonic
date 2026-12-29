@@ -1,15 +1,8 @@
 /** [lld]
  * Data and work: Queries over completed headers, instance formation and completion of prepared body types
- * Check inferred static operator arguments with the same value, thread, interface, shape
- * and operator requirements as other applications. Use this proof at class declarations,
- * at applications of a bound and when closing a template. Resolve nested operator requirements
- * on a finite work list. A candidate cannot use the operation it is proving as evidence.
- * Discard the thread claims of unsuccessful candidates. Require exactly one applicable
- * candidate before checking its result against the promise.
  * Excludes: Building declaration records
  */
 
-import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import type { OperatorBound } from "../../types/formation/bounds.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import type { OperatorEvidence } from "./contracts.js";
@@ -351,35 +344,11 @@ export class Headers {
         design();
     }
 
-    checkOperators(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
+    operatorClaim(index: uint32): OperatorBound | null {
         design();
     }
 
-    unmet(
-        this: mut<Headers>,
-        bindings: Bindings,
-        filled: Filled,
-        site: Span,
-        reports: mut<Reports>,
-    ): DiagnosticCode | null {
-        design();
-    }
-
-    missingOperator(
-        this: mut<Headers>,
-        bindings: Bindings,
-        filled: Filled,
-        site: Span,
-        reports: mut<Reports>,
-    ): NodeId | null {
-        design();
-    }
-
-    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
-        design();
-    }
-
-    operator(
+    operatorMatches(
         this: mut<Headers>,
         bindings: Bindings,
         operator: NumericOperator,
@@ -387,11 +356,25 @@ export class Headers {
         right: TypeId,
         site: Span,
         reports: mut<Reports>,
-    ): OperatorEvidence | null {
+    ): List<OperatorEvidence> {
         design();
     }
 
-    missing(this: mut<Headers>, bindings: Bindings, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
+    applyBound(
+        this: mut<Headers>,
+        bound: OperatorBound,
+        filled: Filled,
+        site: Span,
+        reports: mut<Reports>,
+    ): OperatorBound | null {
+        design();
+    }
+
+    missingInterface(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
+        design();
+    }
+
+    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
         design();
     }
 
