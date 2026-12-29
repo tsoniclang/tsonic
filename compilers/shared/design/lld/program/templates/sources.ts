@@ -13,7 +13,7 @@ import type { Body } from "../../core/bodies/body.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Demand } from "../applications/demand.js";
@@ -37,6 +37,9 @@ export class ObservedBody {
         design();
     }
 }
+
+/** [lld] Source checking reported a refusal before any lowering, projection or layout request for this body. */
+export class RefusedSource implements ImplicitlyCopyable {}
 
 export class Sources {
     applications: Arena<ObservedBody> | null;
@@ -100,7 +103,7 @@ export class Sources {
         id: DeclarationId,
         output: mut<BodyOutput>,
         reports: mut<Reports>,
-    ): List<Body> | null {
+    ): List<Body> | RefusedSource | null {
         design();
     }
 }

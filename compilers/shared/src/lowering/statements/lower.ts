@@ -615,12 +615,16 @@ function step(frame: mut<Frame>, rows: TypedRows, id: StatementId, names: mut<Pa
         unpack(frame, rows, row.node, action, names);
     } else if (is<Splitting>(action)) {
         split(frame, rows, row.node, action);
-    } else if (is<Sequence>(action)) {
+    } else if (is<Sequence>(action) || (is<Store>(action) && rows.refused.lookup(action.target.position, 0) !== null)) {
+        // A refused field installation has no evaluation. Its empty block
+        // still occupies the arm the constructor checker must follow.
         const enter = frame.builder.point(new Enter());
         const scope = nested(frame);
         const loop = frame.loop();
         frame.begin(scope, loop);
-        sequence(frame, rows, action);
+        if (is<Sequence>(action)) {
+            sequence(frame, rows, action);
+        }
         if (frame.stopped()) {
             return;
         }

@@ -11,7 +11,7 @@ import { design } from "../../design.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Requests } from "./requests.js";
-import { Sources } from "./sources.js";
+import { RefusedSource, Sources } from "./sources.js";
 import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
 import type { BodyOutput } from "../applications/translation.js";
@@ -163,7 +163,7 @@ export class Templates {
         index: uint32,
         output: mut<BodyOutput>,
         reports: mut<Reports>,
-    ): Projected | null {
+    ): Projected | RefusedSource | null {
         design();
     }
 }

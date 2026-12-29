@@ -2,6 +2,9 @@
  * Owns: Lower, solve effects, verify and deliver a group of bodies for publication or evaluation
  * Collect the diagnostics of independent requests. A failed body projection leaves its group
  * incomplete. Do not publish the group or verify callers against partial loan information.
+ * A RefusedSource precedes projection and leaves no partial layout. Keep
+ * its diagnostic and an absent body in the request order. Check independent
+ * bodies against complete layouts and deliver no program after a finding.
  * Pass the project's driver source to both eager and on-demand generic proofs.
  * Excludes: Choosing the group
  */
