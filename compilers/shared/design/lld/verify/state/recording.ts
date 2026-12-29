@@ -116,6 +116,11 @@ export class Points {
         design();
     }
 
+    // The operation installing its result on this edge, including a failed old end.
+    definition(edge: uint32): OperationId | null {
+        design();
+    }
+
     incoming(point: uint32): uint32 {
         design();
     }

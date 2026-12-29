@@ -1,6 +1,6 @@
 /** [lld]
  * Owns: Expose the selected supplies of job inputs from the part 24 graph (section 6)
- * Resolve the selected call's input in the same graph. Keep the source, invoked body
+ * Resolve the selected call's input in the same graph. Read the invoked body from Supplier. Keep the source
  * and separate executor needs for that call and for ending its owned environment.
  * A named function has no environment. An unknown supplier invalidates the whole proof.
  * Excludes: Launching
