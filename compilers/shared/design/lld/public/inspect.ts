@@ -58,10 +58,18 @@ export class NodeRow {
     }
 }
 
-export function inspectionFiles(view: InspectionView): List<FileRow> { design(); }
+export function inspectionFiles(view: InspectionView): List<FileRow> {
+    design();
+}
 
-export function inspectionText(view: InspectionView, file: uint32): string | null { design(); }
+export function inspectionText(view: InspectionView, file: uint32): string | null {
+    design();
+}
 
-export function inspectionTokens(view: InspectionView, file: uint32): List<TokenRow> | null { design(); }
+export function inspectionTokens(view: InspectionView, file: uint32): List<TokenRow> | null {
+    design();
+}
 
-export function inspectionNode(view: InspectionView, node: uint32): NodeRow | null { design(); }
+export function inspectionNode(view: InspectionView, node: uint32): NodeRow | null {
+    design();
+}

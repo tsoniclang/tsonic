@@ -19,8 +19,12 @@ import { type Source } from "../applications/translation.js";
 export class Sources {
     // Only final translations outside the working cache. Never a new source for compilation.
     retired: Arena<Source> | null;
-    retainedCount(): uint32 { design(); }
-    retained(index: uint32): borrow<Source, this> { design(); }
+    retainedCount(): uint32 {
+        design();
+    }
+    retained(index: uint32): borrow<Source, this> {
+        design();
+    }
     saving: boolean;
     applied: boolean;
     settled: boolean;

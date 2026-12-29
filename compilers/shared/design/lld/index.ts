@@ -373,4 +373,6 @@ export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow 
     design();
 }
 
-export function inspectionMessage(code: string): string { design(); }
+export function inspectionMessage(code: string): string {
+    design();
+}

@@ -54,6 +54,10 @@ export class MemberRow {
     }
 }
 
-export function inspectionContexts(view: InspectionView, node: uint32): List<ContextRow> | null { design(); }
+export function inspectionContexts(view: InspectionView, node: uint32): List<ContextRow> | null {
+    design();
+}
 
-export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null { design(); }
+export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {
+    design();
+}

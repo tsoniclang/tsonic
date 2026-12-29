@@ -28,4 +28,6 @@ export class Grammar {
     }
 }
 
-export function describeNode(syntax: Syntax, node: NodeId): Grammar { design(); }
+export function describeNode(syntax: Syntax, node: NodeId): Grammar {
+    design();
+}

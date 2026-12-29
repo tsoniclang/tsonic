@@ -29,6 +29,10 @@ export class DeclarationRow {
     }
 }
 
-export function inspectionNames(view: InspectionView): List<NameRow> | null { design(); }
+export function inspectionNames(view: InspectionView): List<NameRow> | null {
+    design();
+}
 
-export function inspectionDeclarations(view: InspectionView): List<DeclarationRow> | null { design(); }
+export function inspectionDeclarations(view: InspectionView): List<DeclarationRow> | null {
+    design();
+}

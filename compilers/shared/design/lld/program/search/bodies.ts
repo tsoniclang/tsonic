@@ -23,8 +23,12 @@ import { Demand } from "../applications/demand.js";
 import { ProgramRows } from "../rows/program.js";
 
 export class Bodies {
-    observe(this: mut<Bodies>): void { design(); }
-    intoSources(this: owned<Bodies>): Sources { design(); }
+    observe(this: mut<Bodies>): void {
+        design();
+    }
+    intoSources(this: owned<Bodies>): Sources {
+        design();
+    }
     constructor() {
         design();
     }

@@ -16,9 +16,16 @@ import { Program } from "../rows/program.js";
 export class Evidence {
     sources: Sources | null;
     types: Types | null;
-    constructor() { design(); }
+    constructor() {
+        design();
+    }
 }
 
-export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Reports>, evidence: mut<Evidence>): Program | null {
+export function compile(
+    bindings: mut<Bindings>,
+    roots: Roots,
+    reports: mut<Reports>,
+    evidence: mut<Evidence>,
+): Program | null {
     design();
 }

@@ -19,8 +19,12 @@ export class Inspection {
     parsed: Syntax | null;
     bound: Bindings | null;
     evidence: Evidence;
-    constructor() { design(); }
-    syntax(): borrow<Syntax | null, this> { design(); }
+    constructor() {
+        design();
+    }
+    syntax(): borrow<Syntax | null, this> {
+        design();
+    }
 }
 
 export function inspectSource(project: mut<SourceProject>, inspection: mut<Inspection>): Outcome {
