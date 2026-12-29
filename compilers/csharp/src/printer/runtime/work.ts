@@ -16,6 +16,9 @@ export function work(symbols: Symbols, lines: mut<string[]>, row: Routine, envir
 }
 
 function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
+    if (!row.executor.isEmpty()) {
+        lines.push(`        var __executor = pending.Caller<${row.executor}>();`);
+    }
     lines.push(`        ref var v0 = ref pending.Data<${typeName(row.result)}>();`);
     if (row.consumesEnvironment) {
         lines.push("        if (v0.entered) { pending.Pop(); return; }");
@@ -24,7 +27,7 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     const action = row.elementBinding ? "global::Tsonic.Runtime.Binding" : `S${element ?? 0}`;
     if (element !== null) {
         lines.push(`        if (v0.Count() != 0) Work<${action}>.Push(ref pending, ref v0.DetachLast());`);
-        lines.push("        else { v0.End(); pending.Pop(); }");
+        lines.push(`        else { v0.End(${symbols.executor.policy(row.result.policy)}); pending.Pop(); }`);
         return;
     }
     if (row.collecting) {
@@ -40,14 +43,24 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
 // The same plan releases a list element, map value or final shared payload.
 export function policy(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     const type = typeName(row.result);
-    lines.push(`    internal readonly struct R${row.method} : Items<${type}>`);
+    const demanded = !row.executor.isEmpty();
+    const owner = demanded ? `(${row.executor} caller)` : "";
+    const input = demanded ? `${row.executor} __executor, ` : "";
+    lines.push(`    internal readonly struct R${row.method}${owner} : Items<${type}>`);
     lines.push("    {");
     lines.push("        public static bool Releases => true;");
     if (row.result.copyMethod()) {
         const copy = row.result.storage() ? "value.Copy()" : "value";
         lines.push(`        public static ${type} Copy(${type} value) => ${copy};`);
     }
-    lines.push(`        public static void End(ref ${type} v0)`);
+    if (demanded) {
+        lines.push(`        private readonly ${row.executor}? owner = caller;`);
+    }
+    const actual = demanded
+        ? 'owner ?? throw new global::System.InvalidOperationException("Release without its executor"), '
+        : "";
+    lines.push(`        public void Release(ref ${type} value) => End(${actual}ref value);`);
+    lines.push(`        public static void End(${input}ref ${type} v0)`);
     lines.push("        {");
     if (row.collecting) {
         lines.push("            global::Tsonic.Runtime.Fault? releaseError = null;");

@@ -46,7 +46,7 @@ internal sealed class Entry<T, Policy> where T : struct where Policy : struct, R
         {
             if (failure == null)
             {
-                try { Policy.End(ref result); }
+                try { default(Policy).Release(ref result); }
                 catch (Fault) { /* Preserve the earlier cleanup failure. */ }
                 throw cleanup;
             }
@@ -157,7 +157,7 @@ internal sealed class Dedicated<T, Policy> : IDisposable
 
     private void Discard(T result)
     {
-        try { Policy.End(ref result); }
+        try { default(Policy).Release(ref result); }
         catch (Exception error) when (Fault.Capture(error, out var failure))
         {
             if (report == null) { throw new InvalidOperationException("A scoped worker cannot detach"); }

@@ -3,7 +3,7 @@
  * Keep the reader evidence unchanged for binding comparison. On an ordinary raw
  * operation with no caller evidence, form the residual call premise here. Leave
  * the availability test for the thread and the checks of special contracts intact.
- * An authored declaration still needs an explicit condition.
+ * The same call premise applies to an ordinary authored external with no condition.
  * Excludes: loading providers
  */
 

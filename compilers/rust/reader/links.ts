@@ -149,6 +149,7 @@ export class Item {
     binding: Binding | null;
     constructs: boolean;
     link: Link;
+    bindingOnly: string;
     reason: string;
     signature: InputShape[] | null;
 
@@ -169,6 +170,7 @@ export class Item {
         this.binding = null;
         this.constructs = false;
         this.link = new Link(path);
+        this.bindingOnly = "";
         this.reason = "";
         this.signature = null;
     }

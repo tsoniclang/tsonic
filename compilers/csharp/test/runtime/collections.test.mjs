@@ -19,7 +19,7 @@ struct Value : Items<int>
 {
     public static bool Releases => true;
     public static int Copy(int value) => value;
-    public static void End(ref int value)
+    public void Release(ref int value)
     {
         int id = value;
         value = 0;
@@ -64,7 +64,7 @@ class Probe
         try { list.EndRange(1, 3); throw new Exception(); } catch (Fault e) when (e.Message == "3") {}
         list.FinishUnpack();
         try { rest.End(); throw new Exception(); } catch (Fault e) when (e.Message == "5") {}
-        try { Value.End(ref head); throw new Exception(); } catch (Fault e) when (e.Message == "1") {}
+        try { new Value().Release(ref head); throw new Exception(); } catch (Fault e) when (e.Message == "1") {}
         if (trace != "V3V2V5V4V1" || list.HasStorage) throw new Exception(trace);
     }
     static void Replace()
@@ -91,7 +91,7 @@ test("collection changes publish the specified state before each possibly failin
 const growth = `
 partial struct Text
 {
-    internal unsafe readonly uint Reserved => block == null ? 0 : block->Capacity;
+    internal readonly uint Reserved => backing is Buffer buffer ? (uint)buffer.Data.Length : units;
 }
 
 struct Tracked : Items<int>
@@ -99,7 +99,7 @@ struct Tracked : Items<int>
     public static bool Releases => true;
     internal static int ends, copies;
     public static int Copy(int value) { ++copies; return value; }
-    public static void End(ref int value)
+    public void Release(ref int value)
     {
         if (value == 0) throw new Exception("vacant");
         value = 0;
@@ -136,8 +136,8 @@ class Probe
             }
             catch (Fault f)
             {
-                if (f.Message == "before" && (13 != 2 || list.Count() != 2)) throw new Exception();
-                if (f.Message == "after" && (13 != 3 || list.Count() != 3)) throw new Exception();
+                if (f.Message == "before" && (Text.Export(text) != "ax" || list.Count() != 2)) throw new Exception();
+                if (f.Message == "after" && (Text.Export(text) != "axx" || list.Count() != 3)) throw new Exception();
             }
             finally { pending.End(); }
             if (previous != text.Reserved) units += text.Reserved;
@@ -146,14 +146,17 @@ class Probe
         if (Text.Export(view) != "a" || Text.Export(text) != "a" + new string('x',4095)) throw new Exception("view");
         if (units > 16384 || elements > 16384 || list.Count() != 4096) throw new Exception("growth");
         if (Tracked.ends != 2 || Tracked.copies != 4097) throw new Exception("prefix copied or ended");
-        text.End(); view.End(); item.End(); list.End();
+        item.End(); list.End();
         if (Tracked.ends != 4099) throw new Exception("owner imbalance");
     }
 }`;
 
 test("replacement grows geometrically, preserves shared prefixes and ends each claim once", () => {
     run([...files, "text/Format.cs", "numbers/NumberText.cs"], header + growth, {
-        "collections/List.cs": ["private uint capacity;", "private uint capacity; internal uint Reserved => capacity;"],
+        "collections/List.cs": [
+            "private readonly uint CapacityUsed",
+            "internal readonly uint Reserved => CapacityUsed; private readonly uint CapacityUsed",
+        ],
     });
 });
 
@@ -197,16 +200,16 @@ static class Environment {
     internal static void FailFast(string message, Exception error = null) => throw new Exhausted();
 }
 static class Probe {
-    public static unsafe void Main() {
-        var large = new Slice<byte>(null, 1U + int.MaxValue);
-        try { _ = large.Span(); throw new Exception("writable span"); }
+    public static void Main() {
+        const uint large = 1U + int.MaxValue;
+        try { _ = ListBlock<byte, PlainItems<byte>>.Create(large); throw new Exception("writable block"); }
         catch (Exhausted) {}
-        try { _ = large.ReadOnlySpan(); throw new Exception("read-only span"); }
+        try { _ = Capacity.Grow(1, large); throw new Exception("growth"); }
         catch (Exhausted) {}
-        byte item = 5;
-        var one = new Slice<byte>(&item, 1);
+        byte[] item = [5];
+        var one = new Slice<byte>(item, 1);
         one.Span()[0] = 6;
-        if (one.ReadOnlySpan()[0] != 6) throw new Exception("live range");
+        if (one.ReadOnlySpan()[0] != 6 || item[0] != 6) { throw new Exception("live range"); }
     }
 }`,
     );
@@ -214,14 +217,7 @@ static class Probe {
 
 test("managed list export preserves repeated identities after the list ends", () => {
     run(
-        [
-            ...files,
-            "collections/ManagedArrays.cs",
-            "storage/Managed.cs",
-            "storage/Root.cs",
-            "numbers/SmallFloat.cs",
-            "text/Message.cs",
-        ],
+        [...files, "collections/ManagedArrays.cs", "storage/Managed.cs", "numbers/SmallFloat.cs", "text/Message.cs"],
         header +
             `
 class Probe {
@@ -235,6 +231,43 @@ class Probe {
         GC.Collect(2, GCCollectionMode.Forced, true, true);
         if (results.Length != 3 || results[0] != a || results[1] != b || results[2] != a)
             throw new Exception("lost identity");
+    }
+}`,
+    );
+});
+
+test("the operation supplies the caller after a list moves and after a failed item end", () => {
+    run(
+        files,
+        header +
+            `
+readonly struct EndOn(object caller) : Items<int>
+{
+    public static bool Releases => true;
+    public void Release(ref int item)
+    {
+        if (caller != Probe.Owner) { throw new Exception("missing caller"); }
+        Probe.Trace += item;
+        if (item == 2) { throw new Fault("two"); }
+    }
+}
+static class Probe
+{
+    internal static readonly object Owner = new();
+    internal static string Trace = "";
+
+    static void Main()
+    {
+        var list = ListBlock<int, EndOn>.Adopt([1, 2, 3]);
+        var moved = list.Take();
+        EndOn policy = new(Owner);
+        try { moved.Clear(policy); throw new Exception("lost item failure"); }
+        catch (Fault fault) when (fault.Message == "two") {}
+        moved.Add(4);
+        moved.DiscardLast(policy);
+        moved.Add(5);
+        moved.End(policy);
+        if (Trace != "32145") { throw new Exception(Trace); }
     }
 }`,
     );

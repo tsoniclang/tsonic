@@ -100,7 +100,7 @@ internal struct OwnedFixed<T,S,Policy> : StoredValue<OwnedFixed<T,S,Policy>>
     internal static OwnedFixed<T,S,Policy> From(S storage) =>
         new() { Data = storage, Live = S.Length };
 
-    internal static OwnedFixed<T,S,Policy> Filled(uint size, T seed)
+    internal static OwnedFixed<T,S,Policy> Filled(uint size, T seed, Policy policy = default)
     {
         var result = Create(size);
         result.Live = 0;
@@ -114,13 +114,17 @@ internal struct OwnedFixed<T,S,Policy> : StoredValue<OwnedFixed<T,S,Policy>>
             }
             return result.Take();
         }
-        finally { result.End(); Policy.End(ref seed); }
+        finally
+        {
+            try { result.End(policy); }
+            finally { policy.Release(ref seed); }
+        }
     }
 
-    internal OwnedFixed<T,S,Policy> Initial(uint index, T value)
+    internal OwnedFixed<T,S,Policy> Initial(uint index, T value, Policy policy = default)
     {
         ref T slot = ref S.Write(ref Data)[(int)index];
-        Policy.End(ref slot);
+        policy.Release(ref slot);
         slot = value;
         return this;
     }
@@ -138,22 +142,22 @@ internal struct OwnedFixed<T,S,Policy> : StoredValue<OwnedFixed<T,S,Policy>>
 
     internal void FinishUnpack() => this = default;
 
-    internal void EndRange(uint first, uint end)
+    internal void EndRange(uint first, uint end, Policy policy = default)
     {
         uint next = Math.Min(end, Live);
         Span<T> data = S.Write(ref Data);
         Fault? error = null;
         while (next > first)
         {
-            try { Policy.End(ref data[(int)--next]); }
+            try { policy.Release(ref data[(int)--next]); }
             catch (Fault failure) { error = failure; }
         }
         if (error != null) throw error;
     }
 
-    internal void End()
+    internal void End(Policy policy = default)
     {
-        try { EndRange(0, Live); }
+        try { EndRange(0, Live, policy); }
         finally { this = default; }
     }
 
@@ -164,9 +168,9 @@ internal struct OwnedFixed<T,S,Policy> : StoredValue<OwnedFixed<T,S,Policy>>
         return result;
     }
 
-    internal void Set(OwnedFixed<T,S,Policy> next)
+    internal void Set(OwnedFixed<T,S,Policy> next, Policy policy = default)
     {
-        try { End(); }
+        try { End(policy); }
         finally { this = next; }
     }
 
