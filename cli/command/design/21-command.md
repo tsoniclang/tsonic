@@ -217,7 +217,8 @@ SET03 and a duplicate key follows the ordinary settings rule. Preserve each valu
 of this installation enters the project, give both settings to the frontend independently. An absent import list
 does not suppress a factory. A dependency has its own settings even when its first use comes through a driver.
 
-The command imports maps and sets from `common:collections` and text operations from `common:text`.
+The compiler package supplies `common:prelude` through its automatic imports. Use its ordinary maps, sets and text
+operations. Where a file joins text and paths, name the path import `joinPath` to leave the text extension visible.
 Use positions belonging to the text being sliced. Keep the offsets of settings and reported places in UTF-16.
 A module enters the project on the first successful insertion of its package and logical path.
 Repeated entries in one module keep their individual export choices.
