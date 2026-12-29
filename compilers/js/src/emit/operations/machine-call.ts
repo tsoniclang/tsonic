@@ -55,7 +55,7 @@ import {
     text,
 } from "../frame/expression.js";
 import { faultSite, type Source } from "../frame/source.js";
-import { endAction } from "../releases/release.js";
+import { endAction } from "../cleanup/release.js";
 import type { Homes } from "../slots/homes.js";
 import { give } from "../slots/result.js";
 import { atomicArray } from "../values/word.js";

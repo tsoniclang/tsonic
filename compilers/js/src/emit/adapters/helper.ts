@@ -19,7 +19,7 @@ import { writeLibrary, writeObject, writeRecord } from "./library.js";
 import type { Link } from "../frame/link.js";
 import { writeView } from "./table.js";
 import { active } from "../values/union.js";
-import { writeRelease, writeStep } from "../releases/unwind.js";
+import { writeRelease, writeStep } from "../cleanup/unwind.js";
 
 // Whether a copy can be the value itself.
 export function same(layout: Layout, type: TypeId): boolean {

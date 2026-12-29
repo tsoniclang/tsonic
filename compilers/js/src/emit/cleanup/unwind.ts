@@ -59,7 +59,7 @@ function stepOf(link: mut<Link>, type: TypeId): ExpressionId {
 // An end that needs the caller must leave the second argument for the work list.
 export function releaseEntry(link: mut<Link>, types: Closed, owner: TypeId, part: TypeId): ExpressionId {
     if (types.layout.releasing.group(owner) !== null && types.layout.releasing.has(part)) {
-        if (returns(types, owner, part) || types.layout.selection.needsExecutorRelease(part)) {
+        if (returns(types, owner, part) || types.layout.selection.facts.needsExecutorRelease(part)) {
             return stepOf(link, part);
         }
     }
@@ -151,7 +151,7 @@ function hooked(link: mut<Link>, types: Closed, chain: mut<Chain>, type: TypeId,
     const binding = link.instance(types.program, hook);
     const callee = reference(link.tree, binding);
     let inputs = new IdList<Expression>();
-    const needs = types.layout.selection.needsExecutor(types.layout.bodies.instance(hook));
+    const needs = types.layout.selection.facts.needsExecutor(types.layout.bodies.instance(hook));
     if (types.layout.inputs.at(types.program, hook, 0)) {
         inputs.append(value);
         if (needs) {
@@ -229,7 +229,7 @@ function releaseArm(link: mut<Link>, types: Closed, union: TypeId, arm: Part, wo
     let inputs = new IdList<Expression>();
     inputs.append(arm.value);
     inputs.append(work);
-    if (types.layout.selection.needsExecutorRelease(arm.type)) {
+    if (types.layout.selection.facts.needsExecutorRelease(arm.type)) {
         executorInput(link, types, inputs);
     }
     return invoke(link.tree, step, inputs);
@@ -362,7 +362,7 @@ function releaseHidden(
     if (work !== null) {
         inputs.append(work);
     }
-    if (types.layout.selection.needsExecutorRelease(type)) {
+    if (types.layout.selection.facts.needsExecutorRelease(type)) {
         executorInput(link, types, inputs);
     }
     const call = invoke(link.tree, callee, inputs);
@@ -437,7 +437,7 @@ export function writeRelease(link: mut<Link>, types: Closed, type: TypeId): void
     let inputs = new IdList<Binding>();
     inputs.append(link.tree.bindings.add(new Binding("value")));
     const value = reference(link.tree, inputs.at(0));
-    const owner = endParameter(link, inputs, types.layout.selection.needsExecutorRelease(type));
+    const owner = endParameter(link, inputs, types.layout.selection.facts.needsExecutorRelease(type));
     const context = new Closed(types.program, types.layout, owner);
     const binding = link.release(type);
     if (types.layout.releasing.group(type) === null) {
@@ -456,7 +456,7 @@ export function writeStep(link: mut<Link>, types: Closed, type: TypeId): void {
     inputs.append(link.tree.bindings.add(new Binding("value")));
     inputs.append(link.tree.bindings.add(new Binding("work")));
     const value = reference(link.tree, inputs.at(0));
-    const owner = endParameter(link, inputs, types.layout.selection.needsExecutorRelease(type));
+    const owner = endParameter(link, inputs, types.layout.selection.facts.needsExecutorRelease(type));
     const context = new Closed(types.program, types.layout, owner);
     const work = types.layout.releasing.group(type) === null ? null : reference(link.tree, inputs.at(1));
     const statements = statementsOf(link, context, type, value, work);

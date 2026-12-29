@@ -1,6 +1,6 @@
-import { convertPreserve } from "@types/domains/domains";
+import { conversionRule, convertPreserve } from "@types/domains/domains";
 import type { Link } from "../frame/link.js";
-import type { Arithmetic, Convert, Unary } from "@core/operations/compute";
+import type { NumericConversion, NumericOperation } from "@types/domains/operators";
 import { IdList } from "@base/identity/list";
 import {
     domainFloat16,
@@ -245,7 +245,7 @@ function count(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId, si
 
 function divide(
     frame: mut<Frame>,
-    operation: Arithmetic,
+    operation: NumericOperation,
     first: ExpressionId,
     second: ExpressionId,
     site: FaultSite | null,
@@ -287,7 +287,7 @@ function unsignedBits(tree: mut<Tree>, domain: NumericDomain, value: ExpressionI
 
 function shifted(
     frame: mut<Frame>,
-    operation: Arithmetic,
+    operation: NumericOperation,
     first: ExpressionId,
     second: ExpressionId,
     site: FaultSite | null,
@@ -315,7 +315,7 @@ function shifted(
     return wrap(frame.link.tree, domain, value);
 }
 
-function multiply(frame: mut<Frame>, operation: Arithmetic, left: ExpressionId, right: ExpressionId): ExpressionId {
+function multiply(frame: mut<Frame>, operation: NumericOperation, left: ExpressionId, right: ExpressionId): ExpressionId {
     const domain = operation.domain;
     if (width(domain) === 32) {
         const value = intrinsic2(frame.link.tree, intrinsicImul, left, right);
@@ -325,7 +325,7 @@ function multiply(frame: mut<Frame>, operation: Arithmetic, left: ExpressionId, 
     return wrap(frame.link.tree, domain, value);
 }
 
-function raised(frame: mut<Frame>, operation: Arithmetic, base: ExpressionId, exponent: ExpressionId): ExpressionId {
+function raised(frame: mut<Frame>, operation: NumericOperation, base: ExpressionId, exponent: ExpressionId): ExpressionId {
     const domain = operation.domain;
     const large = wide(domain);
     const low = large ? runtimePowerWide : runtimePower;
@@ -346,7 +346,7 @@ function bitwise(operator: NumericOperator): boolean {
 // The result of an operation with two operands. `site` is null if it cannot fail. Its checks become statements of the frame.
 export function arithmetic(
     frame: mut<Frame>,
-    operation: Arithmetic,
+    operation: NumericOperation,
     left: ExpressionId,
     right: ExpressionId,
     site: FaultSite | null,
@@ -383,7 +383,7 @@ export function arithmetic(
     return wrap(frame.link.tree, domain, value);
 }
 
-export function single(frame: mut<Frame>, operation: Unary, operand: ExpressionId): ExpressionId {
+export function single(frame: mut<Frame>, operation: NumericOperation, operand: ExpressionId): ExpressionId {
     const domain = operation.domain;
     if (operation.operator.same(opPositive)) {
         return operand;
@@ -464,13 +464,13 @@ function lowBits(tree: mut<Tree>, to: NumericDomain, value: ExpressionId): Expre
 
 export function convert(
     frame: mut<Frame>,
-    conversion: Convert,
+    conversion: NumericConversion,
     value: ExpressionId,
     site: FaultSite | null,
 ): ExpressionId {
     const from = conversion.from;
     const to = conversion.to;
-    if (conversion.rule.same(convertPreserve)) {
+    if (conversionRule(from, to).same(convertPreserve)) {
         return value;
     }
     if (floating(to)) {

@@ -1,0 +1,127 @@
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import type { Call } from "@core/bodies/expressions";
+import { MachineTarget } from "@core/operations/machine";
+import type { ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
+import { CallSignature } from "@core/storage/signature";
+import { Error, is, type mut, type uint32 } from "@platform/core";
+import { type List, rowAt, rowCount } from "@platform/list";
+import { Callable, DispatchSlot, Forward, type Invocation, Submissions } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
+import { returnsPlace } from "../../layout/loans/forms.js";
+import { replaceable } from "../../layout/model/shape.js";
+import { memberName, methodsName } from "../../layout/model/view.js";
+import { runtimeRetainTask } from "../../runtime/catalog.js";
+import type { Expression } from "../../tree/expression.js";
+import { applyChanges } from "../cleanup/ends.js";
+import { eventAt } from "../frame/events.js";
+import { create, type ExpressionId, invoke as callNative, member, reference } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { Stored } from "../values/place.js";
+import { viewed } from "../values/view.js";
+import { emitMachine } from "./machine.js";
+
+export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, inputs: List<Stored>): void {
+    const event = eventAt(source.body, call.handoff);
+    applyChanges(frame, event.changes);
+}
+
+function resultKey(source: Source, target: Invocation): boolean {
+    const signature = target.signature;
+    if (is<CallSignature>(signature)) {
+        return returnsPlace(source.program, signature);
+    }
+    const types = source.program.types;
+    return replaceable(types, types.resultType(signature), types.resultBinding(signature).access);
+}
+
+function nativeTarget(
+    frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, inputs: List<Stored>, forward: Forward | null,
+): ExpressionId {
+    const target = call.target.target;
+    if (forward !== null) {
+        const helper = frame.link.host(source.program, forward.number);
+        return reference(frame.link.tree, helper);
+    }
+    if (is<DispatchSlot>(target)) {
+        const receiver = rowAt(inputs, call.callee === null ? 0 : 1).value;
+        const table = member(frame.link.tree, receiver, methodsName);
+        return member(frame.link.tree, table, memberName(target.position));
+    }
+    if (is<Callable>(target) || is<Id<ClosureKey>>(target)) {
+        if (call.callee === null) {
+            throw new Error("Missing evaluated callable");
+        }
+        return rowAt(inputs, 0).value;
+    }
+    if (is<Id<ExternalKey>>(target)) {
+        const name = frame.link.external(source.program, target);
+        return reference(frame.link.tree, name);
+    }
+    if (is<Id<InstanceKey>>(target)) {
+        if (source.layout.classes.method(target.position)) {
+            const receiver = rowAt(inputs, call.callee === null ? 0 : 1).value;
+            return member(frame.link.tree, receiver, source.layout.classes.name(source.program, target));
+        }
+        const name = frame.link.instance(source.program, target);
+        return reference(frame.link.tree, name);
+    }
+    throw new Error("Machine instruction passed to a JS call");
+}
+
+export function invoke(
+    frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, inputs: List<Stored>, kernel: Forward | Submissions | null,
+): Stored {
+    const target = call.target.target;
+    const event = eventAt(source.body, call.invoke);
+    if (is<MachineTarget>(target)) {
+        return emitMachine(frame, source, target, inputs, event);
+    }
+    const callee = nativeTarget(frame, source, call, inputs, is<Forward>(kernel) ? kernel : null);
+    const first: uint32 = call.callee === null ? 0 : 1;
+    let args = new IdList<Expression>();
+    for (let i = first; i < rowCount(inputs); i += 1) {
+        const item = rowAt(inputs, i);
+        if (i === first && is<Id<InstanceKey>>(target) && source.layout.classes.method(target.position)) {
+            continue;
+        }
+        if (i === first && is<DispatchSlot>(target)) {
+            args.append(viewed(frame.link.tree, item.value));
+            continue;
+        }
+        const launch = is<Submissions>(kernel) ? rowAt(kernel.launches, i - first) : null;
+        if (launch !== null) {
+            const helper = frame.link.host(source.program, launch);
+            args.append(reference(frame.link.tree, helper));
+        } else {
+            args.append(item.value);
+        }
+        const key = item.key;
+        if (key !== null) {
+            args.append(key);
+        }
+    }
+    const keyed = resultKey(source, call.target);
+    if (keyed) {
+        args.append(frame.keys());
+    }
+    if (call.target.requiresExecutor) {
+        args.append(frame.executorValue());
+    }
+    const made = is<Id<InstanceKey>>(target) && source.layout.classes.constructs(source.program, target);
+    let value = made ? create(frame.link.tree, callee, args) : callNative(frame.link.tree, callee, args);
+    if (call.target.retainsTask) {
+        let retain = new IdList<Expression>();
+        retain.append(value);
+        retain.append(frame.link.taskFrame(source.program, source.layout.selection.facts.driver.frame));
+        retain.append(frame.executorValue());
+        value = frame.link.invoke(runtimeRetainTask, retain);
+    }
+    if (!keyed) {
+        return new Stored(value, null);
+    }
+    const base = frame.keep(value, "base");
+    const key = frame.returnedKey();
+    return new Stored(base, frame.keep(key, "key"));
+}

@@ -1,0 +1,570 @@
+import {
+    Literal, Element, Field, SharedField, ArmValue, FieldGroup, AppendRange,
+    Read,
+    Projection,
+    TypeTest,
+    Cast,
+    Scalar,
+    Negate,
+    Compare,
+    Prefix,
+    Conditional,
+    ShortCircuit,
+    Coalesce,
+    Construct,
+    Fill,
+    Interpolate,
+    FunctionValue,
+    Call,
+    Start,
+    Wait,
+} from "@core/bodies/expressions";
+import { BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
+import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import type { Suspension, Use } from "@program/targets/control/events";
+import { Forward, type Invocation, type Submissions } from "@program/targets/control/bodies";
+import { Address, content, fieldRow, Stored } from "../values/place.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+
+import { IdList } from "@base/identity/list";
+import { appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
+import { NoWork } from "@program/targets/control/cleanup";
+import { BoundCheck, EntryKey, type Event, Path } from "@program/targets/control/events";
+import { ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
+import { runtimeBackground, runtimeTakeTask } from "../../runtime/catalog.js";
+import { Binding } from "../../tree/binding.js";
+import { Assign, Choice, Element as Index, type Expression, type FieldValue } from "../../tree/expression.js";
+import { operatorAdd, operatorAnd, operatorAwait, operatorCoalesce, operatorNot, operatorOr } from "../../tree/operator.js";
+import { Constant, Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
+import { applyChanges } from "../cleanup/ends.js";
+import { onExit, protectedWork } from "../cleanup/entries.js";
+import { releaser } from "../cleanup/release.js";
+import { named } from "../frame/bindings.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
+import { binary, type ExpressionId, integer, member, object, reference, unary } from "../frame/expression.js";
+import { FaultSite } from "../frame/frame.js";
+import { resume, suspend } from "../suspension/resume.js";
+import { emptyArray, emptyList, zeroArray } from "../values/array.js";
+import { constantValue } from "../values/constant.js";
+import { arithmetic, convert, relation, single } from "../values/number.js";
+import { formatted, joined } from "../values/text.js";
+import { active, present, untagged, widen, widensByArm } from "../values/union.js";
+import { buildView } from "../values/view.js";
+import { checkBound } from "./bounds.js";
+import { handoff, invoke } from "./calls.js";
+import { closure } from "./closures.js";
+import { appendRange, installField, installGroup } from "./construction.js";
+import { observe, save } from "./places.js";
+
+
+export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored {
+    const site = source.body.expression(id).site;
+    const mark = frame.link.tree.current;
+    frame.link.from(source.program, site);
+    const result = selected(frame, source, id);
+    frame.link.tree.from(mark);
+    return result;
+}
+
+export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
+    const value = writeExpression(frame, source, use.expression);
+    const observed = observe(frame, source, use, value);
+    const saved = save(frame, source, use, observed);
+    const event = eventAt(source.body, use.observe);
+    if (event.reachable) {
+        applyChanges(frame, event.changes);
+    }
+    return saved;
+}
+
+export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): Stored {
+    return new Stored(constantValue(frame.link, source.program, source.layout, node.constant), null);
+}
+
+export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Read): Stored {
+    const root = node.root;
+    if (is<BindingRef>(root)) {
+        return new Stored(frame.homes.value(root), null);
+    }
+    return new Stored(frame.link.constant(source.program, root), null);
+}
+
+export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): Stored {
+    const base = writeUse(frame, source, node.base);
+    const type = source.body.expression(node.base.expression).type;
+    const part = node.part;
+    let value = load(frame, base);
+    if (is<Field>(part)) {
+        value = member(frame.link.tree, value, fieldRow(source, type, part.position).name);
+    } else if (is<SharedField>(part)) {
+        if (source.layout.shapes.tagged(type)) {
+            value = member(frame.link.tree, value, "value");
+        }
+        value = member(frame.link.tree, value, part.name);
+    } else if (is<ArmValue>(part)) {
+        if (source.layout.shapes.encloses(type, part.type)) {
+            const nullable = source.layout.shapes.nullable(part.type);
+            const input = nullable ? frame.keep(value, null) : value;
+            value = untagged(frame.link.tree, input, nullable);
+        }
+    } else if (is<Element<Use>>(part)) {
+        value = frame.keep(value, null);
+        const given = writeUse(frame, source, part.selector);
+        let index = load(frame, given);
+        bounds(frame, source, part.bounds);
+        const shape = source.layout.shapes.at(type);
+        if (is<SliceShape>(shape)) {
+            const start = member(frame.link.tree, value, "start");
+            index = binary(frame.link.tree, operatorAdd, start, index);
+        }
+        if (is<SliceShape>(shape) || (is<ListShape>(shape) && shape.packed)) {
+            value = member(frame.link.tree, value, "data");
+        }
+        value = frame.link.tree.expressions.add(new Index(value, index));
+    }
+    return new Stored(value, null);
+}
+
+export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionRef, node: TypeTest<Use>): Stored {
+    const type = source.body.expression(node.value.expression).type;
+    const input = writeUse(frame, source, node.value);
+    const value = frame.keep(input.value, null);
+    let result = active(frame.link.tree, source.layout, type, value, rowAt(node.types, 0));
+    for (let i: uint32 = 1; i < rowCount(node.types); i += 1) {
+        const test = active(frame.link.tree, source.layout, type, value, rowAt(node.types, i));
+        result = binary(frame.link.tree, operatorOr, result, test);
+    }
+    return new Stored(result, null);
+}
+
+export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): Stored {
+    const input = writeUse(frame, source, node.value);
+    const from = source.body.expression(node.value.expression).type;
+    const to = source.body.expression(id).type;
+    const numeric = node.numeric;
+    if (numeric !== null) {
+        const site = fault(source, id, "Convert");
+        return new Stored(convert(frame, numeric, input.value, site), null);
+    }
+    const delivery = node.delivery;
+    if (delivery !== null) {
+        return new Stored(buildView(frame, source, delivery, input), null);
+    }
+    const value = widensByArm(source.layout, from, to) ? frame.keep(input.value, null) : input.value;
+    return new Stored(widen(frame.link.tree, source, from, to, value), input.key);
+}
+
+export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): Stored {
+    // Left spines can be much deeper than native or compiler recursion permits.
+    let parents = createList<ExpressionRef>();
+    let current = id;
+    let child = node.left;
+    while (true) {
+        const nested = source.body.expression(child.expression).kind;
+        if (!is<Scalar<Use>>(nested)) {
+            break;
+        }
+        appendRow(parents, current);
+        current = child.expression;
+        child = nested.left;
+    }
+    let left = writeUse(frame, source, child);
+    let height: uint32 = 0;
+    while (true) {
+        const row = source.body.expression(current);
+        frame.link.from(source.program, row.site);
+        const operation = row.kind;
+        if (!is<Scalar<Use>>(operation)) {
+            throw new Error("Invalid pending scalar");
+        }
+        const right = operation.right;
+        let value: ExpressionId;
+        if (right === null) {
+            value = single(frame, operation.operation, left.value);
+        } else {
+            const args = pair(frame, source, left.value, right);
+            value = arithmetic(frame, operation.operation, args.at(0), args.at(1), fault(source, current, "Arithmetic"));
+        }
+        height += 1;
+        if (height === 100) {
+            value = frame.keep(value, null);
+            height = 0;
+        }
+        left = new Stored(value, null);
+        if (rowCount(parents) === 0) {
+            return left;
+        }
+        current = popRow(parents);
+        const parent = source.body.expression(current).kind;
+        if (!is<Scalar<Use>>(parent)) {
+            throw new Error("Invalid scalar parent");
+        }
+        const observed = observe(frame, source, parent.left, left);
+        left = save(frame, source, parent.left, observed);
+        applyChanges(frame, eventAt(source.body, parent.left.observe).changes);
+    }
+}
+
+export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Negate<Use>): Stored {
+    const value = writeUse(frame, source, node.value);
+    return new Stored(unary(frame.link.tree, operatorNot, value.value), null);
+}
+
+export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Compare<Use>): Stored {
+    const left = writeUse(frame, source, node.left);
+    const args = pair(frame, source, left.value, node.right);
+    return new Stored(binary(frame.link.tree, relation(node.relation), args.at(0), args.at(1)), null);
+}
+
+export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): Stored {
+    for (let i: uint32 = 0; i < rowCount(node.effects); i += 1) {
+        const value = writeUse(frame, source, rowAt(node.effects, i));
+        frame.effect(value.value);
+    }
+    return writeUse(frame, source, node.result);
+}
+
+export function writeConditional(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Conditional<Use>): Stored {
+    const test = writeUse(frame, source, node.test);
+    frame.enter();
+    const yes = writeUse(frame, source, node.yes);
+    let first = frame.leave();
+    frame.enter();
+    const no = writeUse(frame, source, node.no);
+    let second = frame.leave();
+    if (first.count() === 0 && second.count() === 0 && yes.key === null && no.key === null) {
+        return new Stored(frame.link.tree.expressions.add(new Choice(test.value, yes.value, no.value)), null);
+    }
+    const result = temporary(frame, yes.key !== null);
+    assign(frame, first, result, yes);
+    assign(frame, second, result, no);
+    const a = frame.link.tree.block(first);
+    const b = frame.link.tree.block(second);
+    frame.statement(new If(test.value, a, b));
+    return result;
+}
+
+export function writeShortCircuit(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: ShortCircuit<Use>,
+): Stored {
+    return shortcut(frame, source, node.left, node.right, node.decisive);
+}
+
+export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Coalesce<Use>): Stored {
+    return shortcut(frame, source, node.left, node.fallback, null);
+}
+
+export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): Stored {
+    const type = source.body.expression(id).type;
+    const shape = source.layout.shapes.at(type);
+    const receiver = frame.homes.base(node.receiver);
+    let initial: ExpressionId;
+    if (is<ArrayShape>(shape)) {
+        initial = emptyArray(frame.link.tree, shape);
+    } else if (is<ListShape>(shape)) {
+        const zero = integer(frame.link.tree, 0);
+        initial = emptyList(frame.link, shape, zero);
+    } else {
+        initial = object(frame.link.tree, new IdList<FieldValue>());
+    }
+    frame.statement(new Constant(named(frame.link, receiver), initial));
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (is<AppendRange<Use>>(part)) {
+            const spread = writeUse(frame, source, part.source);
+            appendRange(frame, source, receiver, part, spread);
+        } else if (is<FieldGroup<Use>>(part)) {
+            const value = writeUse(frame, source, part.source);
+            installGroup(frame, source, part, value);
+            for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
+                const field = rowAt(part.fields, j);
+                const input = writeUse(frame, source, field.value);
+                installField(frame, source, receiver, field, input);
+            }
+        } else {
+            const input = writeUse(frame, source, part.value);
+            installField(frame, source, receiver, part, input);
+        }
+    }
+    applyChanges(frame, eventAt(source.body, node.complete).changes);
+    return new Stored(receiver, null);
+}
+
+export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Fill): Stored {
+    const shape = source.layout.shapes.at(source.body.expression(id).type);
+    if (!is<ArrayShape>(shape)) {
+        throw new Error("Fill requires a closed array shape");
+    }
+    return new Stored(zeroArray(frame.link.tree, source.layout.shapes, shape), null);
+}
+
+export function writeInterpolate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Interpolate<Use>): Stored {
+    let parts = new IdList<Expression>();
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        const type = source.body.expression(part.expression).type;
+        const value = writeUse(frame, source, part);
+        const text = formatted(frame, source, type, value.value);
+        parts.append(frame.keep(text, null));
+    }
+    return new Stored(joined(frame, parts), null);
+}
+
+export function writeFunctionValue(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: FunctionValue<Use>,
+    forward: Forward | null,
+): Stored {
+    let captures = createList<Stored>();
+    for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
+        const use = rowAt(node.captures, i);
+        const item = writeUse(frame, source, use);
+        const place = use.place;
+        if (place !== null && is<BindingRef>(place.root) && rowCount(place.path) === 0 &&
+            source.body.binding(place.root).storage.sharedCell) {
+            appendRow(captures, new Stored(frame.homes.base(place.root), null));
+        } else {
+            appendRow(captures, held(frame, item));
+        }
+    }
+    return new Stored(closure(frame, source, node, captures, forward), null);
+}
+
+export function writeCall(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Call<Use, Invocation>,
+    kernel: Forward | Submissions | null,
+): Stored {
+    let args = createList<Stored>();
+    const callee = node.callee;
+    if (callee !== null) {
+        const name = writeUse(frame, source, callee);
+        appendRow(args, held(frame, name));
+    }
+    const receiver = node.receiver;
+    if (receiver !== null) {
+        const item = writeUse(frame, source, receiver);
+        appendRow(args, held(frame, item));
+    }
+    const changes = eventAt(source.body, node.handoff).changes;
+    for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
+        const item = writeUse(frame, source, rowAt(node.inputs, i));
+        const save = i + 1 < rowCount(node.inputs) || rowCount(changes) !== 0;
+        appendRow(args, save ? held(frame, item) : item);
+    }
+    handoff(frame, source, node, args);
+    const event = eventAt(source.body, node.invoke);
+    const value = invoke(frame, source, node, args, kernel);
+    return delivery(frame, source, event, value);
+}
+
+export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Start<Use>): Stored {
+    const task = writeUse(frame, source, node.task);
+    if (!node.background) {
+        return task;
+    }
+    const type = source.program.types.argument(source.body.expression(node.task.expression).type, 0);
+    let inputs = new IdList<Expression>();
+    inputs.append(task.value);
+    inputs.append(releaser(frame.link, source.program, source.layout, type));
+    inputs.append(frame.link.taskFrame(source.program, source.layout.selection.facts.driver.frame));
+    inputs.append(frame.executorValue());
+    return new Stored(frame.link.invoke(runtimeBackground, inputs), null);
+}
+
+export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
+    const task = writeUse(frame, source, node.task);
+    const driver = source.layout.selection.facts.driver;
+    const promise = driver.frame === null ? task.value : frame.link.invoke1(runtimeTakeTask, task.value);
+    const waiting = node.waiting;
+    suspend(frame, source, waiting);
+    const value = unary(frame.link.tree, operatorAwait, promise);
+    const result = delivery(frame, source, eventAt(source.body, waiting.point), new Stored(value, null));
+    const saved = held(frame, result);
+    resume(frame, source, waiting, rowAt(waiting.cases, 0));
+    return saved;
+}
+
+function selected(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored {
+    const row = source.body.expression(id);
+    const kind = row.kind;
+    if (is<Literal>(kind)) {
+        return writeLiteral(frame, source, id, kind);
+    }
+    if (is<Read>(kind)) {
+        return writeRead(frame, source, id, kind);
+    }
+    if (is<Projection<Use>>(kind)) {
+        return writeProjection(frame, source, id, kind);
+    }
+    if (is<TypeTest<Use>>(kind)) {
+        return writeTypeTest(frame, source, id, kind);
+    }
+    if (is<Cast<Use>>(kind)) {
+        return writeCast(frame, source, id, kind);
+    }
+    if (is<Scalar<Use>>(kind)) {
+        return writeScalar(frame, source, id, kind);
+    }
+    if (is<Negate<Use>>(kind)) {
+        return writeNegate(frame, source, id, kind);
+    }
+    if (is<Compare<Use>>(kind)) {
+        return writeCompare(frame, source, id, kind);
+    }
+    if (is<Prefix<Use>>(kind)) {
+        return writePrefix(frame, source, id, kind);
+    }
+    if (is<Conditional<Use>>(kind)) {
+        return writeConditional(frame, source, id, kind);
+    }
+    if (is<ShortCircuit<Use>>(kind)) {
+        return writeShortCircuit(frame, source, id, kind);
+    }
+    if (is<Coalesce<Use>>(kind)) {
+        return writeCoalesce(frame, source, id, kind);
+    }
+    if (is<Construct<Use>>(kind)) {
+        return writeConstruct(frame, source, id, kind);
+    }
+    if (is<Fill>(kind)) {
+        return writeFill(frame, source, id, kind);
+    }
+    if (is<Interpolate<Use>>(kind)) {
+        return writeInterpolate(frame, source, id, kind);
+    }
+    if (is<FunctionValue<Use>>(kind)) {
+        return writeFunctionValue(frame, source, id, kind, is<Forward>(row.kernel) ? row.kernel : null);
+    }
+    if (is<Call<Use, Invocation>>(kind)) {
+        return writeCall(frame, source, id, kind, row.kernel);
+    }
+    if (is<Start<Use>>(kind)) {
+        return writeStart(frame, source, id, kind);
+    }
+    if (is<Wait<Use, Suspension>>(kind)) {
+        return writeWait(frame, source, id, kind);
+    }
+    throw new Error("Unknown selected expression");
+}
+
+function load(frame: mut<Frame>, value: Stored): ExpressionId {
+    return value.key === null ? value.value : content(frame.link.tree, new Address(value.value, value.key, null));
+}
+
+function held(frame: mut<Frame>, value: Stored): Stored {
+    const base = frame.keep(value.value, null);
+    const key = value.key;
+    return new Stored(base, key === null ? null : frame.keep(key, "key"));
+}
+
+export function bounds(frame: mut<Frame>, source: Source, point: Point): void {
+    const event = eventAt(source.body, point);
+    const check = event.check;
+    if (event.reachable && is<BoundCheck>(check)) {
+        checkBound(frame, source, check, event.site);
+    }
+}
+
+function fault(source: Source, id: ExpressionRef, name: string): FaultSite | null {
+    const row = source.body.expression(id);
+    for (let i: uint32 = 0; i < rowCount(row.events); i += 1) {
+        const event = rowAt(row.events, i);
+        if (event.reachable && event.check !== null) {
+            return new FaultSite(name, event.site);
+        }
+    }
+    return null;
+}
+
+function pair(frame: mut<Frame>, source: Source, left: ExpressionId, right: Use): IdList<Expression> {
+    frame.enter();
+    const value = writeUse(frame, source, right);
+    const statements = frame.leave();
+    let pair = new IdList<Expression>();
+    pair.append(statements.count() === 0 ? left : frame.keep(left, null));
+    for (let i: uint32 = 0; i < statements.count(); i += 1) {
+        frame.include(statements.at(i));
+    }
+    pair.append(value.value);
+    return move(pair);
+}
+
+function variable(frame: mut<Frame>): ExpressionId {
+    const id = frame.link.tree.bindings.add(new Binding(null));
+    frame.statement(new Variable(id, null));
+    return reference(frame.link.tree, id);
+}
+
+function temporary(frame: mut<Frame>, keyed: boolean): Stored {
+    const base = variable(frame);
+    return new Stored(base, keyed ? variable(frame) : null);
+}
+
+function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result: Stored, value: Stored): void {
+    const write = frame.link.tree.expressions.add(new Assign(result.value, value.value));
+    items.append(frame.link.tree.addStatement(new Evaluate(write)));
+    const key = result.key;
+    const other = value.key;
+    if (key !== null && other !== null) {
+        const store = frame.link.tree.expressions.add(new Assign(key, other));
+        items.append(frame.link.tree.addStatement(new Evaluate(store)));
+    }
+}
+
+function shortcut(frame: mut<Frame>, source: Source, left: Use, right: Use, decisive: boolean | null): Stored {
+    const initial = writeUse(frame, source, left);
+    frame.enter();
+    const alternative = writeUse(frame, source, right);
+    let items = frame.leave();
+    if (items.count() === 0 && initial.key === null && alternative.key === null) {
+        const op = decisive === null ? operatorCoalesce : decisive ? operatorOr : operatorAnd;
+        return new Stored(binary(frame.link.tree, op, initial.value, alternative.value), null);
+    }
+    const result = temporary(frame, initial.key !== null);
+    let before = new IdList<Statement>();
+    assign(frame, before, result, initial);
+    for (let i: uint32 = 0; i < before.count(); i += 1) {
+        frame.include(before.at(i));
+    }
+    assign(frame, items, result, alternative);
+    const body = frame.link.tree.block(items);
+    const test = decisive === null ? present(frame.link.tree, result.value) : result.value;
+    const enter = decisive === false ? test : unary(frame.link.tree, operatorNot, test);
+    frame.statement(new If(enter, body, null));
+    return result;
+}
+
+function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored): Stored {
+    if (!event.reachable) {
+        return value;
+    }
+    const outcomes = outcomesAt(event, frame.context);
+    const failed = outcomes.failed;
+    let result = value;
+    if (is<Path>(failed)) {
+        const entry = rowAt(frame.cleanup.entries, failed.transfer.entry.position);
+        if (!is<NoWork>(entry.start) || is<EntryKey>(entry.success) ||
+            rowCount(failed.transfer.changes) !== 0 || rowCount(entry.changes) !== 0) {
+            result = temporary(frame, value.key !== null);
+            let items = new IdList<Statement>();
+            assign(frame, items, result, value);
+            const block = frame.link.tree.block(items);
+            protectedWork(frame, source, block, failed.transfer, null);
+        }
+    }
+    if (rowCount(event.changes) !== 0 || is<Path>(outcomes.completed)) {
+        result = held(frame, result);
+        applyChanges(frame, event.changes);
+        onExit(frame, source, outcomes.completed);
+    }
+    return result;
+}

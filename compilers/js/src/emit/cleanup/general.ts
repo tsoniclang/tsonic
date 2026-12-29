@@ -1,0 +1,56 @@
+import { Error, is, type mut } from "@platform/core";
+import { rowAt } from "@platform/list";
+import { type Entry, Guarded, Install, type StepRef } from "@program/targets/control/cleanup";
+import type { Block } from "../../tree/block.js";
+import { Group, If } from "../../tree/statement.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { applyChanges, sampled, writeEnd } from "./ends.js";
+import { protectedWork } from "./entries.js";
+
+function arm(frame: mut<Frame>, source: Source, entry: Entry, step: StepRef | null, install: Block | null): Block {
+    frame.enter();
+    if (step !== null) {
+        writeGeneral(frame, source, entry, step, install);
+    }
+    const items = frame.leave();
+    return frame.link.tree.block(items);
+}
+
+export function writeGeneral(
+    frame: mut<Frame>, source: Source, entry: Entry, start: StepRef, installation: Block | null,
+): void {
+    let next: StepRef | null = start;
+    while (next !== null) {
+        if (next.plan.owner.serial !== frame.cleanup.owner.serial) {
+            throw new Error("Foreign cleanup plan");
+        }
+        const plan = rowAt(frame.cleanup.generals, next.plan.position);
+        const step = rowAt(plan.steps, next.position);
+        if (is<Guarded>(step)) {
+            const test = sampled(frame, step.sample);
+            const yes = arm(frame, source, entry, step.yes, installation);
+            const no = step.no === null ? null : arm(frame, source, entry, step.no, installation);
+            frame.statement(new If(test, yes, no));
+            return;
+        }
+        applyChanges(frame, step.before);
+        const work = step.work;
+        const failure = step.failure;
+        if (is<Install>(work)) {
+            if (installation === null || work.entry.owner.serial !== entry.key.owner.serial) {
+                throw new Error("Missing prepared replacement");
+            }
+            frame.statement(new Group(null, installation));
+        } else if (failure === null) {
+            writeEnd(frame, source, work, step.site);
+        } else {
+            frame.enter();
+            writeEnd(frame, source, work, step.site);
+            const items = frame.leave();
+            const block = frame.link.tree.block(items);
+            protectedWork(frame, source, block, failure, installation);
+        }
+        next = step.success;
+    }
+}

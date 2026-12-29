@@ -1,5 +1,5 @@
 import { IdList } from "@base/identity/list";
-import type { Conversion, Verified } from "@core/bodies/verified";
+import type { Source } from "../frame/source.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
@@ -71,15 +71,11 @@ function tagged(tree: mut<Tree>, arm: uint32, value: ExpressionId): ExpressionId
 }
 
 // An untagged source may need a test per possible arm. Unwrapping needs a test only for absence.
-export function widensByArm(layout: Layout, conversion: Conversion): boolean {
-    const from = layout.shapes.tagged(conversion.from);
-    if (from === layout.shapes.tagged(conversion.to) || conversion.possible.count === 1) {
-        return false;
-    }
-    return !from || conversion.absent;
+export function widensByArm(layout: Layout, from: TypeId, to: TypeId): boolean {
+    return layout.shapes.tagged(from) !== layout.shapes.tagged(to) &&
+        (layout.shapes.nullable(from) || is<UnionShape>(layout.shapes.at(from)));
 }
 
-// The value of a tagged union without its tag. The union is used twice if it can be absent.
 export function untagged(tree: mut<Tree>, value: ExpressionId, nullable: boolean): ExpressionId {
     const inside = member(tree, value, "value");
     if (!nullable) {
@@ -111,33 +107,24 @@ export function inUnion(
     return widenArm(tree, layout, arm, value);
 }
 
-export function widen(
-    tree: mut<Tree>,
-    code: Verified,
-    layout: Layout,
-    conversion: Conversion,
-    value: ExpressionId,
-): ExpressionId {
-    const from = layout.shapes.tagged(conversion.from);
-    if (from === layout.shapes.tagged(conversion.to)) {
+export function widen(tree: mut<Tree>, source: Source, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+    const layout = source.layout;
+    if (layout.shapes.tagged(from) === layout.shapes.tagged(to)) {
         return value;
     }
-    const possible = conversion.possible;
-    if (possible.count === 1 && conversion.absent) {
-        return value;
+    if (layout.shapes.tagged(from)) {
+        return untagged(tree, value, layout.shapes.nullable(from));
     }
-    if (from) {
-        return untagged(tree, value, conversion.absent);
+    const shape = layout.shapes.at(from);
+    if (!is<UnionShape>(shape)) {
+        return inUnion(tree, layout, to, from, value);
     }
-    const payload = conversion.payload;
-    if (payload !== null && !conversion.absent) {
-        return widenArm(tree, layout, payload, value);
-    }
-    let result = widenArm(tree, layout, code.at(possible, possible.count - 1), value);
-    for (let position = possible.count - 1; position > 0; position -= 1) {
-        const arm = code.at(possible, position - 1);
+    const types = source.program.types;
+    let result = widenArm(tree, layout, types.alternative(from, shape.count - 1), value);
+    for (let i = shape.count - 1; i > 0; i -= 1) {
+        const arm = types.alternative(from, i - 1);
         const yes = widenArm(tree, layout, arm, value);
-        const test = active(tree, layout, conversion.from, value, arm);
+        const test = active(tree, layout, from, value, arm);
         result = tree.expressions.add(new Choice(test, yes, result));
     }
     return result;

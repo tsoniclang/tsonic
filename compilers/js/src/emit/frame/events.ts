@@ -1,0 +1,100 @@
+import { Point, StatementRef } from "@core/bodies/structure";
+import { Error, type borrow, is, type uint32 } from "@platform/core";
+import { type List, rowAt, rowCount } from "@platform/list";
+import type { SelectedBody } from "@program/targets/control/bodies";
+import {
+    type Arrival, BreakTo, CatchAt, Closing, type Context, ContinueAt, type Event,
+    FinalizeAt, Finish, Normal, Outcomes, Raise, type Reason, ReturnResult,
+} from "@program/targets/control/events";
+
+export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
+    const node = point.node;
+    if (is<StatementRef>(node)) {
+        return rowAt(body.statement(node).events, point.phase);
+    }
+    return rowAt(body.expression(node).events, point.phase);
+}
+
+function samePoint(left: Point, right: Point): boolean {
+    return left.phase === right.phase && left.node.owner.serial === right.node.owner.serial &&
+        is<StatementRef>(left.node) === is<StatementRef>(right.node) && left.node.position === right.node.position;
+}
+
+function sameClosing(left: List<Point>, right: List<Point>): boolean {
+    if (rowCount(left) !== rowCount(right)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(left); i += 1) {
+        if (!samePoint(rowAt(left, i), rowAt(right, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sameReason(left: Reason, right: Reason): boolean {
+    if (is<BreakTo>(left)) {
+        return is<BreakTo>(right) && left.loop.position === right.loop.position;
+    }
+    if (is<ContinueAt>(left)) {
+        return is<ContinueAt>(right) && left.loop.position === right.loop.position;
+    }
+    return (is<Closing>(left) && is<Closing>(right)) || (is<Raise>(left) && is<Raise>(right)) ||
+        (is<ReturnResult>(left) && is<ReturnResult>(right)) || (is<Normal>(left) && is<Normal>(right));
+}
+
+function sameArrival(left: Arrival, right: Arrival): boolean {
+    if (is<Finish>(left)) {
+        return is<Finish>(right);
+    }
+    if (is<FinalizeAt>(left)) {
+        return is<FinalizeAt>(right) && left.body.position === right.body.position;
+    }
+    if (is<CatchAt>(left)) {
+        if (!is<CatchAt>(right) || left.handler.position !== right.handler.position) {
+            return false;
+        }
+        const x = left.error;
+        const y = right.error;
+        return x === null ? y === null : y !== null && x.position === y.position;
+    }
+    return is<Point>(right) && samePoint(left, right);
+}
+
+function matches(left: Context, right: Context): boolean {
+    if (!sameClosing(left.closing, right.closing) || rowCount(left.waiting) !== rowCount(right.waiting)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(left.waiting); i += 1) {
+        const x = rowAt(left.waiting, i);
+        const y = rowAt(right.waiting, i);
+        const a = x.pending.payload;
+        const b = y.pending.payload;
+        if (!samePoint(x.protect, y.protect) || !sameClosing(x.closing, y.closing) ||
+            !sameReason(x.pending.reason, y.pending.reason) || !x.pending.mode.same(y.pending.mode) ||
+            (a === null ? b !== null : b === null || a.position !== b.position) ||
+            rowCount(x.resume) !== rowCount(y.resume)) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < rowCount(x.resume); j += 1) {
+            if (!sameArrival(rowAt(x.resume, j), rowAt(y.resume, j))) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+export function outcomesAt(event: Event, active: Context): borrow<Outcomes, event> {
+    const variants = event.outcomes;
+    if (is<Outcomes>(variants)) {
+        return variants;
+    }
+    for (let i: uint32 = 0; i < rowCount(variants); i += 1) {
+        const row = rowAt(variants, i);
+        if (matches(row.context, active)) {
+            return row;
+        }
+    }
+    throw new Error("Missing selected departure for this waiting and closing context");
+}

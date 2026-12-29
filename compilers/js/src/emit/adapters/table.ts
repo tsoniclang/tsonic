@@ -14,7 +14,7 @@ import type { Tree } from "../../tree/tree.js";
 import { Closed } from "../frame/closed.js";
 import { type ExpressionId, member, object, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { releaseEntry } from "../releases/unwind.js";
+import { releaseEntry } from "../cleanup/unwind.js";
 import { viewName } from "../values/view.js";
 
 // The functions of the class, and its release.

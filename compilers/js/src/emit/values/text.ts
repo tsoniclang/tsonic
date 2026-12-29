@@ -1,13 +1,9 @@
-import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
-import type { Join } from "@core/operations/build";
-import { type Constant, ScalarConstant } from "@core/storage/constant";
-import type { Taken } from "@core/storage/place";
+import type { IdList } from "@base/identity/list";
 import { domainFloat16, domainBFloat16, domainFloat32 } from "@names/declarations/standard";
 import { floating, kindChar } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { is, type mut, type uint32 } from "@platform/core";
-import { formString, NumberShape } from "../../layout/model/shape.js";
+import { NumberShape } from "../../layout/model/shape.js";
 import {
     type RuntimeFunction,
     runtimeShowHalf,
@@ -20,17 +16,7 @@ import { intrinsicFromCodePoint } from "../../tree/intrinsic.js";
 import { operatorAdd } from "../../tree/operator.js";
 import { binary, type ExpressionId, intrinsic1, text } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { incoming } from "./place.js";
 import { type Source } from "../frame/source.js";
-
-// The type of a part, or null for a text that is a constant.
-function partType(source: Source, value: Taken): TypeId | null {
-    if (!is<Id<Constant>>(value)) {
-        return source.slot(value).type;
-    }
-    const constant = source.program.value(value);
-    return is<ScalarConstant>(constant) ? constant.type : null;
-}
 
 // Only floating formats need a runtime formatter.
 function shown(source: Source, type: TypeId | null): RuntimeFunction | null {
@@ -47,31 +33,18 @@ function shown(source: Source, type: TypeId | null): RuntimeFunction | null {
     return shape.domain.same(domainFloat32) ? runtimeShowSingle : runtimeShowDouble;
 }
 
-// a + b + c. It begins with a text, because `+` would add two numbers.
-export function joined(frame: mut<Frame>, source: Source, operation: Join): ExpressionId {
-    let parts = new IdList<Expression>();
-    let texts = false;
-    for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
-        const value = source.code.body.taken(source.code.body.at(operation.parts, position));
-        const type = partType(source, value);
-        const given = incoming(frame, source, value, false).value;
-        const characterPart = type !== null && source.program.types.kind(type).same(kindChar);
-        const show = shown(source, type);
-        if (characterPart) {
-            parts.append(intrinsic1(frame.link.tree, intrinsicFromCodePoint, given));
-        } else {
-            parts.append(show === null ? given : frame.link.invoke1(show, given));
-        }
-        if (
-            position < 2 &&
-            (type === null || characterPart || show !== null || source.layout.shapes.form(type).same(formString))
-        ) {
-            texts = true;
-        }
+export function formatted(frame: mut<Frame>, source: Source, type: TypeId, value: ExpressionId): ExpressionId {
+    if (source.program.types.kind(type).same(kindChar)) {
+        return intrinsic1(frame.link.tree, intrinsicFromCodePoint, value);
     }
-    let result = texts ? parts.at(0) : text(frame.link.tree, "");
-    for (let position: uint32 = texts ? 1 : 0; position < parts.count(); position += 1) {
-        result = binary(frame.link.tree, operatorAdd, result, parts.at(position));
+    const show = shown(source, type);
+    return show === null ? value : frame.link.invoke1(show, value);
+}
+
+export function joined(frame: mut<Frame>, parts: IdList<Expression>): ExpressionId {
+    let result = text(frame.link.tree, "");
+    for (let i: uint32 = 0; i < parts.count(); i += 1) {
+        result = binary(frame.link.tree, operatorAdd, result, parts.at(i));
     }
     return result;
 }

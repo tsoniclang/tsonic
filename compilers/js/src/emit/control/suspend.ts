@@ -30,7 +30,7 @@ import { type Frame, receipt } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
 import type { Link } from "../frame/link.js";
 import { incoming, Stored } from "../values/place.js";
-import { releaser } from "../releases/release.js";
+import { releaser } from "../cleanup/release.js";
 import { give, variable } from "../slots/result.js";
 import type { Source } from "../frame/source.js";
 

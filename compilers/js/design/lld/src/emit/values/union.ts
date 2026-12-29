@@ -1,3 +1,4 @@
+import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { type mut } from "@platform/core";
@@ -37,6 +38,6 @@ export function inUnion(
 }
 
 /** [lld] Change the representation of the selected arms, preserving null and payload identity. */
-export function widen(tree: mut<Tree>, layout: Layout, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+export function widen(tree: mut<Tree>, source: Source, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     design();
 }

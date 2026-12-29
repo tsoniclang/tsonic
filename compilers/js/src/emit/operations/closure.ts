@@ -20,7 +20,7 @@ import type { Homes } from "../slots/homes.js";
 import { incoming, Stored } from "../values/place.js";
 import { assign, boxed, keyName, variable } from "../slots/result.js";
 import type { Source } from "../frame/source.js";
-import { endParameter, Parts } from "../releases/unwind.js";
+import { endParameter, Parts } from "../cleanup/unwind.js";
 
 // The place with constants for its base and its indexes, so that it means the same later.
 function pinned(frame: mut<Frame>, value: ExpressionId): ExpressionId {
