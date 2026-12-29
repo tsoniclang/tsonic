@@ -120,18 +120,18 @@ test("a library async entry checks for a loop even without a suspension", () => 
     assert.equal(diagnostic, null);
     const entry = project.files.find(file => file.path === "lib.rs").text;
     assert.match(entry, /pub fn run\(\) -> Result<tsonic_runtime::task::Task<i32>, tsonic_runtime::Failure>/);
-    assert.match(entry, /start::require\(.*\)\?; tsonic_runtime::task::begin\(crate::\w+::\w+\(\),/);
+    assert.match(entry, /tsonic_runtime::task::started\(crate::\w+::\w+\(\),/);
     assert.doesNotMatch(entry, /async fn run|start::checked/);
 });
 
-test("a library may start tasks after checking its caller's loop", () => {
+test("a returned task starts without an ambient loop", () => {
     const { project, diagnostic } = emit(`
         async function work(): Task<int32> { return 3; }
         export function run(): Task<int32> { return work(); }
     `);
     assert.equal(diagnostic, null);
-    assert.match(project.files.find(file => file.path === "lib.rs").text, /start::require\(.*\)\?; let result/);
-    assert.ok(project.files.some(file => file.text.includes("task::begin(")));
+    assert.doesNotMatch(project.files.find(file => file.path === "lib.rs").text, /start::require/);
+    assert.ok(project.files.some(file => file.text.includes("task::started(")));
 });
 
 test("recursive constant arms allocate the same blocks as runtime values", () => {
@@ -208,7 +208,7 @@ export function run(): Task<int32> {
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         assert.match(text, /pub async unsafe fn closure_\d+\(.*\*mut /);
-        assert.match(text, /task::begin\(closure_\d+\(_env\.cast\(\)\)/);
+        assert.match(text, /task::started\(closure_\d+\(_env\.cast\(\)\)/);
         assert.match(text, /\(\*environment\d+\)\.field0[\s\S]*task::local\([\s\S]*\.wait\(\)\.await/);
         checkClient(
             project,
@@ -228,7 +228,7 @@ export async function run(): Task<void> {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /task::begin\(closure_\d+\(\), \|value\| \{ tsonic_runtime::Release::release/);
+    assert.match(text, /task::started\(closure_\d+\(\), \|value\| \{ tsonic_runtime::Release::release/);
 });
 
 test("an async function taken by name starts when called through a function value", () => {
@@ -241,7 +241,7 @@ test("an async function taken by name starts when called through a function valu
     `);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /call: \|_env\| tsonic_runtime::task::begin\(crate::/);
+    assert.match(text, /call: \|_env\| tsonic_runtime::task::started\(crate::/);
 });
 
 test("a single formatted float does not allocate a second text", () => {
@@ -357,7 +357,8 @@ export function main(): Task<void> { return work(); }`,
     );
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "main.rs").text;
-    assert.match(text, /start::run_task\(async \{ \w+::\w+\(\)\??\.wait\(\)\.await \}\)/);
+    assert.match(text, /start::plain\(\|\| \{ \w+::\w+\(\)/);
+    assert.ok(project.files.some(file => file.text.includes(".wait().await")));
 });
 
 test("an async interface implementation starts its task at the slot call", () => {
@@ -370,7 +371,7 @@ function apply(job: Work): Task<int32> { return job.read(); }
 export function run(): Task<int32> { return apply(new Job()); }`);
     assert.equal(diagnostic, null);
     const types = project.files.find(file => file.path === "tsonic_types.rs").text;
-    assert.match(types, /fn call_0\(&self\).*task::begin\(unsafe \{ crate::\w+::\w+\(self\) \},/);
+    assert.match(types, /fn call_0\(&self\).*task::started\(unsafe \{ crate::\w+::\w+\(self\) \},/);
 });
 
 test("a view can be inspected and consumed without returning the underlying loan", () => {
@@ -593,12 +594,12 @@ export async function run(): Task<int32> {
     const text = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.doesNotMatch(text, /task::ready/);
     assert.equal(text.match(/task::local\(/g)?.length, 3, text);
-    assert.equal(text.match(/task::begin\(/g)?.length, 1, text);
+    assert.equal(text.match(/task::started\(/g)?.length, 1, text);
     runClient(
         project,
         `
 fn main() {
-    let answer = tsonic_runtime::start::finish(async {
+    let answer = library::case_driver::finish(async {
         match library::run()?.wait().await {
             tsonic_runtime::task::Delivery::Delivered(n) => Ok(n),
             _ => panic!("undelivered task")
@@ -635,7 +636,7 @@ export function branch(fail: boolean): boolean {
         project,
         `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         assert!(library::branch(false)?);
         assert_eq!(library::branch(true).unwrap_err().message().as_str(), "after");
         Ok(())

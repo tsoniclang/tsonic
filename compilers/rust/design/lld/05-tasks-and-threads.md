@@ -13,13 +13,6 @@ Pin Rust futures before polling. Resume each wait with a typed outcome including
 | `runtime/async/task` | the block of a task: head, start, `Waker`, result, close | |
 | `runtime/async/sequence` | individual requests, `AsyncSequence`, the cell for an item | |
 | `runtime/async/traversal` | `Sequence`, unopened inputs, running and forwarding a round | |
-| `runtime/async/turns` | deliver a ready task on the supplied executor | scheduling policy |
-| `runtime/async/inbox` | what arrives from other threads | |
-| `runtime/async/poller` | descriptors, the wait of the system, idle time | |
-| `runtime/async/times` | platform deadline conversion | timer queue |
-| `runtime/async/pool` | single job handoff and outcome | worker policy |
-| `runtime/async/wait` | what a native file can wait for | |
-| `runtime/async/events` | native registrations | checked transfers |
 | `runtime/async/start` | an entry from its call to the exit code | |
 | `selection/exports`, `emit/module` | the functions in front of exported ones | |
 

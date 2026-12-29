@@ -1,3 +1,4 @@
+import { frameModule } from "./boundary/frame.mjs";
 import { temporaryDirectory } from "./temporary.mjs";
 import assert from "node:assert/strict";
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -82,6 +83,9 @@ function client(folder, row) {
             text += "\n#[allow(dead_code)]\nmod boundary {\n" + row.output.support + "\n}\n";
         }
         if (file.path === "lib.rs" && row.calls.length) {
+            if (!row.output.frame && row.output.manifest.exports.some(entry => entry.waits || entry.task)) {
+                text += frameModule;
+            }
             const warm = row.output.files
                 .flatMap(file => file.statics)
                 .map(name => `    std::sync::LazyLock::force(&crate::${name});`);

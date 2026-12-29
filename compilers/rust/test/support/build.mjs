@@ -1,3 +1,4 @@
+import { frameModule } from "./boundary/frame.mjs";
 import { stagePlatform } from "../programs/applications/packages.mjs";
 import { temporaryDirectory } from "./temporary.mjs";
 import assert from "node:assert/strict";
@@ -150,7 +151,8 @@ export function runClient(project, client, release = false) {
         writeFileSync(file, text);
     }
     for (const file of project.files) {
-        write("library/" + file.path, file.text);
+        const driver = file.path === "lib.rs" && !project.frame && client.includes("library::case_driver::");
+        write("library/" + file.path, file.text + (driver ? frameModule : ""));
     }
     const dependency = `tsonic_runtime = { path = ${JSON.stringify(runtime)} }`;
     write(

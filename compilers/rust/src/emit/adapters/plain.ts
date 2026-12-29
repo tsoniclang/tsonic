@@ -1,7 +1,6 @@
 import type { Selection } from "@program/targets/selection/selection";
 import { bodyExecutor, externalExecutor, valueExecutor } from "../../machine/driver.js";
 import { Arity } from "../../tree/type.js";
-import type { Origin } from "@core/storage/origin";
 import type { BodyForm } from "@core/bodies/function";
 import type { TypeId } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
@@ -9,7 +8,6 @@ import type { CallableConstant } from "@core/storage/constant";
 import type { InstanceKey } from "@core/storage/key";
 import type { Forms } from "../types/typing.js";
 import { Instance, type Closure } from "@core/bodies/function";
-import { placeText } from "../frame/link.js";
 import { is, type borrow, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { concat } from "../../platform/format.js";
@@ -19,9 +17,9 @@ import { FunctionValue, TaskStart } from "../../tree/expression.js";
 
 export function invocationEffect(forms: Forms, body: Instance | Closure, number: uint32): TaskStart | boolean {
     if (is<Instance>(body)) {
-        return effect(forms, body.form, number, body.signature.result, body.origin);
+        return effect(forms, body.form, number, body.signature.result);
     }
-    return effect(forms, body.form, number, body.signature.result, body.origin);
+    return effect(forms, body.form, number, body.signature.result);
 }
 
 export function plain(forms: Forms, row: CallableConstant): FunctionValue {
@@ -50,7 +48,7 @@ export function plain(forms: Forms, row: CallableConstant): FunctionValue {
     );
 }
 
-function effect(forms: Forms, form: BodyForm, number: uint32, result: TypeId, origin: Origin): TaskStart | boolean {
+function effect(forms: Forms, form: BodyForm, number: uint32, result: TypeId): TaskStart | boolean {
     if (form.yields) {
         return false;
     }
@@ -59,10 +57,5 @@ function effect(forms: Forms, form: BodyForm, number: uint32, result: TypeId, or
         return selected.failures.body(number);
     }
     const output = forms.program.types.argument(result, 0);
-    return new TaskStart(
-        placeText(forms.program, origin),
-        forms.layout.releasePolicy(output),
-        selected.driver.executor !== null,
-        bodyExecutor(selected, number),
-    );
+    return new TaskStart(forms.layout.releasePolicy(output), bodyExecutor(selected, number));
 }
