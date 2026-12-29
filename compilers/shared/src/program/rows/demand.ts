@@ -16,7 +16,7 @@ import type {
     ModuleConstantId,
 } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import type { ModuleId } from "../../source/project.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -80,6 +80,19 @@ export class Demand implements ImplicitlyCopyable {
     }
 }
 
+// The selected entries and their first-demand edges always belong to one program.
+export class DemandGraph {
+    readonly program: borrow<Program, program>;
+    readonly entries: borrow<List<Entry>, entries>;
+    readonly rows: borrow<List<Demand>, rows>;
+
+    constructor(program: Program, entries: List<Entry>, rows: List<Demand>) {
+        this.program = program;
+        this.entries = entries;
+        this.rows = rows;
+    }
+}
+
 // A dense index of selected rows. Keep body numbers and provider ids in the original program.
 export class DemandIndex {
     private jobs: PairIndex;
@@ -93,14 +106,10 @@ export class DemandIndex {
 
     readonly driver: DriverBodies;
 
-    constructor(
-        program: Program,
-        bodies: BodyList,
-        entries: List<Entry>,
-        demand: List<Demand>,
-        driver: DriverBodies,
-        retained: List<UseSite>,
-    ) {
+    constructor(graph: DemandGraph, bodies: BodyList, driver: DriverBodies, retained: List<UseSite>) {
+        const program: borrow<Program> = graph.program;
+        const entries: borrow<List<Entry>> = graph.entries;
+        const demand: borrow<List<Demand>> = graph.rows;
         this.driver = driver;
         this.jobs = new PairIndex();
         this.retained = new PairIndex();

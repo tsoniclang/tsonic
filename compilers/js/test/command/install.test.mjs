@@ -173,7 +173,7 @@ test("the installed command makes, checks and builds a program with a library th
     assert.equal(npm(at, "npx", "tsonic-js", "build"), "Wrote out/js\nnode out/js/start.mjs\n");
     assert.deepEqual(node(at, "out/js/start.mjs"), { status: 0, stdout: "8\nend\n", stderr: "" });
     const packages = [...specifiers(join(at, "out/js"))].map(name => name.split("/src/")[0]);
-    assert.deepEqual(new Set(packages), new Set(["acme-count", "@tsonic/node-js"]));
+    assert.deepEqual(new Set(packages), new Set(["acme-count", "@tsonic/node-js", "@tsonic/platform-js"]));
 });
 
 test("a program that is packed and installed starts, with its library beside it", () => {
