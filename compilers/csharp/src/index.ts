@@ -1,5 +1,5 @@
 import type { ModuleKey } from "@source/project";
-import { ById, ByName, type Choice } from "@program/targets/selection/selection";
+import { ById, ByName, type Choice } from "@program/targets/control/select";
 import { appendRow } from "@platform/list";
 import type { ExternalKey } from "@core/storage/key";
 import type { ClassLayout } from "@core/storage/layout";
@@ -9,7 +9,7 @@ import { qualified, identifier } from "./layout/platform.js";
 import { Id } from "@base/identity/id";
 import { invalidRange, isUint32 } from "@platform/core";
 import type { Entry, External } from "@program/rows/boundary";
-import type { Program } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { selectProgram } from "./selection/modules.js";
 import { emitProject, CSharpEmission } from "./project/emission.js";
@@ -33,12 +33,12 @@ export function selectNamed(options: mut<CSharpOptions>, root: uint32, name: str
     appendRow<Choice>(options.entries, new ByName(new Id<ModuleKey>(root), name));
 }
 
-export function emitCSharp(program: Program, options: owned<CSharpOptions>): CSharpEmission {
-    const selected = selectProgram(program, options);
+export function emitCSharp(assembly: mut<Assembly>, options: owned<CSharpOptions>): CSharpEmission {
+    const selected = selectProgram(assembly, options);
     if (is<Refusal>(selected)) {
         return new CSharpEmission(null, selected);
     }
-    return emitProject(program, options, selected);
+    return emitProject(assembly.program, options, selected);
 }
 
 export class ExternalSite {

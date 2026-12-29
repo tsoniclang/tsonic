@@ -182,8 +182,8 @@ export function unsupportedWord(shapes: Shapes): Refusal | null {
     if (shapes.table.addressed.origin.isEmpty()) {
         return null;
     }
-    for (let i: uint32 = 0; i < rowCount(shapes.selected.demand); i += 1) {
-        const use = rowAt(shapes.selected.demand, i);
+    for (let i: uint32 = 0; i < rowCount(shapes.selected.facts.demand); i += 1) {
+        const use = rowAt(shapes.selected.facts.demand, i);
         const type = use.subject;
         if (use.reason !== "Type" || !is<Id<TypeRow>>(type)) {
             continue;

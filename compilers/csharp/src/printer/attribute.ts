@@ -1,68 +1,27 @@
 import type { Tree } from "../tree/tree.js";
 import type { Struct } from "../tree/item.js";
-import { Literal, Reference, Binary, Cast, Negated, Invoke, type Expression } from "../tree/expression.js";
-import type { Routine } from "../tree/routine.js";
-import { Line, Return, Unreachable, If, Assign } from "../tree/statement.js";
+import { Literal, Invoke } from "../tree/expression.js";
+import { type Routine, Direct } from "../tree/routine.js";
 import type { Attribute } from "../tree/attribute.js";
 import { numberText } from "./numbers.js";
-import { quoted } from "./words.js";
+import { quoted } from "./machine/words.js";
 
 const hint =
     "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]";
 
-// Give the JIT access to the discriminator or the terminating arm.
-// See the size trial in measurements.md for the assignment bound.
 export function automatic(row: Routine, scalarChoice: boolean): string {
-    if (row.attributes.len() !== 0 || row.outcome !== null || row.result.storage() || row.result.address) {
+    if (row.attributes.len() !== 0 || !is<Direct>(row.execution) || row.result.storage() || row.result.address) {
         return "";
     }
     if (!scalarChoice && !row.result.union) {
         return "";
     }
-    if (scalarChoice) {
-        for (const id of row.inputs) {
-            const slot = row.slots[id];
-            if (!slot.type.scalar || !slot.mode.isEmpty()) {
-                return "";
-            }
-        }
-    }
-    let branches: uint32 = 0;
-    // Include the scalar result store bypassed by the two direct returns.
-    let assignments: uint32 = scalarChoice ? 1 : 0;
-    let recursive = false;
-    for (const item of row.nodes) {
-        if (is<Line | Return | Unreachable>(item)) {
-            continue;
-        }
-        if (is<If>(item)) {
-            branches += 1;
-            continue;
-        }
-        if (!is<Assign>(item)) {
+    for (const value of row.expressions) {
+        if (is<Invoke>(value) && (!value.direct || value.native || value.method === row.method)) {
             return "";
         }
-        const value: borrow<Expression> = item.value;
-        if (is<Invoke>(value)) {
-            if (
-                !scalarChoice ||
-                !value.direct ||
-                value.native ||
-                value.callee !== null ||
-                value.method !== row.method
-            ) {
-                return "";
-            }
-            recursive = true;
-        } else if (scalarChoice && !is<Literal | Reference | Binary | Cast | Negated>(value)) {
-            return "";
-        }
-        assignments += 1;
     }
-    if (scalarChoice && (!recursive || assignments > 16)) {
-        return "";
-    }
-    return branches === 1 ? hint + " " : "";
+    return row.statements.len() <= 8 ? hint + " " : "";
 }
 
 function notation(row: Attribute): string {

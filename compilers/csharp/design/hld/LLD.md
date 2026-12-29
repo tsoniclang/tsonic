@@ -75,7 +75,12 @@ signatures, diagnostics, native callback selection or printing.
    `writeExpression` using `body.expression`, then applies the supplied
    save and activation. The parent applies a shared handoff once at
    the named point after its children have succeeded. No child applies
-   that handoff independently. Nested forms stay in the two dispatch
+   that handoff independently. Emit a native collection expression for
+   a sequence of values or ranges unless an intervening check, transfer
+   or fallible end requires incremental installation. Use capacity only
+   for a growable list of known extent. Keep a generated traversal index
+   in the `for` header. A suspended local needs a separate home only for
+   a shared cell or a byref that must be reconstituted after suspension. Nested forms stay in the two dispatch
    files. Events are fields on those rows. `eventAt` addresses the named
    point and `outcomesAt` selects its waiting and closing context. These
    are the five reads. Never use a verifier position as a key.

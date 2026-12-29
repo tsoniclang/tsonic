@@ -17,7 +17,7 @@ import {
     type Operand,
 } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
-import { Raise, If, Loop, Switch, type Condition, Park, Assign, Guard, Try, Extend } from "../tree/statement.js";
+import { Raise, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
@@ -243,7 +243,7 @@ export class Runtime {
         if (this.boundary) {
             this.text = true;
         }
-        this.pending = tree.steps.len() !== 0;
+        this.pending = tree.unwind.len() !== 0;
         this.policies = tree.policies.len() !== 0;
         for (const item of tree.policies) {
             this.type(item.result);
@@ -265,7 +265,7 @@ export class Runtime {
             }
         }
         for (const method of tree.methods) {
-            if (method.kept.len() !== 0) {
+            if (method.captures.len() !== 0) {
                 this.addresses = true;
             }
             if (method.fallible) {
@@ -276,38 +276,20 @@ export class Runtime {
             if (outcome !== null) {
                 this.type(outcome);
             }
-            for (const slot of method.slots) {
+            for (const slot of method.variables) {
                 this.type(slot.type);
             }
-            for (const item of method.nodes) {
+            for (const item of method.statements) {
                 if (is<Raise>(item) || (is<Try>(item) && item.handler !== null)) {
                     this.message = true;
                     this.text = true;
                 }
-                if (is<Try>(item) || is<Guard>(item)) {
+                if (is<Try>(item)) {
                     this.faults = true;
                 }
-                if (is<Park>(item)) {
-                    const input: borrow<Operand | null> = item.item;
-                    if (input !== null) {
-                        this.operand(input);
-                    }
-                }
-                if (is<Extend>(item) && item.text) {
-                    this.format = true;
-                }
-                if (is<Assign>(item)) {
-                    this.expression(item.value);
-                }
-                if (is<If>(item) && !is<Condition>(item.test)) {
-                    this.expression(item.test);
-                }
-                if (is<Loop>(item) && item.test !== null) {
-                    this.expression(item.test);
-                }
-                if (is<Switch>(item)) {
-                    this.operand(item.subject);
-                }
+            }
+            for (const expression of method.expressions) {
+                this.expression(expression);
             }
         }
     }

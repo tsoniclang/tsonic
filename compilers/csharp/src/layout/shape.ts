@@ -7,7 +7,7 @@ import { whole } from "@types/domains/integers";
 import { numeric, floating } from "@types/domains/domains";
 import type { Scalar } from "@types/domains/value";
 import { Literal } from "../tree/expression.js";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { Cleanup } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
@@ -162,7 +162,7 @@ export function blockKind(kind: Kind): boolean {
 export function nativeBlock(shapes: Shapes, type: TypeId): boolean {
     const kind = shapes.program.types.kind(type);
     if (kind.same(kindInterface) || kind.same(kindCallable)) {
-        return shapes.selected.hasDuty(type) || shapes.table.platformEnd.at(type.position) !== 0;
+        return shapes.selected.facts.hasDuty(type) || shapes.table.platformEnd.at(type.position) !== 0;
     }
     return produces(kind) || blockKind(kind);
 }
@@ -543,7 +543,7 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
             ? `V${count}<${part.keyword}>`
             : "";
     const tracked =
-        shapes.selected.hasDuty(element) ||
+        shapes.selected.facts.hasDuty(element) ||
         shapes.table.platformEnd.at(element.position) !== 0 ||
         (part.storage() && (part.inlineStorage.isEmpty() || part.ownsElements()));
     const block = storage.isEmpty()
@@ -591,7 +591,7 @@ export function managedType(): Type {
 
 function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): string {
     const row = shapes.program.classLayout(id);
-    const alias = shapes.selected.names.alias(id);
+    const alias = shapes.selected.facts.names.alias(id);
     const source =
         row !== null ? row.name : alias !== null && !shapes.program.types.kind(id).same(kindUnion) ? alias.name : "";
     const name = source.isEmpty() ? `T${id.position}` : source;

@@ -279,11 +279,18 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
     const slot = frame.homes.local(node.receiver);
     frame.type = frame.routine.variables[slot].type;
     let values: uint32[] = [];
-    let incremental = source.body.binding(node.receiver).storage.partial;
+    const binding = source.body.binding(node.receiver);
+    const restricted = source.layout.shapes.selected.facts.hasDuty(binding.type);
+    let incremental = binding.storage.partial && restricted;
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<FieldGroup<Use>>(part)) {
             incremental = true;
+        } else {
+            const at = eventAt(source.body, part.install);
+            if (at.check !== null || rowCount(at.changes) !== 0) {
+                incremental = true;
+            }
         }
     }
     if (incremental) {

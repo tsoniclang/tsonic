@@ -35,7 +35,7 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     }
     lines.push("        switch (pending.Advance())");
     lines.push("        {");
-    control(symbols, lines, row, "                ", true);
+    control(symbols, lines, row, "                ", 0);
     lines.push("            default: pending.Pop(); break;");
     lines.push("        }");
 }
@@ -65,7 +65,7 @@ export function policy(symbols: Symbols, lines: mut<string[]>, row: Routine): vo
     if (row.collecting) {
         lines.push("            global::Tsonic.Runtime.Fault? releaseError = null;");
     }
-    control(symbols, lines, row, "            ", false);
+    control(symbols, lines, row, "            ", 0);
     lines.push("            v0 = default;");
     if (row.collecting) {
         lines.push("            if (releaseError != null) throw releaseError;");

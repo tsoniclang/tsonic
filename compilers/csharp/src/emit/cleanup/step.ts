@@ -131,7 +131,7 @@ export function stepRelease(
         call.binding =
             steps.program.types.kind(type).same(kindInterface) || steps.program.types.kind(type).same(kindCallable);
         call.group = type.position;
-        call.caller = steps.shapes.selected.needsExecutorRelease(type);
+        call.caller = steps.shapes.selected.facts.needsExecutorRelease(type);
         call.push = group !== null && target === group;
     }
     call.collect = !call.push && routine.collecting && releasing.throws(type);
@@ -165,7 +165,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
     if (is<Cleanup>(cleanup)) {
         const hook = cleanup.hook;
         if (hook !== null) {
-            const body = steps.shapes.selected.bodies.instance(hook);
+            const body = steps.shapes.selected.facts.bodies.instance(hook);
             let invoke = new ReleaseValue(location(place), body, false);
             invoke.collect = routine.collecting && releasing.hookThrows(type);
             routine.add(move(invoke), new Line("", 1, 1, true));
@@ -178,7 +178,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
         if (binding) {
             end.binding = true;
             end.group = type.position;
-            end.caller = steps.shapes.selected.needsExecutorRelease(type);
+            end.caller = steps.shapes.selected.facts.needsExecutorRelease(type);
         } else if (blockKind(kind)) {
             end.element = program.types.argument(type, 0).position;
         }

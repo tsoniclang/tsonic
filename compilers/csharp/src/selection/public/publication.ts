@@ -1,14 +1,11 @@
+import { Host } from "@program/targets/control/bodies";
 import { replace } from "lang:storage";
 import { optionalPayload } from "@program/types/type-contents";
-import { scalarInput } from "../layout/loan.js";
-import { neverFails } from "@core/bodies/verified";
-import { PublicOwnership } from "./public/ownership.js";
-import type { Body } from "@core/bodies/body";
+import { scalarInput } from "../../layout/loan.js";
+import { PublicOwnership } from "./ownership.js";
 import { textOfType } from "@program/types/type-text";
-import type { Verified } from "@core/bodies/verified";
-import { Possible, Suspend } from "@core/bodies/release";
-import { hostInput } from "./delegate.js";
-import type { Shapes } from "../layout/size.js";
+import { hostInput } from "../delegate.js";
+import type { Shapes } from "../../layout/size.js";
 import type { Field } from "@core/storage/layout";
 import { Cleanup } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
@@ -28,17 +25,17 @@ import {
     kindNever,
     kindBFloat16,
 } from "@types/domains/domains";
-import { Transport } from "../tree/binding.js";
-import { Type } from "../tree/type.js";
-import { errorType, aggregateType, sequenceStorage, sequenceType, taskType } from "../layout/shape.js";
-import { armTag, tagged, absence } from "../layout/union.js";
+import { Transport } from "../../tree/binding.js";
+import { Type } from "../../tree/type.js";
+import { errorType, aggregateType, sequenceStorage, sequenceType, taskType } from "../../layout/shape.js";
+import { armTag, tagged, absence } from "../../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { Publication, Projection, PublicRoot } from "../tree/publication.js";
-import { identity, ownStruct, fieldAt, fieldRun } from "../layout/class.js";
-import { transport } from "./arguments.js";
+import { Publication, Projection, PublicRoot } from "../../tree/publication.js";
+import { identity, ownStruct, fieldAt, fieldRun } from "../../layout/class.js";
+import { transport } from "../arguments.js";
 
-import { Names, encoded, memberName } from "./public/names.js";
-import type { PublicType } from "../tree/publication.js";
+import { Names, encoded, memberName } from "./names.js";
+import type { PublicType } from "../../tree/publication.js";
 
 function errorValue(shapes: Shapes, id: TypeId, arm: TypeId): Transport {
     const payload = errorType();
@@ -99,21 +96,6 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
     return new Transport(scalar, scalar, 0, name);
 }
 
-// The CLR wrapper may forward a ref only if the activation finishes
-// synchronously. A future task returned by a plain function has no such proof.
-function completesInline(code: Verified): boolean {
-    for (let p = code.nextReached(0); p !== null; p = code.nextReached(p.position + 1)) {
-        const starts = code.starts(p);
-        for (let i: uint32 = 0; i < starts.count; i += 1) {
-            const id = code.at(starts, i);
-            if (is<Suspend>(code.start(id).site) && is<Possible>(code.answer(id))) {
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
 function publication(shapes: Shapes, entry: Entry, names: Names, ownership: PublicOwnership): Publication | Refusal {
     const program: borrow<Program> = shapes.program;
     const instance = program.instance(entry.instance);
@@ -160,13 +142,12 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
         );
     }
     row.readResult = read;
-    row.fails = !instance.code.effect().same(neverFails);
+    const body = shapes.selected.body(shapes.selected.facts.bodies.instance(entry.instance), new Host());
+    row.fails = body.signature.fails;
     row.waits = waits;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.input(program.at(sig.inputs, i));
-        const body: borrow<Body> = instance.code.body;
-        const name = body.slot(body.at(body.inputs, i)).name;
-        const label = name === null ? null : name.text;
+        const label = body.binding(rowAt(body.signature.parameters, i)).name;
         row.parameters.push(label === null ? `Encoded_Arg${i}` : memberName(label));
         forms.path = `${module} ${entry.name} parameter ` + (label ?? `${i + 1}`);
         const slice = program.types.kind(input.type).same(kindSlice);
@@ -189,7 +170,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
         }
         if (input.content.mutable()) {
             if (waits) {
-                if (!instance.form.waits || !completesInline(instance.code)) {
+                if (!instance.form.waits || body.canSuspend) {
                     return forms.error(
                         program,
                         input.type,
@@ -218,8 +199,8 @@ export function publications(shapes: Shapes, entries: List<Entry>, space: string
     if (rowCount(entries) === 0) {
         return [];
     }
-    let names = new Names(shapes.selected.names, space);
-    const ownership = new PublicOwnership(shapes.program, shapes.selected.contents);
+    let names = new Names(shapes.selected.facts.names, space);
+    const ownership = new PublicOwnership(shapes.program, shapes.selected.facts.contents);
     const first = selected(shapes, entries, names, ownership);
     if (is<Refusal>(first)) {
         return first;
@@ -403,7 +384,6 @@ class Forms {
             shape.fields.push(child);
             this.rows.push(move(shape));
         } else if (type.union) {
-            slot.native = "object?";
             if (!this.variant(shapes, id, slot)) {
                 return null;
             }
@@ -442,6 +422,11 @@ class Forms {
     private variant(this: mut<Forms>, shapes: Shapes, id: TypeId, slot: Transport): boolean {
         const program: borrow<Program> = shapes.program;
         let shape = new Projection(slot);
+        let description = this.names.describe(program, id, false);
+        let published = slot;
+        this.names.expose(published, description.name);
+        shape.slot = published;
+        shape.unionPattern = true;
         let names = new Map<string, TypeId>();
         for (let i: uint32 = 0; i < program.types.memberCount(id); i += 1) {
             const arm = program.types.member(id, i);
@@ -463,6 +448,14 @@ class Forms {
                 return false;
             }
             names.set(field.native, arm);
+            const facts = shapes.selected.facts;
+            if (field.type.address || field.type.borrowed || field.type.block || field.type.indirect ||
+                field.type.view || field.type.union || field.type.stackOnly || field.type.moveOnly ||
+                field.needsFrame || field.exportOnly || field.native.endsWith("[]") ||
+                facts.hasDuty(arm) || facts.contents.hasRestrictedField(arm) || facts.contents.hasExplicitHook(arm)) {
+                shape.unionPattern = false;
+            }
+            description.parts.push(field.native);
             if (field.needsFrame) {
                 shape.slot.needsFrame = true;
             }
@@ -472,6 +465,8 @@ class Forms {
             shape.tags.push(armTag(program, arm));
             shape.fields.push(field);
         }
+        shape.unionPattern = shape.unionPattern && shape.fields.len() > 1;
+        this.types.push(move(description));
         this.rows.push(move(shape));
         return true;
     }

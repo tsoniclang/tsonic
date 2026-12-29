@@ -30,3 +30,8 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
 export function tagged(type: Type, armIndex: uint32, value: string): string {
     design();
 }
+
+/** [lld] Print an operand from the native routine with its own fault site. */
+export function childCode(symbols: Symbols, row: Routine, index: uint32): string {
+    design();
+}

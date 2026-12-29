@@ -14,7 +14,7 @@ import type { External } from "@program/rows/boundary";
 import { metadata, displayScalar, transport } from "./arguments.js";
 import { Mismatch } from "./assembly.js";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { Supply } from "@program/targets/supply";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { Link, type OutputNames, type Supplier } from "./names.js";
@@ -36,7 +36,7 @@ function retained(program: Program, selected: Selection, type: Id<TypeRow>, orig
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         const field = program.field(program.at(row.fields, i));
-        if (!field.content.owned() || !selected.hasDuty(field.type)) {
+        if (!field.content.owned() || !selected.facts.hasDuty(field.type)) {
             continue;
         }
         return new Refusal(
@@ -149,8 +149,8 @@ export function selectLinks(shapes: Shapes, names: OutputNames): Link[] | Refusa
     }
     let used = new IdList<ExternalKey>();
     let origins = createList<Origin>();
-    for (let n: uint32 = 0; n < rowCount(selected.demand); n += 1) {
-        const item = rowAt(selected.demand, n);
+    for (let n: uint32 = 0; n < rowCount(selected.facts.demand); n += 1) {
+        const item = rowAt(selected.facts.demand, n);
         const key = item.subject;
         if (item.reason === "Type" && is<Id<TypeRow>>(key)) {
             if (opaqueValue(program, key)) {

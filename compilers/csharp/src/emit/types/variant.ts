@@ -8,6 +8,9 @@ import { Struct } from "../../tree/item.js";
 export function variant(program: Program, layout: Layout, type: TypeId): Struct {
     let result = new Struct(aggregateType(layout.shapes, type));
     result.id = type.position;
+    const facts = layout.shapes.selected.facts;
+    let names = new Set<string>();
+    let eligible = !result.type.separate && !result.type.retained && !facts.hasDuty(type);
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const arm = program.types.member(type, i);
         const armIndex = armTag(program, arm);
@@ -16,7 +19,14 @@ export function variant(program: Program, layout: Layout, type: TypeId): Struct 
         }
         result.tags.push(armIndex);
         let field = armType(layout.shapes, arm);
+        if (field.storage() || field.stackOnly || field.address || field.borrowed || field.view || field.union ||
+            field.indirect || field.block || field.moveOnly || field.keyword.endsWith("?") ||
+            facts.hasDuty(arm) || facts.contents.hasRestrictedField(arm) || facts.contents.hasExplicitHook(arm) ||
+            !names.insert(field.keyword)) {
+            eligible = false;
+        }
         result.fields.push(field);
     }
+    result.unionPattern = eligible && result.fields.len() > 1;
     return move(result);
 }

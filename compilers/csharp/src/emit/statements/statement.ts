@@ -332,8 +332,8 @@ export function writeTraversal(frame: mut<Frame>, source: Source, id: StatementR
     } else if (is<Elements>(protocol)) {
         const supplied = protocol.index;
         const cursor = supplied === null ? frame.temporary(new Type("uint"), "index") : frame.homes.local(supplied);
-        const zero = frame.add(new Syntax(["0U"], []));
-        frame.emit(new NativeDeclare(cursor, zero, false));
+        const name = frame.routine.variables[cursor].name;
+        const zero = frame.add(new Syntax([`uint ${name} = 0`], []));
         const index = frame.add(new Reference(cursor));
         const condition = frame.add(new Syntax(["", " < ", ".Length"], [index, collection]));
         const advance = frame.add(new Syntax(["", "++"], [index]));
@@ -342,7 +342,7 @@ export function writeTraversal(frame: mut<Frame>, source: Source, id: StatementR
         deliver(frame, source, node, value);
         writeStatement(frame, source, node.body);
         frame.routine.leave();
-        frame.emit(new For(null, condition, advance, body));
+        frame.emit(new For(zero, condition, advance, body));
     } else {
         const producer = frame.keep(collection);
         const scope = frame.routine.child();

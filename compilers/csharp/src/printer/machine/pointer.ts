@@ -1,5 +1,5 @@
-import { typeName } from "./types.js";
-import type { Adapter, PlainRow } from "../tree/binding.js";
+import { typeName } from "../types.js";
+import type { Adapter, PlainRow } from "../../tree/binding.js";
 
 // Part 6 §21 keeps the native pointer signature in the isolated unit.
 // Application methods use only addresses and managed origins.

@@ -48,7 +48,7 @@ function definition(program: Program, layout: Layout, id: TypeId): string | null
 // The hidden reference borrows the selected driver class. Only a source
 // value has the Foreign wrapper that owns disposal.
 export function executorClass(program: Program, layout: Layout): string | null {
-    const id = layout.shapes.selected.driver.executor;
+    const id = layout.shapes.selected.facts.driver.executor;
     if (id === null || program.types.argumentCount(id) !== 0) {
         return null;
     }
@@ -153,7 +153,7 @@ function action(program: Program, layout: mut<Layout>, row: External, i: uint32,
     let name = "System.Action";
     if (entry !== null && !entry.fresh) {
         const owner = row.application.owner;
-        const executor = layout.shapes.selected.driver.executor;
+        const executor = layout.shapes.selected.facts.driver.executor;
         if (!row.signature.receiver || owner === null || executor === null || !owner.same(executor) || slot.retained) {
             return null;
         }
@@ -340,7 +340,7 @@ export function providerAdapter(
         }
     }
     if (row.rules.effects.needsExecutor) {
-        const executor = layout.shapes.selected.driver.executor;
+        const executor = layout.shapes.selected.facts.driver.executor;
         const caller = executor === null ? null : definition(program, layout, executor);
         if (caller === null) {
             return null;

@@ -1,10 +1,10 @@
 import { appendRow } from "@platform/list";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
-import { ByName, select, SelectionIssue, type Selection, type Choice } from "@program/targets/selection/selection";
-import type { Program } from "@program/rows/program";
+import { ByName, select, SelectionIssue, type Selection, type Choice } from "@program/targets/control/select";
+import type { Assembly, Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
-import type { CSharpOptions } from "./options.js";
+import type { CSharpOptions } from "../options.js";
 
 // A command path identifies the root. The shared selection resolves its exported name.
 export function selectName(
@@ -25,12 +25,12 @@ export function selectName(
     return new Refusal("CSHARP_EXPORT", "Unknown project module " + module, null);
 }
 
-export function selectExports(program: Program, options: CSharpOptions): Selection | Refusal {
-    const result = select(program, options.entries);
+export function selectExports(assembly: mut<Assembly>, options: CSharpOptions): Selection | Refusal {
+    const result = select(assembly, options.entries);
     if (!is<SelectionIssue>(result)) {
         return move(result);
     }
     const position = result.position;
     const where = position === null ? "" : ` at entry ${position}`;
-    return new Refusal("CSHARP_EXPORT", result.reason + where, null);
+    return new Refusal("CSHARP_EXPORT", result.reason + where, result.site);
 }

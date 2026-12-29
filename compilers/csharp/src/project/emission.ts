@@ -6,10 +6,9 @@ import { reportSource } from "../printer/runtime/reports.js";
 import { unsupportedWord } from "../selection/machine.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { plainRows } from "../layout/plain.js";
-import { rawSource } from "../printer/pointer.js";
+import { rawSource } from "../printer/machine/pointer.js";
 import { plainSource } from "../printer/plain.js";
 import type { Struct } from "../tree/item.js";
-import { retained } from "../emit/slots/retained.js";
 import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
@@ -21,11 +20,11 @@ import type { ModuleKey } from "@source/project";
 import type { PublicType, Publication } from "../tree/publication.js";
 import { library } from "../printer/publication.js";
 import { encoded } from "../selection/public/names.js";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { applyAttributes } from "../selection/attributes.js";
 import { runtimeFiles, needsFault } from "../runtime/files.js";
 import { Runtime } from "../runtime/catalog.js";
-import { textData } from "../printer/words.js";
+import { textData } from "../printer/machine/words.js";
 import { messages } from "./messages.js";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
@@ -34,7 +33,7 @@ import { Layout } from "../layout/layout.js";
 import { printTypes, unionLoans } from "../printer/struct.js";
 import { emitTypes } from "../emit/types/struct.js";
 import { prepareShapes } from "../layout/shape.js";
-import { publications } from "../selection/publication.js";
+import { publications } from "../selection/public/publication.js";
 import type { Link } from "../selection/names.js";
 import { buildAdapters, selectLinks } from "../selection/links.js";
 import type { CSharpSelection } from "../selection/modules.js";
@@ -111,12 +110,12 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     }
     const space = "Tsonic.Exports." + (options.identity.isEmpty() ? "Unnamed" : "Package" + encoded(options.identity));
     let exports: Publication[] | Refusal =
-        selection.main === null && !options.internalOnly ? publications(shapes, selected.entries, space) : [];
+        selection.main === null && !options.internalOnly ? publications(shapes, selected.facts.entries, space) : [];
     if (is<Refusal>(exports)) {
         return refused(exports);
     }
     let layout = new Layout(shapes, options.test, options.sourceRoot);
-    const driver = selected.driver.executor;
+    const driver = selected.facts.driver.executor;
     let executor = "";
     if (driver !== null) {
         const type = executorClass(program, layout);
@@ -150,19 +149,15 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (types.len() !== layout.structs.len()) {
         return refused(internal("late aggregate layout", null));
     }
-    const invalid = retained(program, tree, types, exports);
-    if (invalid !== null) {
-        return refused(invalid);
-    }
     const issue = applyAttributes(program, options, layout, tree, types);
     if (issue !== null) {
         return refused(issue);
     }
     selectMembers(selected, tree, selection.main);
     let used = new Runtime();
-    used.bounded = options.nativeSources || selected.driver.host !== null;
+    used.bounded = options.nativeSources || selected.facts.driver.host !== null;
     used.include(tree, types);
-    if (selection.main !== null && selected.failures.body(selection.main)) {
+    if (selection.main !== null && selected.facts.failures.body(selection.main)) {
         used.faults = true;
     }
     if (layout.widths.contains(0)) {
@@ -191,9 +186,9 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
     }
     if (selection.main !== null) {
-        project.files.push(startModule(symbols.method(selection.main), selected.failures.body(selection.main)));
+        project.files.push(startModule(symbols.method(selection.main), selected.facts.failures.body(selection.main)));
     }
-    const report = reportSource(selected.driver.host !== null, selected.driver.claim !== null);
+    const report = reportSource(selected.facts.driver.host !== null, selected.facts.driver.claim !== null);
     if (!report.isEmpty()) {
         project.files.push(new CSharpFile("generated/Report.cs", report));
     }

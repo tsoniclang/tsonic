@@ -1,4 +1,4 @@
-import { printRawCall } from "./pointer.js";
+import { printRawCall } from "./machine/pointer.js";
 import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
 import { printForeign } from "./foreign.js";

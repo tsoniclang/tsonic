@@ -6,7 +6,6 @@ import { Id } from "@base/identity/id";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
-import { Frames } from "@program/targets/control/frames";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
@@ -30,7 +29,6 @@ import {
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
     readonly shapes: borrow<Shapes, shapes>;
-    readonly frames: Frames;
     readonly releasing: Releasing;
     readonly sourceRoot: string;
     readonly test: boolean;
@@ -60,8 +58,7 @@ export class Layout {
                 own.replace(i, 1);
             }
         }
-        this.frames = new Frames(program, shapes.selected.bodies);
-        this.releasing = new Releasing(program, shapes.selected, own);
+        this.releasing = new Releasing(program, shapes.selected.facts, own);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
         this.boxes = new Set<uint32>();

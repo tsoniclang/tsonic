@@ -17,7 +17,7 @@ import {
 } from "@core/storage/constant";
 import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -31,8 +31,8 @@ import { Type } from "../../tree/type.js";
 
 export function constants(program: Program, selected: Selection, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
     let emitted = new Set<uint32>();
-    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
-        const need = rowAt(selected.demand, i);
+    for (let i: uint32 = 0; i < rowCount(selected.facts.demand); i += 1) {
+        const need = rowAt(selected.facts.demand, i);
         const id = need.subject;
         if (need.reason !== "Constant" || !is<Id<ModuleConstantKey>>(id)) {
             continue;

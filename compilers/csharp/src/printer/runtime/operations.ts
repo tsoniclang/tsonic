@@ -1,6 +1,6 @@
 import type { Adapter } from "../../tree/binding.js";
 import { printVector } from "./simd.js";
-import { printPointer } from "../pointer.js";
+import { printPointer } from "../machine/pointer.js";
 import { type Symbols, typeName } from "../types.js";
 import { tagged } from "../code.js";
 import { withCaller } from "./executor.js";

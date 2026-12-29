@@ -24,7 +24,7 @@ export function execution(source: Source, routine: Routine): Execution {
     let fields: uint32[] = [];
     for (let i: uint32 = 0; i < rowCount(source.body.bindings); i += 1) {
         const storage = rowAt(source.body.bindings, i).storage;
-        if (storage.suspended && (storage.addressRequired || storage.sharedCell || storage.requiresBacking)) {
+        if (storage.sharedCell || (storage.suspended && !rowAt(source.body.bindings, i).mode.owned())) {
             fields.push(i);
         }
     }

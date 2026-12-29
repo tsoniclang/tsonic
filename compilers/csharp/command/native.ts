@@ -1,5 +1,5 @@
 import { image } from "./images";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { projectCode, projectIssue } from "./setup";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
@@ -137,8 +137,8 @@ export function local(
     for (const supplier of names.suppliers) {
         described.insert(supplier.id);
     }
-    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
-        const need = rowAt(selected.demand, i);
+    for (let i: uint32 = 0; i < rowCount(selected.facts.demand); i += 1) {
+        const need = rowAt(selected.facts.demand, i);
         const key = need.subject;
         if (need.reason !== "External" || !is<Id<ExternalKey>>(key)) {
             continue;

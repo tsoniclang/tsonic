@@ -1,10 +1,6 @@
 import type { ResultBinding } from "@types/rows/origins";
-import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { Id } from "@base/identity/id";
-import type { Slot } from "@core/storage/slot";
-import type { Reference } from "../tree/expression.js";
 import { Type } from "../tree/type.js";
 import { kindSlice, kindCallable, kindInterface } from "@types/domains/domains";
 import { scalarName } from "./shape.js";
@@ -55,12 +51,3 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, nati
 }
 
 // The saved value of a read loan already contains the address.
-export function lend(rows: Body, value: Reference): boolean {
-    if (value.descriptor) {
-        return false;
-    }
-    if (value.constant || value.fields.len() !== 0) {
-        return true;
-    }
-    return !rows.slot(new Id<Slot>(value.slot)).content.read();
-}

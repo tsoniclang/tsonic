@@ -1,6 +1,6 @@
 // Part 5 §5. Only selection can authorize an independent root.
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Refusal } from "@program/targets/refusal";
 import { optionalPayload } from "@program/types/type-contents";
 import type { Layout } from "../../layout/layout.js";
@@ -16,7 +16,7 @@ export function selectFrame(
     tree: mut<Tree>,
     executor: string,
 ): Refusal | null {
-    const driver = selected.driver;
+    const driver = selected.facts.driver;
     const id = driver.frame;
     if (id === null) {
         return null;
@@ -45,10 +45,10 @@ export function selectFrame(
     ) {
         return internal("pending frame layout", null);
     }
-    const body = selected.bodies.instance(id);
+    const body = selected.facts.bodies.instance(id);
     const cancel = program.types.argument(result, stop);
     let parameter = "";
-    if (selected.needsExecutor(body) || selected.needsExecutorValue(cancel)) {
+    if (selected.facts.needsExecutor(body) || selected.facts.needsExecutorValue(cancel)) {
         if (executor.isEmpty()) {
             return internal("pending frame executor", null);
         }
@@ -65,7 +65,7 @@ export function selectFrame(
     );
     const report = driver.report;
     if (report !== null) {
-        root.report = selected.bodies.instance(report);
+        root.report = selected.facts.bodies.instance(report);
     }
     tree.root = move(root);
     return null;

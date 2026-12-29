@@ -1,8 +1,8 @@
 import { type List, rowAt, rowCount } from "@platform/list";
-import { neverFails } from "@core/bodies/verified";
+import { Host } from "@program/targets/control/bodies";
 import type { ClassLayout } from "@core/storage/layout";
 import { identifier, qualified } from "../layout/platform.js";
-import { needsAddress } from "./properties.js";
+import { needsAddress } from "./public/properties.js";
 import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
 import {
@@ -102,17 +102,17 @@ function symbol(program: Program, layout: Layout, row: Request, tree: mut<Tree>)
             return false;
         }
     }
-    for (let i: uint32 = 0; i < rowCount(layout.shapes.selected.entries); i += 1) {
-        const entry = rowAt(layout.shapes.selected.entries, i);
+    for (let i: uint32 = 0; i < rowCount(layout.shapes.selected.facts.entries); i += 1) {
+        const entry = rowAt(layout.shapes.selected.facts.entries, i);
         const instance = program.instance(entry.instance);
         if (!instance.origin.node.same(row.subject.node)) {
             continue;
         }
-        const body = layout.shapes.selected.bodies.instance(entry.instance);
-        if (layout.shapes.selected.needsExecutor(body) || layout.shapes.selected.needsProgramThread(body)) {
+        const body = layout.shapes.selected.facts.bodies.instance(entry.instance);
+        if (layout.shapes.selected.facts.needsExecutor(body) || layout.shapes.selected.facts.needsProgramThread(body)) {
             return false;
         }
-        if (!instance.code.effect().same(neverFails) || instance.form.waits || instance.form.yields) {
+        if (layout.shapes.selected.body(body, new Host()).signature.fails || instance.form.waits || instance.form.yields) {
             return false;
         }
         for (let n: uint32 = 0; n < tree.methods.len(); n += 1) {
@@ -124,7 +124,7 @@ function symbol(program: Program, layout: Layout, row: Request, tree: mut<Tree>)
                 return false;
             }
             for (const slot of tree.methods[n].inputs) {
-                const input = tree.methods[n].slots[slot];
+                const input = tree.methods[n].variables[slot];
                 if (input.mode === "ref " || !scalarAbi(input.type.keyword)) {
                     return false;
                 }
@@ -246,7 +246,7 @@ function declarations(
                     if (
                         physical.storage() ||
                         physical.address ||
-                        needsAddress(program, subjects.layout.shapes.selected.bodies, subjects.tree, type, index)
+                        needsAddress(subjects.tree, type, index)
                     ) {
                         return false;
                     }
@@ -292,7 +292,7 @@ export function applyAttributes(
     tree: mut<Tree>,
     types: mut<Struct[]>,
 ): Refusal | null {
-    const requests: borrow<List<uint32>> = layout.shapes.selected.attributes;
+    const requests: borrow<List<uint32>> = layout.shapes.selected.facts.attributes;
     for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
         const row = program.attributes.at(rowAt(requests, i));
         const core = row.core;

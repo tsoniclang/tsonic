@@ -4,7 +4,7 @@ import { manifestText } from "./manifest";
 import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import type { Assembly } from "@program/rows/program";
-import { selectName } from "../src/selection/exports";
+import { selectName } from "../src/selection/public/exports";
 import { jsonOf } from "@command/package/metadata";
 import { isFile } from "@command/package/sources";
 import { readFileSync } from "node:fs";
@@ -103,7 +103,7 @@ export class CSharp implements Target {
                 options.sites.set(row.id, row.link.sites);
             }
         }
-        const selection = selectProgram(assembly.program, options);
+        const selection = selectProgram(assembly, options);
         if (is<Refusal>(selection)) {
             report(selection, output);
             return;

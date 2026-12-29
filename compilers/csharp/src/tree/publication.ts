@@ -52,12 +52,14 @@ export class Projection {
     names: string[];
     tags: uint32[];
     absent: boolean;
+    unionPattern: boolean;
     constructor(slot: Transport) {
         this.slot = slot;
         this.fields = [];
         this.names = [];
         this.tags = [];
         this.absent = false;
+        this.unionPattern = false;
     }
 }
 

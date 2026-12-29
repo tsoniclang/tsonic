@@ -1,12 +1,12 @@
 // Part 5a. Keep hidden inputs separate from the positions of source arguments.
 import { Id } from "@base/identity/id";
-import { CaptureSlot, type Slot } from "@core/storage/slot";
+import { rowAt, rowCount } from "@platform/list";
 import type { ExternalKey } from "@core/storage/key";
-import type { Body } from "@core/bodies/body";
+import { Host } from "@program/targets/control/bodies";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { ExternalRules } from "@source/external";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Publication } from "../../tree/publication.js";
 import type { Tree } from "../../tree/tree.js";
 
@@ -24,31 +24,31 @@ export function executorInputs(
     const admission = root !== null && !root.executor.isEmpty();
     for (let i: uint32 = 0; i < exports.len(); i += 1) {
         const publishes = exports[i].waits || exports[i].result.needsFrame;
-        if (selected.needsExecutor(exports[i].id) || (publishes && admission)) {
+        if (selected.facts.needsExecutor(exports[i].id) || (publishes && admission)) {
             exports[i].executor = type;
         }
     }
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
-        if (selected.needsExecutor(tree.methods[i].method)) {
+        if (selected.facts.needsExecutor(tree.methods[i].method)) {
             tree.methods[i].executor = type;
         }
     }
     for (let i: uint32 = 0; i < tree.policies.len(); i += 1) {
-        if (selected.needsExecutorRelease(new Id<TypeRow>(tree.policies[i].method))) {
+        if (selected.facts.needsExecutorRelease(new Id<TypeRow>(tree.policies[i].method))) {
             tree.policies[i].executor = type;
         }
     }
-    for (let i: uint32 = 0; i < tree.steps.len(); i += 1) {
-        if (selected.needsExecutorRelease(new Id<TypeRow>(tree.steps[i].method))) {
-            tree.steps[i].executor = type;
+    for (let i: uint32 = 0; i < tree.unwind.len(); i += 1) {
+        if (selected.facts.needsExecutorRelease(new Id<TypeRow>(tree.unwind[i].method))) {
+            tree.unwind[i].executor = type;
         }
     }
     for (let i: uint32 = 0; i < tree.environments.len(); i += 1) {
         const method = tree.environments[i].method;
-        const body: borrow<Body> = selected.bodies.code(program, method).body;
-        for (let j: uint32 = 0; j < body.slotCount(); j += 1) {
-            const slot = body.slot(new Id<Slot>(j));
-            if (is<CaptureSlot>(slot.role) && slot.content.owned() && selected.needsExecutorRelease(slot.type)) {
+        const body = selected.body(method, new Host());
+        for (let j: uint32 = 0; j < rowCount(body.signature.captures); j += 1) {
+            const slot = body.binding(rowAt(body.signature.captures, j));
+            if (slot.mode.owned() && selected.facts.needsExecutorRelease(slot.type)) {
                 tree.environments[i].executor = type;
                 break;
             }
@@ -60,8 +60,8 @@ export function executorInputs(
         const slot = tree.dispatches[i].slot;
         const needed =
             slot === null
-                ? selected.needsExecutorValue(callable)
-                : selected.needsExecutorRequirement(program.requirementAt(callable, slot));
+                ? selected.facts.needsExecutorValue(callable)
+                : selected.facts.needsExecutorRequirement(program.requirementAt(callable, slot));
         if (needed) {
             tree.dispatches[i].executor = type;
             if (slot === null || slot === 0) {

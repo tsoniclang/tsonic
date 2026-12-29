@@ -4,7 +4,8 @@ import { optionalText } from "../../layout/union.js";
 import { delivery } from "./interface.js";
 import type { Alternatives } from "../../layout/view.js";
 import { Id } from "@base/identity/id";
-import { BodyList } from "@program/rows/body-list";
+import { Host } from "@program/targets/control/bodies";
+import { rowCount } from "@platform/list";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { siteOf, type Refusal } from "@program/targets/refusal";
@@ -150,7 +151,7 @@ function providers(
     }
     for (let i: uint32 = 0; i < tree.dispatches.len(); i += 1) {
         const id = tree.dispatches[i].id;
-        if (!choices.outside.gives(new Id<TypeRow>(id))) {
+        if (!choices.selected.facts.outside.gives(new Id<TypeRow>(id))) {
             continue;
         }
         if (tree.hosts.containsKey(id) || (tree.dispatches[i].slot === null && imported.contains(id))) {
@@ -161,7 +162,6 @@ function providers(
 }
 
 function alternatives(program: Program, choices: Alternatives, row: mut<Dispatch>, targetType: uint32): void {
-    const bodies: borrow<BodyList> = choices.bodies;
     if (choices.suppliers.containsKey(targetType)) {
         for (const id of choices.suppliers[targetType]) {
             row.adapters.push(id);
@@ -169,10 +169,7 @@ function alternatives(program: Program, choices: Alternatives, row: mut<Dispatch
     }
     if (choices.functions.containsKey(targetType)) {
         for (const target of choices.functions[targetType]) {
-            if (choices.stack.contains(target)) {
-                continue;
-            }
-            if (bodies.code(program, target).body.captures.count !== 0) {
+            if (rowCount(choices.selected.body(target, new Host()).signature.captures) !== 0) {
                 row.environments.insert(target);
             }
             row.targets.push(target);

@@ -72,11 +72,3 @@ export class Symbols {
 export function typeName(type: Type): string {
     design();
 }
-
-export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
-    design();
-}
-
-export function cell(symbols: Symbols, lines: mut<string[]>, slot: uint32, type: string, initial: string): void {
-    design();
-}
