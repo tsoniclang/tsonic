@@ -29,6 +29,9 @@ import type { Verified } from "../../core/bodies/verified.js";
  * Match each checked list delivery to its exact UnpackList count,
  * position, staging slot and destination. Require one move from the
  * staged value or payload at acquisition after the successful bound.
+ * Match every part to the binding filled at unpacking, including
+ * each staged destination. The later delivery must take that exact
+ * stage and fill the authored local of this pattern, never the reverse.
  * Reject unmatched deliveries and swapped destinations.
  * A type-test subject taken at Acquire has a single write to a whole
  * binding at that point, with no second evaluation in its selected arm.

@@ -62,9 +62,10 @@ export class Part<U> {
     /** [lld] Collect the remaining components at this position. */
     readonly rest: boolean;
     /** [lld]
-     * Acquisition of the component by the pattern. A required counted
-     * element first enters staging and its PatternDelivery owns the later
-     * transfer. In both cases binding names the actual destination.
+     * Acquisition of the component by the atomic unpack. The binding
+     * names the slot filled here, including the staging slot of a required
+     * counted element. Only its later PatternDelivery names the transfer
+     * from that same slot to the authored destination after the check.
      */
     readonly acquire: Point;
 
