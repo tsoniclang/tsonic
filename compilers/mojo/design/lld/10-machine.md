@@ -11,7 +11,14 @@ with a narrowed outgoing view. A name cannot substitute for that query.
 `lang:storage` supplies Block and replace, `lang:cell` supplies UnsafeCell and `lang:atomic` supplies Word. Read the closed Carrier on the type row and the operation on MachineTarget.
 Validate shape against the shared predicates before writing a tree. Reject an
 unsupported width, address space or alignment before emission. Types, orders,
-view and clone id come from the row. They occupy no actual argument.
+view and clone id come from the action that owns them. They occupy no actual argument.
+Read operand runs with the body, verification runs with the verified body
+and signature runs with the program. Match data-free actions and runtime
+roles by their checked constants. A role key is for diagnostics only.
+
+Use the supplied wrapping, exact or IEEE policy. Only an integer divisor,
+shift count or float-to-integer conversion can require a numeric check.
+Checked wrappers supply their own branches, including on the device.
 Use the already evaluated inputs in order, once. Apply the existing slot
 conversion, backing and failure route of the call. A projected result refers to
 that actual slot. Keep the parent alive across any saved loan. Rebuild an
