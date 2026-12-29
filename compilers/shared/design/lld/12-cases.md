@@ -19,6 +19,7 @@ the repository root.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
+| `tools/build/src/format.mjs`, `.githooks/pre-push` | Check the [source formatting rules](../../../../docs/architecture/structure.md#source-formatting) across the checkout in root tests and on changed files before a push | Rewriting test inputs, generated tables, reviewed bytes or files during a check |
 | `test/owners/collections.d.mts` | The declarations of PairIndex, TextIndex and Uint32Vector that `test/owners/client.d.mts` exports to tests by name | Exposing the local type aliases or implementing their operations |
 | `test/owners/probes.mjs` | Read the declarations of the client and follow its re-exports of values once per declaration file to generate calls into the compiler | Type-only exports and direct platform operations of `providers.mjs`, which the JavaScript view supplies |
 | `test/cases/corpus/<group>/<path>.json` | the rules and expectations of the cases about one subject | results that a compiler produced and nobody checked |

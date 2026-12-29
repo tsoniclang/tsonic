@@ -5,7 +5,7 @@ are trials of individual choices.
 
 ## 1. Files
 
-Keep each handwritten file at or below 600 lines. A folder holds at most
+Keep each handwritten file at or below 1,050 lines. A folder holds at most
 20 direct units. Subfolders and one public entry file per library module do not count. Companions of the same module,
 including `.ts` and `.cs`, count as one. Use subject folders,
 including under `test/`. Do not split a large source into numbered parts.

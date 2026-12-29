@@ -60,7 +60,7 @@ process exits has no guarantee of a final release.
 
 The test layer runs installed programs and checks the package contract.
 Product modules never depend on it. Each source, test and design file
-has at most 600 lines, preferably at most 500. A folder holds at most
+has at most 1,050 lines, preferably at most 500. A folder holds at most
 20 units directly, preferably at most 15. An implementation, native file,
 rules and expected output with one stem count as one unit. Subfolders
 do not count.

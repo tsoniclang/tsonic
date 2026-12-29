@@ -47,7 +47,7 @@ open. No fallback to CPU kernel execution or silent loss of acceleration.
 
 The device page owns the inventories for device and math.
 `README.md` gives installation and an example. The structure check enforces
-600 lines per source file, 60 lines per function, five inputs and 20 units
+1,050 lines per source file, 120 lines per function, five inputs and 20 units
 per folder, with a companion set counted once. The six coordinates of the
 public `space` constructor describe its prescribed signature. No private
 routine needs this exception.

@@ -137,9 +137,9 @@ The self-build test also builds the JavaScript target with this host. The execut
 ## 5. Structure
 
 - Check the part 1 inventory both ways, folder entries, duplicates, runtime imports, Unicode and loan creation. Apply shared part 24, Files through aliases, relative and type-only imports, reexports, generated and transitive sources. Compile allowed readers. Reject forbidden imports, members, constructions, writes, hidden tables, fabricated proofs, false in place of a missing answer and a second route selector by equal work.
-- Check TypeScript source dependencies and unused declarations under `src`. Allow imports within one layer or into an earlier layer. Reject file cycles. Check cross-folder imports against the public entries in [part 1 §2](01-output.md#2-imports). Require a row for each source module and an existing file for each named entry. Count at most 20 direct units per folder with the same helper as JavaScript, including every same-stem companion in its unit. Check JavaScript, TypeScript and Mojo functions for 60 lines and five inputs. The whole-tree pass uses the full name `src/index.ts`, so the shared checker’s exception for the exact name `index.ts` does not apply. Prefer fewer than 40 lines.
-- No authored file has more than 600 lines: TypeScript, JavaScript, Mojo and C, also in `test`. A last line without a line break counts once. The number replaces no review of what a file owns.
-- Check the local Markdown links and anchors in `README.md` and `docs`. Limit each page to 600 lines.
+- Check TypeScript source dependencies and unused declarations under `src`. Allow imports within one layer or into an earlier layer. Reject file cycles. Check cross-folder imports against the public entries in [part 1 §2](01-output.md#2-imports). Require a row for each source module and an existing file for each named entry. Count at most 20 direct units per folder with the same helper as JavaScript, including every same-stem companion in its unit. Check JavaScript, TypeScript and Mojo functions for 120 lines and five inputs. The whole-tree pass uses the full name `src/index.ts`, so the shared checker’s exception for the exact name `index.ts` does not apply. Prefer fewer than 40 lines.
+- No authored file has more than 1,050 lines: TypeScript, JavaScript, Mojo and C, also in `test`. A last line without a line break counts once. The number replaces no review of what a file owns.
+- Check the local Markdown links and anchors in `README.md` and `docs`. Limit each page to 1,050 lines.
 
 ## 6. Cost
 

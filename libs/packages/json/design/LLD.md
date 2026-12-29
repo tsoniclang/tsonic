@@ -56,7 +56,7 @@ and their companions.
 | `test/cost` | `test/cost/json.ts`, `test/cost/json.mjs`, `test/cost/json.mojo`, `test/cost/json.cs`, `test/cost/json.rs` |
 | `test/refused` | `test/refused/finish.ts`, `test/refused/finish.txt`, `test/refused/hidden.ts`, `test/refused/hidden.txt`, `test/refused/incomplete.ts`, `test/refused/incomplete.txt`, `test/refused/internal.ts`, `test/refused/internal.txt`, `test/refused/private.ts`, `test/refused/private.txt`, `test/refused/set.ts`, `test/refused/set.txt` |
 
-A file has at most 600 lines, preferably 500. A folder has at most 20
+A file has at most 1,050 lines, preferably 500. A folder has at most 20
 units, preferably 15. Count a file and companions such as `x.ts`,
 `x.mjs` and `x.out` once. Subfolders do not count.
 Group three or more names starting with the same word under that word.

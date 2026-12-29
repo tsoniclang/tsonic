@@ -153,7 +153,7 @@ publication with each toolchain upgrade.
 
 ## 6. Organization and release
 
-Use one subject per file, at most 600 lines, preferably 500. At most 20
+Use one subject per file, at most 1,050 lines, preferably 500. At most 20
 direct units per folder, preferably 15. Exclude one public library entry file per module name. Same-stem native companions and
 facts count together. Group by subject, omit repeated prefixes, and keep
 tests in their subject folders. No numbered source shards. The numbers

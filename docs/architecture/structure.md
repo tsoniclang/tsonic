@@ -82,3 +82,27 @@ Check every affected consumer, including generators and tests. A component
 with its own native inventory checks the entire component. The shared
 inventory covers the rest of the checkout, including new unassigned paths.
 Preserve approved file contents and decisions when relocating an inventory.
+
+## Source formatting
+
+The private root package owns formatting for the whole checkout. Compiler
+and library packages have no dependency on these tools. Run `npm ci` at
+the root to install the pinned tools and activate the tracked pre-push hook.
+Install the shared compiler's dependencies in `compilers/shared` as usual.
+
+| Owner | Responsibility |
+| --- | --- |
+| `prettier.config.mjs` | Select authored `.ts`, `.mts`, `.js`, `.mjs` and `.cjs` files. Keep the exclusions in one list shared by both tools. Use four spaces, a width of 120 and optional arrow parameter parentheses. |
+| `eslint.config.mjs` | Use the TypeScript parser and only the `curly` rule with `all`. Require braces for every `if`, `else` and loop body, including a single statement. |
+| `tools/build/src/format.mjs` | `npm run format` applies braces before Prettier. `npm run format:check` checks the same files without writing. Root `npm test` runs the full check before the shared suite. |
+| `.githooks/pre-push` | Check the code changed from the common ancestor with `origin/main` in each commit tree being pushed. Do not rewrite a commit or the checkout. Report the command to correct a difference. |
+
+Leave the bytes of programs with expected source positions, text fixtures,
+expected output, generated tables, seed inputs and reviewed native sources
+to their owners. Their tests and approval records depend on those bytes.
+Markdown and JSON contain machine-read examples, manifests and test data.
+
+A file has at most 1,050 lines and a function at most 120, including tests.
+The limits account for mandatory braces and line wrapping. Keep one subject
+per file, the limit of five inputs with the existing public entry exception,
+and the existing folder limits. Group code by responsibility.

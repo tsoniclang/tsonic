@@ -207,8 +207,8 @@ ignored or failed results and any timeout fail the run.
 
 - Check part 1's exact inventory and part 24, Files. Resolve aliases, relative paths, type imports, re-exports, generated and transitive dependencies. Check symbols, members and construction. Compile an allowed reader per group.
 - Reject a checker re-export, private constructor, hidden table, checked write, fabricated proof, missing answer defaulted to false or second route selector matching work. Verify reached demand and exhaustive part 0 dispatch.
-- Enforce layer order, no cycles or dead declarations and function limits of 60 lines and five inputs.
-- Enforce 600 lines per file and 20 units per folder including tests. Keep subject groups, including three repeated first words.
+- Enforce layer order, no cycles or dead declarations and function limits of 120 lines and five inputs.
+- Enforce 1,050 lines per file and 20 units per folder including tests. Keep subject groups, including three repeated first words.
 - Limit raw address and cast rows to [G1](03-loans-and-releases.md#5-rules-for-loans). Admit safe bindings and inputs only under G2. Reject a raw address in a reference-only adapter, a pointer cast in a numeric row, a misplaced reference mark and a calling convention from a third producer. Exercise renamed imports. Check that each registered label owner declares the class.
 - Check document links and anchors. Compare `if(c) break; else continue` with the evaluator and other writers. Mutate only one destination with equal empty work. The comparison must fail.
 

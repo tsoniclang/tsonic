@@ -262,12 +262,12 @@ Node runs the text of the output as it is, so there is one way to build a progra
 
 Read the emitted source against each representation in parts 1–5 and 10. Pair every eligible case with one that must keep the general form. Check dependency decisions against [part 6](06-libraries.md#dependencies-and-library-calls).
 
-Enforce the [module map and limits](01-output.md#modules) both ways. Check subject names, repeated first words, test locations, cycles, 600 lines per file and 20 units per folder. Put each test in its subject folder.
+Enforce the [module map and limits](01-output.md#modules) both ways. Check subject names, repeated first words, test locations, cycles, 1,050 lines per file and 20 units per folder. Put each test in its subject folder.
 
 - The list of [part 1](01-output.md#1-directory-structure) and the disk agree in both directions, except in the folders that the list leaves open.
 - The other files of the tests are named in section 1, and no page names a test that is gone.
 - Enforce each module’s public imports and P24 “Files” through aliases, relative, type-only and literal dynamic imports, re-exports, generated files and transitive dependencies. Check members, constructors and unused declarations. Accept a reader per group. Reject the checker hidden by a re-export, unlisted public or private symbols, private construction, invented proofs or rows, mutation, raw tables, new ownership, reach or loop searches, missing answers defaulted to false and any second route choice including matching work lists.
-- No written file has more than 600 lines, also in `test`.
+- No written file has more than 1,050 lines, also in `test`.
 - Resolve test imports too. `formats()` gives the platform module. Installed tests use built files. Chain tests read entry numbers from the manifest.
 
 ### Native files

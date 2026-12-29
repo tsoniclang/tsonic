@@ -79,14 +79,14 @@ the private list in `tsonic.json`. The installed clients stand under
 a subject. Reject the folder names `internal`, `misc`, `common` and
 `helpers`. Only the test runner and its tools belong under `test/support`.
 
-Count at most 600 lines per file and 20 direct units per folder. Group
+Count at most 1,050 lines per file and 20 direct units per folder. Group
 files sharing a stem, including native implementations, rules and
 expected outputs. Mojo requires `__init__.mojo` in each package, so this
 file does not count as a unit. Three units with the same first word
 belong in a folder of that name. Keep runners in `test/support` and
 other tests in their subject folders.
 
-Check each implementation, including tests, for at most 60 physical
+Check each implementation, including tests, for at most 120 physical
 lines and five inputs. Read Tsonic and JavaScript functions with the
 TypeScript parser in the compiler checkout. Count author inputs, excluding
 `this`, `self` and the loop and state supplied by the compiler to a native
