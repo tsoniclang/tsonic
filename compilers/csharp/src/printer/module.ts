@@ -32,7 +32,9 @@ function wrapper(symbols: Symbols, lines: mut<string[]>, row: Routine, result: T
     }
     const type = symbols.spelling(typeName(result));
     const task = "global::System.Threading.Tasks.Task";
-    lines.push(`        var flow = new ${symbols.spelling(row.result.runner)}();`);
+    lines.push(
+        `        var flow = new ${symbols.spelling(row.result.runner)}(${symbols.executor.policy(row.result.policy)});`,
+    );
     lines.push(`        try { return flow.Attach(${task}.FromResult(Ready${row.method}(${args.join(", ")}))); }`);
     lines.push(
         `        catch (${symbols.support("Fault")} ${symbols.taskFailure}) { return flow.Attach(${task}.FromException<${type}>(${symbols.taskFailure})); }`,

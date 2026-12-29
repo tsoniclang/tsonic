@@ -129,11 +129,26 @@ pub use api::Value;
 `,
     );
     write(
+        "src/native.rs",
+        `pub struct Hidden<T>(T);
+pub fn count(_: impl Sized, n: u32) -> u32 { n }
+`,
+    );
+    write(
         "src/main.ts",
         `import { type Length, type Value, make } from "calc::api";
+import { count as nativeCount } from "./native.rs";
+import { str } from "std::primitive";
+import { from_utf8 } from "std::str";
+import { attr, native } from "lang:attributes";
+
+attr(native({ binds: nativeCount, thread: "any", requires: "nothing", fails: false, reenters: false }));
+declare function count(value: uint32, n: uint32): uint32;
+
 export function main(): uint32 {
     const v: Value = make(3);
-    return 0;
+    const text = from_utf8(str.as_bytes("abc"));
+    return count(0, str.as_bytes(text).len());
 }
 `,
     );

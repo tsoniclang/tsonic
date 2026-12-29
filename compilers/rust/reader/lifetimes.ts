@@ -76,7 +76,7 @@ export class Loans {
         this.error = "";
         let position: uint32 = 0;
         for (const pair of j.children(inputs)) {
-            const name = nameOf(j, pair, position);
+            const name = nameOf(j, pair, position, j.key(parent) === "primitive");
             position += 1;
             const type = parameter(j, pair);
             const ref = j.get(type, "borrowed_ref");

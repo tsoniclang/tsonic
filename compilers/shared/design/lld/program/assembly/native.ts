@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: The native statements of the source as contracts
+ * A native binding supplies the identity and shape. Device facts accompany the
+ * authored contract and undergo the same type and operation checks as on an
+ * unbound declaration. Keep runtime roles and foreign links separate from binds.
  * Excludes: Reading a platform library
  */
 

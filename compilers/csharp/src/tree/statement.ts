@@ -427,6 +427,8 @@ export class Propagate implements ImplicitlyCopyable {
 }
 
 export class ReleaseValue {
+    caller: boolean;
+    element: uint32 | null;
     block: boolean;
     retire: uint32 | null;
     policy: uint32 | null;
@@ -441,6 +443,8 @@ export class ReleaseValue {
         this.place = move(place);
         this.block = false;
         this.retire = null;
+        this.caller = false;
+        this.element = null;
         this.policy = null;
         this.group = null;
         this.binding = false;

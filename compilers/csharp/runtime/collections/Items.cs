@@ -3,7 +3,7 @@ namespace Tsonic.Runtime;
 // A generated policy uses the verified release plan for a closed element.
 internal interface ReleaseItem<T>
 {
-    static abstract void End(ref T value);
+    void Release(ref T value);
 }
 
 internal interface Items<T> : ReleaseItem<T>
@@ -18,7 +18,7 @@ internal readonly struct PlainItems<T> : Items<T>
 {
     public static bool Releases => false;
     public static T Copy(T value) => value;
-    public static void End(ref T value) {}
+    public void Release(ref T value) {}
 }
 
 internal interface StoredValue<T> where T : struct
@@ -31,5 +31,5 @@ internal readonly struct StoredItems<T> : Items<T> where T : struct, StoredValue
 {
     public static bool Releases => true;
     public static T Copy(T value) => T.Duplicate(value);
-    public static void End(ref T value) => T.Release(ref value);
+    public void Release(ref T value) => T.Release(ref value);
 }

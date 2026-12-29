@@ -122,7 +122,8 @@ export function checkInternal(owner: Package, findings: mut<Findings>): void {
     }
 }
 
-// All modules of a package that exist for a target.
+// Start at the public modules offered on this target. Private modules
+// enter through ordinary imports, including re-exports.
 export function modulesOf(owner: Package, target: string): string[] {
     let known = new Set<string>();
     let modules: string[] = [];
@@ -150,7 +151,7 @@ export function modulesOf(owner: Package, target: string): string[] {
                 continue;
             }
             const module = stand === null ? local : stand.module;
-            if (known.insert(module)) {
+            if (known.insert(module) && !owner.settings.uses.keeps(module)) {
                 modules.push(module);
             }
         }

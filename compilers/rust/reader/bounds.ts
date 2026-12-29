@@ -265,6 +265,8 @@ export class Bounds {
                     this.error = "multiple conversions for " + name;
                 }
                 this.paths.set(name, path);
+            } else if (full === "core::marker::Copy") {
+                types.push("Copy");
             } else if (full === "core::clone::Clone") {
                 types.push("Clone");
             } else if (full === "core::marker::Send") {
