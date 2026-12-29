@@ -727,8 +727,8 @@ export class SelectedBody {
         design();
     }
 
-    /** [lld] Open a fresh writer record for this body. It provides no further semantic reads. */
-    emission(): Emission {
+    /** [lld] Open one writer record with this body's chosen cleanup projection. Reject a foreign owner. */
+    emission(cleanup: Cleanup): Emission {
         design();
     }
 }
@@ -784,14 +784,27 @@ export const impossibleSignal = new Disposition(24);
 /** [lld]
  * One writer's handling of one selected body. Index statement and
  * expression phases in published order. Only events with Event.reachable
- * contribute rows. Derive the required eight bits per contextual row
- * from its non-null answers, including Impossible, independently of
- * any visit by the writer. Retain the recorded dispositions separately.
- * No mutation of the body,
- * cleanup projection or generated program.
+ * contribute rows. Keep all eight supplied bits per context, including
+ * Impossible, independently of writer visits. Keep dispositions separately.
+ *
+ * Credit only a sequential completed answer to native order here. A
+ * ContinueHere needs no additional action. A Path must follow the checked
+ * normal successor to a Point. The verifier already requires the next
+ * sibling or the structured successor of the block. Phase numbers do
+ * not establish adjacency. Require no fault, payload, protected transfer,
+ * waiting resumption or continuation, and Cleanup.first(entry) must be
+ * Arrive in this projection. An installation, sample, flag change or other
+ * effective work prevents this credit. Keep explicit receiver and item
+ * delivery duties. Never credit Impossible, either test answer, a failure,
+ * a jump, exhaustion, close or replacement. Even a break with an empty
+ * cleanup needs handling at the emitting construct. Writers must not
+ * sweep over the remaining events to mark them as native.
+ *
+ * Preserve explicit handling of supplied completions and all validation.
+ * No mutation of the body, cleanup projection or generated program.
  */
 export class Emission {
-    constructor(owner: BodyStamp, number: uint32, rows: SelectedRows) {
+    constructor(owner: BodyStamp, number: uint32, rows: SelectedRows, cleanup: Cleanup) {
         design();
     }
 

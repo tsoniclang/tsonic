@@ -20,7 +20,12 @@ import type { Outside } from "../../types/outside.js";
 import type { Reached } from "./invocations.js";
 import { type Context, Requests } from "./cycles.js";
 
-/** [lld] A field of a selected device environment in the original capture order. */
+/** [lld]
+ * A field of a fixed device environment in the original capture order.
+ * Its type and mode are the same closed slot facts as the corresponding
+ * Selection.environment input. Only the nested layout depends on the
+ * binding of this fixed instance.
+ */
 export class DeviceCapture implements ImplicitlyCopyable {
     /** [lld] Closed type of the field, including for an uncalled function. */
     readonly type: TypeId;
@@ -162,7 +167,9 @@ export class Discovery {
      * device environments through their checked bindings. Intern each distinct environment
      * once, before descending to its fields. Keep the same capture order and modes even when
      * no device calls a captured function. Include required field types without selecting
-     * bodies, effects or callees solely for layout. No target decides which fields survive.
+     * bodies, effects or callees solely for layout. Include the closure
+     * identity and field types even when the only construction is on a
+     * host and the only use is on a device. No target decides which fields survive.
      */
     kernels(this: mut<Discovery>, context: Context, selected: mut<SelectedKernels>): void {
         design();

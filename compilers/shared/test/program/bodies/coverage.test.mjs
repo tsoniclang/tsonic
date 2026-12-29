@@ -19,6 +19,7 @@ import {
     traversalStorage,
     conditionalStorage,
     awaitedAccess,
+    armInstalls,
     decidedTests,
     emptyArms,
     retainedPart,
@@ -131,6 +132,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("a failed old end reaches the same receiver installation", () => receiverReplacement(api));
     await context.test("convert the retained positive coalescing operand once", () => presentConversions(api));
     await context.test("read stable switch subjects directly and preserve projections", () => switchSubjects(api));
+    await context.test("each choice arm names only its own result installation", () => armInstalls(api));
     await context.test("specialized tests retain only live decisions", () => decidedTests(api));
     await context.test("an empty arm returns to the common completion with its cleanup", () => emptyArms(api));
     await context.test("release just the saved element of a retained list", () => retainedPart(api));

@@ -24,7 +24,6 @@ import type { ExpressionKind } from "../../core/bodies/expressions.js";
 import type { Child, OpenQuotation, OpenScalar, Pause } from "../../core/bodies/links.js";
 import type { Point } from "../../core/bodies/structure.js";
 import type { Target } from "../../core/operations/call.js";
-import type { Block } from "../../core/storage/block.js";
 import type { Taken } from "../../core/storage/place.js";
 import type { mut, owned } from "../../platform/core.js";
 import type { PassingMode } from "../../types/rows/type-rows.js";
@@ -32,7 +31,7 @@ import type { TypedRows } from "../../typing/rows/body.js";
 import type { Tested, TypedExpression } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 import type { Segment } from "../places/places.js";
-import type { Fork } from "../values/conditions.js";
+import type { ArmResult, Fork } from "../values/conditions.js";
 import type { Fill, Snapshot } from "./arrays.js";
 import type { CloneInput, Finish, IndexInput, Visit } from "./tasks.js";
 
@@ -87,7 +86,13 @@ export class Results {
         design();
     }
     /** [lld] Use the retained base once when forming the implicit payload arm. */
-    present(this: mut<Results>, frame: mut<Frame>, rows: TypedRows, row: TypedExpression, fork: Fork): Block | null {
+    present(
+        this: mut<Results>,
+        frame: mut<Frame>,
+        rows: TypedRows,
+        row: TypedExpression,
+        fork: Fork,
+    ): ArmResult | null {
         design();
     }
     /** [lld]

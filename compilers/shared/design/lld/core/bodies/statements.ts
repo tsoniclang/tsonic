@@ -367,12 +367,32 @@ export class LoopControl implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * The position of the test and its false edge are copyable control facts.
+ * Keep the predicate as a direct owned input. Its generic type may carry a
+ * finish duty and cannot be taken through a narrowed optional container.
+ */
+export class LoopTest implements ImplicitlyCopyable {
+    readonly testAfterBody: boolean;
+    readonly exhausted: Point | null;
+
+    constructor(testAfterBody: boolean, exhausted: Point | null) {
+        design();
+    }
+}
+
 /** [lld] Represent pre-test, post-test and counted loops. */
 export class Loop<U> {
     /** [lld] One-time initializer if supplied. */
     readonly initial: StatementRef | null;
     /** [lld] Repeated predicate if present. */
     readonly test: origins<U | null, test>;
+    /** [lld]
+     * Leave on the false edge of this test, null exactly when test is
+     * null. Its left outcome runs the exit before reaching onBreak.
+     * An explicit break has its own Leave.
+     */
+    readonly exhausted: Point | null;
     /** [lld] Check the predicate after each body when set. */
     readonly testAfterBody: boolean;
     /** [lld] Iteration statements. */
@@ -387,7 +407,7 @@ export class Loop<U> {
     constructor(
         initial: StatementRef | null,
         test: owned<U | null>,
-        testAfterBody: boolean,
+        controlTest: LoopTest,
         control: LoopControl,
         step: StatementRef | null,
     ) {

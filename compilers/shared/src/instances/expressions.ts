@@ -5,6 +5,7 @@ import type { BodyRows } from "../core/bodies/body.js";
 import {
     CallPoints,
     AppendRange,
+    ArmInstalls,
     ArmValue,
     Call,
     Cast,
@@ -232,6 +233,13 @@ function construction(ids: Occurrences, value: Construct<Child>): Construct<Chil
     return new Construct<Child>(ids.binding(value.receiver), move(parts), ids.point(value.complete));
 }
 
+function installations(ids: Occurrences, pair: ArmInstalls): ArmInstalls {
+    return new ArmInstalls(
+        pair.yes === null ? null : ids.labelPoint(pair.yes),
+        pair.no === null ? null : ids.labelPoint(pair.no),
+    );
+}
+
 function alternative(
     ids: Occurrences,
     type: TypeId,
@@ -263,15 +271,26 @@ function alternative(
         return new Prefix<Child>(move(effects), ids.child(result));
     }
     if (is<Conditional<Child>>(value)) {
-        return new Conditional<Child>(ids.child(value.test), ids.child(value.yes), ids.child(value.no));
+        return new Conditional<Child>(
+            ids.child(value.test),
+            ids.child(value.yes),
+            ids.child(value.no),
+            installations(ids, value.installs),
+        );
     }
     if (is<ShortCircuit<Child>>(value)) {
-        return new ShortCircuit<Child>(ids.child(value.left), value.decisive, ids.child(value.right));
+        return new ShortCircuit<Child>(
+            ids.child(value.left),
+            value.decisive,
+            ids.child(value.right),
+            installations(ids, value.installs),
+        );
     }
     return new Coalesce<Child>(
         ids.child(value.left),
         ids.child(value.fallback),
         value.acquire === null ? null : ids.point(value.acquire),
+        installations(ids, value.installs),
     );
 }
 

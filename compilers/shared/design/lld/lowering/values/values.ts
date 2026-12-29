@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../design.js";
+import type { Point } from "../../core/bodies/structure.js";
 import { type ConstantId } from "../../core/storage/constant.js";
 import { Origin } from "../../core/storage/origin.js";
 import type { Operand, Taken } from "../../core/storage/place.js";
@@ -27,7 +28,8 @@ export function operand(frame: mut<Frame>, value: Taken): Operand {
     design();
 }
 
-export function install(frame: mut<Frame>, origin: Origin, slot: SlotId | null, value: Taken | null): void {
+/** [lld] Return the emitted Write's Install point. With no slot or value, emit nothing and return null. */
+export function install(frame: mut<Frame>, origin: Origin, slot: SlotId | null, value: Taken | null): Point | null {
     design();
 }
 

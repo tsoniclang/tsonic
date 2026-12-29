@@ -36,6 +36,93 @@ export function selection(api, content, entry) {
     return api.textSelection(checked(api, content), entry);
 }
 
+export function armInstalls(api) {
+    const source = `
+        function stop(): never { throw new Error("stop"); }
+        function inspect(x: int32): void {}
+        export function run(flag: boolean, b: boolean, n: int32 | null): int32 {
+            const a = flag ? 1 : 2;
+            const both = flag && b;
+            const either = flag || b;
+            const value = n ?? 3;
+            const first = flag ? a : stop();
+            const last = flag ? stop() : a;
+            flag ? inspect(value) : inspect(first);
+            return last;
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const body = api.textBody(api.textSelection(assembly, "run"), "run", null);
+    const block = api.textStatement(body, body.root).kind.value;
+    function join(index, expected, yes = true, no = true) {
+        const statement = api.textStatement(body, block.children[index]).kind.value;
+        const use = statement.initial ?? statement.value;
+        const row = api.textExpression(body, use.expression);
+        assert.equal(api.variantExpression(row.kind), expected);
+        const { installs } = row.kind.value;
+        for (const [side, present] of [
+            ["yes", yes],
+            ["no", no],
+        ]) {
+            const point = installs[side];
+            if (!present) {
+                assert.equal(point, null);
+                continue;
+            }
+            assert.deepEqual(point.node.value, use.expression);
+            const event = row.events[point.phase];
+            assert.deepEqual(event.point, point);
+            assert.equal(api.phaseName(event.phase), "Install");
+            assert.ok(event.reachable);
+        }
+        if (yes && no) {
+            assert.notDeepEqual(installs.yes, installs.no);
+        }
+        return row.kind.value;
+    }
+    join(0, "Conditional");
+    assert.equal(join(1, "ShortCircuit").decisive, false);
+    assert.equal(join(2, "ShortCircuit").decisive, true);
+    join(3, "Coalesce");
+    join(4, "Conditional", true, false);
+    join(5, "Conditional", false, true);
+    join(6, "Conditional", false, false);
+
+    // The open T needs a result slot. Both writes disappear when the supplier returns void.
+    const projected = `
+        function call<T>(b: boolean, f: () => T): T { return b ? f() : f(); }
+        function noop(): void {}
+        export function run(flag: boolean): void { call(flag, noop); }
+    `;
+    const call = api.textBody(selection(api, { library: true, source: projected }, "run"), "call", null);
+    const root = api.textStatement(call, call.root).kind.value;
+    const result = api.textStatement(call, root.children[0]).kind.value.value;
+    const conditional = api.textExpression(call, result.expression);
+    assert.equal(api.variantExpression(conditional.kind), "Conditional");
+    assert.deepEqual(conditional.kind.value.installs, { yes: null, no: null });
+
+    const rows = api.entryStructure(assembly).expressions;
+    const pairs = rows.map(row => row.kind.value.installs).filter(pair => pair?.yes && pair.no);
+    assert.equal(pairs.length, 4);
+    for (const pair of pairs) {
+        const { yes, no } = pair;
+        const other = pairs.find(candidate => candidate !== pair);
+        for (const [positive, negative] of [
+            [no, yes],
+            [yes, yes],
+            [null, no],
+            [yes, other.no],
+        ]) {
+            pair.yes = positive;
+            pair.no = negative;
+            assert.equal(api.publicationIssue(assembly)?.reason, "Mismatched result installation on a choice arm");
+        }
+        pair.yes = yes;
+        pair.no = no;
+    }
+    assert.equal(api.publicationIssue(assembly), null);
+}
+
 export function decidedTests(api) {
     for (const hit of [true, false]) {
         const argument = hit ? "{ a: 1 }" : "1";
