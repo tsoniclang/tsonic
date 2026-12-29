@@ -22,7 +22,7 @@ import type { BodyId, ExternalId } from "../../../core/storage/key.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
-import type { Event, ItemDelivery, Location, Support, Suspension, Use } from "./events.js";
+import type { Event, ItemDelivery, Location, Outcome, Outcomes, Support, Suspension, Use } from "./events.js";
 import type { DeviceSupplier } from "../selection/demand.js";
 import type { StorageNeeds } from "../selection/storage.js";
 import type { Cleanup, NativeGroup } from "./cleanup.js";
@@ -741,6 +741,21 @@ class Signal implements ImplicitlyCopyable {
     constructor(bit: uint32, name: string) {
         this.bit = bit;
         this.name = name;
+    }
+
+    /** [lld]
+     * Borrow the matching completed, failed, left, yes, no, exhausted
+     * or closed answer, including Impossible. An absent answer gives
+     * null. Reject the replacement signal since its entry key is not
+     * an Outcome. Reading never records handling.
+     */
+    outcome(row: Outcomes): borrow<Outcome | null, row> {
+        design();
+    }
+
+    /** [lld] Only the replacement signal selects row.replacement, an entry key. */
+    replacing(): boolean {
+        design();
     }
 }
 

@@ -306,7 +306,7 @@ const fields = new Map([
     ["Assembly", words("program")],
     ["Selection", words("facts body")],
     ["Emission", words("handle check")],
-    ["Signal", words("")],
+    ["Signal", words("outcome replacing")],
     ["Disposition", words("")],
     ["Dispatch", words("count callable callableCount supplierType seenType")],
     ["CallableLink", words("type supplier")],
