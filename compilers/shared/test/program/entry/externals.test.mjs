@@ -29,7 +29,17 @@ const whole = { fails: false, thread: "any", requires: "nothing" };
 
 function compile(
     entry,
-    { native, named, refused = [], linux = null, extra = null, publicNative = false, executor = false, launch = false },
+    {
+        native,
+        named,
+        refused = [],
+        reason = null,
+        linux = null,
+        extra = null,
+        publicNative = false,
+        executor = false,
+        launch = false,
+    },
 ) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
@@ -63,6 +73,9 @@ function compile(
             refused,
         );
         assert.equal(result.program, null);
+        if (reason !== null) {
+            assert.equal([...result.diagnostics][0].reason, reason);
+        }
         return null;
     }
     assert.deepEqual(
@@ -575,7 +588,7 @@ function forward<T extends Send>(op: owned<() => T>): Task<T> { return start(mov
         if (b) return forward(safe);
         return forward(tied);
     }`,
-        { native, named, refused: ["SEND01"] },
+        { native, named, refused: ["SEND01"], reason: "The thread restriction comes from local." },
     );
     compile(source + "export function run(op: owned<() => void>): Task<void> { return forward(move(op)); }", {
         native,

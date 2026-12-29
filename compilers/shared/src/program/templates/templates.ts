@@ -18,8 +18,7 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Effects } from "../../verify/effects/effects.js";
 import { Demands } from "../../verify/places/demands.js";
 import { Callers } from "../../verify/effects/callers.js";
-import { Runner, Threads } from "../../verify/obligations/threads.js";
-import type { Span } from "../../source/span.js";
+import { Runner, Threads, type ThreadTie } from "../../verify/obligations/threads.js";
 import { Demand, demandProof } from "../applications/demand.js";
 import { contained, Groups } from "./groups.js";
 import { Expansion, Shared } from "../applications/instantiate.js";
@@ -41,10 +40,10 @@ class ProofWork {
 }
 
 export class Reach {
-    readonly reason: Span | null;
+    readonly reason: ThreadTie | null;
     readonly calls: IdList<InstanceKey>;
 
-    constructor(reason: Span | null, calls: owned<IdList<InstanceKey>>) {
+    constructor(reason: ThreadTie | null, calls: owned<IdList<InstanceKey>>) {
         this.reason = reason;
         this.calls = move(calls);
     }
@@ -86,7 +85,7 @@ export class Proof {
 
     // What ties this body, and the declared functions that it calls. The body of an arrow belongs to its function.
     reach(start: BodyId): Reach {
-        let reason: Span | null = null;
+        let reason: ThreadTie | null = null;
         let calls = new IdList<InstanceKey>();
         let seen = new PairIndex();
         let pending = createList<BodyId>();
