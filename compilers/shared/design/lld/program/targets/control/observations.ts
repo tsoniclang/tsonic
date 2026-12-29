@@ -190,6 +190,8 @@ export class Observations {
      * needs its original result when the verified location is rooted
      * there. Save that root at its producer, once. Use it unchanged
      * for the selection, the displaced value's end and installation.
+     * Require supplies for those same selected destinations and their
+     * selectors, after resolving any private change loan through PointUses.
      * SelectOnly does not fetch the contents of that location. The
      * first argument remains owned across a failing sibling until handoff.
      * Count the direct non-write consumers of each slot once for switch
