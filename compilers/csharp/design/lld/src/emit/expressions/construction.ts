@@ -27,7 +27,7 @@ export function appendRange(
     design();
 }
 
-/** [lld] Use the spread source in its saved home or bind it once if it is still an expression. Bind every FieldGroup.parts output in layout order, including overwritten fields with their own end. Use fields alone for installation order. Unpack each part once, including overwritten fields. A surviving use saved in one of those very parts observes that home once, with no repeated projection or declaration. Apply the selected observation and installation in order. */
+/** [lld] Use the spread source in its saved home or bind it once if it is still an expression. Bind every FieldGroup.parts output in layout order, including overwritten fields with their own end. Use fields alone for installation order. Unpack each part once, including overwritten fields. A surviving use saved in one of those very parts observes that home once, with no repeated projection or declaration. Apply the selected observation and installation in order. An unpacked field supplies the projection from the part already read. Account for the native base and selection at that load. For an ordinary spread field use initialValue, including widening into an optional field. */
 export function installGroup(
     frame: mut<Frame>,
     source: Source,

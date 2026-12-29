@@ -34,8 +34,8 @@ export function measured(frame: mut<Frame>, source: Source, length: MeasuredLeng
     design();
 }
 
-/** [lld] A saved read may use a CLR reference only for an addressed input, selected projection or byref result. */
-function addressable(source: Source, use: Use): boolean {
+/** [lld] A saved read may use a CLR reference only for an addressed input, selected projection or byref result. Use the same classification for conditional places and saves. */
+export function addressable(source: Source, use: Use): boolean {
     design();
 }
 

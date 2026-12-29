@@ -15,7 +15,7 @@ export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, v
     design();
 }
 
-/** [lld] Deliver an already checked alternative into its destination representation, including byte absence, tagged storage and exact identity. */
+/** [lld] Deliver an already checked alternative into its destination representation, including byte absence, tagged storage and exact identity. For equal tagged types at a value delivery, materialize the selected union from a borrowed descriptor. A loan destination uses unionRead directly. */
 export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
     design();
 }

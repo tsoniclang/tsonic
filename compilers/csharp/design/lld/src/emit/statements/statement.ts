@@ -56,7 +56,7 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
     design();
 }
 
-/** [lld] Select the destination once. Test condition.old if present, evaluate value only in the writing arm and replace once. When the right side has no reachable observation, finish its effects inside the selected arm. Neither replace nor install can execute. */
+/** [lld] Select the destination once. Test condition.old if present, evaluate value only in the writing arm and replace once. When the right side has no reachable observation, finish its effects inside the selected arm. Neither replace nor install can execute. Select the representation of the actual place, including unionRead for a stored UnionLoan. Only an owned tagged destination receives a tagged value. */
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
     design();
 }
@@ -66,7 +66,7 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
     design();
 }
 
-/** [lld] Check the evaluated boundary once and bind the two views over the same backing with their specified rights. */
+/** [lld] Check the evaluated boundary once and bind the two views over the same backing with their specified rights. The two windows use their evaluated range representation. In particular a managed window keeps its backing when stored in another object. */
 export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, node: Split<Use>): void {
     design();
 }

@@ -44,6 +44,8 @@ export class Frame {
     /** [lld] Active Sequence.enter selectors by finalizer body. Explicit joins publish their existing selector. A native finalizer requests one only for differing emitted work. */
     waiting: Map<uint32, uint32>;
     pendingResults: Set<uint32>;
+    /** [lld] The immediate use requires a storable loan. Restore the outer requirement after each recursive expression. */
+    storedResult: boolean;
     resultHome: uint32 | null;
 
     /** [lld] Append to the current block with the selected range. */

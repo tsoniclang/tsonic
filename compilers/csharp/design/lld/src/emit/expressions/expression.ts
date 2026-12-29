@@ -58,7 +58,7 @@ export function writeProjection(
     design();
 }
 
-/** [lld] Apply the selected discriminant after evaluating its operand, even for a statically known result. */
+/** [lld] Apply the selected discriminant after evaluating its operand, even for a statically known result. Finish the selected value.handoff before the discriminant, keeping the evaluated operand through residual work. */
 export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionRef, node: TypeTest<Use>): uint32 {
     design();
 }
@@ -88,7 +88,7 @@ export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef
     design();
 }
 
-/** [lld] Keep each arm local. Choose a C# conditional or an assigned local when a branch has statements. */
+/** [lld] Keep each arm local. Choose a C# conditional or an assigned local when a branch has statements. For a stored borrow select the two stable descriptors by value. For an ordinary loan of two places use a ref conditional, including readonly places. Owned arms and non-addressable operands remain values. Use the selected descriptor type for a materialized result. */
 export function writeConditional(
     frame: mut<Frame>,
     source: Source,
@@ -161,7 +161,7 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Apply the destination layout after observation. Use the actual saved union as the source if the save already performed that conversion. No new language conversion is selected here. When this operand never reaches its observation there is no conversion or union injection. */
+/** [lld] Apply the destination layout after observation. Use the actual saved union as the source if the save already performed that conversion. No new language conversion is selected here. When this operand never reaches its observation there is no conversion or union injection. An owned result consumes the value of a borrowed union through its typed Read operation before any widening. */
 export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: TypeId): uint32 {
     design();
 }
@@ -171,7 +171,7 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
     design();
 }
 
-/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. Preserve the managed descriptor for a stored argument. For ordinary use project its referent at the selected dereference. For an Observe with its own failure signal, evaluate the operand through protectedValue before saving the result. A native division can fail after a sibling has already moved. When the selected observation cannot be reached, return the operation untouched to the enclosing edge. It produces no value to save, convert or move. */
+/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. Preserve the managed descriptor for a stored argument. For ordinary use project its referent at the selected dereference. For an Observe with its own failure signal, evaluate the operand through protectedValue before saving the result. A native division can fail after a sibling has already moved. When the selected observation cannot be reached, return the operation untouched to the enclosing edge. It produces no value to save, convert or move. Scope the request for a storable descriptor to this expression. A nested operand supplies its own requirement. */
 function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: boolean, stored: boolean): uint32 {
     design();
 }
