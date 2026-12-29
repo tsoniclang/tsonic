@@ -37,8 +37,13 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     design();
 }
 
-/** [lld] Visit the expression once at this child position. Observe a fresh task call with no retained root on acquisition before subsequent work, without observing copies of an existing handle. Observe with the supplied access and activation, preserving selectors, saves and handoff. Materialize before any change or non-silent completion of the observation. SelectOnly never fetches the occupant. */
+/** [lld] Visit the expression once at this child position. Preserve the acquired result across a Read or Projection Acquire transfer before observation. Observe a fresh task call with no retained root on acquisition before subsequent work, without observing copies of an existing handle. Observe with the supplied access and activation, preserving selectors, saves and handoff. Materialize before any change or non-silent completion of the observation. SelectOnly never fetches the occupant. */
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
+    design();
+}
+
+/** [lld] Observe a value operand without passing a replaceable location. For a split this is the actual sequence whose two views share storage. */
+export function writeValue(frame: mut<Frame>, source: Source, use: Use): ExpressionId {
     design();
 }
 
@@ -52,7 +57,7 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Write the base and the selected part. Evaluate an element selector once and perform its supplied bounds check. Carry fixed and shared field addresses into observation. A terminal Deref of an address-valued field yields its stored pair instead. */
+/** [lld] Write the base and the selected part. Evaluate an element selector once and perform its supplied bounds check. Carry fixed and shared field addresses into observation. Load the referent when another projection uses an address-valued field as its base. A terminal Deref of an address-valued field yields its stored pair instead. */
 export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): Stored {
     design();
 }
@@ -131,7 +136,7 @@ export function writeCoalesce(
     design();
 }
 
-/** [lld] Write an ordinary dense list literal for representation-preserving items when every part is a plain inline read or literal with silent observation and installation. Spread only a dense list with AppendRange.whole and no growth grant. Other ranges use the actual source and remaining count. In staged construction declare the receiver in its selected home first and return that home's value. A save may name the very same receiver. */
+/** [lld] Write an ordinary dense list literal for representation-preserving items when every part is a plain inline read or literal with silent observation and installation. Spread only a dense list with AppendRange.whole and no growth grant. Other ranges use the actual source and remaining count. Adapt each initializer to its destination element or field type. In staged construction declare the receiver in its selected home first and return that home's value. A save may name the very same receiver. */
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): Stored {
     design();
 }

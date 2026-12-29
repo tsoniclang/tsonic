@@ -1,7 +1,6 @@
 import type { ExpressionId } from "../frame/expression.js";
-import type { ScopeRef } from "@core/bodies/structure";
-/** [lld] Initialize only the guards selected for this scope at its lexical entrance. */
-export function initialize(frame: mut<Frame>, source: Source, scope: ScopeRef): void {
+/** [lld] At fresh routine activation declare every supplied Region.initial guard once, before any unopened close or entry change. */
+export function initialize(frame: mut<Frame>, source: Source): void {
     design();
 }
 

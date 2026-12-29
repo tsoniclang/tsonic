@@ -85,3 +85,8 @@ export function placeAddress(frame: mut<Frame>, source: Source, place: Location)
 export function coordinate(frame: mut<Frame>, source: Source, input: Location | ConstantId): ExpressionId {
     design();
 }
+
+/** [lld] Begin a staged native record or plain constructor receiver with an own data slot for any field whose ordinary assignment would invoke an inherited setter. */
+export function emptyObject(frame: mut<Frame>, source: Source, type: TypeId): ExpressionId {
+    design();
+}
