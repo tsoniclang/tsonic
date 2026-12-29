@@ -4,6 +4,7 @@
  */
 
 import type { uint32, borrow, mut } from "@platform/core";
+import type { If } from "../../tree/statement.js";
 import type { Block } from "../../tree/block.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
@@ -72,5 +73,10 @@ export function returning(frame: mut<Frame>, before: uint32, after: uint32): Exp
 }
 /** [lld] Permit entry on normal execution or a label owned by the child. Seal preceding statements before the child and preserve this guard across subsequent suspensions. */
 export function childBlock(frame: mut<Frame>, before: uint32, body: Block): void {
+    design();
+}
+
+/** [lld] A branch without a suspension in its arms uses an ordinary if. Otherwise seal the prefix including the test, and enter the branch on fresh execution or a resume label in either arm. Select the yes arm by its label interval or the fresh decision. A no label continues directly in the other arm. Seal the selected child as a whole so later labels bypass it. */
+export function branch(frame: mut<Frame>, first: uint32, middle: uint32, arms: If): void {
     design();
 }

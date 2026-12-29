@@ -25,6 +25,11 @@ import type { Type } from "../../tree/type.js";
 
 /** [lld] One host or device activation. Each generated frame owns its output independently. */
 export class Frame {
+    /** [lld] Reserve a per-step Bool initially false. Assign the source condition at its position, before sealing that segment. A resumption chooses its arm by label without evaluating or reading the source again. */
+    choice(this: mut<Frame>, test: ExpressionId): ExpressionId {
+        design();
+    }
+
     /** [lld] One independent obligation record from this selected body. Only the operation implementing an outcome records it. */
     emission: Emission;
     /** [lld] The root scope whose ordered ends are emitted once in driver close for a suspended body or in nested native finalizers for a synchronous body. Null when each entry emits its own work. */

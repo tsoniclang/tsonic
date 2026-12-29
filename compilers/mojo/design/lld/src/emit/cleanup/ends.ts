@@ -50,3 +50,8 @@ export function orderedEnd(
 ): void {
     design();
 }
+
+/** [lld] Read the latest snapshot of this exact guard, or the live flag for an ordered condition or general step with no selected sample. */
+export function sampled(frame: Frame, key: Guard): ExpressionId {
+    design();
+}

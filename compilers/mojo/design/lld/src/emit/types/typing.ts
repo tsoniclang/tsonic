@@ -52,6 +52,7 @@ export function workerResult(link: mut<Link>, type: TypeId): Id<Type> {
     design();
 }
 
+/** [lld] Apply the read origin to the view. For a typed union read whose contents borrow mutably, supply its mutable origin as the second required argument. The remaining arm origins default to the first read origin. */
 export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     design();
 }

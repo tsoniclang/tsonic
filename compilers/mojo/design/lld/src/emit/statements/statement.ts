@@ -83,7 +83,7 @@ function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     design();
 }
 
-/** [lld] Emit the test once. Use its actual decision on the two children and allow a missing else. When one explicit alternative cannot be entered, preserve evaluation of the test and emit the live arm directly. With no explicit else, only an Impossible no outcome at Use.decision certifies that the false path cannot run. Absence of a decision or an outcome proves nothing. Apply the test handoff before its decision if they are distinct points. Use Use.decision on the actual test, including a proved choice, then complete the normal join on return from the arms. */
+/** [lld] Emit the test once. Mark the label boundary before each of the two arms and pass the native if to suspension.branch for direct execution or a resumed entry. Use its actual decision on the two children and allow a missing else. When one explicit alternative cannot be entered, preserve evaluation of the test and emit the live arm directly. With no explicit else, only an Impossible no outcome at Use.decision certifies that the false path cannot run. Absence of a decision or an outcome proves nothing. Apply the test handoff before its decision if they are distinct points. Use Use.decision on the actual test, including a proved choice, then complete the normal join on return from the arms. */
 function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Branch<Use>): void {
     design();
 }
