@@ -165,3 +165,17 @@ the error contents. Stack capture runs on the program thread and can
 fail. Cloning a host Handle retains its object on the program thread
 without retaining the receiver loan. Neither operation reenters. Clone
 cannot fail. None of these four calls needs a caller precondition.
+
+## Programs transferred from the shared case catalog
+
+Keep each distinct client of the ordinary libraries in test/contracts/language
+under its original group and case name. Its source imports the actual
+library declarations. Use lang:all for the language bindings. Use the
+common pattern literal function for slash literals. A file of observations
+beside each group keeps the input calls and expected results, source
+locations for refusals, and module paths for programs with multiple files.
+The relative path and name identify the original case in part 12.
+A function of common:checked checks one specified operation. Nested
+arithmetic needs its own call for each checked result. No client selects
+an overflow mode. Use the class declarations and the receiver methods of
+the imported libraries for ownership, checked indices and synchronization.
