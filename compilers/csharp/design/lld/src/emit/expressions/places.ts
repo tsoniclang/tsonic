@@ -39,7 +39,7 @@ export function addressable(source: Source, use: Use): boolean {
     design();
 }
 
-/** [lld] Emit the selected completion after evaluating the operand. Keep a direct expression when the projected path emits no work. Otherwise consume a void call or preserve a single value or reference before running cleanup. Never repeat the call. An owned invocation result with a selected save must be declared before invocation cleanup that names it. Use the caller’s scoped resultHome instead of another temporary. Return the same home to save. A null arm point means no installation. Preserve an actual result before emitting any nonempty work. */
+/** [lld] Emit the selected completion after evaluating the operand. Keep a direct expression when the projected path emits no work. Otherwise consume a void call or preserve a single value or reference before running cleanup. Never repeat the call. An owned invocation result with a selected save must be declared before invocation cleanup that names it. Use the caller’s scoped resultHome instead of another temporary. Return the same home to save. A null arm point means no installation. Preserve an actual result before emitting any nonempty work. If the call and its observation share a point, the invocation first binds the result to Frame.resultHome, then runs the completion. A completion with no emitted work leaves materialization to the ordinary save. */
 export function finishValue(
     frame: mut<Frame>,
     source: Source,

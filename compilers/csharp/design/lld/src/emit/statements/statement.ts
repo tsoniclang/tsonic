@@ -142,13 +142,8 @@ function labels(type: Type, node: Choose<Use>): boolean {
     design();
 }
 
-/** [lld] Evaluate each ordered test up to the first hit and each guard only after a hit. An arm sharing its child with the miss jumps there after its guard succeeds. Emit the child just once, keeping its declarations in one scope. A separate Arm.decision tests the joint key result once. Join the guard then the enclosing decision after the selected body or the remaining search returns normally. Skip the guard join if no key matched. An abrupt transfer bypasses joins. */
+/** [lld] Evaluate each ordered test up to the first hit and each guard only after a hit. An arm sharing its child with the miss jumps there after its guard succeeds. Emit the child just once, keeping its declarations in one scope. A separate Arm.decision tests the joint key result once. Join the guard then the enclosing decision after the selected body or the remaining search returns normally. Skip the guard join if no key matched. An abrupt transfer bypasses joins. An absent joint decision does not imply a single key. A final exhaustive arm finishes its reached key tests before the common body. It has no subsequent search to reject into. */
 function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
-    design();
-}
-
-/** [lld] Place the condition prefix and negative break at the actual loop test point. */
-function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop: uint32): void {
     design();
 }
 
@@ -184,7 +179,7 @@ function writeProducer(
     design();
 }
 
-/** [lld] For a direct key use its own test. For a joint decision evaluate the keys left to right in nested misses, stopping at the first hit. Finish only the reached key decisions, inside out, before testing the joint result. */
-function writeKeys(frame: mut<Frame>, source: Source, arm: Arm<Use>, index: uint32, result: uint32): void {
+/** [lld] Evaluate the keys in nested misses, stopping at the first match and completing reached decisions in reverse order. For a joint test assign its result to the supplied bool. A final exhaustive group has no joint decision and uses no bool. Evaluate its final required test for effect and enter the shared child once. */
+function writeKeys(frame: mut<Frame>, source: Source, arm: Arm<Use>, index: uint32, result: uint32 | null): void {
     design();
 }

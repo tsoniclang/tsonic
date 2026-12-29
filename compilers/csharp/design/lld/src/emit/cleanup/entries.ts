@@ -28,7 +28,7 @@ export function reserveGuards(frame: mut<Frame>, source: Source): void {
     design();
 }
 
-/** [lld] Declare the region's initial values at its lexical entry. Read InitialFlag.initialRead. Keep the bool declaration in every case, writing the supplied initial value only when the projection says that read is possible. */
+/** [lld] Declare each guard with the supplied InitialFlag.value at fresh region entry. InitialFlag.initialRead false permits omission in a language with matching flow rules. C# verifies a finally block from the assignments before the try, even when every language path to the read writes the guard inside that try. Keep the initialization for definite assignment. Resumption never repeats it. */
 export function declareGuards(frame: mut<Frame>, region: Region): void {
     design();
 }

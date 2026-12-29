@@ -99,3 +99,8 @@ export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first
 export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     design();
 }
+
+/** [lld] Place the condition prefix and negative break at the actual loop test point. */
+export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop: uint32): void {
+    design();
+}
