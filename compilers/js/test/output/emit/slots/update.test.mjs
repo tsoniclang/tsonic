@@ -252,3 +252,15 @@ test("a settled input and a computed value cross the same cleanup", async () => 
     );
     assert.deepEqual([calls, log.ends], [4, 2]);
 });
+
+test("a nonreturning operand never supplies an argument location", async () => {
+    const { api } = await run(`
+        function stop(): never { throw new Error("stop"); }
+        function change(value: mut<int32 | null>): int32 { value = 0; return 1; }
+        export function read(): int32 {
+            try { return change(true ? stop() : stop()); }
+            catch (error) { return error.message === "stop" ? 9 : 0; }
+        }
+    `);
+    assert.equal(api.read(), 9);
+});

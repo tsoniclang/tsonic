@@ -6,7 +6,7 @@ import { declare } from "../frame/bindings.js";
 import { MachineTarget, Storage, ListAction, SliceAction, listInsert } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
-import { kindTask, kindVoid } from "@types/domains/domains";
+import { kindNever, kindTask, kindVoid } from "@types/domains/domains";
 import { TruthLiteral, keywordEmpty } from "../../tree/literal.js";
 import { SelectOnly } from "@program/targets/control/events";
 import { checkDelivery } from "../../selection/async.js";
@@ -138,6 +138,9 @@ export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored
 }
 
 function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
+    if (source.program.types.kind(source.body.expression(use.expression).type).same(kindNever)) {
+        return value;
+    }
     const home = use.save;
     const place: borrow<Location | null> = use.place;
     let saved: Stored;
@@ -381,7 +384,7 @@ export function writeConditional(
     if (first.count() === 0 && second.count() === 0 && yes.key === null && no.key === null) {
         return new Stored(frame.link.tree.addExpression(new Choice(test.value, yes.value, no.value)), null);
     }
-    const result = temporary(frame, yes.key !== null);
+    const result = temporary(frame, yes.key !== null || no.key !== null);
     assign(frame, first, result, yes);
     assign(frame, second, result, no);
     const a = frame.link.tree.block(first);
@@ -976,7 +979,7 @@ export function decision(
 
 export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: TypeId, value: Stored): Stored {
     const from = source.body.expression(use.expression).type;
-    if (value.key !== null || from.same(target)) {
+    if (value.key !== null || from.same(target) || source.program.types.kind(from).same(kindNever)) {
         return value;
     }
     const input = widensByArm(source.layout, from, target) ? frame.keep(value.value, null) : value.value;

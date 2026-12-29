@@ -17,7 +17,7 @@ import {
     Submissions,
 } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
-import { returnsPlace } from "../../layout/loans/forms.js";
+import { returnsPlace, takesPlace } from "../../layout/loans/forms.js";
 import { replaceable } from "../../layout/model/shape.js";
 import { memberName, methodsName } from "../../layout/model/view.js";
 import { runtimeRetainTask } from "../../runtime/catalog.js";
@@ -27,7 +27,7 @@ import { create, type ExpressionId, nothing, invoke as callNative, member, refer
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Stored } from "../values/place.js";
-import { viewed } from "../values/view.js";
+import { receiver } from "../values/view.js";
 import { emitMachine } from "./machine.js";
 
 function resultKey(source: Source, target: Invocation): boolean {
@@ -100,7 +100,16 @@ export function invoke(
             continue;
         }
         if (i === first && is<DispatchSlot>(target)) {
-            args.append(viewed(frame.link.tree, item.value));
+            const signature = call.target.signature;
+            if (!is<CallSignature>(signature)) {
+                throw new Error("A dispatch slot needs its receiver signature");
+            }
+            const supplied = receiver(frame.link.tree, item.value, takesPlace(source.program, signature, 0));
+            args.append(supplied.value);
+            const location = supplied.key;
+            if (location !== null) {
+                args.append(location);
+            }
             continue;
         }
         const launch = is<Submissions>(kernel) ? rowAt(kernel.launches, i - first) : null;
