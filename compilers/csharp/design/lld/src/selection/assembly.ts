@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import { design } from "../../design.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
