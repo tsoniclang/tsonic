@@ -39,6 +39,10 @@ test("a loan needs the acquisition phase, and its copy must read the declared pl
     assert.equal(points.copied(2), false);
     assert.equal(points.copied(3), false);
 });
+test("a moved argument lent to the call must still name its own binding", () => {
+    assert.equal(points.copied(6), true);
+    assert.equal(points.copied(7), false);
+});
 test("a pattern consumes the limit, checks the fixed index strictly, and acquires nothing", () => {
     assert.equal(points.pattern(false), true);
     assert.equal(points.pattern(true), false);

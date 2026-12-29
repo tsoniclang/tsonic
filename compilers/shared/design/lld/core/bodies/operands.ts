@@ -43,8 +43,9 @@ export class OperandSources {
      * point. Match that result binding and the actual read of the source.
      * Do not mistake a place below a temporary for the whole temporary.
      *
-     * A copied value lent as a read input needs its own acquisition before
-     * handoff. Follow only recorded widening and literal storage back to
+     * A copied or explicitly moved value lent as a read input needs its
+     * own acquisition before handoff. The unique Copy or Move must belong
+     * to that Read and name its binding. Follow only recorded widening and literal storage back to
      * this child. Check owner, mode, reachability and decreasing phase on
      * the walk. Reject another child’s producer even when types agree.
      */

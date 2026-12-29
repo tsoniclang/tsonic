@@ -7,7 +7,7 @@ import { Test as Presence } from "../operations/compute.js";
 import type { Target } from "../operations/call.js";
 import type { OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
-import { Borrow, Copy, Write } from "../operations/transfer.js";
+import { Borrow, Copy, Move, Write } from "../operations/transfer.js";
 import type { Constant } from "../storage/constant.js";
 import type { Place, PlaceId, Taken } from "../storage/place.js";
 import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
@@ -263,6 +263,9 @@ export class OperandSources {
                     return false;
                 }
                 if (is<Read>(kind)) {
+                    if (is<Move>(op)) {
+                        return matchesRead(code, kind, op.place);
+                    }
                     return is<Copy>(op) && matchesRead(code, kind, op.place);
                 }
                 return (
