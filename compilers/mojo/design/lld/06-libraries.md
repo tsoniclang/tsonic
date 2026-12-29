@@ -341,7 +341,7 @@ imposes no public field requirement. Extra native fields are allowed.
 
 **Program types.** Use a target source, for example `boundary.mojo.ts`, when a native file cannot name a type in the declaration. A function result, a list of functions as an input, or a result whose record belongs to the program gives MOJO_LINK at its first demanding use. In the target source return the function, traverse the list or construct the record in Tsonic. Declare as native only the operations that use types the native file can name. A generic operation may pass its type argument through without naming a concrete program type.
 
-**Native callbacks.** Link an inferred callback by the documented path
+**Native callbacks.** A checked receiver executor uses the consuming Entry contract. A fresh executor or receiver-bound worker uses Transfer. Verify the documented bound of these operations separately from ordinary callback traits. Link an inferred callback by the documented path
 of its trait and its single synchronous invoke method. Preserve the
 same input position and declaring module on a binding with no direct
 source form. The callback type and lifetime come from the checked input.

@@ -529,11 +529,11 @@ Complete planning for the selection before printing. A refusal leaves no files.
       tsonic_frames.mojo              frame dispatch or native callback addresses, when needed
       tsonic_program/<package>/<path>.mojo     one file per emitted module
       tsonic_runtime/<file>.mojo      the whole runtime package
-      tsonic_native/<package>         a link to the folder with the native files of that package
+      tsonic_sources/p<number>        a link to the source root of that installation
 
 - **`start.mojo`** is not part of a package. If it were, Mojo would have the module twice (P7).
 - **`tsonic_types.mojo`.** A closed record or union is one type in the whole program, so it has one struct in a place that every module can import. It imports the classes that it contains from their modules. Mojo allows modules that import each other in a circle, also for types that refer to each other (P7). Emit function descriptors only for the native uses in [part 4](04-functions.md#6-function-values).
-- **Native files** are compiled in place and not copied ([the build rules](../../../../cli/command/design/21-command.md#7-writing-the-output)). The import is `from tsonic_native.app.views.render import paint` ([part 6](06-libraries.md#8-native-files)). With `-I src` alone, the folders `views` of two packages would be the same module. A name that is no identifier, such as `my-views`, is written in backticks (P7).
+- **Native files** are compiled in place and not copied ([the build rules](../../../../cli/command/design/21-command.md#7-writing-the-output)). The import is `from tsonic_sources.p0.views.render import paint` ([part 6](06-libraries.md#8-native-files)). With `-I src` alone, the folders `views` of two packages would be the same module. A name that is no identifier, such as `my-views`, is written in backticks (P7).
 - The generated names use the prefix `tsonic_` to reduce collisions with library names.
 
 **Building an application.** The import folder contains the generated modules and runtime.
