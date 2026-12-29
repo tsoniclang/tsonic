@@ -80,7 +80,7 @@ allowances. Compare the staged runtime to the exact source set, including its ro
 | `command/cli.mjs` | stage the bootstrap once per process or use the supplied one. Run matching commands with the native executable when supplied | programs and expected output |
 | `command/command.test.mjs`, `command/manifest.test.mjs` | commands, setup and packages from part 7 §7, real rename over an existing file and a missing source | staging |
 | `support/emission.mjs` | client arguments, invocation and result observation for called cases | accepted entry selection |
-| Shared `build/handbook.mjs` | examples of the handbook on this target | the examples |
+| Shared `tests/handbook/handbook.mjs` | examples of the handbook on this target | the examples |
 | `support/heap.rs` | the allocator of the tests: counts blocks and bytes, and fails at a wrong size | |
 | `support/join.mjs` | many cases as one crate | |
 | `support/miri.mjs` | runs a program in Miri with one of its models | |
@@ -301,7 +301,7 @@ Return `ok`, `code`, `output` and `errors`. A native run also returns `command`,
 
 ## 9. Handbook examples
 
-The shared compiler owns the handbook. Run `build/handbook.mjs --target=rust`. Its `build/handbook-native.mjs` driver uses the selected Rust command and Cargo to build the clients.
+The shared compiler owns the handbook. Run `tests/handbook/handbook.mjs --target=rust`. Its `tests/handbook/handbook-native.mjs` driver uses the selected Rust command and Cargo to build the clients.
 
 ## 10. Combinations and lifetimes
 

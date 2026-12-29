@@ -454,7 +454,7 @@ The words of [section 3](#3-reading) are the calls of `Answer`, and `command/des
 
 | Question of the shared command | Answered by |
 | --- | --- |
-| which packages can a package see | `command/target` delegates to the shared `command/package/npm.ts` |
+| which packages can a package see | `command/target` delegates to the shared `cli/command/src/package/npm.ts` |
 | what does a library contain | `describe` of `reader/describe`, through `command/describe` |
 | how the output reaches a host function | command/links reads the selected host providers and their native forms |
 | has the library changed since it was described | `contentOf` of `reader/homes` |

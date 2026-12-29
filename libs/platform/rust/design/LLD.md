@@ -222,7 +222,7 @@ See [transfers and borrowed descriptors](descriptors.md#12-transfers) for §§12
 
 ## N1. Network records and name service
 
-Use the data of common/LLD-network.md §6.3 in src/network/types.ts.
+Use the data of libs/common/design/LLD-network.md §6.3 in src/network/types.ts.
 The platform has no dependency on common. Keep the representation in
 one place per selected supplier. The immutable options carry no policy.
 Packet carries its sender and the count written into the caller’s byte slice.
@@ -375,7 +375,7 @@ the pointer design. Check that the handle is neither Send nor Sync.
 
 ## W1. Filesystem notifications
 
-Use the ownership described in common/LLD.md, Filesystem watch ownership.
+Use the ownership described in libs/common/design/LLD.md, Filesystem watch ownership.
 In common/src/fs/source.rust.ts the public port owns the one nonblocking notification
 descriptor. Keep the registration index behind a mutex in Watch. Hold a
 lease on the port throughout a poll. Open every descriptor into a File
@@ -619,7 +619,7 @@ resource queries. Other native classes require their own justification.
 
 ## S4. Signal subscriptions
 
-The sole handwritten module is `platform-rust/src/native.rs`. The signal
+The signal handler lives in `libs/platform/rust/src/native/native.rs`. The signal
 functions install and restore a disposition. The C handler can
 interrupt any thread. Save and restore errno. Use a checked slot lookup,
 an acquire load and one nonblocking one-byte write. Never allocate, lock,
@@ -686,8 +686,8 @@ fails before any observation or mutation of the OS.
 
 ### S4.2. Resolve the signal module
 
-Import `../native` from process/signals.ts. Re-export Previous, install
-and restore from `./native.rs` in src/native.ts. Read the crate through
+Import `../native` from process/signals.ts. In src/native.ts, re-export Previous
+and bind install and restore from `./native/lib.rs`. Read the crate through
 the ordinary Rust reader. Install
 takes two int32 values and returns Previous. This opaque owner holds
 the exact libc sigaction, including private fields. Store it once in
@@ -697,11 +697,11 @@ with their native OS error. Neither re-enters Tsonic. The serialized
 caller owns the checks and lifetimes of §S4. Expose only the two functions and the opaque
 type to rustdoc. Keep the handler private and its bytes unchanged.
 
-Make src/native.rs the library root of the platform_rust crate. Its
+Use src/native/lib.rs as the library root of the platform_rust crate. Its
 Cargo.toml selects the 2024 edition and libc 0.2. Ship the manifest
 and the offline Cargo.lock with the package. The rule on the Tsonic
 prepare wrapper states the spawn condition. Check the 61 lines and the approved
-digest at the crate root. No extra native module. Check offline build,
+digest of src/native/native.rs. No extra native module for signals. Check offline build,
 the inventory and selection of install, restore and prepare by the writer.
 
 ### S2.3. Operation selection and nullable OS errors

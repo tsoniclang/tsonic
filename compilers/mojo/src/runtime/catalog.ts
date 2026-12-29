@@ -14,7 +14,6 @@ import {
     sliceFile,
     objectFile,
     frameFile,
-    poolFile,
     taskFile,
     producerFile,
 } from "./files.js";
@@ -86,28 +85,13 @@ export const runtimeDivide = new RuntimeName(numberFile, "divide", true);
 export const runtimeModulo = new RuntimeName(numberFile, "modulo", true);
 export const runtimeRemainder32 = new RuntimeName(numberFile, "remainder32", false);
 export const runtimeRemainder64 = new RuntimeName(numberFile, "remainder64", false);
-export const runtimeTryplus = new RuntimeName(numberFile, "tryplus", false);
-export const runtimeTryminus = new RuntimeName(numberFile, "tryminus", false);
-export const runtimeTrytimes = new RuntimeName(numberFile, "trytimes", false);
-export const runtimeTrypower = new RuntimeName(numberFile, "trypower", false);
-export const runtimeTrynegative = new RuntimeName(numberFile, "trynegative", false);
 export const runtimeTryleft = new RuntimeName(numberFile, "tryleft", false);
 export const runtimeTryright = new RuntimeName(numberFile, "tryright", false);
 export const runtimeTrylogical = new RuntimeName(numberFile, "trylogical", false);
-export const runtimeTryleftchecked = new RuntimeName(numberFile, "tryleftchecked", false);
-export const runtimeTrynarrow = new RuntimeName(numberFile, "trynarrow", false);
 export const runtimeTrywhole = new RuntimeName(numberFile, "trywhole", false);
-export const runtimePlus = new RuntimeName(numberFile, "plus", true);
-export const runtimeMinus = new RuntimeName(numberFile, "minus", true);
-export const runtimeTimes = new RuntimeName(numberFile, "times", true);
 export const runtimePower = new RuntimeName(numberFile, "power", false);
-export const runtimePowerchecked = new RuntimeName(numberFile, "powerchecked", true);
-export const runtimeNegative = new RuntimeName(numberFile, "negative", true);
-export const runtimeDivideChecked = new RuntimeName(numberFile, "dividechecked", true);
 export const runtimeLeft = new RuntimeName(numberFile, "left", true);
 export const runtimeRight = new RuntimeName(numberFile, "right", true);
-export const runtimeLeftChecked = new RuntimeName(numberFile, "leftchecked", true);
-export const runtimeNarrow = new RuntimeName(numberFile, "narrow", true);
 export const runtimeWhole = new RuntimeName(numberFile, "whole", true);
 
 export const runtimeTextof16 = new RuntimeName(numberTextFile, "textof16", false);
@@ -116,8 +100,6 @@ export const runtimeTextof64 = new RuntimeName(numberTextFile, "textof64", false
 
 export const runtimeCharacterat = new RuntimeName(textFile, "characterat", false);
 export const runtimeCharacterwidth = new RuntimeName(textFile, "characterwidth", false);
-
-export const runtimeWrongorder = new RuntimeName(faultFile, "wrongorder", true);
 
 export const runtimeAddress = new RuntimeName(blockFile, "Address", false);
 export const runtimeAddressof = new RuntimeName(blockFile, "addressof", false);
@@ -252,12 +234,9 @@ export const runtimeEndsequence = new RuntimeName(frameFile, "endsequence", fals
 export const runtimeEndsequencelooped = new RuntimeName(frameFile, "endsequencelooped", false);
 export const runtimeDelivery = new RuntimeName(frameFile, "Delivery", false);
 export const runtimeSubscription = new RuntimeName(frameFile, "Subscription", false);
-export const runtimeFinishedJob = new RuntimeName(poolFile, "FinishedJob", false);
 export const runtimeOutcome = new RuntimeName(taskFile, "Outcome", false);
 export const runtimeTransfer = new RuntimeName(taskFile, "Transfer", false);
 export const runtimeReturned = new RuntimeName(taskFile, "Returned", false);
-export const runtimeThread = new RuntimeName(poolFile, "Thread", false);
-export const runtimeStartthread = new RuntimeName(poolFile, "startthread", true);
 export const runtimeSubscribed = new RuntimeName(frameFile, "subscribed", false);
 
 export const runtimeSlots = new RuntimeName(slotsFile, "Slots", false);

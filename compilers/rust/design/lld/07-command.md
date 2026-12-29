@@ -322,7 +322,7 @@ bundler resolution and the Rust suffix first. Map `node:*`, `js:*`,
 and package subpaths to the actual installed declarations, with
 source fallback for unpackaged projects. Keep user settings intact.
 
-Run shared `build/editor.mjs` at packaging. Preserve paths and suffixes
+Run shared `tools/release/src/editor.mjs` at packaging. Preserve paths and suffixes
 from `src` under `types`. Convert overload bodies to signatures on a copy
 and omit origin arguments only from editor identities. Preserve visibility,
 re-exports and generic, optional and rest parameters. Include all declarations

@@ -101,7 +101,7 @@ Use shared output/json helpers and the reader’s package identities. Read `root
 - For the native command, compile the same sources with `tsonic-mojo build` in the package that `build/command-package.mjs` writes, then `mojo build -O3`. `build/native-command.mjs` does both and puts the program and its files into a new folder, in the layout of its npm binary package: `bin/tsonic-mojo`, and `share/tsonic-mojo` with `version` and `mojo/tsonic_runtime`. The program finds them through its own path.
 - The same builder currently takes the sources of the JavaScript target.
   The [compiler build plan](../../../../docs/guide/rebuild.md) distinguishes this release from later builds.
-  Both commands obtain the actual executable path from `platform:process.executablePath` through the common process service. Pass it to the reader for installation and version lookup. Resolve links to the installation even when launched through PATH from a different directory. Keep system calls and `argv[0]` out of the reader. Both commands use `command/package/metadata.ts` for metadata and `host/backend/bytes.ts` for input. The builder resolves `@mojo/bytes` to the input source. The JavaScript command owns its reader and its files in `share/tsonic-js`, specified in part 7 of that target. Only a request that needs JavaScript analysis or Node resolution starts the reader process.
+  Both commands obtain the actual executable path from `platform:process.executablePath` through the common process service. Pass it to the reader for installation and version lookup. Resolve links to the installation even when launched through PATH from a different directory. Keep system calls and `argv[0]` out of the reader. Both commands use `cli/command/src/package/metadata.ts` for metadata and `host/backend/bytes.ts` for input. The builder resolves `@mojo/bytes` to the input source. The JavaScript command owns its reader and its files in `share/tsonic-js`, specified in part 7 of that target. Only a request that needs JavaScript analysis or Node resolution starts the reader process.
 - **`platform`** keeps the replacements for the shared compiler at the top level and those for the Mojo backend in `backend/`. It has for Mojo what the shared compiler and `src` declare and leave to the platform. The package has these files in the place of the declarations, with the same names. What the language can say is written in Tsonic, and only the rest has a native file.
 
 | File of `platform` | In Tsonic | Native |
@@ -180,7 +180,7 @@ and checks the runtime libraries, licences and notices. The [release
 design](https://github.com/tsoniclang/tsonic/blob/main/cli/command/design/21-command.md#release-archives)
 specifies which files may appear in the archives and how to check the installed packages.
 
-The shared packager runs `build/editor.mjs` on staged Tsonic library
+The shared packager runs `tools/release/src/editor.mjs` on staged Tsonic library
 sources. It ships overloads and target-specific declarations under `types/`.
 The launcher supplies `types/index.d.ts`. These files serve the editor.
 Neither the Mojo reader nor native linking uses them as package inputs.

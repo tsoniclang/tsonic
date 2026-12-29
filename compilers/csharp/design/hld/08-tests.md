@@ -429,8 +429,8 @@ closure. Run the same gates before adding Linux arm64.
 
 ## 9. Handbook examples
 
-Run the shared `build/handbook.mjs --target=csharp` for handbook
-examples. It uses `build/handbook-native.mjs` with the C# command.
+Run the shared `tests/handbook/handbook.mjs --target=csharp` for handbook
+examples. It uses `tests/handbook/handbook-native.mjs` with the C# command.
 
 ## 10. Combinations and lifetimes
 

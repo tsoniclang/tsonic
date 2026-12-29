@@ -93,7 +93,7 @@ Use the shared `test/architecture/{structure,retention}.mjs` and `test/support/m
 globals-js. The native callback check verifies all three files at the same
 revision. Run the checker with the optional absolute path of a Mojo
 provider to check its module map and physical limits. Read the
-TypeScript parser from `TSONIC_ROOT` or the sibling compiler checkout.
+TypeScript parser from `TSONIC_ROOT` or the default `compilers/shared` directory.
 Exclude the receiver from the input count. For Mojo native operations
 also exclude the loop and state supplied by the compiler. For each owned callback input in
 a native declaration, follow the implementation through named helpers
@@ -422,8 +422,8 @@ overflow warning and platform output independently. No platform-only client rece
 Once per full provider run, `test/support/run.mjs` supplies the exact client
 sources, including generated programs, to the test reader in
 `compilers/js/test/support/uses.mjs`. `TSONIC_USES` may name another copy of
-this script. `TSONIC_ROOT` names the compiler checkout. Without these
-overrides both projects are siblings of this package. The reader uses the Tsonic compiler's
+this script. `TSONIC_ROOT` selects the shared compiler, which defaults to
+`compilers/shared` in this checkout. The reader uses the Tsonic compiler's
 selected calls, fields and constants. `test/architecture/api/scope.mjs` matches each by
 declaring module and source offset. An interface call uses the source offset of the interface name
 and the ordered slot. A target that the compiler cannot identify counts for

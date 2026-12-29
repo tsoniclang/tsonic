@@ -15,7 +15,7 @@ async function inventory(input) {
 }
 
 // The compiler as a project. Every file is a root, so all bodies are checked. `combined` adds the files of this repository.
-export async function compilerProject(api, input, combined) {
+async function compilerProject(api, input, combined) {
     const spec = await inventory(input),
         host = spec.packageInstance;
     const declared = new Map(spec.modules.map(row => [row.source, row.text]));

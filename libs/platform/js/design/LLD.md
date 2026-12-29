@@ -11,7 +11,7 @@ Test the platform comparison in `test/hash.ts` and the state in
 
 ## GPU discovery
 
-Follow common/LLD-language-inputs.md §Target dependencies of shared imports.
+Follow libs/common/design/LLD-language-inputs.md §Target dependencies of shared imports.
 Report zero devices. Every other GPU operation throws before inspecting
 a handle, writing storage or entering a callback. Keep scalar math available.
 
@@ -27,7 +27,7 @@ both ends. Inspect the emitted call. No random source belongs here.
 
 ## Complete messages
 
-Follow common/LLD-crypto.md §9. The three js target files validate
+Follow libs/common/design/LLD-crypto.md §9. The three js target files validate
 the name or limits before calling platform:hash. Keep the public Mac
 export bound to the common keyed class. In digest and mac use
 createHash and createHmac respectively. Update with the selected slice
@@ -131,7 +131,7 @@ search after each of the three exits.
 
 Read fault facts at delivery from a retained native cause or an existing
 detail. Preserve the raw code and classify it using the numeric table
-in common/LLD-text-and-graphs.md. A message is never a classifier.
+in libs/common/design/LLD-text-and-graphs.md. A message is never a classifier.
 Keep the single delivery flag on the original report. Host handles
 retain their underlying identity on explicit clone.
 

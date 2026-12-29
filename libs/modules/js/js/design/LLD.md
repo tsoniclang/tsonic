@@ -221,8 +221,8 @@ still have to run.
 Once per full run on each target, `test/support/run.mjs` supplies the exact client
 sources, including generated programs, to the test reader in
 `compilers/js/test/support/uses.mjs`. `TSONIC_USES` may name another copy of
-this script. `TSONIC_ROOT` names the compiler checkout. Without these
-overrides both projects are siblings of this package. The reader uses the Tsonic compiler's
+this script. `TSONIC_ROOT` selects the shared compiler, which defaults to
+`compilers/shared` in this checkout. The reader uses the Tsonic compiler's
 selected calls, fields and constants. `test/architecture/api/scope.mjs` matches each by
 declaring module and source offset. An interface call uses the source offset of the interface name
 and the ordered slot. A target that the compiler cannot identify counts for

@@ -30,7 +30,7 @@ await build({
             await copyFile(file, join(runtime, name));
         }
         const api = await loadCompiler(join(directory, "compiler"));
-        // The output contains the frontend, whose repository has its own notice.
+        // Include the license for the shared frontend in the package.
         await copyFile(
             new URL("../LICENSE.md", import.meta.resolve("@tsonic/host/build")),
             join(directory, "LICENSE-tsonic.md"),

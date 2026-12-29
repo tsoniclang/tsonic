@@ -1,10 +1,9 @@
-# Work
+# Mojo checks and implementation notes
 
-What is open, in which order it is written, and how it is checked. The design does not depend on this page, which goes away when the work ends.
+Follow the [current design](../design/HLD.md) for target checks and refusals.
+Run these commands from `compilers/mojo` after the [build setup](../README.md#build-and-test).
 
-## 1. Checks and historical plan
-
-The original implementation plan is complete. Follow the [current design](../design/HLD.md) for target-specific checks and refusals. For example, an attribute accepted by the shared compiler can require a Mojo refusal at its declaration.
+## Checks
 
 | Command | What it does |
 | --- | --- |
@@ -13,45 +12,24 @@ The original implementation plan is complete. Follow the [current design](../des
 | `node test/support/cases.mjs lists/parts` | prints the output of the cases whose names begin so |
 | `node --test test/programs/cases/cases.test.mjs` | runs every shared case with a call with Mojo and compares the results. It emits all other accepted cases that have an entry, and builds those that need no library. It builds the libraries of `support/signatures`. |
 | `node --test test/runtime/runtime.test.mjs` | each file of the runtime, optimized and with the address checker. `--test-name-pattern=text` takes one of them. |
-| `node --test test/command/command.test.mjs` | type-checks and builds `command` and `libraries` with `tsonic-js`, and builds a package with the result |
+| `node --test test/command/command.test.mjs` | builds the command with the JavaScript compiler and checks the packages it builds |
 | `TSONIC_SELF=1 node --test test/self/self.test.mjs` | builds the finished command, lets it compile itself and compares the output |
 | `npm test` | the suite without the two self tests. Use `TSONIC_SELF=1 npm test` to include them. |
 
-For a self build set `TSONIC_JS_ROOT` to the absolute path of the built
-JavaScript target. Set `TSONIC_SELF_REVISIONS` to a file listing each
-source directory name and its full Git commit, separated by a space,
-one per line. Include `tsonic`, `tsonic-js`, `tsonic-mojo`, `node-mojo`
-and `globals-mojo` from the build.
+Set `TSONIC_JS_ROOT` to the absolute path of the built `compilers/js`
+directory for a self build. The [self test](../test/self/self.test.mjs)
+reads `TSONIC_SELF_REVISIONS` as a file with one label and full Git commit
+per line. For a single checkout use the same commit for the five input
+labels `tsonic`, `tsonic-js`, `tsonic-mojo`, `node-mojo` and `globals-mojo`.
 
-`TSONIC_MOJO` names the program `mojo` if it is not in the path. The [README](../README.md#requirements) names the repositories that have to be beside this one. `test/support/platform` has what the command itself needs of `node:` on Mojo; it is no library for programs.
+Set `TSONIC_MOJO` if `mojo` is outside the path. The command tests use the
+`node:` modules in `test/support/platform` as fixtures.
 
-The files of `src` are written in the language that the released compiler knows: lists are `List<T>` with `appendRow` and `rowAt`, and imports of this repository end with `.js`. The files of `libraries` and `command` are written in the language of today: `T[]`, `for…of`, imports without an ending.
+Recheck the whole shared corpus and self-compilation on the current revisions.
+Both the JavaScript and Mojo compilers must produce the same output on the
+two hosts over two generations.
 
-**The state.** Section 3 records the earlier build. Recheck the whole shared corpus and self-compilation on the current revisions. Both the JavaScript and Mojo compilers must produce the same output on the two hosts over two generations.
-
-## 2. Open files
-
-No file is open.
-
-## 3. Slices
-
-A slice ends when nothing of it waits. Slices 2 to 7 are written broadly, one after the other, then all shared cases and programs run once, the failures are collected, and they are corrected by their cause.
-
-| | Contents | Done when |
-| --- | --- | --- |
-| 1 | Numbers, truth values, texts with `+` and templates, functions, branches, loops, failures, modules, constants of these, external functions. **Done.** | |
-| 2 | The shared compiler of today, options of a user, refusals with a place. **Done.** | |
-| 3 | Loans in local variables, results and fields. **Done.** | the programs of [part 3](../design/lld/03-loans-and-releases.md#11-tests) for loans |
-| 4 | Classes, records, releases with flags, constructors, copies, errors. **Done.** | the order of releases is the one that the shared programs state, and no block is left |
-| 5 | Unions, absence, fixed arrays, destructuring, constants of them. **Done.** | the shared cases about them |
-| 6 | Lists, slices, positions, floats as text, maps and sets, loops over all of these. **Done.** | the shared cases about them, and the cost against programs by hand |
-| 7 | Function values, interface values, `Shared`, `Weak`, `Atomic`, `Mutex`. **Done.** | a program with threads from a native file runs under both checkers |
-| 8 | Tasks, sequences, async generators, `for await`, `Pending`, the entry that waits. **Done**. | the proofs of [part 5](../design/lld/05-tasks-and-threads.md#12-tests) |
-| 9 | The engine for patterns. **Done.** | the proofs of [part 4](../design/lld/04-functions.md#14-tests) for patterns |
-| 10 | The reader of packages, native files, `Unknown`, the command. **Done.** | `tsonic-mojo build` builds a program that uses `std` and a small package from pixi |
-| 11 | The compiler compiles itself with this backend; the native command. The output is equal. **Done.** | the two proofs at the end of [part 7](../design/lld/07-command.md#7-tests) |
-
-## 4. The shared compiler
+## The shared compiler
 
 **Generics of this version.** `Program` has closed instances only, so most of it needs nothing here.
 
@@ -69,7 +47,7 @@ A slice ends when nothing of it waits. Slices 2 to 7 are written broadly, one af
 | `{ ...person, age: 56 }` | nothing: `Unpack` and a literal | `records/literals` |
 | `insert`, `...` in a list, `replaceAll` | `emit/list`, `emit/text` | `lists/insert`, `lists/spread` |
 
-## 5. Mistakes in Mojo 1.3.0 and the right form
+## Mistakes in Mojo 1.3.0 and the right form
 
 | Wrong | Right | Why |
 | --- | --- | --- |
@@ -111,7 +89,7 @@ A slice ends when nothing of it waits. Slices 2 to 7 are written broadly, one af
 
 `mojo doc FILE` prints everything that Mojo knows about a module of its library.
 
-## 6. Risks
+## Risks
 
 | Risk | What limits it |
 | --- | --- |
@@ -124,7 +102,7 @@ A slice ends when nothing of it waits. Slices 2 to 7 are written broadly, one af
 | A finished program needs four shared libraries of Mojo | Whether they can be linked into the program, and what their license allows, has to be read before a release. It does not change the design. |
 | `pthread` layout differs on Linux x64 and macOS on Apple silicon | Select the [native mutex and condition layout](../design/lld/05-tasks-and-threads.md) at compile time and exercise both hosts |
 
-## 7. Points for every target
+## Points for every target
 
 These decisions involve the shared compiler or the libraries.
 

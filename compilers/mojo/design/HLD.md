@@ -23,7 +23,7 @@ Mojo and Pixi build the emitted modules. The native libraries `globals-mojo` and
 
 **Native callbacks.** The native package declares a trait for the signature it uses. Only the argument at a native call is wrapped in a struct with that trait. For incoming functions and interfaces use the selected outside dispatch case. Mojo checks calls and moves. [Part 4](lld/04-functions.md#6-function-values) defines the methods and [part 6](lld/06-libraries.md#8-native-files) defines the link.
 
-**Build host.** Node 26.13.1 on Linux x64 or macOS on Apple silicon builds the initial compiler. The [source checkouts](../README.md#requirements) supply the shared compiler, the JavaScript target and the Node library. The finished native command runs without Node.
+**Build host.** Node 26.13.1 on Linux x64 or macOS on Apple silicon builds the initial compiler. The [source checkout](../README.md#build-and-test) supplies the shared compiler, the JavaScript target and the Node library. The finished native command runs without Node.
 
 **Version.** Mojo 1.3.0. It is pinned, and a newer version replaces it after all tests have passed with it. There is one version at a time and no code for older ones. Only names that the manual or the documentation of the library describes are used. The backend uses documented methods such as `__init__` and avoids private intrinsics such as `__mlir_op`.
 

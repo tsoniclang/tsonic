@@ -58,7 +58,7 @@ per method. Start with the function contract operators and the library contract 
   No call takes a loan across return, reenters or accepts a callback.
   For random use the common operation of §3.
 
-The Mojo supplier in `platform-mojo/src/math.ts` calls the corresponding
+The Mojo supplier in `libs/platform/mojo/src/math.ts` calls the corresponding
 pinned `std.math` overload on float64 inputs and returns one float64.
 Keep standard-library approval, overload and threading evidence separate.
 Keep the target package independent of common. Compiler gaps cannot be

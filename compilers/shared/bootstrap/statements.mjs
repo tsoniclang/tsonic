@@ -264,7 +264,7 @@ function inputFacts({ name, type }, row, { mayFail, result, alone, carriers }) {
 }
 
 // What the seed compiler knows by the place of a declaration, as named functions with facts. The ids begin with `prefix`.
-export function namedOf(prefix, text, operations) {
+function namedOf(prefix, text, operations) {
     const found = operations.map(row => ({ row, ...declarationAt(text, row.start) }));
     return found.map(({ row, name, carriers, inputs, result }) => {
         const several = found.filter(other => other.name === name).length > 1;

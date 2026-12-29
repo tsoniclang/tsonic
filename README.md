@@ -62,7 +62,7 @@ The frontend reads a program, checks it and gives the result to a target. It is 
 
 | Component | Contents |
 | --- | --- |
-| [`tsonic-js`](compilers/js/), [`tsonic-mojo`](compilers/mojo/), [`tsonic-csharp`](compilers/csharp/) and [`tsonic-rust`](compilers/rust/) | target compilers |
+| [JavaScript](compilers/js/), [Mojo](compilers/mojo/), [C#](compilers/csharp/) and [Rust](compilers/rust/) | target compilers |
 | [`libs`](libs/) | Common runtime source, `node:` and `js:` providers, JSON, GPU, memory, pointers and SIMD |
 | [`tsumo`](https://github.com/tsoniclang/tsumo) | a generator for websites, written in Tsonic |
 | [`tsonic.org`](https://github.com/tsoniclang/tsonic.org) | the website |
@@ -73,7 +73,7 @@ The frontend reads a program, checks it and gives the result to a target. It is 
 | Folder | Contents |
 | --- | --- |
 | [`docs/handbook`](docs/handbook/README.md) | the handbook |
-| [`docs/guide`](docs/README.md) | working on the compiler and calling it from a program |
+| [`docs/guide`](docs/guide/) | working on the compiler and calling it from a program |
 | [`docs/language`](docs/language/README.md) | the language rules and [compiler design](compilers/shared/design/HLD.md) |
 | [`compilers/shared/src`](compilers/shared/src/) | the source |
 | [`cli/command/src`](cli/command/src/) | the command line of every target |

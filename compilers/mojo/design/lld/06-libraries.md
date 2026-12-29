@@ -13,7 +13,7 @@ See [part 6A](06a-boundaries.md) for archives, paths, native handles, foreign ca
 | `reader/tool` | command and Mojo versions, runtime path, package search, `mojo doc` and file digests | reading the answer |
 | `reader/installation`, `reader/digest` | finding the installed command and hashing files in Mojo | reading declarations |
 | `reader/bytes` | file bytes as a compiler input | package discovery |
-| Shared `command/package/metadata` | JSON rows from `mojo doc` and Pixi | field meanings |
+| Shared `cli/command/src/package/metadata` | JSON rows from `mojo doc` and Pixi | field meanings |
 | `reader/requirements` | native version ranges and a combined `pixi add` remedy for reached Tsonic packages | npm resolution |
 | `reader/find` | from a name to a package or a compiled package on the disk | types |
 | `reader/document` | what `mojo doc` gives, as rows | meaning |
