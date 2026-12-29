@@ -299,7 +299,8 @@ function deliverResponse(
             return;
         }
         guard.value.response = messageHandle.clone();
-        guard.value.delivered = guard.value.waiters.len();
+        const delivered = guard.value.waiters.len();
+        guard.value.delivered = delivered;
         let emptyHandlers: Rc<ResponseHandlerEntry>[] = [];
         handlers = replace(guard.value.handlers, move(emptyHandlers));
         let emptyWaiters: ResponseWait[] = [];

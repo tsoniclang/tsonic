@@ -39,8 +39,8 @@ function detach(subscription: EventSubscription | null): void {
     if (subscription === null) {
         return;
     }
-    let token = subscription.clone();
     try {
+        let token = subscription.clone();
         token.close();
     } catch (error) {
         reportError(move(error));

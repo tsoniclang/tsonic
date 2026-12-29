@@ -2,7 +2,7 @@ import { Atomic } from "common:atomic";
 import { Mutex } from "common:mutex";
 import { replace } from "common:ownership";
 import { Rc } from "common:rc";
-import { isEmpty, toBytes } from "common:text";
+import { isEmpty, join, toBytes } from "common:text";
 import type { WritableSink } from "../stream/contracts";
 import { isPrematureClose, destroyedMessage } from "../stream/state";
 import { observeTask, reportUncaught } from "./platform";

@@ -72,10 +72,11 @@ function closed(): never {
 
 function endpoint(handle: MessagePortHandle): Endpoint {
     let guard = handle.state.value.lock();
-    if (guard.value.wire === null) {
+    const wire: borrow<Wire | null> = guard.value.wire;
+    if (wire === null) {
         closed();
     }
-    return guard.value.wire.port;
+    return wire.port;
 }
 
 export function inherited(plan: mut<NativePlan>, handle: MessagePortHandle): void {
@@ -152,24 +153,24 @@ export function nextFrame(handle: MessagePortHandle): void {
 
 export function message(handle: MessagePortHandle): string | uint8[] | null {
     let guard = handle.state.value.lock();
-    if (guard.value.current === null) {
+    const current: borrow<Delivery | null> = guard.value.current;
+    if (current === null) {
         closed();
     }
-    return payloadCopy(guard.value.current.data);
+    return payloadCopy(current.data);
 }
 
 export function readPort(handle: MessagePortHandle, key: int64): MessagePortHandle | null {
     let guard = handle.state.value.lock();
-    if (guard.value.current === null) {
+    let state: mut<State> = guard.value;
+    if (state.current === null) {
         closed();
     }
-    if (guard.value.current.transfer !== null) {
-        const incoming = replace(guard.value.current.transfer, null);
-        if (incoming !== null) {
-            guard.value.received = new MessagePortHandle(key, move(incoming));
-        }
+    const incoming = replace(state.current.transfer, null);
+    if (incoming !== null) {
+        state.received = new MessagePortHandle(key, move(incoming));
     }
-    return guard.value.received.clone();
+    return state.received.clone();
 }
 
 export function initial(handle: MessagePortHandle): string | uint8[] | null {
@@ -181,10 +182,11 @@ export function initial(handle: MessagePortHandle): string | uint8[] | null {
         if (status === 1) {
             try {
                 let guard = handle.state.value.lock();
-                if (guard.value.current === null || guard.value.current.transfer !== null) {
+                const current: borrow<Delivery | null> = guard.value.current;
+                if (current === null || current.transfer !== null) {
                     throw new Error("ERR_INVALID_ARG_VALUE: Invalid worker greeting");
                 }
-                return payloadCopy(guard.value.current.data);
+                return payloadCopy(current.data);
             } finally {
                 nextFrame(handle);
             }
@@ -195,10 +197,11 @@ export function initial(handle: MessagePortHandle): string | uint8[] | null {
 
 function queue(handle: MessagePortHandle, packet: owned<Envelope>): boolean {
     let guard = handle.state.value.lock();
-    if (guard.value.wire === null) {
+    let wire: mut<Wire | null> = guard.value.wire;
+    if (wire === null) {
         closed();
     }
-    return guard.value.wire.enqueue(move(packet));
+    return wire.enqueue(move(packet));
 }
 
 export function post(
@@ -243,20 +246,22 @@ export function post(
 
 export function resumeWriting(handle: MessagePortHandle): boolean {
     let guard = handle.state.value.lock();
-    if (guard.value.writer !== null || guard.value.wire === null) {
+    const state: borrow<State> = guard.value;
+    if (state.writer !== null || state.wire === null) {
         return false;
     }
-    return guard.value.wire.head < guard.value.wire.output.len();
+    return state.wire.head < state.wire.output.len();
 }
 
 export function flush(handle: MessagePortHandle): boolean {
     let guard = handle.state.value.lock();
-    if (guard.value.wire === null) {
+    let state: mut<State> = guard.value;
+    if (state.wire === null) {
         return true;
     }
-    if (!guard.value.wire.flush()) {
+    if (!state.wire.flush()) {
         return false;
     }
-    guard.value.writer = null;
+    state.writer = null;
     return true;
 }
