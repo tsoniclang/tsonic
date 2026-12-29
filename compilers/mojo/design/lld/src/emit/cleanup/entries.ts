@@ -19,7 +19,7 @@ export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): 
     design();
 }
 
-/** [lld] Allocate each projected flag once per activation. Use initial values at routine entry, including regions with no sequence. A suspended routine keeps the bits in its frame across calls to step. A null Region.enter means routine initialization. A flag whose first logical access is a write still needs definite native storage when its assignment and use are in different arms of a shared finalizer. Seed that local Bool from InitialFlag.value at declaration. This seed precedes any path and changes no cleanup decision. At a fresh lexical entry write only flags with initialRead, preserving all later assignments and uses. */
+/** [lld] Allocate each projected flag once per activation. Use initial values at routine entry, including regions with no sequence. A suspended routine keeps the bits in its frame across calls to step. A null Region.enter means routine initialization. Use InitialFlag.initialRead at the declaration for a routine flag. The producer accounts for multiple entry paths of a finalizer when deciding whether the initial value must be written. A false initialRead leaves only a typed declaration. At a fresh lexical entry write only flags with initialRead, preserving all later assignments and uses. */
 export function initializeFlags(reading: Reading, frame: mut<Frame>, suspended: boolean): void {
     design();
 }
