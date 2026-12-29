@@ -73,7 +73,17 @@ export function backingOwner(reading: Reading, use: Use): BindingRef | null {
     design();
 }
 
-/** [lld] Transfer one selected owner. Take a guarded root from its Keep, move a named value, or take from a projected location. Direct observations and consuming projections share this operation. */
+/** [lld] Transfer one selected owner. Take a guarded root from its Keep, move a named value, or take from a projected location. Direct observations and consuming projections share this operation. A direct Read names its root even when the selected base of a consuming ArmValue has no separate Location. Use that root to take a guarded owner from Keep itself before consuming its arm. Taking through at() would leave a second occupied slot. Only a whole binding, never a field of that binding, can vacate the enclosing home. */
 export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Read the type of an owned sum in the selected save or whole backing. It has already received its arm at save time. A call uses this answer to lend a stored owner to a read formal. */
+export function savedUnion(reading: Reading, use: Use): TypeId | null {
+    design();
+}
+
+/** [lld] Supply the actual native input type after observation to declarations, stores and returns. Use savedUnion when present, otherwise the expression type. */
+export function deliveredType(reading: Reading, use: Use): TypeId {
     design();
 }

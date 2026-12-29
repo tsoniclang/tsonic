@@ -74,3 +74,8 @@ export function splitOwner(
 function immediateInstall(reading: Reading, entry: Entry): boolean {
     design();
 }
+
+/** [lld] Adapt the observed operand once at the store boundary. Apply unionInput to its deliveredType and the type of Store.place.expression with the selected Store.value.mode. Use the destination representation for holding. Do this only inside the reached arm and before any replacement work. */
+export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>, value: ExpressionId): ExpressionId {
+    design();
+}
