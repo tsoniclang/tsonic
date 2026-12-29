@@ -130,6 +130,7 @@ export function waitClear(api, compile) {
 }
 
 export function protectedClear(api, compile) {
+    lostReturn(api, compile);
     const selected = compile(
         file +
             `
@@ -158,5 +159,47 @@ export function protectedClear(api, compile) {
             assert.ok(plan.entries.some(entry => entry.sample.some(bit => same(bit, clear.guard))));
             noLastClear(plan, clear.guard);
         }
+    }
+}
+
+// Failure while ending pending() loses the inner return. The next
+// finally replaces it again and samples whether its payload is still live.
+function lostReturn(api, compile) {
+    const body = compile(
+        file +
+            `
+        function* pending(): Sequence<int32> {
+            try { yield 1; } finally { throw new Error("close"); }
+        }
+        class Bad {
+            @drop end(this: mut<Bad>): void { const t = pending(); }
+        }
+        export function run(flag: boolean): File | Bad {
+            try {
+                try { return new File(1); }
+                finally { const t = pending(); return new Bad(); }
+            } finally {
+                try { return new Bad(); }
+                finally { if (flag) {} else {} }
+            }
+        }
+    `,
+    )();
+    for (const keep of [false, true]) {
+        const plan = api.cleanupOf(body.sample, keep);
+        const ends = plan.regions.flatMap(region => region?.form.value.ends ?? []);
+        const guarded = ends.filter(end => end.condition !== null);
+        const uses = guarded.filter(end =>
+            guarded.some(other => other !== end && same(end.condition, other.condition)),
+        );
+        assert.equal(uses.length, 2);
+        const cleared = uses.filter(end =>
+            end.before.some(change => same(change.guard, end.condition) && !change.value),
+        );
+        // The first loss clears before the failing release. The terminal
+        // loss has no later observer and its own clear stays omitted.
+        assert.equal(cleared.length, 1);
+        assert.ok(cleared[0].fails);
+        assert.deepEqual(uses[0].work.value.value.root, uses[1].work.value.value.root);
     }
 }
