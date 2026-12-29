@@ -82,9 +82,10 @@ internal abstract class Flow
     }
 }
 
-internal class Execution<T, Policy> : Flow
+internal class Execution<T, Policy>(Policy policy = default) : Flow
     where T : struct where Policy : struct, ReleaseItem<T>
 {
+    internal void Release(ref T result) => policy.Release(ref result);
     private Task<T> body = null!;
     internal override bool Ready => body.IsCompleted;
 
@@ -101,7 +102,7 @@ internal class Execution<T, Policy> : Flow
     internal override void Finish()
     {
         T result = Read();
-        Policy.End(ref result);
+        Release(ref result);
     }
 
     internal override Fault? Discard(bool interrupted)
@@ -110,7 +111,7 @@ internal class Execution<T, Policy> : Flow
         try { result = Read(); }
         catch (Closed close) { return close.Failure; }
         catch (Fault error) { return interrupted ? error : null; }
-        try { Policy.End(ref result); }
+        try { Release(ref result); }
         catch (Fault error) { return error; }
         return null;
     }

@@ -560,6 +560,6 @@ function additional(row: Adapter, inputs: mut<string[]>): void {
     }
     if (!row.elementPolicy.isEmpty()) {
         inputs.push(`StoredItems<${row.elementPolicy}>.Copy`);
-        inputs.push(`StoredItems<${row.elementPolicy}>.End`);
+        inputs.push(`new StoredItems<${row.elementPolicy}>().Release`);
     }
 }

@@ -5,7 +5,7 @@ import { kindCallable, kindInterface } from "@types/domains/domains";
 import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
-import { wide, nativeBlock, storage } from "../../layout/shape.js";
+import { blockKind, wide, nativeBlock, storage } from "../../layout/shape.js";
 import { ArmPart, type Field, Cleanup, FieldPart, PayloadPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -126,6 +126,7 @@ export function stepRelease(
         call.binding =
             steps.program.types.kind(type).same(kindInterface) || steps.program.types.kind(type).same(kindCallable);
         call.group = type.position;
+        call.caller = steps.shapes.selected.needsExecutorRelease(type);
         call.push = group !== null && target === group;
     }
     call.collect = !call.push && routine.collecting && releasing.throws(type);
@@ -159,13 +160,23 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
     if (is<Cleanup>(cleanup)) {
         const hook = cleanup.hook;
         if (hook !== null) {
-            let invoke = new ReleaseValue(location(place), hook.position, false);
+            const body = steps.shapes.selected.bodies.instance(hook);
+            let invoke = new ReleaseValue(location(place), body, false);
             invoke.collect = routine.collecting && releasing.hookThrows(type);
             routine.add(move(invoke));
         }
     }
     if (wide(steps.shapes, type) || nativeBlock(steps.shapes, type) || platformOwner(program, type)) {
-        let end = new ReleaseValue(location(place), null, true);
+        const kind = program.types.kind(type);
+        const binding = kind.same(kindInterface) || kind.same(kindCallable);
+        let end = new ReleaseValue(location(place), null, !binding);
+        if (binding) {
+            end.binding = true;
+            end.group = type.position;
+            end.caller = steps.shapes.selected.needsExecutorRelease(type);
+        } else if (blockKind(kind)) {
+            end.element = program.types.argument(type, 0).position;
+        }
         end.collect = routine.collecting && releasing.throws(type);
         routine.add(move(end));
         return;

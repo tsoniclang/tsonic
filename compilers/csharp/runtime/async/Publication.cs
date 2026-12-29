@@ -22,8 +22,8 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
                 T value = flow.Read();
                 TResult result;
                 try { result = convert(value); }
-                catch { Policy.End(ref value); throw; }
-                if (!transfer) { Policy.End(ref value); }
+                catch { flow.Release(ref value); throw; }
+                if (!transfer) { flow.Release(ref value); }
                 promise.SetResult(result);
             }
             catch (Exception error) { promise.SetException(error); }

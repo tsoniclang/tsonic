@@ -1,3 +1,4 @@
+import { withCaller } from "./runtime/executor.js";
 import { admission } from "./runtime/frame.js";
 import { retainedPlace } from "./loan.js";
 import type { Routine } from "../tree/routine.js";
@@ -62,24 +63,29 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     }
     const retire = value.retire;
     if (retire !== null) {
-        return collect(symbols, `${place}.Retire(M0.R${retire}.End);`, value.collect);
+        return collect(symbols, `${place}.Retire(${symbols.executor.delegate(retire)});`, value.collect);
     }
     const policy = value.policy;
     if (policy !== null) {
-        return collect(symbols, `M0.R${policy}.End(ref ${place});`, value.collect);
+        const args = withCaller(symbols.executor.releases.contains(policy), "ref " + place);
+        return collect(symbols, `M0.R${policy}.End(${args});`, value.collect);
     }
     const group = value.group;
     const hook = value.hook;
-    let call = hook === null ? "" : `M0.${symbols.method(hook)}(ref ${place});`;
+    let call = "";
+    if (hook !== null) {
+        const args = withCaller(symbols.executor.methods.contains(hook), "ref " + place);
+        call = `M0.${symbols.method(hook)}(${args});`;
+    }
     if (group !== null) {
         const action = value.binding ? symbols.support("Binding") : `S${group}`;
         if (value.push) {
             return `Work<${action}>.Push(ref pending, ref ${place});`;
         }
-        call = `Work<${action}>.Run(ref ${place});`;
+        call = `Work<${action}>.Run(${withCaller(value.caller, "ref " + place)});`;
     }
     if (value.free) {
-        call += place + ".End();";
+        call += place + ".End(" + symbols.executor.policy(value.element) + ");";
     }
     return collect(symbols, call, value.collect);
 }
@@ -445,7 +451,9 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
         target.fields.len() === 0 &&
         row.slots[target.slot].type.plainCollection();
     if (!native && !plain && value.install && target !== null) {
-        return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
+        const policy = target.fields.len() === 0 ? symbols.policies.get(target.slot) : null;
+        const suffix = policy === null ? "" : ", " + policy;
+        return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)}${suffix});`;
     }
     if (!native && !plain && value.install) {
         return expression(symbols, value.value, site) + ".End();";

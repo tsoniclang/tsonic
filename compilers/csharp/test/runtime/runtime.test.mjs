@@ -62,7 +62,7 @@ readonly struct Counting : Items<int>
     internal static int Copies;
     public static bool Releases => false;
     public static int Copy(int x) { ++Copies; return x; }
-    public static void End(ref int value) {}
+    public void Release(ref int value) {}
 }
 class Probe
 {
@@ -147,7 +147,7 @@ static class Messages { internal const string Key="key", Bounds="bounds", Order=
 struct Failing : Items<int> {
     public static bool Releases => true;
     internal static int order;
-    public static void End(ref int value) {
+    public void Release(ref int value) {
         int id = value; value = 0; order = order * 10 + id;
         throw new Fault(id.ToString());
     }
@@ -250,7 +250,7 @@ namespace Tsonic.Runtime;
 static class Probe {
     readonly struct Mark : ReleaseItem<int> {
         internal static int ended;
-        public static void End(ref int value) => ended = value;
+        public void Release(ref int value) => ended = value;
     }
     static void Main() {
         var caller = Environment.CurrentManagedThreadId;
@@ -307,13 +307,11 @@ static class Probe {
 test("native owner moves once and native arrays are independent copies", () => {
     run(
         [
-            "storage/Cell.cs",
+            "storage/Loan.cs",
             "storage/Foreign.cs",
-            "storage/Allocation.cs",
-            "storage/TextBlock.cs",
+            "storage/Capacity.cs",
             "Fault.cs",
             "text/Text.cs",
-            "text/TextItems.cs",
             "text/Boundary.cs",
             "collections/Items.cs",
             "collections/List.cs",
@@ -358,25 +356,26 @@ class Probe : IDisposable {
     );
 });
 
-test("aligned reference storage survives a move and releases through the matching API", () => {
+test("a managed owner preserves its reference and loan across movement and collection", () => {
     run(
-        ["storage/Allocation.cs", "storage/Object.cs"],
+        ["storage/Loan.cs"],
         `using System;
 namespace Tsonic.Runtime;
-static unsafe class Probe {
+static class Probe {
     static void Main() {
-        foreach (uint alignment in new uint[] {1, 2, 4, 8, 64, 4096}) {
-            var value = Owner.Create<ushort>(alignment);
-            var next = value.Take();
-            value.End();
-            fixed (ushort* ptr = &next.Data<ushort>()) {
-                if ((nuint)ptr % alignment != 0 || *ptr != 0) throw new Exception();
-                *ptr = 7;
-            }
-            if (next.Data<ushort>() != 7) throw new Exception();
-            next.End();
-            next.End();
-        }
+        var value = Owner.Create<ushort>();
+        var loan = value.Place<ushort>();
+        var next = value.Take();
+        value.End();
+        if (value.Identity != null || next.Data<ushort>() != 0) { throw new Exception("move"); }
+        loan.Value = 7;
+        GC.Collect(2, GCCollectionMode.Forced, true, true);
+        if (next.Data<ushort>() != 7) { throw new Exception("lost reference"); }
+        next.Data<ushort>() = 8;
+        if (loan.Value != 8) { throw new Exception("lost loan"); }
+        next.End();
+        next.End();
+        if (next.Identity != null) { throw new Exception("retained reference"); }
     }
 }`,
     );
