@@ -143,6 +143,9 @@ class Answers implements Evidence {
     closeMayFail(external: ExternalId): boolean {
         return false;
     }
+    externalName(external: ExternalId): string {
+        return "operation";
+    }
     independent(external: ExternalId): boolean {
         return true;
     }

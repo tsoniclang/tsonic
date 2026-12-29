@@ -765,6 +765,22 @@ export function rootFrame(program: Program, entry: uint32): string {
     return registration(program, entry, true);
 }
 
+export function taskCleanup(program: Program, producer: uint32, consumer: uint32): string {
+    const selected = selectedEntries(program, 0);
+    if (selected === null) {
+        throw new Error("Missing selection");
+    }
+    const task = program.instance(new Id<InstanceKey>(producer)).signature.result;
+    const signature = program.instance(new Id<InstanceKey>(consumer)).signature;
+    const list = program.input(program.at(signature.inputs, 0)).type;
+    let result = createText();
+    appendText(result, selected.needsExecutorRelease(task) ? "T" : "-");
+    appendText(result, selected.needsExecutorRelease(list) ? "L" : "-");
+    appendText(result, selected.needsExecutor(consumer) ? "C" : "-");
+    appendText(result, selected.needsExecutorRelease(signature.result) ? "S" : "-");
+    return finishText(result);
+}
+
 // Query both the incoming frame values and their package callers. The wake
 // travels in the opposite direction and can run on a thread without the owner.
 export function producerExecutor(program: Program, entry: uint32, producer: uint32, consumer: uint32): string {

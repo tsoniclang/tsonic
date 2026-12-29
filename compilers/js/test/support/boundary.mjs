@@ -231,3 +231,12 @@ export function writeUnknown(key, value) {
 export function readUnknown(key) {
     return values.get(key) ?? null;
 }
+
+// The native callback takes the owner as its hidden last argument.
+export class Executor {
+    enter(job) {
+        job(this);
+    }
+
+    close() {}
+}

@@ -19,7 +19,6 @@ import {
 import { type Operation, OperationRow } from "../../core/operations/operation.js";
 import type { PlaceId } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
-import { issueSEND01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
@@ -89,11 +88,22 @@ class Sites {
     }
 }
 
+// A template and its closed use can assign different numbers to the same external.
+export class ThreadTie implements ImplicitlyCopyable {
+    readonly site: Span;
+    readonly operation: string;
+
+    constructor(site: Span, operation: string) {
+        this.site = site;
+        this.operation = operation;
+    }
+}
+
 // Which bodies are tied to their thread, by themselves or through calls. Bodies add to it in any order.
 export class Threads {
     private rows: PairIndex;
     // What ties each body: the first such place in the source, an external operation called or named here.
-    private reasons: List<Span | null>;
+    private reasons: List<ThreadTie | null>;
     private callers: IdList<Runner>;
     private callees: IdList<Runner>;
     private calls: PairIndex;
@@ -101,7 +111,7 @@ export class Threads {
 
     constructor() {
         this.rows = new PairIndex();
-        this.reasons = createList<Span | null>();
+        this.reasons = createList<ThreadTie | null>();
         this.callers = new IdList<Runner>();
         this.callees = new IdList<Runner>();
         this.calls = new PairIndex();
@@ -114,16 +124,16 @@ export class Threads {
         if (known !== null) {
             return new Id<Runner>(known);
         }
-        appendRow<Span | null>(this.reasons, null);
+        appendRow<ThreadTie | null>(this.reasons, null);
         return new Id<Runner>(next);
     }
 
     // Only the first reason of a body in the source counts. Its operations and its releases come in another order.
-    tie(this: mut<Threads>, owner: Owner, reason: Span): void {
+    tie(this: mut<Threads>, owner: Owner, reason: ThreadTie): void {
         const row = this.runner(owner);
-        const known: Span | null = rowAt(this.reasons, row.position);
-        if (known === null || compareSpans(reason, known) < 0) {
-            exchangeRow<Span | null>(this.reasons, row.position, reason);
+        const known: ThreadTie | null = rowAt(this.reasons, row.position);
+        if (known === null || compareSpans(reason.site, known.site) < 0) {
+            exchangeRow<ThreadTie | null>(this.reasons, row.position, reason);
         }
     }
 
@@ -149,7 +159,7 @@ export class Threads {
     }
 
     // What ties the body by itself.
-    reason(body: BodyId): Span | null {
+    reason(body: BodyId): ThreadTie | null {
         const row = this.rows.lookup(ownerOf(body).number, 0);
         return row === null ? null : rowAt(this.reasons, row);
     }
@@ -170,8 +180,8 @@ export class Threads {
         return bodyOf(new Owner(this.rows.leftAt(runner.position)));
     }
 
-    private known(row: uint32): Span {
-        const reason: Span | null = rowAt(this.reasons, row);
+    private known(row: uint32): ThreadTie {
+        const reason: ThreadTie | null = rowAt(this.reasons, row);
         if (reason === null) {
             throw new Error("Missing source of the thread requirement for this body");
         }
@@ -187,7 +197,7 @@ export class Threads {
             }
         }
         const order = new OrderedPositions(rows.count(), (left, right) =>
-            compareSpans(this.known(rows.at(left)), this.known(rows.at(right))),
+            compareSpans(this.known(rows.at(left)).site, this.known(rows.at(right)).site),
         );
         let result = new IdList<Runner>();
         for (let position: uint32 = 0; position < rows.count(); position += 1) {
@@ -205,13 +215,13 @@ export class Threads {
         for (let next: uint32 = 0; next < pending.count(); next += 1) {
             const callee = pending.at(next);
             rank.replace(callee.position, next);
-            const reason: Span | null = rowAt(this.reasons, callee.position);
+            const reason: ThreadTie | null = rowAt(this.reasons, callee.position);
             for (let link = uses.of(callee); link !== 0; link = uses.after(link)) {
                 const caller = this.callers.at(link - 1);
                 if (rowAt(this.reasons, caller.position) !== null) {
                     continue;
                 }
-                exchangeRow<Span | null>(this.reasons, caller.position, reason);
+                exchangeRow<ThreadTie | null>(this.reasons, caller.position, reason);
                 pending.append(caller);
             }
         }
@@ -232,7 +242,7 @@ export class Threads {
         for (let position: uint32 = 0; position < sites.count(); position += 1) {
             const need = sites.at(position);
             const reason = this.known(need.runner.position);
-            if (!reports.report(Finding.plain(issueSEND01, need.site, reason))) {
+            if (!reports.report(Finding.thread(need.site, reason.site, reason.operation))) {
                 return false;
             }
         }
@@ -272,7 +282,7 @@ class Reader {
         if (!is<Id<ExternalKey>>(target)) {
             this.threads.call(this.owner, target);
         } else if (!this.course.evidence.independent(target) || this.course.evidence.supplies(target)) {
-            this.threads.tie(this.owner, site);
+            this.threads.tie(this.owner, new ThreadTie(site, this.course.evidence.externalName(target)));
         }
     }
 

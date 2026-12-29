@@ -29,7 +29,17 @@ const whole = { fails: false, thread: "any", requires: "nothing" };
 
 function compile(
     entry,
-    { native, named, refused = [], linux = null, extra = null, publicNative = false, executor = false, launch = false },
+    {
+        native,
+        named,
+        refused = [],
+        reason = null,
+        linux = null,
+        extra = null,
+        publicNative = false,
+        executor = false,
+        launch = false,
+    },
 ) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
@@ -63,6 +73,9 @@ function compile(
             refused,
         );
         assert.equal(result.program, null);
+        if (reason !== null) {
+            assert.equal([...result.diagnostics][0].reason, reason);
+        }
         return null;
     }
     assert.deepEqual(
@@ -575,7 +588,7 @@ function forward<T extends Send>(op: owned<() => T>): Task<T> { return start(mov
         if (b) return forward(safe);
         return forward(tied);
     }`,
-        { native, named, refused: ["SEND01"] },
+        { native, named, refused: ["SEND01"], reason: "The thread restriction comes from local." },
     );
     compile(source + "export function run(op: owned<() => void>): Task<void> { return forward(move(op)); }", {
         native,
@@ -662,6 +675,28 @@ test("closed native calls keep stated requires independent of the residual condi
         assert.equal(api.statedRequires(program, 0), stated);
         assert.equal(api.residualCondition(program, 0), residual);
     }
+});
+
+test("program thread requirements reach callers through calls and cleanup independently of executor loans", () => {
+    const native = "export declare function get(): int32;";
+    for (const thread of ["any", "program"]) {
+        const named = [{ name: "get", facts: { ...whole, thread, reenters: false } }];
+        for (const entry of [
+            "function inner(): int32 { return get(); } export function read(): int32 { return inner(); }",
+            "class File { @drop close(this: mut<File>): void { get(); } } export function read(): void { const f = new File(); }",
+        ]) {
+            const program = compile('import { get } from "./native.ts"; ' + entry, { native, named });
+            assert.equal(api.needsProgramThread(program), thread === "program", entry);
+            assert.equal(api.needsExecutor(program), false);
+        }
+    }
+    const loan = compile('import { get } from "./native.ts"; export function read(): int32 { return get(); }', {
+        native,
+        named: [{ name: "get", facts: { ...whole, executor: "caller", reenters: false } }],
+        executor: true,
+    });
+    assert.equal(api.needsExecutor(loan), true);
+    assert.equal(api.needsProgramThread(loan), false);
 });
 
 test("a library query asks for the caller executor through its declaration", () => {

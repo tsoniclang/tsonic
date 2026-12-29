@@ -86,6 +86,10 @@ export class Selection {
         design();
     }
 
+    // Includes calls and cleanup. An executor loan alone does not tie a body to the program thread.
+    needsProgramThread(body: uint32): boolean {
+        design();
+    }
     needsExecutor(body: uint32): boolean {
         design();
     }

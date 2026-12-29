@@ -284,6 +284,12 @@ export function reachedExternals(selection: Selection): uint32 {
     return count;
 }
 
+export function selectedHook(program: Program, selection: Selection, instance: uint32): boolean {
+    const id = new Id<InstanceKey>(instance);
+    const type = program.input(program.at(program.instance(id).signature.inputs, 0)).type;
+    return new Releasing(program, selection, zeros(program.types.count())).hookThrows(type);
+}
+
 // The first argument of the named owner is released at the end of the body.
 export function selectedEnd(program: Program, selection: Selection, instance: uint32, retain: boolean): List<boolean> {
     const id = new Id<InstanceKey>(instance);

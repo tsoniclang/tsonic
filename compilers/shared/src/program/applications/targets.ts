@@ -13,6 +13,7 @@ import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../..
 import type { Targets } from "../../lowering/frame/frame.js";
 import { Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
+import { roleTaskSuspend } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type Kind, kindCallable, kindInterface, kindNominal, kindVariable } from "../../types/domains/domains.js";
@@ -277,7 +278,10 @@ export function supplies(headers: Headers, demand: Demand, external: ExternalId)
             crossing.add(owner, true);
         }
     }
-    for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
+    // The checked installation supplies resume on this executor. The
+    // registration parameter therefore brings no foreign operation in.
+    const first: uint32 = roleTaskSuspend.same(rules.effects.runtime) ? 1 : 0;
+    for (let i: uint32 = first; i < types.parameterCount(signature); i += 1) {
         const rule = rules.parameter(i);
         const type = types.parameterType(signature, i);
         crossing.add(type, false);

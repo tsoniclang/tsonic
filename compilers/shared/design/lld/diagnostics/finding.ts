@@ -116,6 +116,10 @@ export class Finding {
         design();
     }
 
+    static thread(span: Span, related: Span | null, operation: string): Finding {
+        design();
+    }
+
     static hinted(code: DiagnosticCode, span: Span, related: Span | null, reason: string | null): Finding {
         design();
     }

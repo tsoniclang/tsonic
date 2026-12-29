@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: The native declaration that each source contract binds, and the comparison of the two
+ * Resolve a callable group by the complete native formal count, including
+ * explicit receivers, selected location keys and a trailing executor when required.
  * Excludes: Choosing the provider for a target
  */
 
