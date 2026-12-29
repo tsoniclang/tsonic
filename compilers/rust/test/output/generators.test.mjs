@@ -5,7 +5,8 @@ import { emit } from "./source.mjs";
 
 for (const exposed of [false, true]) {
     test("recursive delegation runs without nested frames, public maker = " + exposed, () => {
-        const { project, diagnostic } = emit(`
+        const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
             function* branch(n: owned<int32>): Sequence<int32> {
                 if (n > 0) { yield n; yield* branch(n - 1); }
             }
@@ -55,7 +56,8 @@ fn main() {
 }
 
 test("recursive changed items keep a finite Rust consumer type", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         function* levels(n: owned<int32>): Sequence<int32> {
             if (n === 0) yield 1;
             else for (const x of levels(n - 1)) yield x + 1;
@@ -78,7 +80,8 @@ fn main() {
 });
 
 test("an infallible async advance still routes close through finally", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { AsyncSequence } from "lang:sequences";
+
         async function* rows(): AsyncSequence<int32> {
             try { yield 1; } finally { let done: boolean = true; }
         }
@@ -111,7 +114,8 @@ fn main() {
 });
 
 test("an early return routes release failure to the catch enclosing the released scope", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { AsyncSequence } from "lang:sequences";
+
         export async function pump(source: owned<AsyncSequence<int32>>, stop: boolean): Task<void> {
             try {
                 if (stop) return;
@@ -148,7 +152,9 @@ fn main() {
 });
 
 test("a comptime choice assigns its result on every reachable Rust branch", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Plain } from "lang:capabilities";
+import { comptime } from "lang:comptime";
+
         function kind<T extends Plain>(): uint8 {
             return comptime(is<T>(uint8(0))) ? 1 : 0;
         }
@@ -160,7 +166,8 @@ test("a comptime choice assigns its result on every reachable Rust branch", () =
 });
 
 test("a failed continue releases the outer sequence only outside the retry handler", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
 function* items(n: owned<int32>): Sequence<int32> {
     try { yield n; } finally { if (n < 0) throw new Error("close"); }
 }
@@ -210,7 +217,8 @@ fn main() {
 });
 
 test("a conditional yield uses the same producer from inside and outside the module", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         export function* values(n: owned<int32>): Sequence<int32> {
             for (let i: int32 = 0; i < n; i += 1) if (i % 3 !== 0) yield i;
         }
@@ -257,7 +265,8 @@ fn main() {
 });
 
 test("a yield followed by work or protected by finally retains its close path", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         export function* values(n: owned<int32>): Sequence<int32> {
             for (let i: int32 = 0; i < n; i += 1) { yield i; yield n; }
         }
@@ -303,7 +312,8 @@ fn main() {
 });
 
 test("direct traversal keeps both yields and a failing finalizer at early close", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         function* pair(fail: owned<boolean>): Sequence<int32> {
             try { yield 7; yield 11; }
             finally { if (fail) throw new Error("closing"); }
@@ -340,38 +350,42 @@ fn main() {
 });
 
 test("direct rounds resume return, error and labelled continue after the matching close", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { Sequence } from "lang:sequences";
+import { drop } from "lang:classes";
+
         class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
-        function record(log: Shared<Log>, n: int32): void {
+        function record(log: Arc<Log>, n: int32): void {
             log.value.n.store(log.value.n.load() * 10 + n);
         }
         class ResultOwner {
-            log: Shared<Log>;
-            constructor(log: Shared<Log>) { this.log = copy(log); }
+            log: Arc<Log>;
+            constructor(log: Arc<Log>) { this.log = log.clone(); }
             @drop end(this: mut<ResultOwner>): void { record(this.log, 3); }
         }
-        function* rows(log: owned<Shared<Log>>, n: owned<int32>, fail: owned<boolean>): Sequence<int32> {
+        function* rows(log: owned<Arc<Log>>, n: owned<int32>, fail: owned<boolean>): Sequence<int32> {
             try { yield 1; yield 2; }
             catch (e) { record(log, 9); }
             finally { record(log, n); if (fail) throw new Error("close"); }
         }
-        function first(log: Shared<Log>, fail: boolean): ResultOwner {
-            for (const item of rows(copy(log), 2, fail)) {
+        function first(log: Arc<Log>, fail: boolean): ResultOwner {
+            for (const item of rows(log.clone(), 2, fail)) {
                 try { return new ResultOwner(log); }
                 finally { record(log, 1); }
             }
             throw new Error("empty");
         }
         export function run(mode: int32, fail: boolean): int32 {
-            const log = new Shared<Log>(new Log());
+            const log = new Arc<Log>(new Log());
             try {
                 if (mode === 0) { const result = first(log, fail); }
                 if (mode === 1) {
-                    for (const item of rows(copy(log), 2, fail)) throw new Error("body");
+                    for (const item of rows(log.clone(), 2, fail)) throw new Error("body");
                 }
                 if (mode === 2) {
-                    outer: for (const item of rows(copy(log), 4, false)) {
-                        for (const inner of rows(copy(log), 2, fail)) {
+                    outer: for (const item of rows(log.clone(), 4, false)) {
+                        for (const inner of rows(log.clone(), 2, fail)) {
                             record(log, item);
                             continue outer;
                         }
@@ -403,7 +417,8 @@ fn main() {
 });
 
 test("a consuming round relays only an unchanged item and continues at the first unclaimed one", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         export function* relay(xs: owned<Sequence<int32>>): Sequence<int32> {
             yield* move(xs);
         }

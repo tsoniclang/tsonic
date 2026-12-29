@@ -8,7 +8,8 @@ test("fixed enum members, scalar widths and written parameter markers", () => {
     execFileSync("dotnet", ["restore", "--disable-build-servers"], { cwd, timeout: 60000 });
     build(
         cwd,
-        String.raw`import { FileMode } from "System.IO";
+        String.raw`import { attr } from "lang:attributes";
+import { FileMode } from "System.IO";
 import { Description } from "System.ComponentModel";
 
 attr({ constructor: { n: Description("initial") }, save: [Description("method"), { n: Description("argument") }] });

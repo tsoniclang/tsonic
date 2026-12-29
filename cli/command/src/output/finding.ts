@@ -14,15 +14,24 @@ export class FileText {
     }
 }
 
+export class Location implements Copy {
+    readonly path: string;
+    readonly place: Place | null;
+
+    constructor(path: string, place: Place | null) {
+        this.path = path;
+        this.place = place;
+    }
+}
+
 export class Finding {
     readonly path: string;
     readonly place: Place | null;
     readonly code: string;
     readonly sentence: string;
-    // In the same file.
-    readonly related: Place | null;
+    readonly related: Location | null;
 
-    constructor(path: string, place: Place | null, code: string, sentence: string, related: Place | null) {
+    constructor(path: string, place: Place | null, code: string, sentence: string, related: Location | null) {
         this.path = path;
         this.place = place;
         this.code = code;
@@ -52,7 +61,7 @@ export class Findings {
 
     wrong(this: mut<Findings>, file: FileText, wrong: Wrong): void {
         const related = wrong.related;
-        const other: Place | null = related === null ? null : placeIn(file.text, related.start);
+        const other = related === null ? null : new Location(file.path, placeIn(file.text, related.start));
         this.rows.push(new Finding(file.path, placeIn(file.text, wrong.at.start), wrong.code, wrong.sentence, other));
     }
 

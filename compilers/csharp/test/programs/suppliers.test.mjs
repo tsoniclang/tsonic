@@ -94,7 +94,8 @@ public static class Wide {
     );
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `import { Wide } from "./Wide.cs";
+        `import { add as checkedAdd } from "common:checked";
+import { Wide } from "./Wide.cs";
 import { int128, uint128 } from "lang:numbers";
 import { checked } from "lang:arithmetic";
 import { attr, native } from "lang:attributes";
@@ -110,7 +111,7 @@ function classify(x: uint128): int32 {
     }
 }
 function overflow(n: uint128): boolean {
-    try { return checked(n + 1) !== 0; }
+    try { return checkedAdd(n, 1) !== 0; }
     catch { return true; }
 }
 export function main(): void {

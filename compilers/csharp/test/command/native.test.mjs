@@ -59,12 +59,13 @@ function absent(): Stamp | null { return null; }
 export function main(): void {
     const a: Stamp | null = absent();
     const entries: Stamp[] = [];
-    if (entries.count !== 0 || a !== null) throw new Error("unexpected value");
+    if (entries.len() !== 0 || a !== null) throw new Error("unexpected value");
 }`,
     );
     writeFileSync(
         join(cwd, "src/stamp.ts"),
-        `import { attr, native } from "lang:attributes";
+        `import { Copy } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
 attr(native({category:"value"}));
 export declare class Stamp implements Copy {}`,
     );
@@ -347,7 +348,7 @@ test("a split supplier returns an array of the declared platform owner", () => {
         `import { rows } from "./catalog";
 export function main(): void {
     const items = rows();
-    if (items.count !== 1) throw new Error("rows");
+    if (items.len() !== 1) throw new Error("rows");
 }`,
     );
     writeFileSync(
@@ -448,7 +449,8 @@ test("a static SDK import supplies a nested provider type", () => {
     );
     writeFileSync(
         join(cwd, "src/stamp.ts"),
-        `import { attr, native } from "lang:attributes";
+        `import { Copy } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
 attr(native({category:"value"}));
 export declare class Stamp implements Copy {}`,
     );
@@ -523,7 +525,8 @@ public static partial class index {
     );
     writeFileSync(
         join(a, "src/index.ts"),
-        `import { attr, native } from "lang:attributes";
+        `import { Copy } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
 attr(native({category:"handle",identity:true}),
     {constructor:native({thread:"program", requires:"nothing", fails:false, reenters:false})});
 export declare class Ticket implements Copy { private constructor(); }
@@ -587,7 +590,8 @@ public static class stamp { public struct Stamp { public int value; } }
     writeFileSync(app, readFileSync(app, "utf8").replace("</ItemGroup>", references.join("\n") + "</ItemGroup>"));
     writeFileSync(
         join(cwd, "src/stamp.ts"),
-        `import { attr, native } from "lang:attributes";
+        `import { Copy } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
 attr(native({category:"value"}));
 export declare class Stamp implements Copy {}`,
     );
@@ -627,7 +631,8 @@ export declare function unit(text:string, at:uint32):uint32;`,
     );
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `import { unit } from "./native";
+        `import { reference } from "lang:classes";
+import { unit } from "./native";
 function local(text: string, at: uint32): uint32 { return text.byteCount + at; }
 class Kept {
     readonly source: string;
@@ -719,7 +724,8 @@ test("a synchronous cursor steps in place and literal division keeps exceptional
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `function* values(n: owned<int64>): Sequence<int64> {
+        `import { Sequence } from "lang:sequences";
+function* values(n: owned<int64>): Sequence<int64> {
     yield n / 2;
     yield n % 2;
 }

@@ -73,7 +73,8 @@ test("map updates preserve order and removed keys reenter at the end", () => {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `export function main(): void {
+        `import { Map } from "common:collections";
+export function main(): void {
     let table = new Map<string, int32>();
     table.set("one", 1);
     table.set("two", 2);
@@ -104,7 +105,7 @@ test("map updates preserve order and removed keys reenter at the end", () => {
     let last: uint32 = 0;
     for (const c of "a😀") last = c;
     if (total !== 11 || last !== 128512) throw new Error("traversal");
-    if (first === null || first !== 1 || second === null || second !== 3 || order !== 21 || table["one"] !== 1 || table.has("three")) throw new Error("wrong order or value");
+    if (first === null || first !== 1 || second === null || second !== 3 || order !== 21 || table["one"] !== 1 || table.containsKey("three")) throw new Error("wrong order or value");
 }
 `,
     );
@@ -171,10 +172,10 @@ export function main(): void {
             xs = [...xs, part(i)];
             s = i === 1 ? "b" : s + (i === 0 ? part(i) : ".");
         } catch (e) {
-            if (xs.count !== 3 || s !== "b") throw new Error("early replacement");
+            if (xs.len() !== 3 || s !== "b") throw new Error("early replacement");
         }
     }
-    if (wrapped === null || wrapped !== "0xxx" || s !== "b." || xs.count !== 4 || xs[0] !== "first" || xs[3] !== "x") throw new Error("prefix");
+    if (wrapped === null || wrapped !== "0xxx" || s !== "b." || xs.len() !== 4 || xs[0] !== "first" || xs[3] !== "x") throw new Error("prefix");
 }
 `,
     );
@@ -256,7 +257,8 @@ test("a final scalar choice returns in each arm and only a short self-call earns
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `
+        `import { attr, inline } from "lang:attributes";
+
 function steps(n: int32): int32 { return n === 0 ? 1 : steps(n - 1) + 1; }
 function plain(n: int32, m: int32): int32 { return n > m ? n : m; }
 attr(inline);
@@ -298,16 +300,19 @@ test("a labelled break skips empty release intervals and still ends the outer ow
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `
+        `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+
 class Counted {
-    ends: Shared<Atomic<int32>>;
-    constructor(ends: owned<Shared<Atomic<int32>>>) { this.ends = move(ends); }
+    ends: Arc<Atomic<int32>>;
+    constructor(ends: owned<Arc<Atomic<int32>>>) { this.ends = move(ends); }
     @drop end(this: mut<Counted>): void { this.ends.value.store(this.ends.value.load() + 1); }
 }
-function run(stop: int32, ends: Shared<Atomic<int32>>): int32 {
+function run(stop: int32, ends: Arc<Atomic<int32>>): int32 {
     let sum: int32 = 0;
     rows: for (let i: int32 = 0; i < 2; i += 1) {
-        const item = new Counted(copy(ends));
+        const item = new Counted(ends.clone());
         for (let j: int32 = 0; j < 3; j += 1) {
             sum += 1;
             if (sum === stop) break rows;
@@ -317,7 +322,7 @@ function run(stop: int32, ends: Shared<Atomic<int32>>): int32 {
     return sum;
 }
 export function main(): void {
-    const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const ends = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     if (run(2,ends) !== 2 || ends.value.load() !== 1) throw new Error("early release");
     if (run(9,ends) !== 26 || ends.value.load() !== 3) throw new Error("normal release");
 }`,
@@ -334,13 +339,14 @@ test("a plain local Shared copy needs no end across a labelled break and a faile
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `
+        `import { Arc } from "common:arc";
+
 function sum(index: uint32, stop: int32): int32 {
-    const items = [new Shared<int32>(2), new Shared<int32>(3)];
+    const items = [new Arc<int32>(2), new Arc<int32>(3)];
     let n: int32 = 0;
     try {
         rows: for (let i: int32 = 0; i < 3; i += 1) {
-            const part = copy(items[index]);
+            const part = items[index].clone();
             for (let j: int32 = 0; j < 2; j += 1) {
                 n += part.value;
                 if (n === stop) break rows;
@@ -355,7 +361,7 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const method = moduleSource(cwd).match(/internal static int sum\(uint index, int stop\)[^]*?^    \}/m)[0];
-    assert.match(method, /Shared<int> [^;]*\bpart\b/);
+    assert.match(method, /Arc<int> [^;]*\bpart\b/);
     assert.match(method, /items\.Data\[\(int\)\w+\]/);
     assert.match(method, /part\.Data/);
     assert.doesNotMatch(method, /part\.End\(|\.Copy\(|finally \{\s*\}/);
@@ -370,39 +376,42 @@ test("hooks, fields, guarded moves, pending results and frames retain their own 
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `
+        `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+
 class Tick {
-    log: Shared<Atomic<int32>>;
-    constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }
+    log: Arc<Atomic<int32>>;
+    constructor(log: Arc<Atomic<int32>>) { this.log = log.clone(); }
     @drop end(this: mut<Tick>): void { this.log.value.store(this.log.value.load() + 1); }
 }
 class Pair {
-    first: Shared<Tick>;
+    first: Arc<Tick>;
     second: int32;
-    constructor(log: Shared<Atomic<int32>>, fail: boolean) {
-        this.first = new Shared<Tick>(new Tick(log));
+    constructor(log: Arc<Atomic<int32>>, fail: boolean) {
+        this.first = new Arc<Tick>(new Tick(log));
         if (fail) throw new Error("field");
         this.second = 1;
     }
 }
-function sink(item: owned<Shared<Tick>>): void {}
-function guarded(log: Shared<Atomic<int32>>, take: boolean): void {
-    const item = new Shared<Tick>(new Tick(log));
+function sink(item: owned<Arc<Tick>>): void {}
+function guarded(log: Arc<Atomic<int32>>, take: boolean): void {
+    const item = new Arc<Tick>(new Tick(log));
     if (take) sink(move(item));
     if (log.value.load() !== (take ? 1 : 0)) throw new Error("flag");
 }
-function result(log: Shared<Atomic<int32>>, fail: boolean): Shared<Tick> {
-    try { return new Shared<Tick>(new Tick(log)); }
+function result(log: Arc<Atomic<int32>>, fail: boolean): Arc<Tick> {
+    try { return new Arc<Tick>(new Tick(log)); }
     finally { if (fail) throw new Error("lost"); }
 }
 async function ready(): Task<void> {}
-async function hold(log: owned<Shared<Atomic<int32>>>): Task<void> {
-    const held = new Shared<Tick>(new Tick(log));
+async function hold(log: owned<Arc<Atomic<int32>>>): Task<void> {
+    const held = new Arc<Tick>(new Tick(log));
     await ready();
     if (log.value.load() !== 0) throw new Error("frame");
 }
 export async function main(): Task<void> {
-    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     guarded(log, false);
     if (log.value.load() !== 1) throw new Error("kept");
     log.value.store(0);
@@ -415,7 +424,7 @@ export async function main(): Task<void> {
     { const kept = result(log, false); if (log.value.load() !== 3) throw new Error("early"); }
     if (log.value.load() !== 4) throw new Error("result");
     log.value.store(0);
-    await hold(copy(log));
+    await hold(log.clone());
     if (log.value.load() !== 1) throw new Error("end");
 }`,
     );
@@ -437,7 +446,10 @@ test("a walking consumer reaches each leaf once and closes forwarding frames ins
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
 
-const relaySource = `
+const relaySource = `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { Sequence } from "lang:sequences";
+
 function* tree(n: owned<int32>): Sequence<int32> {
     if (n < 3) { yield n; return; }
     yield* tree(n - 1);
@@ -446,21 +458,21 @@ function* tree(n: owned<int32>): Sequence<int32> {
 function* changed(): Sequence<int32> {
     for (const n of tree(3)) yield n + 1;
 }
-function* child(log: owned<Shared<Atomic<int32>>>, fail: owned<boolean>): Sequence<int32> {
+function* child(log: owned<Arc<Atomic<int32>>>, fail: owned<boolean>): Sequence<int32> {
     try { yield 4; yield 5; }
     finally {
         log.value.store(log.value.load() * 10 + 1);
         if (fail) throw new Error("inner");
     }
 }
-function* relay(log: owned<Shared<Atomic<int32>>>): Sequence<int32> { yield* child(move(log), false); }
-function first(log: Shared<Atomic<int32>>): int32 {
+function* relay(log: owned<Arc<Atomic<int32>>>): Sequence<int32> { yield* child(move(log), false); }
+function first(log: Arc<Atomic<int32>>): int32 {
     let seen: int32 = 0;
-    for (const n of relay(copy(log))) { seen += n; if (n === 4) break; }
+    for (const n of relay(log.clone())) { seen += n; if (n === 4) break; }
     return seen;
 }
-function* outer(log: owned<Shared<Atomic<int32>>>, fail: owned<boolean>): Sequence<int32> {
-    try { yield* child(copy(log), fail); }
+function* outer(log: owned<Arc<Atomic<int32>>>, fail: owned<boolean>): Sequence<int32> {
+    try { yield* child(log.clone(), fail); }
     finally {
         log.value.store(log.value.load() * 10 + 2);
         if (fail) throw new Error("outer");
@@ -475,18 +487,18 @@ export function main(): void {
     let sum: int32 = 0;
     for (const n of tree(5)) sum = sum * 10 + n;
     if (sum !== 21221 || digits(tree(5)) !== 21221 || digits(changed()) !== 32) throw new Error("values");
-    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     if (first(log) !== 4 || log.value.load() !== 1) throw new Error("stopped");
     log.value.store(0);
     let seen: int32 = 0;
     try {
-        for (const n of outer(copy(log), true)) { seen += n; if (n === 4) break; }
+        for (const n of outer(log.clone(), true)) { seen += n; if (n === 4) break; }
         throw new Error("close");
     } catch (e) { if (e.message !== "outer") throw move(e); }
     if (seen !== 4 || log.value.load() !== 12) throw new Error("break");
     log.value.store(0);
     try {
-        for (const n of outer(copy(log), false)) { if (n === 4) throw new Error("consumer"); }
+        for (const n of outer(log.clone(), false)) { if (n === 4) throw new Error("consumer"); }
         throw new Error("lost");
     } catch (e) { if (e.message !== "consumer") throw move(e); }
     if (log.value.load() !== 12) throw new Error("unwind");
@@ -499,7 +511,8 @@ test("async moves use direct answers, native waits and protected ownership gates
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `
+        `import { AsyncSequence } from "lang:sequences";
+
 async function tick(): Task<int32> { return 6; }
 async function* plain(): AsyncSequence<int32> { yield 1; yield 2; }
 async function* wait(n: owned<int32>): AsyncSequence<int32> {
@@ -550,7 +563,8 @@ test("one lent root stays stable across a branch or yield without moving unrelat
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `
+        `import { Sequence } from "lang:sequences";
+
 class Box { n: int32; constructor(n: int32) { this.n = n; } }
 function join(box: Box, n: int32): int32 { return box.n + n; }
 async function tick(): Task<int32> { return 2; }
@@ -607,34 +621,37 @@ test("owned interface payloads use distinct local cells, one stable site per loo
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `interface Sized { size(): int32; }
+        `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+interface Sized { size(): int32; }
 class Box implements Sized {
     n: int32;
-    log: Shared<Atomic<int32>>;
-    constructor(n: int32, log: Shared<Atomic<int32>>) { this.n = n; this.log = copy(log); }
+    log: Arc<Atomic<int32>>;
+    constructor(n: int32, log: Arc<Atomic<int32>>) { this.n = n; this.log = log.clone(); }
     size(): int32 { return this.n; }
     @drop end(this: mut<Box>): void { this.log.value.store(this.log.value.load() * 10 + this.n); }
 }
 function read(value: Sized): int32 { return value.size(); }
-function give(log: Shared<Atomic<int32>>): Sized { return new Box(3, log); }
-function local(log: Shared<Atomic<int32>>): void {
+function give(log: Arc<Atomic<int32>>): Sized { return new Box(3, log); }
+function local(log: Arc<Atomic<int32>>): void {
     const a: Sized = new Box(1, log);
     const b: Sized = new Box(2, log);
     const c = give(log);
     if (read(a) + read(b) + read(c) !== 6) throw new Error("storage");
 }
 async function ready(): Task<void> {}
-async function wait(log: owned<Shared<Atomic<int32>>>): Task<void> {
+async function wait(log: owned<Arc<Atomic<int32>>>): Task<void> {
     const item: Sized = new Box(4, log);
     await ready();
     if (read(item) !== 4) throw new Error("receiver");
     throw new Error("after");
 }
 export async function main(): Task<void> {
-    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     local(log);
     if (log.value.load() !== 321) throw new Error("local ends");
-    try { await wait(copy(log)); } catch (error) { if (error.message !== "after") throw move(error); }
+    try { await wait(log.clone()); } catch (error) { if (error.message !== "after") throw move(error); }
     for (let i: int32 = 5; i <= 6; i += 1) {
         const item: Sized = new Box(i, log);
         if (read(item) !== i) throw new Error("loop");

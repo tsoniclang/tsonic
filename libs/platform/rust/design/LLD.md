@@ -451,8 +451,11 @@ and expose a readable EOF port with its saved status. A failure after
 a successful launch must transfer responsibility to a reaper before
 propagating. Never retry a successful launch.
 
-In common/child_process/system.rust.ts serialize signaling and waitpid
-for this child only. Store the mutex directly in the handle. Keep
+Keep the child state, monitor setup and file handoff shared by the
+local and service launchers in common/child_process/files.ts. Serialize
+signaling and waitpid for this child only. The local handle in
+common/child_process/system.rust.ts and the service handle in
+common/child_process/bridge.ts each own their child's mutex directly. Keep
 command setup and the OS monitor in the provider. Pass each environment
 entry to the common splitter. During monitor setup let common record early
 completion before constructing an EOF port. Common is the sole reaper. Check with WNOHANG before a

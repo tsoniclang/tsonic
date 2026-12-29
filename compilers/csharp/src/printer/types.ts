@@ -260,6 +260,9 @@ export class Symbols {
 
 export function typeName(type: Type): string {
     const name = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+    if (!type.refReturn.isEmpty()) {
+        return type.refReturn + name;
+    }
     return type.address ? `Loan<${name}>` : name;
 }
 

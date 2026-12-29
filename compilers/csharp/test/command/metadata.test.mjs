@@ -12,7 +12,8 @@ test("a CLR client sees deprecation on its method, data type, property and handl
     const cwd = project({ targets: { csharp: { exports: { "src/main.ts": ["old", "fresh", "create"] } } } });
     build(
         cwd,
-        `import { attr, deprecated } from "lang:attributes";
+        `import { drop } from "lang:classes";
+import { attr, deprecated } from "lang:attributes";
 attr(deprecated("data"), { n: deprecated("field") });
 class Data { n: int32; constructor(n: int32) { this.n = n; } }
 attr(deprecated("handle"));
@@ -100,7 +101,8 @@ function dequeClient() {
     const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
     writeFileSync(
         join(cwd, "src/QueueApi.ts"),
-        `import { attr, native } from "lang:attributes";
+        `import { Sequence } from "lang:sequences";
+import { attr, native } from "lang:attributes";
 attr(native({category:"owner", release:"platform", types:[{takes:"any"}]}), {
     constructor:native({thread:"any", requires:"nothing", fails:false, reenters:false}),
     push:[native({thread:"any", requires:"nothing", fails:false, reenters:false,
@@ -140,7 +142,8 @@ public static class QueueApi {
 }
 
 test("a generic provider cannot silently discard the checked ends of retained items", () => {
-    const mark = `class Mark {
+    const mark = `import { drop } from "lang:classes";
+class Mark {
     n: int32;
     constructor(n: int32) { this.n = n; }
     @drop close(this: mut<Mark>): void { note(this.n); }
@@ -218,7 +221,8 @@ test("a rejected async handle lease leaves no argument cell or earlier lease", (
     const cwd = project({ targets: { csharp: { exports: { "src/main.ts": ["create", "see"] } } } });
     build(
         cwd,
-        `class Ticket {
+        `import { drop } from "lang:classes";
+class Ticket {
     n: int32;
     constructor(n: int32) { this.n = n; }
     @drop end(this: mut<Ticket>): void {}
@@ -263,7 +267,7 @@ test("public Text, M0 and Projection0 keep their names across the CLR boundary",
     constructor(s: owned<string>) { this.value = move(s); }
 }
 export function wrap(s: owned<string>): Text { return new Text(move(s)); }
-export function unwrap(x: Text): string { return copy(x.value); }
+export function unwrap(x: Text): string { return x.value.clone(); }
 class M0 { text: Text; constructor(t: owned<Text>) { this.text = move(t); } }
 class Projection0 { value: M0; constructor(m: owned<M0>) { this.value = move(m); } }
 export function pack(s: owned<string>): Projection0 { return new Projection0(new M0(wrap(move(s)))); }`,
@@ -295,7 +299,8 @@ test("the generated handle does not declare a property or method with the name o
     const cwd = project({ targets: { csharp: { exports: { "src/main.ts": ["create", "read", "open", "begin"] } } } });
     build(
         cwd,
-        `class Cell {
+        `import { drop } from "lang:classes";
+class Cell {
     n: int32;
     constructor(n: int32) { this.n = n; }
     @drop end(this: mut<Cell>): void {}
@@ -475,7 +480,8 @@ function genericClient(signature) {
     const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
     writeFileSync(
         join(cwd, "src/Native.ts"),
-        `import { attr, native } from "lang:attributes";
+        `import { Plain } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
 attr(native({types:[{takes:"any"}], thread:"any", requires:"nothing", fails:false, reenters:false}),
     {value:native({escapes:"no"})});
 export declare function id<T extends Plain>(value: T): T;`,

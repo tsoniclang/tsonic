@@ -3,15 +3,24 @@ import { Clone } from "lang:capabilities";
 import { Bell, arm as open, ring, watch, sleep, unfinished } from "platform:turns";
 import { slot } from "../threads/slot";
 import { executor } from "platform:loop";
-import { Loop, create } from "./loop";
+import { Loop, create, posted as register } from "./loop";
+import type { Posted } from "./posts";
 
 export { timeNow, changed } from "platform:turns";
 
 export class Wake implements Clone {
     private readonly bell: Bell;
 
-    constructor(bell: Bell) {
+    private constructor(bell: Bell) {
         this.bell = bell;
+    }
+
+    static arm(): Wake {
+        return new Wake(open());
+    }
+
+    static posted(): Posted {
+        return register();
     }
 
     [operators.clone](this: Wake): Wake {
@@ -21,10 +30,6 @@ export class Wake implements Clone {
     signal(): void {
         ring(this.bell);
     }
-}
-
-export function arm(): Wake {
-    return new Wake(open());
 }
 
 // Node polls its descriptors before entering the turn.

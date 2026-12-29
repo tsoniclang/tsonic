@@ -186,7 +186,7 @@ class Loans {
             from = this.pixel(),
             color = this.color(),
             n = this.pick(1000);
-        this.add(`${to.text}=copy(${from.text}); ${from.text}.${color}=${n};`, state => {
+        this.add(`${to.text}=${from.text}.clone(); ${from.text}.${color}=${n};`, state => {
             write(to.address(state), read(from.address(state)));
             write(step(from.address(state), color), n);
         });
@@ -220,7 +220,7 @@ class Loans {
             begin = kind === "taken" ? "move(" : "",
             end = begin ? ")" : "";
         const held = own
-            ? "let held=copy(" + to.text + ");"
+            ? "let held=" + to.text + ".clone();"
             : kind === "taken"
               ? "let held=new Cursor(" + to.text + ",0);"
               : "let held:mut<Pixel>=" + to.text + ";";

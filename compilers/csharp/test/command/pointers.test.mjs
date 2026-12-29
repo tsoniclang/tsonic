@@ -40,7 +40,9 @@ function compile(cwd, expected) {
 }
 
 test("unreached raw specializations select no raw unit or compiler switch", () => {
-    const cwd = program(`import { heapAllocate, freeBlock, copyPrefix } from "./pointers";
+    const cwd = program(`import { Plain } from "lang:capabilities";
+import { unsafe } from "lang:unsafe";
+import { heapAllocate, freeBlock, copyPrefix } from "./pointers";
 function dead<T extends Plain>(): void {
     const block = heapAllocate<T>(3);
     unsafe(() => freeBlock<T>(block, 3));
@@ -115,7 +117,8 @@ attr(native({runtime:"pointer.copyPrefix", types:[{takes:"any"}], fails:false, r
     requires:{text:"The disjoint blocks fit the count. Read initialized elements and hold exclusive write access to the destination."}}));
 export declare function copyPrefix<T extends Plain>(target: Pointer<T>, source: Pointer<T>, count: uint32): void;`;
 
-const client = `import { Pointer, heapAllocate, freeBlock, copyPrefix } from "./pointers";
+const client = `import { unsafe } from "lang:unsafe";
+import { Pointer, heapAllocate, freeBlock, copyPrefix } from "./pointers";
 type Pair = { x: int32; y: uint8 };
 type Page = { x: int32; flags: uint8[512] };
 function test(): void {
@@ -165,7 +168,8 @@ export function main(): void {
 
 test("managed slice addresses keep the actual suffix through casts, collection and copy", () => {
     const cwd = program(
-        `import { address, readAddress, copyPrefix } from "./pointers";
+        `import { unsafe } from "lang:unsafe";
+import { address, readAddress, copyPrefix } from "./pointers";
 import { GC } from "System";
 function check(source: Slice<uint32>): void {
     const first = unsafe(() => readAddress<uint32>(source.slice(1)));
@@ -205,7 +209,8 @@ export function main(): void {
 });
 
 test("a managed slice address used only for a cast has no extraction", () => {
-    const cwd = program(`import { readAddress } from "./pointers";
+    const cwd = program(`import { unsafe } from "lang:unsafe";
+import { readAddress } from "./pointers";
 export function main(): void {
     let data: uint32[] = [7];
     const place = unsafe(() => readAddress<uint32>(data.slice(0)));

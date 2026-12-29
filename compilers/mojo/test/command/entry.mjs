@@ -16,10 +16,11 @@ ${declaration}
     writeFileSync(join(at, "src/box.mojo"), native);
     writeFileSync(
         join(at, "src/main.ts"),
-        `import { probe } from "./box";
+        `import { Arc } from "common:arc";
+import { probe } from "./box";
 import { Atomic } from "lang:threads";
 export async function main(): Task<void> {
-    const calls = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const calls = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
     ${statement}
     if (calls.value.load() !== 0) throw new Error("count");
 }
@@ -30,7 +31,8 @@ export async function main(): Task<void> {
 }
 
 const probe = 'native({ requires: "nothing", thread: "program" })';
-const pending = `attr(${probe});
+const pending = `import { attr } from "lang:attributes";
+attr(${probe});
 export declare function probe(ms: uint32): Task<void>;`;
 const start = `from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending
@@ -56,7 +58,8 @@ export function entryTests() {
             const body = throws ? ' raises -> UInt32:\n    raise Error("entry")' : " -> UInt32:\n    return n";
             program(
                 "sync-" + throws,
-                `attr(${probe}); export declare function probe(n: uint32): uint32;`,
+                `import { attr } from "lang:attributes";
+attr(${probe}); export declare function probe(n: uint32): uint32;`,
                 "def probe(n: UInt32)" + body + "\n",
                 `let caught = false;
     try { calls.value.store(probe(0)); } catch (e) { caught = e.message === "entry"; }
@@ -84,7 +87,8 @@ export function entryTests() {
     test("a nonraising native constructor with a live owner", () => {
         program(
             "constructor-entry",
-            `attr(native({ category: "owner", release: "platform" }), { constructor: ${probe} });
+            `import { attr, native } from "lang:attributes";
+attr(native({ category: "owner", release: "platform" }), { constructor: ${probe} });
 export declare class probe { constructor(n: uint32); }`,
             `struct probe(Movable):
     var n: UInt32

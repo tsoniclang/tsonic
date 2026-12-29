@@ -7,7 +7,7 @@ import { scratch } from "./build.mjs";
 
 // The cases and the descriptions belong to the repository of the shared compiler.
 const load = path => import(new URL(path, import.meta.resolve("@tsonic/host/build")));
-const [{ build, outcomeOf }, { limits }] = await Promise.all(
+const [{ build, outcomeOf }, { projectOf }] = await Promise.all(
     ["../test/cases/current.mjs", "../test/cases/read.mjs"].map(load),
 );
 const { inlineDeclarations } = await load("../bootstrap/statements.mjs");
@@ -49,11 +49,12 @@ export function checkedProgram(source, { library = false, functions = [] } = {})
                 module,
                 logical: file,
                 path: file,
-                bytes: Buffer.from(text),
                 text,
             };
         });
-    const result = api.checkSource(build(api, { modules, roots: [["app", "main"]], library, maps: [], limits }));
+    const result = api.checkSource(
+        build(api, projectOf({ modules, roots: [["app", "main"]], library, ambient: { app: ["lang:all"] } })),
+    );
     if (result.program === null) {
         throw new Error(JSON.stringify(outcomeOf(api, result), null, 1));
     }

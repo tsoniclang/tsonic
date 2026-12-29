@@ -14,7 +14,8 @@ import { appendRow, createList, type List } from "@platform/list";
 import type { External, Module } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { NativeSlots } from "@source/facts";
-import { JavaScriptChoices, type JavaScriptRequest, PreparationIssue, prepare } from "./selection/request.js";
+import { SelectionIssue } from "@program/targets/selection/selection";
+import { JavaScriptChoices, type JavaScriptRequest, prepare } from "./selection/request.js";
 import { locations, plain } from "./layout/model/shape.js";
 import { emitProject, type JavaScriptEmission } from "./project/emission.js";
 import { conversionOf } from "./selection/conversion.js";
@@ -56,11 +57,11 @@ export function selectEntry(choices: mut<JavaScriptChoices>, entry: uint32): voi
 // one of two nullable fields without knowing any internal type id.
 export class JavaScriptPreparation {
     readonly request: origins<JavaScriptRequest | null, program>;
-    readonly issue: PreparationIssue | null;
+    readonly issue: SelectionIssue | null;
 
     constructor(program: Program, choices: JavaScriptChoices) {
         const result = prepare(program, choices);
-        if (is<PreparationIssue>(result)) {
+        if (is<SelectionIssue>(result)) {
             this.issue = result;
             this.request = null;
         } else {

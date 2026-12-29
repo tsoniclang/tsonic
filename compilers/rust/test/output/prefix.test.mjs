@@ -4,11 +4,12 @@ import test from "node:test";
 import { heap, runClient } from "../support/build.mjs";
 import { emit } from "./source.mjs";
 
-const marker = `
+const marker = `import { drop } from "lang:classes";
+
 class Mark {
     ends: mut<int32[]>;
     constructor(ends: mut<int32[]>) { this.ends = ends; }
-    @drop close(this: mut<this>): void { this.ends.add(1); }
+    @drop close(this: mut<this>): void { this.ends.push(1); }
 }
 function part(fail: boolean): string {
     if (fail) throw new Error("before");
@@ -34,8 +35,8 @@ export function ${name}(n: uint32, when: int32): uint32 {
             ${update}
             if (last && when === 2) throw new Error("after");
         }
-    } catch (e) { return ${size} * 10000 + ends.count; }
-    return ${size} * 10000 + ends.count;
+    } catch (e) { return ${size} * 10000 + ends.len(); }
+    return ${size} * 10000 + ends.len();
 }`;
 }
 
@@ -43,7 +44,7 @@ test("granted text and list prefixes grow linearly and end every owner on either
     const { project, diagnostic } = emit(
         marker +
             exercise("text", ' = ""', 's = s + (last || i % 2 === 0 ? part(fail) : ".");', "s.byteCount") +
-            exercise("list", ": int32[] = []", "s = [...s, item(fail)];", "s.count"),
+            exercise("list", ": int32[] = []", "s = [...s, item(fail)];", "s.len()"),
     );
     assert.equal(diagnostic, null);
     runClient(
@@ -104,10 +105,10 @@ fn main() {
 
 test("later operands see the old list and a changing operand preserves the copied prefix", () => {
     const { project, diagnostic } = emit(`
-function change(xs: mut<int32[]>): int32 { xs.add(9); return int32(xs.count); }
+function change(xs: mut<int32[]>): int32 { xs.push(9); return int32(xs.len()); }
 export function read(): int32[] {
     let xs: int32[] = [2];
-    xs = [...xs, 4, int32(xs.count)];
+    xs = [...xs, 4, int32(xs.len())];
     return move(xs);
 }
 export function write(): int32[] {
@@ -155,12 +156,12 @@ function indentOf(s: string): string { return s.byteCount === 2 ? "." : "!"; }
 export function snapshots(): boolean {
     let s = "a";
     s = s + "b";
-    const old = copy(s);
+    const old = s.clone();
     s = s + indentOf(s);
     s = s + s;
     let xs: int32[] = [1, 2];
     xs = [...xs, ...xs];
-    return old === "ab" && s === "ab.ab." && xs.count === 4 && xs[2] === 1 && xs[3] === 2;
+    return old === "ab" && s === "ab.ab." && xs.len() === 4 && xs[2] === 1 && xs[3] === 2;
 }`);
     assert.equal(diagnostic, null);
     const check = project.manifest.exports[0].fails ? ".unwrap()" : "";

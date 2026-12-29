@@ -5,7 +5,8 @@ import { sourceProject } from "../support/adapter.mjs";
 import { emit, checkClient } from "./source.mjs";
 
 function caller(body) {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Copy } from "lang:capabilities";
+
 class A implements Copy {
     readonly name: string;
     constructor(value: string) { this.name = value; }
@@ -27,7 +28,7 @@ ${body}`);
 }
 
 test("read a union field directly and preserve an explicit copy", () => {
-    for (const expression of ["x.value", "copy(x.value)"]) {
+    for (const expression of ["x.value", "x.value.clone()"]) {
         const text = caller(`
 function accept(a: A | B): boolean { return is<A>(a); }
 export function run(x: Row): boolean { return accept(${expression}); }`);
@@ -79,8 +80,8 @@ export function run(x: Row): boolean {
 
 test("one closed list type keeps distinct owned and borrowed representations", () => {
     const { project, diagnostic } = emit(`
-function size(xs: int32[]): uint32 { return xs.count; }
-function grow(xs: mut<int32[]>): void { xs.add(1); }
+function size(xs: int32[]): uint32 { return xs.len(); }
+function grow(xs: mut<int32[]>): void { xs.push(1); }
 export function run(xs: owned<int32[]>): uint32 {
     const n = size(xs);
     grow(xs);
@@ -157,10 +158,10 @@ export function optional(x: mut<A | null>): void {
 
 test("empty array views use aligned empty slices for both access modes", () => {
     const { project, diagnostic } = emit(`
-export function size(data: int32[0]): uint32 { return data.slice(0).count; }
+export function size(data: int32[0]): uint32 { return data.slice(0).len(); }
 export function change(data: mut<int32[0]>): uint32 {
     let part: mut<Slice<int32>> = data.slice(0);
-    return part.count;
+    return part.len();
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
@@ -291,7 +292,7 @@ ${body}`;
 test("a native reader uses the verified field through a second argument call", () => {
     for (const [expression, result] of [
         ["this.source, this.at", "uint32"],
-        ["copy(this.source), this.at", "uint32"],
+        ["this.source.clone(), this.at", "uint32"],
         ["this.source, this.index()", "uint32"],
         ["this.source, this.at", "string"],
         ["this.source, this.at", "borrow<string, text>"],
@@ -312,7 +313,7 @@ export function run(s: string): uint32 { const o = new Reader(s); return o.read(
         if (result.startsWith("borrow")) {
             assert.match(text, /-> \*const tsonic_runtime::Text/);
         }
-        const direct = !expression.startsWith("copy(");
+        const direct = !expression.endsWith(".clone()");
         assert.equal(/(?: = &\(\*self\)\.source;|external_\d+\(&\(\*self\)\.source,)/.test(text), direct, expression);
         assert.equal(/Clone::clone\(.*\.source\)/.test(text), !direct, expression);
     }
@@ -349,7 +350,7 @@ test("eight reading calls use owned and borrowed fields without a claim", () => 
 test("a local text lends through widening only for an implicit stable copy", () => {
     for (const [argument, kept] of [
         ["x", false],
-        ["copy(x)", true],
+        ["x.clone()", true],
     ]) {
         const { project, diagnostic } = emit(`
 function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount; }
@@ -479,7 +480,8 @@ test("placement nests the last arithmetic operand without delaying a checked err
 });
 
 test("a write consumes the old owner before the install, once per assignment", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
         class TicketOwner {
             n: int32;
             constructor(n: int32) { this.n = n; }
@@ -519,7 +521,8 @@ test("the checked request creates one iterator and retains each round's index", 
 });
 
 test("a producer restores its owner only when the request delivers an item", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         function* rows(): Sequence<int32> { yield 7; yield 9; }
         async function ready(n: int32): Task<int32> { return n; }
         export async function run(): Task<int32> { return await consume(rows()); }
@@ -583,7 +586,8 @@ test("a record created inside a choice keeps the same backing for its later end"
 });
 
 test("a borrowed replacement saves the destination and input until Install", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
         class R { @drop close(this: mut<R>): void {} }
         function fill(r: mut<R>): void { r = new R(); }
         export function run(): void { let r = new R(); fill(r); }
@@ -627,7 +631,7 @@ test("both arms enter a finalizer directly with the checked route", () => {
 test("a text comparison borrows each granted operand and preserves an explicit copy", () => {
     const { project, diagnostic } = emit(`
 export function same(a: string, b: string): boolean { return a === b; }
-export function keep(a: string, b: string): boolean { return copy(a) !== b; }
+export function keep(a: string, b: string): boolean { return a.clone() !== b; }
 export function many(xs: string[], name: string): int32 {
     let count: int32 = 0;
     for (const row of xs) if (row !== name) count += 1;

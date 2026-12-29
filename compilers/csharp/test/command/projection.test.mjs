@@ -103,7 +103,8 @@ export function replaceWord(xs: mut<Slice<string>>): void { xs[0] = "after"; }`,
 test("reads of scalars and small records become CLR values", () => {
     const cwd = library(
         ["bit", "pair"],
-        `class Pair implements Copy {
+        `import { Copy } from "lang:capabilities";
+class Pair implements Copy {
     x: int32;
     y: int32;
     constructor(x:int32, y:int32) { this.x = x; this.y = y; }
@@ -126,7 +127,8 @@ export function pair(x: Pair): borrow<Pair, x> { return x; }`,
 test("maps and sets copy through the read-only CLR interfaces in enumeration order", () => {
     const cwd = library(
         ["entries", "keys", "order"],
-        `
+        `import { Map, Set } from "common:collections";
+
 export function entries(input: owned<Map<string,string>>): Map<string,string> { return move(input); }
 export function keys(input: owned<Set<int32>>): Set<int32> { return move(input); }
 export function order(input: Map<string,int32>): int32 {
@@ -195,7 +197,8 @@ export function box(x:Box):int32 { return x.n; }`,
 test("reference handles preserve identity across transfer and release once", () => {
     const cwd = library(
         ["create", "read", "same", "consume", "write"],
-        `
+        `import { reference } from "lang:classes";
+
 @reference class Ticket {
     n:int32;
     constructor(n:int32){this.n=n;}
@@ -231,7 +234,8 @@ export function write(value:mut<Ticket>):void { value.n=13; }`,
 test("async reference results transfer their cleanup obligation to the caller", () => {
     const cwd = library(
         ["open", "read"],
-        `import { mark } from "./Counter";
+        `import { reference, drop } from "lang:classes";
+import { mark } from "./Counter";
 class Payload {
     n:int32;
     constructor(n:int32){ this.n=n; }
@@ -283,7 +287,8 @@ export async function update(x:mut<int32>):Task<void> { x=31; await pause(); }`,
 test("CLR cursors copy each item and dispose synchronous and asynchronous producers", () => {
     const cwd = library(
         ["numbers", "words"],
-        `
+        `import { Sequence, AsyncSequence } from "lang:sequences";
+
 export function* numbers(): Sequence<int32> { yield 2; yield 3; }
 export async function* words(): AsyncSequence<string> { yield "alpha"; yield "beta"; }`,
     );
@@ -308,14 +313,19 @@ export async function* words(): AsyncSequence<string> { yield "alpha"; yield "be
 });
 
 test("foreign cursor input names the array alternative", () => {
-    const cwd = library(["consume"], `export function consume(input: owned<Sequence<int32>>): void {}`);
+    const cwd = library(
+        ["consume"],
+        `import { Sequence } from "lang:sequences";
+export function consume(input: owned<Sequence<int32>>): void {}`,
+    );
     assert.match(command(cwd, "check", 1), /CSHARP_EXPORT.*cursor.*array/);
 });
 
 test("module and class collisions qualify every declaration and closed application", () => {
     const cwd = library(
         ["score"],
-        `import type { Row } from "./shape";
+        `import { Clone } from "lang:capabilities";
+import type { Row } from "./shape";
 export type { Row } from "./shape";
 export class Cell<T extends Clone> {
     value:T;
@@ -359,7 +369,9 @@ export function read(v:Point):int32 { return v.x; }`,
 test("single owner handles move once and exclude callback and concurrent moves", () => {
     const cwd = library(
         ["make", "read", "hold", "write", "transfer", "fail"],
-        `import { mark, pause } from "./Events";
+        `import { Clone } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { mark, pause } from "./Events";
 class Token<T extends Clone> {
     value:T;
     constructor(value:owned<T>){ this.value=move(value); }
@@ -432,7 +444,8 @@ class Probe {
 test("finish obligations cannot become public records", () => {
     const cwd = library(
         ["make"],
-        `class Work { @finish done(this:owned<Work>):void {} }
+        `import { finish } from "lang:classes";
+class Work { @finish done(this:owned<Work>):void {} }
 export function make():Work { return new Work(); }`,
     );
     assert.match(command(cwd, "check", 1), /CSHARP_EXPORT.*Work.*@finish.*wrapper/);
@@ -442,7 +455,8 @@ test("two libraries keep distinct owner types and release implementations", () =
     const roots = ["one", "two"].map((name, i) => {
         const cwd = library(
             ["make", "read"],
-            `class Resource {
+            `import { drop } from "lang:classes";
+class Resource {
     n:int32;
     constructor(n:int32) { this.n=n; }
     @drop end(this:mut<Resource>):void {}
@@ -515,7 +529,8 @@ export function values(x:Slice<int32>):int32[] { return [x[0]]; }`,
 test("owners containing loans and nested finish obligations stay inside Tsonic", () => {
     const borrowed = library(
         ["read"],
-        `class View {
+        `import { drop } from "lang:classes";
+class View {
     n:borrow<int32,n>;
     constructor(n:int32){this.n=n;}
     @drop close(this:mut<View>):void {}
@@ -525,7 +540,8 @@ export function read(v:View):int32 {return v.n;}`,
     assert.match(command(borrowed, "check", 1), /CSHARP_EXPORT.*View.*retain a Tsonic loan/);
     const nested = library(
         ["open"],
-        `class Work { @finish done(this:owned<Work>):void {} }
+        `import { finish } from "lang:classes";
+class Work { @finish done(this:owned<Work>):void {} }
 export function open():Work|null {return new Work();}`,
     );
     assert.match(command(nested, "check", 1), /CSHARP_EXPORT.*Work.*@finish/);
@@ -534,7 +550,8 @@ export function open():Work|null {return new Work();}`,
 test("a finishing wrapper returns data and keeps the provider type internal", () => {
     const cwd = library(
         ["run"],
-        `import { Math } from "System";
+        `import { finish } from "lang:classes";
+import { Math } from "System";
 class Work { @finish done(this:owned<Work>):void {} }
 export function run(n:int32):int32 {
     const work = new Work();
@@ -553,7 +570,9 @@ export function run(n:int32):int32 {
 test("private state stays inaccessible and owned fields release with their enclosing class", () => {
     const cwd = library(
         ["make", "add", "item", "read", "update"],
-        `
+        `import { Clone } from "lang:capabilities";
+import { drop } from "lang:classes";
+
 export class Counter implements Clone {
     private n:int32;
     constructor(n:int32){this.n=n;}

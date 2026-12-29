@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { preludeModules } from "../support/project.mjs";
 
 // Install the checkout packages offline. The folders are outside of this repository, so
 // nothing is found in a folder above them. The released bootstrap runs on Linux. On macOS use
@@ -134,7 +135,8 @@ before(() => {
         "src/index.ts":
             'import { show } from "./native";\nexport function twice(value: int32): void { show(value * 2); }\n',
         "src/native.ts": `import { attr, native as platform } from "lang:attributes";
-attr(platform({ fails: false, thread: "any", requires: "nothing" }), { value: platform({ escapes: "no" }) });
+import { show as hostShow } from "./native.mjs";
+attr(platform({ binds: hostShow, fails: false, reenters: false, thread: "any", requires: "nothing" }), { value: platform({ escapes: "no" }) });
 export declare function show(value: int32): void;
 `,
         "src/native.mjs": "export function show(value) { console.log(value); }\n",
@@ -162,7 +164,7 @@ test("the installed command makes, checks and builds a program with a library th
         "Wrote tsonic.json\nWrote src/main.ts\nWrote tsconfig.json\n" + help,
     );
     assert.equal(readFileSync(join(at, "package.json"), "utf8"), before);
-    assert.equal(npm(at, "npx", "tsonic-js", "check"), "Checked 2 modules\n");
+    assert.equal(npm(at, "npx", "tsonic-js", "check"), `Checked ${preludeModules + 2} modules\n`);
     writeFileSync(
         join(at, "src/main.ts"),
         'import { twice } from "count";\nimport { stdout } from "node:process";\nexport function main(): void { twice(4); stdout().write("end\\n"); }\n',
