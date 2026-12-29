@@ -1,0 +1,130 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "strong copies and a successful upgrade keep the same payload until the last release",
+      "cases": [
+        {
+          "name": "upgrade-then-last-owner",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "events",
+              "gives": [],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "gives": true,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "events",
+              "gives": [
+                8,
+                42,
+                9,
+                7
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "releasing a record or its last shared owner releases both handles once",
+      "cases": [
+        {
+          "name": "nested-handles",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "events",
+              "gives": [],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "gives": true,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "events",
+              "gives": [
+                5,
+                3,
+                2,
+                1,
+                9,
+                3,
+                2,
+                1
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "a generic operation retains the same ownership counts for a closed box",
+      "cases": [
+        {
+          "name": "generic-upgrade",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "events",
+              "gives": [],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "gives": true,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "events",
+              "gives": [
+                8,
+                5
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "A copied weak handle keeps the counts alive without keeping the payload alive",
+      "cases": [
+        {
+          "name": "copy-a-weak-owner-then-release-the-original",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                43
+              ],
+              "gives": 43,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

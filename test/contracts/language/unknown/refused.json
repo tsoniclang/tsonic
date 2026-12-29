@@ -1,0 +1,565 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "nothing becomes an Unknown by itself",
+      "cases": [
+        {
+          "name": "a-text-as-a-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "\"a\"",
+              "start": 80,
+              "end": 83,
+              "related": [
+                {
+                  "at": "Unknown",
+                  "start": 63,
+                  "end": 70
+                }
+              ],
+              "expected": "Unknown",
+              "actual": "String"
+            }
+          ]
+        },
+        {
+          "name": "a-number-as-an-argument",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "1",
+              "start": 104,
+              "end": 105,
+              "related": [
+                {
+                  "at": "v: Unknown",
+                  "start": 53,
+                  "end": 63
+                }
+              ],
+              "expected": "Unknown",
+              "actual": "Integer"
+            }
+          ]
+        },
+        {
+          "name": "null-in-a-variable",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "null",
+              "start": 89,
+              "end": 93,
+              "related": [
+                {
+                  "at": "Unknown",
+                  "start": 79,
+                  "end": 86
+                }
+              ],
+              "expected": "Unknown",
+              "actual": "Absence"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "only a text, a truth value, a number, null and a handle go in",
+      "cases": [
+        {
+          "name": "object-of-a-class",
+          "library": true,
+          "refused": [
+            {
+              "at": "new A()",
+              "start": 145,
+              "end": 152,
+              "formerCode": "UNKNOWN01"
+            }
+          ]
+        },
+        {
+          "name": "array",
+          "library": true,
+          "refused": [
+            {
+              "at": "[1, 2]",
+              "start": 93,
+              "end": 99,
+              "formerCode": "UNKNOWN01"
+            }
+          ]
+        },
+        {
+          "name": "function",
+          "library": true,
+          "refused": [
+            {
+              "at": "(x: int32) => x",
+              "start": 93,
+              "end": 108,
+              "related": [],
+              "formerCode": "UNKNOWN01"
+            }
+          ]
+        },
+        {
+          "name": "a-value-that-can-be-null",
+          "library": true,
+          "refused": [
+            {
+              "at": "a",
+              "start": 109,
+              "end": 110,
+              "formerCode": "UNKNOWN01"
+            }
+          ]
+        },
+        {
+          "name": "an-unknown",
+          "library": true,
+          "refused": [
+            {
+              "at": "a",
+              "start": 103,
+              "end": 104,
+              "formerCode": "UNKNOWN01"
+            }
+          ]
+        },
+        {
+          "name": "value-of-a-type-parameter",
+          "library": true,
+          "refused": [
+            {
+              "at": "a.clone()",
+              "start": 114,
+              "end": 123,
+              "formerCode": "UNKNOWN01"
+            }
+          ]
+        },
+        {
+          "name": "error",
+          "library": true,
+          "refused": [
+            {
+              "at": "new Error(\"x\")",
+              "start": 93,
+              "end": 107,
+              "formerCode": "UNKNOWN01"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "it has no operators",
+      "cases": [
+        {
+          "name": "equality",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 102,
+              "end": 103,
+              "expected": "Scalar",
+              "actual": "Unknown"
+            }
+          ]
+        },
+        {
+          "name": "text",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 89,
+              "end": 90,
+              "related": [
+                {
+                  "at": "\"x\"",
+                  "start": 93,
+                  "end": 96
+                }
+              ],
+              "expected": "String",
+              "actual": "Unknown"
+            }
+          ]
+        },
+        {
+          "name": "template",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 92,
+              "end": 93,
+              "expected": "Scalar",
+              "actual": "Unknown"
+            }
+          ]
+        },
+        {
+          "name": "key-of-a-map",
+          "library": true,
+          "refused": [
+            {
+              "at": "Unknown",
+              "start": 130,
+              "end": 137,
+              "related": [
+                {
+                  "at": "Map",
+                  "start": 126,
+                  "end": 129
+                }
+              ],
+              "formerCode": "MAP01"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "asNumber names one number type",
+      "cases": [
+        {
+          "name": "number-type-instead-of-literal",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "31",
+              "start": 104,
+              "end": 106,
+              "related": [
+                {
+                  "at": "u.asNumber",
+                  "start": 93,
+                  "end": 103
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "number-type-instead-of-boolean",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "true",
+              "start": 100,
+              "end": 104,
+              "related": [
+                {
+                  "at": "u.asNumber",
+                  "start": 89,
+                  "end": 99
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "number-type-instead-of-name",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "N",
+              "start": 100,
+              "end": 101,
+              "related": [
+                {
+                  "at": "u.asNumber",
+                  "start": 89,
+                  "end": 99
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "nothing-named",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "a.asNumber",
+              "start": 95,
+              "end": 105,
+              "expected": 1,
+              "actual": 0
+            }
+          ]
+        },
+        {
+          "name": "a-text",
+          "library": true,
+          "refused": [
+            {
+              "at": "string",
+              "start": 107,
+              "end": 113,
+              "related": [
+                {
+                  "at": "a.asNumber",
+                  "start": 96,
+                  "end": 106
+                }
+              ],
+              "formerCode": "RESOURCE01"
+            }
+          ]
+        },
+        {
+          "name": "two",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "<int32, int32>",
+              "start": 105,
+              "end": 119,
+              "expected": 1,
+              "actual": 2
+            }
+          ]
+        },
+        {
+          "name": "type-parameter",
+          "library": true,
+          "refused": [
+            {
+              "at": "N",
+              "start": 119,
+              "end": 120,
+              "related": [
+                {
+                  "at": "a.asNumber",
+                  "start": 108,
+                  "end": 118
+                }
+              ],
+              "formerCode": "RESOURCE01"
+            }
+          ]
+        },
+        {
+          "name": "type-argument-of-another-question",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "<string>",
+              "start": 106,
+              "end": 114,
+              "related": [
+                {
+                  "at": "a.asString",
+                  "start": 96,
+                  "end": 106
+                }
+              ],
+              "expected": 0,
+              "actual": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "there are no other members",
+      "cases": [
+        {
+          "name": "of-a-value",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "size",
+              "start": 90,
+              "end": 94
+            }
+          ]
+        },
+        {
+          "name": "of-the-name",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "of",
+              "start": 88,
+              "end": 90
+            }
+          ]
+        },
+        {
+          "name": "new",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL05",
+              "at": "Unknown",
+              "start": 84,
+              "end": 91,
+              "expected": "Constructor",
+              "spelling": "Unknown"
+            }
+          ]
+        },
+        {
+          "name": "called",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY05",
+              "at": "Unknown",
+              "start": 80,
+              "end": 87,
+              "expected": "Callable"
+            }
+          ]
+        },
+        {
+          "name": "the-name-as-a-value",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY05",
+              "at": "Unknown",
+              "start": 80,
+              "end": 87,
+              "expected": "Callable"
+            }
+          ]
+        },
+        {
+          "name": "without-a-value",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "Unknown.from()",
+              "start": 80,
+              "end": 94,
+              "related": [
+                {
+                  "at": "from",
+                  "start": 88,
+                  "end": 92
+                }
+              ],
+              "expected": 1,
+              "actual": 0
+            }
+          ]
+        },
+        {
+          "name": "with-an-argument",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "a.asString(1)",
+              "start": 96,
+              "end": 109,
+              "related": [
+                {
+                  "at": "a.asString",
+                  "start": 96,
+                  "end": 106
+                }
+              ],
+              "expected": 0,
+              "actual": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "it stays on its thread",
+      "cases": [
+        {
+          "name": "sendable",
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "v",
+              "start": 124,
+              "end": 125,
+              "related": [
+                {
+                  "at": "T extends Send",
+                  "start": 53,
+                  "end": 67
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "shareable-in-a-class",
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "new Row(v)",
+              "start": 194,
+              "end": 204,
+              "related": [
+                {
+                  "at": "T extends Sync",
+                  "start": 123,
+                  "end": 137
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "it is no constant",
+      "cases": [
+        {
+          "name": "of-a-module",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "x",
+              "start": 48,
+              "end": 49,
+              "related": [
+                {
+                  "at": "Unknown.from(1)",
+                  "start": 52,
+                  "end": 67
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A failed name or import has just its own finding. An extent requires a fitting integer value.",
+      "cases": [
+        {
+          "name": "index-type",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND02",
+              "at": "Missing",
+              "start": 56,
+              "end": 63
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

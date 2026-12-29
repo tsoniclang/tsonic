@@ -1,0 +1,361 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "what is proved in one body says nothing about another one: the function comes before its arrow",
+      "cases": [
+        {
+          "name": "checked-sum-the-function-comes-before-its-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        },
+        {
+          "name": "conversion-the-function-comes-before-its-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        },
+        {
+          "name": "negation-the-function-comes-before-its-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what is proved in one body says nothing about another one: the arrow stands before the operation of the function",
+      "cases": [
+        {
+          "name": "checked-sum-the-arrow-stands-before-the-operation-of-the-function",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        },
+        {
+          "name": "conversion-the-arrow-stands-before-the-operation-of-the-function",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        },
+        {
+          "name": "negation-the-arrow-stands-before-the-operation-of-the-function",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what is proved in one body says nothing about another one: an arrow after an arrow",
+      "cases": [
+        {
+          "name": "checked-sum-an-arrow-after-an-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        },
+        {
+          "name": "conversion-an-arrow-after-an-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        },
+        {
+          "name": "negation-an-arrow-after-an-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what is proved in one body says nothing about another one: an arrow before an arrow",
+      "cases": [
+        {
+          "name": "checked-sum-an-arrow-before-an-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        },
+        {
+          "name": "conversion-an-arrow-before-an-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        },
+        {
+          "name": "negation-an-arrow-before-an-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what is proved in one body says nothing about another one: an arrow in an arrow",
+      "cases": [
+        {
+          "name": "checked-sum-an-arrow-in-an-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        },
+        {
+          "name": "conversion-an-arrow-in-an-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        },
+        {
+          "name": "negation-an-arrow-in-an-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what is proved in one body says nothing about another one: an arrow around an arrow",
+      "cases": [
+        {
+          "name": "checked-sum-an-arrow-around-an-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        },
+        {
+          "name": "conversion-an-arrow-around-an-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        },
+        {
+          "name": "negation-an-arrow-around-an-arrow",
+          "library": true,
+          "accepted": [
+            "run",
+            "plain"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 77
+            },
+            {
+              "call": "plain",
+              "gives": 77
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

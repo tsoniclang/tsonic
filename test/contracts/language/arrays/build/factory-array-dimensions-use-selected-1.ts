@@ -1,0 +1,2 @@
+import { Index } from "common:index";
+type Width=boolean;function run():void{const made: Width[Width] = [true,false];const local:uint32=2;const other: (Index<local>|null)[local] = [Index.from<Width>(1),Index.from<local>(2)];}const Width:uint32=size();function size():uint32{return 2;}export function main(): void {}

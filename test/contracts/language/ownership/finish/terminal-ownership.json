@@ -1,0 +1,37 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a terminal receiver must discharge nested obligations before an error or normal exit",
+      "cases": [
+        {
+          "name": "close-the-nested-transaction-on-both-exits",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 23,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

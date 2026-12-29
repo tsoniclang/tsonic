@@ -1,0 +1,196 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Read the old int32 and evaluate the right operand with the whole destination held. A change of the destination is a conflict.",
+      "cases": [
+        {
+          "name": "read-int32-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        },
+        {
+          "name": "change-int32-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "m[2]",
+              "start": 174,
+              "end": 178,
+              "related": [
+                {
+                  "at": "m[2]",
+                  "start": 161,
+                  "end": 165
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "read-int32-guard",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "change-int32-guard",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "g.value",
+              "start": 176,
+              "end": 183,
+              "related": [
+                {
+                  "at": "g.value",
+                  "start": 160,
+                  "end": 167
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Read the old string and evaluate the right operand with the whole destination held. A change of the destination is a conflict.",
+      "cases": [
+        {
+          "name": "read-string-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "abab"
+            }
+          ]
+        },
+        {
+          "name": "change-string-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "m[2]",
+              "start": 187,
+              "end": 191,
+              "related": [
+                {
+                  "at": "m[2]",
+                  "start": 174,
+                  "end": 178
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "read-string-guard",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "change-string-guard",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "g.value",
+              "start": 189,
+              "end": 196,
+              "related": [
+                {
+                  "at": "g.value",
+                  "start": 173,
+                  "end": 180
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Read the old Cell and evaluate the right operand with the whole destination held. A change of the destination is a conflict.",
+      "cases": [
+        {
+          "name": "read-cell-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        },
+        {
+          "name": "change-cell-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "m[2]",
+              "start": 322,
+              "end": 326,
+              "related": [
+                {
+                  "at": "m[2]",
+                  "start": 309,
+                  "end": 313
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "read-cell-guard",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "change-cell-guard",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "g.value",
+              "start": 324,
+              "end": 331,
+              "related": [
+                {
+                  "at": "g.value",
+                  "start": 308,
+                  "end": 315
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

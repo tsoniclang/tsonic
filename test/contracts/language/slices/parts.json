@@ -1,0 +1,26 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A part starts at the first number and ends before the second",
+      "cases": [
+        {
+          "name": "texts-are-joined-and-bytes-are-read",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "b-cABC"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

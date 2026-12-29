@@ -1,0 +1,145 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a class that contains itself in a container has the loans of every use",
+      "cases": [
+        {
+          "name": "a-loan-only-below",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 283,
+              "end": 290,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 182,
+                  "end": 210
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-input-goes-below-and-is-lost",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "make(() => n.value)",
+              "start": 340,
+              "end": 359,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 304,
+                  "end": 332
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "other-arguments-in-a-list",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(w)",
+              "start": 414,
+              "end": 421,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 259,
+                  "end": 287
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "other-arguments-in-a-field",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(w)",
+              "start": 383,
+              "end": 390,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 274,
+                  "end": 302
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "other-arguments-through-a-call",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "same(move(a))",
+              "start": 393,
+              "end": 406,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 276,
+                  "end": 304
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "turned-arguments",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(w)",
+              "start": 555,
+              "end": 562,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 264,
+                  "end": 292
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "through-another-class",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(r)",
+              "start": 382,
+              "end": 389,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 218,
+                  "end": 246
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

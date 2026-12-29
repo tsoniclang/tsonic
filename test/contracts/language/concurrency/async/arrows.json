@@ -1,0 +1,19 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A capture is used only before the first suspension",
+      "cases": [
+        {
+          "name": "a-shared-one",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    }
+  ]
+}

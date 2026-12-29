@@ -1,0 +1,2 @@
+import { Map } from "common:collections";
+export function run(ages: Map<string, int32>, name: owned<string>): string { const n = ages[name]; if (ages.containsKey(name)) return name; return move(name); }

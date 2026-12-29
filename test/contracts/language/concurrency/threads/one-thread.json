@@ -1,0 +1,43 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a value that is not sendable lives across a suspension",
+      "cases": [
+        {
+          "name": "an-unknown-value",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a task and a sequence do not go to another thread",
+      "cases": [
+        {
+          "name": "a-mutex-of-a-task",
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "value",
+              "start": 147,
+              "end": 152,
+              "related": [
+                {
+                  "at": "T extends Send",
+                  "start": 52,
+                  "end": 66
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

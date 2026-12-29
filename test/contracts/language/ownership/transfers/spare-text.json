@@ -1,0 +1,44 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a text in a field reaches a reading input as it was when its argument was evaluated",
+      "cases": [
+        {
+          "name": "unchanged-fields",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "ab"
+              ],
+              "gives": 3333
+            }
+          ]
+        },
+        {
+          "name": "changed-by-a-later-argument",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "ab"
+              ],
+              "gives": 24
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

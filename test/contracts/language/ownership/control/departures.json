@@ -1,0 +1,123 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An exit preserves precisely the grants and obligations that its continuation requires",
+      "cases": [
+        {
+          "name": "l08",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "l08control",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "l08read",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "l12",
+          "library": true,
+          "refused": [
+            {
+              "at": "let b=m.value.lock();",
+              "start": 142,
+              "end": 163,
+              "related": [
+                {
+                  "at": "let a=m.value.lock();",
+                  "start": 121,
+                  "end": 142
+                }
+              ],
+              "formerCode": "LOCK02"
+            }
+          ]
+        },
+        {
+          "name": "l12control",
+          "library": true,
+          "refused": [
+            {
+              "at": "let b=m.lock();",
+              "start": 97,
+              "end": 112,
+              "related": [
+                {
+                  "at": "let a=m.lock();",
+                  "start": 82,
+                  "end": 97
+                }
+              ],
+              "formerCode": "LOCK02"
+            }
+          ]
+        },
+        {
+          "name": "copied-lock",
+          "library": true,
+          "refused": [
+            {
+              "at": "let b = q.value.lock();",
+              "start": 165,
+              "end": 188,
+              "related": [
+                {
+                  "at": "let a = m.value.lock();",
+                  "start": 141,
+                  "end": 164
+                }
+              ],
+              "formerCode": "LOCK02"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A copied shared handle keeps the mutex field, with runtime checking when identity is uncertain",
+      "cases": [
+        {
+          "name": "copied-lock-distinct-input",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "copied-lock-unknown-input",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "copied-lock-field-a",
+          "library": true,
+          "refused": [
+            {
+              "at": "let second = q.value.a.lock();",
+              "start": 302,
+              "end": 332,
+              "related": [
+                {
+                  "at": "let first = m.value.a.lock();",
+                  "start": 268,
+                  "end": 297
+                }
+              ],
+              "formerCode": "LOCK02"
+            }
+          ]
+        },
+        {
+          "name": "copied-lock-field-b",
+          "library": true,
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

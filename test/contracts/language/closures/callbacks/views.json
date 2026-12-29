@@ -1,0 +1,76 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "written and substituted callback origins agree for Mutex<View>",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more",
+          "accepted": true
+        },
+        {
+          "name": "pass-a-locked-view-through-both-callbacks",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for Shared<View>",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more",
+          "accepted": true
+        },
+        {
+          "name": "pass-a-shared-view-through-both-callbacks",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for Weak<View>",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more",
+          "accepted": true
+        },
+        {
+          "name": "pass-a-weak-view-through-both-callbacks",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

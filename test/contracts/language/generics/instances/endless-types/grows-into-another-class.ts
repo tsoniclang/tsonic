@@ -1,0 +1,2 @@
+import { Arc } from "common:arc";
+export class Box<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } } export class Node<T> { rest: Box<T[]>; next: Arc<Node<T>> | null; constructor(rest: owned<Box<T[]>>) { this.rest = move(rest); this.next = null; } } export function f(x: Node<int32>): void {}

@@ -1,0 +1,101 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a constant index outside the width is rejected at the access and identifies the specialization",
+      "cases": [
+        {
+          "name": "past-the-last-element",
+          "library": true,
+          "refused": [
+            {
+              "code": "INDEX01",
+              "at": "4",
+              "start": 448,
+              "end": 449,
+              "related": [
+                {
+                  "at": "data",
+                  "start": 443,
+                  "end": 447
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "too-narrow-for-library",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts"
+            }
+          ],
+          "refused": [
+            {
+              "code": "INDEX01",
+              "at": "3",
+              "start": 403,
+              "end": 404,
+              "module": [
+                "app",
+                "library"
+              ],
+              "related": [
+                {
+                  "at": "values",
+                  "start": 396,
+                  "end": 402,
+                  "module": [
+                    "app",
+                    "library"
+                  ]
+                },
+                {
+                  "at": "width<3>()",
+                  "start": 246,
+                  "end": 256
+                }
+              ]
+            },
+            {
+              "code": "INDEX01",
+              "at": "3",
+              "start": 429,
+              "end": 430,
+              "module": [
+                "app",
+                "library"
+              ],
+              "related": [
+                {
+                  "at": "values",
+                  "start": 422,
+                  "end": 428,
+                  "module": [
+                    "app",
+                    "library"
+                  ]
+                },
+                {
+                  "at": "width<3>()",
+                  "start": 246,
+                  "end": 256
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+class Part { name: int32; log: Arc<Atomic<int32>>; constructor(name: int32, log: Arc<Atomic<int32>>) { this.name = name; this.log = log.clone(); } @drop end(this: mut<Part>): void { this.log.value.store(this.log.value.load() * 10 + this.name); } } export function run(): int32 { const log = new Arc<Atomic<int32>>(new Atomic<int32>(0)); { let x = new Part(1, log); { const old = replace(x, new Part(2, log)); log.value.store(9); } log.value.store(log.value.load() * 10 + 8); } return log.value.load(); }

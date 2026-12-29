@@ -1,0 +1,51 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A class evaluates the constants it needs and checks access before requiring an application.",
+      "cases": [
+        {
+          "name": "unused-fault-and-needed-alias",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        },
+        {
+          "name": "needed-fault-through-alias",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "new M<0>().row()",
+              "start": 262,
+              "end": 278,
+              "related": [
+                {
+                  "at": "static readonly bad = subtract(N, 1);",
+                  "start": 85,
+                  "end": 122
+                },
+                {
+                  "at": "N, 1",
+                  "start": 116,
+                  "end": 120
+                }
+              ],
+              "actual": "Overflow",
+              "reason": "The result does not fit the type"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

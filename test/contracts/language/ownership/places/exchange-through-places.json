@@ -1,0 +1,26 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "replace and exchange give the values of every kind of place",
+      "cases": [
+        {
+          "name": "replace-and-exchange-place-values",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                9
+              ],
+              "gives": "4 0 11 9 0 9 8 1 992 3 1 9 3 4733 756 5"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

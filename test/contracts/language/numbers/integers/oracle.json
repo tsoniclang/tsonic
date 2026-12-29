@@ -1,0 +1,221 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "checked overflow faults where wrapping evaluation succeeds",
+      "cases": [
+        {
+          "name": "checked-overflow-faults-where-wrapping",
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "overInt8",
+              "start": 52,
+              "end": 60,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "int8(127), int8(1)",
+                  "start": 70,
+                  "end": 88
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "at": "divideInt8",
+              "start": 96,
+              "end": 106,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "int8(-128), int8(-1)",
+                  "start": 119,
+                  "end": 139
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "at": "overUInt8",
+              "start": 147,
+              "end": 156,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "uint8(255), uint8(1)",
+                  "start": 167,
+                  "end": 187
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "at": "overInt16",
+              "start": 195,
+              "end": 204,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "int16(32767), int16(1)",
+                  "start": 215,
+                  "end": 237
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "at": "divideInt16",
+              "start": 245,
+              "end": 256,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "int16(-32768), int16(-1)",
+                  "start": 270,
+                  "end": 294
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "at": "overUInt16",
+              "start": 302,
+              "end": 312,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "uint16(65535), uint16(1)",
+                  "start": 324,
+                  "end": 348
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "at": "overInt32",
+              "start": 356,
+              "end": 365,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "int32(2147483647), int32(1)",
+                  "start": 376,
+                  "end": 403
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "at": "divideInt32",
+              "start": 411,
+              "end": 422,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "int32(-2147483648), int32(-1)",
+                  "start": 436,
+                  "end": 465
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "at": "overUInt32",
+              "start": 473,
+              "end": 483,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "uint32(4294967295), uint32(1)",
+                  "start": 495,
+                  "end": 524
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "at": "overInt64",
+              "start": 532,
+              "end": 541,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "int64(9223372036854775807), int64(1)",
+                  "start": 552,
+                  "end": 588
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "at": "divideInt64",
+              "start": 596,
+              "end": 607,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "int64(-9223372036854775808), int64(-1)",
+                  "start": 621,
+                  "end": 659
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "at": "overUInt64",
+              "start": 667,
+              "end": 677,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "uint64(18446744073709551615), uint64(1)",
+                  "start": 689,
+                  "end": 728
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "checked signed minimum remainder is zero, not division overflow",
+      "cases": [
+        {
+          "name": "checked-signed-minimum-remainder-zero",
+          "library": true,
+          "accepted": [
+            "main",
+            "readRemInt8",
+            "readRemInt16",
+            "readRemInt32",
+            "readRemInt64"
+          ],
+          "calls": [
+            {
+              "call": "readRemInt8",
+              "gives": 0
+            },
+            {
+              "call": "readRemInt16",
+              "gives": 0
+            },
+            {
+              "call": "readRemInt32",
+              "gives": 0
+            },
+            {
+              "call": "readRemInt64",
+              "gives": {
+                "integer": "0"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

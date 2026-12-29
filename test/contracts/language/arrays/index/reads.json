@@ -1,0 +1,82 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a literal, a dynamic uint32 and a matching Index all select the declared element",
+      "cases": [
+        {
+          "name": "literal-dynamic-uint32-matching-index",
+          "accepted": true
+        },
+        {
+          "name": "element-of-each-kind-of-index",
+          "library": true,
+          "accepted": [
+            "constant",
+            "dynamic",
+            "bounded"
+          ],
+          "calls": [
+            {
+              "call": "constant",
+              "gives": 40
+            },
+            {
+              "call": "dynamic",
+              "with": [
+                1
+              ],
+              "gives": 20
+            },
+            {
+              "call": "dynamic",
+              "with": [
+                4
+              ],
+              "throws": "The index is out of range"
+            },
+            {
+              "call": "bounded",
+              "with": [
+                2
+              ],
+              "gives": 30
+            },
+            {
+              "call": "bounded",
+              "with": [
+                9
+              ],
+              "gives": -1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an index cannot borrow the representation of another Index, int32 or boolean",
+      "cases": [
+        {
+          "name": "index-cannot-borrow-representation-another-1",
+          "refused": [
+            {
+              "code": "INDEX02",
+              "at": ")",
+              "start": 112,
+              "end": 113,
+              "related": [
+                {
+                  "at": "values",
+                  "start": 106,
+                  "end": 112
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

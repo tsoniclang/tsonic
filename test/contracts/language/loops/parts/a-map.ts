@@ -1,0 +1,2 @@
+import { Map } from "common:collections";
+export function run(): int32 { let map = new Map<string, int32>(); map.set("a", 1); map.set("b", 2); let sum = 0; for (const { key, value } of map) { if (key === "a") sum += value * 10; else sum += value; } return sum; }

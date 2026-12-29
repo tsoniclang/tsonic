@@ -1,0 +1,180 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a node is one level deep, and a reference leads to the next one",
+      "cases": [
+        {
+          "name": "down-to-the-columns",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "address_city,address_street,name"
+            }
+          ]
+        },
+        {
+          "name": "class-that-contains-itself-in-a-list",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "two-trees-of-one-type",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "ageagetrue"
+            }
+          ]
+        },
+        {
+          "name": "nodes-in-objects-of-a-library",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "a;b=string;c=uint8;"
+            }
+          ]
+        },
+        {
+          "name": "instances-of-a-generic-function",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 211
+            }
+          ]
+        },
+        {
+          "name": "callback-and-changed-object",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "a!+b!"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a node is read, and nothing changes it or takes it apart",
+      "cases": [
+        {
+          "name": "private-constructor",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD02",
+              "at": "ListType",
+              "start": 151,
+              "end": 159,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "change-of-a-list",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "type.fields",
+              "start": 124,
+              "end": 135,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "move-out-of-a-node",
+          "library": true,
+          "refused": [
+            {
+              "code": "MOVE01",
+              "at": "type.fields",
+              "start": 153,
+              "end": 164,
+              "related": [
+                {
+                  "at": "move",
+                  "start": 148,
+                  "end": 152
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "parts-of-a-node",
+          "library": true,
+          "refused": [
+            {
+              "code": "PATTERN03",
+              "at": "{ fields }",
+              "start": 147,
+              "end": 157,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "number-of-a-type",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD02",
+              "at": "type",
+              "start": 125,
+              "end": 129,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "every-member-needs-an-end",
+          "library": true,
+          "refused": [
+            {
+              "code": "SWITCH01",
+              "at": "type",
+              "start": 183,
+              "end": 187,
+              "related": [],
+              "spelling": "LaterType"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

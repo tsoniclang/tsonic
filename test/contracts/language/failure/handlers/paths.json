@@ -1,0 +1,45 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Only a value that still exists is released after a finalizer on failure",
+      "cases": [
+        {
+          "name": "different-releases-behind-one-finalizer",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 748,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 478,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 47,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

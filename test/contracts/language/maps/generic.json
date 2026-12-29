@@ -1,0 +1,230 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An instance where a value can be null has no operation that gives null for a missing entry",
+      "cases": [
+        {
+          "name": "remove",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "remove",
+              "start": 110,
+              "end": 116,
+              "related": [
+                {
+                  "at": "dropOne<int32 | null>(m)",
+                  "start": 188,
+                  "end": 212
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "replace",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "replace",
+              "start": 136,
+              "end": 143,
+              "related": [
+                {
+                  "at": "change<int32 | null>(m, 1)",
+                  "start": 237,
+                  "end": 263
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "get",
+              "start": 112,
+              "end": 115,
+              "related": [
+                {
+                  "at": "read<int32 | null>(m)",
+                  "start": 192,
+                  "end": 213
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-part-of-the-type",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "remove",
+              "start": 119,
+              "end": 125,
+              "related": [
+                {
+                  "at": "dropOne<int32 | null>(m)",
+                  "start": 206,
+                  "end": 230
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "through-another-function",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "remove",
+              "start": 108,
+              "end": 114,
+              "related": [
+                {
+                  "at": "outer<int32 | null>(m)",
+                  "start": 265,
+                  "end": 287
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-argument-is-found",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "remove",
+              "start": 110,
+              "end": 116,
+              "related": [
+                {
+                  "at": "dropOne(m)",
+                  "start": 188,
+                  "end": 198
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "in-a-class",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "remove",
+              "start": 199,
+              "end": 205,
+              "related": [
+                {
+                  "at": "c.take()",
+                  "start": 281,
+                  "end": 289
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "only-one-of-two-instances",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "remove",
+              "start": 110,
+              "end": 116,
+              "related": [
+                {
+                  "at": "dropOne<int32 | null>(b)",
+                  "start": 235,
+                  "end": 259
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The other instances have it",
+      "cases": [
+        {
+          "name": "without-null",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 4457
+            }
+          ]
+        },
+        {
+          "name": "a-union-without-null",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "operations-without-this-meaning",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "a-set",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "without-a-bound-the-result-may-have-to-be-finished",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "m.remove(\"a\")",
+              "start": 94,
+              "end": 107,
+              "related": [
+                {
+                  "at": "m.remove(\"a\")",
+                  "start": 94,
+                  "end": 107
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "unused-with-null",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    }
+  ]
+}

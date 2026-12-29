@@ -1,0 +1,54 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the names of the language need no import",
+      "cases": [
+        {
+          "name": "numbers-access-and-errors",
+          "library": true,
+          "accepted": [
+            "take"
+          ]
+        },
+        {
+          "name": "resources",
+          "library": true,
+          "accepted": [
+            "share",
+            "later",
+            "count",
+            "lock"
+          ]
+        },
+        {
+          "name": "index-and-operators",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the modules and the names of 0.2.0 are gone",
+      "cases": [
+        {
+          "name": "a-guard-has-no-name",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND02",
+              "at": "MutexGuard",
+              "start": 139,
+              "end": 149,
+              "spelling": "MutexGuard"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

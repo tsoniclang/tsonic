@@ -1,0 +1,107 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "what the loan of a later release needs has ended",
+      "cases": [
+        {
+          "name": "end-the-later-loan-before-releasing-the-earlier-one",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 79,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a return in between ends nothing for the code after it",
+      "cases": [
+        {
+          "name": "a-return-on-another-path-does-not-end-the-loan",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 5,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 55,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "fields that came in two orders are released on each path in reverse",
+      "cases": [
+        {
+          "name": "two-fields-count-in-both-orders",
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 21,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 12,
+              "evaluation": "CONST03"
+            }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "three-fields-count-in-two-orders",
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 321,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 213,
+              "evaluation": "CONST03"
+            }
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

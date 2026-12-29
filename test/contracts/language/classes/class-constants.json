@@ -1,0 +1,25 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a constant of a class is a constant of the module with its name in the class",
+      "cases": [
+        {
+          "name": "text",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

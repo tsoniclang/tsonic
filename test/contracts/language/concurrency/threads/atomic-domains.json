@@ -1,0 +1,193 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "an Atomic type holds a boolean or an integer",
+      "cases": [
+        {
+          "name": "atomic-compare-exchange",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 123,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-1",
+          "accepted": true
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-2",
+          "refused": [
+            {
+              "at": "string",
+              "start": 61,
+              "end": 67,
+              "related": [
+                {
+                  "at": "Atomic",
+                  "start": 54,
+                  "end": 60
+                }
+              ],
+              "formerCode": "RESOURCE01"
+            }
+          ]
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-3",
+          "refused": [
+            {
+              "at": "float32",
+              "start": 61,
+              "end": 68,
+              "related": [
+                {
+                  "at": "Atomic",
+                  "start": 54,
+                  "end": 60
+                }
+              ],
+              "formerCode": "RESOURCE01"
+            }
+          ]
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-4",
+          "refused": [
+            {
+              "at": "P",
+              "start": 121,
+              "end": 122,
+              "related": [
+                {
+                  "at": "Atomic",
+                  "start": 114,
+                  "end": 120
+                }
+              ],
+              "formerCode": "RESOURCE01"
+            }
+          ]
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-5",
+          "refused": [
+            {
+              "at": "T",
+              "start": 64,
+              "end": 65,
+              "related": [
+                {
+                  "at": "Atomic",
+                  "start": 57,
+                  "end": 63
+                }
+              ],
+              "formerCode": "RESOURCE01"
+            }
+          ]
+        },
+        {
+          "name": "atomics-through-parameters",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 17,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a constructed Atomic holds a boolean or an integer",
+      "cases": [
+        {
+          "name": "constructed-atomic-holds-boolean-integer-1",
+          "accepted": true
+        },
+        {
+          "name": "constructed-atomic-holds-boolean-integer-2",
+          "refused": [
+            {
+              "at": "string",
+              "start": 82,
+              "end": 88,
+              "related": [
+                {
+                  "at": "Atomic",
+                  "start": 75,
+                  "end": 81
+                }
+              ],
+              "formerCode": "RESOURCE01"
+            }
+          ]
+        },
+        {
+          "name": "constructed-atomic-holds-boolean-integer-3",
+          "refused": [
+            {
+              "at": "P",
+              "start": 142,
+              "end": 143,
+              "related": [
+                {
+                  "at": "Atomic",
+                  "start": 135,
+                  "end": 141
+                }
+              ],
+              "formerCode": "RESOURCE01"
+            }
+          ]
+        },
+        {
+          "name": "constructed-atomic-holds-boolean-integer-4",
+          "refused": [
+            {
+              "at": "T",
+              "start": 102,
+              "end": 103,
+              "related": [
+                {
+                  "at": "Atomic",
+                  "start": 95,
+                  "end": 101
+                }
+              ],
+              "formerCode": "RESOURCE01"
+            }
+          ]
+        },
+        {
+          "name": "constructed-atomic-values",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

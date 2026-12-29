@@ -1,0 +1,97 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a value of an open type that is replaced or ends is asked for in the instance",
+      "cases": [
+        {
+          "name": "replaced-and-failing",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "a = move(b)",
+              "start": 450,
+              "end": 461,
+              "related": [
+                {
+                  "at": "const tx = new Tx();",
+                  "start": 429,
+                  "end": 449
+                },
+                {
+                  "at": "f<Arc<Bad>>(new Arc<Bad>(new Bad()), new…",
+                  "start": 512,
+                  "end": 573
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "at-the-end-of-a-block-and-failing",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "}",
+              "start": 458,
+              "end": 459,
+              "related": [
+                {
+                  "at": "const tx = new Tx();",
+                  "start": 416,
+                  "end": 436
+                },
+                {
+                  "at": "f<Arc<Bad>>(new Arc<Bad>(new Bad()))",
+                  "start": 509,
+                  "end": 545
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-second-value-of-a-local",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "a = move(b)",
+              "start": 456,
+              "end": 467,
+              "related": [
+                {
+                  "at": "const tx = new Tx();",
+                  "start": 413,
+                  "end": 433
+                },
+                {
+                  "at": "f<Arc<Bad>>(new Arc<Bad>(new Bad()))",
+                  "start": 544,
+                  "end": 580
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-failing-instance-that-nobody-asks-for",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

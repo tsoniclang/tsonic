@@ -1,0 +1,102 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "`a.insert(i, value)` gives the value the position `i`, which can be the count. The later elements move up.",
+      "cases": [
+        {
+          "name": "every-position",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": "xabc"
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": "axbc"
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": "abxc"
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": "abcx"
+            },
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "throws": "The index is out of range"
+            }
+          ]
+        },
+        {
+          "name": "a-failure-is-caught-and-nothing-has-moved",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "ay"
+            }
+          ]
+        },
+        {
+          "name": "the-value-is-released-if-it-fails",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 12,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 21,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 121,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

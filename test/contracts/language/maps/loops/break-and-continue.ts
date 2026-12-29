@@ -1,0 +1,2 @@
+import { Map } from "common:collections";
+export function run(): int32 { let ages = new Map<int32, int32>(); for (let i: int32 = 0; i < 6; i += 1) ages.set(i, i * i); let all: int32 = 0; for (const entry of ages) { if (entry.key === 1) continue; if (entry.key === 4) break; all += entry.value; } return all; }

@@ -1,0 +1,2 @@
+import { Index } from "common:index";
+function touch(first:mut<uint32>,second:Index<2>|null):void{}function run(value:mut<uint32>):void{touch(value,Index.from<2>(value));}export function main(): void {}

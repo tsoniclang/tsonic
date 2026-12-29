@@ -1,0 +1,98 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "nested applications infer the element and a single extent shared with Index",
+      "cases": [
+        {
+          "name": "nested-applications-infer-element-single",
+          "accepted": true
+        },
+        {
+          "name": "nested-generic-index-extent-wrapper",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a repeated extent must agree even in an unused generic definition",
+      "cases": [
+        {
+          "name": "repeated-extent-must-agree-even-1",
+          "refused": [
+            {
+              "code": "CALL06",
+              "at": "position",
+              "start": 273,
+              "end": 281,
+              "related": [
+                {
+                  "at": "rows",
+                  "start": 268,
+                  "end": 272
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "repeated-extent-must-agree-even-2",
+          "refused": [
+            {
+              "code": "CALL06",
+              "at": "position",
+              "start": 328,
+              "end": 336,
+              "related": [
+                {
+                  "at": "rows",
+                  "start": 323,
+                  "end": 327
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "only one direct array, list or slice access may acknowledge its range",
+      "cases": [
+        {
+          "name": "acknowledged-map-read",
+          "refused": [
+            {
+              "code": "UNSAFE02",
+              "at": "unsafe(()=>a[k])",
+              "start": 98,
+              "end": 114
+            }
+          ]
+        },
+        {
+          "name": "acknowledged-map-write",
+          "refused": [
+            {
+              "code": "UNSAFE02",
+              "at": "unsafe(()=>a[k]=1)",
+              "start": 95,
+              "end": 113
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

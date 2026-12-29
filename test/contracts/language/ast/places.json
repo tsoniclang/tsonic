@@ -1,0 +1,108 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "where an AST can be",
+      "cases": [
+        {
+          "name": "types-that-lead-to-an-ast",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST01",
+              "at": "Row[]",
+              "start": 437,
+              "end": 442,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "TypeAst",
+              "start": 467,
+              "end": 474,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "new Pair()",
+              "start": 504,
+              "end": 514,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "p.size()",
+              "start": 530,
+              "end": 538,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "make()",
+              "start": 581,
+              "end": 587,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "rows()",
+              "start": 593,
+              "end": 599,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "Map<string, Row>",
+              "start": 614,
+              "end": 630,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "Row",
+              "start": 649,
+              "end": 652,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            }
+          ]
+        },
+        {
+          "name": "callbacks-in-a-place-of-the-compiler",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 11
+            }
+          ]
+        },
+        {
+          "name": "functions-of-the-compiler-are-no-entries",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

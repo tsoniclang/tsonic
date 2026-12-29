@@ -1,0 +1,46 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A conditional size has the same type in an early request and in its body. Only the chosen arm runs and fitting follows evaluation.",
+      "cases": [
+        {
+          "name": "extent-skip",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "extent-fault",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "w === 0 ? 2 : subtract(w, 2)",
+              "start": 116,
+              "end": 144,
+              "actual": "Overflow",
+              "reason": "The result does not fit the type",
+              "related": [
+                {
+                  "at": "w, 2",
+                  "start": 139,
+                  "end": 143
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

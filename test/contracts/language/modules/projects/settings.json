@@ -1,0 +1,54 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the list is checked in the settings",
+      "cases": [
+        {
+          "name": "an-unexported-map-does-not-hide-the-language-map",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            },
+            {
+              "instance": "lib",
+              "module": "g",
+              "logical": "g.ts",
+              "path": "lib/g.ts"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "g",
+              [
+                "lib",
+                "g"
+              ]
+            ]
+          ],
+          "ambient": {
+            "app": [
+              "g"
+            ]
+          },
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

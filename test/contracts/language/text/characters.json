@@ -1,0 +1,42 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "The number of one character",
+      "cases": [
+        {
+          "name": "a-text-from-a-number",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                128512
+              ],
+              "gives": "😀"
+            },
+            {
+              "call": "run",
+              "with": [
+                55357
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                1114112
+              ],
+              "gives": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

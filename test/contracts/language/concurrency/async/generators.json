@@ -1,0 +1,55 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Each step is a suspension",
+      "cases": [
+        {
+          "name": "a-lock",
+          "library": true,
+          "refused": [
+            {
+              "code": "SUSPEND03",
+              "at": "for await (const n of rows()) {}",
+              "start": 185,
+              "end": 217,
+              "related": [
+                {
+                  "at": "let held = all.lock();",
+                  "start": 162,
+                  "end": 184
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "`yield*` passes on both kinds",
+      "cases": [
+        {
+          "name": "a-loan-crosses-it",
+          "library": true,
+          "refused": [
+            {
+              "code": "SUSPEND03",
+              "at": "yield* plain();",
+              "start": 186,
+              "end": 201,
+              "related": [
+                {
+                  "at": "let held = all.lock();",
+                  "start": 163,
+                  "end": 185
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

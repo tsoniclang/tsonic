@@ -1,0 +1,28 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A template joins texts, numbers and truth values",
+      "cases": [
+        {
+          "name": "a-value-that-may-be-of-two-types",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                " é "
+              ],
+              "gives": "é|5"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

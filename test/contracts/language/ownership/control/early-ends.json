@@ -1,0 +1,418 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Break, return, throw, outer continue, failed advance, failed close and nested break each release all the owners once",
+      "cases": [
+        {
+          "name": "sync-early-exits",
+          "library": true,
+          "boundary": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                40,
+                1,
+                11
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11,
+                31
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11,
+                32
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                5
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11,
+                33
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                6
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                -4,
+                24,
+                4,
+                14,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                7
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                -4,
+                24,
+                4,
+                14,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11,
+                33
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "async-early-exits",
+          "library": true,
+          "boundary": true,
+          "turn": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                40,
+                1,
+                11
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11,
+                31
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11,
+                32
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                5
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11,
+                33
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                6
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                -4,
+                24,
+                4,
+                14,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                7
+              ],
+              "gives": [
+                -1,
+                -2,
+                -3,
+                -4,
+                24,
+                4,
+                14,
+                3,
+                13,
+                22,
+                2,
+                12,
+                1,
+                11,
+                33
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Leaving an async generator at a protected yield skips the handler and releases its retained owner once",
+      "cases": [
+        {
+          "name": "yield-with-error-caught",
+          "library": true,
+          "boundary": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": [
+                52,
+                42
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "yield-with-error-rethrown",
+          "library": true,
+          "boundary": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": [
+                52,
+                42
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

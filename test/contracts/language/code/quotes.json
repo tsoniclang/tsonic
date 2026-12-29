@@ -1,0 +1,117 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "each call with an arrow for an ast parameter gives the function its own code",
+      "cases": [
+        {
+          "name": "two-places",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 18) int32:(a greater 65) int32:(a greater 18)"
+            }
+          ]
+        },
+        {
+          "name": "a-generic-function-between",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 7)|int32:(a greater 1) int64:(a greater 7)|int32:(a greater 1)"
+            }
+          ]
+        },
+        {
+          "name": "two-parameters",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:a5int32:(b less a) int64:a5int64:(b less a)"
+            }
+          ]
+        },
+        {
+          "name": "a-call-of-itself",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a less 3)int32:(a greater 4)int32:(a greater 4)"
+            }
+          ]
+        },
+        {
+          "name": "a-method",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 1)int32:(a greater 2)int64:(a greater 1)"
+            }
+          ]
+        },
+        {
+          "name": "constants-and-comptime",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 1)int32:(a greater 2)int32:(a greater 3)"
+            }
+          ]
+        },
+        {
+          "name": "in-an-arrow",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 7)int64:(a greater 7)"
+            }
+          ]
+        },
+        {
+          "name": "a-text-from-an-arrow",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "true false true true false",
+              "evaluation": "CODE03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

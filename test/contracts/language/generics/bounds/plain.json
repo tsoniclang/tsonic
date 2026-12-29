@@ -1,0 +1,30 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Plain checks the representation independently of copying, including in type constructors",
+      "cases": [
+        {
+          "name": "a-checked-index-is-not-plain",
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Index<4>",
+              "start": 110,
+              "end": 118,
+              "related": [
+                {
+                  "at": "T extends Plain",
+                  "start": 52,
+                  "end": 67
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

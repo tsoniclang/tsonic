@@ -1,0 +1,2 @@
+import { Map } from "common:collections";
+export function run(): int32 { let items = new Map<int32, int32 | string>(); items.set(1, "x"); items.set(2, 7); const one = items.get(1); const two = items.remove(2); if (one !== null && is<string>(one) && two !== null && is<int32>(two)) return two; return 0; }

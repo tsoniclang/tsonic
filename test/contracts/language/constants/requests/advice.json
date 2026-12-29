@@ -1,0 +1,45 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a constant says what it can hold",
+      "cases": [
+        {
+          "name": "map",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "names",
+              "start": 55,
+              "end": 60,
+              "related": [
+                {
+                  "start": 63,
+                  "end": 87,
+                  "at": "new Map<string, int32>()"
+                }
+              ],
+              "reason": "A constant of a module has numbers, texts, boolean, null, arrays, and classes and objects with only these. Make other values in a function."
+            }
+          ]
+        },
+        {
+          "name": "map-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "comptime(g())",
+              "start": 148,
+              "end": 161,
+              "reason": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

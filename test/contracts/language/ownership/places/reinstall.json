@@ -1,0 +1,26 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "move assignment reinstalls and the next plain assignment replaces",
+      "cases": [
+        {
+          "name": "self-move-and-replacement-release-in-order",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A loan that waits begins at the operation that takes it: a call, a store, an arrow, a result or a library operation.",
+      "cases": [
+        {
+          "name": "library-operations",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 19
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

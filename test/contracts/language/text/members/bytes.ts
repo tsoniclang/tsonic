@@ -1,0 +1,2 @@
+import { byteCount, fromBytes, toBytes } from "common:text";
+export function run(text: string): string | null { const bytes = text.toBytes(); return bytes.len() === text.byteCount() ? fromBytes(bytes) : null; }

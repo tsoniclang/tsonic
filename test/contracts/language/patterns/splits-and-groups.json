@@ -1,0 +1,469 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A pattern splits a text",
+      "cases": [
+        {
+          "name": "at-nothing",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "😀"
+              ],
+              "gives": "<😀>",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "ab"
+              ],
+              "gives": "<a><b>",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                ""
+              ],
+              "gives": "",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "at-signs",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a, b;c"
+              ],
+              "gives": "<a><b><c>",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                ","
+              ],
+              "gives": "<><>",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                ""
+              ],
+              "gives": "<>",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "x"
+              ],
+              "gives": "<x>",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "at-the-end",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "ab"
+              ],
+              "gives": "<ab>",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "at-what-can-be-empty",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "abbc"
+              ],
+              "gives": "<a><c>",
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A group is found by number and by name",
+      "cases": [
+        {
+          "name": "positions-of-named-numbered-and-missing-groups",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "😀ab",
+                "first",
+                2
+              ],
+              "gives": "ab",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "😀ab",
+                "second",
+                2
+              ],
+              "gives": "b",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "b",
+                "first",
+                2
+              ],
+              "gives": "absent",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "b",
+                "second",
+                1
+              ],
+              "gives": "absent",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "ab",
+                "first",
+                3
+              ],
+              "gives": "missing",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "ab",
+                "firsts",
+                2
+              ],
+              "gives": "missing",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "ab",
+                "other",
+                1
+              ],
+              "gives": "missing",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "first",
+                0
+              ],
+              "gives": "none",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "outside-of-the-match",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "ab"
+              ],
+              "gives": "01",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "b"
+              ],
+              "gives": "none",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "that-took-no-part",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "b"
+              ],
+              "gives": "null",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "a"
+              ],
+              "gives": "text",
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A pattern from a text follows the same rules",
+      "cases": [
+        {
+          "name": "single-argument-pattern-and-escaped-characters",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "^\\t\\n\\v\\f\\r\\xaf{1}$",
+                "\t\n\u000b\f\r¯"
+              ],
+              "gives": "yes",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "^(?<\\u0061>b)\\k<a>$",
+                "bb"
+              ],
+              "gives": "yes",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "^\\p{gc=Lu}\\p{sc=Greek}\\p{scx=Hira}$",
+                "Aαー"
+              ],
+              "gives": "yes",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "^[\\0-\\b][a-\\x7a]$",
+                "\ba"
+              ],
+              "gives": "yes",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "^[a-\\x7a]$",
+                "A"
+              ],
+              "gives": "no",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "^\\uD800\\u{61}$",
+                "a"
+              ],
+              "gives": "no",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "^\\uD83D\\uDE00$",
+                "😀"
+              ],
+              "gives": "yes",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "^\\uD800\\u0061$",
+                "a"
+              ],
+              "gives": "no",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "[\\xZZ]",
+                "a"
+              ],
+              "gives": "invalid",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "right-or-wrong",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "^a.c$",
+                "is",
+                "A\nD"
+              ],
+              "gives": "no",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "^a.c$",
+                "is",
+                "A\nc"
+              ],
+              "gives": "yes",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "",
+                "",
+                ""
+              ],
+              "gives": "yes",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "",
+                "b"
+              ],
+              "gives": "no",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "(?i:a)",
+                "",
+                "a"
+              ],
+              "gives": "wrong",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "(?<a>x)|(?<a>y)",
+                "",
+                "x"
+              ],
+              "gives": "wrong",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "(",
+                "",
+                "("
+              ],
+              "gives": "wrong",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "g",
+                "a"
+              ],
+              "gives": "wrong",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "ii",
+                "a"
+              ],
+              "gives": "wrong",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "\\p{L}+",
+                "",
+                "é"
+              ],
+              "gives": "yes",
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "literal": "common:pattern"
+}

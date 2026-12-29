@@ -1,0 +1,45 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the instance of a cleanup method says whether its made function fails",
+      "cases": [
+        {
+          "name": "a-type-whose-text-does-not-fail",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1,
+              "evaluation": "CODE03"
+            }
+          ]
+        },
+        {
+          "name": "a-type-whose-text-fails",
+          "library": true,
+          "refused": [
+            {
+              "code": "DROP03",
+              "at": "{ code<() => void>(text(ast<T>()))(); }",
+              "start": 380,
+              "end": 419,
+              "related": [
+                {
+                  "at": "@drop end(this: mut<Box<T>>): void { cod…",
+                  "start": 345,
+                  "end": 419
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

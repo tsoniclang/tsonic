@@ -1,0 +1,78 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "an operation that cannot fail needs no cleanup",
+      "cases": [
+        {
+          "name": "operation-cannot-fail-needs-no-11",
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "n, 1",
+              "start": 221,
+              "end": 225,
+              "related": [
+                {
+                  "at": "const t = new T(1);",
+                  "start": 187,
+                  "end": 206
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operation-cannot-fail-needs-no-15",
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "n",
+              "start": 227,
+              "end": 228,
+              "related": [
+                {
+                  "at": "const t = new T(1);",
+                  "start": 190,
+                  "end": 209
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a hook handles every error of its body",
+      "cases": [
+        {
+          "name": "record-each-path-in-the-hook",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 9,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

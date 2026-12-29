@@ -1,0 +1,92 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a text becomes a function that is checked and called like a written one",
+      "cases": [
+        {
+          "name": "no-value",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "one,1,2",
+              "evaluation": "CODE03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the text is computed from the structure of a type",
+      "cases": [
+        {
+          "name": "a-record",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "age=36;name=Ada;",
+              "evaluation": "CODE03"
+            }
+          ]
+        },
+        {
+          "name": "types-without-a-name",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "2 7",
+              "evaluation": "CODE03"
+            }
+          ]
+        },
+        {
+          "name": "a-text-that-needs-further-texts",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{name=Ada;tags=[x,y,];}",
+              "evaluation": "CODE03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a name behind new in a text stands for a class with its types",
+      "cases": [
+        {
+          "name": "a-parameter-and-a-name-of-the-list",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "5 6 3 4",
+              "evaluation": "CODE03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

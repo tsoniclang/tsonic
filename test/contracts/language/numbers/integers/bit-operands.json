@@ -1,0 +1,54 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the operands of an operation on bits take the type that is expected of the result",
+      "cases": [
+        {
+          "name": "bit-operand-19",
+          "library": true,
+          "accepted": [
+            "f"
+          ],
+          "calls": [
+            {
+              "call": "f",
+              "with": [
+                true
+              ],
+              "gives": 4
+            },
+            {
+              "call": "f",
+              "with": [
+                false
+              ],
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "bit-operand-29",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "add(((b ? 1 : 0) | 2), (b ? 1 : 0))",
+              "start": 85,
+              "end": 120,
+              "related": [
+                {
+                  "at": "uint32",
+                  "start": 69,
+                  "end": 75
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

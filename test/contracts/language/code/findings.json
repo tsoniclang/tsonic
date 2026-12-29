@@ -1,0 +1,118 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a finding in a text has its code, its place in the text and the calls that lead there",
+      "cases": [
+        {
+          "name": "through-nested-texts",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "code",
+              "start": 500,
+              "end": 504,
+              "text": {
+                "at": "nope",
+                "start": 7,
+                "end": 11
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "print<int32>",
+                  "at": "code",
+                  "start": 500,
+                  "end": 504,
+                  "text": {
+                    "at": "print<E>(e)",
+                    "start": 52,
+                    "end": 63
+                  }
+                },
+                {
+                  "name": "print<int32[]>",
+                  "at": "code",
+                  "start": 500,
+                  "end": 504,
+                  "text": {
+                    "at": "print<E>(e)",
+                    "start": 52,
+                    "end": 63
+                  }
+                },
+                {
+                  "name": "print<int32[][]>",
+                  "at": "print<int32[][]>([[1]])",
+                  "start": 591,
+                  "end": 614
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "through-another-function",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "code",
+              "start": 500,
+              "end": 504,
+              "text": {
+                "at": "nope",
+                "start": 7,
+                "end": 11
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "print<int32>",
+                  "at": "print<U>(x)",
+                  "start": 592,
+                  "end": 603
+                },
+                {
+                  "name": "show<int32>",
+                  "at": "show<int32>(1)",
+                  "start": 646,
+                  "end": 660
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-same-mistake-for-two-types-once",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "code",
+              "start": 498,
+              "end": 502,
+              "text": {
+                "at": "nope",
+                "start": 5,
+                "end": 9
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "print<string>",
+                  "at": "print<string>(\"a\")",
+                  "start": 584,
+                  "end": 602
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

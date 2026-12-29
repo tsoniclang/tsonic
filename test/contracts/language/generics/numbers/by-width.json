@@ -1,0 +1,118 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "C04 empty storage, bounded indices and checked dynamic accesses have distinct behavior",
+      "cases": [
+        {
+          "name": "empty-storage-bounded-and-checked-index",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "none",
+              "with": [
+                0
+              ],
+              "gives": true
+            },
+            {
+              "call": "none",
+              "with": [
+                4294967295
+              ],
+              "gives": true
+            },
+            {
+              "call": "read",
+              "with": [
+                0
+              ],
+              "gives": 1
+            },
+            {
+              "call": "read",
+              "with": [
+                3
+              ],
+              "gives": 4
+            },
+            {
+              "call": "read",
+              "with": [
+                4
+              ],
+              "gives": null
+            },
+            {
+              "call": "ordinary",
+              "with": [
+                3
+              ],
+              "gives": 4
+            },
+            {
+              "call": "ordinary",
+              "with": [
+                4
+              ],
+              "throws": "The index is out of range"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "C06–08 required loops and recursion agree with live code at two downstream widths",
+      "cases": [
+        {
+          "name": "required-loops-recursion-widths",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts"
+            }
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "early",
+              "gives": 42
+            },
+            {
+              "call": "live",
+              "with": [
+                6
+              ],
+              "gives": 42
+            },
+            {
+              "call": "live",
+              "with": [
+                4
+              ],
+              "gives": 20
+            },
+            {
+              "call": "small",
+              "gives": 4
+            },
+            {
+              "call": "large",
+              "gives": 8
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

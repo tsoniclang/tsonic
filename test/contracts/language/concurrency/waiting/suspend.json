@@ -1,0 +1,16 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "owners that live across a suspension",
+      "cases": [
+        {
+          "name": "owners-live-across-suspension-13",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

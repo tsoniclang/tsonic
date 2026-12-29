@@ -1,0 +1,100 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An open calculation closes for each application before layout, indexing and calls.",
+      "cases": [
+        {
+          "name": "static-index",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "static-open-skipped-parameter",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A required size rejects run-time dependencies, invalid conversions, moves and faults at their source.",
+      "cases": [
+        {
+          "name": "static-guard-outside",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "f<0>()",
+              "start": 274,
+              "end": 280,
+              "actual": "Overflow",
+              "reason": "The result does not fit the type",
+              "related": [
+                {
+                  "at": "ct(N, 1)",
+                  "start": 143,
+                  "end": 151
+                },
+                {
+                  "at": "N, 1",
+                  "start": 146,
+                  "end": 150
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "static-overflow",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "f<2147483648>()",
+              "start": 253,
+              "end": 268,
+              "actual": "Overflow",
+              "reason": "The result does not fit the type",
+              "related": [
+                {
+                  "at": "width",
+                  "start": 202,
+                  "end": 207
+                },
+                {
+                  "at": "const width = multiply(N, 2);",
+                  "start": 160,
+                  "end": 189
+                },
+                {
+                  "at": "N, 2",
+                  "start": 183,
+                  "end": 187
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

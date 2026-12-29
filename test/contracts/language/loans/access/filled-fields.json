@@ -1,0 +1,128 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a constructor that fills a field through a call keeps to the origins of its fields",
+      "cases": [
+        {
+          "name": "a-local-in-a-list",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "() => n.value",
+              "start": 141,
+              "end": 154,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 100,
+                  "end": 128
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-local-in-a-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "() => n.value",
+              "start": 220,
+              "end": 233,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 177,
+                  "end": 205
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "in-a-nested-list",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "() => n.value",
+              "start": 163,
+              "end": 176,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 118,
+                  "end": 146
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-origin-reaches-the-caller",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "new N(() => n.value)",
+              "start": 203,
+              "end": 223,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 167,
+                  "end": 195
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the origins of a map with an open type can be named",
+      "cases": [
+        {
+          "name": "for-a-result-and-a-field",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 5
+            }
+          ]
+        },
+        {
+          "name": "another-input-in-the-field",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(k)",
+              "start": 207,
+              "end": 214,
+              "related": [
+                {
+                  "at": "k: owned<() => int32>",
+                  "start": 150,
+                  "end": 171
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

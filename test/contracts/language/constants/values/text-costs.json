@@ -1,0 +1,91 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a walk through a text costs steps by its length",
+      "cases": [
+        {
+          "name": "beginning-of-a-long-text",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "whole-text-each-time",
+          "library": true,
+          "limited": {
+            "dimension": "evaluationSteps",
+            "used": 10000000,
+            "requested": "1"
+          }
+        }
+      ]
+    },
+    {
+      "rule": "a join pays for the texts and the separators between them",
+      "cases": [
+        {
+          "name": "no-elements",
+          "library": true,
+          "limits": {
+            "evaluationBytes": 272
+          },
+          "accepted": []
+        },
+        {
+          "name": "no-elements-and-one-byte-less",
+          "library": true,
+          "limits": {
+            "evaluationBytes": 271
+          },
+          "limited": {
+            "dimension": "evaluationBytes",
+            "used": 240,
+            "requested": "32"
+          }
+        },
+        {
+          "name": "one-element",
+          "library": true,
+          "limits": {
+            "evaluationBytes": 322
+          },
+          "accepted": []
+        },
+        {
+          "name": "one-element-and-one-byte-less",
+          "library": true,
+          "limits": {
+            "evaluationBytes": 321
+          },
+          "limited": {
+            "dimension": "evaluationBytes",
+            "used": 288,
+            "requested": "34"
+          }
+        },
+        {
+          "name": "two-elements",
+          "library": true,
+          "limits": {
+            "evaluationBytes": 378
+          },
+          "accepted": []
+        },
+        {
+          "name": "two-elements-and-one-byte-less",
+          "library": true,
+          "limits": {
+            "evaluationBytes": 377
+          },
+          "limited": {
+            "dimension": "evaluationBytes",
+            "used": 338,
+            "requested": "40"
+          }
+        }
+      ]
+    }
+  ]
+}

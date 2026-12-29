@@ -1,0 +1,119 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a class or an interface that needs itself with a larger type argument has no end",
+      "cases": [
+        {
+          "name": "class-that-nobody-uses",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG12",
+              "at": "Arc<Node<T[]>> | null",
+              "start": 73,
+              "end": 94,
+              "related": [
+                {
+                  "at": "Node",
+                  "start": 47,
+                  "end": 51
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "class-in-use",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG12",
+              "at": "Arc<Node<T[]>> | null",
+              "start": 73,
+              "end": 94,
+              "related": [
+                {
+                  "at": "Node",
+                  "start": 47,
+                  "end": 51
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "two-classes",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG12",
+              "at": "Arc<A<T[]>> | null",
+              "start": 133,
+              "end": 151,
+              "related": [
+                {
+                  "at": "B",
+                  "start": 123,
+                  "end": 124
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "types that come to an end are accepted, also if a type argument grows once",
+      "cases": [
+        {
+          "name": "same-argument",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "exchanged-arguments",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "fixed-argument",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "grows-into-another-class",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "finite-recursive-type-fixed-argument-observable",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 9,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                9
+              ],
+              "gives": 19,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

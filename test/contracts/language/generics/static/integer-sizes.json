@@ -1,0 +1,41 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Every signed and unsigned static input takes a known integer by exact value without changing the source domain.",
+      "cases": [
+        {
+          "name": "overflow-before-fitting",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "start": 230,
+              "end": 233,
+              "at": "bad",
+              "related": [
+                {
+                  "start": 192,
+                  "end": 215,
+                  "at": "const bad = delta(127);"
+                },
+                {
+                  "start": 204,
+                  "end": 214,
+                  "at": "delta(127)"
+                },
+                {
+                  "start": 150,
+                  "end": 154,
+                  "at": "n, 1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

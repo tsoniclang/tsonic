@@ -1,0 +1,138 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Construct once, advance once each round including the final empty result, and end the cursor before its backing",
+      "cases": [
+        {
+          "name": "the-order-of-the-calls",
+          "library": true,
+          "accepted": [
+            "items",
+            "order",
+            "temporary",
+            "left",
+            "same"
+          ],
+          "calls": [
+            {
+              "call": "items",
+              "with": [
+                0
+              ],
+              "gives": 567,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "items",
+              "with": [
+                1
+              ],
+              "gives": 567,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "items",
+              "with": [
+                2
+              ],
+              "gives": 567,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "order",
+              "with": [
+                0,
+                9
+              ],
+              "gives": 1222243,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "order",
+              "with": [
+                1,
+                9
+              ],
+              "gives": 1222243,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "order",
+              "with": [
+                2,
+                9
+              ],
+              "gives": 1222243,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "order",
+              "with": [
+                0,
+                1
+              ],
+              "gives": 12243,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "order",
+              "with": [
+                1,
+                1
+              ],
+              "gives": 12243,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "order",
+              "with": [
+                2,
+                1
+              ],
+              "gives": 12243,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "temporary",
+              "with": [
+                9
+              ],
+              "gives": 1252438,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "temporary",
+              "with": [
+                1
+              ],
+              "gives": 1252439,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "left",
+              "gives": 12243,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "same",
+              "throws": "bad",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "order",
+              "with": [
+                0,
+                8
+              ],
+              "gives": 13,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

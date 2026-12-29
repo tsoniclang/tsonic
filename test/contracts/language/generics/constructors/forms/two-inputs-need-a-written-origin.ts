@@ -1,0 +1,2 @@
+import { Map } from "common:collections";
+export function run(a: owned<Map<int32, () => int32>>, b: owned<Map<int32, () => int32>>, first: boolean): Map<int32, () => int32> { if (first) return move(a); return move(b); }

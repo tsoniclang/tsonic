@@ -1,0 +1,94 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "`[first, ...names]` is a list with the elements of an array, a list or a slice in their order.",
+      "cases": [
+        {
+          "name": "texts",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "abcd"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The parts are evaluated and put into the list one after the other.",
+      "cases": [
+        {
+          "name": "a-part-that-fails-releases-the-others",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4213,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "From a new value the elements move. From a place they are copied, if they are copied implicitly.",
+      "cases": [
+        {
+          "name": "released-once",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 321,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Other sources need a loop.",
+      "cases": [
+        {
+          "name": "a-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOOP03",
+              "at": "a",
+              "start": 107,
+              "end": 108,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-set-as-an-argument",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOOP03",
+              "at": "a",
+              "start": 127,
+              "end": 128,
+              "related": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

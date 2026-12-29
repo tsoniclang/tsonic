@@ -1,0 +1,110 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A final read of a narrowed optional preserves earlier reads, outstanding loans and every cleanup",
+      "cases": [
+        {
+          "name": "one-arm-takes-the-owner",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true,
+                true
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                false
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false,
+                false
+              ],
+              "gives": 0,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-later-argument-fails-after-taking-the-owner",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 11,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 2,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-reader-uses-the-code-then-keeps-the-position",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a中abcdefghijklmnopqrstuvwxyz0123456789"
+              ],
+              "gives": 20013
+            },
+            {
+              "call": "run",
+              "with": [
+                "ä😀abcdefghijklmnopqrstuvwxyz0123456789"
+              ],
+              "gives": 128512
+            },
+            {
+              "call": "run",
+              "with": [
+                "a"
+              ],
+              "gives": 1114112
+            },
+            {
+              "call": "run",
+              "with": [
+                ""
+              ],
+              "gives": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

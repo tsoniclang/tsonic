@@ -1,0 +1,27 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "loans that a suspension meets",
+      "cases": [
+        {
+          "name": "close-reads-the-retained-field",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "literal": "common:pattern"
+}

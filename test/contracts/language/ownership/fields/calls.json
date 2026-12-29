@@ -1,0 +1,30 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "recursive calls inspect only the selected bodies and propagate real faults",
+      "cases": [
+        {
+          "name": "recursive-calls-inspect-only-selected-4",
+          "refused": [
+            {
+              "code": "MOVE02",
+              "at": "left(input)",
+              "start": 305,
+              "end": 316,
+              "related": [
+                {
+                  "at": "value",
+                  "start": 53,
+                  "end": 58
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

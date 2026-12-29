@@ -1,0 +1,263 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "The values are released when their entry goes",
+      "cases": [
+        {
+          "name": "move-old-value-into-wider-union",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 12,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "the-order",
+          "library": true,
+          "accepted": [
+            "clear",
+            "leave",
+            "change",
+            "replace"
+          ],
+          "calls": [
+            {
+              "call": "clear",
+              "with": [],
+              "gives": 321,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "leave",
+              "with": [],
+              "gives": 231,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "change",
+              "with": [],
+              "gives": 1243,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "replace",
+              "with": [],
+              "gives": 71,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "setting-can-fail",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY01",
+              "at": "}",
+              "start": 192,
+              "end": 193,
+              "related": [
+                {
+                  "at": "int32",
+                  "start": 125,
+                  "end": 130
+                }
+              ],
+              "expected": "Int32",
+              "actual": "Fallthrough"
+            }
+          ]
+        },
+        {
+          "name": "clearing-can-fail",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY01",
+              "at": "}",
+              "start": 154,
+              "end": 155,
+              "related": [
+                {
+                  "at": "int32",
+                  "start": 100,
+                  "end": 105
+                }
+              ],
+              "expected": "Int32",
+              "actual": "Fallthrough"
+            }
+          ]
+        },
+        {
+          "name": "setting-a-number-cannot-fail",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "finding-can-fail",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY01",
+              "at": "}",
+              "start": 138,
+              "end": 139,
+              "related": [
+                {
+                  "at": "int32",
+                  "start": 90,
+                  "end": 95
+                }
+              ],
+              "expected": "Int32",
+              "actual": "Fallthrough"
+            }
+          ]
+        },
+        {
+          "name": "an-entry-without-a-value-to-release",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "a-map-in-a-class",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY01",
+              "at": "}",
+              "start": 340,
+              "end": 341,
+              "related": [
+                {
+                  "at": "int32",
+                  "start": 288,
+                  "end": 293
+                }
+              ],
+              "expected": "Int32",
+              "actual": "Fallthrough"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A value that must be finished cannot be in a map",
+      "cases": [
+        {
+          "name": "it-is-set",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "all.set(\"a\", new File())",
+              "start": 173,
+              "end": 197,
+              "related": [
+                {
+                  "at": "File",
+                  "start": 48,
+                  "end": 52
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "in-generic-code",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "this.items.set(\"a\", move(value))",
+              "start": 259,
+              "end": 291,
+              "related": [
+                {
+                  "at": "File",
+                  "start": 48,
+                  "end": 52
+                },
+                {
+                  "at": "all.add(new File())",
+                  "start": 356,
+                  "end": 375
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A map goes to another thread as its values do",
+      "cases": [
+        {
+          "name": "a-function-does-not",
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "items",
+              "start": 152,
+              "end": 157,
+              "related": [
+                {
+                  "at": "T extends Send",
+                  "start": 56,
+                  "end": 70
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-number-does",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "read-the-map-after-a-sendable-transfer",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 5
+            },
+            {
+              "call": "run",
+              "with": [
+                7
+              ],
+              "gives": 15
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

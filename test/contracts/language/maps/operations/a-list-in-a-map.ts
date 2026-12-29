@@ -1,0 +1,2 @@
+import { Map } from "common:collections";
+export function run(): int32 { let all = new Map<string, int32[]>(); if (!all.containsKey("a")) all.set("a", []); all["a"].push(4); all["a"].push(5); return all["a"][1] * 10 + int32(all["a"].len()); }

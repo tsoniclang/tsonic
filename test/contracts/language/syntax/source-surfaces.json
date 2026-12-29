@@ -1,0 +1,16 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "nested closing brackets, shifts and names that are keywords elsewhere are read by their place",
+      "cases": [
+        {
+          "name": "reader-preserves-exact-utf-16",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

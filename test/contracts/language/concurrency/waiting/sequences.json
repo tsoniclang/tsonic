@@ -1,0 +1,30 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "open types and yielded values",
+      "cases": [
+        {
+          "name": "open-types-yielded-values-4",
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "s",
+              "start": 40,
+              "end": 41,
+              "related": [
+                {
+                  "at": "new Arc<int32>(1)",
+                  "start": 44,
+                  "end": 61
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

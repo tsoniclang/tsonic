@@ -1,0 +1,111 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "an arm that has to be finished is finished on every way, and the other arms end by themselves",
+      "cases": [
+        {
+          "name": "the-other-arm-is-released",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1332,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "an-arm-that-is-not-there-releases-nothing",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3323,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "finished-on-one-of-two-ways",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "}",
+              "start": 661,
+              "end": 662,
+              "related": [
+                {
+                  "at": "x: owned<Tx | K>",
+                  "start": 582,
+                  "end": 598
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "finished-in-one-branch-and-given-away-in-the-other",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 112,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "after a return for every other arm the one that is left is finished, also beside an open type",
+      "cases": [
+        {
+          "name": "each-arm-in-turn",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 142,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "not-finished",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "}",
+              "start": 745,
+              "end": 746,
+              "related": [
+                {
+                  "at": "x: owned<Box<T> | Tx | null>",
+                  "start": 683,
+                  "end": 711
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
