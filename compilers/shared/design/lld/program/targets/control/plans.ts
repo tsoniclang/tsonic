@@ -24,13 +24,16 @@ import type { CleanupPlan } from "./projection.js";
  * context installs that store on success and on any failed end. A move of
  * the owner or a part, or uncertain occupancy, breaks the proof.
  *
- * Emit changes exactly once at event completion, transfer, entry or action.
- * On a continued transfer use its first entry for changes after preceding
+ * Bind each checked start's guard writes once to its unique first entry,
+ * including starts without scope crossings, replacements and failed ends.
+ * Share equivalent tails without moving the writes into a common suffix.
+ * A continued start reaches its own first entry only after preceding
  * work, including the end of a traversal cursor before its source and the
  * resumption of an outer transfer after finalizer cleanup.
  * Sample entry guards before changes. Test each unless against its group's
- * pre-change state. Clear the consumed duty before calling an end. Skipping
- * an end skips its own changes. End live parts in the checked order, a
+ * pre-change state. Keep changes specific to an action in Action.before
+ * or OrderedEnd.before. Clear the consumed duty before calling an end.
+ * Skipping an end skips its own changes. End live parts in the checked order, a
  * shortened interval descending after publishing the new length, and an
  * unaccepted offer in its own frame. End displaced payloads at their
  * verified boundary, preserving an enclosing transfer on a locally caught

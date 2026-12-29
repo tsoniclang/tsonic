@@ -22,8 +22,8 @@ export class CleanupPlan {
      * independently of the first effective scope in a returned projection.
      * The binder shares suffixes and numbers local successors before their
      * predecessors. Entry.success may refer to any outward entry. Only a
-     * physical duty's own changes belong to that ReleaseStorage. Changes
-     * required independently of the duty stay on their entry or transfer.
+     * physical duty's own changes belong to that ReleaseStorage. Independent
+     * transfer changes stay on the first entry of their checked start.
      * Prove the unfiltered orders using the same rule as project. The
      * acquisition table has one row per binding. Publish a unique completed
      * acquisition only for a whole, unconditional owner duty in its region.
@@ -36,8 +36,12 @@ export class CleanupPlan {
      * Check every binding's owner and range before treating retained as a set.
      * Omit only unretained ReleaseStorage and its dependent changes. Preserve
      * observable infallible ends, independent changes, samples and destinations.
-     * Drop a choice only when both resulting arms agree. Keep keys stable and
-     * return a fresh projection on each call.
+     * Retain the guards read by surviving conditions and unless tests,
+     * including the writes on which those guards depend. Project the samples
+     * and changes together. A change alone keeps an entry effective even
+     * when its last physical action disappears. Drop a choice only when both
+     * resulting arms agree. Keep keys stable and return a fresh projection
+     * on each call without changing any event or departure.
      *
      * Build the form from the remaining duties. Prove Ordered when all entries
      * take suffixes of one order as proved by commonOrder. Preserve the
