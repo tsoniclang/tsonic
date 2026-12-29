@@ -3,7 +3,6 @@
  * Excludes: Replaying guard changes or pending work on arrival.
  */
 
-import type { Arrive } from "@program/targets/control/cleanup";
 import type { ScopeRef, Point } from "@core/bodies/structure";
 import type { Use, EntryKey, Event } from "@program/targets/control/events";
 import type { Sequence } from "@core/bodies/statements";
@@ -66,13 +65,8 @@ export function lastEnd(page: Source, scope: ScopeRef, first: EntryKey, closing:
     design();
 }
 
-/** [lld] Check that a selected interval reaches its supplied arrival without explicit work, samples or changes. */
+/** [lld] Read Cleanup.first at the departure key. Only Arrive allows a transfer without work. */
 export function unchanged(page: Source, exit: Departure): boolean {
-    design();
-}
-
-/** [lld] Follow only empty entries. Return the first remaining work or the selected arrival. */
-export function afterEmpty(page: Source, first: EntryKey | Arrive): EntryKey | Arrive {
     design();
 }
 

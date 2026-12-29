@@ -35,8 +35,8 @@ export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): 
     design();
 }
 
-/** [lld] Complete a lexical region after its child blocks. With no region, keep only transfers. For Ordered choose lexical Drop or one explicit suffix under writer.md. A general projection uses its own joins. */
-export function finishScope(frame: mut<Frame>, region: Region | null): void {
+/** [lld] Declare and initialize the projected guards at the owning Sequence entry or once at fresh routine entry for a region without an enter point. */
+export function enterRegion(frame: mut<Frame>, region: Region | null): void {
     design();
 }
 

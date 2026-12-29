@@ -120,9 +120,9 @@ end consumes the value through `TryRelease`. Dropping an ordinary Rust closure e
 its typed ordered end and returns that failure. No erased pointer is part of the constructor.
 
 Use a function pointer for a plain item. Only a stored closure or mixed case needs dynamic storage. Derive the caller argument from [part 10](10-machine.md#2-selection-and-evidence). Keep the declared native ABI and the planned step protocol
-for a recursive environment. A separate representation must never meet the same type in one program. Use the selected `CapturePart`
-fields for the environment layout. Use `ClosureBuild.exclusive` at each selected construction, independently of ownership. Retain
-`ValueTarget.exclusive` at invocation. A read scalar passed by value and a moved owner without retained loans or explicit end can
+for a recursive environment. A separate representation must never meet the same type in one program. Use the selected Signature.captures and the corresponding
+binding modes and storage for the environment fields. Retain Callable.exclusive at invocation. Use the
+[direct capture convention](writer.md#direct-and-converted-callables) for a direct-only binding across a wait or yield. A read scalar passed by value and a moved owner without retained loans or explicit end can
 both live in the stored closure. With no exclusive construction, the body takes a shared Rust reference to the record. No local cell
 or language end is needed. Keep the checked environment for a loan with retained identity, an
 explicit end, an exclusive or suspended capture, or a result with loan origins. A plain noncapturing item stores its function pointer

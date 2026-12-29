@@ -46,7 +46,7 @@ function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: 
     design();
 }
 
-/** [lld] Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. */
+/** [lld] Bind a direct-only capture record even in a producer. Coerce plain items to the declared fn pointer when stored. Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. */
 function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: Declare<Use>): void {
     design();
 }
