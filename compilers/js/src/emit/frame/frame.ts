@@ -12,7 +12,7 @@ import { type ExpressionId, integer, list, nothing, reference, text } from "./ex
 import type { Link } from "./link.js";
 import { createList, type List } from "@platform/list";
 import type { Point, StatementRef } from "@core/bodies/structure";
-import { Context, type FinalizeAt, type Waiting } from "@program/targets/control/events";
+import { Context, type Waiting } from "@program/targets/control/events";
 import type { SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
 
@@ -42,7 +42,7 @@ export class Frame {
     link: mut<Link>;
     readonly homes: Homes;
     readonly initial: Context;
-    active: FinalizeAt | null;
+    active: StatementRef | null;
     handlers: uint32;
     guardedOffers: uint32;
     closing: Id<Binding> | null;

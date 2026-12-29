@@ -1,3 +1,4 @@
+import { exhausted, writeSignal } from "../cleanup/groups.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Protocol, Cursor, Elements, Scalars, type Traversal } from "@core/bodies/statements";
@@ -11,9 +12,9 @@ import { operatorEqual, operatorAdd, operatorLess } from "../../tree/operator.js
 import { Break, Finalized, ForOf, If, Protect, Repeat } from "../../tree/statement.js";
 import { cell } from "../../layout/loans/forms.js";
 import { copied, same } from "../adapters/helper.js";
-import { complete, onExit } from "../cleanup/entries.js";
+import { complete } from "../cleanup/entries.js";
 import { writeUse } from "../expressions/expression.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { eventAt } from "../frame/events.js";
 import { binary, type ExpressionId, integer, invokeMember, member, nothing, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -134,10 +135,7 @@ export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: St
 
 export function exhaust(frame: mut<Frame>, source: Source, loop: Walk): void {
     const event = eventAt(source.body, loop.exhausted);
-    if (event.reachable) {
-        const outcomes = outcomesAt(event, frame, source);
-        onExit(frame, source, outcomes.exhausted);
-    }
+    writeSignal(frame, source, event, exhausted, null);
 }
 
 export function close(frame: mut<Frame>, source: Source, loop: Walk): void {

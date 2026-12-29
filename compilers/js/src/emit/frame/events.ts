@@ -8,7 +8,7 @@ import {
     type Cleanup,
     NoWork,
 } from "@program/targets/control/cleanup";
-import { type Arrival, type Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
+import { type Arrival, type Departure, EntryKey } from "@program/targets/control/events";
 import { Point, StatementRef } from "@core/bodies/structure";
 import { Error, type borrow, is, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -58,42 +58,25 @@ export function contexts(event: Event): uint32 {
     return is<Outcomes>(rows) ? 1 : rowCount(rows);
 }
 
-export function dispatch(source: Source, arrival: Arrival): FinalizeAt | null {
-    if (is<FinalizeAt>(arrival) && contexts(finalizerEntry(source.body, arrival.body)) > 1) {
+export function dispatch(frame: Frame | null, arrival: Arrival): FinalizeAt | null {
+    if (is<FinalizeAt>(arrival) && (frame === null || frame.selectors.lookup(arrival.body.position, 0) !== null)) {
         return arrival;
     }
     return null;
 }
 
-export function eventIndex(event: Event, frame: Frame, source: Source): uint32 {
-    if (is<Outcomes>(event.outcomes)) {
-        return 0;
-    }
-    const active = frame.active;
-    if (active === null) {
-        return event.index(frame.initial);
-    }
-    const entered = finalizerEntry(source.body, active.body);
-    if (samePoint(event.point, entered.point)) {
-        return active.context;
-    }
-    return event.index(entered.at(active.context).context);
-}
-
-export function outcomesAt(event: Event, frame: Frame, source: Source): borrow<Outcomes, event> {
-    return event.at(eventIndex(event, frame, source));
-}
-
-export function silent(source: Source, signal: Outcome | null, limits: Uint32Vector | null): boolean {
-    return !is<Path>(signal) || silentTransfer(source, signal.transfer, limits);
-}
-
-export function silentTransfer(source: Source, departure: Departure, limits: Uint32Vector | null): boolean {
-    if (dispatch(source, departure.arrival) !== null) {
+export function silentTransfer(source: Source, departure: Departure, frame: Frame | null): boolean {
+    if (dispatch(frame, departure.arrival) !== null) {
         return false;
     }
     const first = source.cleanup.first(departure.entry);
-    return !is<EntryKey>(first) || silentChain(source.cleanup, first, limits);
+    if (!is<EntryKey>(first)) {
+        return true;
+    }
+    if (frame === null) {
+        return silentChain(source.cleanup, first, null);
+    }
+    return silentChain(source.cleanup, first, frame.limits);
 }
 
 export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vector | null): boolean {

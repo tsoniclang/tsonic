@@ -1,5 +1,7 @@
+import { completed, explicitWork, failed, writeSignal } from "./groups.js";
+import { operatorEqual } from "../../tree/operator.js";
 import type { Point } from "@core/bodies/structure";
-import { dispatch, finalizerEntry, eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
+import { contexts, dispatch, finalizerEntry, eventAt, silentTransfer } from "../frame/events.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, popRow, rowAt, rowCount } from "@platform/list";
@@ -12,12 +14,12 @@ import {
     OrderedStart,
     StepRef,
 } from "@program/targets/control/cleanup";
-import { type Arrival, Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
+import { type Arrival, Departure, type Event, EntryKey, type Outcome, Path } from "@program/targets/control/events";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Caught, Protect, Raise } from "../../tree/statement.js";
+import { Caught, If, Protect, Raise } from "../../tree/statement.js";
 import { retained } from "../frame/bindings.js";
-import { integer, reference } from "../frame/expression.js";
+import { binary, integer, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { applyChanges, capture } from "./ends.js";
@@ -40,10 +42,13 @@ export function protectedWork(
     frame: mut<Frame>,
     source: Source,
     body: Block,
-    failure: Departure,
+    failure: Departure | Event,
     install: Block | null,
 ): void {
-    if (silentTransfer(source, failure, frame.limits)) {
+    const direct = is<Departure>(failure)
+        ? silentTransfer(source, failure, frame)
+        : !explicitWork(frame, source, failure, failed);
+    if (direct) {
         for (let i: uint32 = 0; i < body.count; i += 1) {
             const item = frame.link.tree.identity(body, i);
             frame.include(item);
@@ -52,7 +57,11 @@ export function protectedWork(
     }
     const error = frame.link.tree.bindings.add(new Binding("error"));
     frame.enter();
-    enterCleanup(frame, source, failure, install);
+    if (is<Departure>(failure)) {
+        enterCleanup(frame, source, failure, install);
+    } else {
+        writeSignal(frame, source, failure, failed, null);
+    }
     const thrown = reference(frame.link.tree, error);
     frame.statement(new Raise(thrown));
     const items = frame.leave();
@@ -115,7 +124,7 @@ export function enterCleanup(
 }
 
 function selectArrival(frame: mut<Frame>, source: Source, arrival: Arrival): void {
-    const to = dispatch(source, arrival);
+    const to = dispatch(frame, arrival);
     if (to !== null) {
         const selector = frame.selector(to.body);
         const context = integer(frame.link.tree, to.context);
@@ -128,29 +137,38 @@ export function resumeWaiting(frame: mut<Frame>, source: Source): void {
     if (active === null) {
         throw new Error("A waiting transfer needs its finalizer");
     }
-    const entry = finalizerEntry(source.body, active.body);
-    const row = entry.at(active.context);
-    if (rowCount(row.context.waiting) !== 0) {
-        const waiting = rowAt(row.context.waiting, 0);
-        if (rowCount(waiting.resume) !== 0) {
-            selectArrival(frame, source, rowAt(waiting.resume, 0));
+    const entry = finalizerEntry(source.body, active);
+    for (let i: uint32 = 0; i < contexts(entry); i += 1) {
+        const row = entry.at(i);
+        if (rowCount(row.context.waiting) === 0) {
+            continue;
         }
+        const waiting = rowAt(row.context.waiting, 0);
+        if (rowCount(waiting.resume) === 0 || dispatch(frame, rowAt(waiting.resume, 0)) === null) {
+            continue;
+        }
+        if (contexts(entry) === 1) {
+            selectArrival(frame, source, rowAt(waiting.resume, 0));
+            return;
+        }
+        const selector = frame.selector(active);
+        const tag = reference(frame.link.tree, selector);
+        const index = integer(frame.link.tree, waiting.entry);
+        const matches = binary(frame.link.tree, operatorEqual, tag, index);
+        frame.enter();
+        selectArrival(frame, source, rowAt(waiting.resume, 0));
+        const items = frame.leave();
+        const body = frame.link.tree.block(items);
+        frame.statement(new If(matches, body, null));
     }
 }
 
 export function complete(frame: mut<Frame>, source: Source, point: Point): void {
     const event = eventAt(source.body, point);
-    if (event.reachable) {
-        const exits = outcomesAt(event, frame, source);
-        onExit(frame, source, exits.completed);
-    }
+    writeSignal(frame, source, event, completed, null);
 }
 
 export function quiet(frame: Frame, source: Source, point: Point): boolean {
     const event = eventAt(source.body, point);
-    if (!event.reachable) {
-        return true;
-    }
-    const exits = outcomesAt(event, frame, source);
-    return silent(source, exits.completed, frame.limits);
+    return !explicitWork(frame, source, event, completed);
 }

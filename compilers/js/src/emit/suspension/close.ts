@@ -1,3 +1,4 @@
+import { closed, writeSignal } from "../cleanup/groups.js";
 import type { Id } from "@base/identity/id";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -7,22 +8,18 @@ import { operatorOr } from "../../tree/operator.js";
 import { Caught, Constant, If, Protect, Raise } from "../../tree/statement.js";
 import { binary, reference } from "../frame/expression.js";
 import { type mut } from "@platform/core";
-import { rowAt } from "@platform/list";
-import { type Resumption, type Suspension } from "@program/targets/control/events";
-import { onExit } from "../cleanup/entries.js";
+import { type Suspension } from "@program/targets/control/events";
 import { eventAt } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { activeCase } from "./resume.js";
 
 export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspension): void {
-    const position = activeCase(frame, source, initial);
-    closePaused(frame, source, initial, rowAt(initial.cases, position));
+    closePaused(frame, source, initial);
 }
 
-export function closePaused(frame: mut<Frame>, source: Source, waiting: Suspension, active: Resumption): void {
+export function closePaused(frame: mut<Frame>, source: Source, waiting: Suspension): void {
     const event = eventAt(source.body, waiting.point);
-    onExit(frame, source, event.at(active.context).closed);
+    writeSignal(frame, source, event, closed, null);
 }
 
 export function beginClose(frame: mut<Frame>): void {

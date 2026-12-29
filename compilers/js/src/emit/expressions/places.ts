@@ -1,3 +1,4 @@
+import { payload } from "../cleanup/groups.js";
 import { libraryUnsafeCell, libraryWord } from "@names/declarations/standard";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindNever } from "@types/domains/domains";
@@ -8,19 +9,10 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Expression } from "../../tree/expression.js";
 import { integer, list } from "../frame/expression.js";
 import { cell } from "../../layout/loans/forms.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { eventAt } from "../frame/events.js";
 import { declare, storeSlot } from "../frame/bindings.js";
 import { type borrow, Error, is, type mut } from "@platform/core";
-import {
-    Path,
-    type Outcome,
-    CopyValue,
-    Deref,
-    Lend,
-    type Location,
-    SelectOnly,
-    type Use,
-} from "@program/targets/control/events";
+import { CopyValue, Deref, Lend, type Location, SelectOnly, type Use } from "@program/targets/control/events";
 import {
     ArrayShape,
     FunctionShape,
@@ -146,13 +138,8 @@ function pendingOperand(frame: Frame, source: Source, use: Use, id: BindingRef):
     if (!handoff.reachable || !is<Leave>(handoff.phase)) {
         return false;
     }
-    const exits = outcomesAt(handoff, frame, source);
-    const left: borrow<Outcome | null> = exits.left;
-    if (!is<Path>(left)) {
-        return false;
-    }
-    const payload = left.transfer.pending.payload;
-    return payload !== null && payload.position === id.position;
+    const destination = payload(handoff);
+    return destination !== null && destination.position === id.position;
 }
 
 export function establish(frame: mut<Frame>, source: Source, use: Use, id: BindingRef, value: Stored): void {

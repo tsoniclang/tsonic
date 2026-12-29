@@ -1,7 +1,7 @@
+import { canFail, checkResults, completed, left, payload as exitPayload, writeSignal } from "../cleanup/groups.js";
 import { activate } from "../cleanup/ends.js";
 import { AsyncSequence, Task } from "@program/targets/control/bodies";
 import { copied } from "../adapters/helper.js";
-import { FinalizeAt, Path } from "@program/targets/control/events";
 import { closeEnds, openEnd } from "../cleanup/ordered.js";
 import {
     type StatementKind,
@@ -27,13 +27,7 @@ import {
 } from "@core/bodies/statements";
 import { type BindingRef, type StatementRef, Convert, Enter, Install, Leave, Observe } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
-import {
-    type Outcome,
-    type Event,
-    type ItemDelivery,
-    type Suspension,
-    type Use,
-} from "@program/targets/control/events";
+import { type Event, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
@@ -43,14 +37,13 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import type { ConstantId } from "@core/storage/constant";
 import { constantValue } from "../values/constant.js";
 
-import { checkDelivery } from "../../selection/async.js";
 import { ArrayShape, ListShape } from "../../layout/model/shape.js";
 import { cell } from "../../layout/loans/forms.js";
 import { Binding, Label } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Assign, Choice, Spread, Element, type Expression, YieldValue } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
-import { operatorEqual, operatorLess, operatorNot } from "../../tree/operator.js";
+import { operatorLess, operatorNot } from "../../tree/operator.js";
 import {
     DoWhile,
     ArrayPattern,
@@ -68,7 +61,7 @@ import {
     Switch,
     Variable,
 } from "../../tree/statement.js";
-import { complete, resumeWaiting, onExit, protectedWork, quiet } from "../cleanup/entries.js";
+import { complete, resumeWaiting, protectedWork, quiet } from "../cleanup/entries.js";
 import {
     bounds,
     decision,
@@ -80,7 +73,7 @@ import {
 } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
 import { binding, declare, storeSlot } from "../frame/bindings.js";
-import { contexts, eventAt, finalizerEntry, outcomesAt } from "../frame/events.js";
+import { eventAt } from "../frame/events.js";
 import {
     binary,
     type ExpressionId,
@@ -94,7 +87,7 @@ import {
 } from "../frame/expression.js";
 import { FaultSite } from "../frame/frame.js";
 import { beginClose, bypassClosed, closePaused, preserveClose } from "../suspension/close.js";
-import { activeCase, resume, suspend } from "../suspension/resume.js";
+import { resume, suspend } from "../suspension/resume.js";
 import { arithmetic } from "../values/number.js";
 import { Address, content, fieldRow, Stored } from "../values/place.js";
 import { countOf, Whole } from "../values/slice.js";
@@ -120,7 +113,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     activate(frame, source, node);
     openEnd(frame, source, node.scope, new Enter());
     const active = frame.active;
-    if (active === null || active.body.position !== id.position) {
+    if (active === null || active.position !== id.position) {
         complete(frame, source, node.enter);
     }
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
@@ -135,9 +128,8 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     }
     const end = eventAt(source.body, node.fallthrough);
     if (end.reachable) {
-        const exits = outcomesAt(end, frame, source);
-        onExit(frame, source, exits.completed);
-        onExit(frame, source, exits.left);
+        writeSignal(frame, source, end, completed, null);
+        writeSignal(frame, source, end, left, null);
         if (end.resumesWaiting) {
             resumeWaiting(frame, source);
         }
@@ -334,16 +326,13 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     const type = source.body.expression(node.source.expression).type;
     const whole = new Whole(frame, source, type, base);
     const begin = eventAt(source.body, node.begin);
-    if (begin.reachable) {
-        const failure: borrow<Outcome | null> = outcomesAt(begin, frame, source).failed;
-        if (is<Path>(failure)) {
-            frame.enter();
-            const zero = integer(frame.link.tree, 0);
-            whole.check(frame, zero, at, new FaultSite("Split", begin.site));
-            const check = frame.leave();
-            const body = frame.link.tree.block(check);
-            protectedWork(frame, source, body, failure.transfer, null);
-        }
+    if (begin.reachable && canFail(begin)) {
+        frame.enter();
+        const zero = integer(frame.link.tree, 0);
+        whole.check(frame, zero, at, new FaultSite("Split", begin.site));
+        const check = frame.leave();
+        const body = frame.link.tree.block(check);
+        protectedWork(frame, source, body, begin, null);
     }
     const first = whole.before(frame, at);
     declare(frame, source, node.left, new Stored(first, null));
@@ -455,25 +444,9 @@ export function writeTraversal(
 }
 
 function finalizerBlock(frame: mut<Frame>, source: Source, id: StatementRef): Block {
-    const count = contexts(finalizerEntry(source.body, id));
-    if (count === 0) {
-        throw new Error("Missing selected finalizer context");
-    }
     const outer = frame.active;
-    frame.active = new FinalizeAt(id, count - 1);
-    let result = block(frame, source, id);
-    for (let i = count - 1; i > 0; i -= 1) {
-        frame.active = new FinalizeAt(id, i - 1);
-        const arm = block(frame, source, id);
-        const selector = frame.selector(id);
-        const tag = reference(frame.link.tree, selector);
-        const index = integer(frame.link.tree, i - 1);
-        const test = binary(frame.link.tree, operatorEqual, tag, index);
-        frame.enter();
-        frame.statement(new If(test, arm, result));
-        const items = frame.leave();
-        result = frame.link.tree.block(items);
-    }
+    frame.active = id;
+    const result = block(frame, source, id);
     frame.active = outer;
     return result;
 }
@@ -481,7 +454,15 @@ function finalizerBlock(frame: mut<Frame>, source: Source, id: StatementRef): Bl
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
     const handler = node.handler;
     const catches = handler !== null && source.body.statement(handler.body).reachable;
+    // The finalizer determines whether incoming edges must save a selector.
+    const last = node.finalizer;
+    const entry = frame.guardedOffers;
+    let finalizer: Block | null = null;
+    if (last !== null && source.body.statement(last).reachable) {
+        finalizer = finalizerBlock(frame, source, last);
+    }
     const before = frame.guardedOffers;
+    const hasInnerOffer = before !== entry;
     if (catches) {
         frame.handlers += 1;
     }
@@ -510,13 +491,8 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
         const items = frame.leave();
         caught = frame.link.tree.block(items);
     }
-    const last = node.finalizer;
-    let finalizer: Block | null = null;
-    if (last !== null && source.body.statement(last).reachable) {
-        const at = frame.guardedOffers;
-        const code = finalizerBlock(frame, source, last);
-        const protectedClose = at !== before && (node.leavesFinalizer || frame.guardedOffers !== at);
-        finalizer = protectedClose ? preserveClose(frame, code) : code;
+    if (finalizer !== null && frame.guardedOffers !== before && (node.leavesFinalizer || hasInnerOffer)) {
+        finalizer = preserveClose(frame, finalizer);
     }
     if (caught !== null) {
         frame.statement(new Protect(body, new Caught(name, caught, finalizer)));
@@ -574,19 +550,16 @@ export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementR
 export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     const value = writeUse(frame, source, node.value);
     const waiting: borrow<Suspension> = node.waiting;
-    const index = activeCase(frame, source, waiting);
-    const active = rowAt(waiting.cases, index);
-    const event = eventAt(source.body, waiting.point);
-    const answer = outcomesAt(event, frame, source);
     if (is<AsyncSequence>(source.body.form)) {
-        frame.link.report(checkDelivery(source.program, source.layout, answer, event.site));
+        const event = eventAt(source.body, waiting.point);
+        checkResults(frame, source, event);
     }
     complete(frame, source, node.transfer);
     suspend(frame, source, waiting);
     const offer = frame.link.tree.addExpression(new YieldValue(value.value, node.delegated));
     frame.enter();
     beginClose(frame);
-    closePaused(frame, source, waiting, active);
+    closePaused(frame, source, waiting);
     const end = frame.leave();
     if (end.count() === 0) {
         frame.effect(offer);
@@ -610,7 +583,7 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
         const after = frame.link.tree.block(final);
         frame.statement(new Protect(body, new Finalized(after)));
     }
-    resume(frame, source, waiting, active);
+    resume(frame, source, waiting);
 }
 
 function selected(frame: mut<Frame>, source: Source, id: StatementRef): void {
@@ -722,14 +695,11 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef 
             complete(frame, source, event.point);
         }
         if (is<Leave>(event.phase)) {
-            const outcomes = outcomesAt(event, frame, source);
             if (is<Task>(source.body.form)) {
-                frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
+                checkResults(frame, source, event);
             }
-            onExit(frame, source, outcomes.left);
-            if (is<Path>(outcomes.left)) {
-                return outcomes.left.transfer.pending.payload;
-            }
+            writeSignal(frame, source, event, left, null);
+            return exitPayload(event);
         }
     }
     return null;

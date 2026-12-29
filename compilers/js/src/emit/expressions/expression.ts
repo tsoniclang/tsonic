@@ -1,3 +1,12 @@
+import {
+    checkResults,
+    completed,
+    explicitWork,
+    failed,
+    no as onNo,
+    yes as onYes,
+    writeSignal,
+} from "../cleanup/groups.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
 import { directArgument } from "../../layout/loans/forms.js";
@@ -9,7 +18,6 @@ import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { kindNever, kindTask, kindVoid } from "@types/domains/domains";
 import { TruthLiteral, keywordEmpty } from "../../tree/literal.js";
 import { SelectOnly } from "@program/targets/control/events";
-import { checkDelivery } from "../../selection/async.js";
 import type { Fault } from "@types/domains/operators";
 import {
     type ExpressionKind,
@@ -43,7 +51,7 @@ import {
 } from "@core/bodies/expressions";
 import { BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
-import { type Outcome, type Location, type Suspension, Use } from "@program/targets/control/events";
+import { type Location, type Suspension, Use } from "@program/targets/control/events";
 import {
     Host,
     type Target,
@@ -58,7 +66,7 @@ import type { Source } from "../frame/source.js";
 
 import { IdList } from "@base/identity/list";
 import { type List, replaceRow, appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
-import { BoundCheck, type Event, Path } from "@program/targets/control/events";
+import { BoundCheck, type Event } from "@program/targets/control/events";
 import { UnionShape, ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { runtimeBackground, runtimeObserved, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -73,12 +81,12 @@ import {
     operatorOr,
 } from "../../tree/operator.js";
 import { Caught, Protect, Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
-import { complete, quiet, onExit, protectedWork } from "../cleanup/entries.js";
+import { complete, quiet, protectedWork } from "../cleanup/entries.js";
 import { releaser } from "../cleanup/release.js";
-import { eventAt, outcomesAt, samePoint, silent, silentTransfer } from "../frame/events.js";
+import { contexts, eventAt, samePoint } from "../frame/events.js";
 import { invoke2, list, binary, type ExpressionId, integer, member, reference, unary } from "../frame/expression.js";
 import { FaultSite } from "../frame/frame.js";
-import { activeCase, resume, suspend } from "../suspension/resume.js";
+import { resume, suspend } from "../suspension/resume.js";
 import { emptyArray, emptyList, zeroArray } from "../values/array.js";
 import { constantValue } from "../values/constant.js";
 import { arithmetic, convert, relation, single } from "../values/number.js";
@@ -269,7 +277,7 @@ export function writeCast(
             return new Stored(convert(frame, numeric, input.value, null), null);
         }
         const check = eventAt(source.body, point);
-        const outside = !silent(source, outcomesAt(check, frame, source).failed, frame.limits);
+        const outside = explicitWork(frame, source, check, failed);
         const raw = outside ? frame.keep(input.value, null) : input.value;
         frame.enter();
         const result = convert(frame, numeric, raw, new FaultSite("Convert", check.site));
@@ -320,7 +328,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
                 value = arithmetic(frame, operation.operation, args.at(0), args.at(1), null);
             } else {
                 const check = eventAt(source.body, point);
-                const outside = !silent(source, outcomesAt(check, frame, source).failed, frame.limits);
+                const outside = explicitWork(frame, source, check, failed);
                 const a = outside ? frame.keep(args.at(0), null) : args.at(0);
                 const b = outside ? frame.keep(args.at(1), null) : args.at(1);
                 frame.enter();
@@ -582,8 +590,7 @@ export function writeCall(
         is<Submissions>(kernel) ||
         (callee !== null && is<Forward>(kernel));
     if (!barrier && event.reachable) {
-        const outcomes = outcomesAt(event, frame, source);
-        barrier = !silent(source, outcomes.failed, frame.limits);
+        barrier = explicitWork(frame, source, event, failed);
     }
     if (barrier) {
         holdInputs(frame, args, first);
@@ -667,8 +674,7 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     const result = delivery(frame, source, at, received);
     frame.enter();
     if (at.reachable) {
-        const position = activeCase(frame, source, waiting);
-        resume(frame, source, waiting, rowAt(waiting.cases, position));
+        resume(frame, source, waiting);
     } else {
         complete(frame, source, waiting.ready);
     }
@@ -858,10 +864,8 @@ function protectedOperation(frame: mut<Frame>, source: Source, event: Event, val
         }
         return value;
     }
-    const outcomes = outcomesAt(event, frame, source);
-    const failed: borrow<Outcome | null> = outcomes.failed;
     let result = value;
-    if (is<Path>(failed) && !silentTransfer(source, failed.transfer, frame.limits)) {
+    if (explicitWork(frame, source, event, failed)) {
         if (effect) {
             items.append(frame.link.tree.addStatement(new Evaluate(value.value)));
             result = new Stored(frame.link.tree.addExpression(keywordEmpty), null);
@@ -870,7 +874,7 @@ function protectedOperation(frame: mut<Frame>, source: Source, event: Event, val
             assign(frame, items, result, value);
         }
         const block = frame.link.tree.block(items);
-        protectedWork(frame, source, block, failed.transfer, null);
+        protectedWork(frame, source, block, event, null);
     } else {
         for (let i: uint32 = 0; i < items.count(); i += 1) {
             frame.include(items.at(i));
@@ -884,11 +888,10 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
     if (!event.reachable) {
         return result;
     }
-    const outcomes = outcomesAt(event, frame, source);
-    frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
-    if (!silent(source, outcomes.completed, frame.limits)) {
+    checkResults(frame, source, event);
+    if (explicitWork(frame, source, event, completed)) {
         result = held(frame, result);
-        onExit(frame, source, outcomes.completed);
+        writeSignal(frame, source, event, completed, null);
     }
     return result;
 }
@@ -950,11 +953,19 @@ export function knownDecision(frame: Frame, source: Source, point: Point | null)
     if (!event.reachable) {
         return null;
     }
-    const exits = outcomesAt(event, frame, source);
-    if (exits.yes === null || exits.no === null || is<Impossible>(exits.yes) === is<Impossible>(exits.no)) {
-        return null;
+    let answer: boolean | null = null;
+    for (let i: uint32 = 0; i < contexts(event); i += 1) {
+        const exits = event.at(i);
+        if (exits.yes === null || exits.no === null || is<Impossible>(exits.yes) === is<Impossible>(exits.no)) {
+            return null;
+        }
+        const possible = is<Impossible>(exits.no);
+        if (answer !== null && possible !== answer) {
+            return null;
+        }
+        answer = possible;
     }
-    return is<Impossible>(exits.no);
+    return answer;
 }
 
 export function decision(
@@ -982,22 +993,21 @@ export function decision(
     if (!event.reachable) {
         return input;
     }
-    const exits = outcomesAt(event, frame, source);
-    const yes = !silent(source, exits.yes, frame.limits);
-    const no = !silent(source, exits.no, frame.limits);
-    if (!yes && !no && silent(source, exits.completed, frame.limits)) {
+    const yes = explicitWork(frame, source, event, onYes);
+    const no = explicitWork(frame, source, event, onNo);
+    if (!yes && !no && !explicitWork(frame, source, event, completed)) {
         return input;
     }
     const saved = held(frame, input);
-    onExit(frame, source, exits.completed);
+    writeSignal(frame, source, event, completed, null);
     if (yes || no) {
         const current = load(frame, saved);
         const branch = presence ? present(frame.link.tree, current) : current;
         frame.enter();
-        onExit(frame, source, exits.yes);
+        writeSignal(frame, source, event, onYes, null);
         const first = frame.leave();
         frame.enter();
-        onExit(frame, source, exits.no);
+        writeSignal(frame, source, event, onNo, null);
         const second = frame.leave();
         const take = frame.link.tree.block(first);
         const skip = no ? frame.link.tree.block(second) : null;

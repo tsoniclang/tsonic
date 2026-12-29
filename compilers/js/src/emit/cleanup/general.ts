@@ -78,7 +78,7 @@ function installOnBoth(frame: Frame, source: Source, step: Action, failure: Depa
     const successor = step.success;
     if (
         successor === null ||
-        dispatch(source, failure.arrival) !== null ||
+        dispatch(frame, failure.arrival) !== null ||
         !soleInstall(source.cleanup, successor, owner)
     ) {
         return false;

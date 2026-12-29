@@ -1,3 +1,4 @@
+import { explicitWork, replacement, writeSignal } from "../cleanup/groups.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { Store, type Update } from "@core/bodies/statements";
 import { type Point } from "@core/bodies/structure";
@@ -5,8 +6,8 @@ import { InstallValue } from "@program/targets/control/cleanup";
 import { type Use } from "@program/targets/control/events";
 import type { Block } from "../../tree/block.js";
 import { Assign } from "../../tree/expression.js";
-import { complete, enterCleanup } from "../cleanup/entries.js";
-import { directInstall, eventAt, outcomesAt } from "../frame/events.js";
+import { complete } from "../cleanup/entries.js";
+import { eventAt } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type Address, content, held, Stored } from "../values/place.js";
@@ -21,13 +22,12 @@ export function replace(
     const before = is<Store<Use>>(node) ? node.replace : node.replace;
     const after = is<Store<Use>>(node) ? node.install : node.install;
     const event = eventAt(source.body, before);
-    const entry = outcomesAt(event, frame, source).replacement;
     // The right operand is observed even if ending the old owner subsequently fails.
-    const simple = entry === null || directInstall(source.cleanup, entry);
+    const simple = !explicitWork(frame, source, event, replacement);
     const prepared = simple ? value : held(frame, value);
     const assignment = install(frame, source, destination, prepared, after);
-    if (entry !== null && !simple) {
-        enterCleanup(frame, source, entry, assignment);
+    if (!simple) {
+        writeSignal(frame, source, event, replacement, assignment);
         return;
     }
     for (let i: uint32 = 0; i < assignment.count; i += 1) {
