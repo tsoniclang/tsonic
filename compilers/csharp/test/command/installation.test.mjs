@@ -5,7 +5,7 @@ import { accessSync, constants, mkdirSync, readFileSync, realpathSync, symlinkSy
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { delimiter, join, relative, resolve } from "node:path";
 import test from "node:test";
-import { application } from "../support/project.mjs";
+import { application, sdkTargets } from "../support/project.mjs";
 
 const installation = process.env.TSONIC_CSHARP_INSTALL;
 test(
@@ -75,7 +75,8 @@ test("the prepared SDK inspector works without invoking csc in check or build", 
     writeFileSync(
         join(cwd, "src/main.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
+import { main as ProviderApi } from "./main.cs";
+attr(native({binds:ProviderApi.read,thread:"any",requires:"nothing",fails:false,reenters:false}));
 declare function read(): int32;
 export function main(): void { const n = read(); }`,
     );
@@ -189,10 +190,11 @@ export async function main(): Task<void> { const result = await read(); }`,
         put(
             "probe.ts",
             `import { attr, native } from "lang:attributes";
-attr(native({category:"owner", release:"platform"}),
+import { probe as Api, probe_Item as NativeItem } from "./probe.cs";
+attr(native({binds:NativeItem,category:"owner", release:"platform"}),
     {constructor:native({thread:"program",requires:"nothing",fails:false})});
 export declare class Item { private constructor(); }
-attr(native({thread:"program",requires:"nothing",fails:false,failslater:${later},failsclose:${close}}));
+attr(native({binds:Api.read,thread:"program",requires:"nothing",fails:false,failslater:${later},failsclose:${close}}));
 export declare function read(): Task<${type}>;`,
         );
         put(
@@ -231,7 +233,10 @@ public static class probe {
         .map(file => readFileSync(join(out, file), "utf8"))
         .join("\n");
     assert.match(code, /\.Import\(.*read\(\), static x => x, false\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("a native task with no delivery for a late disposal failure is refused at its external use", () => {
@@ -251,10 +256,11 @@ export function main(): void {
     writeFileSync(
         join(cwd, "src/probe.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({category:"owner", release:"platform"}),
+import { probe as Api, probe_Item as NativeItem } from "./probe.cs";
+attr(native({binds:NativeItem,category:"owner", release:"platform"}),
     {constructor:native({thread:"program",requires:"nothing",fails:false})});
 export declare class Item { private constructor(); }
-attr(native({thread:"program",requires:"nothing",fails:false,failslater:false,failsclose:true}));
+attr(native({binds:Api.read,thread:"program",requires:"nothing",fails:false,failslater:false,failsclose:true}));
 export declare function read(): Task<Item>;`,
     );
     writeFileSync(
@@ -308,7 +314,10 @@ function loopProject(source, exports) {
         return JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
     }
     function run(status = 0) {
-        execFileSync("dotnet", ["build", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+        execFileSync("dotnet", ["build", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+            cwd,
+            timeout: 90000,
+        });
         const result = spawnSync("dotnet", ["bin/Release/net11.0/Example.dll"], {
             cwd,
             encoding: "utf8",
@@ -398,7 +407,8 @@ export function read(): int32 { return get(); }`,
         project.put(
             "src/Provider.ts",
             `import { attr, native } from "lang:attributes";
-attr(native({thread:"${thread}",requires:"nothing",fails:false}));
+import { Provider as ProviderApi } from "./Provider.cs";
+attr(native({binds:ProviderApi.get,thread:"${thread}",requires:"nothing",fails:false}));
 export declare function get(): int32;`,
         );
     declare("program");

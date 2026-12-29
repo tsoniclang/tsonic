@@ -18,7 +18,7 @@ import { SlotTarget, ValueTarget, type Target, type Call } from "@core/operation
 import type { InstanceKey, ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { mode } from "../slots/variable.js";
-import { Reference, Invoke, MachineUnit } from "../../tree/expression.js";
+import { Member, Reference, Invoke, MachineUnit } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { argumentValue, whole } from "../slots/operand.js";
 
@@ -75,6 +75,22 @@ function instruction(plan: Plan, operation: Call, target: MachineTarget, routine
     const owner = carrier === null ? null : carrierValue(shapes, carrier);
     if (carrier !== null && owner === null) {
         return null;
+    }
+    if (method.owner === "Interior" && method.name === "Value") {
+        const result = operation.result;
+        let cell = whole(shapes, rows.taken(rows.at(operation.inputs, 0)));
+        if (result === null || !is<Reference>(cell)) {
+            return null;
+        }
+        cell.fields.push(new Member("cell", null));
+        const slot = rows.slot(result);
+        if (loan(program, slot.type, slot.content.read())) {
+            cell.lend = true;
+            return new Assign(result.position, move(cell));
+        }
+        let access = new Assign(result.position, move(cell));
+        access.bind = !carried(program, slot.type, slot.content.read());
+        return move(access);
     }
     let code = new MachineUnit(
         method,

@@ -7,7 +7,7 @@ import type { Program } from "@program/rows/program";
 import { identity, fieldAt, fieldRun } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { aggregateType, armType } from "../../layout/shape.js";
-import { Struct, distinct } from "../../tree/item.js";
+import { Struct, distinct, reserveStorage } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
 
 export function emitTypes(program: Program, layout: Layout): Struct[] {
@@ -33,10 +33,7 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
             names.insert("data");
         }
         if (payload.storage()) {
-            names.insert("Copy");
-            names.insert("Take");
-            names.insert("End");
-            names.insert("Set");
+            reserveStorage(names);
         }
         const fields = fieldRun(program, id);
         for (let i: uint32 = 0; i < fields.count; i += 1) {

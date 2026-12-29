@@ -1,4 +1,4 @@
-import { application, moduleSource } from "../support/project.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
@@ -35,7 +35,8 @@ export function main(): void {
         join(cwd, "src/point.ts"),
         `import { Copy } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
-attr(native({category:"value"}), {constructor:native({thread:"any",requires:"nothing"}),
+import { point_Point as NativePoint } from "./point.cs";
+attr(native({binds:NativePoint,category:"value"}), {constructor:native({thread:"any",requires:"nothing"}),
     sum:native({thread:"any",requires:"nothing",receiver:{escapes:"no"}})});
 export declare class Point implements Copy {
     x: int32;
@@ -55,7 +56,7 @@ export declare class Point implements Copy {
 }`,
     );
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
 test("same module and member names in two provider packages stay distinct", () => {
@@ -81,7 +82,8 @@ test("same module and member names in two provider packages stay distinct", () =
         writeFileSync(
             join(lib, "src/index.ts"),
             `import { attr, native } from "lang:attributes";
-attr(native({thread:"any", requires:"nothing", fails:false}));
+import { index as ProviderApi } from "./index.cs";
+attr(native({binds:ProviderApi.answer,thread:"any", requires:"nothing", fails:false}));
 export declare function answer(): int32;`,
         );
         writeFileSync(
@@ -104,7 +106,10 @@ export function main(): void { if (left() !== 1 || right() !== 2) throw new Erro
     );
     execFileSync("dotnet", ["restore", "Example.csproj", "-m:1"], { cwd, timeout: 60000 });
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], { cwd, timeout: 90000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });
 
 test("managed task arrays retain each handle until its list is released", () => {
@@ -123,11 +128,12 @@ export async function main(): Task<void> {
         join(cwd, "src/entries.ts"),
         `import { Copy } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
-attr(native({category:"handle",identity:true}), {constructor:native({thread:"program",requires:"nothing",fails:false})});
+import { entries as Api, entries_Entry as NativeEntry } from "./entries.cs";
+attr(native({binds:NativeEntry,category:"handle",identity:true}), {constructor:native({thread:"program",requires:"nothing",fails:false})});
 export declare class Entry implements Copy { private constructor(); }
-attr(native({thread:"program", requires:"nothing", fails:false}));
+attr(native({binds:Api.read,thread:"program", requires:"nothing", fails:false}));
 export declare function read(): Task<Entry[]>;
-attr(native({thread:"program", requires:"nothing", fails:false}));
+attr(native({binds:Api.value,thread:"program", requires:"nothing", fails:false}));
 export declare function value(item: Entry): int32;`,
     );
     writeFileSync(
@@ -140,7 +146,7 @@ public static class entries {
 }`,
     );
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
 test("a native overload keeps its C# name when the first declaration is unused", () => {
@@ -155,9 +161,10 @@ export function main(): void { if (tag(7) !== "second") throw new Error("wrong o
     writeFileSync(
         join(cwd, "src/tags.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({thread:"any",requires:"nothing"}), {v:native({escapes:"no"})});
+import { tags as Api } from "./tags.cs";
+attr(native({binds:Api.tag,thread:"any",requires:"nothing"}), {v:native({escapes:"no"})});
 export declare function tag(v: string): string;
-attr(native({thread:"any",requires:"nothing"}));
+attr(native({binds:Api.tag,thread:"any",requires:"nothing"}));
 export declare function tag(v: int32): string;`,
     );
     writeFileSync(
@@ -168,7 +175,7 @@ export declare function tag(v: int32): string;`,
 }`,
     );
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
 test("borrowed text and bytes support span and copy signatures", () => {
@@ -183,15 +190,16 @@ export function main(): void {
     if (view("😀", bytes) !== 10 || copy("😀", bytes) !== 10 || bytes[1] !== 8) throw new Error("conversion");
 }`,
     );
-    const units = `import { attr, native } from "lang:attributes";
-attr(native({thread:"any",requires:"nothing",fails:false}),
+    const units = operation => `
+attr(native({binds:Api.${operation},thread:"any",requires:"nothing",fails:false}),
     {text:native({escapes:"no"}),bytes:native({escapes:"no"})});`;
     writeFileSync(
         join(cwd, "src/units.ts"),
         `import { attr, native } from "lang:attributes";
-${units}
+import { units as Api } from "./units.cs";
+${units("view")}
 export declare function view(text: string, bytes: uint8[]): int32;
-${units}
+${units("copy")}
 export declare function copy(text: string, bytes: uint8[]): int32;`,
     );
     writeFileSync(
@@ -207,7 +215,7 @@ public static class units {
 }`,
     );
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
 test("nonthrowing native task creation can deliver a failure", () => {
@@ -227,7 +235,8 @@ export async function main(): Task<void> {
     writeFileSync(
         join(cwd, "src/io.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({thread:"program", requires:"nothing", fails:false}));
+import { io as ProviderApi } from "./io.cs";
+attr(native({binds:ProviderApi.read,thread:"program", requires:"nothing", fails:false}));
 export declare function read(): Task<void>;`,
     );
     writeFileSync(
@@ -238,7 +247,7 @@ public static class io {
 }`,
     );
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
 test("text replacement keeps aliases and retains the destination on a failing suffix", () => {
@@ -270,7 +279,7 @@ export function main(): void {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.match(code, /Text\.Extend\(ref /);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
 test("nested native values preserve field order for owned and borrowed inputs and results", () => {
@@ -300,11 +309,12 @@ export declare class Pair implements Copy {
     readonly a: Point;
     readonly b: Point;
 }
-attr(native({thread:"any",requires:"nothing"}));
+import { pairs as Api } from "./pairs.cs";
+attr(native({binds:Api.make,thread:"any",requires:"nothing"}));
 export declare function make(): Pair;
-attr(native({thread:"any",requires:"nothing"}), {pair:native({escapes:"no"})});
+attr(native({binds:Api.read,thread:"any",requires:"nothing"}), {pair:native({escapes:"no"})});
 export declare function read(pair: Pair): int32;
-attr(native({thread:"any",requires:"nothing"}));
+attr(native({binds:Api.consume,thread:"any",requires:"nothing"}));
 export declare function consume(pair: owned<Pair>): int32;`,
     );
     writeFileSync(
@@ -316,7 +326,10 @@ export declare function consume(pair: owned<Pair>): int32;`,
 }`,
     );
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });
 
 test("adjacent ready waits use a direct result and escaping failures keep their timing", () => {
@@ -346,7 +359,10 @@ export async function main(): Task<void> {
     assert.equal(code.match(/private static int Ready\d+\(int /g)?.length, 3);
     assert.equal(code.match(/v\d+ = Ready\d+\(v\d+\)/g)?.length, 2);
     assert.match(code, /await v\d+\.Wait\(this\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });
 
 test("the installed driver needs a restored graph even when main has no imports", () => {
@@ -411,7 +427,10 @@ export function main():void {
     const code = moduleSource(cwd);
     assert.match(code, /\.Element\(v\d+\)\.Data/);
     assert.equal(code.match(/\.Element\(v\d+\)\.Copy\(\)/g)?.length, 2);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });
 
 function projectedReader(code) {
@@ -451,7 +470,10 @@ export function main(): void {
     assert.equal(method.match(/\.Copy\(/g)?.length, 1);
     assert.match(method, /finally \{ v\d+\.End\(\);/);
     assert.match(code, /v0\.f0\.Copy\(\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });
 
 test("plain loop producers use CLR iterator locals and keep values across yield", () => {
@@ -478,7 +500,10 @@ export function main(): void {
     assert.match(code, /yield return v\d+;/);
     assert.match(code, /yield return v\d+;[^]*?ref int v\d+ = ref v\d+;/);
     assert.doesNotMatch(code, /Owner\.Create<Slots>|Interrupted/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });
 
 test("narrowed union loans lend the receiver and retain an argument without Original", () => {
@@ -519,7 +544,10 @@ export function main(): void {
         method,
         /(v\d+)\.Set\(v\d+\.As<T\d+>\(\)\.Copy\(\)\);[\s\S]*? = ref \1;[\s\S]*?finally \{ \1\.End\(\);/,
     );
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });
 
 test("public native fields must match at the declaration and private containment can be absent", () => {
@@ -538,7 +566,8 @@ export function main(): void {
         join(cwd, "src/point.ts"),
         `import { Copy } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
-attr(native({category:"value"}), {constructor:native({thread:"any",requires:"nothing"})});
+import { point_Point as NativePoint } from "./point.cs";
+attr(native({binds:NativePoint,category:"value"}), {constructor:native({thread:"any",requires:"nothing"})});
 export declare class Point implements Copy {
     x: int32;
     private holds: int32;
@@ -562,14 +591,17 @@ public static class point {
     ]) {
         supply(field);
         const report = invoke(cwd, action, 1);
-        assert.match(report, /point\.ts:4:.*CSHARP_LINK.*Point\.x/);
+        assert.match(report, /point\.ts:5:.*CSHARP_LINK.*Point\.x/);
         assert.match(report, reason);
         assert.equal(existsSync(join(cwd, "out/csharp/generated/M0.cs")), false);
     }
     supply("public Number x = a;");
     invoke(cwd, "build", 0);
     assert.doesNotMatch(moduleSource(cwd), /\.@holds/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });
 
 test("recursive fixed initializers own lists and lend stable constant cells", () => {
@@ -610,7 +642,10 @@ export function main(): void {
 `,
     );
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });
 
 test("managed projections copy scalar and text loans and distinguish lent and consumed callbacks", () => {
@@ -664,7 +699,10 @@ class Probe : IDisposable {
     }
 }`,
     );
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });
 
 test("a null-only interface does not require a native callback implementation", () => {
@@ -684,7 +722,8 @@ export function main(): void { if (f(null) !== 0) throw new Error("called"); }`,
         join(cwd, "src/boundary.ts"),
         `import { attr, native } from "lang:attributes";
 export interface Runs { run(): int32; }
-attr(native({thread:"any", requires:"nothing", fails:false}),
+import { boundary as ProviderApi } from "./boundary.cs";
+attr(native({binds:ProviderApi.call,thread:"any", requires:"nothing", fails:false}),
     {x:native({escapes:"no",calls:["during","repeated"],accepts:"native"})});
 export declare function call(x: Runs): int32;`,
     );
@@ -696,7 +735,10 @@ export declare function call(x: Runs): int32;`,
     );
     invoke(cwd, "build", 0);
     assert.doesNotMatch(moduleSource(cwd), /new Callback[0-9]+/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });
 
 test("unquotable source paths keep escaped sites outside C# line directives", () => {
@@ -758,5 +800,8 @@ test("a text extension alone supplies the runtime for a prepared suffix", () => 
     const code = moduleSource(cwd);
     assert.match(code, /Text\.Extend\(ref /);
     assert.doesNotMatch(code, /Text\.(?:Single|Concat|Part)\b/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });

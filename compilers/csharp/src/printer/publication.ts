@@ -52,6 +52,7 @@ class Arguments {
             if (waits && slot.mode !== "") {
                 this.waits = true;
             }
+            this.leases.push(`        global::System.ArgumentNullException.ThrowIfNull(a${i});`);
             this.leases.push(`        using var lease${i} = a${i}.Encoded_Cell.Acquire(${slot.mode !== "in "});`);
             const place = slot.kept
                 ? `global::Tsonic.Runtime.Loan.Of(() => ref lease${i}.Value)`

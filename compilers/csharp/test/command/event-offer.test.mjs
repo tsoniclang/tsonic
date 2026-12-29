@@ -1,4 +1,4 @@
-import { application, moduleSource } from "../support/project.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -128,7 +128,7 @@ function project(main) {
     moduleSource(cwd);
     const compile = spawnSync(
         "dotnet",
-        ["build", "Example.csproj", "--no-restore", "--disable-build-servers", "-c", "Release"],
+        ["build", "Example.csproj", "--no-restore", "--disable-build-servers", "-c", "Release", ...sdkTargets(cwd)],
         { cwd, timeout: 60000, encoding: "utf8" },
     );
     assert.equal(compile.status, 0, compile.stderr + compile.stdout);

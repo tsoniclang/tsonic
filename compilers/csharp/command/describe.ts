@@ -43,6 +43,12 @@ export class References {
             let inputs = new Inputs(sdk, path);
             this.sources.prepare(question);
             this.providers.imports(inputs);
+            for (const use of question.uses) {
+                const source = use.source;
+                if (source !== null) {
+                    this.providers.requireProject(source);
+                }
+            }
             this.read(inputs, question, answer);
         } catch (error) {
             answer.refuse(projectCode(error.message), (path.isEmpty() ? "" : path + " ") + projectIssue(error.message));

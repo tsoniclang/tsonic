@@ -55,7 +55,10 @@ internal sealed class Fields(SemanticModel model, int position)
 
     static void Sources(string[] request)
     {
-        var app = new Scope(request[0]);
+        using var graph = JsonDocument.Parse(request[0]);
+        var projects = graph.RootElement.EnumerateArray().Select(p => new Scope(p.GetRawText())).ToArray();
+        var scopes = projects.ToDictionary(p => p.Path);
+        var app = projects[0];
         var imports = JsonSerializer.Deserialize<string[]>(request[1]).ToHashSet(StringComparer.Ordinal);
         var trees = new List<SyntaxTree>();
         var raw = new Dictionary<SyntaxTree, string>();
@@ -69,14 +72,22 @@ internal sealed class Fields(SemanticModel model, int position)
                 raw.Add(tree, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)));
         }
         var refs = request.Skip(2).Select(path => (MetadataReference)MetadataReference.CreateFromFile(path)).ToList();
-        var program = app.Compile(new(), refs);
+        var linked = new List<(Scope Owner, SyntaxTree Tree)>();
+        foreach (var project in projects.Skip(1))
+        {
+            foreach (var path in project.Files)
+            {
+                linked.Add((project, project.Add(File.ReadAllText(path), path)));
+            }
+        }
+        var program = app.Compile(scopes, refs);
         program = program.WithOptions(program.Options.WithDeterministic(true));
         CSharpCompilation isolated = null;
         string rawImage = "";
         string usings = "";
         if (raw.Count != 0)
         {
-            isolated = program.RemoveSyntaxTrees(trees.Where(t => !raw.ContainsKey(t)))
+            isolated = program.WithReferences(refs).RemoveSyntaxTrees(trees.Where(t => !raw.ContainsKey(t)))
                 .WithOptions(program.Options.WithAllowUnsafe(true));
             // The ordinary project still checks every SDK using. A directive that
             // needs an application type cannot be part of its own prerequisite.
@@ -97,18 +108,35 @@ internal sealed class Fields(SemanticModel model, int position)
         }
         var image = Image(program, false);
         if (image == null) return;
-        Console.WriteLine(image);
+        var images = new List<string> { image };
+        foreach (var project in projects.Skip(1))
+        {
+            var compilation = project.Compile(scopes, refs);
+            var provider = Image(compilation.WithOptions(compilation.Options.WithDeterministic(true)), false);
+            if (provider == null) return;
+            images.Add(provider);
+        }
+        foreach (var entry in images) { Console.WriteLine(entry); }
         Console.WriteLine(rawImage);
         Console.WriteLine(JsonSerializer.Serialize(new { usings }));
         foreach (var tree in trees)
         {
             var selected = raw.TryGetValue(tree, out var digest) ? isolated : program;
-            var model = selected.GetSemanticModel(tree);
-            var types = tree.GetRoot().DescendantNodes(n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax)
-                .Where(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)
-                .Select(node => model.GetDeclaredSymbol(node)).OfType<INamedTypeSymbol>();
-            Console.WriteLine(digest + "\t" + string.Join("\t", types.Select(PublicName).Where(name => name != null).Distinct()));
+            Exports(selected, tree, digest);
         }
+        foreach (var (owner, tree) in linked)
+        {
+            Exports(owner.Compile(scopes, refs), tree, "");
+        }
+    }
+
+    static void Exports(CSharpCompilation selected, SyntaxTree tree, string digest)
+    {
+        var model = selected.GetSemanticModel(tree);
+        var types = tree.GetRoot().DescendantNodes(n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax)
+            .Where(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)
+            .Select(node => model.GetDeclaredSymbol(node)).OfType<INamedTypeSymbol>();
+        Console.WriteLine(digest + "\t" + string.Join("\t", types.Select(PublicName).Where(name => name != null).Distinct()));
     }
 
     static string Image(CSharpCompilation program, bool raw)
@@ -146,6 +174,7 @@ internal sealed class Fields(SemanticModel model, int position)
         readonly bool overflow;
         readonly List<SyntaxTree> trees = new();
         public readonly string Path;
+        readonly string assemblyName;
         public readonly string[] Files;
         public readonly SyntaxTree Usings;
         readonly string[] dependencies;
@@ -165,6 +194,8 @@ internal sealed class Fields(SemanticModel model, int position)
             bool.TryParse(Value(properties, "CheckForOverflowUnderflow"), out overflow);
             var items = sdk.GetProperty("Items");
             Path = root.GetProperty("path").GetString();
+            var target = Value(properties, "TargetPath");
+            assemblyName = System.IO.Path.GetFileNameWithoutExtension(string.IsNullOrEmpty(target) ? Path : target);
             Files = root.GetProperty("files").EnumerateArray().Select(x => x.GetString()).Distinct().ToArray();
             dependencies = root.GetProperty("references").EnumerateArray().Select(x => x.GetString()).ToArray();
             transitive = !Value(properties, "DisableTransitiveProjectReferences").Equals("true", StringComparison.OrdinalIgnoreCase);
@@ -215,8 +246,7 @@ internal sealed class Fields(SemanticModel model, int position)
                 closure.Add(dependency.reference);
                 if (transitive) closure.UnionWith(dependency.closure);
             }
-            var name = System.IO.Path.GetFileNameWithoutExtension(Path);
-            result = CSharpCompilation.Create(name, trees, framework.Concat(closure),
+            result = CSharpCompilation.Create(assemblyName, trees, framework.Concat(closure),
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, checkOverflow: overflow, nullableContextOptions: nullable));
             reference = result.ToMetadataReference();
             active = false;

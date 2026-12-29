@@ -19,7 +19,12 @@ import type { Plan } from "./plan.js";
 export function location(plan: Plan, id: OperationId): Line {
     const site = plan.program.site(plan.code.body.row(id).origin);
     const module = plan.program.module(site.module);
-    if (module.language()) {
+    const driver = plan.program.driverRoots;
+    const entry = driver.start ?? driver.install ?? driver.frame ?? driver.report;
+    if (
+        module.language() ||
+        (entry !== null && site.module.position === plan.program.instance(entry).module.position)
+    ) {
         return new Line("", 1, 1, id.position);
     }
     const root = plan.sourceRoot;
