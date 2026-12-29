@@ -1,48 +1,43 @@
-# LLD for HLD 05 §§9 and 10. One stable completion allocation owns the
-# outcome. A worker and a join right hold one noncopyable claim each.
-# One atomic decrement per claim replaces concurrent ArcPointer
-# destruction. No result, lock or condition access follows release.
-# On creation failure the rejected job and the local join claim release
-# independently. A discarded join right never blocks a detached worker.
+# LLD for HLD 05 §§9 and 10. One shared allocation owns the outcome.
+# The worker and sole join right each retain an ArcPointer throughout
+# their last access. The worker unlocks after publication and before
+# notification. A joiner acquires the same lock before testing and
+# reacquires it after each wait. No loan of the outcome spans a wait.
+#
+# Mojo 1.3 std/memory/arc_pointer.mojo drop_strong releases on each
+# fetch_sub. The final fetch_sub reads the release sequence, then an
+# acquire fence precedes destruction. ThreadSanitizer misses that fence.
+# Only claim.mojo and scope.mojo in thread mode may suppress this
+# destructor for _Completion. Run a racy control under the identical
+# checker options and require a data race report and nonzero exit.
+# PoolShare retains a stable pool independent of changes to its queue.
+# No whole-record mutable call may write a stale owner count back.
 struct _Completion[T: Deinitable & Movable](Movable):
-    var owners: Atomic[Int32]
     var lock: Lock
     var changed: Condition
     var ready: Optional[Outcome[Self.T]]
 
     def __init__(out self):
-        """Initialize both claims, an empty outcome and its synchronization before starting."""
-        ...
-
-@fieldwise_init
-struct _Claim[T: Deinitable & Movable](Movable):
-    var _at: Pointer[_Completion[Self.T], MutUntrackedOrigin]
-
-    def ptr(self) -> Pointer[_Completion[Self.T], MutUntrackedOrigin]:
-        """Use the stable cell under the existing lock while this claim lives."""
-        ...
-
-    def __deinit__(deinit self):
-        """The atomic transition from one to zero alone destroys and frees the cell."""
+        """Initialize an empty outcome and its synchronization before launch."""
         ...
 
 @fieldwise_init
 struct Thread[T: Deinitable & Movable](Movable):
-    var state: _Claim[Self.T]
+    var state: ArcPointer[_Completion[Self.T]]
 
     def join(deinit self, place: StaticString) raises Failure -> Self.T:
-        """Retest under the lock. Take once, unlock, release the claim and open the outcome."""
+        """Retest under the lock. Take once, unlock, drop the join right and open the outcome."""
         ...
 
 @fieldwise_init
 struct _Dedicated[W: Transfer](FinishedJob):
     var work: Self.W
-    var state: _Claim[Self.W.Result]
+    var state: ArcPointer[_Completion[Self.W.Result]]
 
     def finish(deinit self, worker: Bool):
-        """Retire thread-local claims. Publish under lock, unlock, notify, then drop the worker claim."""
+        """Retire thread-local claims. Publish under lock, unlock, notify, then drop the worker right."""
         ...
 
 def startthread[W: Transfer](var work: W, place: StaticString) raises Failure -> Thread[W.Result]:
-    """Construct exactly two claims before launch. Transfer one to the job and one to the caller."""
+    """Share the completion once. The rejected job drops its own copy on launch failure."""
     ...
