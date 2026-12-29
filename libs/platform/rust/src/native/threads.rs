@@ -134,14 +134,13 @@ impl WaitSet {
 
     pub fn wait(&self, grant: &mut Grant<'_>) -> bool {
         let lock = grant.lock;
-        let Some(held) = grant.held.take() else { return false };
-        let id = lock.identity();
-        if let Err(bound) = self.bound.compare_exchange(0, id, Relaxed, Relaxed) {
-            if bound != id {
-                grant.held = Some(held);
-                return false;
+        let Some(held) = grant.held.take_if(|_| {
+            let id = lock.identity();
+            match self.bound.compare_exchange(0, id, Relaxed, Relaxed) {
+                Ok(_) => true,
+                Err(bound) => bound == id,
             }
-        }
+        }) else { return false };
         lock.holder.store(0, Relaxed);
         let held = self.ready.wait(held).unwrap_or_else(|poisoned| poisoned.into_inner());
         lock.holder.store(current(), Relaxed);

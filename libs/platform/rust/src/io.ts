@@ -14,7 +14,7 @@ import { Send, Sync } from "lang:capabilities";
 import { Copy } from "lang:capabilities";
 import { File } from "std::fs";
 export type { File } from "std::fs";
-import { leases as waitLeases } from "./native/wait.rs";
+import { leases as waitLeases } from "./native/descriptor.rs";
 
 attr(native({ binds: NativeEndpoint, category: "handle", identity: true }), {
     acquire: native({ fails: true, reenters: false, thread: "any", requires: "nothing" }),

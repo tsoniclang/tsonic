@@ -1,7 +1,60 @@
 use crate::io::Lease;
-use std::io;
+use std::io::{self, ErrorKind};
 use std::os::fd::RawFd;
 use std::time::{Duration, Instant};
+
+fn transferred(used: libc::ssize_t) -> io::Result<u32> {
+    if used < 0 { return Err(io::Error::last_os_error()); }
+    u32::try_from(used).map_err(|_| io::Error::from_raw_os_error(libc::EOVERFLOW))
+}
+
+fn checked_count(len: usize) -> io::Result<usize> {
+    if len > u32::MAX as usize || len > isize::MAX as usize {
+        return Err(io::Error::from_raw_os_error(libc::EOVERFLOW));
+    }
+    Ok(len)
+}
+
+// These numbers are borrowed from a foreign owner. The kernel verifies the
+// descriptor. A duplicate could release record locks when the duplicate closes.
+pub(crate) fn read_borrowed(fd: RawFd, bytes: &mut [u8], position: Option<i64>) -> io::Result<u32> {
+    if bytes.is_empty() { return Ok(0); }
+    let count = checked_count(bytes.len())?;
+    let data = bytes.as_mut_ptr().cast();
+    transferred(match position {
+        // SAFETY: the mutable slice grants exclusive access to count initialized bytes for this call.
+        Some(at) => unsafe { libc::pread(fd, data, count, at) },
+        // SAFETY: the same exclusive range remains live until read returns.
+        None => unsafe { libc::read(fd, data, count) },
+    })
+}
+
+pub(crate) fn write_borrowed(fd: RawFd, bytes: &[u8], position: Option<i64>) -> io::Result<u32> {
+    let count = checked_count(bytes.len())?;
+    let data = bytes.as_ptr().cast();
+    transferred(match position {
+        // SAFETY: data points at the immutable initialized slice for exactly count bytes.
+        Some(at) => unsafe { libc::pwrite(fd, data, count, at) },
+        // SAFETY: the same read loan outlives write, including an empty call.
+        None => unsafe { libc::write(fd, data, count) },
+    })
+}
+
+fn retry(outcome: io::Result<u32>) -> io::Result<Option<u32>> {
+    match outcome {
+        Err(error) if error.kind() == ErrorKind::WouldBlock => Ok(None),
+        other => other.map(Some),
+    }
+}
+
+pub fn receive(fd: RawFd, bytes: &mut [u8], position: Option<i64>) -> io::Result<Option<u32>> {
+    retry(read_borrowed(fd, bytes, position))
+}
+
+pub fn send(fd: RawFd, bytes: &[u8], position: Option<i64>) -> io::Result<Option<u32>> {
+    if bytes.is_empty() { return Ok(Some(0)); }
+    retry(write_borrowed(fd, bytes, position))
+}
 
 fn remaining(timeout: i32, elapsed: Duration) -> i32 {
     if timeout <= 0 { return timeout; }
@@ -54,6 +107,22 @@ pub fn leases(items: &[Lease], writing: &[bool], timeout: i32) -> io::Result<Vec
 mod tests {
     use super::*;
     use std::os::fd::AsRawFd;
+
+    #[test]
+    fn borrowed_numbers_preserve_failure_kind_and_do_not_close() {
+        let mut bytes = [17; 1];
+        assert_eq!(receive(-1, &mut bytes, None).unwrap_err().raw_os_error(), Some(libc::EBADF));
+        assert_eq!(bytes, [17]);
+        assert_eq!(send(-1, &[], None).unwrap(), Some(0));
+        let (reader, writer) = std::io::pipe().unwrap();
+        for value in [19, 31] {
+            assert_eq!(send(writer.as_raw_fd(), &[value], None).unwrap(), Some(1));
+            assert_eq!(receive(reader.as_raw_fd(), &mut bytes, None).unwrap(), Some(1));
+            assert_eq!(bytes, [value]);
+        }
+        assert_eq!(retry(Err(io::ErrorKind::WouldBlock.into())).unwrap(), None);
+        assert!(retry(Err(io::ErrorKind::Interrupted.into())).is_err());
+    }
 
     #[test]
     fn repeated_file_directions_and_pipe_hangup_stay_in_input_order() {

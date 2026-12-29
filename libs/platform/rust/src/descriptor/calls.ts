@@ -1,6 +1,5 @@
 import { attr, native } from "lang:attributes";
-import { receive as nativeRead, send as nativeWrite } from "../native/io.rs";
-import { descriptors } from "../native/wait.rs";
+import { descriptors, receive as nativeRead, send as nativeWrite } from "../native/descriptor.rs";
 
 attr(native({ binds: nativeRead, thread: "any", fails: true, reenters: false, requires: "nothing" }), {
     bytes: native({ escapes: "no", writes: ["contents", "none"] }),

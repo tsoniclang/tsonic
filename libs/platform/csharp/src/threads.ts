@@ -73,6 +73,7 @@ attr(native({ binds: NativeGrant, category: "owner", release: "platform" }), {
     }),
 });
 export declare class Grant implements ThreadBound, MustNotSuspend {
+    private readonly lock: borrow<Lock>;
     leave(this: mut<Grant>): void;
 }
 

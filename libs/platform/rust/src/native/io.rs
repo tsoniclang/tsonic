@@ -1,3 +1,4 @@
+use crate::descriptor::{read_borrowed, write_borrowed};
 use std::fs::File;
 use std::io::{self, ErrorKind, Read, Write};
 use std::os::unix::fs::FileExt;
@@ -75,59 +76,6 @@ fn write_file(mut target: &File, bytes: &[u8], position: Option<i64>) -> io::Res
     Ok(tsonic_runtime::list::count(used))
 }
 
-fn transferred(used: libc::ssize_t) -> io::Result<u32> {
-    if used < 0 { return Err(io::Error::last_os_error()); }
-    u32::try_from(used).map_err(|_| io::Error::from_raw_os_error(libc::EOVERFLOW))
-}
-
-fn checked_count(len: usize) -> io::Result<usize> {
-    if len > u32::MAX as usize || len > isize::MAX as usize {
-        return Err(io::Error::from_raw_os_error(libc::EOVERFLOW));
-    }
-    Ok(len)
-}
-
-// These numbers are borrowed from a foreign owner. The kernel verifies the
-// descriptor. A duplicate could release record locks when the duplicate closes.
-fn read_borrowed(fd: RawFd, bytes: &mut [u8], position: Option<i64>) -> io::Result<u32> {
-    if bytes.is_empty() { return Ok(0); }
-    let count = checked_count(bytes.len())?;
-    let data = bytes.as_mut_ptr().cast();
-    transferred(match position {
-        // SAFETY: the mutable slice grants exclusive access to count initialized bytes for this call.
-        Some(at) => unsafe { libc::pread(fd, data, count, at) },
-        // SAFETY: the same exclusive range remains live until read returns.
-        None => unsafe { libc::read(fd, data, count) },
-    })
-}
-
-fn write_borrowed(fd: RawFd, bytes: &[u8], position: Option<i64>) -> io::Result<u32> {
-    let count = checked_count(bytes.len())?;
-    let data = bytes.as_ptr().cast();
-    transferred(match position {
-        // SAFETY: data points at the immutable initialized slice for exactly count bytes.
-        Some(at) => unsafe { libc::pwrite(fd, data, count, at) },
-        // SAFETY: the same read loan outlives write, including an empty call.
-        None => unsafe { libc::write(fd, data, count) },
-    })
-}
-
-fn retry(outcome: io::Result<u32>) -> io::Result<Option<u32>> {
-    match outcome {
-        Err(error) if error.kind() == ErrorKind::WouldBlock => Ok(None),
-        other => other.map(Some),
-    }
-}
-
-pub fn receive(fd: RawFd, bytes: &mut [u8], position: Option<i64>) -> io::Result<Option<u32>> {
-    retry(read_borrowed(fd, bytes, position))
-}
-
-pub fn send(fd: RawFd, bytes: &[u8], position: Option<i64>) -> io::Result<Option<u32>> {
-    if bytes.is_empty() { return Ok(Some(0)); }
-    retry(write_borrowed(fd, bytes, position))
-}
-
 pub fn read(lease: &Lease, data: &mut [u8], position: Option<i64>) -> io::Result<u32> {
     match lease.0.as_ref() {
         Resource::Owned(source) => read_file(source, data, position),
@@ -151,22 +99,6 @@ pub fn close(port: &Endpoint) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn borrowed_numbers_preserve_failure_kind_and_do_not_close() {
-        let mut bytes = [17; 1];
-        assert_eq!(receive(-1, &mut bytes, None).unwrap_err().raw_os_error(), Some(libc::EBADF));
-        assert_eq!(bytes, [17]);
-        assert_eq!(send(-1, &[], None).unwrap(), Some(0));
-        let (reader, writer) = std::io::pipe().unwrap();
-        for value in [19, 31] {
-            assert_eq!(send(writer.as_raw_fd(), &[value], None).unwrap(), Some(1));
-            assert_eq!(receive(reader.as_raw_fd(), &mut bytes, None).unwrap(), Some(1));
-            assert_eq!(bytes, [value]);
-        }
-        assert_eq!(retry(Err(io::ErrorKind::WouldBlock.into())).unwrap(), None);
-        assert!(retry(Err(io::ErrorKind::Interrupted.into())).is_err());
-    }
 
     #[test]
     fn active_lease_keeps_the_file_and_its_cursor() {

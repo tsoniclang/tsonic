@@ -11,7 +11,7 @@ pub mod native;
 pub mod pointers;
 pub mod text;
 pub mod threads;
-pub mod wait;
+pub mod descriptor;
 pub mod word_ops;
 
 pub use native::{Previous, install, restore};

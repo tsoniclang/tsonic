@@ -31,7 +31,7 @@ export class Mutex<T> implements Unsafe<Send, Send<T>>, Unsafe<Sync, Send<T>> {
 
 export class MutexGuard<T> implements ThreadBound, MustNotSuspend {
     private readonly state: borrow<State<T>, state>;
-    private grant: Grant;
+    private grant: origins<Grant, state>;
 
     constructor(state: State<T>) {
         // Failure constructs no guard and cannot release an earlier grant.
