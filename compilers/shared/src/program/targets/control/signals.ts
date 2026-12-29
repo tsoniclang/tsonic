@@ -75,6 +75,19 @@ import { Breaking, Normal } from "../../../core/bodies/ways.js";
 import type { Flags } from "./flags.js";
 import { type Actions, sameEscape, sameExit } from "./exits.js";
 
+// Specialization can turn a conversion on the same statement into a write.
+export function replacementAt(code: Verified, point: Point): Point | null {
+    const node = point.node;
+    if (!is<StatementRef>(node)) {
+        return null;
+    }
+    const row = rowAt(code.body.structure().statements, node.position);
+    if (is<Store<Child>>(row.kind)) {
+        return samePoint(row.kind.install, point) ? row.kind.replace : null;
+    }
+    return is<Update<Child>>(row.kind) && samePoint(row.kind.install, point) ? row.kind.replace : null;
+}
+
 export function proofOnly(code: Verified, point: Point): boolean {
     const tree = code.body.structure();
     const node = point.node;
@@ -451,10 +464,10 @@ export class Starts {
             if (!is<StatementRef>(node) || !is<Possible>(code.answer(id))) {
                 return false;
             }
-            const tree = code.body.structure();
-            const row = rowAt(tree.statements, node.position);
             const site = code.start(id).site;
             if (is<EnterBody>(site)) {
+                const tree = code.body.structure();
+                const row = rowAt(tree.statements, node.position);
                 if (
                     !is<Sequence>(row.kind) ||
                     node.position !== tree.root.position ||
@@ -462,15 +475,8 @@ export class Starts {
                 ) {
                     return false;
                 }
-            } else {
-                const install = is<Store<Child>>(row.kind)
-                    ? row.kind.install
-                    : is<Update<Child>>(row.kind)
-                      ? row.kind.install
-                      : null;
-                if (!is<Edge>(site) || !site.way.same(wayCompleted) || install === null || install.phase !== at.phase) {
-                    return false;
-                }
+            } else if (!is<Edge>(site) || !site.way.same(wayCompleted) || replacementAt(code, at) === null) {
+                return false;
             }
         }
         if (this.protect(at) !== null) {

@@ -15,7 +15,9 @@ import type { Actions } from "./exits.js";
  * For a plain first initialization with one immediate Install and no
  * displaced work, assign its writes to the matching completed edge in
  * the same waiting and closing context. Preserve verified order and the
- * pre-change snapshot. Store and Update retain their separate replacement.
+ * pre-change snapshot. Only the destination identified by replacementAt
+ * retains the separate Store or Update replacement. Apply the same plain
+ * initialization rule to every staging write within that statement.
  * Never publish both paths for the same installation.
  */
 export class Initializations {
