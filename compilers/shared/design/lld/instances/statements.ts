@@ -58,7 +58,12 @@ class Additions {
 /**
  * [lld] Follow existing named roles. Preserve sequence entry and fallthrough, initializer order, destructure
  * holes and acquisitions, split access, and replacement before installation. Retain PatternCheck at its
- * precise sequence position, including the limit child, fixed index and point of the bound.
+ * precise sequence position, including the limit child, fixed index and point of the bound. Translate
+ * both the saved count and the skipped elements binding with the same map as their later reads.
+ * A loop with a folded false pre-test has an impossible empty destination in place of its eliminated
+ * body. Keep predicate effects before its known answer. Never keep the unused scope or run the step.
+ * If the initializer is retained without a destination, replace the declaration by Evaluate of
+ * that same child, preserving its scope, failures, and take. Do not create a layout for its old slot.
  * A conditional Store has one place. Retain its old observation, presence or truth test, decision and writing
  * polarity when dynamic. A determined write needs no second decision. A determined skip evaluates the
  * destination only, without retaining any demand of the right side, replacement or installation.
@@ -79,6 +84,9 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
  * A false key or guard whose effects remain becomes Prefix(original evaluation, false) at that exact use.
  * Give the prefix its own Observe and Test. Only false can complete. A pure false guard following live keys needs
  * just the literal with a Test. A folded true predicate with required effects keeps its original test.
+ * Carry constant ids with the retained keys, preserving key order through trimming. On specialization
+ * use the same constant relocation as for literals. Require one id per key when present. Do not derive
+ * a constant from a predicate. The default arm and computed predicates carry no constant list.
  * New impossible destinations are empty sequences. The original body may still be reachable on a miss.
  */
 function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra: mut<Additions>): Choose<Child> {

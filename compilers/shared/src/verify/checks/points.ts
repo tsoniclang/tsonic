@@ -2,7 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
-import { type Place, TargetStep } from "../../core/storage/place.js";
+import { type Place, type PlaceId, TargetStep } from "../../core/storage/place.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import {
     AppendRange,
@@ -67,7 +67,7 @@ import type { Verified } from "../../core/bodies/verified.js";
 import { BlockWalk, Cursor } from "../../core/bodies/walk.js";
 import { ListAction, type ListMethod, MachineTarget, listInsert, listLen } from "../../core/operations/machine.js";
 import { Call, openTarget, type Target } from "../../core/operations/call.js";
-import { below, Bound, Test as Presence, through } from "../../core/operations/compute.js";
+import { below, Bound, Not, Test as Presence, through } from "../../core/operations/compute.js";
 import { Advance, Await, Choose as Choice, Leave, Protect, Yield } from "../../core/operations/control.js";
 import type { Operation } from "../../core/operations/operation.js";
 import { Borrow, Copy, Write } from "../../core/operations/transfer.js";
@@ -555,31 +555,49 @@ function replacement(code: Verified, points: PointUses, store: Store<Child>, wri
     if (
         points.count(condition.old) !== 1 ||
         points.count(condition.decision) !== 1 ||
-        points.count(store.install) !== 1
+        points.count(store.install) > 1
     ) {
         return false;
     }
     const observed = code.body.row(points.operation(condition.old, 0)).operation;
     const decision = points.operation(condition.decision, 0);
     const branch = code.body.row(decision).operation;
-    const install = points.operation(store.install, 0);
-    const write = code.body.row(install).operation;
-    if (!is<Choice>(branch) || !is<Write>(write)) {
+    if (!is<Choice>(branch)) {
         return false;
     }
-    let previous: SlotId;
-    if (is<Presence>(observed) && condition.presence && observed.place.same(write.place)) {
-        previous = observed.result;
-    } else if (is<Copy>(observed) && !condition.presence && observed.place.same(write.place)) {
-        previous = observed.result;
+    let place: PlaceId;
+    let result: SlotId;
+    if (is<Presence>(observed) && condition.presence) {
+        place = observed.place;
+        result = observed.result;
+    } else if (is<Copy>(observed) && !condition.presence) {
+        place = observed.place;
+        result = observed.result;
     } else {
         return false;
     }
     const test = branch.test;
     if (is<Id<Place>>(test)) {
         const value = wholeSlot(code.body, test);
-        if (value === null || !value.same(previous)) {
+        if (value === null) {
             return false;
+        }
+        if (!value.same(result)) {
+            if (!condition.presence || condition.old.phase + 2 !== condition.decision.phase) {
+                return false;
+            }
+            const at = new Point(condition.old.node, condition.old.phase + 1);
+            if (points.count(at) !== 1 || !is<Observe>(phase(code.body.structure(), at))) {
+                return false;
+            }
+            const not = code.body.row(points.operation(at, 0)).operation;
+            if (!is<Not>(not) || !not.result.same(value) || !is<Id<Place>>(not.operand)) {
+                return false;
+            }
+            const input = wholeSlot(code.body, not.operand);
+            if (input === null || !input.same(result)) {
+                return false;
+            }
         }
     }
     const retained = condition.when ? branch.no : branch.yes;
@@ -591,7 +609,17 @@ function replacement(code: Verified, points: PointUses, store: Store<Child>, wri
         const id = code.body.operation(written, i);
         writing.replace(id.position, decision.position + 1);
     }
-    return writing.at(install.position) === decision.position + 1;
+    // ordered propagates the arm through nested scopes before checking
+    // the installation and the right child at their actual positions.
+    if (points.count(store.install) === 0) {
+        if (written.count === 0) {
+            return false;
+        }
+        const last = code.body.operation(written, written.count - 1);
+        return code.reached(last) && !code.completes(last);
+    }
+    const write = code.body.row(points.operation(store.install, 0)).operation;
+    return is<Write>(write) && place.same(write.place);
 }
 
 // The statement order walk already visits a containing block before its arms.

@@ -39,6 +39,10 @@ test("a loan needs the acquisition phase, and its copy must read the declared pl
     assert.equal(points.copied(2), false);
     assert.equal(points.copied(3), false);
 });
+test("a moved argument lent to the call must still name its own binding", () => {
+    assert.equal(points.copied(6), true);
+    assert.equal(points.copied(7), false);
+});
 test("a pattern consumes the limit, checks the fixed index strictly, and acquires nothing", () => {
     assert.equal(points.pattern(false), true);
     assert.equal(points.pattern(true), false);
@@ -104,6 +108,9 @@ test("coalescence decides on the presence of the same borrowed input", () => {
     assert.equal(points.coalesced(4), false, "wrong owner of the presence observation");
     assert.equal(points.coalesced(5), false, "another decision result");
     assert.equal(points.coalesced(6), false, "different access mode");
+    assert.equal(points.coalesced(7), true, "the exact owned input saved by a move");
+    assert.equal(points.coalesced(8), false, "another binding moved to the saved input");
+    assert.equal(points.coalesced(9), false, "a move cannot stand for a borrowed input");
 });
 
 test("a common handoff preserves the order of nested results of the same type", () => {
