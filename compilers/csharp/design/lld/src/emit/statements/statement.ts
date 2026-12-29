@@ -61,7 +61,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     design();
 }
 
-/** [lld] Observe old before right. Compute in the selected width and retain the old occupant until replacement. When the right observation cannot be reached, emit its stopping operation and omit the computation, replacement and installation. */
+/** [lld] Observe old before right. Compute in the selected width and retain the old occupant until replacement. When the right observation cannot be reached, emit its stopping operation and omit the computation, replacement and installation. Protect the arithmetic at Update.compute, keep its result through the normal completion and only then evaluate the replacement transfer. */
 export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
     design();
 }

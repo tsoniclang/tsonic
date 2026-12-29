@@ -47,7 +47,7 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Evaluate base and selector once. Project the actual field, shared member, active arm, saved element or dereferenced loan. Apply Projection.acquire once after selection succeeds, separate from base and selector acquisition. Preserve the physical loan of the base through a ThroughLoan projection. The consuming use chooses between forwarding that descriptor and accessing its Value. This keeps a retained field from becoming a loan of a loan. */
+/** [lld] Evaluate base and selector once. Project the actual field, shared member, active arm, saved element or dereferenced loan. Apply Projection.acquire once after selection succeeds, separate from base and selector acquisition. Preserve the physical loan of the base through a ThroughLoan projection. The consuming use chooses between forwarding that descriptor and accessing its Value. This keeps a retained field from becoming a loan of a loan. For an Element, handle the failure at its bounds even for an acknowledged or proven access where the CLR writer emits no bounds branch. Do not measure the receiver when the projected policy omits the check. */
 export function writeProjection(
     frame: mut<Frame>,
     source: Source,
@@ -63,7 +63,7 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     design();
 }
 
-/** [lld] Use the numeric policy or selected delivery, preserving its exact failure site and result ownership. */
+/** [lld] Use the numeric policy or selected delivery, preserving its exact failure site and result ownership. Use the operand handoff for an explicit numeric conversion. Preserve both its failure and its successful completion at the conversion itself. */
 export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): uint32 {
     design();
 }
@@ -166,7 +166,7 @@ export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: T
     design();
 }
 
-/** [lld] Evaluate the argument at its source position and use the selected parameter representation. */
+/** [lld] Evaluate the argument at its source position and use the selected parameter representation. For a known callable selected as a direct lexical function, read the actual selected formal just as for an instance. Pass a stored address if the closure body requires one. Indirect function values keep the ordinary delegate ABI. */
 export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, index: uint32): uint32 {
     design();
 }

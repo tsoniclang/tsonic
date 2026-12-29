@@ -5,8 +5,14 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { SharedField } from "@core/bodies/expressions";
 import type { Component } from "@program/targets/control/events";
 
-/** [lld] Append one native member, selected arm, dereference or already checked index to the prepared receiver. The caller owns path order and backing. */
-export function projection(frame: mut<Frame>, source: Source, part: Component, receiver: uint32): uint32 {
+/** [lld] Append one native member, selected arm, dereference or already checked index to the prepared receiver. The caller owns path order and backing. Use fieldAt and fieldStorage from the actual containing type. A following dereference of a stored field must project .Value, including on a retained path. */
+export function projection(
+    frame: mut<Frame>,
+    source: Source,
+    part: Component,
+    receiver: uint32,
+    owner: TypeId,
+): uint32 {
     design();
 }
 

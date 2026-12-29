@@ -33,7 +33,7 @@ export function handled(
     design();
 }
 
-/** [lld] At a named predicate, account for its yes and no signals with the disposition of the actual native test. No node-wide scan and no handling of its join here. */
+/** [lld] At a named predicate, account for its yes and no signals with the disposition of the actual native test. No node-wide scan and no handling of its join here. At a predicate whose join is Impossible, account for that impossible completion at the decision. Do not turn a possible completion into a branch disposition. */
 export function decisionAt(frame: mut<Frame>, source: Source, point: Point | null): void {
     design();
 }
