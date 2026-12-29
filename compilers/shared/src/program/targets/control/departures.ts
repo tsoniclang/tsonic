@@ -66,6 +66,7 @@ import { Arithmetic, Bound, Convert, through } from "../../../core/operations/co
 import {
     Advance,
     Await,
+    Choose,
     Loop as Repeat,
     Produce,
     Start as StartProducer,
@@ -223,9 +224,9 @@ function emptyPoint(view: Observations, outline: Outline, number: uint32): Point
             return row.kind.onContinue;
         }
         if (is<Traversal<Child, Pause, Point>>(row.kind)) {
-            // The empty back edge follows the round exit at onContinue.
-            // It contributes no second completion to that end.
-            return is<Repeat>(view.code.body.row(owner).operation) ? point : row.kind.onContinue;
+            // An empty cursor arm rejoins the choice before delivery.
+            // The empty back edge already follows the round exit.
+            return is<Repeat | Choose>(view.code.body.row(owner).operation) ? point : row.kind.onContinue;
         }
     }
     return point;
@@ -744,11 +745,8 @@ export class Departures {
                 next += 1;
             }
             let to: Outcome | null = null;
-            if (next < count) {
-                to =
-                    phases.at(point.phase) !== 0 && phases.at(next) !== 0
-                        ? new ContinueHere(this.view.point(new Point(point.node, next)))
-                        : new Impossible();
+            if (next < count && phases.at(point.phase) !== 0 && phases.at(next) !== 0) {
+                to = new ContinueHere(this.view.point(new Point(point.node, next)));
             }
             return new Outcomes(
                 new Completion(move(to), null, null, false, false),

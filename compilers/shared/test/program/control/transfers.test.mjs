@@ -357,6 +357,26 @@ test("a retained storage duty keeps its acquisition across occupied replacements
     }
 });
 
+test("an absent local successor creates no checked completion on a proof step or protected entry", () => {
+    const body = compile(`
+        export function run(n: int32): int32 {
+            try { return n; } finally { return 2; }
+        }
+    `)();
+    for (const name of ["Enter", "ProofOnly"]) {
+        const events = body.statements.flatMap(node =>
+            node.events.filter(
+                e => e.reachable && api.phaseName(e.phase) === name && (name !== "Enter" || node.name === "protected"),
+            ),
+        );
+        assert.ok(events.length > 0);
+        for (const event of events) {
+            const answer = api.eventAt(event, 0).completed;
+            assert.ok(answer === null || api.variantOutcome(answer) === "ContinueHere");
+        }
+    }
+});
+
 test("traversal exhaustion ends the cursor before the source on one departure", () => {
     const body = compile(`
         import { operators } from "lang:arithmetic";
@@ -378,7 +398,13 @@ test("traversal exhaustion ends the cursor before the source on one departure", 
             return total;
         }
     `)();
-    const row = body.named("traversal")[0].value;
+    const traversal = body.named("traversal")[0];
+    const row = traversal.value;
+    const test = traversal.events.find(event => api.phaseName(event.phase) === "Test");
+    const choice = api.eventAt(test, 0);
+    assert.deepEqual(choice.yes.value.transfer.arrival.value, row.exhausted);
+    assert.deepEqual(choice.no.value.transfer.arrival.value, test.point);
+    assert.deepEqual(choice.completed.value.transfer.arrival.value, row.deliver.point);
     const exit = body.event(row.onBreak).outcomes.value.completed.value.transfer;
     assert.equal(exit.crossed.length, 2);
     assert.notDeepEqual(exit.crossed[0], exit.crossed[1]);

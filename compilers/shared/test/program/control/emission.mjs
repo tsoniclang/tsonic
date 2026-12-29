@@ -60,20 +60,20 @@ function handle(api, emission, action) {
 export async function reachableEmission(api) {
     for (const [file, name, outcome] of [
         ["records/instances/creation", "a-loop-that-never-ends", "Path"],
-        ["ownership/control/short-circuit", "skipped-operands-keep-owners", "Impossible"],
+        ["ownership/control/short-circuit", "skipped-operands-keep-owners", null],
     ]) {
         function excluded(event) {
             if (event.reachable || (outcome === "Path" && api.phaseName(event.phase) !== "Resume")) {
                 return false;
             }
             const result = api.eventAt(event, 0).completed;
-            return result !== null && api.variantOutcome(result) === outcome;
+            return outcome === null ? result === null : result !== null && api.variantOutcome(result) === outcome;
         }
         const { body, events } = await subject(api, file, name, rows => rows.some(excluded));
         const event = events.find(excluded);
         const plan = api.textFullCleanup(body);
         const record = api.openEmission(body);
-        const how = outcome === "Path" ? "native" : "impossible";
+        const how = "native";
         for (const group of [null, api.nativeGroups(plan, event)[0]]) {
             assert.throws(() => api.emissionHandle(record, event, 0, group, "completed", how), /Unreachable emission/);
         }
