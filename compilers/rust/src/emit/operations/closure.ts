@@ -16,11 +16,11 @@ import { arrowPath, closureName } from "../../selection/names.js";
 import { environmentName, walks } from "../../layout/environment.js";
 import { invocationEffect } from "../adapters/plain.js";
 import { Forms } from "../types/typing.js";
-import { Address, Captured, Initializer, FunctionValue, ObjectValue } from "../../tree/expression.js";
+import { Captured, Initializer, FunctionValue, ObjectValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
-import { pointer } from "../../layout/loan.js";
+import { jobArgument } from "./argument.js";
 import { taken } from "../slots/operand.js";
 
 export class Closures {
@@ -97,12 +97,7 @@ export class Closures {
                 selected,
                 body.code.body.at(body.code.body.captures, i).position,
             );
-            const loan = (job || capturedJob) && pointer(program, slot.type, slot.content, frame.layout);
-            let stored = input;
-            if (loan) {
-                const place = tree.dereference(input);
-                stored = tree.expressions.add(new Address(place, slot.content.mutable(), true));
-            }
+            const stored = job || capturedJob ? jobArgument(tree, frame, program, slot, input) : input;
             fields.append(tree.initializers.add(new Initializer(localField(i), stored)));
         }
         const name = environmentName(row.body);

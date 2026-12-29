@@ -162,7 +162,8 @@ import { comptime } from "lang:comptime";
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /else \{\s*unreachable!\(\)/);
+    assert.doesNotMatch(code, /unreachable!\(\)/);
+    runClient(project, "fn main() { assert_eq!(library::read(), 1u8); }");
 });
 
 test("a failed continue releases the outer sequence only outside the retry handler", () => {
@@ -199,7 +200,7 @@ export function retry(n: int32): int32 {
     const retry = code.slice(code.indexOf("if let Err(ts0_error) = tsonic_runtime::TryRelease"));
     const end = "tsonic_runtime::TryRelease::try_release";
     const response = retry.slice(0, retry.indexOf(end, retry.indexOf(end) + 1));
-    assert.match(response, /break 'catch\d+ error/);
+    assert.match(response, /break 'catch\d+ ts0_error;/);
     const request = retry.slice(response.length, retry.indexOf("break 'step"));
     assert.match(request, /try_release[^]*try_release[^]*return Err\(ts0_error\)/);
     runClient(

@@ -10,8 +10,12 @@ export function endCall(fails: boolean, executor: boolean): string {
     return executor ? "tsonic_runtime::ReleaseWith::release_with(" : "tsonic_runtime::Release::release(";
 }
 
-export function endTail(executor: boolean): string {
-    return executor ? ", ts0_executor)" : ")";
+export function endTail(out: mut<Writer>, executor: boolean): void {
+    if (executor) {
+        out.text(", ");
+        out.executor();
+    }
+    out.text(")");
 }
 
 export function releaseHeader(

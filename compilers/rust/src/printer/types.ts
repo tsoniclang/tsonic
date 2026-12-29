@@ -276,7 +276,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text("return ");
         out.text(endCall(true, source.form.executor !== null));
         out.text("f");
-        out.text(endTail(source.form.executor !== null));
+        endTail(out, source.form.executor !== null);
         out.text(" }");
     }
     if (row.form.mixed) {
@@ -303,7 +303,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     if (row.form.bound || row.form.mixed || row.suppliers.count !== 0) {
         out.text(endCall(true, executor !== null));
         out.text("self");
-        out.text(endTail(executor !== null));
+        endTail(out, executor !== null);
         out.text('.expect("infallible environment release")');
     }
     out.text("} }");

@@ -23,7 +23,17 @@ fn main() {
     assert_eq!(library::plain(), 2);
     let executor = &library::case_driver::Executor;
     let ready = library::tsonic_driver::independent(library::work().unwrap(), executor).unwrap();
+    let ready = ready.retain(true, |_, _, _| panic!("ready registration")).unwrap();
     ready.close().unwrap();
+    let declined = tsonic_runtime::task::subscription(|_| Ok(Box::new(|live| {
+        assert!(live);
+        Err(tsonic_runtime::fault::bounds("close after refusal"))
+    }))).unwrap();
+    let failure = declined.retain(true, |_, _, independent| {
+        assert!(independent);
+        Err(tsonic_runtime::fault::bounds("refuse"))
+    });
+    assert_eq!(failure.err().unwrap().place(), "close after refusal");
     let polls = std::rc::Rc::new(std::cell::Cell::new(0));
     let observed = polls.clone();
     let pending = tsonic_runtime::task::started(std::future::poll_fn(move |_| {

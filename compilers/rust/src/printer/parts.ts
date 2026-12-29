@@ -162,7 +162,11 @@ function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
     // and runs any native destructor here, including on a resumed exit.
     out.text(row.native ? "{ let _released = " : endCall(false, row.executor));
     expression(out, tree, row.value);
-    out.text(row.native ? "; }" : endTail(row.executor));
+    if (row.native) {
+        out.text("; }");
+    } else {
+        endTail(out, row.executor);
+    }
 }
 
 function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
@@ -316,7 +320,7 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
     // The impossible successor is checked even when rustc already knows
     // that this particular call returns Infallible (part 2, Divergence).
     if (row.stops) {
-        out.text("#[allow(unreachable_code)] { ");
+        out.text("#[allow(unreachable_code)] { let _ = ");
     }
     expression(out, tree, row.value);
     if (row.stops) {
@@ -364,7 +368,7 @@ export function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
     }
     expression(out, tree, row.value);
     if (!row.hook) {
-        out.text(endTail(row.executor));
+        endTail(out, row.executor);
     }
     out.text(")");
 }
