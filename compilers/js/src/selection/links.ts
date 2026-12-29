@@ -111,11 +111,18 @@ export class Links {
     }
 
     private linkInstances(this: mut<Links>, program: Program, request: JavaScriptRequest): void {
-        const start = request.selection.driver.start;
+        const driver = request.selection.driver;
+        const start = driver.start;
+        const install = driver.install;
+        const frame = driver.frame;
         for (let position: uint32 = 0; position < request.linkedInstances.count(); position += 1) {
             const home = rowAt(this.instances, position);
             const launched = program.main !== null && start !== null && start.position === position;
-            if ((!launched && request.linkedInstances.at(position) === 0) || home.name !== null) {
+            const selected =
+                launched ||
+                (install !== null && install.position === position) ||
+                (frame !== null && frame.position === position);
+            if ((!selected && request.linkedInstances.at(position) === 0) || home.name !== null) {
                 continue;
             }
             const module = home.module;

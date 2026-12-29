@@ -8,15 +8,25 @@ const { caseFolder } = await import(new URL("../test/cases/emitted.mjs", import.
 
 export function links(request, options) {
     const functions = providers(api, request);
-    if (functions.some(({ id }) => id === "turn#later")) {
-        api.linkFunction(options, "turn#later", "function", "node:timers/promises", "named", "setImmediate");
+    const later = functions.find(
+        site =>
+            site.id === "turn#later" || (site.instance === "app" && site.source === "turn" && site.name === "later"),
+    );
+    if (later) {
+        api.linkFunction(options, later.id, "function", "node:timers/promises", "named", "setImmediate");
         api.linkValue(options, "task", 1);
         api.linkValue(options, "same", 0);
     }
-    const native = functions.filter(({ id }) => id.startsWith("boundary#"));
-    for (const { id, method } of native) {
-        const operation = id.slice("boundary#".length);
-        const make = operation.endsWith(".constructor");
+    const native = functions.filter(
+        site => site.id.startsWith("boundary#") || (site.instance === "app" && site.source === "boundary"),
+    );
+    for (const { id, method, name: declared, constructs, declaringClass } of native) {
+        const operation = id.startsWith("boundary#")
+            ? id.slice("boundary#".length)
+            : constructs
+              ? declaringClass
+              : declared;
+        const make = constructs || operation.endsWith(".constructor");
         const name = make ? operation.split(".")[0] : operation.split(".").at(-1);
         const symbol = name === "abs(int32)" ? "magnitude" : name === "abs(boolean)" ? "truth" : name;
         api.linkFunction(

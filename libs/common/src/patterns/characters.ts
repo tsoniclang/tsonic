@@ -1,24 +1,27 @@
-import { fromCode } from "../text/scalars";
-import { join } from "../text/join";
-import { Position, start, end, slice } from "../text/positions";
+import { width16 } from "../text/utf16";
+import { scalarAt } from "./reader";
 import { CharacterClass, Member, Predicate, Range } from "./program";
 
 export class Cursor {
-    readonly text: string;
-    at: Position;
+    private readonly text: borrow<Slice<uint32>, text>;
+    at: uint32;
 
-    constructor(text: string) {
+    constructor(text: Slice<uint32>) {
         this.text = text;
-        this.at = text.start();
+        this.at = 0;
+    }
+
+    more(): boolean {
+        return this.at < this.text.len();
     }
 
     peek(): uint32 {
-        return this.at.code() ?? 0x110000;
+        return scalarAt(this.text, this.at) ?? 0x110000;
     }
 
     read(this: mut<Cursor>): uint32 {
         const value = this.peek();
-        this.at = this.at.next() ?? this.text.end();
+        this.at += width16(value);
         return value;
     }
 
@@ -32,11 +35,11 @@ export class Cursor {
 
     decimal(this: mut<Cursor>): string {
         while (this.take(char("0").code)) {}
-        const start = this.at;
+        let digits = "";
         while (this.peek() >= char("0").code && this.peek() <= char("9").code) {
-            this.read();
+            digits += `${char(this.read())}`;
         }
-        return start.compare(this.at) === 0 ? "0" : this.text.slice(start, this.at);
+        return digits === "" ? "0" : digits;
     }
 
     private hex(this: mut<Cursor>): uint32 {
@@ -78,27 +81,17 @@ export class Cursor {
         return high;
     }
 
+    // The reader has already validated the spelling, including escaped identifiers.
+    private word(this: mut<Cursor>, end: uint32): string {
+        let text = "";
+        while (!this.take(end)) {
+            text += `${char(this.scalar())}`;
+        }
+        return text;
+    }
+
     name(this: mut<Cursor>): string {
-        let parts: string[] = [];
-        let start = this.at;
-        while (this.peek() !== char(">").code) {
-            if (this.peek() !== char("\\").code) {
-                this.read();
-                continue;
-            }
-            parts.push(this.text.slice(start, this.at));
-            this.read();
-            this.read();
-            parts.push(fromCode(this.unicode()) ?? "");
-            start = this.at;
-        }
-        const tail = this.text.slice(start, this.at);
-        this.read();
-        if (parts.len() === 0) {
-            return tail;
-        }
-        parts.push(tail);
-        return join(parts, "");
+        return this.word(char(">").code);
     }
 
     private scalar(this: mut<Cursor>): uint32 {
@@ -140,18 +133,12 @@ export class Cursor {
             const kind = c | 32;
             if (kind === char("d").code || kind === char("s").code || kind === char("w").code) {
                 this.read();
-                return new Predicate(fromCode(kind) ?? "", c !== kind);
+                return new Predicate(`${char(kind)}`, c !== kind);
             }
             if (kind === char("p").code) {
                 this.read();
                 this.read();
-                const name = this.at;
-                while (this.peek() !== char("}").code) {
-                    this.read();
-                }
-                const property = this.text.slice(name, this.at);
-                this.read();
-                return new Predicate(property, c !== kind);
+                return new Predicate(this.word(char("}").code), c !== kind);
             }
             this.at = start;
         }

@@ -61,7 +61,7 @@ import {
     Suspend,
     Waiting,
 } from "../../../src/core/bodies/release.js";
-import { cleanupAction, data, saved, ticketDriver } from "./ticket-uses.tsonic.js";
+import { cleanupAction, data, saved, ticketDriver } from "./ticket/uses.tsonic.js";
 import {
     Facts,
     OperationFacts,

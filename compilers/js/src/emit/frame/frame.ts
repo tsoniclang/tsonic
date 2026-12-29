@@ -66,6 +66,7 @@ export class Frame {
     gave: boolean;
     // The array in which a function returns the key of a loan.
     private keyArray: Id<Binding> | null;
+    executor: Id<Binding> | null;
 
     constructor(link: mut<Link>, slots: uint32) {
         this.link = link;
@@ -82,6 +83,15 @@ export class Frame {
         this.tallest = 0;
         this.gave = false;
         this.keyArray = null;
+        this.executor = null;
+    }
+
+    executorValue(this: mut<Frame>): ExpressionId {
+        const binding = this.executor;
+        if (binding === null) {
+            throw new Error("Missing caller executor in a selected body");
+        }
+        return reference(this.link.tree, binding);
     }
 
     // Adds an expression that a later operation takes with `take`.
