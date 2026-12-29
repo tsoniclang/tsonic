@@ -311,3 +311,33 @@ test("owned patterns acquire authored names in the enclosing scope", () => {
         "stock first last ",
     );
 });
+
+test("each advance borrows the whole cursor saved once by the traversal source", () => {
+    const source = `
+        import { operators } from "lang:arithmetic";
+        class Walk {
+            values: borrow<int32[], values>;
+            i: uint32;
+            constructor(values: int32[]) { this.values = values; this.i = 0; }
+            [operators.next](this: mut<Walk>): borrow<int32 | null, values> {
+                if (this.i === this.values.len()) return null;
+                const position = this.i;
+                this.i += 1;
+                return this.values[position];
+            }
+        }
+        class Bag {
+            items: int32[];
+            constructor() { this.items = [0, 1, 2]; }
+            [operators.iterate](this: Bag): origins<Walk, this> { return new Walk(this.items); }
+        }
+        export function run(): int32 {
+            let total: int32 = 0;
+            for (const item of new Bag()) {
+                if (item === 0) continue;
+                total += item;
+            }
+            return total;
+        }`;
+    assert.equal(read(source, api.cursorStorage), true);
+});

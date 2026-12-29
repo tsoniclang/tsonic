@@ -22,7 +22,7 @@ import {
     Replace,
     type Support as ProofSupport,
 } from "../../../core/bodies/release.js";
-import { Choose, type StatementKind, Traversal } from "../../../core/bodies/statements.js";
+import { Choose, Cursor, type StatementKind, Traversal } from "../../../core/bodies/statements.js";
 import {
     Acquire,
     BindingRef,
@@ -875,7 +875,11 @@ export class Observations {
         const tree = this.code.body.structure();
         if (is<StatementRef>(parent)) {
             const row = rowAt(tree.statements, parent.position);
-            retained = is<Choose<Child>>(row.kind) && row.kind.subject.expression.position === ref.position;
+            retained =
+                (is<Choose<Child>>(row.kind) && row.kind.subject.expression.position === ref.position) ||
+                (is<Traversal<Child, Pause, Point>>(row.kind) &&
+                    is<Cursor<Child>>(row.kind.protocol) &&
+                    row.kind.source.expression.position === ref.position);
         } else {
             const row = rowAt(tree.expressions, parent.position);
             retained = is<TypeTest<Child>>(row.kind) && is<Acquire>(rowAt(row.site.phases, take.phase));
