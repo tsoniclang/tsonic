@@ -108,9 +108,9 @@ export class DemandIndex {
             const row = rowAt(demand, i);
             const id = row.subject;
             if (is<Id<InstanceKey>>(id) && row.reason === "Code") {
-                this.code.replace(bodies.instance(id), 1);
+                this.code.replace(bodies.instance(id), i + 1);
             } else if (is<Id<ClosureKey>>(id) && row.reason === "Code") {
-                this.code.replace(bodies.closure(id), 1);
+                this.code.replace(bodies.closure(id), i + 1);
             } else if (is<Id<ExternalKey>>(id) && row.reason === "External") {
                 this.providers.replace(id.position, 1);
             } else if (is<Id<Constant>>(id)) {
@@ -138,6 +138,12 @@ export class DemandIndex {
 
     call(body: uint32, operation: OperationId, row: Call): Call {
         return new Call(row.result, this.target(body, operation, row), row.inputs);
+    }
+
+    // First Code demand for a body. Its requester precedes it in discovery order.
+    cause(number: uint32): uint32 | null {
+        const row = this.code.at(number);
+        return row === 0 ? null : row - 1;
     }
 
     body(number: uint32): boolean {

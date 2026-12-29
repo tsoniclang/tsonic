@@ -33,13 +33,7 @@ export function link(
         if (reason === null) {
             continue;
         }
-        const refusal = providerRefusal(request, i, reason);
-        const at = refusal.site;
-        if (at === null) {
-            output.refuse(refusal.code, refusal.message);
-        } else {
-            output.refuseAt(at.instance, at.source, at.start, refusal.code, refusal.message);
-        }
+        output.refusals.push(providerRefusal(request, i, reason));
         return;
     }
     const folder = realFolder(plan.output);
@@ -59,12 +53,7 @@ export function link(
             if (position === null) {
                 throw new Error("The reader refused an unknown provider");
             }
-            const refusal = providerRefusal(request, position, reader.text(0));
-            const site = refusal.site;
-            if (site === null) {
-                throw new Error("The demanding application has no site");
-            }
-            output.refuseAt(site.instance, site.source, site.start, refusal.code, refusal.message);
+            output.refusals.push(providerRefusal(request, position, reader.text(0)));
             return;
         }
         if (reader.word() === "inputFile") {

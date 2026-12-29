@@ -2,6 +2,8 @@
 import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import { List, rowAt, rowCount } from "@platform/list";
+import { Refusal } from "@program/targets/refusal";
+import { codeProvider } from "../src/selection/diagnostic";
 import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
@@ -86,6 +88,12 @@ export class JavaScript implements Target {
         const preparation = prepareJavaScript(program, choices);
         const issue = preparation.issue;
         if (issue !== null) {
+            if (issue.site !== null) {
+                let failure = new Refusal(codeProvider, issue.reason, issue.site);
+                failure.related = issue.related;
+                output.refusals.push(failure);
+                return;
+            }
             const at = issue.position;
             if (at !== null && at < plan.entries.len()) {
                 const entry: borrow<Entry> = plan.entries[at];
@@ -111,16 +119,7 @@ export class JavaScript implements Target {
         }
         const refused = emission.diagnostic;
         if (refused !== null) {
-            const site = refused.site;
-            if (site === null) {
-                output.refuse(refused.code, refused.message);
-            } else {
-                output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
-                const related = refused.related;
-                if (related !== null && related.instance === site.instance && related.source === site.source) {
-                    output.relate(related.start);
-                }
-            }
+            output.refusals.push(refused);
             return;
         }
         const project: borrow<JavaScriptProject | null> = emission.project;

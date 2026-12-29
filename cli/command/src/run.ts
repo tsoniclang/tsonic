@@ -1,6 +1,7 @@
 // The commands. A backend gives its target, and its `main` ends with the code that comes back.
 import { checkSource, programModules } from "@index";
-import { rowAt, rowCount } from "@platform/list";
+import type { SourceSite } from "@program/targets/refusal";
+import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Check } from "@public/check";
 import type { ModuleRow } from "@public/program";
@@ -10,7 +11,8 @@ import { cwd, stderr, stdout } from "node:process";
 import { Request, requestOf, usage } from "./arguments";
 import { Created, newPackage, newTarget } from "./output/create";
 import { plainName } from "./output/line";
-import { FileText, Findings } from "./output/finding";
+import { placeIn } from "./output/place";
+import { FileText, Finding, Findings, Location } from "./output/finding";
 import { Output } from "./output/output";
 import { checkLines, findingLines } from "./output/report";
 import { prepare, writeOutput } from "./output/write";
@@ -22,7 +24,7 @@ import { Collecting } from "./project/collect";
 import { Plan } from "./project/plan";
 import { Fields } from "./settings/fields";
 import { Settings, libraryNameIssue, noFields, readSettings, settingsName } from "./settings/package";
-import { Span, TextValue, Wrong } from "./settings/value";
+import { Span, TextValue } from "./settings/value";
 import type { Target } from "./target";
 
 const done: int32 = 0;
@@ -284,30 +286,33 @@ function finish<T extends Target>(
     return failed;
 }
 
-// The findings of a target with the paths and places of the sources.
+// Resolve each offset in its own installation, including a related use
+// inside a dependency whose module name may also occur in the program.
+function locationOf(modules: List<ModuleRow>, site: SourceSite): Location {
+    for (let i: uint32 = 0; i < rowCount(modules); i += 1) {
+        const module: borrow<ModuleRow> = rowAt(modules, i);
+        if (module.instance === site.instance && module.module === site.source) {
+            const path = module.path;
+            const text = isFile(path) ? fromBytes(readFileSync(path)) : null;
+            return new Location(path, text === null ? null : placeIn(text, site.start));
+        }
+    }
+    return new Location(settingsName, null);
+}
+
 function refused(program: Program, output: Output): Findings {
     let findings = new Findings();
     const modules = programModules(program);
     for (const row of output.refusals) {
-        let path = settingsName;
-        const wanted = row.module ?? "";
-        for (let position: uint32 = 0; position < rowCount(modules); position += 1) {
-            const module: borrow<ModuleRow> = rowAt(modules, position);
-            if (module.instance === row.instance && module.module === wanted) {
-                path = module.path;
-            }
+        const site = row.site;
+        if (site === null) {
+            findings.add(settingsName, row.code, row.message);
+            continue;
         }
-        const text = path !== settingsName && isFile(path) ? fromBytes(readFileSync(path)) : null;
-        if (text === null) {
-            findings.add(path, row.code, row.sentence);
-        } else {
-            const other = row.related;
-            const related = other === null ? null : new Span(other, other);
-            findings.wrong(
-                new FileText(path, text),
-                new Wrong(row.code, new Span(row.start, row.start), row.sentence, related),
-            );
-        }
+        const primary = locationOf(modules, site);
+        const other = row.related;
+        const related = other === null ? null : locationOf(modules, other);
+        findings.rows.push(new Finding(primary.path, primary.place, row.code, row.message, related));
     }
     return move(findings);
 }

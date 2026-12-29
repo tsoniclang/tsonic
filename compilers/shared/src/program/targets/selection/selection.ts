@@ -1,3 +1,4 @@
+import type { Origin } from "../../../core/storage/origin.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import { CallScope, Invocations, type Reached } from "./invocations.js";
 import type { ExternalId } from "../../../core/storage/key.js";
@@ -11,7 +12,7 @@ import type { ModuleId } from "../../../source/project.js";
 import { LoanFlow, LoanScope } from "../../loans/flow.js";
 import { BodyList } from "../../rows/body-list.js";
 import { Entry } from "../../rows/boundary.js";
-import type { Program } from "../../rows/program.js";
+import { type Program, type SourceSite, siteOf } from "../../rows/program.js";
 import { kindCallable, kindInterface } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import { Outside } from "../../types/outside.js";
@@ -47,13 +48,51 @@ export class ByName implements ImplicitlyCopyable {
 export type Choice = ById | ByName;
 
 export class SelectionIssue implements ImplicitlyCopyable {
+    // Only an entry lookup has a choice position. A demand failure belongs
+    // to the requesting package call, with the failed operation related.
     readonly position: uint32 | null;
     readonly reason: string;
 
-    constructor(position: uint32 | null, reason: string) {
+    readonly site: SourceSite | null;
+    readonly related: SourceSite | null;
+
+    constructor(position: uint32 | null, reason: string, site: SourceSite | null, related: SourceSite | null) {
+        this.site = site;
+        this.related = related;
         this.position = position;
         this.reason = reason;
     }
+}
+
+// Demand records the operation that selected each body. Walk only that
+// chain. A callback or recursive call may have many unrelated callers.
+function locatedIssue(
+    program: Program,
+    entries: List<Entry>,
+    demand: List<Demand>,
+    index: DemandIndex,
+    origin: Origin,
+    source: uint32 | null,
+    reason: string,
+): SelectionIssue {
+    const failed = siteOf(program, origin);
+    const owner = rowCount(entries) === 0 ? failed.instance : program.module(rowAt(entries, 0).root).packageInstance;
+    let body = source;
+    if (failed.instance !== owner) {
+        while (body !== null) {
+            const cause = index.cause(body);
+            if (cause === null) {
+                break;
+            }
+            const row = rowAt(demand, cause);
+            const caller = siteOf(program, row.origin);
+            if (caller.instance === owner) {
+                return new SelectionIssue(null, reason, caller, failed);
+            }
+            body = row.body;
+        }
+    }
+    return new SelectionIssue(null, reason, failed, null);
 }
 
 // A hidden payload contributes only at a selected construction. A value that
@@ -178,9 +217,27 @@ export class Selection {
             }
         }
         discovery.attributes(program, attributes);
-        const reason = discovery.jobs.issue ?? discovery.requests.reason ?? wakeIssue(program, index, executor);
-        const source = discovery.requests.site;
-        this.issue = reason === null ? null : new SelectionIssue(source === null ? null : source.body, reason);
+        const job = discovery.jobs.issue;
+        const source = job ?? discovery.requests.site;
+        const reason = job === null ? discovery.requests.reason : "Unresolved fresh job supplier";
+        if (reason !== null && source !== null) {
+            this.issue = locatedIssue(program, entries, demand, index, source.origin, source.body, reason);
+        } else {
+            const wake = wakeIssue(program, index, executor);
+            const frame = index.driver.frame;
+            this.issue =
+                wake === null || frame === null
+                    ? null
+                    : locatedIssue(
+                          program,
+                          entries,
+                          demand,
+                          index,
+                          program.instance(frame).origin,
+                          bodies.instance(frame),
+                          wake,
+                      );
+        }
         this.attributes = move(attributes);
         this.demand = move(demand);
         this.names = new TypeNames(program, entries);
@@ -198,6 +255,11 @@ export class Selection {
         this.contents = move(contents);
         this.bodies = move(bodies);
         this.entries = move(entries);
+    }
+
+    // Follow the same first-demand chain as for a missing job supplier or driver.
+    providerIssue(program: Program, demand: Demand, reason: string): SelectionIssue {
+        return locatedIssue(program, this.entries, this.demand, this.index, demand.origin, demand.body, reason);
     }
 
     needsExecutor(body: uint32): boolean {
@@ -229,12 +291,12 @@ export class Selection {
 function resolve(program: Program, choice: Choice, position: uint32): Entry | SelectionIssue {
     if (is<ById>(choice)) {
         if (choice.entry.position >= program.entries()) {
-            return new SelectionIssue(position, "InvalidId");
+            return new SelectionIssue(position, "InvalidId", null, null);
         }
         return program.entry(choice.entry.position);
     }
     if (!program.libraryRoot(choice.root)) {
-        return new SelectionIssue(position, "InvalidRoot");
+        return new SelectionIssue(position, "InvalidRoot", null, null);
     }
     let found: Entry | null = null;
     for (let i: uint32 = 0; i < program.entries(); i += 1) {
@@ -246,14 +308,14 @@ function resolve(program: Program, choice: Choice, position: uint32): Entry | Se
             continue;
         }
         if (found !== null && !found.instance.same(row.instance)) {
-            return new SelectionIssue(position, "Ambiguous");
+            return new SelectionIssue(position, "Ambiguous", null, null);
         }
         found = row;
     }
     if (found !== null) {
         return found;
     }
-    return new SelectionIssue(position, "Missing");
+    return new SelectionIssue(position, "Missing", null, null);
 }
 
 function entriesOf(program: Program, choices: List<Choice>): List<Entry> | SelectionIssue {
@@ -261,13 +323,13 @@ function entriesOf(program: Program, choices: List<Choice>): List<Entry> | Selec
     const main = program.main;
     if (main !== null) {
         if (rowCount(choices) !== 0) {
-            return new SelectionIssue(null, "ApplicationChoices");
+            return new SelectionIssue(null, "ApplicationChoices", null, null);
         }
         const instance = program.instance(main);
         appendRow(entries, new Entry(instance.module, instance.name, main, instance.origin));
     } else {
         if (rowCount(choices) === 0) {
-            return new SelectionIssue(null, "NoLibraryEntry");
+            return new SelectionIssue(null, "NoLibraryEntry", null, null);
         }
         for (let i: uint32 = 0; i < rowCount(choices); i += 1) {
             const entry = resolve(program, rowAt(choices, i), i);
@@ -277,7 +339,7 @@ function entriesOf(program: Program, choices: List<Choice>): List<Entry> | Selec
             for (let j: uint32 = 0; j < i; j += 1) {
                 const prior = rowAt(entries, j);
                 if (prior.root.same(entry.root) && prior.name === entry.name) {
-                    return new SelectionIssue(i, "Repeated");
+                    return new SelectionIssue(i, "Repeated", null, null);
                 }
             }
             appendRow(entries, entry);

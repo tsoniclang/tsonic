@@ -213,11 +213,37 @@ for (const [name, provider, body] of [
     test("a reached " + name + " requires a JavaScript provider at its use", () => {
         const cwd = project(threads + "export function main(): void { " + body + " }");
         const { stderr } = run(cwd, [command, "build"], { status: 1 });
-        const file = provider === "scope" ? "src/main.ts" : "node_modules/@tsonic/common/src/threads/jobs.ts";
-        assert.ok(stderr.startsWith(file + ":"), stderr);
+        assert.match(stderr, /^src\/main\.ts:2:\d+ JS_PROVIDER /);
         assert.ok(stderr.includes(" JS_PROVIDER " + provider + " has no JavaScript provider"), stderr);
+        if (provider === "scope") {
+            assert.doesNotMatch(stderr, /related/);
+        } else if (provider === "submit") {
+            assert.match(stderr, /run a job on another thread/);
+            assert.match(stderr, /related node_modules\/@tsonic\/common\/src\/threads\/notice\.js\.ts:\d+:\d+/);
+        } else {
+            assert.match(stderr, /related node_modules\/@tsonic\/common\/src\/threads\/jobs\.ts:\d+:\d+/);
+            assert.doesNotMatch(stderr, /run a job on another thread/);
+        }
     });
 }
+
+test("a pooled job is located in the requesting app module even when main is in a different file", () => {
+    const cwd = project('import { run } from "./work"; export function main(): void { run(); }');
+    writeFileSync(
+        join(cwd, "src/work.ts"),
+        threads +
+            `
+export function run(): void {
+    const answer = pooled<int32>(() => 42);
+}`,
+    );
+    const { stderr } = run(cwd, [command, "build"], { status: 1 });
+    assert.match(
+        stderr,
+        /^src\/work\.ts:4:\d+ JS_PROVIDER submit has no JavaScript provider to run a job on another thread/,
+    );
+    assert.match(stderr, /related node_modules\/@tsonic\/common\/src\/threads\/notice\.js\.ts:\d+:\d+/);
+});
 
 test("unreached job and scope operations do not demand a JavaScript provider", () => {
     const cwd = project(
