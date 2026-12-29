@@ -23,10 +23,17 @@ export function tidy(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>
 }
 
 /**
- * [lld] Same rewrite as tidy, with the group-local false literal when selection introduces a folded key
- * or guard. Ordinary tidy passes null. A missing required literal is an error in formation.
+ * [lld] For each decided choice that stays, supply the group literal matching its recorded
+ * answer. A missing required literal is an error in formation. Ordinary tidy passes two nulls.
  */
-export function trim(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>, fallback: ConstantId | null): Body {
+export function trim(
+    body: Body,
+    kept: Kept,
+    uses: Uses,
+    stamps: mut<BodyStamps>,
+    yes: ConstantId | null,
+    no: ConstantId | null,
+): Body {
     design();
 }
 

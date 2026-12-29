@@ -14,7 +14,7 @@ import { Kept } from "./kept.js";
 import { type Question } from "./question.js";
 
 /**
- * [lld] At each decided Choose, record the answer on Kept before entering the selected block, including an empty
+ * [lld] At each decided Choose, record the answer on Kept and enter its own list, including for an empty
  * block. An undecided test keeps the fork. A restarted loop forgets the previous round's answers. Keep the existing
  * silence and unwrap decisions for protected regions. Dropping a dead answer does not drop its operand effects.
  * Only this walk decides reachability. A link or a source span cannot decide which branch ran.

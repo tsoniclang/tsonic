@@ -8,7 +8,6 @@
  * body, every arrow, a requested operand, a generated clone and a second expansion of the same template.
  */
 
-import type { ConstantId } from "../core/storage/constant.js";
 import type { BodyRows } from "../core/bodies/body.js";
 import type { Local, ScopeRow } from "../core/bodies/links.js";
 import type { mut } from "../platform/core.js";
@@ -21,10 +20,10 @@ import type { Occurrences } from "./occurrences.js";
  * fill the four owned columns in reserved order. Check the sequence root, distinct use identities, declarations,
  * parents and forward references. A selected empty sequence survives even with no links. End all reads, then
  * call rows.seal exactly once with the remapped root, statements, expressions, bindings and scopes.
- * Fill ordinary expressions before appending folded predicates in statement order.
+ * Fill expressions and statements from the same retained occurrences.
  * No link list or owner is passed to seal. No old stamp, unresolved closed use or unfilled row may escape.
  */
-export function sealStructure(ids: Occurrences, rows: mut<BodyRows>, fallback: ConstantId | null): void {
+export function sealStructure(ids: Occurrences, rows: mut<BodyRows>): void {
     design();
 }
 
