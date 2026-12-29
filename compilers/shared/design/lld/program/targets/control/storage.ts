@@ -57,7 +57,12 @@ export function slotOf(code: Verified, subject: Subject): SlotId | null {
 }
 
 /** [lld] Follow a sole read loan and its widening conversions to the copied source, never through a named slot. */
-export function borrowedCopy(code: Verified, makers: Fillers, maker: OperationId): OperationId | null {
+export function borrowedCopy(
+    code: Verified,
+    makers: Fillers,
+    counts: Uint32Vector,
+    maker: OperationId,
+): OperationId | null {
     design();
 }
 
@@ -111,6 +116,6 @@ export function directCalls(code: Verified, makers: Fillers): Uint32Vector {
  * selector, repeatable computation, intervening change or suspension may
  * be introduced. A previously materialized value stays in its own home.
  */
-export function directSubjects(code: Verified, points: PointUses): Uint32Vector {
+export function directSubjects(code: Verified, points: PointUses, counts: Uint32Vector): Uint32Vector {
     design();
 }

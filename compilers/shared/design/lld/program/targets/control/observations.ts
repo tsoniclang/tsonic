@@ -132,6 +132,8 @@ export class Observations {
      * for the selection, the displaced value's end and installation.
      * SelectOnly does not fetch the contents of that location. The
      * first argument remains owned across a failing sibling until handoff.
+     * Count the direct non-write consumers of each slot once for switch
+     * subjects and read arguments, apart from transitive support demands.
      * For read arguments follow the delivered loan back through widening to
      * the original observation. Check stability through the whole call,
      * including mutable inputs of that same call.
