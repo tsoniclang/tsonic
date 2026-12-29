@@ -316,6 +316,7 @@ const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
     ["source/facts.HiddenStorage", words("present pending")],
     ["program/targets/selection/invocations.Reached", words("any body release value requirement")],
+    ["program/targets/selection/suppliers.Suppliers", words("carriesJob resolve input")],
     ["program/targets/selection/suppliers.InputSupplier", words("supplier invocation callExecutor endExecutor")],
     ["program/targets/selection/jobs.Supplier", words("source value operation body position")],
     ["program/rows/demand.UseSite", words("origin home source body operation")],
@@ -362,7 +363,6 @@ const fields = new Map([
     ],
     ["Outline", words("count size spot operation inside owner scope last scopeOf inBlock contains within")],
     ["Supply", words("at repeated")],
-    ["Suppliers", words("carriesJob resolve input")],
     ["PackedPlacement", words("type cap count at field alignment size stride")],
     [
         "Types",
