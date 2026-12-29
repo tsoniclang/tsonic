@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: whether the types that stand for type parameters have the shapes of their bounds
+ * Use the completed headers for shape and operator obligations of written arguments.
  * Excludes: where a shape comes from, which is in `signatures/contracts/contracts`
  */
 
@@ -23,7 +24,7 @@ export function meetsShape(
     design();
 }
 
-export function checkShapes(
+export function checkWrittenBounds(
     bindings: Bindings,
     headers: mut<Headers>,
     applications: List<Application | ConstructorUse>,
