@@ -1,4 +1,4 @@
-import { MachineTarget } from "../../core/operations/machine.js";
+import { MachineTarget, ReplaceValue } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
@@ -389,7 +389,8 @@ class Replay {
         }
         const source = is<Move>(op) ? rootOf(this.code, op.place) : null;
         const target = is<Call>(op) ? op.target : null;
-        const view = is<MachineTarget>(target) ? target.view : null;
+        const replacement = is<MachineTarget>(target) ? target.operation : null;
+        const view = is<ReplaceValue>(replacement) ? replacement.view : null;
         const facts: borrow<ConditionFacts | null> = this.facts;
         const former = view !== null && facts !== null && facts.duty(view).same(dutyNothing);
         const quiet = is<Widen>(op)

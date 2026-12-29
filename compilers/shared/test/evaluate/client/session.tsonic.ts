@@ -22,7 +22,7 @@ import type {
     ModuleConstantId,
 } from "../../../src/core/storage/key.js";
 import type { Cleanup, CleanupPart, Field } from "../../../src/core/storage/layout.js";
-import type { Run } from "../../../src/core/storage/run.js";
+import type { Run, ProgramPool } from "../../../src/core/storage/run.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import {
     Account,
@@ -108,7 +108,7 @@ class Rows implements Source, ConstantRows {
     value(id: ConstantId): Constant {
         return this.builder.rows.constants.at(id);
     }
-    fieldsOf(type: TypeId): Run<Field> | null {
+    fieldsOf(type: TypeId): Run<Field, ProgramPool> | null {
         return this.builder.rows.fieldsOf(type);
     }
     shared(type: TypeId): boolean {
@@ -120,16 +120,16 @@ class Rows implements Source, ConstantRows {
     delivery(id: DeliveryId): Delivery {
         return this.builder.rows.deliveries.at(id);
     }
-    field(run: Run<Field>, position: uint32): Field {
+    field(run: Run<Field, ProgramPool>, position: uint32): Field {
         return this.builder.rows.fields.at(this.builder.rows.pool.at(run, position));
     }
-    part(run: Run<CleanupPart>, position: uint32): CleanupPart {
+    part(run: Run<CleanupPart, ProgramPool>, position: uint32): CleanupPart {
         return this.builder.rows.parts.at(this.builder.rows.pool.at(run, position));
     }
-    component(run: Run<Constant>, position: uint32): ConstantId {
+    component(run: Run<Constant, ProgramPool>, position: uint32): ConstantId {
         return this.builder.rows.pool.at(run, position);
     }
-    change(run: Run<ChangedElement>, position: uint32): ChangedElement {
+    change(run: Run<ChangedElement, ProgramPool>, position: uint32): ChangedElement {
         return this.builder.rows.changes.at(this.builder.rows.pool.at(run, position));
     }
     target(delivery: Delivery, position: uint32): InstanceId {
@@ -154,10 +154,10 @@ class Rows implements Source, ConstantRows {
     addChange(this: mut<Rows>, row: ChangedElement): Id<ChangedElement> {
         return this.builder.rows.changes.add(row);
     }
-    components(this: mut<Rows>, ids: IdList<Constant>): Run<Constant> {
+    components(this: mut<Rows>, ids: IdList<Constant>): Run<Constant, ProgramPool> {
         return this.builder.rows.pool.run(ids);
     }
-    changes(this: mut<Rows>, ids: IdList<ChangedElement>): Run<ChangedElement> {
+    changes(this: mut<Rows>, ids: IdList<ChangedElement>): Run<ChangedElement, ProgramPool> {
         return this.builder.rows.pool.run(ids);
     }
 }

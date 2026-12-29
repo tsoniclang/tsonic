@@ -1,5 +1,5 @@
 import { atomicInteger } from "../types/builtins/orders.js";
-import { Atomic, FetchAdd, ListAction, MachineTarget, Pop, SliceAction } from "../core/operations/machine.js";
+import { Atomic, FetchAdd, ListAction, MachineTarget, listPop, SliceAction } from "../core/operations/machine.js";
 import { invalidOrder } from "./orders.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
@@ -130,7 +130,7 @@ export class Dimensions {
             }
             if (
                 is<ListAction>(operation) &&
-                is<Pop>(operation.action) &&
+                listPop.same(operation.action) &&
                 types.open(called.type) &&
                 !allowed(types, builtPop, map.type(called.type))
             ) {

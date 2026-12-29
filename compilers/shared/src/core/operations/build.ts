@@ -4,7 +4,7 @@ import type { ImplicitlyCopyable } from "../../platform/core.js";
 import type { ClosureId, DeliveryId } from "../storage/key.js";
 import type { Origin } from "../storage/origin.js";
 import type { PlaceId, Taken } from "../storage/place.js";
-import type { Run } from "../storage/run.js";
+import type { Run, BodyPool } from "../storage/run.js";
 import type { SlotId } from "../storage/slot.js";
 
 // An object under construction. Its fields are written one by one as places.
@@ -30,9 +30,9 @@ export class Complete implements ImplicitlyCopyable {
 export class ArrayBuild implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly type: TypeId;
-    readonly elements: Run<Taken>;
+    readonly elements: Run<Taken, BodyPool>;
 
-    constructor(result: SlotId, type: TypeId, elements: Run<Taken>) {
+    constructor(result: SlotId, type: TypeId, elements: Run<Taken, BodyPool>) {
         this.result = result;
         this.type = type;
         this.elements = elements;
@@ -67,11 +67,11 @@ export class Capture implements ImplicitlyCopyable {
 export class ClosureBuild implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly body: ClosureId;
-    readonly captures: Run<Capture>;
+    readonly captures: Run<Capture, BodyPool>;
     // Invocation of this arrow before it flows into a joined function value.
     readonly exclusive: boolean;
 
-    constructor(result: SlotId, body: ClosureId, captures: Run<Capture>, exclusive: boolean) {
+    constructor(result: SlotId, body: ClosureId, captures: Run<Capture, BodyPool>, exclusive: boolean) {
         this.result = result;
         this.body = body;
         this.captures = captures;
@@ -111,9 +111,9 @@ export class Widen implements ImplicitlyCopyable {
 // One text. A part is a text, a number or a truth value.
 export class Join implements ImplicitlyCopyable {
     readonly result: SlotId;
-    readonly parts: Run<Taken>;
+    readonly parts: Run<Taken, BodyPool>;
 
-    constructor(result: SlotId, parts: Run<Taken>) {
+    constructor(result: SlotId, parts: Run<Taken, BodyPool>) {
         this.result = result;
         this.parts = parts;
     }

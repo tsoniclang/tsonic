@@ -22,7 +22,7 @@ import {
     resource,
 } from "../../core/storage/layout.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, ProgramPool } from "../../core/storage/run.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
@@ -595,7 +595,7 @@ export class Layouts {
         parts: mut<IdList<CleanupPart>>,
         ends: boolean,
         rows: mut<ProgramRows>,
-    ): Run<Field> {
+    ): Run<Field, ProgramPool> {
         let fields = new IdList<Field>();
         for (let position: uint32 = 0; position < this.fieldCount(headers, type); position += 1) {
             const field = this.field(headers, type, position);

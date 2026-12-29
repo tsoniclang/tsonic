@@ -1,28 +1,28 @@
 import { validAtomicCall, validCollection } from "./machine.js";
 import {
     Atomic,
-    Allocate,
-    Capacity,
-    Enclose,
-    Exclusive,
-    Free,
+    storageAllocate,
+    storageCapacity,
+    interiorEnclose,
+    interiorExclusive,
+    storageFree,
     Interior,
-    Open,
+    interiorOpen,
     projection,
-    Put,
-    Read,
+    storagePut,
+    storageRead,
     Storage as BlockOperation,
-    Take,
-    Transfer,
-    Code8,
-    Code16,
+    storageTake,
+    storageTransfer,
+    scalarCode8,
+    scalarCode16,
     ErrorAction,
-    FromCode,
+    scalarFromCode,
     ListAction,
     machineFails,
     MachineTarget,
-    Message,
-    NativeError,
+    errorMessage,
+    errorNativeError,
     ReplaceValue,
     ScalarUnit,
     SliceAction,
@@ -369,13 +369,19 @@ function validCarrier(program: Program, body: Body, op: Call, target: MachineTar
     const storage = is<BlockOperation>(operation) ? operation.action : null;
     const cell = is<Interior>(operation) ? operation.action : null;
     const element = program.types.argument(target.type, 0);
-    const making = is<Allocate>(storage) || is<Enclose>(cell);
+    const making = (storage !== null && storageAllocate.same(storage)) || (cell !== null && interiorEnclose.same(cell));
     for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
         const input = body.taken(body.at(op.inputs, i));
-        const carrier = (i === 0 && !making) || (i === 2 && is<Transfer>(storage));
-        const value = (i === 0 && is<Enclose>(cell)) || (i === 2 && is<Put>(storage));
-        const consumes = !carrier || is<Free>(storage) || is<Open>(cell);
-        const changes = storage !== null ? !is<Read | Capacity>(storage) : is<Exclusive>(cell);
+        const carrier = (i === 0 && !making) || (i === 2 && storage !== null && storageTransfer.same(storage));
+        const value =
+            (i === 0 && cell !== null && interiorEnclose.same(cell)) ||
+            (i === 2 && storage !== null && storagePut.same(storage));
+        const consumes =
+            !carrier || (storage !== null && storageFree.same(storage)) || (cell !== null && interiorOpen.same(cell));
+        const changes =
+            storage !== null
+                ? !(storageRead.same(storage) || storageCapacity.same(storage))
+                : cell !== null && interiorExclusive.same(cell);
         const mode = consumes ? ownedPassing : changes ? mutablePassing : readPassing;
         if (is<Id<Slot>>(input) ? !body.slot(input).content.same(mode) : !mode.owned()) {
             return false;
@@ -393,14 +399,19 @@ function validCarrier(program: Program, body: Body, op: Call, target: MachineTar
     }
     const result = op.result;
     const loan = projection(target);
-    if (!making && loan === null && !is<Capacity | Take>(storage) && !is<Open>(cell)) {
+    if (
+        !making &&
+        loan === null &&
+        !((storage !== null && storageCapacity.same(storage)) || (storage !== null && storageTake.same(storage))) &&
+        !(cell !== null && interiorOpen.same(cell))
+    ) {
         return result === null;
     }
     if (result === null || !body.slot(result).content.same(loan ?? ownedPassing)) {
         return false;
     }
     const type = body.slot(result).type;
-    if (is<Capacity>(storage)) {
+    if (storage !== null && storageCapacity.same(storage)) {
         return program.types.kind(type).same(kindUInt32);
     }
     return type.same(making ? target.type : element);
@@ -449,7 +460,7 @@ function validMachineCall(program: Program, body: Body, op: Call, target: Machin
     const actual = is<Id<Slot>>(input) ? body.slot(input).type : storedType(program.value(input));
     const owned = !is<Id<Slot>>(input) || body.slot(input).content.owned();
     if (is<ErrorAction>(action)) {
-        if (is<Message>(action.action)) {
+        if (errorMessage.same(action.action)) {
             return (
                 types.kind(type).same(kindError) &&
                 types.kind(output).same(kindString) &&
@@ -461,7 +472,7 @@ function validMachineCall(program: Program, body: Body, op: Call, target: Machin
         if (!owned || !output.same(type) || !types.kind(type).same(kindError)) {
             return false;
         }
-        if (is<NativeError>(action.action)) {
+        if (errorNativeError.same(action.action)) {
             return actual !== null && types.kind(actual).same(kindNominal);
         }
         return actual === null || types.kind(actual).same(kindString);
@@ -470,10 +481,10 @@ function validMachineCall(program: Program, body: Body, op: Call, target: Machin
         return false;
     }
     const unit = action.action;
-    if (is<FromCode>(unit)) {
+    if (scalarFromCode.same(unit)) {
         return owned && types.kind(type).same(kindUInt32) && types.kind(output).same(kindChar);
     }
-    const kind = is<Code8>(unit) ? kindUInt8 : is<Code16>(unit) ? kindUInt16 : kindUInt32;
+    const kind = scalarCode8.same(unit) ? kindUInt8 : scalarCode16.same(unit) ? kindUInt16 : kindUInt32;
     return types.kind(type).same(kindChar) && types.kind(output).same(kind);
 }
 

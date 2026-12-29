@@ -4,7 +4,7 @@ import type { IdList } from "../../base/identity/list.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { Place, type PlaceId, type Step, stepType, TargetStep, type Taken } from "../../core/storage/place.js";
-import { Run } from "../../core/storage/run.js";
+import { Run, type BodyPool } from "../../core/storage/run.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Pin, Unpin } from "../../core/operations/transfer.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
@@ -76,7 +76,7 @@ export function pinParent(
         return null;
     }
     const type = count === 0 ? data.slots.at(root).type : stepType(data.steps.at(data.pool.at(path, count - 1)));
-    const parent = new Place(root, new Run<Step>(path.first, count), type);
+    const parent = new Place(root, new Run<Step, BodyPool>(path.first, count), type);
     const id = frame.builder.rows.places.add(parent);
     return hold(frame, node, id);
 }

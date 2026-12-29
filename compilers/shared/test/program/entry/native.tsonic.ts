@@ -38,7 +38,7 @@ import {
     type Start,
     type StartId,
 } from "../../../src/core/bodies/release.js";
-import type { Run } from "../../../src/core/storage/run.js";
+import type { Run, VerifiedPool } from "../../../src/core/storage/run.js";
 import { localSlot, type Slot, type SlotId, SlotUse } from "../../../src/core/storage/slot.js";
 import { Borrow } from "../../../src/core/operations/transfer.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
@@ -234,12 +234,12 @@ export function maker(program: Program, body: uint32, name: string): uint32 | nu
     return null;
 }
 
-function rootAt(code: Verified, live: Run<LivePlace>, position: uint32): SlotId | null {
+function rootAt(code: Verified, live: Run<LivePlace, VerifiedPool>, position: uint32): SlotId | null {
     const root = code.body.rows.places.at(code.facts.live.at(code.facts.pool.at(live, position)).place).root;
     return is<Id<Slot>>(root) ? root : null;
 }
 
-function lives(code: Verified, live: Run<LivePlace>, slot: SlotId): boolean {
+function lives(code: Verified, live: Run<LivePlace, VerifiedPool>, slot: SlotId): boolean {
     for (let position: uint32 = 0; position < live.count; position += 1) {
         const root = rootAt(code, live, position);
         if (root !== null && root.same(slot)) {
@@ -250,7 +250,7 @@ function lives(code: Verified, live: Run<LivePlace>, slot: SlotId): boolean {
 }
 
 // How many slots a target needs to make this loan again although they are not in the list.
-function lost(code: Verified, live: Run<LivePlace>, loan: Borrow): uint32 {
+function lost(code: Verified, live: Run<LivePlace, VerifiedPool>, loan: Borrow): uint32 {
     const place = code.body.rows.places.at(loan.place);
     const root = place.root;
     let count: uint32 = is<Id<Slot>>(root) && !lives(code, live, root) ? 1 : 0;

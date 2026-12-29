@@ -3,7 +3,7 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { ConstantId } from "./constant.js";
 import type { ModuleConstantId } from "./key.js";
-import type { Run } from "./run.js";
+import type { Run, BodyPool } from "./run.js";
 import { Slot, type SlotId } from "./slot.js";
 
 // Each step carries the type that results from it.
@@ -67,9 +67,9 @@ export class MemberField implements ImplicitlyCopyable {
 export class SharedStep implements ImplicitlyCopyable {
     readonly name: string;
     readonly type: TypeId;
-    readonly fields: Run<MemberField>;
+    readonly fields: Run<MemberField, BodyPool>;
 
-    constructor(name: string, type: TypeId, fields: Run<MemberField>) {
+    constructor(name: string, type: TypeId, fields: Run<MemberField, BodyPool>) {
         this.name = name;
         this.type = type;
         this.fields = fields;
@@ -107,10 +107,10 @@ export type PlaceRoot = SlotId | ModuleConstantId;
 
 export class Place implements ImplicitlyCopyable {
     readonly root: PlaceRoot;
-    readonly steps: Run<Step>;
+    readonly steps: Run<Step, BodyPool>;
     readonly type: TypeId;
 
-    constructor(root: PlaceRoot, steps: Run<Step>, type: TypeId) {
+    constructor(root: PlaceRoot, steps: Run<Step, BodyPool>, type: TypeId) {
         this.root = root;
         this.steps = steps;
         this.type = type;

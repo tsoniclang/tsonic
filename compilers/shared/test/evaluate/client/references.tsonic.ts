@@ -1,4 +1,4 @@
-import { ListAction, MachineTarget, Push, ReplaceValue } from "../../../src/core/operations/machine.js";
+import { ListAction, MachineTarget, listPush, ReplaceValue } from "../../../src/core/operations/machine.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Block } from "../../../src/core/storage/block.js";
@@ -10,7 +10,7 @@ import { Arithmetic, below, Bound, OpenCompute, through, Test } from "../../../s
 import { ScopeMark } from "../../../src/core/storage/marks.js";
 import { type Operation, OperationRow } from "../../../src/core/operations/operation.js";
 import { Place, type Step, type Taken } from "../../../src/core/storage/place.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool } from "../../../src/core/storage/run.js";
 import { localSlot, Slot } from "../../../src/core/storage/slot.js";
 import { Borrow, Write } from "../../../src/core/operations/transfer.js";
 import { ScalarConstant } from "../../../src/core/storage/constant.js";
@@ -83,7 +83,7 @@ class Everything implements Shapes {
 function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<Place>): Operation {
     const slot = new Id<Slot>(0);
     const value: Taken = slot;
-    const none = new Run<Taken>(0, 0);
+    const none = new Run<Taken, BodyPool>(0, 0);
     const one = sample.type(1);
     const two = sample.type(2);
     if (name === "Begin") {
@@ -108,10 +108,10 @@ function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<
         return new OpenCompute(slot, new OpenOperation(opAdd, one), place, place, false);
     }
     if (name === "MachineTarget") {
-        return new Call(slot, new MachineTarget(new ReplaceValue(), one, two), none);
+        return new Call(slot, new MachineTarget(new ReplaceValue(two), one), none);
     }
     if (name === "ElementAccess") {
-        return new Call(slot, new MachineTarget(new ListAction(new Push(), null), one, null), none);
+        return new Call(slot, new MachineTarget(new ListAction(listPush), one), none);
     }
     let arms = new IdList<TypeRow>();
     arms.append(one);
@@ -119,7 +119,7 @@ function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<
         return new Test(slot, place, rows.pool.run(arms), null, two);
     }
     if (name === "Test with a shape") {
-        return new Test(slot, place, new Run<TypeRow>(0, 0), one, two);
+        return new Test(slot, place, new Run<TypeRow, BodyPool>(0, 0), one, two);
     }
     throw new Error("Unknown operation");
 }
@@ -129,12 +129,12 @@ function template(sample: Sample, name: string): Body {
     const type = sample.type(count);
     rows.scopes.add(new ScopeMark());
     rows.slots.add(new Slot(localSlot, type, ownedPassing, null, new Id<ScopeMark>(0)));
-    const place = rows.places.add(new Place(new Id<Slot>(0), new Run<Step>(0, 0), type));
+    const place = rows.places.add(new Place(new Id<Slot>(0), new Run<Step, BodyPool>(0, 0), type));
     let operations = new IdList<OperationRow>();
     const row = operation(sample, name, rows, place);
     operations.append(rows.operations.add(new OperationRow(origin(), row)));
     const root: Block = rows.block(operations);
-    const none = new Run<Slot>(0, 0);
+    const none = new Run<Slot, BodyPool>(0, 0);
     return new Body(move(rows), none, none, null, root);
 }
 
@@ -171,7 +171,8 @@ function digits(sample: Sample, rows: BodyRows, row: Operation): uint32 {
         if (elements !== null) {
             return sample.closed(elements.type);
         }
-        const view = target.view;
+        const action = target.operation;
+        const view = is<ReplaceValue>(action) ? action.view : null;
         return view === null ? 0 : sample.closed(target.type) * 10 + sample.closed(view);
     }
     if (is<Test>(row)) {

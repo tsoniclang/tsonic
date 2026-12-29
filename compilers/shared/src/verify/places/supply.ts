@@ -1,4 +1,4 @@
-import { Enclose, Interior, MachineTarget, Open } from "../../core/operations/machine.js";
+import { interiorEnclose, Interior, MachineTarget, interiorOpen } from "../../core/operations/machine.js";
 import type { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { noMembers } from "../../base/identity/sets.js";
@@ -89,7 +89,9 @@ export function pooled(
 export function callLoans(ledger: mut<Ledger>, held: Lending, row: Call, loans: mut<List<SupportId>>): void {
     const target = row.target;
     const cell =
-        is<MachineTarget>(target) && is<Interior>(target.operation) && is<Enclose | Open>(target.operation.action);
+        is<MachineTarget>(target) &&
+        is<Interior>(target.operation) &&
+        (interiorEnclose.same(target.operation.action) || interiorOpen.same(target.operation.action));
     if (cell || ledger.evidence.launches(target)) {
         const job = inputOf(ledger.body, row, cell ? 0 : 1);
         if (is<Id<Slot>>(job)) {

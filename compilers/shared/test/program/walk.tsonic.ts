@@ -22,7 +22,7 @@ import {
     Start,
 } from "../../src/core/bodies/release.js";
 import { Raising, Returning, Void } from "../../src/core/bodies/ways.js";
-import { Run } from "../../src/core/storage/run.js";
+import { Run, type VerifiedPool } from "../../src/core/storage/run.js";
 import { SlotName } from "../../src/core/storage/slot.js";
 import { Facts, releaseFailureOnly, Verified } from "../../src/core/bodies/verified.js";
 import {
@@ -114,7 +114,7 @@ export function releases(): boolean {
     const failure = facts.routes.add(new Route(new Raising(error), null, new CallerError(error)));
     const step = facts.releases.add(new Release(place, type, always, false));
     const action = facts.actions.add(
-        new Action(scope, new RunEnd(step), null, new Possible(failure), new Run<FlagChange>(0, 0)),
+        new Action(scope, new RunEnd(step), null, new Possible(failure), new Run<FlagChange, VerifiedPool>(0, 0)),
     );
     const result = new Void();
     const normal = facts.routes.add(new Route(new Returning(result), action, new Caller(result)));

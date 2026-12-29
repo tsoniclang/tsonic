@@ -22,7 +22,7 @@ import {
     TargetStep,
 } from "../../core/storage/place.js";
 import { Pool } from "../../core/storage/pool.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, ReadPool } from "../../core/storage/run.js";
 import { InputSlot, type Slot, SlotUse, constantSlot, isTemporary } from "../../core/storage/slot.js";
 import { base, lentSlots, type SlotAccess, whole } from "./slot-access.js";
 import type { BodyRows } from "../../core/bodies/body.js";
@@ -61,8 +61,8 @@ export interface ReadRule {
 export class Original implements ImplicitlyCopyable {
     readonly copy: OperationId;
     readonly place: PlaceId;
-    readonly via: Run<OperationRow>;
-    constructor(copy: OperationId, place: PlaceId, via: Run<OperationRow>) {
+    readonly via: Run<OperationRow, ReadPool>;
+    constructor(copy: OperationId, place: PlaceId, via: Run<OperationRow, ReadPool>) {
         this.copy = copy;
         this.place = place;
         this.via = via;
@@ -261,7 +261,7 @@ export class Sources {
             : null;
     }
 
-    observe(this: mut<Sources>, id: OperationId, use: Use, pool: mut<Pool>): Observation | null {
+    observe(this: mut<Sources>, id: OperationId, use: Use, pool: mut<Pool<ReadPool>>): Observation | null {
         const op = this.code.body.row(id).operation;
         const test = is<Test | Compare>(op);
         if (!test && (!is<Call>(op) || !use.access.read() || use.until.count !== 0)) {

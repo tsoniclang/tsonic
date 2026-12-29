@@ -1,3 +1,4 @@
+import { roleTaskUncaught, roleFailureHost, roleFailureClaim } from "../../source/facts.js";
 import { Asked } from "../../signatures/descriptions/described.js";
 import { Selected } from "../../typing/rows/targets.js";
 import { Driver, EntryPoints } from "../rows/driver.js";
@@ -475,9 +476,9 @@ export class DriverBindings {
             return false;
         }
         const role =
-            input.slot === "uncaught" ? "task.uncaught" : input.slot === "host" ? "failure.host" : "failure.claim";
+            input.slot === "uncaught" ? roleTaskUncaught : input.slot === "host" ? roleFailureHost : roleFailureClaim;
         const runtime = headers.rules(header.external).effects.runtime;
-        if (runtime === null || runtime !== role) {
+        if (!role.same(runtime)) {
             return false;
         }
         const target = new Selected(id, null, noArguments, header, null);

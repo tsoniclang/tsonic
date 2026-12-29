@@ -9,7 +9,7 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Bodies } from "../search/bodies.js";
 import { Demand, demandGroup } from "../applications/demand.js";
 import { Initializers } from "../templates/initializers.js";
-import { type Asked, CallsAndClaims, OnlyCalls, PrivateGroup, Reached, requestsIn } from "./private.js";
+import { type Asked, groupCallsAndClaims, groupOnlyCalls, PrivateGroup, Reached, requestsIn } from "./private.js";
 import { type Evaluations } from "./outcomes.js";
 import { ProgramRows } from "../rows/program.js";
 import type { Waiting } from "../search/waiting.js";
@@ -78,7 +78,7 @@ export class Constants {
             move(helpers),
             applied,
             createList<Waiting>(),
-            new OnlyCalls(),
+            groupOnlyCalls,
         );
         const nothing: Asked | null = null;
         let group = new PrivateGroup(bindings, this.requests, reached, nothing);
@@ -107,7 +107,7 @@ export class Constants {
             bodies.selected(),
             bodies.applied(),
             createList<Waiting>(),
-            new CallsAndClaims(),
+            groupCallsAndClaims,
         );
         const nothing: Asked | null = null;
         let group = new PrivateGroup(demand.bindings, this.requests, reached, nothing);

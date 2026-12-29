@@ -1,8 +1,8 @@
 import type { Verified } from "../../core/bodies/verified.js";
 // LLD S4, part 26 §2. All three loans project the same backing cell.
-import { Enclose, type InteriorKind, Open } from "../../core/operations/machine.js";
-import { is, type borrow, type mut } from "../../platform/core.js";
-import { UnsafeCell } from "../../types/rows/carrier.js";
+import { interiorEnclose, type InteriorMethod, interiorOpen } from "../../core/operations/machine.js";
+import { type borrow, type mut } from "../../platform/core.js";
+import { carrierUnsafeCell } from "../../types/rows/carrier.js";
 import type { Account } from "../state/account.js";
 import { give, type Instruction, inputOf, resultOf, take } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
@@ -17,17 +17,17 @@ export function interior(
     source: Source,
     account: mut<Account>,
     site: Instruction,
-    action: InteriorKind,
+    action: InteriorMethod,
 ): Escaped | null {
     const code: borrow<Verified> = site.code;
     const call = site.call;
     const result = resultOf(call);
-    if (is<Enclose>(action)) {
+    if (interiorEnclose.same(action)) {
         const cell = take(machine, source, account, code, inputOf(code, call, 0));
         if (cell === null || !account.takeObject(1)) {
             return null;
         }
-        const box = machine.memory.allocate(1, new Allocation(site.type, new UnsafeCell(), false));
+        const box = machine.memory.allocate(1, new Allocation(site.type, carrierUnsafeCell, false));
         machine.memory.write(box, 0, cell);
         give(machine, result, plainCell(box));
     } else {
@@ -36,7 +36,7 @@ export function interior(
         if (cell.value === null) {
             return violation(machine, source, "The interior cell was already opened");
         }
-        if (is<Open>(action)) {
+        if (interiorOpen.same(action)) {
             machine.memory.write(box, 0, emptyCell);
             machine.memory.retire(box);
             give(machine, result, cell);

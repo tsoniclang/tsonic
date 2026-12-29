@@ -84,7 +84,7 @@ import {
 } from "../../../src/core/bodies/ways.js";
 import { LoopMark, rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Place, type Step, type Taken } from "../../../src/core/storage/place.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool, type ProgramPool, type VerifiedPool } from "../../../src/core/storage/run.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Table } from "../../../src/base/identity/table.js";
@@ -204,7 +204,7 @@ export function cleanupForms(): boolean {
     const release = facts.releases.add(new Release(new Id<Place>(0), new Id<TypeRow>(0), always, false));
     const work = new RunEnd(release);
     const action = facts.actions.add(
-        new Action(rootScope(), work, null, new Possible(failed), new Run<FlagChange>(0, 0)),
+        new Action(rootScope(), work, null, new Possible(failed), new Run<FlagChange, VerifiedPool>(0, 0)),
     );
     const result = new Void();
     const ordinary = facts.routes.add(new Route(new Returning(result), action, new Caller(result)));
@@ -247,7 +247,7 @@ export function tableForms(): boolean {
     let rows = new ProgramRows();
     rows.addEvidence(list, false, false);
     rows.addEvidence(task, false, false);
-    rows.addCleanup(new Cleanup(task, null, new Run<CleanupPart>(0, 0)));
+    rows.addCleanup(new Cleanup(task, null, new Run<CleanupPart, ProgramPool>(0, 0)));
     const root = new Id<ModuleKey>(0);
     const language = new Id<ModuleKey>(1);
     rows.modules.append(new Module("demo", "main", "main.ts"));
@@ -311,7 +311,7 @@ export function emptyEntries(): boolean {
     let ops = new IdList<OperationRow>();
     ops.append(rows.operations.add(new OperationRow(origin, new Loop(mark, empty, empty))));
     const root = rows.block(ops);
-    const slots = new Run<Slot>(0, 0);
+    const slots = new Run<Slot, BodyPool>(0, 0);
     const body = new Body(move(rows), slots, slots, null, root);
     let facts = new Facts(releaseFailureOnly);
     facts.blocks = blockOccurrences(body);
@@ -344,7 +344,7 @@ export function blockOrder(): boolean {
     const loop = rows.operations.add(new OperationRow(origin, new Loop(mark, round, empty)));
     ops.append(loop);
     const root = rows.block(ops);
-    const slots = new Run<Slot>(0, 0);
+    const slots = new Run<Slot, BodyPool>(0, 0);
     const body = new Body(move(rows), slots, slots, null, root);
     const tree = new Outline(body);
     const blocks = blockOccurrences(body);
@@ -412,7 +412,7 @@ function statement(rows: mut<BodyRows>, operation: Operation): void {
     rows.operations.add(new OperationRow(origin, operation));
 }
 function invoke(id: uint32, result: Id<Slot> | null): Call {
-    return new Call(result, new Id<ExternalKey>(id), new Run<Taken>(0, 0));
+    return new Call(result, new Id<ExternalKey>(id), new Run<Taken, BodyPool>(0, 0));
 }
 function statements(rows: mut<BodyRows>, change: string): void {
     const loop = rows.loops.add(new LoopMark());
@@ -465,10 +465,10 @@ function makeBody(t: TicketTypes, change: string): Body {
     for (let i: uint32 = 0; i < 5; i += 1) {
         const base = slot(i === 3 && change === "place" ? 1 : i);
         const type = i === 3 && change === "guard" ? t.error : rows.slots.at(slot(i)).type;
-        rows.places.add(new Place(base, new Run<Step>(0, 0), type));
+        rows.places.add(new Place(base, new Run<Step, BodyPool>(0, 0), type));
     }
     if (change === "unused") {
-        rows.places.add(new Place(slot(63), new Run<Step>(0, 0), t.test));
+        rows.places.add(new Place(slot(63), new Run<Step, BodyPool>(0, 0), t.test));
     }
     statements(rows, change);
     const root = part(rows, 0, null);
@@ -476,7 +476,7 @@ function makeBody(t: TicketTypes, change: string): Body {
     if (change === "neighbor") {
         rows.pool.single(slot(0));
     }
-    let body = new Body(move(rows), input, change === "capture" ? input : new Run<Slot>(0, 0), null, root);
+    let body = new Body(move(rows), input, change === "capture" ? input : new Run<Slot, BodyPool>(0, 0), null, root);
     body.error = slot(change === "error" ? 3 : 1);
     return move(body);
 }
@@ -492,8 +492,14 @@ function imported(rows: mut<ProgramRows>, types: Types, index: uint32, name: str
     );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules(name, true, effects, null, move(inputs));
-    const signature = new CallSignature(new Run<Input>(0, 0), false, result, ownedPassing, types.ownedBinding());
-    const application = new Application(null, new Run<TypeRow>(0, 0));
+    const signature = new CallSignature(
+        new Run<Input, ProgramPool>(0, 0),
+        false,
+        result,
+        ownedPassing,
+        types.ownedBinding(),
+    );
+    const application = new Application(null, new Run<TypeRow, ProgramPool>(0, 0));
     rows.externals.append(new External(source, new Overload(null, 0, null), application, signature, move(rules)));
 }
 
@@ -508,10 +514,10 @@ function definitions(types: Types, t: TicketTypes, hook: Id<InstanceKey> | null,
             ? new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "Ticket")
             : new ClassForm(false, null, false, null);
     if (owner.same(t.ticket)) {
-        rows.addClass(new ClassLayout(originAt(1), owner, "Ticket", form, new Run<Field>(0, 0)));
+        rows.addClass(new ClassLayout(originAt(1), owner, "Ticket", form, new Run<Field, ProgramPool>(0, 0)));
     }
     rows.addEvidence(owner, false, false);
-    rows.addCleanup(new Cleanup(owner, hook, new Run<CleanupPart>(0, 0)));
+    rows.addCleanup(new Cleanup(owner, hook, new Run<CleanupPart, ProgramPool>(0, 0)));
     return move(rows);
 }
 
@@ -520,7 +526,7 @@ export function ticketImports(types: Types, t: TicketTypes): ProgramRows {
     rows.modules.append(new Module("ticket", "run", "run.ts"));
     rows.modules.append(new Module("", "", ""));
     rows.addEvidence(t.task, false, false);
-    rows.addCleanup(new Cleanup(t.task, null, new Run<CleanupPart>(0, 0)));
+    rows.addCleanup(new Cleanup(t.task, null, new Run<CleanupPart, ProgramPool>(0, 0)));
     imported(rows, types, 0, "more", t.test);
     imported(rows, types, 1, "check", t.nothing);
     imported(rows, types, 2, "tick", t.task);
@@ -587,7 +593,7 @@ function plain(f: mut<Facts>, index: uint32, way: EdgeWay, to: Destination): Id<
     if (way.same(wayCompleted)) {
         leaving(f, s, index, way, null);
     } else {
-        f.spans.append(new Run<ScopeExit>(0, 0));
+        f.spans.append(new Run<ScopeExit, VerifiedPool>(0, 0));
     }
     return s;
 }
@@ -604,7 +610,7 @@ function departure(f: mut<Facts>, index: uint32, way: EdgeWay, reason: Reason, w
 function excluded(f: mut<Facts>, index: uint32, w: WaitingId | null): void {
     const context = contextOf(f, w);
     startAt(f, new Start(new Edge(op(index), wayFailed), w, context.closing), null);
-    f.spans.append(new Run<ScopeExit>(0, 0));
+    f.spans.append(new Run<ScopeExit, VerifiedPool>(0, 0));
 }
 
 function finalEdges(f: mut<Facts>, index: uint32): void {
@@ -623,7 +629,7 @@ function finalEdges(f: mut<Facts>, index: uint32): void {
     }
 }
 
-function waits(f: mut<Facts>, live: Run<LivePlace>): void {
+function waits(f: mut<Facts>, live: Run<LivePlace, VerifiedPool>): void {
     const success = plain(f, 11, wayCompleted, new Completed(op(9)));
     const error = departure(f, 11, wayFailed, new Raising(slot(1)), new Id<Waiting>(1));
     const close = departure(f, 11, wayClosed, new ClosingBody(null), new Id<Waiting>(2));
@@ -634,10 +640,10 @@ function waits(f: mut<Facts>, live: Run<LivePlace>): void {
     const frame = f.frames.add(new Frame(op(11), live, null, details));
     const route = path(f, new Normal(), null, new Paused(op(11), frame), new Context(null, null));
     startAt(f, new Start(new Suspend(op(11)), null, null), route);
-    f.spans.append(new Run<ScopeExit>(0, 0));
+    f.spans.append(new Run<ScopeExit, VerifiedPool>(0, 0));
 }
 
-function edges(f: mut<Facts>, i: uint32, live: Run<LivePlace>): void {
+function edges(f: mut<Facts>, i: uint32, live: Run<LivePlace, VerifiedPool>): void {
     const loop = new Id<LoopMark>(0);
     if (i === 0) {
         const route = path(f, new Normal(), new Id<Action>(1), new Caller(new Void()), new Context(null, null));
@@ -677,7 +683,7 @@ function edges(f: mut<Facts>, i: uint32, live: Run<LivePlace>): void {
     }
 }
 
-function resumptions(f: mut<Facts>, d: Id<Action>): Run<Waiting> {
+function resumptions(f: mut<Facts>, d: Id<Action>): Run<Waiting, VerifiedPool> {
     const out = new Context(null, null);
     const caller = path(f, new Normal(), null, new Completed(op(0)), out);
     const error = path(f, new Raising(slot(2)), d, new CallerError(slot(2)), out);
@@ -704,17 +710,22 @@ function boundaries(f: mut<Facts>, x: Id<Action>, d: Id<Action>): void {
     const choice = startAt(f, new Start(new Empty(new Id<Block>(5)), null, null), yes);
     const close = startAt(f, new Start(new FailedEnd(x), null, closing), null);
     while (f.spans.count() < f.starts.count()) {
-        f.spans.append(new Run<ScopeExit>(0, 0));
+        f.spans.append(new Run<ScopeExit, VerifiedPool>(0, 0));
     }
     f.boundaries.append(f.pool.run(root));
     f.boundaries.append(f.pool.single(step));
     f.boundaries.append(f.pool.single(choice));
-    f.boundaries.append(new Run<Start>(0, 0));
+    f.boundaries.append(new Run<Start, VerifiedPool>(0, 0));
     f.boundaries.append(f.pool.single(close));
-    f.boundaries.append(new Run<Start>(0, 0));
+    f.boundaries.append(new Run<Start, VerifiedPool>(0, 0));
 }
 
-function operationFacts(f: mut<Facts>, i: uint32, waiting: Run<Waiting>, live: Run<LivePlace>): void {
+function operationFacts(
+    f: mut<Facts>,
+    i: uint32,
+    waiting: Run<Waiting, VerifiedPool>,
+    live: Run<LivePlace, VerifiedPool>,
+): void {
     const first = f.starts.count();
     edges(f, i, live);
     let ids = new IdList<Start>();
@@ -724,11 +735,11 @@ function operationFacts(f: mut<Facts>, i: uint32, waiting: Run<Waiting>, live: R
     const starts = f.pool.run(ids);
     const uses = data(f, i);
     const observed = new Outcome(true, i === 8 || i === 11, i !== 6);
-    const frames = i === 11 ? live : new Run<LivePlace>(0, 0);
-    const saved = i === 0 ? waiting : new Run<Waiting>(0, 0);
+    const frames = i === 11 ? live : new Run<LivePlace, VerifiedPool>(0, 0);
+    const saved = i === 0 ? waiting : new Run<Waiting, VerifiedPool>(0, 0);
     f.operations.append(new OperationFacts(observed, starts, frames, saved, uses));
     f.conversion.append(null);
-    f.prefix.append(new Run<Prefix>(0, 0));
+    f.prefix.append(new Run<Prefix, VerifiedPool>(0, 0));
 }
 
 function makeFacts(body: Body, t: TicketTypes, change: string): Facts {
@@ -790,7 +801,7 @@ export function addRun(types: Types, t: TicketTypes, rows: mut<ProgramRows>, cod
 function offer(types: Types, t: TicketTypes, rows: mut<ProgramRows>, code: owned<Verified>, change: string): void {
     const module = new Id<ModuleKey>(0);
     const definition = new Definition(originAt(0), module, "run");
-    const application = new Application(null, new Run<TypeRow>(0, 0));
+    const application = new Application(null, new Run<TypeRow, ProgramPool>(0, 0));
     const input = rows.inputs.add(new Input(change === "input" ? t.test : t.ticket, ownedPassing));
     const signature = new CallSignature(
         rows.pool.single(input),
