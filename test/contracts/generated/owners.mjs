@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 const root = process.env.TSONIC_ROOT ?? resolve(import.meta.dirname, "../../../../tsonic");
 const shared = file => import(pathToFileURL(join(root, "test/cases/generated/forms", file)));
-const { formsOf } = await shared("programs.mjs");
+const { compareForms } = await shared("programs.mjs");
 const { sequences } = await shared("values.mjs");
 
 function handles(name) {
@@ -21,16 +21,11 @@ function holdValue(log: Logs): Held { return new Owner<Bad>(new Bad(log)); }`,
     };
 }
 
-export function* independentOwners(size, fixture = sequences) {
+export async function independentOwners(compiler, size, options, fixture = sequences) {
+    const counts = new Map();
     for (const name of ["Arc", "Rc"]) {
         const inputs = { ...fixture, handles: handles(name) };
-        for (let seed = 1; seed <= size; seed++) {
-            const members = [];
-            for (const [form, source] of Object.entries(formsOf(seed, inputs))) {
-                const refused = seed === 7 ? Array(form.startsWith("generic") ? 1 : 4).fill("CLOSE01") : null;
-                members.push({ name: `${name} ${seed} ${form}`, source, turn: true, boundary: inputs.boundary, refused });
-            }
-            yield members;
-        }
+        counts.set(name, await compareForms(compiler, size, options, inputs));
     }
+    return counts;
 }
