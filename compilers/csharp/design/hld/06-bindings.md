@@ -29,7 +29,7 @@ Use part 1 for required providers, including layout references without calls.
 Inspect evaluated Compile items except prior output. Keep one compilation per source project and selected framework. Parse a linked file in each owning project with its Using items, language version and effective defines. Resolve partial types in that compilation. Pass dependencies by project reference within this graph and use the selected images for ordinary references. Respect ReferenceOutputAssembly and DisableTransitiveProjectReferences.
 Return one metadata image per source project. Associate each import with the declarations in its own file and project. Only add sources without an SDK owner to the consuming project. Check the imported provider's project reference before inspection.
 Do not execute targets to manufacture missing facts. Use part 7 for stale inputs. Require the pinned SDK and pack for app and suppliers. Check owner array element types.
-For a fieldless copyable value carry Roslyn's public, unmanaged, non-ref struct answer from the declaring tree through the type binding. Check it on type demand at the declaration, even without a method call. Accept a private long in Stamp. Refuse a string in Stamp or inside a nested field with CSHARP_LINK. Reject positive arrays of unknown stride.
+For a fieldless copyable value carry Roslyn's public, unmanaged, non-ref struct answer from the declaring tree through the type binding. Check it on type demand at the declaration, even without a method call. Accept a private long in Stamp. Refuse a string in Stamp or inside a nested field with CSHARP_LINK. A ref struct cannot cross as an ordinary value. Check public access through all containing types. Reject positive arrays of unknown stride.
 Check file, declaration and public field defects at the declaration. Have Roslyn bind the exact closed call for generic constraints.
 Keep each demand site with its selected binding through adapter creation and inspection in that order. Check each closed ABI at its first use. For `id<int32>(1)` then `id<string>("x")` an incompatible second substitution gives CSHARP_LINK at the second call. Test id<int32>(1) against where T : class too. The SDK binds the implementation with generated types.
 
@@ -334,8 +334,7 @@ name and mark its metadata image as raw. A dependency back on the
 application would form a cycle. Diagnose it in the raw compilation.
 Inspect ordinary source against that reference, never the reverse.
 Charge both images to the same budgets. No implicit memory safety proof
-is available for a raw operation. Require the author's safety condition
-and the checked acknowledgement at a call. For a pointer signature
+is available for a raw operation. Require an explicit declaration of the caller condition. An explicit `requires: "nothing"` states there is none. Reject omission. Require the checked acknowledgement for a residual condition. Preserve any independent RequiresUnsafe obligation. For a pointer signature
 preserve the pointee type through binding. Only the isolated side can
 convert between a physical address and a CLR pointer. A managed origin
 must stay pinned through its last physical access.
