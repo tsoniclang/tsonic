@@ -26,7 +26,13 @@ import {
 } from "@core/bodies/statements";
 import { type BindingRef, type StatementRef, Leave, Observe } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
-import type { Event, ItemDelivery, Suspension, Use } from "@program/targets/control/events";
+import {
+    type Outcome,
+    type Event,
+    type ItemDelivery,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
@@ -62,7 +68,7 @@ import {
     Variable,
 } from "../../tree/statement.js";
 import { applyChanges } from "../cleanup/ends.js";
-import { complete, onExit, quiet } from "../cleanup/entries.js";
+import { complete, onExit, protectedWork, quiet } from "../cleanup/entries.js";
 import {
     bounds,
     decision,
@@ -316,7 +322,18 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     const at = frame.keep(boundary.value, "boundary");
     const type = source.body.expression(node.source.expression).type;
     const whole = new Whole(frame, source, type, base);
-    bounds(frame, source, node.begin, base);
+    const begin = eventAt(source.body, node.begin);
+    if (begin.reachable) {
+        const failure: borrow<Outcome | null> = outcomesAt(begin, frame.context, source.cleanup).failed;
+        if (is<Path>(failure)) {
+            frame.enter();
+            const zero = integer(frame.link.tree, 0);
+            whole.check(frame, zero, at, new FaultSite("Split", begin.site));
+            const check = frame.leave();
+            const body = frame.link.tree.block(check);
+            protectedWork(frame, source, body, failure.transfer, null);
+        }
+    }
     const first = whole.before(frame, at);
     declare(frame, source, node.left, new Stored(first, null));
     complete(frame, source, node.begin);

@@ -4,7 +4,7 @@ import { Id } from "@base/identity/id";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import type { BindingRef } from "@core/bodies/structure";
 import type { Selection } from "@program/targets/control/select";
-import { replaceable } from "../model/shape.js";
+import { type Shapes, ArrayShape, FunctionShape, ListShape, ObjectShape, replaceable } from "../model/shape.js";
 import { is, type uint32 } from "@platform/core";
 import type { CallSignature } from "@core/storage/signature";
 import type { Program } from "@program/rows/program";
@@ -19,22 +19,25 @@ export function returnsPlace(program: Program, signature: CallSignature): boolea
     return replaceable(program.types, signature.result, signature.content.local());
 }
 
-export function direct(program: Program, selection: Selection, body: SelectedBody, input: BindingRef): boolean {
+export function direct(shapes: Shapes, selection: Selection, body: SelectedBody, input: BindingRef): boolean {
     const id = body.id;
     if (!is<Id<InstanceKey>>(id) || selection.facts.index.entry(id) || selection.facts.indirectCaller(body.number)) {
         return false;
     }
     const formal = body.binding(input);
-    return (
-        formal.mode.mutable() &&
-        !formal.storage.replacesInput &&
-        !formal.storage.addressRequired &&
-        !formal.storage.sharedCell &&
-        program.classLayout(formal.type) !== null
-    );
+    if (
+        !formal.mode.mutable() ||
+        formal.storage.replacesInput ||
+        formal.storage.addressRequired ||
+        formal.storage.sharedCell
+    ) {
+        return false;
+    }
+    const shape = shapes.at(formal.type);
+    return is<ObjectShape>(shape) || is<ListShape>(shape) || is<ArrayShape>(shape) || is<FunctionShape>(shape);
 }
 
-export function directArgument(program: Program, selection: Selection, id: InstanceId, position: uint32): boolean {
+export function directArgument(shapes: Shapes, selection: Selection, id: InstanceId, position: uint32): boolean {
     const number = selection.facts.bodies.instance(id);
     if (!selection.facts.index.body(number)) {
         return false;
@@ -45,7 +48,7 @@ export function directArgument(program: Program, selection: Selection, id: Insta
         position === 0 && receiver !== null
             ? receiver
             : rowAt(body.signature.parameters, receiver === null ? position : position - 1);
-    return direct(program, selection, body, formal);
+    return direct(shapes, selection, body, formal);
 }
 
 export function cell(binding: Binding): boolean {

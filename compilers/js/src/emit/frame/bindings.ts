@@ -43,12 +43,12 @@ function directInputs(source: Source): Uint32Vector {
     const body: borrow<SelectedBody> = source.body;
     let result = zeros(rowCount(body.bindings));
     const receiver = body.signature.receiver;
-    if (receiver !== null && direct(source.program, source.layout.selection, body, receiver)) {
+    if (receiver !== null && direct(source.layout.shapes, source.layout.selection, body, receiver)) {
         result.replace(receiver.position, 1);
     }
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const input = rowAt(body.signature.parameters, i);
-        if (direct(source.program, source.layout.selection, body, input)) {
+        if (direct(source.layout.shapes, source.layout.selection, body, input)) {
             result.replace(input.position, 1);
         }
     }

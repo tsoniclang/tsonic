@@ -160,13 +160,15 @@ export class Links {
         const start = driver.start;
         const install = driver.install;
         const frame = driver.frame;
+        const report = driver.report;
         for (let position: uint32 = 0; position < request.linkedInstances.count(); position += 1) {
             const home = rowAt(this.instances, position);
             const launched = program.main !== null && start !== null && start.position === position;
             const selected =
                 launched ||
                 (install !== null && install.position === position) ||
-                (frame !== null && frame.position === position);
+                (frame !== null && frame.position === position) ||
+                (report !== null && report.position === position);
             if ((!selected && request.linkedInstances.at(position) === 0) || home.name !== null) {
                 continue;
             }

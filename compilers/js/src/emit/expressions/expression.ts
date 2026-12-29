@@ -72,12 +72,12 @@ import {
     operatorNot,
     operatorOr,
 } from "../../tree/operator.js";
-import { Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
+import { Caught, Protect, Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
 import { applyChanges } from "../cleanup/ends.js";
 import { complete, quiet, onExit, protectedWork } from "../cleanup/entries.js";
 import { releaser } from "../cleanup/release.js";
 import { eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
-import { list, binary, type ExpressionId, integer, member, reference, unary } from "../frame/expression.js";
+import { invoke2, list, binary, type ExpressionId, integer, member, reference, unary } from "../frame/expression.js";
 import { FaultSite } from "../frame/frame.js";
 import { activeCase, resume, suspend } from "../suspension/resume.js";
 import { emptyArray, emptyList, zeroArray } from "../values/array.js";
@@ -213,7 +213,7 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     const type = source.body.expression(node.value.expression).type;
     const input = writeUse(frame, source, node.value);
     const value = frame.keep(input.value, null);
-    if (!is<UnionShape>(source.layout.shapes.at(type))) {
+    if (rowCount(node.types) === 0 || !is<UnionShape>(source.layout.shapes.at(type))) {
         let matches = false;
         for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
             if (type.same(rowAt(node.types, i))) {
@@ -585,11 +585,31 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     }
     const type = source.program.types.argument(source.body.expression(node.task.expression).type, 0);
     let inputs = new IdList<Expression>();
-    inputs.append(task.value);
+    inputs.append(frame.keep(task.value, "task"));
     inputs.append(releaser(frame.link, source.program, source.layout, type));
     inputs.append(frame.link.taskFrame(source.program, source.layout.selection.facts.driver.frame));
     inputs.append(frame.executorValue());
-    return new Stored(frame.link.invoke(runtimeBackground, inputs), null);
+    const report = source.layout.selection.facts.driver.report;
+    if (report === null) {
+        throw new Error("Missing selected background reporter");
+    }
+    const notify = frame.link.instance(source.program, report);
+    frame.enter();
+    const admit = frame.link.invoke(runtimeBackground, inputs);
+    frame.effect(admit);
+    const body = frame.leave();
+    const attempt = frame.link.tree.block(body);
+    const error = frame.link.tree.bindings.add(new Binding("error"));
+    frame.enter();
+    const reporter = reference(frame.link.tree, notify);
+    const failure = reference(frame.link.tree, error);
+    const background = frame.link.tree.addExpression(new TruthLiteral(true));
+    const call = invoke2(frame.link.tree, reporter, failure, background);
+    frame.effect(call);
+    const items = frame.leave();
+    const handler = frame.link.tree.block(items);
+    frame.statement(new Protect(attempt, new Caught(error, handler, null)));
+    return new Stored(frame.link.tree.addExpression(keywordEmpty), null);
 }
 
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
@@ -963,7 +983,7 @@ function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, us
     const signature: borrow<CallSignature | TypeId> = invocation.signature;
     let pass = true;
     if (use.mode.mutable() && is<Id<InstanceKey>>(target) && is<Host>(invocation.domain)) {
-        pass = !directArgument(source.program, source.layout.selection, target, index);
+        pass = !directArgument(source.layout.shapes, source.layout.selection, target, index);
     }
     const input = operand(frame, source, use, pass);
     const type = is<CallSignature>(signature)
