@@ -593,7 +593,7 @@ function environment(symbols: Symbols, row: Routine, value: Environment): string
         return data;
     }
     const type = `E${value.method}`;
-    if (value.releases) {
+    if (symbols.environmentEnds.contains(value.method)) {
         return binding(symbols, value.local, value.method, `${type}, ${type}`, data);
     }
     const local = value.local;

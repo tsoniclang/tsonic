@@ -18,6 +18,7 @@ export class Symbols {
     readonly fields: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
+    readonly environmentEnds: Set<uint32>;
     readonly methods: Map<uint32, string>;
     rows: Map<uint32, uint32>;
     backing: string[];
@@ -92,6 +93,11 @@ export class Symbols {
         }
         this.methods = move(names);
         this.members = move(members);
+        let ends = new Set<uint32>();
+        for (const row of tree.environments) {
+            ends.insert(row.method);
+        }
+        this.environmentEnds = move(ends);
         this.constructors = move(constructors);
         this.patternLocal = "arm";
         this.cleanupFailure = "failure";

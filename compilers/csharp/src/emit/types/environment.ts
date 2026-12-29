@@ -51,7 +51,6 @@ export function environment(
             capture.place = capturePlace(frame, source, use, home);
         }
         result.captures.push(capture);
-        result.releases = result.releases || (!loan && frame.routine.variables[home].type.storage());
     }
     return frame.add(move(result));
 }

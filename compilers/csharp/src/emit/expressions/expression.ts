@@ -465,8 +465,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     if (!node.background) {
         return task;
     }
-    const facts = source.layout.shapes.selected.facts;
-    const report = facts.driver.report;
+    const report = source.layout.shapes.selected.facts.driver.report;
     if (report === null) {
         throw new Error("Missing report for a background statement");
     }
@@ -479,7 +478,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     const handler = frame.routine.child();
     frame.routine.enter(handler);
     const fault = frame.temporary(new Type("global::Tsonic.Runtime.Fault"), "failure");
-    let call = new Invoke(facts.bodies.instance(report));
+    let call = new Invoke(source.layout.shapes.selected.facts.bodies.instance(report));
     call.arguments.push(new Reference(fault));
     call.arguments.push(new Child(frame.add(new Syntax(["true"], []))));
     call.modes.push("");

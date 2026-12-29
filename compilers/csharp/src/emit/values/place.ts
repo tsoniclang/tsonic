@@ -53,8 +53,7 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     frame.type = type;
     if (owner.keyword === "global::Tsonic.Runtime.UnionLoan") {
         if (absence(source.program, arm)) {
-            const value = frame.routine.expressions[receiver];
-            if (!is<Reference>(value)) {
+            if (!is<Reference>(frame.routine.expressions[receiver])) {
                 discard(frame, receiver);
             }
             return frame.add(new Syntax(["default(byte)"], []));
