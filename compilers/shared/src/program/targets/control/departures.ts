@@ -335,7 +335,7 @@ function loopArrival(view: Observations, outline: Destinations, loop: LoopId, le
     const row = rowAt(view.code.body.structure().statements, node.position);
     if (is<Loop<Child>>(row.kind)) {
         if (body) {
-            return view.point(roundEntry(row.kind));
+            return view.point(roundEntry(view.code, row.kind));
         }
         return view.point(leave ? row.kind.onBreak : row.kind.onContinue);
     }
@@ -590,7 +590,7 @@ export class Departures {
                 // Landings checks the incoming link before any publication.
                 point = null;
             } else if (linked !== null) {
-                point = owners.point(code, actions, id, linked, blocks);
+                point = owners.point(code, actions, flags, id, linked, blocks);
                 if (point === null) {
                     valid = false;
                     if (conflict === null) {

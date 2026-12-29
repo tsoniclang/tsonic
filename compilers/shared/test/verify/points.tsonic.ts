@@ -249,7 +249,10 @@ export function copied(fault: uint32): boolean {
     }
     const al = builder.loan(type, readPassing, scope);
     const first = builder.place(ac);
-    const aa = fault === 2 ? builder.point(new Observe()) : builder.point(new Acquire());
+    if (fault === 11) {
+        builder.point(new Acquire());
+    }
+    const aa = fault === 2 ? builder.point(new Observe()) : builder.point(new ProofOnly());
     builder.append(ops, site, new Borrow(al, first, readPassing, type), aa);
     const b = builder.expression(site, type);
     const bc = builder.temporary(type, scope);
@@ -260,7 +263,7 @@ export function copied(fault: uint32): boolean {
     builder.endExpression(b, new Read(br, null));
     const bl = builder.loan(type, readPassing, scope);
     const second = builder.place(bc);
-    const ba = builder.point(new Acquire());
+    const ba = builder.point(new ProofOnly());
     builder.append(ops, site, new Borrow(bl, second, readPassing, type), ba);
     const handoff = builder.point(new Handoff());
     const invoke = builder.point(new Invoke());
@@ -523,7 +526,7 @@ export function inserted(fault: uint32): boolean {
     const value = builder.expression(site, type);
     builder.point(new Observe());
     builder.endExpression(value, new Literal(one));
-    const acquire = builder.point(new Acquire());
+    const acquire = builder.point(new ProofOnly());
     const count = builder.point(new Invoke());
     const check = builder.point(new Check());
     const handoff = builder.point(new Handoff());

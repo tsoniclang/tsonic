@@ -1217,3 +1217,53 @@ test("a nonreturning right operand keeps the original simple, indexed and compou
         }
     }
 });
+
+test("a view that moves its source takes its base at the transfer", () => {
+    const body = compile(`
+        export function run(): void {
+            if (true ?? null ?? true) return;
+        }
+    `)();
+    const cast = body.expressions.find(row => api.variantExpression(row.row.kind) === "Cast");
+    assert.ok(cast);
+    const take = cast.value.value.handoff;
+    assert.equal(take.node.value.position, cast.position);
+    assert.equal(api.phaseName(body.event(take).phase), "Acquire");
+});
+
+test("a joined loan survives the wait for a later argument in its own slot", () => {
+    const body = compile(
+        `
+        class C { n: int32; constructor() { this.n = 6; } }
+        async function w(): Task<int32> { return 1; }
+        function two(a: C, b: int32): int32 { return a.n + b; }
+        export async function run(b: boolean): Task<int32> {
+            return two(b ? new C() : new C(), await w());
+        }`,
+        (client, project) => {
+            addExecutor(client, project);
+            addFrame(client, project);
+        },
+    )();
+    const call = body.named("call").find(row => row.value.inputs.length === 2);
+    const [input, later] = call.value.inputs;
+    assert.equal(body.expression(later).name, "wait");
+    assert.equal(input.wholeBacking, null);
+    assert.equal(input.support.length, 2);
+    assert.ok(input.save);
+    for (const source of input.support) {
+        assert.notDeepEqual(input.save, source.backing.root.value);
+    }
+});
+
+test("an uninhabited traversal item has no private completion to publish", () => {
+    const body = compile(`
+        export function run(): int32 {
+            const values: never[] = [];
+            for (const value of values) return value;
+            return 3;
+        }
+    `)();
+    const [loop] = body.named("traversal");
+    assert.ok(loop.value.item);
+});

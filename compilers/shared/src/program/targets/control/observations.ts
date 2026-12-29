@@ -1140,6 +1140,11 @@ export class Observations {
         }
         const maker = this.makers.source(slot);
         if (maker === null) {
+            // Multiple incoming writes can supply one verified operand.
+            // Across a suspension the operand itself is the saved reference.
+            if (isTemporary(this.code.body.slot(slot)) && rowAt(this.states, slot.position).suspended) {
+                return this.binding(slot);
+            }
             return home;
         }
         if (use.access.read() && is<Call>(this.code.body.row(site).operation)) {

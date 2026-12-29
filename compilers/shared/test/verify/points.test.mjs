@@ -35,9 +35,12 @@ test("two copied values reach read formals through their own loans", () => {
 test("exchanging loans of the same type does not exchange their children", () => {
     assert.equal(points.copied(1), false);
 });
-test("a loan needs the acquisition phase, and its copy must read the declared place", () => {
+test("a helper loan needs a proof phase and its copy must read the declared place", () => {
     assert.equal(points.copied(2), false);
     assert.equal(points.copied(3), false);
+});
+test("a call cannot contain an acquisition named by neither an operation nor a child", () => {
+    assert.equal(points.copied(11), false);
 });
 test("a moved argument lent to the call must still name its own binding", () => {
     assert.equal(points.copied(6), true);

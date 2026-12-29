@@ -205,7 +205,9 @@ export class Walk implements ImplicitlyCopyable {
         }
         const arm = frame.builder.rows.steps.add(new ArmStep(bound.item));
         const value = extended(frame, result, arm, bound.item);
-        return bound.lent ? read(frame, row.node, value, readPassing) : explicit(frame, row.node, value, true);
+        return bound.lent
+            ? read(frame, row.node, value, readPassing, new ProofOnlyPhase())
+            : explicit(frame, row.node, value, true);
     }
 
     // A built-in traversal owns its progress. Bind only the item of this round.
@@ -233,7 +235,7 @@ export class Walk implements ImplicitlyCopyable {
                 const list = through(frame, this.source);
                 const step = frame.builder.rows.steps.add(new ElementStep(next, local.type, null));
                 const element = extended(frame, list, step, local.type);
-                value = read(frame, local.site, element, readPassing);
+                value = read(frame, local.site, element, readPassing, new ProofOnlyPhase());
             }
         }
         frame.declare(item, local);
@@ -278,7 +280,7 @@ function called(frame: mut<Frame>, rows: TypedRows, receiver: SlotId, id: Expres
         frame.occurrences.expression(frame.builder, new Origin(row.node, roleWritten), type);
     }
     const place = through(frame, receiver);
-    const input = read(frame, row.node, place, mode);
+    const input = read(frame, row.node, place, mode, mode.mutable() ? new Acquire() : new ProofOnlyPhase());
     if (mode.mutable()) {
         const root = new Read(frame.builder.binding(receiver), frame.builder.acquisition(null));
         frame.occurrences.endExpression(frame.builder, root, mode, null);
