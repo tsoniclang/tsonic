@@ -34,7 +34,7 @@ panic = "abort"
 
 const manifestOf = async folder => JSON.parse(await readFile(join(folder, "package.json"), "utf8"));
 
-async function stagePackage(scope, libs, directory, name, prefix, version) {
+async function stagePackage(scope, libs, [directory, name, prefix], version) {
     const source = join(libs, directory);
     const pkg = await manifestOf(source);
     const config = JSON.parse(await readFile(join(source, "tsonic.json"), "utf8"));
@@ -52,7 +52,17 @@ async function stagePackage(scope, libs, directory, name, prefix, version) {
         if (!/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(item)) {
             throw Error("Expected a package entry in " + source);
         }
-        await cp(join(source, item), join(target, item), { recursive: true });
+        if (name === "platform-rust" && item === "Cargo.toml") {
+            // The staged provider and backend are siblings, with one runtime crate.
+            const manifest = await readFile(join(source, item), "utf8");
+            const runtime = '"node_modules/@tsonic/rust/runtime"';
+            if (manifest.split(runtime).length !== 2) {
+                throw Error("Expected one runtime path in the Rust provider");
+            }
+            await writeFile(join(target, item), manifest.replace(runtime, '"../rust/runtime"'), { flag: "wx" });
+        } else {
+            await cp(join(source, item), join(target, item), { recursive: true });
+        }
     }
     return pkg.name;
 }
@@ -74,8 +84,8 @@ export async function installProvider(destination, runtime, libs) {
         ["modules/js/native", "globals-native", "js:"],
         ["modules/node/native", "node-native", "node:"],
     ];
-    for (const [directory, name, prefix] of packages) {
-        const installed = await stagePackage(scope, libs, directory, name, prefix, version);
+    for (const entry of packages) {
+        const installed = await stagePackage(scope, libs, entry, version);
         dependencies[installed] = version;
     }
     return dependencies;

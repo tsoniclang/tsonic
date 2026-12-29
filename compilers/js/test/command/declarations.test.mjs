@@ -58,7 +58,7 @@ export function force(a: mut<int32>, b: mut<int32>): void { let p: mut<int32> = 
 export function ignored(): void {}
 `;
 
-const expected = `export type Row = { grams: number; name: null | string; };
+const expected = `export type Row = { grams: number; name: string | null; };
 export declare function double(a: bigint): bigint;
 export declare function grams(row: Row): number;
 export declare function bits(a: bigint, b: number): boolean;
@@ -66,7 +66,7 @@ export declare function fixed(a: globalThis.Array<number> & { readonly length: 2
 export declare function list(a: globalThis.Array<number>): void;
 export declare function bytes(a: { data: globalThis.Uint8Array; count: number }, b: globalThis.Uint8Array & { readonly length: 2 }): void;
 export declare function consume(f: ((arg0: number) => string)): string;
-export declare function choose(a: null | string | number): void;
+export declare function choose(a: number | string | null): void;
 export declare function update<$Key0 extends string | number>(n: globalThis.Record<$Key0, number>, $key0: $Key0): void;
 export declare function later(): globalThis.Promise<number>;
 export declare function values(): globalThis.Omit<globalThis.Generator<number, void, undefined>, "throw">;
@@ -75,7 +75,7 @@ export declare function box(): { size: number; };
 export declare function reader(a: import("./handles.js").Reader$code): number;
 export declare function release(a: import("./handles.js").Reader$code): void;
 export declare function lower<$Key0 extends string | number, $Key1 extends string | number>(a: globalThis.Record<$Key0, number>, $key0: $Key0, b: globalThis.Record<$Key1, number>, $key1: $Key1, $keys: (string | number | null)[]): object;
-export declare function maybe(x: null | string): null | string;
+export declare function maybe(x: string | null): string | null;
 export declare function returned(): import("./handles.js").Reader$code;
 export declare function shifted<$Key1 extends string | number>(f: (<$Key0 extends string | number>(arg0: globalThis.Record<$Key0, number>, $key0: $Key0) => void), n: globalThis.Record<$Key1, number>, $key1: $Key1): void;
 export declare function record(a: { name: string; size: number; }): void;
@@ -86,8 +86,8 @@ export declare function useBag(a: import("./handles.js").Bag$code): void;
 export declare function force<$Key0 extends string | number, $Key1 extends string | number>(a: globalThis.Record<$Key0, number>, $key0: $Key0, b: globalThis.Record<$Key1, number>, $key1: $Key1): void;
 `;
 
-const client = `import * as api from "example";
-import { double, type Row } from "./out/module0.mjs";
+const client = module => `import * as api from "example";
+import { double, type Row } from "./out/${module}";
 const row: Row = { grams: 5, name: null };
 const total: number = api.grams(row);
 const twice: bigint = double(3n);
@@ -175,7 +175,8 @@ export declare class ${name} implements Copy { constructor(); }`,
         manifest.exports.map(row => row.name),
         names,
     );
-    const types = text(output, "module0.d.ts");
+    const entry = manifest.exports[0];
+    const types = text(output, entry.types);
     assert.equal(
         types.replace(/(Reader|Bag|File)\$[0-9a-f]{8}\b/g, (_, type) => type + "$code"),
         expected,
@@ -195,13 +196,12 @@ export declare class ${name} implements Copy { constructor(); }`,
         assert.equal(b.n, 2);
     `,
     );
-    const entry = manifest.exports[0];
     const root = { types: "./out/" + entry.types, import: "./out/" + entry.module };
     writeFileSync(
         join(cwd, "package.json"),
         JSON.stringify({ name: "example", type: "module", exports: { ".": root } }),
     );
-    write(cwd, "client.mts", client);
+    write(cwd, "client.mts", client(entry.module));
     run(cwd, [...args, "client.mts"]);
     write(cwd, "wrong.mts", wrong);
     const errors = run(cwd, [...args, "wrong.mts"], { status: 2 }).stdout;

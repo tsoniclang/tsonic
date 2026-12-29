@@ -1,28 +1,20 @@
-import { machineValue } from "../../machine/call.js";
+import { machineValue } from "./machine-input.js";
 import { MachineTarget } from "@core/operations/machine";
-import type { OperationId } from "@core/operations/operation";
 import { callableType } from "../../layout/deliveries.js";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import { type Call, SlotTarget, ValueTarget } from "@core/operations/call";
-import {
-    CallableConstant,
-    AbsentConstant,
-    type Constant,
-    type ConstantId,
-    ScalarConstant,
-} from "@core/storage/constant";
+import { AbsentConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { Input } from "@core/storage/signature";
 import type { Slot } from "@core/storage/slot";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindUnion } from "@types/domains/domains";
-import { pointer, lends, lendsInput } from "../../layout/loan.js";
-import { ArrowForm } from "../../tree/type.js";
-import { plain } from "../adapters/plain.js";
-import { Address, FunctionValue, type Expression } from "../../tree/expression.js";
+import { pointer } from "../../layout/loan.js";
+import { lends, lendsInput } from "../../layout/origins.js";
+import { Address, type Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { Forms } from "../types/typing.js";
@@ -63,26 +55,6 @@ function parameter(program: Program, code: Verified, at: Position): Input | null
         ? program.instance(target).signature
         : program.external(target).signature;
     return program.input(program.at(signature.inputs, at.index));
-}
-
-export function jobAt(
-    tree: mut<Tree>,
-    frame: Frame,
-    program: Program,
-    operation: OperationId,
-    input: uint32,
-): Id<Expression> | null {
-    const value = frame.layout.environments.namedJob(frame.uses.body, operation.position, input);
-    if (value === null) {
-        return null;
-    }
-    const row = program.value(new Id<Constant>(value));
-    if (!is<CallableConstant>(row)) {
-        return null;
-    }
-    const item = plain(new Forms(program, frame.layout), row);
-    const form = new ArrowForm(false, "job", false, false, false);
-    return tree.expressions.add(new FunctionValue(item.alias, item.path, item.arity, item.effect, form));
 }
 
 export function argument(

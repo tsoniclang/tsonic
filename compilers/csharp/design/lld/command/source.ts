@@ -10,12 +10,16 @@ export function moduleKey(use: Use): string {
 }
 
 export class Sources {
-    active: boolean;
+    inspector: string | null;
     generated: string;
     extra: string[];
     raw: RawSources;
 
     constructor() {
+        design();
+    }
+
+    prepare(this: mut<Sources>, question: Question): void {
         design();
     }
 

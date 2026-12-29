@@ -30,7 +30,9 @@ function* prepared(compiler, cases) {
 
 export async function runCalls(compiler, cases, options) {
     const { rows, results, wrong } = await runBatch(compiler, prepared(compiler, cases), options);
-    rows.forEach(({ name, calls }, i) => wrong.push(...compareCalls(calls, results[i]).map(text => name + " " + text)));
+    rows.forEach(({ name, calls }, i) =>
+        wrong.push(...compareCalls(calls, results[i], options?.target).map(text => name + " " + text)),
+    );
     return { ran: rows.length, wrong };
 }
 

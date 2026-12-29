@@ -33,7 +33,7 @@ export const caseFrame = `
     type Notice = Action & Send;
     type Rights = { wake: Notice; stop: Action };
 
-    attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }), {
+    attr(native({ fails: true, reenters: false, thread: "any", executor: "caller", requires: "nothing" }), {
         poll: native({ keeps: true, calls: ["later", "repeated"], accepts: "native" }),
         end: native({ keeps: true, calls: ["later"], accepts: "native" })
     });

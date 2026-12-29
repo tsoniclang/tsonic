@@ -260,10 +260,11 @@ class Writer {
     private take(this: mut<Writer>, id: OperationId): void {
         const source: borrow<Source> = this.source;
         const inputs = source.code.uses(id);
+        const object = this.homes.literalObject(source.code.body, id);
         let count: uint32 = 0;
         for (let position: uint32 = 0; position < inputs.count; position += 1) {
             const slot = inputSlot(source.code, source.code.use(source.code.at(inputs, position)));
-            if (slot === null) {
+            if (slot === null || (object !== null && slot.same(object))) {
                 continue;
             }
             if (!source.nested(slot) && !this.homes.returned(slot)) {

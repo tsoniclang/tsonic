@@ -18,7 +18,7 @@ import {
     storedHandle,
 } from "../layout/class.js";
 import { className } from "../layout/platform.js";
-import { produces, kindRecord, kindList, kindUInt8, kindError, kindString, kindSlice } from "@types/domains/domains";
+import { produces, kindRecord, kindList, kindUInt8, kindString, kindSlice } from "@types/domains/domains";
 import {
     storedArgument,
     storedInput,
@@ -30,29 +30,7 @@ import {
     range,
     direct,
 } from "./generic.js";
-import { transport, mutableFields, outcome, passage } from "./arguments.js";
-
-// The verifier has already proved the lifetime and effect of every
-// origin. Require a published source before erasing the read to its bits.
-function scalarLoan(program: Program, row: External): boolean {
-    const sig = row.signature;
-    if (!sig.content.read()) {
-        return false;
-    }
-    const scalar = transport(program, sig.result);
-    if (scalar === null || !scalar.scalar) {
-        return false;
-    }
-    const origins = program.types.binding(sig.origins);
-    const offset: uint32 = sig.receiver ? 1 : 0;
-    for (let i: uint32 = 0; i < origins.count(); i += 1) {
-        const input = origins.at(i).parameter;
-        if (input === null ? !sig.receiver : input + offset >= sig.inputs.count) {
-            return false;
-        }
-    }
-    return origins.count() !== 0;
-}
+import { errorInput, scalarLoan, mutableFields, outcome, passage } from "./arguments.js";
 
 export function plainAdapter(
     program: Program,
@@ -189,7 +167,7 @@ function sourceAdapter(
     for (const value of args.values) {
         adapter.values.push(value);
     }
-    adapter.access = method ? "instance" : link.access;
+    adapter.access = construct ? "method" : method ? "instance" : link.access;
     return inputs(program, layout, row, adapter, link.serialCallbacks) ? move(adapter) : null;
 }
 
@@ -221,28 +199,19 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.input(program.at(sig.inputs, i));
         const stored = storedArgument(program, owner, input.type);
+        const error = stored ? null : errorInput(program, layout, input.type, input.content);
         let field = stored
             ? storedInput(program, layout, input.type, input.content)
-            : element !== null && element.same(input.type)
-              ? direct(program, layout, input.type, input.content)
-              : generic
-                ? (range(program, layout, input.type) ??
-                  passage(program, layout, input.type, input.content) ??
-                  direct(program, layout, input.type, input.content))
-                : (passage(program, layout, input.type, input.content) ??
-                  (ownStruct(program, input.type) ? direct(program, layout, input.type, input.content) : null));
-        if (!stored && program.types.kind(input.type).same(kindError) && !input.content.mutable()) {
-            const text = layout.select(program, input.type);
-            if (text === null) {
-                return false;
-            }
-            let error = new Transport(text, text, 0, "System.Exception");
-            error.conversion = "Exception";
-            if (input.content.read()) {
-                error.mode = "in ";
-            }
-            field = error;
-        }
+            : error !== null
+              ? error
+              : element !== null && element.same(input.type)
+                ? direct(program, layout, input.type, input.content)
+                : generic
+                  ? (range(program, layout, input.type) ??
+                    passage(program, layout, input.type, input.content) ??
+                    direct(program, layout, input.type, input.content))
+                  : (passage(program, layout, input.type, input.content) ??
+                    (ownStruct(program, input.type) ? direct(program, layout, input.type, input.content) : null));
         if (i === 0 && method && owner !== null) {
             if (field !== null && opaqueValue(program, owner)) {
                 field.conversion = "";

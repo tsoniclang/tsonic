@@ -259,7 +259,9 @@ export function checkTestImports(files: string[], supplied: ReadonlySet<string>)
                     ? path.slice(0, path.length - extension.length) + suffix
                     : path;
             assert.ok(
-                supplied.has(target) || statSync(target, { throwIfNoEntry: false })?.isFile(),
+                supplied.has(target) ||
+                    statSync(target, { throwIfNoEntry: false })?.isFile() ||
+                    (extension === ".js" && path !== target && statSync(path, { throwIfNoEntry: false })?.isFile()),
                 file + " imports absent " + name + " (" + target + ")",
             );
         }

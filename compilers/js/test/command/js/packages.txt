@@ -115,8 +115,6 @@ $ node out/js/start.mjs
 { "type": "module", "dependencies": { "@tsonic/node-js": "0.0.0" } }
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["js"] }
-~ node_modules/@tsonic/node-js ../../../../../node_modules/@tsonic/node-js
-~ node_modules/@tsonic/common ../../../../../node_modules/@tsonic/common
 ~ node_modules/@types ../../../../node_modules/@types
 -- src/main.ts
 import { existsSync } from "node:fs";
@@ -423,7 +421,7 @@ $ node look.mjs
 $ node out/js/start.mjs
 > one
 = 0
-== what the output cannot do in a library has its place in the library
+== a provider error points to the requesting call and relates the library operation
 -- package.json
 { "type": "module", "dependencies": { "acme": "1.0.0" } }
 -- tsonic.json
@@ -447,5 +445,6 @@ export const watch = task => {};
 import { make } from "acme";
 export function main(): void { make(); }
 $ check
-! node_modules/acme/src/index.ts:3:32 JS_PROVIDER watch gets a task that it does not own
+! src/index.ts:2:32 JS_PROVIDER watch gets a task that it does not own
+!   related node_modules/acme/src/index.ts:3:32
 = 1

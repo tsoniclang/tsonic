@@ -71,7 +71,7 @@ export class CSharp implements Target {
             return;
         }
         let options = createOptions();
-        options.nativeSources = this.references.sources.active;
+        options.nativeSources = this.references.sources.inspector !== null;
         options.test = plan.test;
         options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
         for (const entry of plan.entries) {
@@ -126,6 +126,9 @@ export class CSharp implements Target {
         const digest = rawDigest(project);
         const extra: borrow<string[]> = this.references.sources.extra;
         const raw: borrow<RawSources> = this.references.sources.raw;
+        if (!raw.usings.isEmpty()) {
+            output.text("generated/RawUsings.cs", raw.usings);
+        }
         const targets =
             raw.files.len() !== 0 || extra.len() !== 0 || options.names.images.len() !== 0 || digest !== null;
         if (targets) {

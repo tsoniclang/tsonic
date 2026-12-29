@@ -20,8 +20,9 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { bindDeviceBodies, compareForms } from "../../signatures/relations/form.js";
 import { checkPublicForms } from "../../signatures/relations/portable.js";
-import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
+import { type HeaderTasks, InspectedHeaders, resolveHeaders } from "../../signatures/headers/headers.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
+import type { Sources } from "../templates/sources.js";
 import type { Types } from "../../types/formation/formation.js";
 import { QuotedArguments } from "../../types/formation/quotations.js";
 import { declaredField } from "../../types/domains/steps.js";
@@ -116,14 +117,28 @@ function constructors(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, reports:
     return checkConstructors(bindings, headers, reports);
 }
 
+// Move existing tables here only when a client will read them after checking.
+export class Evidence {
+    headers: InspectedHeaders;
+    sources: Sources | null;
+    types: Types | null;
+    constructor() {
+        this.sources = null;
+        this.types = null;
+        this.headers = new InspectedHeaders();
+    }
+}
+
 // Where the program starts. A library has no main function.
 class Start {
+    sources: Sources | null;
     readonly entries: EntryPoints;
     // The places of `code`, in the order of the texts among the files.
     readonly places: NodeList;
 
     constructor(entries: EntryPoints, places: owned<NodeList>) {
         this.entries = entries;
+        this.sources = null;
         this.places = move(places);
     }
 }
@@ -152,6 +167,9 @@ function build(
     reports: mut<Reports>,
 ): Start | Bodies {
     let bodies = new Bodies();
+    if (reports.inspecting) {
+        bodies.observe();
+    }
     let constants = new Constants(new Evaluations(reports.evaluation()));
     if (!declarations(bindings, tasks, bodies, constants, reports)) {
         return move(bodies);
@@ -242,7 +260,11 @@ function build(
     if (reports.hasErrors() || reports.stopped()) {
         return move(bodies);
     }
-    return new Start(driver.points(main), move(places));
+    let result = new Start(driver.points(main), move(places));
+    if (reports.inspecting) {
+        result.sources = move(bodies).intoSources();
+    }
+    return move(result);
 }
 
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
@@ -295,7 +317,12 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
     }
 }
 
-export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Reports>): Program | null {
+export function compile(
+    bindings: mut<Bindings>,
+    roots: Roots,
+    reports: mut<Reports>,
+    evidence: mut<Evidence>,
+): Program | null {
     const requests = requestsOf(bindings, reports);
     if (requests === null || !admitNative(bindings, requests.early, reports)) {
         return null;
@@ -307,23 +334,33 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     let tasks: HeaderTasks = move(resolved);
     preparePrimitives(tasks.editTypes());
     let rows = new ProgramRows();
-    const start = build(bindings, tasks, roots, rows, reports);
+    let start = build(bindings, tasks, roots, rows, reports);
     if (is<Bodies>(start)) {
         if (!reports.stopped()) {
             start.refused(bindings, tasks, reports);
+            if (reports.inspecting) {
+                evidence.sources = move(start).intoSources();
+                evidence.types = move(tasks).intoTypes(reports, evidence.headers);
+            }
         }
         return null;
+    }
+    let ready: Start = move(start);
+    if (reports.inspecting) {
+        const sources = move(ready.sources);
+        ready.sources = null;
+        evidence.sources = move(sources);
     }
     if (!bindings.syntax().admitPass(chargePublication, reports)) {
         return null;
     }
     const offsets = bindings.syntax().offsets();
-    const locations = sites(bindings.syntax(), offsets, start.places, rows.modules);
+    const locations = sites(bindings.syntax(), offsets, ready.places, rows.modules);
     const attributes = checkedAttributes(bindings, rows, requests.late, reports);
     if (attributes === null || !checkPacking(bindings, tasks, attributes, reports)) {
         return null;
     }
-    let types = move(tasks).intoTypes();
+    let types = move(tasks).intoTypes(reports, evidence.headers);
     // Only evaluation reads the arrows of `ast` parameters, and it is over. The program has no AST.
     types.quoted = new QuotedArguments();
     rows.closeThreadBounds(types);
@@ -333,7 +370,7 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
         move(rows),
         move(locations),
         lines(bindings.syntax(), offsets),
-        start.entries,
+        ready.entries,
     );
     program.attributes = move(attributes);
     const placements = packedStorage(program, bindings, reports);

@@ -17,6 +17,8 @@ import { check, generic, type Source } from "../applications/translation.js";
 
 // A helper can enter a template, one or more private requests, and the executable.
 export class Sources {
+    // Only final translations outside the working cache. Never a new source for compilation.
+    retired: Arena<Source> | null;
     private positions: PairIndex;
     private checked: Arena<Source>;
     // Completed translations that no longer need their typed rows.
@@ -32,6 +34,7 @@ export class Sources {
     constructor() {
         this.positions = new PairIndex();
         this.checked = new Arena<Source>();
+        this.retired = null;
         this.translated = new Uint32Vector(0xffff_ffff);
         this.marked = new IdList<Declaration>();
         this.refused = new IdList<Declaration>();
@@ -65,6 +68,25 @@ export class Sources {
     // One that came later, from a text of `code`.
     mark(this: mut<Sources>, id: DeclarationId): void {
         this.marked.append(id);
+    }
+
+    retainedCount(): uint32 {
+        const retired: borrow<Arena<Source> | null> = this.retired;
+        if (retired === null) { return this.positions.count(); }
+        return this.positions.count() + retired.count();
+    }
+
+    retained(index: uint32): borrow<Source, this> {
+        // The cache can also contain superseded rows. Only the live index refers to a committed answer.
+        const count = this.positions.count();
+        if (index < count) {
+            return this.at(new Id<Declaration>(this.positions.leftAt(index)));
+        }
+        const retired: borrow<Arena<Source> | null> = this.retired;
+        if (retired === null) {
+            throw new Error("No retired source at this position");
+        }
+        return retired.at(new Id<Source>(index - count));
     }
 
     has(id: DeclarationId): boolean {
@@ -173,6 +195,9 @@ export class Sources {
         } else if (result !== null && this.settled && !reports.trying() && !source.rows().awaiting) {
             this.translated.extend(id.position + 1);
             this.translated.replace(id.position, 1);
+            if (this.retired !== null) {
+                this.retired.add(move(source));
+            }
         }
         return move(result);
     }

@@ -139,7 +139,9 @@ importing the module requires no worker or blocking wait.
 Async operations first try the queue. On contention create an owner
 wait through task.suspend before exposing its notification. Recheck
 under the channel mutex. Install one cancellable registration only
-if still blocked. Detach the matching registrations under the mutex
+if still blocked. If the wait has become unnecessary, post its ticket
+after unlocking and await the task without adding a registration.
+Detach the matching registrations under the mutex
 and notify after unlock. Retest after waking. A cancelled task unlinks
 its own entry even during close. Leave other subscriptions live. Drop
 an unaccepted job on cancellation. Never withdraw an accepted job.

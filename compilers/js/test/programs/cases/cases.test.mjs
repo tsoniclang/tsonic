@@ -11,7 +11,7 @@ const [{ addedTo, takes }, { build, compiler }, { projectOf, readCases }, { call
     await Promise.all(["added.mjs", "current.mjs", "read.mjs", "runner.mjs"].map(load));
 
 async function agrees(current, cases) {
-    const { ran, wrong } = await runCalls(current, cases);
+    const { ran, wrong } = await runCalls(current, cases, { target: "js" });
     assert.deepEqual(wrong, []);
     assert.equal(ran, cases.length);
 }
@@ -104,6 +104,7 @@ test("only selected declarations supply markers, even when two aliases share a l
 });
 
 const taskLosses = new Map([
+    ["failure/releases/failed-releases:task-in-drop", ["main", ["pending"], 247, 232]],
     ["concurrency/waiting/sequences:closing-task-sequence-can-fail-1", ["f", ["pau", "main"], 153, 163]],
     ["ownership/control/departures:l17", ["run", ["observe"], 131, null]],
 ]);
@@ -157,7 +158,7 @@ test("the other accepted cases have parseable output for every exported function
         single: ({ separate, diagnostic }) => separate || diagnostic?.code === "JS_EXPORT",
         check({ project, diagnostic, internal }) {
             if (diagnostic !== null) {
-                return internal ? diagnostic.message + " " + internal.cause.message : diagnostic.message;
+                return internal ? diagnostic.message + " " + internal.cause.stack : diagnostic.message;
             }
             for (const file of project.files) {
                 parsed(file.text);

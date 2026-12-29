@@ -1,3 +1,4 @@
+import { sentenceOf } from "./public/messages.js";
 import { Required } from "./source/conditions.js";
 // Everything that JavaScript can call. A project is written from top to bottom: a function that adds to a module or to a
 // description adds to the last one. A statement names its declaration by id, so its order does not matter.
@@ -7,7 +8,7 @@ import { is, move, type mut, type owned, type uint32 } from "./platform/core.js"
 import type { InputBytes } from "./platform/input.js";
 import { appendRow, type List } from "./platform/list.js";
 import { Program } from "./program/rows/program.js";
-import { checkProject } from "./project/check.js";
+import { checkProject, Inspection, inspectSource, type Outcome, readFileSyntax } from "./project/check.js";
 import { itemMember, itemType, itemWhole, NativeBinding } from "./source/items.js";
 import {
     AmbientInput,
@@ -47,6 +48,29 @@ import {
 } from "./source/facts.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
 import { DriverInput, libraryReservation, ModuleKey, SourcePaths } from "./source/project.js";
+
+import {
+    inspectionFiles as readFiles,
+    inspectionText as readText,
+    inspectionTokens as readTokens,
+    inspectionNode as readNode,
+    InspectionView,
+    type FileRow,
+    type TokenRow,
+    type NodeRow,
+} from "./public/inspect.js";
+import {
+    inspectionNames as readNames,
+    inspectionDeclarations as readDeclarations,
+    type NameRow,
+    type DeclarationRow,
+} from "./public/references.js";
+import {
+    inspectionContexts as readContexts,
+    inspectionType as readType,
+    type ContextRow,
+    type TypeInfoRow,
+} from "./public/meanings.js";
 
 export type { NativeSlots };
 
@@ -391,7 +415,10 @@ export function stateTruth(project: mut<SourceProject>, id: string, position: ui
 }
 
 export function checkSource(project: mut<SourceProject>): Check {
-    const outcome = checkProject(project);
+    return checked(checkProject(project));
+}
+
+function checked(outcome: owned<Outcome>): Check {
     if (is<Program>(outcome)) {
         return Check.accepted(move(outcome));
     }
@@ -409,4 +436,68 @@ export function programModules(program: Program): List<ModuleRow> {
 }
 export function programEntries(program: Program): List<EntryRow> {
     return entryRows(program);
+}
+
+export function createInspectionProject(application: boolean): SourceProject {
+    let project = new SourceProject(application);
+    project.observe();
+    return move(project);
+}
+
+export function parseFile(path: string, bytes: owned<InputBytes>): InspectionView {
+    let project = createInspectionProject(false);
+    limitSource(project, 1, 67108864, 4000000, 10000);
+    limitAnalysis(project, 512, 500000000, 100000);
+    limitEvaluation(project, 1000000, 128, 8000000);
+    addModule(project, "file", path, move(bytes));
+    addRoot(project, "file", path);
+    let view = new Inspection();
+    const result = readFileSyntax(project, view);
+    if (result === null) {
+        return new InspectionView(move(view), null);
+    }
+    return new InspectionView(move(view), checked(move(result)));
+}
+
+export function inspectProject(project: mut<SourceProject>): InspectionView {
+    project.observe();
+    let view = new Inspection();
+    const result = inspectSource(project, view);
+    return new InspectionView(move(view), checked(move(result)));
+}
+
+export function inspectionFiles(view: InspectionView): List<FileRow> {
+    return readFiles(view);
+}
+
+export function inspectionText(view: InspectionView, file: uint32): string | null {
+    return readText(view, file);
+}
+
+export function inspectionTokens(view: InspectionView, file: uint32): List<TokenRow> | null {
+    return readTokens(view, file);
+}
+
+export function inspectionNode(view: InspectionView, node: uint32): NodeRow | null {
+    return readNode(view, node);
+}
+
+export function inspectionNames(view: InspectionView): List<NameRow> | null {
+    return readNames(view);
+}
+
+export function inspectionDeclarations(view: InspectionView): List<DeclarationRow> | null {
+    return readDeclarations(view);
+}
+
+export function inspectionContexts(view: InspectionView, node: uint32): List<ContextRow> | null {
+    return readContexts(view, node);
+}
+
+export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {
+    return readType(view, type);
+}
+
+export function inspectionMessage(code: string): string {
+    return sentenceOf(code);
 }

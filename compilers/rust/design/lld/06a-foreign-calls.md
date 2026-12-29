@@ -90,7 +90,7 @@ Check that cleanup changing errno cannot replace the captured error.
 `reader/standard.ts` checks the defining core identity of the
 standard I/O error and `reader/shapes.ts` marks that class head with
 nativeError. Neither a renamed import nor a lookalike changes that fact.
-The checked throw consumes the owned native error. In `machine/call` select ErrorAction.NativeError. Pass the original native value and site to the same host conversion as for a fallible call. Finish conversion once before cleanup. Use the checked throw exit. Check renamed errors, unmarked lookalikes,
+The checked throw consumes the owned native error. In `emit/operations/machine` select ErrorAction.NativeError. Pass the original native value and site to the same host conversion as for a fallible call. Finish conversion once before cleanup. Use the checked throw exit. Check renamed errors, unmarked lookalikes,
 missing acknowledgement, a real clock read and a failed system call.
 
 ## 5. Promoted integer arguments and character buffers

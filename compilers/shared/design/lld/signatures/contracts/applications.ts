@@ -4,7 +4,7 @@
  * parameter can pass on its exact requirement. For a finite set prove the same relation for
  * each member, substituting that member at every occurrence of the binder. An unresolved
  * formal never permits a search for classes that could satisfy it.
- * Excludes: collecting claims or selecting an overload
+ * Excludes: collecting claims or selecting an overload. Completed headers check operator and shape requirements.
  */
 
 import type { Bindings } from "../../names/resolution/scopes.js";

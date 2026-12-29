@@ -1,4 +1,4 @@
-import { bodyExecutor, callerParameter } from "../machine/driver.js";
+import { bodyExecutor, callerParameter } from "../layout/driver.js";
 import { localField } from "../layout/class.js";
 import { appendRow, createList, rowAt, type List } from "@platform/list";
 
@@ -16,7 +16,8 @@ import { IdList } from "@base/identity/list";
 import { Fillers } from "@core/bodies/fillers";
 
 import type { Origin } from "@core/storage/origin";
-import { callerLoan, lendsInput, pointer } from "../layout/loan.js";
+import { callerLoan, pointer } from "../layout/loan.js";
+import { lendsInput } from "../layout/origins.js";
 import type { CallSignature } from "@core/storage/signature";
 import type { BodyId, InstanceKey } from "@core/storage/key";
 import { CaptureSlot, InputSlot, isLocal, isLoop, isResult, type Slot } from "@core/storage/slot";

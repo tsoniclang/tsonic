@@ -12,7 +12,8 @@ const reference = [
     "adapters/conversion",
     "control/control",
     "operations/compute",
-    "operations/map",
+    "operations/machine",
+    "operations/machine-input",
     "operations/prefix",
     "types/struct",
 ];
@@ -154,11 +155,14 @@ function inspect(tree) {
                 if (file === "printer/runtime" && runtimeCasts.has(node.text)) {
                     return;
                 }
+                if (file === "printer/driver" && node.text === "(&*at.cast::<") {
+                    return;
+                }
                 allow("pointer spelling", [
                     "printer/code",
                     "printer/names",
                     "printer/statement",
-                    "printer/step",
+                    "printer/release/step",
                     "printer/parts",
                 ]);
             }

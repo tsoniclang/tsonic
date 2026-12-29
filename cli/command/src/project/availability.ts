@@ -64,6 +64,8 @@ function label(pkg: Package, module: string): string {
     return path === "index" ? name : `${name}/${path}`;
 }
 
+type DependencyQuestion = { position: uint32; path: string; form: boolean };
+
 export class Loss implements Copy {
     readonly missing: string;
     readonly chain: string;
@@ -200,20 +202,19 @@ export class Coverage {
         // occurs in both the selected body and the common contract.
         const form = file.form;
         if (form !== null && !pkg.installed) {
-            this.questions(position, form, true, libraries, target, findings);
+            this.questions({ position, path: form, form: true }, libraries, target, findings);
         }
-        this.questions(position, file.path, false, libraries, target, findings);
+        this.questions({ position, path: file.path, form: false }, libraries, target, findings);
     }
 
     private questions<T extends Target>(
         this: mut<Coverage>,
-        position: uint32,
-        path: string,
-        form: boolean,
+        question: DependencyQuestion,
         libraries: mut<Libraries>,
         target: T,
         findings: mut<Findings>,
     ): void {
+        const { position, path, form } = question;
         const owner = this.rows[position].owner;
         const module = this.rows[position].module;
         const pkg: borrow<Package> = libraries.packages[owner];
@@ -241,19 +242,19 @@ export class Coverage {
             return;
         }
         for (let i: uint32 = 0; i < rowCount(wanted.rows); i += 1) {
-            this.follow(position, rowAt(wanted.rows, i), form, libraries, target, findings);
+            this.follow(question, rowAt(wanted.rows, i), libraries, target, findings);
         }
     }
 
     private follow<T extends Target>(
         this: mut<Coverage>,
-        position: uint32,
+        question: DependencyQuestion,
         row: WantedRow,
-        form: boolean,
         libraries: mut<Libraries>,
         target: T,
         findings: mut<Findings>,
     ): void {
+        const { position, form } = question;
         const owner = this.rows[position].owner;
         let path = row.path;
         if (path === null && row.specifier.startsWith("./")) {

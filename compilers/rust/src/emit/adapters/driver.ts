@@ -4,7 +4,7 @@ import { type mut, type uint32, type borrow } from "@platform/core";
 import type { Refusal } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldName } from "../../layout/class.js";
-import { bodyExecutor, valueExecutor } from "../../machine/driver.js";
+import { bodyExecutor, valueExecutor } from "../../layout/driver.js";
 import { internal } from "../../selection/diagnostic.js";
 import { routinePath } from "../../selection/members.js";
 import { arrowPath } from "../../selection/names.js";

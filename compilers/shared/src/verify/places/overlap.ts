@@ -8,7 +8,7 @@ import { appendRow, createList, editRow, type List, rowAt } from "../../platform
 import type { Ledger } from "./access.js";
 import { type Lending, noSupport, type SupportId } from "../state/supports.js";
 import { ArrayBuild, ClosureBuild, InterfaceBuild, Widen } from "../../core/operations/build.js";
-import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
+import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { type Parts, Unpack } from "../../core/operations/parts.js";
 import { Split } from "../../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";

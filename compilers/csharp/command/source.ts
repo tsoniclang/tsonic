@@ -6,6 +6,7 @@ import type { Inputs } from "../reader/packages/record";
 import { targetFramework } from "../reader/packages/sdk";
 import { content } from "../reader/packages/digest";
 import type { Reader } from "../reader/describe";
+import { isFile } from "@command/package/sources";
 import { jsonOf } from "@command/package/metadata";
 import type { Question, Use } from "@command/project/question";
 import { listed, quoted } from "@command/output/json";
@@ -47,10 +48,11 @@ function inspect(
     providers: mut<Providers>,
     paths: string[],
     imports: string[],
-    raw: mut<RawSources>,
+    sources: mut<Sources>,
 ): string[] {
     const sdk = providers.sdk;
-    if (sdk === null) {
+    const tool = sources.inspector;
+    if (sdk === null || tool === null) {
         throw new Error("Missing source SDK");
     }
     const evaluation = jsonOf(sdk.evaluation);
@@ -73,45 +75,50 @@ function inspect(
     for (const file of inputs.files) {
         if (file.role === "compile" && seen.insert(file.path)) {
             request.push(file.path);
-            raw.references.push(file.path);
+            sources.raw.references.push(file.path);
         }
     }
-    const tool = joinPath(runtime(), "inspection", "Fields.dll");
     providers.inputs.insert(tool);
     const lines = inspectFields(sdk.tools, "--sources", tool, [], [request.join("\u0000")]);
     if (lines.len() !== 0 && lines[0] === "error") {
         throw new Error(lines.join("\n"));
     }
-    if (lines.len() !== paths.len() + 2) {
+    if (lines.len() !== paths.len() + 3) {
         throw new Error("Incomplete SDK source report");
     }
     return move(lines);
 }
 
 export class Sources {
-    active: boolean;
+    inspector: string | null;
     generated: string;
     extra: string[];
     raw: RawSources;
 
     constructor() {
-        this.active = false;
+        this.inspector = null;
         this.generated = "";
         this.extra = [];
         this.raw = new RawSources();
     }
 
-    open(this: mut<Sources>, question: Question, inputs: Inputs, providers: mut<Providers>, reader: mut<Reader>): void {
-        let active = false;
+    prepare(this: mut<Sources>, question: Question): void {
         for (const use of question.uses) {
             if (use.source !== null) {
-                active = true;
+                const tool = joinPath(runtime(), "inspection", "Fields.dll");
+                if (!isFile(tool)) {
+                    throw new Error("Missing " + tool + ". Reinstall the C# compiler.");
+                }
+                this.inspector = tool;
+                return;
             }
         }
-        if (!active) {
+    }
+
+    open(this: mut<Sources>, question: Question, inputs: Inputs, providers: mut<Providers>, reader: mut<Reader>): void {
+        if (this.inspector === null) {
             return;
         }
-        this.active = true;
         const key = targetFramework + ":" + realpathSync(inputs.project);
         const project = providers.parts.get(key);
         if (project === null) {
@@ -120,6 +127,10 @@ export class Sources {
         let paths: string[] = [];
         let files = new Map<string, uint32>();
         for (const file of project.files) {
+            // An explicit generated Compile item need not exist on the first build.
+            if (holds(this.generated, file)) {
+                continue;
+            }
             const path = realpathSync(file);
             if (holds(this.generated, path) || files.containsKey(path)) {
                 continue;
@@ -148,15 +159,16 @@ export class Sources {
         if (!files.containsKey(bounded)) {
             paths.push(bounded);
         }
-        const lines = inspect(inputs, providers, paths, imports, this.raw);
+        const lines = inspect(inputs, providers, paths, imports, this);
         const bytes = decode(lines[0], reader.assemblies.remaining);
         reader.assemblies.source(inputs.project, false, move(bytes));
         if (!lines[1].isEmpty()) {
             const image = decode(lines[1], reader.assemblies.remaining);
             reader.assemblies.source(inputs.project, true, move(image));
         }
+        this.raw.usings = jsonOf(lines[2]).text("usings");
         for (let i: uint32 = 0; i < paths.len(); i += 1) {
-            const fields = lines[i + 2].split("\t");
+            const fields = lines[i + 3].split("\t");
             if (!fields[0].isEmpty()) {
                 this.raw.add(paths[i], fields[0]);
             } else if (i >= installed && paths[i] !== bounded) {
@@ -169,7 +181,7 @@ export class Sources {
                 continue;
             }
             const space = moduleKey(use);
-            const names = lines[files[path] + 2].split("\t");
+            const names = lines[files[path] + 3].split("\t");
             for (let j: uint32 = 1; j < names.len(); j += 1) {
                 if (!names[j].isEmpty()) {
                     reader.assemblies.spellings.expose(space, names[j]);

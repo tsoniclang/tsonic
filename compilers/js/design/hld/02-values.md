@@ -109,7 +109,7 @@ pointer requirement before emission. Neither 128-bit integer is a word.
 
 ## 3. Classes and records
 
-Use [private classes](#private-classes) for native construction and copies. For plain data use one object literal for a P24 `construction` group when all values are available at its `Complete`, no protected range intervenes and no end needs the partial object. Preserve evaluation order even if keys must be reordered. Do not look for a group in the stores.
+Use [private classes](#private-classes) for native construction and copies. For plain data use one object literal for a P24 `construction` group when all values are available at its `Complete`, no protected range intervenes and no end needs the partial object. In this group the destination of a field write and the object of `Complete` denote the literal under construction. Neither reads an already built expression. At `Complete` take only the field expressions, none for an empty class. Preserve evaluation order even if keys must be reordered. Do not look for a group in the stores.
 
 Otherwise, including a constructor without `Complete`, reserve all keys at `Begin` in `fieldsOf` order. For example `{ a: void 0, b: void 0 }` has the same shape whether b or a arrives first. Use computed keys for `__proto__`. At `Write` assign the selected field. Keep arrival order separately where a partial end needs it (part 3). `Complete` needs no new object. Constructor delivery uses [part 4](04-functions.md#3-instances). No store scan is needed. Record keys stay in layout order even if the producers run in a different order.
 

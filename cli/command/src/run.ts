@@ -1,6 +1,6 @@
 // The commands. A backend gives its target, and its `main` ends with the code that comes back.
 import { checkSource, programModules } from "@index";
-import type { SourceSite } from "@program/targets/refusal";
+import type { SourceSite } from "@program/rows/program";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Check } from "@public/check";

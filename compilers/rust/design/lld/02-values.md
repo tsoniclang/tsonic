@@ -19,7 +19,7 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `emit/types/variant` | enum and loan arms, conversions using part 3 projections | forming raw addresses |
 | `emit/body`, `emit/values/array`, `emit/values/constant` | making objects, arrays and constants | |
 | `emit/values/union` | tests of an arm, `Widen` | |
-| `emit/operations/list`, `emit/values/text`, `machine/instruction` | indexed expressions, text joins and carrier layout | library method choice |
+| `emit/operations/list`, `emit/values/text`, `layout/carrier` | indexed expressions, text joins and carrier layout | library method choice |
 | `runtime/collections`, `runtime/text`, `runtime/numbers`, `runtime/sharing`, `runtime/storage` | how they work | types of a program |
 
 ## 2. The form of each type
