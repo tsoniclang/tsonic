@@ -35,6 +35,11 @@ export function transferred(operation: Operation | null): PlaceId | null {
     design();
 }
 
+/** [lld]
+ * Follow unchanged whole transfers and module constants to the original
+ * text constant of has and fail. Keep that identity for the checked call.
+ * A second definition or nonconstant operand supplies no evidence.
+ */
 export function inspectChoices(program: Program, body: uint32): KernelChecks {
     design();
 }

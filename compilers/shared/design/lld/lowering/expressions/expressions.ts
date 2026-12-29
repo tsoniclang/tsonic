@@ -21,10 +21,11 @@ import { type ExpressionId } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 
 /** [lld]
- * Keep the place and checked selectors for the whole store. A later
- * observation through the same location never evaluates the base again.
+ * Keep the place and checked selectors for the whole operation. Record
+ * the access requested by the caller. Stores require change access and
+ * splits use their checked access. Later observations reuse the base.
  */
-export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
+export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, mode: PassingMode): Taken | null {
     design();
 }
 

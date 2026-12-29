@@ -23,6 +23,7 @@ import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
 import type { Event, ItemDelivery, Location, Support, Suspension, Use } from "./events.js";
+import type { DeviceSupplier } from "../selection/demand.js";
 import type { StorageNeeds } from "../selection/storage.js";
 import type { Cleanup } from "./cleanup.js";
 import type { CleanupPlan } from "./projection.js";
@@ -175,7 +176,7 @@ export type Target = BodyId | ExternalId | MachineTarget | DispatchSlot | Callab
 
 /** [lld] A selected callback and the separate effects of invoking it and ending its environment. */
 export class CallbackSupplier implements ImplicitlyCopyable {
-    /** [lld] Body number for selection.body in the domain of the call or fixed capture. */
+    /** [lld] Body number for selection.body in the domain of the selected callback. */
     readonly invocation: uint32;
     /** [lld] Invoking this supplier requires an executor. */
     readonly callExecutor: boolean;
@@ -418,13 +419,13 @@ export class DeclarationSite implements ImplicitlyCopyable {
     /** [lld] Supply `Binding.scope` at construction. */
     readonly scope: ScopeRef;
     /** [lld] Supply the fixed capture's Binding.supplier before any call is visited. */
-    readonly supplier: CallbackSupplier | null;
+    readonly supplier: DeviceSupplier | null;
     constructor(
         site: SourceSite,
         declaration: StatementRef | null,
         name: string | null,
         scope: ScopeRef,
-        supplier: CallbackSupplier | null,
+        supplier: DeviceSupplier | null,
     ) {
         design();
     }
@@ -450,11 +451,11 @@ export class Binding {
     readonly storage: Storage;
     /** [lld]
      * The fixed supplier of a function-valued device capture. Read the binding
-     * at Signature.captures[i] to lay out nested environments before emitting
-     * calls. Its invocation is a number in the same Device domain. Null for a
-     * capture without a fixed function and for ordinary bindings.
+     * at Signature.captures[i] and follow supplier.layout in the selected
+     * environments before emitting any call. A null invocation still has a
+     * layout. Only a binding without a fixed capture has no supplier.
      */
-    readonly supplier: CallbackSupplier | null;
+    readonly supplier: DeviceSupplier | null;
 
     constructor(source: DeclarationSite, type: TypeId, mode: PassingMode, mutable: boolean, storage: owned<Storage>) {
         design();

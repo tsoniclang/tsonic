@@ -1,7 +1,7 @@
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
-import type { SelectedKernels } from "./demand.js";
+import { DeviceSupplier, type SelectedKernels } from "./demand.js";
 import { Call as Invocation, FunctionValue, type ExpressionKind } from "../../../core/bodies/expressions.js";
 import type { Child, OpenScalar, OpenQuotation, Pause } from "../../../core/bodies/links.js";
 import { ExpressionRef } from "../../../core/bodies/structure.js";
@@ -9,7 +9,7 @@ import { Call, type Target } from "../../../core/operations/call.js";
 import type { OperationRow } from "../../../core/operations/operation.js";
 import type { SlotId } from "../../../core/storage/slot.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
-import { rowAt } from "../../../platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { kindCallable } from "../../../types/domains/domains.js";
 import type { KernelInstance } from "../../rows/kernels.js";
 import { type Program, siteOf } from "../../rows/program.js";
@@ -22,12 +22,14 @@ class Links {
     calls: PairIndex;
     launches: PairIndex;
     captures: PairIndex;
+    suppliers: List<DeviceSupplier>;
 
     constructor() {
         this.forwards = new PairIndex();
         this.calls = new PairIndex();
         this.launches = new PairIndex();
         this.captures = new PairIndex();
+        this.suppliers = createList<DeviceSupplier>();
     }
 
     hosts(this: mut<Links>, program: Program, facts: Facts): SelectionIssue | null {
@@ -159,8 +161,10 @@ class Links {
                     const context = environments.lookup(fn.body, fn.bindings);
                     const number = context === null ? null : destinations.lookup(context, method(instance));
                     const called = direct.lookup(fixed, 0);
-                    if (number !== null && (called === null || called === number)) {
-                        this.captures.insert(i, slot.position, number);
+                    const layout = selected.layoutNumber(fixed);
+                    if (layout !== null && (called === null || (number !== null && called === number))) {
+                        this.captures.insert(i, slot.position, rowCount(this.suppliers));
+                        appendRow(this.suppliers, new DeviceSupplier(layout, number));
                         continue;
                     }
                 }
@@ -202,7 +206,8 @@ export class KernelLinks {
         return call === null ? null : this.links.launches.lookup(call, input);
     }
 
-    capture(device: uint32, slot: SlotId): uint32 | null {
-        return this.links.captures.lookup(device, slot.position);
+    capture(device: uint32, slot: SlotId): DeviceSupplier | null {
+        const position = this.links.captures.lookup(device, slot.position);
+        return position === null ? null : rowAt(this.links.suppliers, position);
     }
 }
