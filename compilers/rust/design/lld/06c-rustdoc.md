@@ -382,3 +382,15 @@ the defining crate and module of the resolved type. Bind the region, ownership a
 The reader describes the ABI. The shared supplier relation tracks callbacks across parameters, returns and captured fields. Use the actual checked position and invocation permission, including the receiver and fresh job conventions in [part 5](05-tasks-and-threads.md#16-consuming-calls-threads-and-pooled-jobs). A function at a second position keeps its own contract. Apply the same conversions to a direct method and an alias. A missing grant, native mismatch or loan without a source gives the corresponding finding at the use.
 
 Check a retained region, multiple supplier paths, a refusal after preparation, an uncalled callback with an end duty, a recursive loan, and an unrelated method of the same spelling. Verify that the accepted worker retains its environment only through the join.
+
+## 18. Native bindings of a public forward
+
+A native file can export a runtime struct under a new name. Follow the public use to the unique public home of the
+definition through the application's runtime dependency (§3). Keep the class and member shapes from that home.
+A native binding at the forwarding file has its own file and spelling, and points to the existing checked link.
+Neither the alias nor an identical leaf name gives a second definition or a new implementation.
+
+Select an inherent method or a uniquely resolved public trait method. Preserve the full Rust qualification of the
+latter. A competing method cannot supply a binding merely by being listed first. Private uses expose no bindings.
+For example, `pub use tsonic_runtime::Unknown as Handle` exposes the same owner with the selected Clone method.
+A private use or a second struct spelling without that implementation cannot provide the same link.
