@@ -8,6 +8,52 @@ const fails = { fails: true },
 
 const outcome = 'const outcome = task => task.catch(reason => "failed: " + (reason.message ?? reason));';
 
+test("native fixed halves cross as ordinary arrays and return to half storage inside lists too", () => {
+    const output = foreign(
+        `
+        import { inspect, read, nested, readNested, controls } from "./foreign.js";
+        export function run(): void {
+            const halves: float16[2] = [1, 2];
+            inspect(halves);
+            inspect(read());
+            nested(readNested());
+            const bytes: uint8[2] = [3, 4];
+            const list: float16[] = [5, 6];
+            controls(bytes, list);
+        }
+    `,
+        ["run"],
+        [
+            { declaration: "inspect(xs: float16[2]): void", parameters: { xs: lent } },
+            { declaration: "read(): float16[2]" },
+            { declaration: "nested(rows: float16[2][]): void", parameters: { rows: lent } },
+            { declaration: "readNested(): float16[2][]" },
+            {
+                declaration: "controls(bytes: uint8[2], list: float16[]): void",
+                parameters: { bytes: lent, list: lent },
+            },
+        ],
+        {
+            native: `
+        export const seen = [];
+        export function inspect(xs) { seen.push([Array.isArray(xs), xs.length, ...xs]); }
+        export function read() { return [1.0001, -2.0001]; }
+        export function readNested() { return [[3.0001, 4.0001]]; }
+        export function nested(rows) { seen.push(Array.isArray(rows)); inspect(rows[0]); }
+        export function controls(bytes, list) { seen.push(bytes instanceof Uint8Array); inspect(list); }
+    `,
+        },
+    );
+    exercise(
+        output,
+        `
+        import { seen } from "./provided.js";
+        api.run();
+        assert.deepEqual(seen, [[true, 2, 1, 2], [true, 2, 1, -2], true, [true, 2, 3, 4], true, [true, 2, 5, 6]]);
+    `,
+    );
+});
+
 test("a task is a promise on the side of a native file, in both directions", () => {
     const output = foreign(
         `

@@ -62,7 +62,14 @@ import {
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Arrow, Choice, type Expression, Spread } from "../../tree/expression.js";
-import { intrinsicError, intrinsicResolve, intrinsicIsArray, intrinsicUint8Array } from "../../tree/intrinsic.js";
+import {
+    intrinsicArrayFrom,
+    intrinsicError,
+    intrinsicFloat16Array,
+    intrinsicResolve,
+    intrinsicIsArray,
+    intrinsicUint8Array,
+} from "../../tree/intrinsic.js";
 import { keywordEmpty } from "../../tree/literal.js";
 import { operatorAdd, operatorCoalesce, operatorEqual, operatorInstance, operatorTypeof } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
@@ -70,6 +77,7 @@ import { Constant, Return, type Statement } from "../../tree/statement.js";
 import type { Closed } from "../frame/closed.js";
 import {
     binary,
+    create1,
     type ExpressionId,
     integer,
     intrinsic1,
@@ -262,10 +270,17 @@ function view(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId)
 
 // value.slice(), value.map(item => …), or the same for a part
 function listed(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId): ExpressionId {
+    const shape = types.layout.shapes.at(way.type);
+    // slice and map on Float16Array would keep the typed representation.
+    if (is<ArrayShape>(shape) && shape.half) {
+        return way.taking
+            ? create1(link.tree, intrinsicFloat16Array, value)
+            : intrinsic1(link.tree, intrinsicArrayFrom, value);
+    }
     const item = inner(link, types, way);
     const changed = changes(link, types, item);
     let source = value;
-    if (is<SliceShape>(types.layout.shapes.at(way.type))) {
+    if (is<SliceShape>(shape)) {
         const data = member(link.tree, value, "data");
         const cut = member(link.tree, data, "slice");
         const ends = bounds(link, value, true);
