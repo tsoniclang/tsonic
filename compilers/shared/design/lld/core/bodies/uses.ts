@@ -51,8 +51,9 @@ export function orderedActionUses(body: Body, facts: Facts, id: ActionId): List<
 
 /** [lld]
  * A temporary index for one closed body. Invert Link by occurrence, phase and
- * ordinal. Bind child roles in evaluation order to the ordered operand uses at
- * their take points. Keep ids into existing proof rows. Discard the index after
+ * ordinal. Bind children in evaluation order to the operation consuming
+ * them. Preserve each child's own handoff when one operation consumes
+ * several children. Keep ids into existing proof rows. Discard the index after
  * checking or binding a body. No source position or slot name identifies a use.
  */
 export class PointUses {
@@ -135,6 +136,12 @@ export class PointUses {
      * already consumed at that observation must use that exact copy result
      * in its computation with the right child. Match operator, domain and
      * policy before attributing just the right operand to this phase.
+     * Bind each reached Join to every part of its Interpolate in order,
+     * including a Join formed by specialization. Bind ArrayBuild to
+     * exactly the leading initializers of its Construct receiver, up to
+     * but excluding the first range. The individual installation points
+     * remain distinct. A range and all later items keep their own
+     * consumers. Record writes and spread fields also bind separately.
      * At a list construction installation
      * match the loan of the receiver and any reserve count separately from
      * the written child, which supplies the final input of push or append.
