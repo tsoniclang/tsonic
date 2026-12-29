@@ -544,7 +544,7 @@ test("a producer restores its owner only when the request delivers an item", () 
     assert.match(body, /Advance::Exhausted =>/);
     checkClient(
         project,
-        `assert!(matches!(library::run()?.wait().await, tsonic_runtime::task::Delivery::Delivered(7)));`,
+        `assert!(matches!(library::run(&library::case_driver::Executor)?.wait().await, tsonic_runtime::task::Delivery::Delivered(7)));`,
     );
 });
 

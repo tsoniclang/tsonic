@@ -59,6 +59,7 @@ Never combine alternatives into an invented alias or permission.
    Propagate retained demand from call results back to their returned places
    and through the same formal inputs as local reborrows. Use one return
    convention for all implementations and callers of a dispatch.
+   Match a direct return to its receiving slot. A read of storage with interior mutation uses `ref` on both sides so that CLR preserves the original location. Other direct reads use `ref readonly`. Only checked operations may change the contents.
    A ref scoped to a join cannot escape through a reborrow or another
    ref-returning call. Carry that CLR restriction to the result.
    For `writeAfterCall(o.a,allocate())` save `ref int n=ref o.a` first.

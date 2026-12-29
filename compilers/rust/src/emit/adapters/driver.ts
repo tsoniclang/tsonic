@@ -55,6 +55,9 @@ export function driverCalls(tree: mut<Tree>, forms: Forms): Refusal | null {
     let subscription: InstallCall | null = null;
     let stop: DriverAction | null = null;
     if (frame !== null) {
+        if (forms.program.main === null && forms.layout.selection.outside.taskRoot()) {
+            tree.usage.invoke("crate::tsonic_driver::independent");
+        }
         const result = forms.program.instance(frame).signature.result;
         const cancel = forms.program.types.fieldPosition(result, "stop");
         const signal = forms.program.types.fieldPosition(result, "wake");

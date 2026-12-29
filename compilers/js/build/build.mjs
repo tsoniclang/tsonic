@@ -16,8 +16,8 @@ async function compiled(api, directory) {
     for (const name of ["platform.mjs", "platform"]) {
         await cp(join(first, name), join(whole, name), { recursive: true });
     }
-    await writeFile(join(directory, "index.js"), compilerIndex(entries));
     await writeFile(join(directory, "start.mjs"), startText(entries, "./compiler"));
+    return { entries, source: compilerIndex(entries) };
 }
 
 await build({
@@ -35,6 +35,6 @@ await build({
             new URL("../LICENSE.md", import.meta.resolve("@tsonic/host/build")),
             join(directory, "LICENSE-tsonic.md"),
         );
-        await compiled(api, directory);
+        return compiled(api, directory);
     },
 });

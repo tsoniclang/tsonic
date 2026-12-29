@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, readdir, readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 import { join, posix, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { assemble, runtimeSources } from "./target.mjs";
@@ -7,6 +8,12 @@ import { commandPackage, dependency, host } from "./command-package.mjs";
 const action = process.argv[2];
 if (!["check", "build"].includes(action)) {
     throw new Error("Expected check or build");
+}
+// The Node package exposes the shared frontend. The separate command build needs the SDK providers.
+if (action === "build" && process.argv[3] === "--package") {
+    const { build } = await import(pathToFileURL(join(host, "bootstrap/build.mjs")));
+    await build({ roots: [join(host, "src"), join(host, "bootstrap"), "build", "package.json"] });
+    process.exit(0);
 }
 const platformCheck = action === "check" && process.argv[3] === "--platform";
 if (platformCheck) {

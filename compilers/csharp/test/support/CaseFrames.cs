@@ -33,10 +33,21 @@ internal static class CaseFrames
     private static readonly Queue<int> marked = new();
     private static int issued;
 
-    internal static int registerFrame(Func<int> poll, Action end, bool independent)
+    internal static int registerFrame(Func<int> poll, Action end, bool independent, CancellationTokenSource executor)
+    {
+        ArgumentNullException.ThrowIfNull(executor);
+        return Enqueue(new Frame(poll, end, independent));
+    }
+
+    internal static void Next(Action resume)
+    {
+        Enqueue(new Frame(() => { resume(); return 1; }, static () => {}, false));
+    }
+
+    private static int Enqueue(Frame frame)
     {
         int ticket = checked(++issued);
-        lock (gate) { frames.Add(ticket, new Frame(poll, end, independent)); }
+        lock (gate) { frames.Add(ticket, frame); }
         wakeFrame(ticket);
         return ticket;
     }

@@ -105,7 +105,7 @@ test("an infallible async advance still routes close through finally", () => {
         `
 fn main() {
     library::case_driver::finish(async {
-        let value = library::sum()?.wait().await;
+        let value = library::sum(&library::case_driver::Executor)?.wait().await;
         assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(2)));
         Ok(())
     }).unwrap();
@@ -141,7 +141,7 @@ fn main() {
                 Closed(Err(fault::bounds("iterator")))
             });
             let source = Owned::new(stream, TryRelease::try_release);
-            let answer = library::pump(source, stop)?.wait().await;
+            let answer = library::pump(source, stop, &library::case_driver::Executor)?.wait().await;
             if stop { assert!(matches!(answer, Failed(error) if error.place() == "argument")); }
             else { assert!(matches!(answer, Delivered(()))); }
         }
@@ -302,7 +302,7 @@ export async function run(bad: boolean): Task<int32> {
 fn main() {
     library::case_driver::finish(async {
         for (bad, expected) in [(false, 4), (true, 5)] {
-            let value = library::run(bad)?.wait().await;
+            let value = library::run(bad, &library::case_driver::Executor)?.wait().await;
             assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(n) if n == expected));
         }
         Ok(())
@@ -497,7 +497,7 @@ test("a nested immediate task delivers once at each await including failure", ()
 fn main() {
     library::case_driver::finish(async {
         for (bad, expected) in [(false, 4), (true, 5)] {
-            let result = library::run(bad)?.wait().await;
+            let result = library::run(bad, &library::case_driver::Executor)?.wait().await;
             assert!(matches!(result, tsonic_runtime::task::Delivery::Delivered(n) if n == expected));
         }
         Ok(())

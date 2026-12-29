@@ -7,18 +7,8 @@ import type { Slot } from "@core/storage/slot";
 import type { Operand, Place } from "@core/storage/place";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import {
-    compareIdentity,
-    compareText,
-    PlainSubject,
-    relationEqual,
-    relationLess,
-    relationLessEqual,
-    relationGreater,
-    relationGreaterEqual,
-    type Relation,
-} from "@types/domains/operators";
-import { Load, Address, Builtin, TextValue, type Expression, Binary, Negated } from "../../tree/expression.js";
+import { compareIdentity, compareText, PlainSubject, relationEqual } from "@types/domains/operators";
+import { Load, Address, Builtin, type Expression, Binary, Negated } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -127,37 +117,6 @@ function textRead(
         }
     }
     return tree.expressions.add(new Address(value, false, true));
-}
-
-function positionFunction(order: Relation): string {
-    if (order.same(relationLess)) {
-        return "tsonic_runtime::position::less";
-    }
-    if (order.same(relationLessEqual)) {
-        return "tsonic_runtime::position::less_equal";
-    }
-    if (order.same(relationGreater)) {
-        return "tsonic_runtime::position::greater";
-    }
-    if (order.same(relationGreaterEqual)) {
-        return "tsonic_runtime::position::greater_equal";
-    }
-    return order.same(relationEqual) ? "tsonic_runtime::position::equal" : "tsonic_runtime::position::different";
-}
-
-function ordered(
-    tree: mut<Tree>,
-    order: Relation,
-    left: Id<Expression>,
-    right: Id<Expression>,
-    site: string,
-): Id<Expression> {
-    let args = new IdList<Expression>();
-    args.append(tree.expressions.add(new Address(left, false, true)));
-    args.append(tree.expressions.add(new Address(right, false, true)));
-    args.append(tree.expressions.add(new TextValue(site, false)));
-    const run = tree.expressions.run(args);
-    return tree.expressions.add(new Builtin(positionFunction(order), run, true));
 }
 
 function reference(tree: mut<Tree>, pointer: Id<Expression>): Id<Expression> {

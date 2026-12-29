@@ -14,7 +14,7 @@ internal static class CaseProvider
     internal static Task later()
     {
         var turn = new TaskCompletionSource();
-        CaseFrames.registerFrame(() => { turn.SetResult(); return 1; }, static () => {}, false);
+        CaseFrames.Next(turn.SetResult);
         return turn.Task;
     }
     internal struct Tx { internal int id; }

@@ -70,6 +70,11 @@ into the output and include the relative `types` path on each export. Write its 
 
 ## 6. How the command is built
 
+For the frontend select the [shared compiler entries](../../../shared/design/hld/interface.md#host-binding)
+in both builds, including the private projections used by the inspection binding.
+The shared builder owns the names and checks the final selection. Only its public
+names and the binding are visible at the package root.
+
 The program consists of the frontend, `src`, `command` of `tsonic` and `command` of this repository. `commandSources` in `build/command-package.mjs` has this list. A name `@folder/name` is a path there. It is one library with these exports: `main` of `command/main.ts`, and the functions of `index.ts` of the frontend and of `src/index.ts`. So the command and the programming interface are the same modules, and the frontend is in the package once.
 
 | Build | By | Result |

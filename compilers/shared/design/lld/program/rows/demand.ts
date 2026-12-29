@@ -10,7 +10,7 @@ import type { OperationId } from "../../core/operations/operation.js";
 import type { ConstantId } from "../../core/storage/constant.js";
 import type { ClosureId, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { ModuleId } from "../../source/project.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -63,17 +63,20 @@ export class Demand implements ImplicitlyCopyable {
     }
 }
 
+export class DemandGraph {
+    readonly program: borrow<Program, program>;
+    readonly entries: borrow<List<Entry>, entries>;
+    readonly rows: borrow<List<Demand>, rows>;
+
+    constructor(program: Program, entries: List<Entry>, rows: List<Demand>) {
+        design();
+    }
+}
+
 export class DemandIndex {
     readonly driver: DriverBodies;
 
-    constructor(
-        program: Program,
-        bodies: BodyList,
-        entries: List<Entry>,
-        demand: List<Demand>,
-        driver: DriverBodies,
-        retained: List<UseSite>,
-    ) {
+    constructor(graph: DemandGraph, bodies: BodyList, driver: DriverBodies, retained: List<UseSite>) {
         design();
     }
 
