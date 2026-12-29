@@ -36,7 +36,9 @@ import type { Observations } from "./observations.js";
  * to a finalizer. No public continuation can refer to ProofOnly.
  * Bind every FinalizeAt to the destination Sequence.enter row for the
  * verifier's actual wait, including its saved payload, resume and outer
- * chains. Apply this to direct arrivals, saved continuations and failed
+ * chains. Starts indexes the verified continuation run once. Enter has
+ * one local completion per wait, even in an otherwise empty sequence.
+ * Apply this to direct arrivals, saved continuations and failed
  * ends. Keep this entry distinct across different waits, even if its
  * local work is identical. Interior events select against that saved
  * Context using Event.index. Never forward a local index to another event.

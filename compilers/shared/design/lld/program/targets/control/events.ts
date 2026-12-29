@@ -698,8 +698,9 @@ export class Event {
      * several rows require exactly one match of both ordered chains.
      * Compare each protecting point, pending reason including any loop,
      * payload and passing mode, resume destinations including catch
-     * bindings and finalizer entry indices, and saved closing points. Compare stamped references by
-     * owner, kind and position, points also by phase. Reject a missing
+     * bindings and finalizer entry indices, and saved closing points.
+     * Compare stamped references by owner, kind and position, points
+     * also by phase. Reject a missing
      * or ambiguous match. Only an explicit index can distinguish entries
      * with equal visible contexts. Writers never reconstruct equality.
      */
@@ -831,4 +832,18 @@ export class Suspension {
     ) {
         design();
     }
+}
+
+/** [lld] Compare selected points by body, occurrence kind, position and phase. */
+export function samePoint(left: Point, right: Point): boolean {
+    design();
+}
+
+/** [lld]
+ * Compare departure context, pending transfer, arrival and continuation.
+ * Use the same context equality as Event.index. The cleanup projection
+ * checks crossed scopes and residual work separately.
+ */
+export function sameContinuation(left: Departure, right: Departure): boolean {
+    design();
 }
