@@ -449,3 +449,9 @@ Rounds.locals. In the cursor emit them inside the loop at the beginning
 of every round. A new item and its local copies are initialized once
 there, just as on entry to the consumer callback. Keep the sequence
 itself outside the loop.
+
+At a public waiting entry always convert delivery into a fallible task handle. The installed path
+uses the same initial poll and release policy as an internal start. Its hidden executor input is a
+loan at the public boundary. Retain the same executor inside a future that needs it. A native receiver
+callback takes the executor reference after source inputs and before the result conversion. Count and
+validate this reference separately from the arguments the source declared.
