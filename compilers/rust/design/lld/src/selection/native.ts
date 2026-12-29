@@ -17,6 +17,7 @@ export class ExternalInput implements ImplicitlyCopyable {
     readonly type: string;
     readonly callback: boolean;
     readonly listOfCallbacks: boolean;
+    readonly callbackResult: string | null;
 
     constructor(program: Program, names: StructNames, type: TypeId, content: PassingMode) {
         design();

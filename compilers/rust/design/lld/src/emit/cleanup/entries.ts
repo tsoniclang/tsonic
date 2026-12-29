@@ -3,6 +3,7 @@
  * Excludes: Determining liveness, invasively modifying the plan or rebuilding entry chains.
  */
 
+import type { ImplicitlyCopyable } from "@platform/core";
 import { design } from "../../../design.js";
 import type { Source } from "../frame/source.js";
 import { type ExpressionId } from "../frame/frame.js";
@@ -17,6 +18,17 @@ import type { List } from "@platform/list";
 import type { Region } from "@program/targets/control/cleanup";
 import type { BindingRef } from "@core/bodies/structure";
 
+/** [lld] Save the evaluated destination and source together until the selected installation. */
+export class Prepared implements ImplicitlyCopyable {
+    readonly place: ExpressionId;
+    readonly value: ExpressionId;
+    constructor(place: ExpressionId, value: ExpressionId) {
+        design();
+    }
+}
+
+export type CleanupInput = Prepared | BindingRef | null;
+
 /** [lld] Use body.cleanup(retained) once after choosing storage. Keep distinct replacement plans even in a scope with a null region. */
 export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
     design();
@@ -28,12 +40,12 @@ export function finishScope(frame: mut<Frame>, region: Region | null): void {
 }
 
 /** [lld] Read the named entry. Sample all guards before applying transfer and entry changes once. Emit PassOn, EnterCleanup or Handler according to the selected failure disposition. */
-export function enterCleanup(frame: mut<Frame>, page: Source, departure: Departure): void {
+export function enterCleanup(frame: mut<Frame>, page: Source, departure: Departure, input: CleanupInput): void {
     design();
 }
 
 /** [lld] Emit one entry join for its named start. Follow NoWork, the selected ordered suffix or a general step, then success or onFailure. */
-export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey): void {
+export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey, input: CleanupInput): void {
     design();
 }
 

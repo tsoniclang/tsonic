@@ -3,6 +3,10 @@
  * Excludes: Testing whether loop code mutates an input or recovering an induction variable.
  */
 
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { Id } from "@base/identity/id";
+import type { Binding } from "../../tree/binding.js";
+import type { Traversal as NativeLoop } from "../../tree/statement.js";
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -11,13 +15,23 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Traversal } from "@core/bodies/statements";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 
+/** [lld] Pass only the current loop, its source and its optional producer cursor to the next request. */
+export class TraversalInput implements ImplicitlyCopyable {
+    readonly label: uint32;
+    readonly source: ExpressionId;
+    readonly cursor: Id<Binding> | null;
+    constructor(label: uint32, source: ExpressionId, cursor: Id<Binding> | null) {
+        design();
+    }
+}
+
 /** [lld] Request once per round. Use the prepared iterator or selected ordinary cursor call and honor any pending delivery. */
 export function request(
     frame: mut<Frame>,
     page: Source,
     loop: Traversal<Use, Suspension, ItemDelivery>,
-    source: ExpressionId,
-): void {
+    iteration: TraversalInput,
+): NativeLoop | null {
     design();
 }
 
@@ -32,7 +46,12 @@ export function deliver(
 }
 
 /** [lld] Follow the exhausted exit without creating or ending a phantom item. */
-export function exhaust(frame: mut<Frame>, page: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
+export function exhaust(
+    frame: mut<Frame>,
+    page: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    label: uint32,
+): void {
     design();
 }
 

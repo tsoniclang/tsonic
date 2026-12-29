@@ -124,7 +124,7 @@ Use the driver, signature and Invocation.requiresExecutor for admission. Storage
 
 For a synchronous or asynchronous producer use the ordinary request protocol, including a direct producer call used as the source of a single loop. ItemDelivery.sourceUnchanged addresses mutation during traversal. It grants no permission to keep a producer local to the loop. Do not follow holders or inspect callers to decide containment.
 
-At a suspension use the exact case for the active context. Even a ready answer observes turnRequired and cancellable. A ready edge goes to ready. A pending edge goes to pending, keeps live bindings, support, outstanding child, held offer and waiting context, and resumes only at resume. Receive ValueDelivery, ErrorDelivery, RequestDelivery or ExhaustedDelivery once and enter its indicated outcome. Never repeat a selector, loop test or argument prefix.
+At a suspension use the exact case for the active context. A ready poll resumes immediately. Use cancellable only for close eligibility. A ready edge goes to ready. A pending edge goes to pending, keeps live bindings, support, outstanding child, held offer and waiting context, and resumes only at resume. Receive ValueDelivery, ErrorDelivery, RequestDelivery or ExhaustedDelivery once and enter its indicated outcome. Never repeat a selector, loop test or argument prefix.
 
 closeUnopened uses initial and ends the inputs without executing a producer statement. closePaused invalidates the outstanding notification, closes its child in the supplied order and enters the stored closed outcome. An offer remains owned until accepted. Only an unclaimed offer can take EndOffer. Drive selected closure to completion before releasing storage. Preserve Delivered, Failed and Closed independently, including a failing close. A dropped future cannot deliver this result.
 
@@ -141,3 +141,11 @@ Hold each closed source function to the [shared charge](../../../shared/design/h
 ### Native test client
 
 The boundary client owns its provider declarations. Use the actual selected callable types of the external signatures, including nested and returned functions. The fixture can refer to those types by name in the client module. Invoke the generated safe call method and consume owned arguments with TryRelease. Do not keep an erased code pointer table or a second representation for callbacks. A provider is present only when its declaration is linked. The Rust compilation check uses the complete emitted crate and its declared client modules, without changing any generated function.
+
+## 7. Ownership of native operations
+
+An end receives its failure arm directly. Within a combined ordered run, remember the last failure until every remaining end has executed. A general step passes its own residual departure. Keep a prepared replacement pair together across the selected path to Install. An awaited child already consumed by the executor supplies its delivered close outcome. Each departure receives its own result. Save a carried result in the selected payload before entering a finalizer, keeping the Rust label, continuation and payload convention in one route.
+
+Open each loop in the current routine before emitting the repeated region. Register writes and transfers there as they occur. Close the loop with the labels it needs. A traversal carries its own cursor, iterator and exhaustion destination. A suspension returns its own optional close arm. No completed block is searched to revise write counts.
+
+Use the selected body of an adapter for its failure and execution convention. Only the selected supplier relation can introduce a supplier of a different callable type. Keep provider callback signatures in the boundary description, including callable results of callable results. A native provider receives exactly the emitted Rust types.

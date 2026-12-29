@@ -16,7 +16,7 @@ A native pinned future can hold local references across its own suspension. Pin 
 
 ## 3. Tasks
 
-Start an admitted task immediately. Poll eagerly until it completes or suspends. Keep startup failure at invocation and later execution failure in the task. Use SelectedBody.canSuspend for a ready execution. Use Suspension.immediate, its exact call and requiresInlineResume only at the indicated wait. Preserve turnRequired and cancellable even on a ready edge.
+Start an admitted task immediately. Poll eagerly until it completes or suspends. Keep startup failure at invocation and later execution failure in the task. Use SelectedBody.canSuspend for a ready execution. Use Suspension.immediate, its exact call and requiresInlineResume only at the indicated wait. Continue immediately on a ready poll. Preserve cancellation at a pending child.
 
 Use Invocation.retainsTask for an independent pending obligation. The selected background handoff transfers the existing task. Use the published taskLoss for a certain ordinary loss. Do not infer retention from the result type, a consumer or later operations.
 

@@ -63,28 +63,6 @@ export class Tree {
     arms: Rows<MatchArm>;
     tags: Rows<VariantPath>;
 
-    /** [lld] Native loop accepting direct continuation. */
-    directLoop: uint32;
-    /** [lld] Indicate whether a binding can be written on a subsequent iteration. */
-    repeating: boolean;
-    /** [lld] Depth of the enclosing Rust loops. */
-    loopDepth: uint32;
-
-    /** [lld] Enter the native loop and retain its parent. */
-    openLoop(this: mut<Tree>, label: uint32, direct: boolean): uint32 {
-        design();
-    }
-
-    /** [lld] Read whether an outer transfer needs a Rust label. */
-    outer(label: uint32): boolean {
-        design();
-    }
-
-    /** [lld] Read the label needed to enter a loop step. */
-    step(label: uint32): boolean {
-        design();
-    }
-
     bindPattern(this: mut<Tree>, slot: Id<Binding>): void {
         design();
     }
@@ -110,10 +88,6 @@ export class Tree {
     }
 
     overwritten(place: Id<Expression>): boolean {
-        design();
-    }
-
-    returns(body: Block): boolean {
         design();
     }
 
@@ -182,7 +156,7 @@ export class Tree {
         design();
     }
 
-    addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
+    addStatement(this: mut<Tree>, statement: Statement, loop: boolean): Id<Statement> {
         design();
     }
 

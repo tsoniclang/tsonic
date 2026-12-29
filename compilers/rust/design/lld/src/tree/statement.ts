@@ -260,13 +260,13 @@ export class Delivery implements ImplicitlyCopyable {
     readonly closed: Block | null;
 
     /** [lld] For a selected direct child, release the delivered content on cancellation. Null denotes an admitted Task with its own wait. */
-    readonly immediate: uint32 | null;
+    readonly immediate: boolean;
     constructor(
         task: Id<Expression>,
         target: Id<Binding> | null,
         failed: Block | null,
         closed: Block | null,
-        immediate: uint32 | null,
+        immediate: boolean,
     ) {
         design();
     }
@@ -290,13 +290,16 @@ export class Endings implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] In an ordered run keep only the last failure. An explicit block follows the residual path immediately. */
+export class Remember implements ImplicitlyCopyable {}
+export type EndFailure = Remember | Block | null;
+
 export class End implements ImplicitlyCopyable {
     readonly value: Id<Expression> | null;
-    readonly failed: Block | null;
-    readonly remember: boolean;
+    readonly failed: EndFailure;
 
     readonly executor: boolean;
-    constructor(value: Id<Expression> | null, failed: Block | null, remember: boolean, executor: boolean) {
+    constructor(value: Id<Expression> | null, failed: EndFailure, executor: boolean) {
         design();
     }
 }

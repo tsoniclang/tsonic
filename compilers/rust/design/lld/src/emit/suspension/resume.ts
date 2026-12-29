@@ -3,6 +3,7 @@
  * Excludes: Discovering a wait by tracing calls or recursively resuming parents.
  */
 
+import type { Block } from "../../tree/block.js";
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -14,8 +15,8 @@ export function awaitValue(frame: mut<Frame>, page: Source, wait: Suspension, ta
 import type { Frame } from "../frame/frame.js";
 import type { Suspension, Resumption, Delivery } from "@program/targets/control/events";
 
-/** [lld] Store the live bindings, backing coordinates, pending child or offer and the active context before arming notification. Respect required turns and cancellation on ready delivery. */
-export function suspend(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): void {
+/** [lld] Store the live bindings, backing coordinates, pending child or offer and the active context before arming notification. Return this suspension’s close arm. Resume a ready Rust poll immediately. */
+export function suspend(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): Block | null {
     design();
 }
 

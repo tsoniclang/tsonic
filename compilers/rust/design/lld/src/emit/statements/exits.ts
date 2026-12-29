@@ -3,10 +3,11 @@
  * Excludes: Replaying guard changes or pending work on arrival.
  */
 
+import type { CleanupInput } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut, uint32 } from "@platform/core";
-import type { Frame } from "../frame/frame.js";
+import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Departure, Pending, Arrival } from "@program/targets/control/events";
 
 /** [lld] A terminal departure is direct only when every projected entry through Arrive has no work, sample or change. */
@@ -15,17 +16,29 @@ export function directFinish(page: Source, exit: Departure): boolean {
 }
 
 /** [lld] Save the pending payload and destination. Pass the full departure to enterCleanup before applying any changes. Keep the enclosing context across a caught failure. */
-export function depart(frame: mut<Frame>, page: Source, exit: Departure): void {
+export function depart(
+    frame: mut<Frame>,
+    page: Source,
+    exit: Departure,
+    result: ExpressionId | null,
+    input: CleanupInput,
+): void {
     design();
 }
 
 /** [lld] Deliver the surviving transfer to its named continuation, handler, finalizer or Finish. An installation already executed cannot recur here. */
-export function arrive(frame: mut<Frame>, page: Source, arrival: Arrival, pending: Pending): void {
+export function arrive(
+    frame: mut<Frame>,
+    page: Source,
+    arrival: Arrival,
+    pending: Pending,
+    result: ExpressionId | null,
+): void {
     design();
 }
 
 /** [lld] Finish the native interval once using writer §4. Prefer a direct result, then consecutive unit calls, a labelled block or a contained Result closure. */
-export function finishInterval(frame: mut<Frame>, page: Source, exit: Departure): void {
+export function finishInterval(frame: mut<Frame>, page: Source, exit: Departure, result: ExpressionId | null): void {
     design();
 }
 

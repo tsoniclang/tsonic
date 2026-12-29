@@ -27,8 +27,6 @@ export function functionStorage(program: Program, selected: Selection, type: Typ
 export class Environments {
     /** [lld] Rust enum variants by selected alternative. */
     variants: PairIndex;
-    /** [lld] Record the demanded native arrow representations by supplier type. */
-    suppliers: PairIndex;
     /** [lld] Native borrowed views of the selected environments. */
     views: PairIndex;
 
@@ -78,16 +76,8 @@ export class Environments {
         design();
     }
 
-    /** [lld] Select the native end of a transferred environment. */
-    nativeEnd(body: uint32): boolean {
-        design();
-    }
     /** [lld] Use a stored variant for an environment without a native adapter. */
     stored(body: uint32): boolean {
-        design();
-    }
-    /** [lld] Use the local form only for an admitted direct environment. */
-    local(body: uint32): boolean {
         design();
     }
     /** [lld] Read the mutable capture requirement of this arrow. */

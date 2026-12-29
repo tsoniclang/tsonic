@@ -3,6 +3,7 @@
  * Excludes: Expanding paths into copies or shipping an action interpreter.
  */
 
+import type { CleanupInput } from "./entries.js";
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -15,6 +16,6 @@ export function writeGeneral(frame: mut<Frame>, page: Source, plan: GeneralRef):
 }
 
 /** [lld] Select by plan and position. Test the entry snapshot. For an action consume before changes, then work, branching to success or the exact residual failed departure including Install. Read Entry.install on that action without entering the entry again. */
-export function writeStep(frame: mut<Frame>, page: Source, at: StepRef): void {
+export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: CleanupInput): void {
     design();
 }

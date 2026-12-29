@@ -3,6 +3,7 @@
  * Excludes: Duplicating installation on an ordinary continuation.
  */
 
+import { Prepared } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
 import type { Store as WrittenStore, Update as WrittenUpdate } from "@core/bodies/statements";
 import type { Use } from "@program/targets/control/events";
@@ -25,6 +26,6 @@ export function replace(
 }
 
 /** [lld] Move the supplied source into the selected destination at work.at even on the residual failed-end path. Consume this duty once. */
-export function install(frame: mut<Frame>, page: Source, work: InstallValue): void {
+export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {
     design();
 }
