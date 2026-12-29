@@ -101,3 +101,13 @@ export function splitSignal(
 ): boolean {
     design();
 }
+
+/** [lld] Read normal completion at the named sequence fallthrough. Reachability of the event alone does not imply normal completion. */
+export function completes(frame: Frame, page: Source, id: StatementRef): boolean {
+    design();
+}
+
+/** [lld] Is a missing alternative excluded at the selected decision of this use? */
+export function excludesMiss(frame: Frame, page: Source, use: Use): boolean {
+    design();
+}

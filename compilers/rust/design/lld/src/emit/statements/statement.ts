@@ -91,7 +91,7 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
     design();
 }
 
-/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. */
+/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. Use Loop.exhausted for the implicit departure. A continue reaches the specified destination through cleanup. */
 function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop<Use>): void {
     design();
 }
@@ -138,10 +138,5 @@ function writeCloseBody(frame: mut<Frame>, page: Source, id: StatementRef, node:
 
 /** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the ordinary traversal for a delegate and the paused close on rejection. */
 function writeOffer(frame: mut<Frame>, page: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
-    design();
-}
-
-/** [lld] Read normal completion at the named sequence fallthrough. Reachability of the event alone does not imply normal completion. */
-function completes(frame: Frame, page: Source, id: StatementRef): boolean {
     design();
 }

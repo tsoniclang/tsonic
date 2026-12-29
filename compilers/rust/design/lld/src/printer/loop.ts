@@ -13,6 +13,7 @@ export function jump(out: mut<Writer>, row: Jump): void {
     design();
 }
 
+/** [lld] Bind a generated item by its native name, including a pattern subject with no authored identifier. */
 export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
     design();
 }

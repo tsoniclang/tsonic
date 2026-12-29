@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Native phases of a traversal, including the close edge.
+ * Owns: Native phases of a loop or traversal, including the close edge.
  * Excludes: Testing whether loop code mutates an input or recovering an induction variable.
  */
 
@@ -12,7 +12,7 @@ import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
-import type { Traversal } from "@core/bodies/statements";
+import type { Loop, Traversal } from "@core/bodies/statements";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 
 /** [lld] Pass only the current loop, its source and its optional producer cursor to the next request. */
@@ -52,5 +52,10 @@ export function exhaust(
 
 /** [lld] Use the selected close and its replacement error at a stop, early exit or cancelled request. Never repeat a close. */
 export function close(frame: mut<Frame>, page: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
+    design();
+}
+
+/** [lld] Evaluate a reachable loop test once. Return a direct while condition or emit the test and its selected false departure at this position. */
+export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label: uint32): ExpressionId | null {
     design();
 }

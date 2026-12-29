@@ -130,6 +130,10 @@ export class Frame {
     end(this: mut<Frame>): Block {
         design();
     }
+    /** [lld] Look up a native part already reserved during construction without creating a home. */
+    existingPart(id: BindingRef, index: uint32): Id<Binding> | null {
+        design();
+    }
     /** [lld] Name a separately initialized receiver member. */
     part(this: mut<Frame>, id: BindingRef, index: uint32): Id<Binding> {
         design();

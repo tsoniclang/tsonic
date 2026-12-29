@@ -11,6 +11,7 @@ export class Usage {
         design();
     }
 
+    /** [lld] Register a native type use, including a struct constructor, impl owner, pattern or exported name. */
     name(this: mut<Usage>, path: string): void {
         design();
     }
