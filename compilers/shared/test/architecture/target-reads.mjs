@@ -225,7 +225,7 @@ allow(
     Access ItemDelivery Immediate Deferred Simultaneous Activation Use Normal ReturnResult Raise BreakTo
     ContinueAt Closing Reason Pending CatchAt FinalizeAt Finish Arrival Waiting Context Guard Change
     EntryKey Departure Impossible Path ContinueHere Outcome Outcomes Proven AlwaysCheck TestOnly
-    BoundPolicy BoundCheck Event ValueDelivery ErrorDelivery RequestDelivery ExhaustedDelivery Delivery
+    BoundPolicy BoundCheck MeasuredLength Event ValueDelivery ErrorDelivery RequestDelivery ExhaustedDelivery Delivery
     Resumption ImmediateProducer Suspension`,
 );
 allow(
