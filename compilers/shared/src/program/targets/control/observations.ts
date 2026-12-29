@@ -37,7 +37,6 @@ import {
     Cursor,
     Declare,
     Destructure,
-    Offer,
     Elements,
     Scalars,
     PatternCheck,
@@ -1274,11 +1273,7 @@ export class Observations {
         if (is<StatementRef>(parent)) {
             const row = rowAt(tree.statements, parent.position);
             traversal =
-                (is<Traversal<Child, Pause, Point>>(row.kind) &&
-                    row.kind.source.expression.position === ref.position) ||
-                (is<Offer<Child, Pause>>(row.kind) &&
-                    row.kind.delegated &&
-                    row.kind.value.expression.position === ref.position);
+                is<Traversal<Child, Pause, Point>>(row.kind) && row.kind.source.expression.position === ref.position;
             retained =
                 traversal ||
                 (is<Choose<Child>>(row.kind) &&

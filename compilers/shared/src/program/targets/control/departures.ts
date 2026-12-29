@@ -32,7 +32,6 @@ import {
 } from "../../../core/bodies/release.js";
 import {
     Loop,
-    Offer,
     Protected,
     ReturnValue,
     ThrowValue,
@@ -42,14 +41,7 @@ import {
     Traversal,
     Update,
 } from "../../../core/bodies/statements.js";
-import {
-    ExpressionRef,
-    type Occurrence,
-    Point,
-    Request,
-    ScopeRef,
-    StatementRef,
-} from "../../../core/bodies/structure.js";
+import { ExpressionRef, type Occurrence, Point, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import {
     Breaking,
@@ -213,11 +205,6 @@ function emptyPoint(view: Observations, outline: Outline, number: uint32): Point
             // It contributes no second completion to that end.
             return is<Repeat>(view.code.body.row(owner).operation) ? point : row.kind.onContinue;
         }
-        if (is<Offer<Child, Pause>>(row.kind) && row.kind.delegated) {
-            // The empty step follows delivery to our caller. The next
-            // request is a separate operation with its own completion.
-            return row.kind.waiting.resume;
-        }
     }
     return point;
 }
@@ -280,24 +267,6 @@ function loopStatement(point: Point): StatementRef {
     return node;
 }
 
-// A delegated offer has an implicit round. The request consumes the
-// next item of the inner sequence and the offer suspends the outer one.
-function delegatedRequest(view: Observations, node: StatementRef): Point {
-    const row = rowAt(view.code.body.structure().statements, node.position);
-    for (let i: uint32 = 0; i < rowCount(row.site.phases); i += 1) {
-        if (is<Request>(rowAt(row.site.phases, i))) {
-            const point = new Point(node, i);
-            for (let j: uint32 = 0; j < view.points.count(point); j += 1) {
-                const id = view.points.operation(point, j);
-                if (is<Advance>(view.code.body.row(id).operation)) {
-                    return point;
-                }
-            }
-        }
-    }
-    throw new Error("Missing delegated sequence request");
-}
-
 function pending(view: Observations, outline: Destinations, reason: Reason): Pending {
     if (is<Returning>(reason)) {
         const result = reason.result;
@@ -341,9 +310,6 @@ function loopArrival(view: Observations, outline: Destinations, loop: LoopId, le
     }
     if (is<Traversal<Child, Pause, Point>>(row.kind)) {
         return view.point(leave ? row.kind.onBreak : body ? row.kind.request : row.kind.onContinue);
-    }
-    if (is<Offer<Child, Pause>>(row.kind) && row.kind.delegated) {
-        return view.point(leave ? point : delegatedRequest(view, node));
     }
     throw new Error("Missing loop in selected body");
 }

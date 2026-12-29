@@ -1,5 +1,8 @@
 import {
     Acquire,
+    type BindingRef,
+    Close,
+    Resume,
     Deliver,
     Leave as LeavePhase,
     Observe as ObservePhase,
@@ -10,7 +13,16 @@ import {
 } from "../../core/bodies/structure.js";
 import type { Child, Pause } from "../../core/bodies/links.js";
 import { Read } from "../../core/bodies/expressions.js";
-import { Offer, Evaluate } from "../../core/bodies/statements.js";
+import { LocalDeclaration } from "../../core/bodies/builder.js";
+import {
+    Offer,
+    Evaluate,
+    LoopControl,
+    Producer,
+    type Protocol,
+    Traversal,
+    TraversalBounds,
+} from "../../core/bodies/statements.js";
 import { Write } from "../../core/operations/transfer.js";
 import { pause } from "../frame/occurrences.js";
 import { Block } from "../../core/storage/block.js";
@@ -31,7 +43,7 @@ import type { LoopId, ScopeId } from "../../core/storage/marks.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { ArmStep, ElementStep, type Taken } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
-import { Error, is, type ImplicitlyCopyable, move, type mut } from "../../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, move, type mut, type owned } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import {
     kindAbsence,
@@ -238,15 +250,12 @@ export class Walk implements ImplicitlyCopyable {
         }
         frame.declare(item, local);
         const slot = frame.slot(item);
-        const deliver = frame.builder.point(new Deliver());
-        if (value !== null) {
-            const target = frame.builder.place(slot);
-            frame.emitAt(new Origin(local.site, roleWritten), new Write(target, value, null), deliver);
-        }
-        return deliver;
+        return delivery(frame, new Origin(local.site, roleWritten), slot, value);
     }
 
-    close(frame: mut<Frame>): void {
+    close(frame: mut<Frame>, protocol: owned<Protocol<Child>>, item: BindingRef, deliver: Point): void {
+        const branch = frame.occurrences.branch();
+        const onContinue = frame.builder.point(new Resume());
         const round = frame.end();
         frame.emit(this.origin, new Scope(this.round, round), new ProofOnlyPhase());
         const body = frame.end();
@@ -257,7 +266,31 @@ export class Walk implements ImplicitlyCopyable {
         }
         const block = frame.end();
         frame.emit(this.origin, new Scope(this.scope, block), new ProofOnlyPhase());
+        const onBreak = frame.builder.point(new Close());
+        const traversal = new Traversal<Child, Pause, Point>(
+            this.acquired,
+            move(protocol),
+            this.waiting,
+            new TraversalBounds<Point>(
+                this.request,
+                item,
+                deliver,
+                this.exhausted,
+                new LoopControl(branch, onContinue, onBreak),
+            ),
+            null,
+        );
+        frame.occurrences.endStatement(frame.builder, move(traversal));
     }
+}
+
+function delivery(frame: mut<Frame>, origin: Origin, slot: SlotId, value: Taken | null): Point {
+    const deliver = frame.builder.point(new Deliver());
+    if (value !== null) {
+        const target = frame.builder.place(slot);
+        frame.emitAt(origin, new Write(target, value, null), deliver);
+    }
+    return deliver;
 }
 
 // The caller installs the result before ending the receiver loan. The iterable
@@ -301,10 +334,25 @@ export function relay(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: 
     if (walk === null) {
         return;
     }
-    const item = walk.step(frame, action.element);
+    const origin = new Origin(node, roleWritten);
+    const next = walk.step(frame, action.element);
+    const declaration = new LocalDeclaration(null, frame.scope(), false, frame.occurrences.enclosing());
+    const item = frame.builder.local(action.element, ownedPassing, declaration);
+    const binding = frame.builder.binding(item);
+    const deliver = delivery(frame, origin, item, next);
+
+    frame.occurrences.statement(frame.builder, origin);
+    frame.beginExpression();
+    frame.occurrences.expression(frame.builder, origin, action.element);
+    const place = frame.builder.place(item);
+    const value = action.copy ? read(frame, node, place, ownedPassing) : explicit(frame, node, place, true);
+    const use = new Read(binding, frame.builder.acquisition(null));
+    frame.occurrences.endExpression(frame.builder, use, ownedPassing, null);
+    const transfer = frame.builder.point(new Acquire());
+    const child = frame.occurrences.child(transfer);
     const waiting = pause(frame.builder);
-    frame.emitAt(new Origin(node, roleWritten), new Yield(item), waiting.suspend);
-    walk.close(frame);
-    const offer = new Offer<Child, Pause>(walk.acquired, true, walk.acquired.take, waiting);
-    frame.occurrences.endStatement(frame.builder, move(offer));
+    frame.emitAt(origin, new Yield(value), waiting.suspend);
+    frame.endExpression(origin);
+    frame.occurrences.endStatement(frame.builder, new Offer<Child, Pause>(child, transfer, waiting));
+    walk.close(frame, new Producer(), binding, deliver);
 }

@@ -281,12 +281,7 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
     if (is<CloseBody>(value)) {
         return new CloseBody();
     }
-    return new Offer<Child, Pause>(
-        ids.child(value.value),
-        value.delegated,
-        ids.point(value.transfer),
-        ids.pause(value.waiting),
-    );
+    return new Offer<Child, Pause>(ids.child(value.value), ids.point(value.transfer), ids.pause(value.waiting));
 }
 
 function survives(ids: Occurrences, child: Child): boolean {
