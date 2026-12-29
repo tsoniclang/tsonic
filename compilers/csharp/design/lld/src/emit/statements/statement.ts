@@ -86,7 +86,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     design();
 }
 
-/** [lld] Use foreach for a stable source and a value item when request and close match. Otherwise use the supplied protocol, item and destinations. */
+/** [lld] Observe Traversal.source.save before selecting the iteration form. Keep a suspended readonly list descriptor by value when sourceUnchanged and the selected source binding does not require an address. Use foreach for a stable source and a value item when request and close match. Otherwise use the supplied protocol, item and destinations. */
 export function writeTraversal(
     frame: mut<Frame>,
     source: Source,

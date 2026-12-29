@@ -14,7 +14,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     design();
 }
 
-/** [lld] Put a required observation or stable coordinate into the named binding. Use the destination binding's physical representation. A value home for a union receives the selected member or union before later arguments run, even when the consumer borrows it. A managed loan saved for lending retains its descriptor by value. Never bind a ref to the descriptor as though it were the referent. When a call creates an owner whose whole place is lent, keep that owner in the named home if it has a physical or semantic end, even without a second observation save. No managed byref survives a pause. */
+/** [lld] Put a required observation or stable coordinate into the named binding. Use the destination binding's physical representation. A value home for a union receives the selected member or union before later arguments run, even when the consumer borrows it. A managed loan saved for lending retains its descriptor by value. A suspended save of a byref location also uses retainLocal. Keep the location for a mutable source. An unchanged readonly collection descriptor can itself be saved by value when the original address is not required. Never bind a ref to the descriptor as though it were the referent. When a call creates an owner whose whole place is lent, keep that owner in the named home if it has a physical or semantic end, even without a second observation save. No managed byref survives a pause. */
 export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }
