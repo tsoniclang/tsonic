@@ -86,7 +86,7 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     design();
 }
 
-/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. */
+/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. */
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
     design();
 }

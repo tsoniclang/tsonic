@@ -3,12 +3,12 @@
  * Excludes: Replaying guard changes or pending work on arrival.
  */
 
+import type { LoopBoundary, Frame } from "../frame/frame.js";
+import type { uint32, mut } from "@platform/core";
 import type { EntryKey, Departure, Pending, Arrival, Outcome } from "@program/targets/control/events";
 import type { Installation } from "../statements/stores.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
-import type { Frame } from "../frame/frame.js";
 import type { Point, StatementRef } from "@core/bodies/structure";
 import type { Handler } from "../../tree/statement.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -83,5 +83,25 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
 
 /** [lld] Follow an Entry.success chain through arrival. NoWork with no installation, changes or samples is transparent even when shared uses a separate empty terminal key. OrderedStart is transparent only for the root whose native protection is already in effect. Use the same criterion on redirected failures and normal residuals. */
 export function directEntries(reading: Reading, frame: Frame, first: EntryKey): boolean {
+    design();
+}
+
+/** [lld] HLD 03 Jumps across loops. Start one lexical boundary for each native loop and traversal. Keep its statements together while emitting the body. */
+export function openLoop(frame: mut<Frame>, loop: StatementRef): void {
+    design();
+}
+
+/** [lld] Assign one signal per distinct selected destination and jump kind. Reuse that signal for every such edge crossing this same boundary. */
+function signalFor(boundary: mut<LoopBoundary>, loop: StatementRef, again: boolean): uint32 {
+    design();
+}
+
+/** [lld] Once the selected departure has run, issue an ordinary jump at its own loop. Otherwise set the current boundary’s signal and break the innermost native loop. A local superseding jump clears an outstanding crossing. */
+export function loopJump(frame: mut<Frame>, loop: StatementRef, again: boolean): void {
+    design();
+}
+
+/** [lld] Declare a needed signal locally before the loop. After the loop and its native finalizers, forward a selected crossing to the next enclosing loop before local onBreak work. Do not replay the departure or create a new target. */
+export function finishLoop(frame: mut<Frame>): void {
     design();
 }

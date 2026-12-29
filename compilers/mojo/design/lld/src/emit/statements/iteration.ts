@@ -11,7 +11,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Traversal } from "@core/bodies/statements";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 
-/** [lld] Request once per round. For Cursor, source.save names the receiver initialized once before the loop. Its advance call already addresses that binding. Allocate a native counter only for indexed elements. Honor any pending delivery. */
+/** [lld] Request once per round. The enclosing traversal owns the loop boundary and onBreak. Finish the native close before forwarding an outer jump. For Cursor, source.save names the receiver initialized once before the loop. Its advance call already addresses that binding. Allocate a native counter only for indexed elements. Honor any pending delivery. */
 export function request(
     reading: Reading,
     frame: mut<Frame>,

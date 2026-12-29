@@ -3,12 +3,12 @@
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
+import type { StatementRef, ScopeRef, BindingRef, Point } from "@core/bodies/structure";
+import { createList, type List } from "@platform/list";
 import type { Guard } from "@program/targets/control/events";
-import type { ScopeRef, BindingRef, Point } from "@core/bodies/structure";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../../design.js";
 import type { borrow, mut, owned, uint32, ImplicitlyCopyable } from "@platform/core";
-import type { List } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Block } from "../../tree/block.js";
 import type { Statement } from "../../tree/statement.js";
@@ -76,6 +76,8 @@ export class Frame {
 
     /** [lld] Stack of guard snapshots. Nested failure entries can sample the same flag independently. */
     samples: List<Snapshot>;
+    /** [lld] Active native loops in lexical order. Store only transfers crossing each actual boundary. */
+    loops: List<LoopBoundary>;
 
     /** [lld] Native executor supplied by the selected signature. */
     loop: ExpressionId | null;
@@ -165,5 +167,27 @@ export class Snapshot implements ImplicitlyCopyable {
     constructor(key: Guard, value: ExpressionId) {
         this.key = key;
         this.value = value;
+    }
+}
+
+/** [lld] The selected loop reference and whether the transfer reaches its continue point. */
+export class Crossing implements ImplicitlyCopyable {
+    readonly loop: StatementRef;
+    readonly again: boolean;
+    constructor(loop: StatementRef, again: boolean) {
+        this.loop = loop;
+        this.again = again;
+    }
+}
+
+/** [lld] Native innermost loop. A nonzero signal selects one crossing by its one-based position. No signal or test is emitted for local jumps alone. */
+export class LoopBoundary {
+    readonly loop: StatementRef;
+    readonly signal: Id<Binding>;
+    crossings: List<Crossing>;
+    constructor(loop: StatementRef, signal: Id<Binding>) {
+        this.loop = loop;
+        this.signal = signal;
+        this.crossings = createList<Crossing>();
     }
 }
