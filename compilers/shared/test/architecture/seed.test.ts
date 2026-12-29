@@ -169,7 +169,7 @@ test("the command tree and its responsibility table each name exactly the comman
 test("the skeleton names the build inputs and the HLD defines their module boundaries", () => {
     // Rule 2 pairs TypeScript files. Also reject other inputs or malformed paths under src.
     for (const file of filesOf("src")) {
-        assert.match(file, /^(?:[a-z][a-z0-9-]*\/)*[a-z0-9-]+\.ts$/);
+        assert.ok(/^(?:[a-z][a-z0-9-]*\/)*[a-z0-9-]+\.ts$/.test(file), file);
     }
     const files = filesOf("design/lld").filter(file => file !== "design.ts");
     assert.deepEqual(files, [...portable, ...standalone, ...selfBuild].sort(), "build inputs and skeleton");
