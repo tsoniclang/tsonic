@@ -66,7 +66,18 @@ export class Destructure<U> {
     readonly parts: List<Part<U>>;
     readonly complete: Point;
 
-    constructor(source: owned<U>, parts: owned<List<Part<U>>>, complete: Point) {
+    readonly count: BindingRef | null;
+    readonly skipped: BindingRef | null;
+
+    constructor(
+        source: owned<U>,
+        parts: owned<List<Part<U>>>,
+        complete: Point,
+        count: BindingRef | null,
+        skipped: BindingRef | null,
+    ) {
+        this.count = count;
+        this.skipped = skipped;
         this.source = move(source);
         this.parts = move(parts);
         this.complete = complete;
