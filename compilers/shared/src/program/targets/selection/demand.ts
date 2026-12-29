@@ -56,7 +56,7 @@ import {
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import { kindTask } from "../../../types/domains/domains.js";
-import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import type { PassingMode, TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Entry, ExportedAlias } from "../../rows/boundary.js";
 import { DriverBodies } from "../../rows/driver.js";
 import { Demand, DemandGraph, DemandIndex, Source, type Subject, UseSite } from "../../rows/demand.js";
@@ -69,8 +69,32 @@ import type { Outside } from "../../types/outside.js";
 import type { Reached } from "./invocations.js";
 import { type Context, Requests } from "./cycles.js";
 
+export class DeviceCapture implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly mode: PassingMode;
+    readonly layout: uint32 | null;
+
+    constructor(type: TypeId, mode: PassingMode, layout: uint32 | null) {
+        this.type = type;
+        this.mode = mode;
+        this.layout = layout;
+    }
+}
+
+export class DeviceSupplier implements ImplicitlyCopyable {
+    readonly layout: uint32;
+    readonly invocation: uint32 | null;
+
+    constructor(layout: uint32, invocation: uint32 | null) {
+        this.layout = layout;
+        this.invocation = invocation;
+    }
+}
+
 // Indices in the original plan. A device instance and a host never share an index space.
 export class SelectedKernels {
+    private layouts: PairIndex;
+    environments: List<List<DeviceCapture>>;
     private numbers: PairIndex;
     private hostNumbers: PairIndex;
     private hostInstances: PairIndex;
@@ -80,6 +104,8 @@ export class SelectedKernels {
     devices: IdList<KernelInstance>;
 
     constructor() {
+        this.layouts = new PairIndex();
+        this.environments = createList<List<DeviceCapture>>();
         this.launches = new IdList<KernelLaunch>();
         this.hosts = new IdList<KernelInstance>();
         this.devices = new IdList<KernelInstance>();
@@ -126,6 +152,41 @@ export class SelectedKernels {
     includeDevice(this: mut<SelectedKernels>, index: uint32): void {
         if (this.numbers.insert(index, 0, this.devices.count()) === null) {
             this.devices.append(new Id<KernelInstance>(index));
+        }
+    }
+
+    layoutNumber(fixed: uint32): uint32 | null {
+        return this.layouts.lookup(fixed, 0);
+    }
+
+    // Fixed function numbers already intern the body and its binding list.
+    // Reservation order is also the queue of remaining layouts.
+    private reserve(this: mut<SelectedKernels>, fixed: uint32): uint32 {
+        const next = this.layouts.count();
+        return this.layouts.insert(fixed, 0, next) ?? next;
+    }
+
+    includeEnvironments(this: mut<SelectedKernels>, context: Context, index: uint32): void {
+        const instance = rowAt(context.program.kernels.devices, index);
+        const root: borrow<Body> = context.bodies.code(context.program, instance.body).body;
+        for (let i: uint32 = 0; i < root.captures.count; i += 1) {
+            const fixed = context.program.kernels.fixed(instance.bindings, root.at(root.captures, i));
+            if (fixed !== null) {
+                this.reserve(fixed);
+            }
+        }
+        for (let i = rowCount(this.environments); i < this.layouts.count(); i += 1) {
+            const fn = rowAt(context.program.kernels.functions, this.layouts.leftAt(i));
+            const body: borrow<Body> = context.bodies.code(context.program, fn.body).body;
+            let fields = createList<DeviceCapture>();
+            for (let j: uint32 = 0; j < body.captures.count; j += 1) {
+                const slot = body.at(body.captures, j);
+                const field = body.slot(slot);
+                const fixed = context.program.kernels.fixed(fn.bindings, slot);
+                const nested = fixed === null ? null : this.reserve(fixed);
+                appendRow(fields, new DeviceCapture(field.type, field.content, nested));
+            }
+            appendRow(this.environments, move(fields));
         }
     }
 
@@ -803,7 +864,18 @@ export class Discovery {
             selected.launches.append(new Id<KernelLaunch>(i));
             for (let j: uint32 = 0; j < launch.devices.count(); j += 1) {
                 const index = launch.devices.at(j);
+                const before = selected.devices.count();
                 selected.includeDevice(index);
+                if (selected.devices.count() !== before) {
+                    const start = rowCount(selected.environments);
+                    selected.includeEnvironments(context, index);
+                    for (let k = start; k < rowCount(selected.environments); k += 1) {
+                        const fields = rowAt(selected.environments, k);
+                        for (let field: uint32 = 0; field < rowCount(fields); field += 1) {
+                            this.put(rowAt(fields, field).type, layout, site);
+                        }
+                    }
+                }
                 this.deviceBody(context, launch, index, site);
             }
         }

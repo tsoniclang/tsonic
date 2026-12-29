@@ -8,7 +8,7 @@ import { Call, externalOfTarget } from "../../core/operations/call.js";
 import { Not } from "../../core/operations/compute.js";
 import { Choose } from "../../core/operations/control.js";
 import { Borrow, Copy, Move, Pin, Write } from "../../core/operations/transfer.js";
-import { type Constant, TextConstant } from "../../core/storage/constant.js";
+import { type Constant, type ConstantId, TextConstant } from "../../core/storage/constant.js";
 import type { ModuleConstantKey } from "../../core/storage/key.js";
 import type { ClassLayout, Field } from "../../core/storage/layout.js";
 import { type Place, type PlaceId, TargetStep, type Taken } from "../../core/storage/place.js";
@@ -201,7 +201,7 @@ export function transferred(operation: Operation | null): PlaceId | null {
     return is<Pin>(operation) ? operation.place : null;
 }
 
-function message(program: Program, rows: BodyRows, fillers: Fillers, call: Call): string | null {
+function message(program: Program, rows: BodyRows, fillers: Fillers, call: Call): ConstantId | null {
     if (call.inputs.count === 0) {
         return null;
     }
@@ -212,7 +212,7 @@ function message(program: Program, rows: BodyRows, fillers: Fillers, call: Call)
         }
         if (is<Id<Constant>>(value)) {
             const text = program.rows.constants.at(value);
-            return is<TextConstant>(text) ? text.value : null;
+            return is<TextConstant>(text) ? value : null;
         }
         const operation = fillers.only(value);
         if (is<Write>(operation)) {
@@ -228,7 +228,13 @@ function message(program: Program, rows: BodyRows, fillers: Fillers, call: Call)
     return null;
 }
 
-function choice(rows: BodyRows, fillers: Fillers, checks: KernelChecks, choose: Choose): FeatureTest | null {
+function choice(
+    program: Program,
+    rows: BodyRows,
+    fillers: Fillers,
+    checks: KernelChecks,
+    choose: Choose,
+): FeatureTest | null {
     const test = choose.test;
     if (!is<Id<Place>>(test)) {
         return null;
@@ -245,8 +251,12 @@ function choice(rows: BodyRows, fillers: Fillers, checks: KernelChecks, choose: 
         while (id !== null && step <= rows.slots.count()) {
             const op = rows.operations.at(id).operation;
             if (is<Call>(op)) {
-                const name = checks.literal(id);
-                return name === null ? null : new FeatureTest(name, positive);
+                const literal = checks.literal(id);
+                if (literal === null) {
+                    return null;
+                }
+                const text = program.value(literal);
+                return is<TextConstant>(text) ? new FeatureTest(text.value, positive) : null;
             }
             if (is<Write>(op)) {
                 const value = op.value;
@@ -295,7 +305,7 @@ export function inspectChoices(program: Program, body: uint32): KernelChecks {
         }
         const op = rows.operations.at(id).operation;
         if (is<Choose>(op)) {
-            const decision = choice(rows, fillers, checks, op);
+            const decision = choice(program, rows, fillers, checks, op);
             if (decision !== null) {
                 checks.noteChoice(id, decision);
             }
