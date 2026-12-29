@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Close selected uses and keep their reasons, homes and first sites
+ *   and select frame registration for retained, possibly pending task starts
  * Excludes: Loading native providers
  */
 

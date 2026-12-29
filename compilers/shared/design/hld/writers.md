@@ -384,6 +384,14 @@ ends. A later await transfers the pending work to the waiting chain, or
 takes the stored outcome. Retire the old wake before transfer or close.
 Never poll from an installer or run two drivers for the same task.
 
+Use `selection.index.retainsTask(body, operation)` at a reached Call
+with an owned task result. Register after success only if the result is
+pending and has no root. A local binding, a stored field or passing the
+task on as data can keep it. Temporary moves into an immediate await,
+a background transfer or a direct forwarding return require no extra
+root. A proved synchronous completion also needs none. The same checked
+sites select the frame and require the caller's executor.
+
 Select the instance for such a retained task, a reached Background, an asynchronous main
 with its launch, or a task or asynchronous sequence passed out to an
 independent caller. Follow the directions of the checked boundary,
