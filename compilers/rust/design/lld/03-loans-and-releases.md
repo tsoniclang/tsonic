@@ -300,6 +300,7 @@ permission from one occurrence to another.
 | owners of a library in a local, a list and a class, whose last use is before the end of their scope | command |
 | a weak owner that sees the end of the last owner | programs: `weak` |
 | 300,000 nested values reached through fields, lists, unions, interfaces and captures | memory |
+| 1,000 nested Rc, Arc or Map owners | Let each library hook release its content by ordinary nested calls. Keep the step walk for fields, lists, unions, interfaces and captures. |
 | a function with many owners: the size of the output grows linearly | output |
 
 ### Public result references
