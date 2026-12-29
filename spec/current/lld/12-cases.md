@@ -305,6 +305,14 @@ change, update the source ranges and excerpts together, including related
 locations and generic applications. An empty result position in a list
 of native statements is null under part 14.
 
+For a generated comparison or a command scenario, keep the generator,
+the independent calculation and the observations together. Its program
+imports the ordinary declarations that it uses. A repetition of an owner
+uses the clone receiver. A guard is a local whose ordinary drop releases
+the lock. Checked numeric results use individual common:checked calls.
+Use the same language imports as a corpus program. A test of a library
+rule itself belongs with its other clients.
+
 ### Groups
 
 | Folder in `test/cases/corpus` | Subject |
@@ -330,7 +338,6 @@ of native statements is null under part 14.
 | `lists` | growing storage, insertion, removal, spread, release and loans |
 | `loops` | forms of iteration, labels, lending and changes of control |
 | `maps` | lookup, order, key and value types, loans and release |
-| `patterns` | regular expression literals, matches, captures and splitting |
 | `records` | shapes, fields, parts, spread, sharing and loans |
 | `results` | inference of result types, written results, calls and cycles |
 | `slices` | views, loans, ends and splitting |
@@ -341,43 +348,42 @@ Paths below are relative to `test/cases/corpus`. The programs of a file stand in
 
 | Group and subject | Files |
 | --- | --- |
-| `arrays` | `binders.json`, `build.json`, `element-lifetimes.json`, `factory.json`, `identity.json`, `literals.json`, `paths-in-programs.json`, `selection.json`, `static-collections.json`, `storage.json`, `whole-transfer.json` |
-| `ast` | `arrow-code.json`, `arrows.json`, `json-classes.json`, `json.json`, `nodes.json`, `not-shown.json`, `order.json`, `ordering-pairs.json`, `places.json`, `quoted-operations.json`, `references.json`, `remaining-input.json`, `sql.json`, `type-limits.json`, `types.json`, `xml.json` |
+| `arrays` | `binders.json`, `build.json`, `element-lifetimes.json`, `factory.json`, `literals.json`, `paths-in-programs.json`, `selection.json`, `static-collections.json`, `storage.json`, `whole-transfer.json` |
+| `ast` | `arrow-code.json`, `arrows.json`, `not-shown.json`, `places.json`, `quoted-operations.json`, `references.json` |
 | `classes` | `bound-methods.json`, `class-constants.json`, `classes.json`, `constructed-slots.json`, `constructor-access.json`, `declared-operators.json`, `declared-slot-identity.json`, `field-flow.json`, `field-storage.json`, `fields.json`, `hook-declarations.json`, `identity.json`, `methods.json`, `operator-slots.json`, `several-constructors.json`, `several-methods.json`, `under-construction.json` |
-| `code` | `bounds.json`, `closed-inputs.json`, `effects.json`, `findings.json`, `later-values.json`, `quote-contexts.json`, `quotes.json`, `reached.json`, `refused.json`, `requests.json`, `rounds.json`, `text-positions.json`, `text-values.json`, `texts.json`, `wrong-texts.json` |
+| `code` | `bounds.json`, `closed-inputs.json`, `effects.json`, `findings.json`, `later-values.json`, `quotes.json`, `reached.json`, `refused.json`, `requests.json`, `rounds.json`, `text-positions.json`, `text-values.json`, `texts.json`, `wrong-texts.json` |
 | `interfaces` | `bound-arguments.json`, `bounds.json`, `choices-by-arm.json`, `choices.json`, `computed-objects.json`, `interface-duties.json`, `interfaces.json`, `mutable-place.json`, `selected-slot.json`, `through-values.json`, `values.json`, `views.json` |
 | `limits` | `budgets.json`, `instances.json` |
 | `lists` | `append-sources.json`, `elements.json`, `evaluation.json`, `exchange.json`, `extension.json`, `insert.json`, `literals.json`, `loans.json`, `operations.json`, `parts.json`, `release.json`, `spread.json`, `types.json` |
 | `loops` | `cursors.json`, `do.json`, `evaluation.json`, `form.json`, `generator-suspensions.json`, `labels.json`, `lending.json`, `parts.json`, `sequences.json`, `suspensions.json`, `values.json` |
-| `maps` | `evaluation.json`, `generic.json`, `get-loans.json`, `loans.json`, `loops.json`, `operations.json`, `release.json`, `types.json` |
-| `patterns` | `literals.json`, `members.json`, `results.json`, `splits-and-groups.json` |
+| `maps` | `generic.json`, `loans.json`, `types.json` |
 | `records` | `fields-in-programs.json`, `inputs.json`, `literals.json`, `part-calls.json`, `parts.json`, `places.json`, `refused-parts.json`, `shape-loans.json`, `shapes.json`, `shared-fields.json`, `spread.json` |
 | `results` | `calls.json`, `circles.json`, `inferred.json`, `written.json` |
 | `slices` | `ends-in-instances.json`, `loans.json`, `parts-and-splits.json`, `parts.json`, `types.json` |
 | `syntax` | `arrays.json`, `arrow-endpoint.json`, `arrow-groups.json`, `bound-members.json`, `declarations.json`, `diagnostics.json`, `groups.json`, `import-aliases.json`, `incomplete-expressions.json`, `index-errors.json`, `keyword-names.json`, `left-out.json`, `member-names.json`, `names.json`, `operator-keys.json`, `recovery.json`, `source-surfaces.json`, `statement-operands.json`, `statements.json` |
-| `text` | `characters.json`, `joining.json`, `letter-cases.json`, `members.json`, `numbers.json`, `places.json`, `positions.json`, `replacing.json`, `templates.json` |
+| `text` | `characters.json`, `joining.json`, `members.json`, `numbers.json`, `places.json`, `templates.json` |
 | `unions` | `advice.json`, `arms-that-end.json`, `closed-selection.json`, `coalesce.json`, `conditional-flow.json`, `copies.json`, `copy-on-membership.json`, `disjunctions.json`, `moved-arms.json`, `narrow-loans.json`, `never.json`, `null-results.json`, `open-parts.json`, `owners-in-another-union.json`, `switch.json`, `two-tests.json`, `type-tests.json`, `union.json`, `value-cases.json` |
-| `unknown` | `libraries.json`, `refused.json`, `values.json` |
+| `unknown` | `libraries.json`, `values.json` |
 | `arrays/index` | `evaluation.json`, `grants.json`, `reads.json`, `storage.json` |
 | `closures/arrows` | `context.json`, `control.json`, `cuts.json`, `grants.json`, `inputs.json`, `instances.json`, `lexical.json`, `sizes.json`, `unions.json` |
 | `closures/callbacks` | `class-substitutions.json`, `integers.json`, `retaining-conversions.json`, `persistent.json`, `retention.json`, `storage-substitutions.json`, `substitutions.json`, `views.json` |
 | `closures/calls` | `arguments.json`, `callables.json`, `changing-functions.json`, `contextual-calls.json`, `inferred-results.json` |
 | `closures/captures` | `enclosing-constants.json`, `iteration-counters.json`, `lifetimes.json`, `moving-copies.json`, `request-captures.json`, `variables.json` |
 | `concurrency/async` | `arrows.json`, `background.json`, `generator-items.json`, `generators.json`, `methods.json`, `names.json`, `reach.json`, `task-name.json` |
-| `concurrency/guards` | `guarded-values.json`, `lifetime.json`, `locks.json`, `owners-and-guards.json`, `resource-grants.json`, `storage-operands.json` |
+| `concurrency/guards` | `lifetime.json`, `locks.json`, `resource-grants.json`, `storage-operands.json` |
 | `concurrency/inputs` | `advice.json`, `authority.json`, `boundaries.json`, `closure-frames.json`, `evaluation.json`, `external-finish.json`, `own-inputs.json`, `unnamed-releases.json` |
-| `concurrency/sequences` | `close-at-loop.json`, `close-at-yield.json`, `handler-close.json`, `results-without-values.json`, `results.json`, `traversal.json` |
-| `concurrency/threads` | `atomic-domains.json`, `bounds.json`, `one-thread.json`, `releases.json`, `transfer-bounds.json`, `transfer.json`, `weak-after-release.json` |
-| `concurrency/waiting` | `arrival.json`, `loans.json`, `loops.json`, `optional-owners.json`, `sequences.json`, `suspend.json`, `suspension.json`, `wait-and-close.json` |
+| `concurrency/sequences` | `close-at-loop.json`, `close-at-yield.json`, `results-without-values.json`, `results.json`, `traversal.json` |
+| `concurrency/threads` | `bounds.json`, `one-thread.json`, `releases.json`, `transfer-bounds.json`, `transfer.json` |
+| `concurrency/waiting` | `arrival.json`, `loans.json`, `loops.json`, `sequences.json`, `suspend.json`, `suspension.json`, `wait-and-close.json` |
 | `constants/applications` | `calls.json`, `deferred.json`, `instances.json`, `places.json`, `results.json` |
 | `constants/failure` | `evaluation-limits.json`, `failed-questions.json`, `later-failures.json`, `refused-constants.json`, `refused-projects.json`, `repeated-causes.json` |
 | `constants/failure/cleanup` | `conditional.json`, `constants.json`, `inputs.json`, `requests.json` |
 | `constants/narrowing` | `narrowed-inputs.json`, `patterns.json`, `tested-inputs.json`, `types-of-a-test.json`, `union-inputs.json`, `values-in-a-test.json` |
 | `constants/requests` | `advice.json`, `comptime.json`, `dependencies.json`, `early-code.json`, `local-inputs.json`, `module-constants.json`, `order.json`, `program-initializers.json`, `question-locals.json` |
 | `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `operations.json`, `paths.json`, `positions.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `unicode.json`, `union-members.json`, `writable-arguments.json` |
-| `failure/handlers` | `constructors.json`, `errors.json`, `facts.json`, `messages.json`, `numeric-origins.json`, `paths.json`, `released-handlers.json` |
-| `failure/releases` | `async-advance.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `open-releases.json`, `order.json`, `partial-fields.json`, `remaining-parts.json` |
-| `failure/results` | `and-suspensions.json`, `replaced-values.json`, `returned-before-handler.json`, `suspended-results.json`, `taken-inputs.json`, `waiting.json` |
+| `failure/handlers` | `constructors.json`, `errors.json`, `facts.json`, `messages.json`, `paths.json`, `released-handlers.json` |
+| `failure/releases` | `automatic.json`, `cleanup.json`, `failed-releases.json`, `open-releases.json`, `order.json`, `partial-fields.json`, `remaining-parts.json` |
+| `failure/results` | `replaced-values.json`, `returned-before-handler.json`, `taken-inputs.json`, `waiting.json` |
 | `functions/arguments` | `calls.json`, `entry.json`, `named-arguments.json`, `parameters.json`, `written-types.json` |
 | `functions/control` | `branches.json`, `ended-returns.json`, `loops.json`, `program-exits.json`, `refused-in-loops.json`, `return-expressions.json` |
 | `functions/overloads` | `literal-overloads.json`, `literal-ranking.json`, `resolution.json`, `slot-overloads.json` |
@@ -385,7 +391,7 @@ Paths below are relative to `test/cases/corpus`. The programs of a file stand in
 | `functions/selection` | `cycles.json`, `loops.json`, `programs.json` |
 | `functions/trial` | `effects.json`, `inference.json`, `overloads.json` |
 | `generics/arguments` | `advice.json`, `aliases.json`, `annotation-types.json`, `calls.json`, `defaults.json`, `kinds.json`, `literal-arguments.json`, `type-constructors.json`, `union-arguments.json`, `wildcards.json` |
-| `generics/bounds` | `capabilities.json`, `expanded-bounds.json`, `insufficient-width.json`, `partitions.json`, `plain.json`, `shape-bounds.json`, `transfer-bounds.json` |
+| `generics/bounds` | `capabilities.json`, `expanded-bounds.json`, `partitions.json`, `plain.json`, `shape-bounds.json`, `transfer-bounds.json` |
 | `generics/constructors` | `bounds.json`, `container-classes.json`, `container-functions.json`, `findings.json`, `forms.json` |
 | `generics/instances` | `captured-projection.json`, `claims.json`, `cleanup-methods.json`, `endless-types.json`, `identity.json`, `origins.json`, `places.json`, `program-bodies.json`, `proofs-of-bodies.json`, `reads.json`, `templates.json` |
 | `generics/numbers` | `bounds.json`, `by-width.json`, `failures.json`, `known-members.json`, `matrix-selection.json`, `members.json`, `operators.json`, `tests.json`, `values.json` |
@@ -401,16 +407,16 @@ Paths below are relative to `test/cases/corpus`. The programs of a file stand in
 | `modules/kernels` | `barriers.json`, `calls.json`, `captures.json`, `features.json`, `storage.json` |
 | `modules/names` | `aliases.json`, `all-names.json`, `binding.json`, `block-scopes.json`, `double-names.json`, `forwarded-exports.json`, `language-names.json`, `locals.json`, `missing-names.json`, `namespaces.json`, `resolution.json` |
 | `modules/projects` | `bindings.json`, `entries.json`, `files.json`, `inputs.json`, `modules.json`, `packages.json`, `partial.json`, `reader.json`, `settings.json`, `structure.json` |
-| `numbers/conversions` | `16-bits.json`, `32-bits.json`, `64-bits.json`, `8-bits.json`, `destination-interval.json`, `domains.json`, `floats.json`, `small-floats.json` |
+| `numbers/conversions` | `16-bits.json`, `32-bits.json`, `64-bits.json`, `8-bits.json`, `domains.json`, `floats.json`, `small-floats.json` |
 | `numbers/expressions` | `arithmetic.json`, `core.json`, `literals.json`, `peers.json`, `power.json`, `steps.json`, `updates.json` |
 | `numbers/floats` | `evaluation.json`, `operators.json`, `text.json` |
 | `numbers/integers` | `bit-operands.json`, `operators.json`, `oracle.json`, `ranges.json`, `unsigned-shift.json` |
 | `ownership/activation` | `begun-loans.json`, `callee.json`, `grants.json`, `hook-receivers.json`, `lent-values.json`, `owned.json`, `receiver.json`, `start.json` |
-| `ownership/control` | `branches.json`, `conditions.json`, `departures.json`, `early-ends.json`, `early-exits.json`, `jump-transfers.json`, `known-arms.json`, `loops.json`, `short-circuit.json` |
+| `ownership/control` | `branches.json`, `conditions.json`, `departures.json`, `early-exits.json`, `jump-transfers.json`, `known-arms.json`, `loops.json`, `short-circuit.json` |
 | `ownership/fields` | `calls.json`, `faults.json`, `grants.json`, `joins.json`, `loops.json`, `nested-fields.json`, `retry.json`, `whole.json` |
-| `ownership/finish` | `arrival.json`, `edges.json`, `finishing.json`, `scope-ends.json`, `terminal-ownership.json`, `when-leaving.json` |
-| `ownership/places` | `exchange-through-places.json`, `filled-places.json`, `held.json`, `idle-owners.json`, `reinstall.json`, `replace.json`, `replaced-values.json`, `roots.json` |
-| `ownership/transfers` | `advice.json`, `backing.json`, `choice-fields.json`, `choices.json`, `fields.json`, `inputs.json`, `open-ownership.json`, `paths.json`, `recursive-holders.json`, `refused-moves.json`, `signatures.json`, `spare-text.json`, `transfer.json` |
+| `ownership/finish` | `edges.json`, `finishing.json`, `scope-ends.json`, `terminal-ownership.json`, `when-leaving.json` |
+| `ownership/places` | `filled-places.json`, `held.json`, `idle-owners.json`, `reinstall.json`, `replace.json`, `replaced-values.json`, `roots.json` |
+| `ownership/transfers` | `advice.json`, `backing.json`, `choice-fields.json`, `choices.json`, `fields.json`, `inputs.json`, `open-ownership.json`, `paths.json`, `refused-moves.json`, `signatures.json`, `transfer.json` |
 | `records/instances` | `creation.json`, `handlers.json`, `members.json`, `values.json` |
 | `slices/split` | `forms.json`, `instances.json`, `loops.json`, `positions.json` |
 
@@ -501,7 +507,7 @@ The last error leaves ([part 0](program/checked-program.md), section 5). If a bo
 | --- | --- |
 | Shared `releases/failed-releases`, `releases/order` | leaving a function, scope, loop or nested calls and releasing nested values |
 | Shared `handlers/released-handlers`, `releases/open-releases` | reaching a handler only through a release, including for an open type |
-| Shared and Mojo `results/and-suspensions` | leaving after a suspension |
+| Library clients and Mojo `results/and-suspensions` | leaving after a suspension |
 | Mojo `releases/after-a-finalizer`, `results/several-lost-results` | a finalizer prevents delivery of a result |
 | Mojo `releases/hooks`, `releases/tasks`, `releases/many-owners` | an error leaves a cleanup method or a closing task, including through nested owners |
 
