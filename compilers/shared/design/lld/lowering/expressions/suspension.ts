@@ -14,18 +14,31 @@ import type { Locals } from "../../typing/rows/locals.js";
 import type { Yielding } from "../../typing/rows/statements.js";
 import { type Frame } from "../frame/frame.js";
 
+/** [lld]
+ * Place the initial producer request on the open root before the first
+ * body statement. Record its delivery and unopened close independently.
+ */
 export function start(frame: mut<Frame>, generator: NodeId | null): void {
     design();
 }
 
+/** [lld] Record acquisition of incoming async values before their first suspension. */
 export function own(frame: mut<Frame>, locals: Locals): void {
     design();
 }
 
+/** [lld]
+ * Keep the task child and its suspend, resume and close points. Immediate
+ * delivery and resumed delivery continue after the same evaluated prefix.
+ */
 export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null): SlotId | null {
     design();
 }
 
+/** [lld]
+ * Attach the offered child to its transfer and pause. The producer retains
+ * the offer until acceptance, including on failed delivery and close.
+ */
 export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken | null): void {
     design();
 }

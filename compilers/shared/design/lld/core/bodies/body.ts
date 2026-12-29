@@ -4,6 +4,9 @@
  */
 
 import { design } from "../../design.js";
+import type { BodyStamp, StatementRef } from "./structure.js";
+import type { ExpressionRow, Link, Local, ScopeRow, StatementRow, Structure } from "./links.js";
+import type { List } from "../../platform/list.js";
 import type { Id } from "../../base/identity/id.js";
 import { Arena } from "../../base/identity/arena.js";
 import type { IdList } from "../../base/identity/list.js";
@@ -19,7 +22,13 @@ import { Run, type BodyPool } from "../storage/run.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
+/** [lld]
+ * A build, a substitution and a compaction each own a distinct set of rows.
+ * Only the producer can seal them. No partially filled Structure escapes.
+ */
 export class BodyRows {
+    /** [lld] Fresh project stamp shared by the structure and all its links. */
+    readonly owner: BodyStamp;
     slots: Arena<Slot>;
     steps: Arena<Step>;
     members: Arena<MemberField>;
@@ -32,7 +41,37 @@ export class BodyRows {
     loops: Arena<LoopMark>;
     pool: Pool<BodyPool>;
 
-    constructor() {
+    /** [lld] Start with a fresh identity, empty proof columns and no published tree. */
+    constructor(owner: BodyStamp) {
+        design();
+    }
+
+    /** [lld]
+     * Append a proof row and its link in the same position. Check the owner
+     * before the append. Block order is independent of this dense index.
+     */
+    record(this: mut<BodyRows>, row: OperationRow, link: Link): OperationId {
+        design();
+    }
+
+    /** [lld]
+     * Transfer the completed columns and the links accumulated by record once.
+     * Require an owned root, one local per slot, one scope per proof scope and
+     * one link per operation. Relocation passes its new root and new columns.
+     */
+    seal(
+        this: mut<BodyRows>,
+        root: StatementRef,
+        statements: owned<List<StatementRow>>,
+        expressions: owned<List<ExpressionRow>>,
+        bindings: owned<List<Local>>,
+        scopes: owned<List<ScopeRow>>,
+    ): void {
+        design();
+    }
+
+    /** [lld] Fail on an unsealed build. A proof-only Body cannot be constructed. */
+    structure(): borrow<Structure, this> {
         design();
     }
 
@@ -63,6 +102,10 @@ export class Body {
     readonly result: Result | null;
     readonly root: Block;
 
+    /** [lld]
+     * Consume sealed rows. The root block and the root statement describe
+     * the same activation, including an empty function or a generated body.
+     */
     constructor(
         rows: owned<BodyRows>,
         inputs: Run<Slot, BodyPool>,
@@ -70,6 +113,11 @@ export class Body {
         result: Result | null,
         root: Block,
     ) {
+        design();
+    }
+
+    /** [lld] Borrow the private correspondence retained by these exact rows. */
+    structure(): borrow<Structure, this> {
         design();
     }
 

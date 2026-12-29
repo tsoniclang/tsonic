@@ -63,6 +63,10 @@ export function enclosed(rows: TypedRows, arrow: ArrowValue): List<Enclosed> {
     design();
 }
 
+/** [lld]
+ * Create FunctionValue with captures in evaluation order and the numbered
+ * arrow body. Use distinct bindings in that body's own stamped frame.
+ */
 export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arrow: ArrowValue): SlotId {
     design();
 }

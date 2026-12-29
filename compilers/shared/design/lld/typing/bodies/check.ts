@@ -20,6 +20,11 @@ export class ArrowBodies implements Bodies {
     }
 }
 
+/** [lld]
+ * Thread each clause through Cases in order, including nested switches.
+ * Only the final round owns arm lists. Preserve the original statement kind
+ * for each conditional, loop, traversal, handler and jump.
+ */
 export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBody | Unresolved | null {
     design();
 }

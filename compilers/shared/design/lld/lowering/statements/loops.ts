@@ -11,10 +11,18 @@ import type { TypedRows } from "../../typing/rows/body.js";
 import type { ExpressionId } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 
+/** [lld]
+ * Evaluate the loop test at its declared position. Link the exit choice
+ * to the test child even when the continuing proof block is empty.
+ */
 export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop: LoopId): void {
     design();
 }
 
+/** [lld]
+ * Use the proof loop selected by the crossed levels to name the enclosing
+ * statement. Continue reaches the step or test and break reaches its exit.
+ */
 export function jump(frame: mut<Frame>, node: NodeId, breaking: boolean, passed: uint32): void {
     design();
 }

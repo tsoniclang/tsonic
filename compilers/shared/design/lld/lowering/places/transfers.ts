@@ -12,6 +12,10 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Frame } from "../frame/frame.js";
 
+/** [lld]
+ * Associate the access with its own observation and preserved place.
+ * An implicit copy call has its own handoff after any required loan.
+ */
 export function read(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: PassingMode): SlotId {
     design();
 }
@@ -24,6 +28,7 @@ export function explicit(frame: mut<Frame>, node: NodeId, place: PlaceId, moving
     design();
 }
 
+/** [lld] Give the actual move or copy its acquisition point before installation. */
 export function transfer(frame: mut<Frame>, origin: Origin, place: PlaceId, result: SlotId, moving: boolean): void {
     design();
 }

@@ -17,6 +17,7 @@ export function partsOf(rows: TypedRows, whole: ExpressionId): IdList<TypedExpre
     design();
 }
 
+/** [lld] Retain the ordered interpolation operands even when one proof join suffices. */
 export function join(
     frame: mut<Frame>,
     rows: TypedRows,
