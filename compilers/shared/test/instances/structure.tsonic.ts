@@ -119,7 +119,7 @@ function offer(builder: mut<Builder>, item: SlotId): StatementRef {
     const value = read(builder, item, 4);
     const transfer = builder.point(new Handoff());
     const waiting = pause(builder);
-    builder.endStatement(statement, new Offer<Child, Pause>(value, true, transfer, waiting));
+    builder.endStatement(statement, new Offer<Child, Pause>(value, transfer, waiting));
     return statement;
 }
 
@@ -265,7 +265,6 @@ function suspensions(tree: Structure): boolean {
         translated(tree, loop.onBreak, 2, 6) &&
         translated(tree, loop.exhausted, 2, 7) &&
         close.expression.owner.serial === tree.owner.serial &&
-        give.delegated &&
         translated(tree, give.transfer, 4, 0) &&
         translated(tree, give.waiting.suspend, 4, 1) &&
         translated(tree, give.waiting.resume, 4, 2) &&

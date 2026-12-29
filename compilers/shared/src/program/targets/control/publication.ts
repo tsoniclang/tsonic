@@ -417,12 +417,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
     if (is<CloseBody>(op)) {
         return new CloseBody();
     }
-    return new Offer<Use, Suspension>(
-        view.use(op.value),
-        op.delegated,
-        view.point(op.transfer),
-        exits.suspension(op.waiting),
-    );
+    return new Offer<Use, Suspension>(view.use(op.value), view.point(op.transfer), exits.suspension(op.waiting));
 }
 
 function projection(view: Observations, op: Projection<Child>): Projection<Use> {

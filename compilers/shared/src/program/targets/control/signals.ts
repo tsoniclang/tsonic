@@ -33,7 +33,7 @@ import {
     Start,
     type StartId,
 } from "../../../core/bodies/release.js";
-import type { Child, Pause } from "../../../core/bodies/links.js";
+import type { Child, Pause, Site } from "../../../core/bodies/links.js";
 import {
     Branch,
     Evaluate,
@@ -44,14 +44,21 @@ import {
     Traversal,
     Update,
 } from "../../../core/bodies/statements.js";
-import { ExpressionRef, Point, ProofOnly, samePoint, StatementRef } from "../../../core/bodies/structure.js";
+import {
+    ExpressionRef,
+    type Occurrence,
+    Point,
+    ProofOnly,
+    samePoint,
+    StatementRef,
+} from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Call } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
 import { Leave, Loop as Repeat, Protect, Scope } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
-import { Write } from "../../../core/operations/transfer.js";
+import { Borrow, Write } from "../../../core/operations/transfer.js";
 import {
     Error,
     type borrow,
@@ -174,9 +181,17 @@ export class SignalOwners {
         return is<Sequence>(row.kind) ? row.kind.enter : null;
     }
 
-    point(code: Verified, actions: Actions, id: StartId, linked: Point, outline: Outline): Point | null {
+    point(code: Verified, actions: Actions, flags: Flags, id: StartId, linked: Point, outline: Outline): Point | null {
         const site = code.start(id).site;
         const tree = code.body.structure();
+        if (
+            is<Edge>(site) &&
+            is<Borrow>(code.body.row(site.operation).operation) &&
+            proofOnly(code, linked) &&
+            (carriesWork(code, actions, id) || flags.changes(id).count() !== 0)
+        ) {
+            return null;
+        }
         if (is<Edge>(site) && site.way.same(wayCompleted) && is<Protect>(code.body.row(site.operation).operation)) {
             return completionPoint(code, site.operation);
         }
@@ -525,12 +540,26 @@ export function resumption(code: Verified, id: StartId): boolean {
     );
 }
 
-export function roundEntry(loop: Loop<Child>): Point {
-    const test = loop.test;
-    return test !== null && !loop.testAfterBody ? new Point(test.expression, 0) : new Point(loop.body, 0);
+function publicEntry(code: Verified, node: Occurrence, from: uint32): Point {
+    const tree = code.body.structure();
+    const site: borrow<Site> = is<ExpressionRef>(node)
+        ? rowAt(tree.expressions, node.position).site
+        : rowAt(tree.statements, node.position).site;
+    for (let i = from; i < rowCount(site.phases); i += 1) {
+        if (!is<ProofOnly>(rowAt(site.phases, i))) {
+            return new Point(node, i);
+        }
+    }
+    // Preserve the invalid point for the common publication check.
+    return new Point(node, from);
 }
 
-function entrance(code: Verified, op: OperationId): Point {
+export function roundEntry(code: Verified, loop: Loop<Child>): Point {
+    const test = loop.test;
+    return publicEntry(code, test !== null && !loop.testAfterBody ? test.expression : loop.body, 0);
+}
+
+function entrance(code: Verified, op: OperationId): Point | OperationId {
     const tree = code.body.structure();
     let id = op;
     const allOperations = code.body.operationCount();
@@ -541,6 +570,12 @@ function entrance(code: Verified, op: OperationId): Point {
         }
         const node = point.node;
         const operation = code.body.row(id).operation;
+        if (is<Borrow>(operation)) {
+            if (!code.completes(id) && code.starts(id).count === 0) {
+                return publicEntry(code, node, point.phase);
+            }
+            return id;
+        }
         if (is<StatementRef>(node)) {
             const row = rowAt(tree.statements, node.position);
             if (is<Sequence>(row.kind)) {
@@ -548,14 +583,14 @@ function entrance(code: Verified, op: OperationId): Point {
             }
             if (is<Scope>(operation) && operation.body.count === 0) {
                 if (is<Branch<Child>>(row.kind)) {
-                    return new Point(row.kind.test.expression, 0);
+                    return publicEntry(code, row.kind.test.expression, 0);
                 }
                 if (is<Evaluate<Child>>(row.kind)) {
-                    return new Point(row.kind.value.expression, 0);
+                    return publicEntry(code, row.kind.value.expression, 0);
                 }
             }
             if (is<Repeat>(operation) && is<Loop<Child>>(row.kind)) {
-                return roundEntry(row.kind);
+                return roundEntry(code, row.kind);
             }
             if (is<Repeat>(operation) && is<Traversal<Child, Pause, Point>>(row.kind)) {
                 return row.kind.request;
@@ -666,6 +701,7 @@ export class Landings {
             const id = new Id<Route>(i);
             const to = code.route(id).to;
             let target: Point | null = null;
+            let forward: OperationId | null = null;
             if (is<Finalizer>(to)) {
                 const incoming = code.arrival(id);
                 const saved = code.waiting(to.waiting);
@@ -678,40 +714,55 @@ export class Landings {
                 ) {
                     conflict = code.body.structure().link(saved.protect).point;
                 }
-            } else if (is<Next>(to)) {
-                target = entrance(code, to.operation);
-            } else if (is<First>(to)) {
-                const block = code.block(to.block);
-                if (block.count > 0) {
-                    target = entrance(code, code.body.operation(block, 0));
+            } else if (is<Next | First>(to)) {
+                let first: OperationId | null = null;
+                if (is<Next>(to)) {
+                    first = to.operation;
+                } else {
+                    const block = code.block(to.block);
+                    if (block.count > 0) {
+                        first = code.body.operation(block, 0);
+                    }
+                }
+                if (first !== null) {
+                    const at = entrance(code, first);
+                    if (is<Point>(at)) {
+                        target = at;
+                    } else {
+                        forward = at;
+                        target = code.body.structure().link(at).point;
+                    }
                 }
             } else if (is<Completed>(to)) {
                 const point = completionPoint(code, to.operation);
                 target = point;
                 if (proofOnly(code, point)) {
-                    const step = completed(code, to.operation, code.arrival(id));
-                    if (step !== null) {
-                        const actual = rowAt(points, step.position);
-                        const answer = code.answer(step);
-                        const chain =
-                            actual !== null &&
-                            !proofOnly(code, actual) &&
-                            is<Normal>(code.route(id).reason) &&
-                            consecutive(code, points, sources.at(i), step);
-                        if (actual !== null && !proofOnly(code, actual) && !chain) {
-                            target = actual;
-                            named.replace(step.position, 1);
-                        } else if (
-                            is<Possible>(answer) &&
-                            is<Normal>(code.route(answer.route).reason) &&
-                            (chain ||
-                                resumption(code, step) ||
-                                (!carriesWork(code, actions, step) && flags.changes(step).count() === 0))
-                        ) {
-                            target = null;
-                            links.replace(i, step.position + 1);
-                            linked.replace(step.position, 1);
-                        }
+                    forward = to.operation;
+                }
+            }
+            if (forward !== null) {
+                const step = completed(code, forward, code.arrival(id));
+                if (step !== null) {
+                    const actual = rowAt(points, step.position);
+                    const answer = code.answer(step);
+                    const chain =
+                        actual !== null &&
+                        !proofOnly(code, actual) &&
+                        is<Normal>(code.route(id).reason) &&
+                        consecutive(code, points, sources.at(i), step);
+                    if (actual !== null && !proofOnly(code, actual) && !chain) {
+                        target = actual;
+                        named.replace(step.position, 1);
+                    } else if (
+                        is<Possible>(answer) &&
+                        is<Normal>(code.route(answer.route).reason) &&
+                        (chain ||
+                            resumption(code, step) ||
+                            (!carriesWork(code, actions, step) && flags.changes(step).count() === 0))
+                    ) {
+                        target = null;
+                        links.replace(i, step.position + 1);
+                        linked.replace(step.position, 1);
                     }
                 }
             }

@@ -37,7 +37,6 @@ import {
     Cursor,
     Declare,
     Destructure,
-    Offer,
     Elements,
     Scalars,
     PatternCheck,
@@ -1140,6 +1139,11 @@ export class Observations {
         }
         const maker = this.makers.source(slot);
         if (maker === null) {
+            // Multiple incoming writes can supply one verified operand.
+            // Across a suspension the operand itself is the saved reference.
+            if (isTemporary(this.code.body.slot(slot)) && rowAt(this.states, slot.position).suspended) {
+                return this.binding(slot);
+            }
             return home;
         }
         if (use.access.read() && is<Call>(this.code.body.row(site).operation)) {
@@ -1274,11 +1278,7 @@ export class Observations {
         if (is<StatementRef>(parent)) {
             const row = rowAt(tree.statements, parent.position);
             traversal =
-                (is<Traversal<Child, Pause, Point>>(row.kind) &&
-                    row.kind.source.expression.position === ref.position) ||
-                (is<Offer<Child, Pause>>(row.kind) &&
-                    row.kind.delegated &&
-                    row.kind.value.expression.position === ref.position);
+                is<Traversal<Child, Pause, Point>>(row.kind) && row.kind.source.expression.position === ref.position;
             retained =
                 traversal ||
                 (is<Choose<Child>>(row.kind) &&

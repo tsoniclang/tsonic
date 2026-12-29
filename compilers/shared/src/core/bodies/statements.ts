@@ -458,13 +458,11 @@ export class CloseBody implements ImplicitlyCopyable {}
 
 export class Offer<U, W> {
     readonly value: origins<U, value>;
-    readonly delegated: boolean;
     readonly transfer: Point;
     readonly waiting: origins<W, waiting>;
 
-    constructor(value: owned<U>, delegated: boolean, transfer: Point, waiting: owned<W>) {
+    constructor(value: owned<U>, transfer: Point, waiting: owned<W>) {
         this.value = move(value);
-        this.delegated = delegated;
         this.transfer = transfer;
         this.waiting = move(waiting);
     }

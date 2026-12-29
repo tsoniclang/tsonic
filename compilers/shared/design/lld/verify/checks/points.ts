@@ -64,6 +64,8 @@ import type { Verified } from "../../core/bodies/verified.js";
  * requires the exact negation of its result before the branch. The absence
  * of an install requires proof that the writing arm cannot complete.
  * Require the private update binding to name exactly the old copy result.
+ * A loan of that copy or a receiver loan for the private length call
+ * is a ProofOnly preparation. Check its inputs and position there.
  * PointUses checks each handoff and its input transfers. Require the
  * closed invocation at its invoke point. A machine operation installing a
  * list part belongs to precisely that part’s Install point. An indexed

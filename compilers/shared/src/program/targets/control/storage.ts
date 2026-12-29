@@ -2,6 +2,7 @@ import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import {
     Compare as Comparison,
     Call as Invoke,
+    Cast,
     type ExpressionKind,
     Field,
     Projection,
@@ -9,7 +10,7 @@ import {
 } from "../../../core/bodies/expressions.js";
 import type { Child, OpenScalar, OpenQuotation, Pause } from "../../../core/bodies/links.js";
 import { Choose } from "../../../core/bodies/statements.js";
-import { BindingRef, ExpressionRef, SelectPlace, StatementRef } from "../../../core/bodies/structure.js";
+import { Acquire, BindingRef, ExpressionRef, SelectPlace, StatementRef } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
 import { Widen } from "../../../core/operations/build.js";
@@ -452,7 +453,13 @@ export function modeOf(
     const load = is<Read>(kind) || is<Projection<Child>>(kind);
     if (load) {
         const acquire = is<Read>(kind) ? kind.acquire : is<Projection<Child>>(kind) ? kind.acquire : null;
-        const point = acquire ?? at;
+        let point = acquire ?? at;
+        if (acquire === null && is<ExpressionRef>(parent)) {
+            const owner = rowAt(tree.expressions, parent.position);
+            if (is<Cast<Child>>(owner.kind) && is<Acquire>(rowAt(owner.site.phases, take.phase))) {
+                point = take;
+            }
+        }
         for (let i: uint32 = 0; i < points.count(point); i += 1) {
             const id = points.operation(point, i);
             const op = code.body.row(id).operation;

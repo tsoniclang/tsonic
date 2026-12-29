@@ -308,10 +308,12 @@ export class Iteration implements ImplicitlyCopyable {
 export class Relaying implements ImplicitlyCopyable {
     readonly source: ExpressionId;
     readonly element: TypeId;
+    readonly copy: boolean;
 
-    constructor(source: ExpressionId, element: TypeId) {
+    constructor(source: ExpressionId, element: TypeId, copy: boolean) {
         this.source = source;
         this.element = element;
+        this.copy = copy;
     }
 }
 

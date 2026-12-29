@@ -85,7 +85,9 @@ export function extended(frame: mut<Frame>, parent: PlaceId, step: Id<Step>, typ
  * Use the checked field and member positions, payload and index exactly
  * once, with the bounds point of the evaluated selector.
  * Retain the access operation's Acquire point on its Read or Projection
- * when present. Never compute it by subtracting from an observation.
+ * when present. A view with no projection takes its base at that
+ * acquisition if it transfers and otherwise only selects its place.
+ * Never compute it by subtracting from an observation.
  */
 export function pathKind(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Read | Projection<Child> | Cast<Child> {
     design();

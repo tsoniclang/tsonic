@@ -29,6 +29,7 @@ import { partSlots } from "./inputs.js";
 import type { Child, OpenQuotation, OpenScalar, Pause, Site } from "./links.js";
 import {
     Acquire,
+    ProofOnly,
     BindingRef,
     Complete,
     Convert as ConvertPhase,
@@ -500,7 +501,7 @@ export class OperandSources {
                 return false;
             }
             const phase = rowAt(rowAt(tree.expressions, owner.position).site.phases, point.phase);
-            if (is<Borrow>(op) && is<Acquire>(phase) && before === edge.take.phase && op.access.read()) {
+            if (is<Borrow>(op) && is<ProofOnly>(phase) && before === edge.take.phase && op.access.read()) {
                 const value = wholeSlot(code.body, op.place);
                 if (value === null || !code.body.slot(value).content.owned()) {
                     return false;

@@ -37,10 +37,13 @@ export class SignalOwners {
      * The empty back edge has no work and cannot replace either exit.
      * A protected statement completes at Protected.after. Its enter
      * point starts the body and cannot also signal normal resumption.
-     * An empty delegation step resumes the offer independently of the next
-     * request. Refuse ambiguous owners and observable work on ProofOnly.
+     * Resume an offer in the body before completing its traversal round.
+     * Refuse ambiguous owners and observable work on ProofOnly.
+     * Before resolving a scope exit, refuse a private loan with actions
+     * or flag changes of its own. Use the same Actions and Flags that
+     * supply the selected continuation.
      */
-    point(code: Verified, actions: Actions, id: StartId, linked: Point, outline: Outline): Point | null {
+    point(code: Verified, actions: Actions, flags: Flags, id: StartId, linked: Point, outline: Outline): Point | null {
         design();
     }
 }
@@ -124,8 +127,10 @@ export class Landing implements ImplicitlyCopyable {
  * Enter a round after the initializer or step through the pre-test when
  * present, otherwise through the body. Specializing a constant condition
  * may leave no operation at its test. The child still owns entry.
+ * Enter the first semantic phase of the occurrence, past any private
+ * preparations that have no signal of their own.
  */
-export function roundEntry(loop: Loop<Child>): Point {
+export function roundEntry(code: Verified, loop: Loop<Child>): Point {
     design();
 }
 
@@ -134,6 +139,11 @@ export function roundEntry(loop: Loop<Child>): Point {
  * of a proof-only scope. An empty branch-test or evaluation scope
  * enters its child even when the child needs no proof operation.
  * This includes predicates retained as evaluations by specialization.
+ * A Next or First entering a private preparation follows the normal
+ * completion of the loan in the arriving context. Require a unique
+ * effect-free continuation. A preparation that cannot complete and has
+ * no start belongs to the attempted operation in the same occurrence.
+ * Enter its first following semantic phase, without inventing a completion.
  * A Completed arrives at that operation's
  * checked completion in the arriving context. Resume normal transfers
  * from a protected body, catch or finalizer at Protected.after. Follow a proof-only wrapper

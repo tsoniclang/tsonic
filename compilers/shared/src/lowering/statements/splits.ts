@@ -1,5 +1,5 @@
 import { kindNever } from "../../types/domains/domains.js";
-import { Leave } from "../../core/bodies/structure.js";
+import { Leave, ProofOnly } from "../../core/bodies/structure.js";
 import { SplitBindings, Split as SplitStatement } from "../../core/bodies/statements.js";
 import type { Child } from "../../core/bodies/links.js";
 import { Activate as ActivatePhase } from "../../core/bodies/structure.js";
@@ -76,7 +76,7 @@ class Written implements ImplicitlyCopyable {
             return null;
         }
         unpin(frame, node, pin);
-        const loan = read(frame, node, place, this.mode);
+        const loan = read(frame, node, place, this.mode, new ProofOnly());
         return new Cut(loan, operand(frame, position));
     }
 

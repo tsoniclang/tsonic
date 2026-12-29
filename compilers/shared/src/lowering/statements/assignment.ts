@@ -2,6 +2,7 @@ import {
     Test as DecisionPhase,
     Activate,
     Acquire,
+    ProofOnly,
     Complete as CompletePhase,
     Install as InstallPhase,
     Observe as ObservePhase,
@@ -175,7 +176,7 @@ function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Upda
     }
     const target = rows.expressions.at(action.target);
     const selected = selectedPlace(frame, place);
-    const loan = read(frame, target.node, place, mutablePassing);
+    const loan = read(frame, target.node, place, mutablePassing, new ProofOnly());
     const held = through(frame, loan);
     const operation = action.operation;
     if (is<OpenOperation>(operation)) {
@@ -232,7 +233,7 @@ function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Exte
     }
     const target = rows.expressions.at(action.target);
     const selected = selectedPlace(frame, place);
-    const loan = read(frame, target.node, place, mutablePassing);
+    const loan = read(frame, target.node, place, mutablePassing, new ProofOnly());
     const held = through(frame, loan);
     frame.occurrences.expression(frame.builder, origin, target.type);
     let inputs = new IdList<Taken>();
@@ -275,7 +276,7 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     if (!is<DirectCall | BoundCalculation>(call)) {
         throw new Error("Expected the call of an operator");
     }
-    const loan = read(frame, target.node, place, mutablePassing);
+    const loan = read(frame, target.node, place, mutablePassing, new ProofOnly());
     const held = through(frame, loan);
     const mode = is<DirectCall>(call) ? frame.targets.access(call.target, 0) : readPassing;
     const copied = is<DirectCall>(call) && rows.copies(rows.argument(call.first, 0));
@@ -283,7 +284,7 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     const old = frame.builder.point(access.owned() ? new ObservePhase() : new Acquire());
     const stored = frame.builder.rows.places.at(held).type;
     const previous = viewedAt(frame, target.node, held, access, stored, old);
-    const lent = deliverSlot(frame, target.node, previous, mode, new Acquire());
+    const lent = deliverSlot(frame, target.node, previous, mode, new ProofOnly());
     const operand = new StoreOperand(old, frame.builder.binding(lent));
     const input = supplied(frame, rows, action.call, lent);
     const value = widen(frame, result, result.type, target.type, input);

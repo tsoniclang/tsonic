@@ -155,7 +155,7 @@ export class Deliveries {
         if (is<StatementRef>(node)) {
             const tree = code.body.structure();
             const row = rowAt(tree.statements, node.position);
-            if (is<Offer<Child, Pause>>(row.kind) && !row.kind.delegated) {
+            if (is<Offer<Child, Pause>>(row.kind)) {
                 return rowAt(tree.expressions, row.kind.value.expression.position).type;
             }
         }
