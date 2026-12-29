@@ -136,7 +136,7 @@ export function writeCoalesce(
     design();
 }
 
-/** [lld] Write an ordinary dense list literal for representation-preserving items when every part is a plain inline read or literal with silent observation and installation. Spread only a dense list with AppendRange.whole and no growth grant. Other ranges use the actual source and remaining count. Adapt each initializer to its destination element or field type. In staged construction initialize the selected receiver with establish first, including a pending home and return that home's value. A save may name the very same receiver. Install each spread source in the group binding once through declare, reusing an identical save, then visit its fields in order. */
+/** [lld] Write an ordinary dense list literal for representation-preserving items when every part is a plain inline read or literal with silent acquisition, observation and installation. Spread only a dense list with AppendRange.whole and no growth grant. Other ranges use the actual source and remaining count. Adapt each initializer to its destination element or field type. In staged construction initialize the selected receiver with establish first, including a pending home and return that home's value. A save may name the very same receiver. Install each spread source in the group binding once through declare, reusing an identical save, then visit its fields in order. */
 export function writeConstruct(frame: mut<Frame>, source: Source, use: Use, node: Construct<Use>): Stored {
     design();
 }

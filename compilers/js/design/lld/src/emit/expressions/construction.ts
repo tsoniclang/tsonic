@@ -1,6 +1,7 @@
 /** [lld] Install each already evaluated construction component exactly once. */
 import { design } from "../../../design.js";
-import type { AppendRange, Initializer } from "@core/bodies/expressions";
+import type { AppendRange, Construct, Initializer } from "@core/bodies/expressions";
+import type { TypeId } from "@types/rows/type-rows";
 import type { mut } from "@platform/core";
 import type { Use } from "@program/targets/control/events";
 import type { ExpressionId } from "../frame/expression.js";
@@ -27,5 +28,15 @@ export function appendRange(
     part: AppendRange<Use>,
     value: Stored,
 ): void {
+    design();
+}
+
+/** [lld] A dense literal can inline its items only when completion and every installation are silent. A whole dense spread requires no storage grant. Keep staged construction when an acquisition would otherwise run before an earlier item. */
+export function directList(frame: Frame, source: Source, node: Construct<Use>, element: TypeId): boolean {
+    design();
+}
+
+/** [lld] Permit a literal or a direct read with no save and no explicit acquisition or observation work. */
+function simpleItem(frame: Frame, source: Source, use: Use): boolean {
     design();
 }
