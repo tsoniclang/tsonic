@@ -1,3 +1,19 @@
+import {
+    ArmValue,
+    Cast,
+    type ExpressionKind,
+    Field as FieldPart,
+    FunctionValue,
+    Literal,
+    Projection,
+    Read,
+    SharedField,
+    TypeTest,
+} from "../../core/bodies/expressions.js";
+import type { Child, OpenScalar, Pause, Structure } from "../../core/bodies/links.js";
+import { BindingRef } from "../../core/bodies/structure.js";
+import type { Target } from "../../core/operations/call.js";
+import { rowAt, rowCount } from "../../platform/list.js";
 import { widthOf } from "../../types/domains/numbers.js";
 import { scalarValue } from "../../types/domains/value.js";
 import { Id } from "../../base/identity/id.js";
@@ -15,7 +31,7 @@ import {
     storedType,
     TextConstant,
 } from "../../core/storage/constant.js";
-import type { InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
+import type { ClosureKey, InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
 import type { ClassLayout, Field, InterfaceLayout } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -133,6 +149,124 @@ function constantType(program: Program, id: ConstantId, type: TypeId): boolean {
     }
     const actual = storedType(program.value(id));
     return actual === null ? program.types.kind(type).same(kindString) : type.same(actual);
+}
+
+function closedType(program: Program, type: TypeId): boolean {
+    return type.position < program.types.count() && !program.types.open(type) && !program.types.patterned(type);
+}
+
+function functionValue(program: Program, type: TypeId, value: FunctionValue<Child>): boolean {
+    const key = value.functionId;
+    if (is<Id<ClosureKey>>(key)) {
+        if (key.position >= program.closures()) {
+            return false;
+        }
+        const closure = program.closure(key);
+        return (
+            closure.type.same(type) &&
+            closure.code.body.captures.count === rowCount(value.captures) &&
+            validSignature(program, closure.signature) &&
+            matchesCallable(program, type, closure.signature)
+        );
+    }
+    if (rowCount(value.captures) !== 0) {
+        return false;
+    }
+    if (is<Id<InstanceKey>>(key)) {
+        if (key.position >= program.instances()) {
+            return false;
+        }
+        const signature = program.instance(key).signature;
+        return validSignature(program, signature) && matchesCallable(program, type, signature);
+    }
+    return key.position < program.externals() && matchesCallable(program, type, program.external(key).signature);
+}
+
+function projected(program: Program, tree: Structure, type: TypeId, projection: Projection<Child>): boolean {
+    const base = rowAt(tree.expressions, projection.base.expression.position).type;
+    if (!closedType(program, base)) {
+        return false;
+    }
+    if (is<FieldPart>(projection.part)) {
+        const fields = program.fieldsOf(base);
+        const pos = projection.part.position;
+        return fields !== null && pos < fields.count && program.field(program.at(fields, pos)).type.same(type);
+    }
+    if (is<ArmValue>(projection.part)) {
+        return type.same(projection.part.type);
+    }
+    if (is<SharedField>(projection.part)) {
+        if (!type.same(projection.part.type) || rowCount(projection.part.members) === 0) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < rowCount(projection.part.members); i += 1) {
+            const member = rowAt(projection.part.members, i);
+            if (!closedType(program, member.type)) {
+                return false;
+            }
+            const fields = program.fieldsOf(member.type);
+            const field = member.field;
+            if (field !== null && (fields === null || field >= fields.count)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+export function validOccurrences(program: Program, body: Body): boolean {
+    const tree = body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        if (!program.validOrigin(rowAt(tree.statements, i).site.origin)) {
+            return false;
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = rowAt(tree.expressions, i);
+        const type = row.type;
+        if (!program.validOrigin(row.site.origin) || !closedType(program, type)) {
+            return false;
+        }
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = row.kind;
+        if (is<Literal>(kind)) {
+            if (!constantType(program, kind.constant, type)) {
+                return false;
+            }
+        } else if (is<Read>(kind)) {
+            const root = kind.root;
+            if (
+                !is<BindingRef>(root) &&
+                (root.position >= program.constants() || !program.constant(root).type.same(type))
+            ) {
+                return false;
+            }
+        } else if (is<FunctionValue<Child>>(kind)) {
+            if (!functionValue(program, type, kind)) {
+                return false;
+            }
+        } else if (is<TypeTest<Child>>(kind)) {
+            for (let j: uint32 = 0; j < rowCount(kind.types); j += 1) {
+                if (!closedType(program, rowAt(kind.types, j))) {
+                    return false;
+                }
+            }
+        } else if (is<Cast<Child>>(kind)) {
+            const delivery = kind.delivery;
+            if (delivery !== null) {
+                if (delivery.position >= program.rows.deliveries.count()) {
+                    return false;
+                }
+                const rule = program.delivery(delivery);
+                const base = rowAt(tree.expressions, kind.value.expression.position).type;
+                if (!rule.seen.same(type) || !rule.concrete.same(base)) {
+                    return false;
+                }
+            }
+        } else if (is<Projection<Child>>(kind) && !projected(program, tree, type, kind)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 function validAggregate(program: Program, value: AggregateConstant, id: ConstantId): boolean {
