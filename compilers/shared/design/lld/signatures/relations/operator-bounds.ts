@@ -39,16 +39,6 @@ export function unmet(
     design();
 }
 
-export function missingOperator(
-    bindings: Bindings,
-    headers: mut<Headers>,
-    filled: Filled,
-    site: Span,
-    reports: mut<Reports>,
-): NodeId | null {
-    design();
-}
-
 export function selectOperator(
     bindings: Bindings,
     headers: mut<Headers>,
