@@ -652,7 +652,27 @@ function checkedPhase(tree: Structure, at: Point, op: Operation): boolean {
         return is<Test>(step);
     }
     if (is<Call>(op)) {
-        return is<Invoke>(step) && openTarget(op.target) === null;
+        const owner = at.node;
+        if (!is<ExpressionRef>(owner) || openTarget(op.target) !== null) {
+            return false;
+        }
+        const row = rowAt(tree.expressions, owner.position);
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+        if (is<Invoke>(step)) {
+            return is<InvokeValue<Child, Target>>(kind) && kind.invoke.phase === at.phase;
+        }
+        if (is<Install>(step) && is<Construct<Child>>(kind)) {
+            for (let i: uint32 = 0; i < rowCount(kind.parts); i += 1) {
+                const part = rowAt(kind.parts, i);
+                if (is<AppendRange<Child>>(part) && part.install.phase === at.phase) {
+                    return part.source.take.phase === at.phase;
+                }
+                if (is<Initializer<Child>>(part) && part.install.phase === at.phase) {
+                    return part.value.take.phase === at.phase;
+                }
+            }
+        }
+        return false;
     }
     return true;
 }

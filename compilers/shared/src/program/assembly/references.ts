@@ -1,5 +1,7 @@
 import {
     ArmValue,
+    AppendRange,
+    Construct,
     Cast,
     type ExpressionKind,
     Field as FieldPart,
@@ -14,8 +16,8 @@ import type { Child, OpenQuotation, OpenScalar, Pause, Structure } from "../../c
 import { PatternCheck } from "../../core/bodies/statements.js";
 import { Bound } from "../../core/operations/compute.js";
 import type { OperationRow } from "../../core/operations/operation.js";
-import { BindingRef, StatementRef } from "../../core/bodies/structure.js";
-import type { Target } from "../../core/operations/call.js";
+import { BindingRef, ExpressionRef, StatementRef } from "../../core/bodies/structure.js";
+import { Call, type Target } from "../../core/operations/call.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { widthOf } from "../../types/domains/numbers.js";
 import { scalarValue } from "../../types/domains/value.js";
@@ -218,29 +220,43 @@ function projected(program: Program, tree: Structure, type: TypeId, projection: 
     return true;
 }
 
-function patternBounds(program: Program, body: Body): boolean {
+function exactCount(program: Program, id: ConstantId, expected: uint32): boolean {
+    if (id.position >= program.values()) {
+        return false;
+    }
+    const value = program.value(id);
+    return is<ScalarConstant>(value) && value.value.kind.same(kindUInt32) && value.value.bits.word3 === expected;
+}
+
+function fixedOperands(program: Program, body: Body): boolean {
     const tree = body.structure();
     for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
         const id = new Id<OperationRow>(i);
         const op = body.row(id).operation;
-        if (!is<Bound>(op)) {
-            continue;
-        }
-        const owner = tree.link(id).point.node;
-        if (is<StatementRef>(owner)) {
+        const at = tree.link(id).point;
+        const owner = at.node;
+        if (is<Bound>(op) && is<StatementRef>(owner)) {
             const row = rowAt(tree.statements, owner.position);
             if (is<PatternCheck<Child>>(row.kind)) {
                 const index = op.index;
-                if (!is<Id<Constant>>(index) || index.position >= program.values()) {
+                if (!is<Id<Constant>>(index) || !exactCount(program, index, row.kind.index)) {
                     return false;
                 }
-                const literal = program.value(index);
-                if (
-                    !is<ScalarConstant>(literal) ||
-                    !literal.value.kind.same(kindUInt32) ||
-                    literal.value.bits.word3 !== row.kind.index
-                ) {
-                    return false;
+            }
+        } else if (is<Call>(op) && is<ExpressionRef>(owner)) {
+            const row = rowAt(tree.expressions, owner.position);
+            if (is<Construct<Child>>(row.kind)) {
+                for (let j: uint32 = 0; j < rowCount(row.kind.parts); j += 1) {
+                    const part = rowAt(row.kind.parts, j);
+                    if (is<AppendRange<Child>>(part) && part.install.phase === at.phase) {
+                        if (op.inputs.count !== 3) {
+                            return false;
+                        }
+                        const room = body.taken(body.at(op.inputs, 1));
+                        if (!is<Id<Constant>>(room) || !exactCount(program, room, part.remaining)) {
+                            return false;
+                        }
+                    }
                 }
             }
         }
@@ -250,7 +266,7 @@ function patternBounds(program: Program, body: Body): boolean {
 
 export function validOccurrences(program: Program, body: Body): boolean {
     const tree = body.structure();
-    if (!patternBounds(program, body)) {
+    if (!fixedOperands(program, body)) {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
