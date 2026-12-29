@@ -832,6 +832,12 @@ executor entry points are as follows.
   lock. shutdown() ends admission and retires the set after posts
   and tasks quiesce. No second scheduler, task table or native poll.
 
+Reserve an executor slot on the caller's executor, on whichever
+thread owns it. The input contract has `thread: "any"` and
+`executor: "caller"`. The caller supplies the live owner. A thread
+without that executor cannot access its slots. Neither the owner
+nor the slot contents gain a transfer capability.
+
 Use `slot<Broker>(executor, create)` per owner. Keep ticket id, endpoint, number,
 direction, generation and owned resume together. Refresh a direction's
 generation on membership change. Preserve the other direction. Use
