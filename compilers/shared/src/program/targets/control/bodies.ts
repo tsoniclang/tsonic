@@ -305,7 +305,15 @@ export class Sharing implements ImplicitlyCopyable {
     readonly sharedCell: boolean;
     readonly captured: boolean;
     readonly changedAfterCapture: boolean;
-    constructor(addressRequired: boolean, sharedCell: boolean, captured: boolean, changedAfterCapture: boolean) {
+    readonly replacesInput: boolean;
+    constructor(
+        addressRequired: boolean,
+        sharedCell: boolean,
+        captured: boolean,
+        changedAfterCapture: boolean,
+        replacesInput: boolean,
+    ) {
+        this.replacesInput = replacesInput;
         this.addressRequired = addressRequired;
         this.sharedCell = sharedCell;
         this.captured = captured;
@@ -328,6 +336,7 @@ export class Lifetime implements ImplicitlyCopyable {
 
 export class Storage {
     readonly addressRequired: boolean;
+    readonly replacesInput: boolean;
     readonly sharedCell: boolean;
     readonly captured: boolean;
     readonly changedAfterCapture: boolean;
@@ -350,6 +359,7 @@ export class Storage {
         this.list = list;
         this.requiresBacking = requiresBacking;
         this.addressRequired = sharing.addressRequired;
+        this.replacesInput = sharing.replacesInput;
         this.sharedCell = sharing.sharedCell;
         this.captured = sharing.captured;
         this.changedAfterCapture = sharing.changedAfterCapture;
