@@ -1,3 +1,4 @@
+import { checkScalarIteration } from "../shape.mjs";
 import { installed, exercise } from "../../support/project.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -240,7 +241,7 @@ test("scalar traversal advances on continue and evaluates its input once", async
     `);
     assert.equal(api.sum("a\0😀"), 98 + 0x1f600);
     assert.equal(api.sum(""), 1);
-    assert.match(text, /\.codePointAt\(index\)/);
+    checkScalarIteration(text);
 });
 
 test("presence of a text match preserves a checked starting place", () => {

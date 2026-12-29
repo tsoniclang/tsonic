@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import ts from "typescript";
 
 // Two descriptions of a module in one form: of the generated objects, and of the printed text as TypeScript's parser reads it.
@@ -515,4 +516,10 @@ export function parsed(text) {
         }
         return statement(state, row, scope, new Map());
     });
+}
+
+// The native text iterator advances the UTF-16 index, even on continue.
+export function checkScalarIteration(text) {
+    assert.match(text, /for \(const ([$\w]+) of [^\n]+\) \{\s+const [$\w]+ = \1\.codePointAt\(0\);/);
+    assert.equal(text.match(/\.codePointAt\(/g)?.length, 1);
 }

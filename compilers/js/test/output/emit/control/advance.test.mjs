@@ -1,3 +1,4 @@
+import { checkScalarIteration } from "../../shape.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compile, execute, exercise, text, write } from "../../../support/project.mjs";
@@ -81,7 +82,7 @@ test("element positions are relative to the slice and scalar iteration keeps who
         assert.equal(api.points("😀😀"), "128512 128512 ");
     `,
     );
-    assert.match(sourceOf(output), /\.codePointAt\(index\)/);
+    checkScalarIteration(sourceOf(output));
 });
 
 test("ordinary indexed loops retain the user step and its order", () => {
@@ -276,6 +277,43 @@ test("discarded calls end only the successfully produced owners and do so once",
         events(-1, 1, -2, 2);
         api.items();
         events(5, 6, 3, 7, -4, 8, 4);
+        `,
+    );
+});
+
+test("direct operands keep their position across failures and later writes", () => {
+    traced(
+        `
+        function argument(id: int32, fail: int32): int32 {
+            note(id);
+            if (fail === id) throw new Error("argument");
+            return id;
+        }
+        function combine(a: int32, b: int32): int32 { note(3); return a * 10 + b; }
+        export function call(fail: int32): int32 {
+            return combine(argument(1, fail), argument(2, fail));
+        }
+        function bump(total: mut<int32>): int32 { note(4); total = 10; return 2; }
+        function next(index: mut<uint32>): int32 { note(5); index = 1; return 7; }
+        export function changed(): int32 {
+            let total: int32 = 3;
+            total = total + bump(total);
+            let values: int32[] = [1, 2];
+            let i: uint32 = 0;
+            values[i] = next(i);
+            return total * 100 + values[0] * 10 + values[i];
+        }
+        `,
+        ["call", "changed"],
+        `
+        assert.throws(() => api.call(1), /argument/);
+        events(1);
+        assert.throws(() => api.call(2), /argument/);
+        events(1, 2);
+        assert.equal(api.call(0), 12);
+        events(1, 2, 3);
+        assert.equal(api.changed(), 572);
+        events(4, 5);
         `,
     );
 });

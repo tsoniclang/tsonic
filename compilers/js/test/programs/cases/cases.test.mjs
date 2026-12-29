@@ -32,12 +32,19 @@ const taskLosses = new Map([
     ["ownership/control/departures:l17", [["run"], ["observe"], [131, 143], null]],
 ]);
 
-// Each target refusal below checks the entry, diagnostic and sites instead of invoking missing output.
-const called = (await calledCases()).filter(row => !taskLosses.has(row.name));
+const withCalls = await calledCases();
+const called = withCalls.filter(row => !taskLosses.has(row.name));
 
-test("every executable JavaScript case gives the specified results of its calls", async t => {
+test("every called case gives its specified results or its exact JavaScript refusal", async t => {
     await agrees(compiler(api, emit), called);
-    t.diagnostic(checkForms(called));
+    const refused = withCalls.filter(row => taskLosses.has(row.name));
+    assert.deepEqual(
+        refused.map(row => row.name),
+        ["failure/releases/failed-releases:failed-task-in-synchronous-drop"],
+    );
+    checkCalledTaskLoss(refused[0].content);
+    t.diagnostic(called.length + " executed, " + refused.length + " refused with both sites checked");
+    t.diagnostic(checkForms(withCalls));
 });
 
 // STEP=1 takes all cases, and FIRST other ones.
@@ -129,8 +136,7 @@ function loss({ project, diagnostic }, primary, related) {
 }
 
 // Opening the library below inserts "export " before pending, shifting both spans by seven.
-test("the original failed task in a synchronous drop reports both original sites", async () => {
-    const [{ content }] = await readCases(["failure/releases/failed-releases:failed-task-in-synchronous-drop"]);
+function checkCalledTaskLoss(content) {
     const { assembly } = api.checkSource(build(api, projectOf(content)));
     assert.ok(assembly);
     const entries = api.programEntries(assembly.program);
@@ -139,7 +145,7 @@ test("the original failed task in a synchronous drop reports both original sites
         ["run"],
     );
     loss(output(assembly, [0]), [354, 380], [370, 379]);
-});
+}
 
 for (const [name, [lost, others, primary, related]] of taskLosses) {
     test("opening " + name + " exposes the lost task only through " + lost.join(", "), async () => {
