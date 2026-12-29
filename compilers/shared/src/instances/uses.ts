@@ -62,12 +62,12 @@ import type { Run, BodyPool } from "../core/storage/run.js";
 import { Slot, type SlotId } from "../core/storage/slot.js";
 import { Split } from "../core/operations/split.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "../core/operations/transfer.js";
-import { is, move, type mut, type uint32 } from "../platform/core.js";
+import { is, type mut, type uint32 } from "../platform/core.js";
 import type { Kept } from "./kept.js";
 
 // What the operations of a body that are left name. Each vector has a one for a row that is used.
 export class Uses {
-    readonly retained: Retained;
+    private selection: Retained;
     slots: Uint32Vector;
     steps: Uint32Vector;
     members: Uint32Vector;
@@ -83,7 +83,7 @@ export class Uses {
 
     constructor(body: Body, kept: Kept) {
         const tree = body.structure();
-        let retained = new Retained(tree, kept);
+        this.selection = new Retained(tree, kept);
         this.slots = zeros(body.rows.slots.count());
         this.steps = zeros(body.rows.steps.count());
         this.members = zeros(body.rows.members.count());
@@ -110,10 +110,9 @@ export class Uses {
                 this.slot(body.rows, handler.error);
             }
         }
-        retained.storage(tree, this.slots, this.scopes);
-        this.retained = move(retained);
+        this.selection.storage(tree, this.slots, this.scopes);
         for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
-            if (!this.retained.expression(new ExpressionRef(tree.owner, i))) {
+            if (!this.selection.expression(new ExpressionRef(tree.owner, i))) {
                 continue;
             }
             const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = rowAt(tree.expressions, i).kind;
@@ -126,6 +125,10 @@ export class Uses {
                 }
             }
         }
+    }
+
+    retained(): borrow<Retained, this> {
+        return this.selection;
     }
 
     private slot(this: mut<Uses>, rows: BodyRows, id: SlotId): void {
@@ -396,7 +399,7 @@ function filled(marks: Uint32Vector): boolean {
 // Whether each row of the body is used.
 export function complete(uses: Uses): boolean {
     return (
-        uses.retained.complete() &&
+        uses.retained().complete() &&
         filled(uses.slots) &&
         filled(uses.steps) &&
         filled(uses.members) &&

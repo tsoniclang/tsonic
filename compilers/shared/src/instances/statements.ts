@@ -82,6 +82,9 @@ function sequence(ids: Occurrences, value: Sequence): Sequence {
             appendRow(children, mapped);
             const change: borrow<Specialization | Renumbering> = ids.change;
             const survivor = is<Renumbering>(change) ? change.retained().forward(next) : next;
+            if (!is<StatementRef>(survivor)) {
+                throw new Error("A folded statement must name another statement");
+            }
             const op: borrow<StatementKind<Child, Pause, Point>> = rowAt(ids.source.statements, survivor.position).kind;
             if (!is<Branch<Child>>(op)) {
                 break;
@@ -113,7 +116,7 @@ function pattern(ids: Occurrences, value: Destructure<Child>): Destructure<Child
     return new Destructure<Child>(ids.child(value.source), move(parts), ids.point(value.complete));
 }
 
-function statement(ids: Occurrences, rows: BodyRows, id: StatementRef): StatementKind<Child, Pause, Point> {
+function statement(ids: Occurrences, id: StatementRef): StatementKind<Child, Pause, Point> {
     const value: borrow<StatementKind<Child, Pause, Point>> = rowAt(ids.source.statements, id.position).kind;
     if (is<Sequence>(value)) {
         return sequence(ids, value);
@@ -164,7 +167,7 @@ function statement(ids: Occurrences, rows: BodyRows, id: StatementRef): Statemen
         return new Branch<Child>(ids.child(value.test), ids.statement(value.yes), selected(ids, value.no));
     }
     if (is<Choose<Child>>(value)) {
-        return choice(ids, rows, value);
+        return choice(ids, value);
     }
     if (is<Loop<Child>>(value)) {
         return new Loop<Child>(
@@ -178,7 +181,7 @@ function statement(ids: Occurrences, rows: BodyRows, id: StatementRef): Statemen
         );
     }
     if (is<Traversal<Child, Pause, Point>>(value)) {
-        return traversal(ids, rows, value);
+        return traversal(ids, value);
     }
     if (is<Protected>(value)) {
         const handler = value.handler;
@@ -220,7 +223,7 @@ function survives(ids: Occurrences, child: Child): boolean {
     return is<ExpressionRef>(next) && change.retained().expression(next);
 }
 
-function choice(ids: Occurrences, _rows: BodyRows, value: Choose<Child>): Choose<Child> {
+function choice(ids: Occurrences, value: Choose<Child>): Choose<Child> {
     let arms = createList<Arm<Child>>();
     let miss = selected(ids, value.miss);
     for (let i: uint32 = 0; i < rowCount(value.arms); i += 1) {
@@ -265,11 +268,7 @@ function protocol(ids: Occurrences, value: Protocol<Child>): Protocol<Child> {
     return is<Producer>(value) ? new Producer() : new Scalars();
 }
 
-function traversal(
-    ids: Occurrences,
-    _rows: BodyRows,
-    value: Traversal<Child, Pause, Point>,
-): Traversal<Child, Pause, Point> {
+function traversal(ids: Occurrences, value: Traversal<Child, Pause, Point>): Traversal<Child, Pause, Point> {
     const waiting = value.waiting;
     return new Traversal<Child, Pause, Point>(
         ids.child(value.source),
@@ -294,7 +293,7 @@ export function statements(ids: Occurrences, rows: BodyRows): List<StatementRow>
         if (is<Renumbering>(change) && !change.retained().statement(id)) {
             continue;
         }
-        appendRow(result, new StatementRow(ids.site(id, rows), statement(ids, rows, id)));
+        appendRow(result, new StatementRow(ids.site(id, rows), statement(ids, id)));
     }
     return move(result);
 }

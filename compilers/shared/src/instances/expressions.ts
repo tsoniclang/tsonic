@@ -66,7 +66,7 @@ function optional(ids: Occurrences, use: Child | null): Child | null {
     return use === null ? null : ids.child(use);
 }
 
-function projection(ids: Occurrences, _rows: BodyRows, value: Projection<Child>): Projection<Child> {
+function projection(ids: Occurrences, value: Projection<Child>): Projection<Child> {
     const base = ids.child(value.base);
     const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = value.part;
     if (is<Element<Child>>(part)) {
@@ -179,7 +179,10 @@ function calculation(
         throw new Error("Unlinked open calculation");
     }
     const op = rows.operations.at(number).operation;
-    if (is<Unary | Arithmetic>(op)) {
+    if (is<Unary>(op)) {
+        return new Scalar<Child>(left, new NumericOperation(op.operator, op.domain, op.policy), right);
+    }
+    if (is<Arithmetic>(op)) {
         return new Scalar<Child>(left, new NumericOperation(op.operator, op.domain, op.policy), right);
     }
     if (is<Comparison>(op) && right !== null) {
@@ -225,9 +228,13 @@ function alternative(
     value: Conditional<Child> | Coalesce<Child> | ShortCircuit<Child>,
 ): ExpressionKind<Child, Target, Pause> {
     const change: borrow<Specialization | Renumbering> = ids.change;
-    const predicate = is<Conditional<Child>>(value) ? value.test : value.left;
+    const predicate = is<Conditional<Child>>(value)
+        ? value.test
+        : is<ShortCircuit<Child>>(value)
+          ? value.left
+          : value.left;
     const edge = predicate.decision;
-    const answer = edge === null || !is<Renumbering>(change) ? null : change.retained().choice(edge);
+    const answer = edge !== null && is<Renumbering>(change) ? change.retained().choice(edge) : null;
     if (answer !== null) {
         // Decisions without remaining work already forward to the chosen child.
         const result = is<Conditional<Child>>(value)
@@ -276,7 +283,7 @@ function expression(
                 return new Cast<Child>(ids.child(op.base), null, null);
             }
         }
-        return projection(ids, rows, op);
+        return projection(ids, op);
     }
     if (is<TypeTest<Child>>(op)) {
         return test(ids, rows, id, op);

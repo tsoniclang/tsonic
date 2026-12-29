@@ -13,7 +13,7 @@ import {
     ExpressionRef,
     type Occurrence,
     type Point,
-    type ScopeRef,
+    ScopeRef,
     StatementRef,
 } from "../core/bodies/structure.js";
 import {
@@ -64,10 +64,25 @@ import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Kept } from "./kept.js";
 
-function check(owner: BodyStamp, id: Occurrence | BindingRef | ScopeRef, count: uint32): void {
-    if (owner.serial !== id.owner.serial || id.position >= count) {
+export function checked(owner: BodyStamp, id: Occurrence | BindingRef | ScopeRef, count: uint32): uint32 {
+    const stamp = is<StatementRef>(id)
+        ? id.owner
+        : is<ExpressionRef>(id)
+          ? id.owner
+          : is<ScopeRef>(id)
+            ? id.owner
+            : id.owner;
+    const at = is<StatementRef>(id)
+        ? id.position
+        : is<ExpressionRef>(id)
+          ? id.position
+          : is<ScopeRef>(id)
+            ? id.position
+            : id.position;
+    if (owner.serial !== stamp.serial || at >= count) {
         throw new Error("Foreign or missing structural row during selection");
     }
+    return at;
 }
 
 function add(out: mut<List<Child>>, child: Child | null): void {
@@ -91,12 +106,22 @@ function children(row: ExpressionRow, out: mut<List<Child>>): void {
         if (is<Element<Child>>(part)) {
             add(out, part.selector);
         }
-    } else if (is<TypeTest<Child> | Cast<Child> | Negate<Child>>(op)) {
+    } else if (is<TypeTest<Child>>(op)) {
         add(out, op.value);
-    } else if (is<OpenScalar | Scalar<Child>>(op)) {
+    } else if (is<Cast<Child>>(op)) {
+        add(out, op.value);
+    } else if (is<Negate<Child>>(op)) {
+        add(out, op.value);
+    } else if (is<OpenScalar>(op)) {
         add(out, op.left);
         add(out, op.right);
-    } else if (is<Compare<Child> | ShortCircuit<Child>>(op)) {
+    } else if (is<Scalar<Child>>(op)) {
+        add(out, op.left);
+        add(out, op.right);
+    } else if (is<Compare<Child>>(op)) {
+        add(out, op.left);
+        add(out, op.right);
+    } else if (is<ShortCircuit<Child>>(op)) {
         add(out, op.left);
         add(out, op.right);
     } else if (is<Conditional<Child>>(op)) {
@@ -134,7 +159,9 @@ function children(row: ExpressionRow, out: mut<List<Child>>): void {
         add(out, op.callee);
         add(out, op.receiver);
         group(out, op.inputs);
-    } else if (is<Start<Child> | Wait<Child, Pause>>(op)) {
+    } else if (is<Start<Child>>(op)) {
+        add(out, op.task);
+    } else if (is<Wait<Child, Pause>>(op)) {
         add(out, op.task);
     }
 }
@@ -154,7 +181,7 @@ function effects(source: Structure, live: mut<Uint32Vector>): void {
         children(rowAt(source.expressions, i), inputs);
         while (rowCount(inputs) !== 0) {
             const child = popRow(inputs).expression;
-            check(source.owner, child, parent.count());
+            checked(source.owner, child, parent.count());
             if (parent.at(child.position) !== 0) {
                 throw new Error("Two parents of an evaluation");
             }
@@ -239,14 +266,14 @@ export class Retained {
                 this.intact = false;
             }
             if (is<ExpressionRef>(node)) {
-                check(this.owner, node, values.count());
+                checked(this.owner, node, values.count());
                 mark(values, node.position, state);
                 const answer = kept.chosen(id);
                 if (answer !== null && this.decisions.insert(node.position, point.phase, answer ? 1 : 0) !== null) {
                     throw new Error("Two choices at one evaluation point");
                 }
             } else {
-                check(this.owner, node, blocks.count());
+                checked(this.owner, node, blocks.count());
                 mark(blocks, node.position, state);
                 if (!kept.handles(id)) {
                     this.quiet.replace(node.position, 1);
@@ -260,13 +287,13 @@ export class Retained {
             return;
         }
         if (is<StatementRef>(id)) {
-            check(this.owner, id, this.statements.count());
+            checked(this.owner, id, this.statements.count());
             if (this.statements.at(id.position) !== 0) {
                 return;
             }
             this.statements.replace(id.position, 1);
         } else {
-            check(this.owner, id, this.expressions.count());
+            checked(this.owner, id, this.expressions.count());
             if (this.expressions.at(id.position) !== 0) {
                 return;
             }
@@ -283,7 +310,7 @@ export class Retained {
 
     private local(this: mut<Retained>, id: BindingRef | null): void {
         if (id !== null) {
-            check(this.owner, id, this.bindings.count());
+            checked(this.owner, id, this.bindings.count());
             this.bindings.replace(id.position, 1);
         }
     }
@@ -302,7 +329,7 @@ export class Retained {
         const row = rowAt(source.expressions, id.position);
         const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = row.kind;
         if (is<Conditional<Child> | ShortCircuit<Child> | Coalesce<Child>>(op)) {
-            const test = is<Conditional<Child>>(op) ? op.test : op.left;
+            const test = is<Conditional<Child>>(op) ? op.test : is<ShortCircuit<Child>>(op) ? op.left : op.left;
             const answer = this.answer(test);
             if (answer !== null) {
                 const result = is<Conditional<Child>>(op)
@@ -396,11 +423,11 @@ export class Retained {
     ): void {
         const op: borrow<StatementKind<Child, Pause, Point>> = rowAt(source.statements, id.position).kind;
         if (is<Sequence>(op)) {
-            check(this.owner, op.scope, this.scopes.count());
+            checked(this.owner, op.scope, this.scopes.count());
             this.scopes.replace(op.scope.position, 1);
             for (let i: uint32 = 0; i < rowCount(op.children); i += 1) {
                 const child: StatementRef = rowAt(op.children, i);
-                if (blocks.at(child.position) !== 1) {
+                if (blocks.at(checked(this.owner, child, blocks.count())) !== 1) {
                     this.queue(child, waiting);
                 }
             }
@@ -480,22 +507,22 @@ export class Retained {
     }
 
     statement(id: StatementRef): boolean {
-        check(this.owner, id, this.statements.count());
+        checked(this.owner, id, this.statements.count());
         return this.statements.at(id.position) === 1;
     }
 
     expression(id: ExpressionRef): boolean {
-        check(this.owner, id, this.expressions.count());
+        checked(this.owner, id, this.expressions.count());
         return this.expressions.at(id.position) === 1;
     }
 
     binding(id: BindingRef): boolean {
-        check(this.owner, id, this.bindings.count());
+        checked(this.owner, id, this.bindings.count());
         return this.bindings.at(id.position) !== 0;
     }
 
     scope(id: ScopeRef): boolean {
-        check(this.owner, id, this.scopes.count());
+        checked(this.owner, id, this.scopes.count());
         return this.scopes.at(id.position) !== 0;
     }
 
@@ -504,22 +531,22 @@ export class Retained {
         if (!is<ExpressionRef>(node)) {
             throw new Error("A decision must be on its evaluating child");
         }
-        check(this.owner, node, this.expressions.count());
+        checked(this.owner, node, this.expressions.count());
         const result = this.decisions.lookup(node.position, test.phase);
         return result === null ? null : result !== 0;
     }
 
     handler(id: StatementRef): boolean {
-        check(this.owner, id, this.statements.count());
+        checked(this.owner, id, this.statements.count());
         return this.quiet.at(id.position) === 0;
     }
 
     forward(id: Occurrence): Occurrence {
         if (is<StatementRef>(id)) {
-            check(this.owner, id, this.statements.count());
+            checked(this.owner, id, this.statements.count());
             return new StatementRef(this.owner, resolve(this.statements, id.position));
         }
-        check(this.owner, id, this.expressions.count());
+        checked(this.owner, id, this.expressions.count());
         return new ExpressionRef(this.owner, resolve(this.expressions, id.position));
     }
 
@@ -532,7 +559,7 @@ export class Retained {
             if (this.binding(local.binding) || slots.at(local.slot.position) !== 0) {
                 this.local(local.binding);
                 slots.replace(local.slot.position, 1);
-                check(this.owner, local.scope, this.scopes.count());
+                checked(this.owner, local.scope, this.scopes.count());
                 this.scopes.replace(local.scope.position, 1);
             }
         }
@@ -547,8 +574,7 @@ export class Retained {
             }
             let next: ScopeRef | null = row.scope;
             let left = this.scopes.count();
-            while (next !== null && closed.at(next.position) === 0) {
-                check(this.owner, next, this.scopes.count());
+            while (next !== null && closed.at(checked(this.owner, next, this.scopes.count())) === 0) {
                 if (left === 0) {
                     throw new Error("Cyclic scope parent");
                 }
@@ -578,7 +604,13 @@ function finish(marks: mut<Uint32Vector>): boolean {
             intact = false;
         }
         if (marks.at(i) > 1) {
-            marks.replace(i, resolve(marks, i) + 2);
+            const target = resolve(marks, i);
+            let at = i;
+            while (marks.at(at) > 1 && marks.at(at) !== target + 2) {
+                const next = marks.at(at) - 2;
+                marks.replace(at, target + 2);
+                at = next;
+            }
         }
     }
     return intact;
