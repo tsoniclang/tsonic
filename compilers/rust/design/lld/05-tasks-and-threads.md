@@ -349,6 +349,21 @@ task running. A stop action holds no result or frame. It may end
 only its live registration, once. Use common's serialization with
 an active poll. Never reuse a ticket on another owner.
 
+At a reached Call returning an owned task use selection.index.retainsTask(body, operation).
+An immediate await, forwarding call or Background needs no extra admission at Call. If the call
+retains a pending task without a root, admit it once with independent false. On a later await,
+retire its notification and registration before polling the same pin with the parent's context.
+Retirement for transfer leaves the future alive. End it on close, including cancellation during
+a poll. Keep the separate subscription cancel right until delivery or close. Forwarding a task
+never replaces a root or calls a subscription a second time.
+
+In an installed application the owner slot carries either a pending pin, a pending delivery
+or an outcome. A detached ready outcome runs on a queued package turn. On a detached pending
+frame the same completion path owns disposal. On package shutdown revoke wake before the close
+poll. After completing a poll keep no mutable borrow while notifying a waiter or invoking an
+end. Test normal retirement, a wake posted during a poll, transfer to an awaiting parent,
+detaching both before and after completion, and cancelling an outstanding subscription.
+
 For each checked `task.suspend` external use its own id and caller effect. Move registration into the call once. Supply the optional predicate only where selected. The completion consumes its result into the owner slot. Store the stop action supplied by registration on the frame. Revoke on close before releasing the backing. A late signal has no right to deliver another result. If registration fails, run cleanup of transferred and pending inputs according to the checked route before propagating.
 
 Use `emit/control/suspend` for the checked wait and `printer/frame` for the typed pin and delivery. Invocation, release and failure use their own selection answers. The package offers an unobserved failure when it retires the frame. Preserve the same owner through the entire registration, including an immediate delivery.

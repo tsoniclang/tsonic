@@ -14,7 +14,8 @@ import type { Outline } from "@program/rows/outline";
 import type { Run } from "../../tree/run.js";
 import { kindChar, kindBoolean, kindList, kindUnion } from "@types/domains/domains";
 import { Binding } from "../../tree/binding.js";
-import { Address, Builtin, type Expression, TextValue } from "../../tree/expression.js";
+import { Instruction } from "../../machine/instruction.js";
+import { Address, type Expression, TextValue } from "../../tree/expression.js";
 import { smallLiteral } from "../../tree/literal.js";
 import { Assign, Evaluate, Hold, Declare, Group, Grow, PrefixArm, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -170,8 +171,12 @@ export class Prefixes {
             throw new Error("Expected a list addition");
         }
         const value = tree.expressions.at(statement.value);
-        if (!is<Builtin>(value) || value.inputs.count !== 2) {
-            throw new Error("Expected list and element");
+        if (!is<Instruction>(value) || value.inputs.count !== 2) {
+            throw new Error("Expected a two-input machine instruction");
+        }
+        const operation = value.operation;
+        if (!is<ListAction>(operation) || !listPush.same(operation.action)) {
+            throw new Error("Expected a list push instruction");
         }
         return new Hold(new Id<Binding>(name - 1), tree.expressions.item(value.inputs, 1));
     }

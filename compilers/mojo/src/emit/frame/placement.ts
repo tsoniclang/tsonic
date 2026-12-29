@@ -7,7 +7,7 @@ import type { Link } from "./link.js";
 import type { Call } from "@core/operations/call";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { appendRow } from "@platform/list";
-import { frameBody } from "@program/targets/control/frames";
+import { frameBody } from "@program/targets/selection/ready";
 import { runtimeFramecell, runtimeRequestcell, type RuntimeName } from "../../runtime/catalog.js";
 import { Assign } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";

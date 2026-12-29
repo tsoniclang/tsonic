@@ -1,0 +1,40 @@
+{
+  "rules": [
+    {
+      "rule": "A task without an executor loan still publishes its answer to its owner",
+      "cases": [
+        {
+          "name": "ready-task-values-and-failures",
+          "library": true,
+          "source": [
+            "export async function ready(n: int32): Task<int32> { return n + 1; }",
+            "export async function empty(): Task<void> {}",
+            "export async function failed(): Task<int32> { throw new Error('task failed'); }"
+          ],
+          "accepted": ["ready", "empty", "failed"],
+          "calls": [
+            {"call": "ready", "with": [4], "gives": 5, "evaluation": "CONST03"},
+            {"call": "empty", "evaluation": "CONST03"},
+            {"call": "failed", "throws": "task failed", "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "immediate-answer-to-an-awaiting-parent",
+          "library": true,
+          "source": [
+            "async function child(fail: boolean): Task<int32> {",
+            "    if (fail) { throw new Error('child failed'); }",
+            "    return 6;",
+            "}",
+            "export async function parent(fail: boolean): Task<int32> { return (await child(fail)) + 1; }"
+          ],
+          "accepted": ["parent"],
+          "calls": [
+            {"call": "parent", "with": [false], "gives": 7, "evaluation": "CONST03"},
+            {"call": "parent", "with": [true], "throws": "child failed", "evaluation": "CONST03"}
+          ]
+        }
+      ]
+    }
+  ]
+}

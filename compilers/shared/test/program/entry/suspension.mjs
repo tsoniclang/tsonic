@@ -90,7 +90,6 @@ export function suspensionTests(compile, client, whole) {
             "io.standard",
             "io.close",
             "task.spawn",
-            "task.background",
             "task.microtask",
             "loop.idle",
             "timer.start",
@@ -111,6 +110,49 @@ export function suspensionTests(compile, client, whole) {
                 refused: ["ATTR03"],
             });
         }
+    });
+
+    test("background takes one kept task and returns an ordinary local stop action", () => {
+        const native = "export declare function hand(task: owned<Task<void>>): () => void;";
+        const facts = {
+            ...whole,
+            runtime: "task.background",
+            executor: "caller",
+            thread: "program",
+            fails: true,
+            reenters: false,
+            inputs: [{ keeps: true }],
+        };
+        const named = [{ name: "hand", id: "transfer", facts }];
+        const entry =
+            'import { hand } from "./native.ts"; export function run(task: owned<Task<void>>): void { const stop = hand(move(task)); stop(); }';
+        assert.equal(client().runtimeRole(compile(entry, { native, named }), 0), "task.background");
+        const unused = 'import { hand } from "./native.ts"; export function run(): void {}';
+        for (const declaration of [
+            native.replace("owned<Task<void>>", "Task<void>"),
+            native.replace("Task<void>", "Task<int32>"),
+            native.replace("() => void", "once<() => void>"),
+            native.replace("() => void", "(() => void) & Send"),
+            native.replace("() => void", "() => boolean"),
+            native.replace("() => void", "void"),
+        ]) {
+            compile(unused, { native: declaration, named, refused: ["EXTERNAL02"] });
+        }
+        const { executor, ...withoutCaller } = facts;
+        for (const invalid of [
+            withoutCaller,
+            { ...facts, fails: false },
+            { ...facts, reenters: true },
+            { ...facts, thread: "any" },
+            { ...facts, inputs: [{ keeps: false }] },
+        ]) {
+            compile(unused, { native, named: [{ ...named[0], facts: invalid }], refused: ["EXTERNAL02"] });
+        }
+        compile(unused, {
+            native: "export declare function hand():void;",
+            named: [{ ...named[0], facts: { ...facts, inputs: [] } }],
+            refused: ["EXTERNAL02"],
+        });
     });
 
     test("suspend checks both overloads and retains a repeated owner-only Boolean question", () => {

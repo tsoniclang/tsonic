@@ -3,7 +3,7 @@ import { Forms, inputText } from "./forms";
 import { Json } from "./json";
 import { Form, nameOf, parameter } from "./signatures";
 
-function consumingWorker(input: Form): boolean {
+function sendOnce(input: Form): boolean {
     return input.conversion === "FnOnce(direct)" && input.text === "() => void" && input.staticBound && input.sendBound;
 }
 
@@ -52,7 +52,7 @@ function effects(item: mut<Item>, input: Form, position: uint32, subject: string
                 subject,
                 position,
                 "accepts",
-                once || consumingWorker(input) || conversion === "boxed-once" ? "native" : "no",
+                once || sendOnce(input) || conversion === "boxed-once" ? "native" : "no",
                 "",
             ),
         );
@@ -143,7 +143,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
         }
         item.link.inputs.push(text);
         item.link.names.push(name);
-        item.link.conversions.push(consumingWorker(input) ? "worker" : input.conversion);
+        item.link.conversions.push(sendOnce(input) ? "send-once" : input.conversion);
         const carried = carries(forms, result, input, receiver);
         if (carried) {
             providers.push(name);

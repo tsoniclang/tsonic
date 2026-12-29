@@ -1,4 +1,4 @@
-import { ready, type ReadyTasks } from "@program/targets/control/ready";
+import { ready, type ReadyTasks } from "@program/targets/selection/ready";
 import { Cleanup, type Requirement } from "@core/storage/layout";
 import type { Selection } from "@program/targets/selection/selection";
 import type { DeliveryKey, InstanceId } from "@core/storage/key";

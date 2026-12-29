@@ -201,7 +201,7 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
         identity = identity || needsIdentity(tree);
         appendRow(files, new MojoFile(filePath(names.modules.at(file).path), printModule(tree)));
     }
-    if (names.structs.common() || layout.steps.any() || names.frames.stepped(layout)) {
+    if (names.structs.common() || layout.steps.any() || names.frames.stepped(program, layout)) {
         const types = emitTypes(program, layout, names, descriptors, visible);
         if (types.items.count() !== 0) {
             identity = identity || needsIdentity(types);
