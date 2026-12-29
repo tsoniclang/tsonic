@@ -125,7 +125,7 @@ export function writeShortCircuit(
     design();
 }
 
-/** [lld] Observe the left once and perform its decision. Adapt both the retained value and the lazy fallback to the closed result type with writeAs. Preserve null across any change of tag representation. Use ?? when the remaining fallback is one expression. */
+/** [lld] Observe the left once and perform its decision. The two values already have the selected representation. A widening present arm is a Conditional with the selected Cast. Use ?? when the remaining fallback is one expression. */
 export function writeCoalesce(
     frame: mut<Frame>,
     source: Source,
