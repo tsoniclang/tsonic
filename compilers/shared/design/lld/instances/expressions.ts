@@ -24,6 +24,9 @@ import type { Occurrences } from "./occurrences.js";
  * support and end before the next. Run the result only after all effects complete normally. Forward a bare
  * result when no effects remain. Remap existing prefixes on repeated selection. Preserve dynamic alternatives
  * and the decisive value. Rebuild starts and waits at their exact child positions with remapped pause points.
+ * At Start, retain background responsibility and the corresponding transfer
+ * only for a task result. For an ordinary result keep evaluation of the
+ * child once with background clear and no transfer at its handoff.
  */
 export function expressions(ids: Occurrences, rows: BodyRows): List<ExpressionRow> {
     design();

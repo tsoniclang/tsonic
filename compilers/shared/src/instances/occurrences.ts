@@ -24,7 +24,7 @@ import {
     Test,
 } from "../core/bodies/structure.js";
 import { Call as Invocation } from "../core/operations/call.js";
-import { Call } from "../core/bodies/expressions.js";
+import { Call, Start } from "../core/bodies/expressions.js";
 import type { Target } from "../core/operations/call.js";
 import { OpenCompute, Test as ArmTest } from "../core/operations/compute.js";
 import { Copy, Write } from "../core/operations/transfer.js";
@@ -256,7 +256,12 @@ class Plan {
             ) {
                 continue;
             }
-            if (this.counts.at(slot) === 0 || is<Test>(phase)) {
+            // The child still completes here when an open call closes to an ordinary value.
+            const delivery =
+                is<Handoff>(phase) &&
+                is<ExpressionRef>(id) &&
+                is<Start<Child>>(rowAt(source.expressions, id.position).kind);
+            if (this.counts.at(slot) === 0 || is<Test>(phase) || delivery) {
                 const folded =
                     is<Test>(phase) && is<Renumbering>(change) && change.retained().choice(new Point(id, i)) !== null;
                 let planned = editRow(this.layout, destination);
