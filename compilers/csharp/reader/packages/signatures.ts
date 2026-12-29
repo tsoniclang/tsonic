@@ -120,17 +120,39 @@ export function decode(doc: Document, cursor: mut<Cursor>, depth: uint32): Type 
     return move(result);
 }
 
+// Custom modifiers precede BYREF in a method result. A required
+// modifier elsewhere still belongs to the unsupported signature case.
+function readResult(doc: Document, cursor: mut<Cursor>): boolean {
+    let read = false;
+    while (cursor.at < cursor.end) {
+        const tag = cursor.bytes.byte(cursor.at);
+        if (tag !== 31 && tag !== 32) {
+            break;
+        }
+        cursor.take();
+        const id = cursor.number();
+        if (tag === 31) {
+            if (read || (id & 3) !== 1 || named(doc, id) !== "System.Runtime.InteropServices.InAttribute") {
+                throw new Error("Unsupported required result modifier");
+            }
+            read = true;
+        }
+    }
+    return read;
+}
+
 export class Signature {
     readonly convention: uint32;
     readonly generic: uint32;
     readonly result: Type;
+    readonly readResult: boolean;
     inputs: Type[];
     native(): string {
         let parameters: string[] = [];
         for (const input of this.inputs) {
             parameters.push(input.native());
         }
-        return `${this.convention}/${this.generic}(${parameters.join(",")}):${this.result.native()}`;
+        return `${this.convention}/${this.generic}(${parameters.join(",")}):${this.readResult ? "readonly" : ""}${this.result.native()}`;
     }
 
     constructor(doc: Document, method: uint32) {
@@ -141,7 +163,11 @@ export class Signature {
         }
         this.generic = (this.convention & 16) === 0 ? 0 : cursor.number();
         const count = cursor.number();
+        this.readResult = readResult(doc, cursor);
         this.result = decode(doc, cursor, 0);
+        if (this.readResult && !this.result.reference) {
+            throw new Error("InAttribute requires a byref result");
+        }
         this.inputs = [];
         for (let i: uint32 = 0; i < count; i += 1) {
             this.inputs.push(decode(doc, cursor, 0));
