@@ -1,3 +1,4 @@
+import type { DriverCalls } from "./driver.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
@@ -59,6 +60,8 @@ import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
+    driver: DriverCalls | null;
+    installed: boolean;
     unicodeModule: boolean;
     usesAlloc: boolean;
     usage: Usage;
@@ -532,6 +535,8 @@ export class Tree {
     }
 
     constructor() {
+        this.driver = null;
+        this.installed = false;
         this.unicodeModule = false;
         this.usesAlloc = false;
         this.usage = new Usage();

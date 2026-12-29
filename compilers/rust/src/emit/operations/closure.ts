@@ -71,7 +71,8 @@ export class Closures {
         const job = frame.layout.environments.job(frame.uses.body, row.result.position);
         const exclusive = frame.layout.environments.exclusive(selected);
         const carrier = exclusive ? "exclusive-job" : job ? "job" : "once";
-        const form = native ? new ArrowForm(!job, carrier, false, false, false) : frame.layout.arrow(program, id);
+        let form = native ? new ArrowForm(!job, carrier, false, false, false) : frame.layout.arrow(program, id);
+        form.independent = frame.layout.environments.independent(id, selected);
         const arity = new Arity(
             body.signature.inputs.count,
             valueExecutor(selection, id),

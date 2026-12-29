@@ -7,6 +7,7 @@ import {
     rolePointerWrite,
     rolePointerCast,
     roleTargetLinux,
+    roleTaskBackground,
     roleTaskSuspend,
     roleFailureClaim,
     roleFailureHost,
@@ -100,6 +101,7 @@ export function runtimeBody(
         !roleTargetLinux.same(role) &&
         !roleFailureClaim.same(role) &&
         !roleFailureHost.same(role) &&
+        !roleTaskBackground.same(role) &&
         !roleTaskSuspend.same(role)
     ) {
         return new Refusal("RUST_LINK", concat("Unavailable Rust runtime operation ", role.key), site);

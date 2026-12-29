@@ -14,6 +14,8 @@ export class Arity implements ImplicitlyCopyable {
 
 export class ArrowForm implements ImplicitlyCopyable {
     recursive: boolean;
+    mixed: boolean;
+    independent: boolean;
     executor: string | null;
     readonly plain: boolean;
     readonly typed: boolean;
@@ -30,6 +32,8 @@ export class ArrowForm implements ImplicitlyCopyable {
         this.sync = sync;
         this.consumes = form === "consuming";
         this.recursive = false;
+        this.mixed = false;
+        this.independent = false;
         this.sent = sent;
         this.bound = bound;
         this.pointer = form === "pointer";
