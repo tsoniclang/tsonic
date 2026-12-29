@@ -1,7 +1,10 @@
 import { closePaused } from "../suspension/close.js";
 import { signalFailed, signalReplacement, writtenSignal, nativeSignal } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
-import { finishValue } from "./places.js";
+import type { Fault } from "@types/domains/operators";
+import { BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
+import { extentOf } from "../values/array.js";
+import { finishValue, measured, checkBound } from "./places.js";
 import { CallSignature } from "@core/storage/signature";
 import { Syntax } from "../../tree/expression.js";
 import { failAt, completeAt, enterCleanup, ContentCall } from "../cleanup/entries.js";
@@ -29,6 +32,19 @@ import { type Invocation, Forward, Submissions, Callable, Host } from "@program/
 import { type Use, Suspension } from "@program/targets/control/events";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
+    const bounds = call.bounds;
+    if (bounds !== null) {
+        const event = eventAt(source.body, bounds);
+        const check: borrow<BoundCheck | Fault | null> = event.check;
+        if (is<BoundCheck>(check) && !is<Proven>(check.policy) && (source.layout.test || !is<TestOnly>(check.policy))) {
+            const length = is<MeasuredLength>(check.length)
+                ? measured(frame, source, check.length, values[0])
+                : extentOf(frame, values[0]);
+            checkBound(frame, source, event, values[1], length);
+        } else {
+            nativeAt(frame, source, event, signalFailed);
+        }
+    }
     completeAt(frame, source, call.handoff);
 }
 

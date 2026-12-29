@@ -11,14 +11,14 @@ import type { Protocol } from "@core/bodies/statements";
 import type { Outcome, Event } from "@program/targets/control/events";
 import { Cursor, Producer } from "@core/bodies/statements";
 import { armOf } from "../values/place.js";
-import { elementOf } from "../values/array.js";
+import { enumerate, extentOf, elementOf } from "../values/array.js";
 import { Path, MoveValue, CopyValue } from "@program/targets/control/events";
 import { writeUse } from "../expressions/expression.js";
 import { suspend } from "../suspension/resume.js";
 import { eventAt, emitGroup, handled } from "../frame/events.js";
 import { depart } from "./exits.js";
-import { Syntax } from "../../tree/expression.js";
-import { Declare, Evaluate } from "../../tree/statement.js";
+import { Reference, Syntax } from "../../tree/expression.js";
+import { Declare, Evaluate, For } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Traversal } from "@core/bodies/statements";
@@ -271,4 +271,49 @@ export function cursorItem(
     const value = suffix.isEmpty() ? payload : frame.add(new Syntax(["", suffix], [payload]));
     frame.type = previous;
     return value;
+}
+
+export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+    const receiver = frame.add(new Reference(home));
+    const cursor = frame.temporary(new Type("uint"), "index");
+    const name = frame.routine.variables[cursor].name;
+    const start = frame.add(new Syntax([`uint ${name} = ${first}U`], []));
+    const index = frame.add(new Reference(cursor));
+    const length = extentOf(frame, base);
+    const test = frame.add(new Syntax(["", " < ", ""], [index, length]));
+    const step = frame.add(new Syntax(["", "++"], [index]));
+    const block = frame.routine.child();
+    frame.routine.enter(block);
+    const value = elementOf(frame, base, index, true, true);
+    const append = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
+    frame.emit(new Evaluate(append));
+    frame.routine.leave();
+    frame.emit(new For(start, test, step, block));
+}
+
+export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+    const type = frame.routine.variables[home].type;
+    const from = frame.routine.expressionTypes[base];
+    if (!from.inlineStorage.isEmpty() && type.listForm.isEmpty()) {
+        const empty = frame.add(new Syntax(["default"], []));
+        frame.emit(new Declare(home, empty, false));
+        appendTail(frame, base, home, first);
+        return;
+    }
+    if (type.listForm.isEmpty() && from.block && from.listForm.isEmpty()) {
+        const empty = frame.add(new Syntax(["default"], []));
+        frame.emit(new Declare(home, empty, false));
+        const receiver = frame.add(new Reference(home));
+        const action = frame.add(new Syntax(["", ".Range(ref ", `, ${first}U, uint.MaxValue)`], [receiver, base]));
+        frame.emit(new Evaluate(action));
+        return;
+    }
+    const span =
+        from.listForm === "list"
+            ? frame.add(new Syntax(["global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(", ")"], [base]))
+            : enumerate(frame, base);
+    const before = type.listForm.isEmpty() ? type.keyword + ".Adopt(" : "[.. ";
+    const after = type.listForm.isEmpty() ? ".ToArray())" : "]";
+    const result = frame.add(new Syntax([before, `[${first}..]${after}`], [span]));
+    frame.emit(new Declare(home, result, false));
 }

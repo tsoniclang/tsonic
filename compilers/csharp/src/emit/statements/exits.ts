@@ -3,8 +3,17 @@ import { Task, AsyncSequence, SequenceBody } from "@program/targets/control/bodi
 import type { ImplicitlyCopyable } from "@platform/core";
 import { distinct } from "../../tree/item.js";
 import { rowAt, rowCount, type List } from "@platform/list";
-import { type StatementRef, Install, Leave } from "@core/bodies/structure";
-import { Sequence, type StatementKind, type Protected } from "@core/bodies/statements";
+import { type StatementRef } from "@core/bodies/structure";
+import {
+    ReturnValue,
+    type ThrowValue,
+    type BreakLoop,
+    type ContinueLoop,
+    type CloseBody,
+    Sequence,
+    type StatementKind,
+    type Protected,
+} from "@core/bodies/statements";
 import {
     type Use,
     type Suspension,
@@ -76,93 +85,91 @@ export function arrive(frame: mut<Frame>, source: Source, transfer: Departure): 
 export function leaving(
     frame: mut<Frame>,
     source: Source,
-    id: StatementRef,
+    node: ReturnValue<Use> | ThrowValue<Use> | BreakLoop | ContinueLoop | CloseBody,
     payload: uint32 | null,
     mode: string,
 ): WrittenExit {
-    const events: borrow<List<Event>> = source.body.statement(id).events;
     const prefix = frame.routine.child();
     frame.routine.enter(prefix);
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        if (event.reachable && is<Install>(event.phase)) {
-            completeAt(frame, source, event.point);
+    if (is<ReturnValue<Use>>(node)) {
+        const install = node.install;
+        if (install !== null) {
+            completeAt(frame, source, install);
         }
-        if (event.reachable && is<Leave>(event.phase)) {
-            const groups = source.cleanup.nativeGroups(event);
-            const count = rowCount(groups);
+    }
+    const event = eventAt(source.body, node.leave);
+    if (event.reachable) {
+        const groups = source.cleanup.nativeGroups(event);
+        const count = rowCount(groups);
+        frame.routine.leave();
+        let held = payload !== null && count > 1 ? frame.hold(payload, mode) : payload;
+        let installed = false;
+        let redirected: uint32 = 0;
+        for (let j: uint32 = 0; j < count; j += 1) {
+            const group = rowAt(groups, j);
+            const outcome: borrow<Outcome | null> = event.at(group.representative).left;
+            handled(frame, event, group, signalLeft, outcome);
+            if (!is<Path>(outcome)) {
+                continue;
+            }
+            const work = frame.routine.child();
+            frame.routine.enter(work);
+            enterCleanup(frame, source, outcome.transfer, null);
             frame.routine.leave();
-            let held = payload !== null && count > 1 ? frame.hold(payload, mode) : payload;
-            let installed = false;
-            let redirected: uint32 = 0;
-            for (let j: uint32 = 0; j < count; j += 1) {
-                const group = rowAt(groups, j);
-                const outcome: borrow<Outcome | null> = event.at(group.representative).left;
-                handled(frame, event, group, signalLeft, outcome);
-                if (!is<Path>(outcome)) {
-                    continue;
-                }
-                const work = frame.routine.child();
-                frame.routine.enter(work);
-                enterCleanup(frame, source, outcome.transfer, null);
-                frame.routine.leave();
-                const destination = outcome.transfer.arrival;
-                const pending = outcome.transfer.pending;
-                const saved = pending.payload;
-                const arm = frame.routine.child();
-                frame.routine.enter(arm);
-                let jumps = false;
-                if (is<FinalizeAt>(destination) && !is<Raise>(pending.reason)) {
-                    const target = saved === null ? null : frame.homes.local(saved);
-                    jumps = redirect(frame, destination, held, target, work);
-                    const continuation: borrow<List<Arrival>> = outcome.transfer.continuation;
-                    for (let k: uint32 = 0; !jumps && k < rowCount(continuation); k += 1) {
-                        const next = rowAt(continuation, k);
-                        if (is<FinalizeAt>(next)) {
-                            jumps = redirect(frame, next, held, target, work);
-                        }
-                    }
-                    if (!jumps && target !== null && held !== null && frame.pendingResults.contains(target)) {
-                        frame.routine.leave();
-                        const previous = frame.type;
-                        frame.type = frame.routine.variables[target].type;
-                        const place = frame.add(new Reference(target));
-                        frame.type = previous;
-                        if (!installed) {
-                            frame.emit(new Assign(place, held, "="));
-                            installed = true;
-                        }
-                        held = place;
-                        frame.routine.enter(arm);
+            const destination = outcome.transfer.arrival;
+            const pending = outcome.transfer.pending;
+            const saved = pending.payload;
+            const arm = frame.routine.child();
+            frame.routine.enter(arm);
+            let jumps = false;
+            if (is<FinalizeAt>(destination) && !is<Raise>(pending.reason)) {
+                const target = saved === null ? null : frame.homes.local(saved);
+                jumps = redirect(frame, destination, held, target, work);
+                const continuation: borrow<List<Arrival>> = outcome.transfer.continuation;
+                for (let k: uint32 = 0; !jumps && k < rowCount(continuation); k += 1) {
+                    const next = rowAt(continuation, k);
+                    if (is<FinalizeAt>(next)) {
+                        jumps = redirect(frame, next, held, target, work);
                     }
                 }
-                if (jumps) {
-                    redirected += 1;
-                } else {
-                    frame.routine.appendPrefix(work);
+                if (!jumps && target !== null && held !== null && frame.pendingResults.contains(target)) {
+                    frame.routine.leave();
+                    const previous = frame.type;
+                    frame.type = frame.routine.variables[target].type;
+                    const place = frame.add(new Reference(target));
+                    frame.type = previous;
+                    if (!installed) {
+                        frame.emit(new Assign(place, held, "="));
+                        installed = true;
+                    }
+                    held = place;
+                    frame.routine.enter(arm);
                 }
-                frame.routine.leave();
-                frame.routine.enter(prefix);
-                emitGroup(frame, event, group, count, arm);
-                frame.routine.leave();
             }
-            if (redirected !== 0 && redirected === count) {
-                frame.routine.appendPrefix(prefix);
-                if (count > 1) {
-                    const invalid = frame.add(
-                        new Syntax(["new global::System.Diagnostics.UnreachableException()"], []),
-                    );
-                    frame.emit(new Throw(invalid));
-                }
-                return new WrittenExit(null, true);
+            if (jumps) {
+                redirected += 1;
+            } else {
+                frame.routine.appendPrefix(work);
             }
-            if (frame.routine.blocks[prefix].nodes.len() === 0) {
-                return new WrittenExit(held, false);
-            }
-            const result = held === null || count > 1 || installed ? held : frame.hold(held, mode);
-            frame.routine.appendPrefix(prefix);
-            return new WrittenExit(result, false);
+            frame.routine.leave();
+            frame.routine.enter(prefix);
+            emitGroup(frame, event, group, count, arm);
+            frame.routine.leave();
         }
+        if (redirected !== 0 && redirected === count) {
+            frame.routine.appendPrefix(prefix);
+            if (count > 1) {
+                const invalid = frame.add(new Syntax(["new global::System.Diagnostics.UnreachableException()"], []));
+                frame.emit(new Throw(invalid));
+            }
+            return new WrittenExit(null, true);
+        }
+        if (frame.routine.blocks[prefix].nodes.len() === 0) {
+            return new WrittenExit(held, false);
+        }
+        const result = held === null || count > 1 || installed ? held : frame.hold(held, mode);
+        frame.routine.appendPrefix(prefix);
+        return new WrittenExit(result, false);
     }
     frame.routine.leave();
     frame.routine.appendPrefix(prefix);

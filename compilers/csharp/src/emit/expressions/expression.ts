@@ -1,5 +1,3 @@
-import type { List } from "@platform/list";
-import type { Event } from "@program/targets/control/events";
 import { distinct } from "../../tree/item.js";
 import { Deref, SelectOnly, type Location } from "@program/targets/control/events";
 import type { Expression } from "../../tree/expression.js";
@@ -29,7 +27,7 @@ import {
     relationGreater,
 } from "@types/domains/operators";
 import { floating, kindNever } from "@types/domains/domains";
-import { BindingRef, Observe, Complete } from "@core/bodies/structure";
+import { BindingRef, Observe } from "@core/bodies/structure";
 import { location, measured } from "./places.js";
 import { CopyValue, BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
 import { Field, FieldGroup, Initializer, AppendRange, SharedField, Element, ArmValue } from "@core/bodies/expressions";
@@ -233,6 +231,12 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
         }
     }
     frame.type = outer;
+    const conversion = use.convert;
+    if (conversion !== null) {
+        const valueAt = eventAt(source.body, conversion);
+        const converted = protectedValue(frame, source, valueAt, observedValue, "");
+        return finishValue(frame, source, conversion, converted, "");
+    }
     return observedValue;
 }
 
@@ -241,7 +245,8 @@ export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRe
     if (value === null) {
         throw new Error("Unrepresentable selected literal");
     }
-    return frame.add(move(value));
+    const literal = frame.add(move(value));
+    return finishValue(frame, source, node.install, literal, "");
 }
 
 export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Read): uint32 {
@@ -338,7 +343,9 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
     const left = writeUse(frame, source, node.left);
     const right: borrow<Use | null> = node.right;
     const value = right === null ? null : writeUse(frame, source, right);
-    return binaryNumber(frame, source, node, left, value);
+    const computed = binaryNumber(frame, source, node, left, value);
+    const checked = protectedValue(frame, source, eventAt(source.body, node.compute), computed, "");
+    return finishValue(frame, source, node.compute, checked, "");
 }
 
 export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Negate<Use>): uint32 {
@@ -592,14 +599,7 @@ export function writeFunctionValue(
     forward: Forward | null,
 ): uint32 {
     const value = environment(frame, source, node, forward);
-    const events: borrow<List<Event>> = source.body.expression(id).events;
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        if (is<Complete>(event.phase)) {
-            return finishValue(frame, source, event.point, value, "");
-        }
-    }
-    return value;
+    return finishValue(frame, source, node.complete, value, "");
 }
 
 export function writeCall(
