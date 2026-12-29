@@ -18,6 +18,7 @@ import {
     type ArrayValue,
     type Element,
     type ExpressionId,
+    type ListSource,
     type ListValue,
     type TypedExpression,
 } from "../../typing/rows/expressions.js";
@@ -53,6 +54,15 @@ export function leading(rows: TypedRows, list: ListValue): uint32 {
     design();
 }
 
+/** [lld]
+ * For a spread written with a whole list, remove only the implicit
+ * read-only full-range adapter made by typing. Return its sole list
+ * operand. Leave every explicit range, bound and transfer in place.
+ */
+export function spreadInput(frame: Frame, rows: TypedRows, row: TypedExpression, source: ListSource): ExpressionId {
+    design();
+}
+
 export class Fill implements ImplicitlyCopyable {
     constructor(id: ExpressionId, part: ExpressionId | null, count: uint32) {
         design();
@@ -60,7 +70,9 @@ export class Fill implements ImplicitlyCopyable {
 
     /** [lld]
      * Append a variable spread once as AppendRange, retaining its remaining
-     * individual element count and the exact install point.
+     * individual element count and the exact install point. Record whole for
+     * an unchanged list input, independently of its access and any permission
+     * to grow in place. Keep a written slice as a range.
      */
     apply(
         frame: mut<Frame>,
