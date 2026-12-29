@@ -66,6 +66,7 @@ import {
     Point,
     ProofOnly,
     Resume,
+    samePoint,
     type ScopeRef,
     StatementRef,
     Suspend,
@@ -474,6 +475,12 @@ class Statements {
         const protocol: borrow<Protocol<Child>> = value.protocol;
         if (is<Elements>(protocol) && protocol.index !== null && !binding(tree, protocol.index)) {
             return false;
+        }
+        if (is<IteratorCalls<Child>>(protocol)) {
+            const input = protocol.advance;
+            if (!samePoint(input.take, value.request) || !decision(tree, input)) {
+                return false;
+            }
         }
         const waiting = value.waiting;
         return (
@@ -1061,7 +1068,16 @@ function checks(code: Verified, points: PointUses, writing: mut<Uint32Vector>): 
                 return false;
             }
         } else if (is<Traversal<Child, Pause, Point>>(kind) && is<IteratorCalls<Child>>(kind.protocol)) {
-            if (!cursorStorage(code, points, kind.source, kind.protocol.advance)) {
+            const advance = kind.protocol.advance;
+            const test = advance.decision;
+            if (test === null || points.count(test) !== 1 || !cursorStorage(code, points, kind.source, advance)) {
+                return false;
+            }
+            const choice = code.body.row(points.operation(test, 0)).operation;
+            if (!is<Choice>(choice) || choice.yes.count !== 1 || points.count(kind.exhausted) !== 1) {
+                return false;
+            }
+            if (!code.body.operation(choice.yes, 0).same(points.operation(kind.exhausted, 0))) {
                 return false;
             }
         } else if (is<Destructure<Child>>(kind) && !pattern(code, points, kind, deliveries, i)) {

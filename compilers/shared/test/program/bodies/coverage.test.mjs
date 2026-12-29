@@ -50,7 +50,7 @@ import { include, measure, summary, totals } from "./counts.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
 import { sliceBacking, storedExternal, storedFields, storedOrigins, storedProjection } from "./stored-loans.mjs";
 import { receiverCompletion, receiverReplacement, mixedReceivers } from "./receivers.mjs";
-import { checkTraversal, traversals } from "./traversal.mjs";
+import { checkTraversal, cursorDecisions, traversals } from "./traversal.mjs";
 
 async function* corpus() {
     for (const { name, content } of await readCases()) {
@@ -118,6 +118,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     // report, and a bad library must not suppress the other library results.
     await context.test("library comparisons", t => record(clients, comparisons(), "libraries", folder, t));
     await context.test("corpus", t => record(clients, corpus(), "corpus", folder, t));
+    await context.test("a user cursor names its null test and an async producer names exhaustion", () =>
+        cursorDecisions(api),
+    );
     for (const example of traversals) {
         await context.test(example.name, () => checkTraversal(api, example));
     }

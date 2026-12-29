@@ -31,8 +31,10 @@ export function matchesCallable(program: Program, type: TypeId, signature: CallS
  * and value. For a materialized input follow the decision to the enclosing
  * coalescence's test and the exact write of that literal in its own child.
  * The selected arms, after any recorded negation, must give the same answer.
- * Compare the closed present alternatives of a Coalesce with those
- * delivered at the join, excluding absence. A Widen bound directly
+ * A void Coalesce has no present acquisition or installation on
+ * either arm. Its test still needs the same presence check. For a
+ * value compare the closed present alternatives with those delivered
+ * at the join, excluding absence. A Widen bound directly
  * to the implicit arm may project or restore absence, but may not
  * change that payload. A different payload requires an explicit arm.
  * Check a Widen at an arm Cast against its own source and result.
