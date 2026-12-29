@@ -99,7 +99,7 @@ function pattern(builder: mut<Builder>, slot: SlotId, block: mut<IdList<Operatio
         appendRow(parts, new Part<Child>(i, null, binding, false, acquire));
     }
     const done = builder.point(new Complete());
-    builder.endStatement(statement, new Destructure<Child>(source, move(parts), done));
+    builder.endStatement(statement, new Destructure<Child>(source, move(parts), done, null, null));
     return statement;
 }
 

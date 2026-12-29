@@ -224,3 +224,9 @@ test("a retained closure identifies the original host object with its data captu
     assert.equal(api.uncalled(project), true);
     assert.equal(api.kernels(project), "launch layout field ");
 });
+
+test("a conditional place owns an indexed result and a distinct selector in each arm", () => {
+    const source =
+        "export function run(a: int32[], b: int32[], left: boolean, i: uint32): int32 { return (left ? a : b)[i]; }";
+    assert.equal(read(source, api.projectedChoice), true);
+});
