@@ -31,6 +31,7 @@ const threadSlots = new Slots();
 export class Executor {
     slots = new Slots();
     #entered = false;
+    bell = new Bell();
 
     enter(body) {
         try {
@@ -43,7 +44,8 @@ export class Executor {
         }
     }
 
-    close() { this.slots.close(); }
+    close() { if (!this.bell.notify) this.slots.close(); }
+    release() { this.close(); }
 }
 
 class Claim {
@@ -108,3 +110,50 @@ export function reserveExecutor(scope, key, executor) {
 }
 
 export function endthread() { threadSlots.close(); }
+
+export class Bell {}
+export function arm(executor) { return executor.bell; }
+export function ring(bell) { bell.notify?.(); }
+export function changed(executor) { ring(executor.bell); }
+export function timeNow() { return process.hrtime.bigint(); }
+
+export function watch(turn, executor) {
+    const bell = executor.bell;
+    let queued = false;
+    function ready(idle) {
+        if (!bell.notify) return;
+        process.off("beforeExit", bell.idle);
+        clearTimeout(bell.timer);
+        let pending = false;
+        try { pending = turn(idle, executor); }
+        finally {
+            if (!pending) {
+                bell.notify = bell.idle = undefined;
+                try { turn.release?.(executor); }
+                finally { executor.close(); }
+            }
+        }
+    }
+    bell.idle = () => ready(true);
+    bell.notify = () => {
+        if (queued) return;
+        queued = true;
+        queueMicrotask(() => {
+            queued = false;
+            ready(false);
+        });
+    };
+    ring(bell);
+}
+
+export function sleep(delay, referenced, executor) {
+    const bell = executor.bell;
+    if (delay >= 0) {
+        bell.timer = setTimeout(bell.notify, delay);
+        if (referenced) return;
+        bell.timer.unref();
+    }
+    process.once("beforeExit", bell.idle);
+}
+
+export function unfinished() { process.exitCode = 13; }

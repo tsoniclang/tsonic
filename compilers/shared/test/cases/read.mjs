@@ -262,6 +262,7 @@ function withPrograms(file, content, readSource, separate) {
 
 // All cases of a file with their full names.
 async function readRules(folder, file, program) {
+    const published = folder.href === corpus.href;
     const readSource = program ?? (path => readFileSync(new URL(path, folder), "utf8"));
     const names = new Set();
     const { rules } = JSON.parse(await readFile(new URL(file + ".json", folder), "utf8"));
@@ -271,8 +272,8 @@ async function readRules(folder, file, program) {
             complain(name, "second case with this name");
         }
         names.add(name);
-        const content = withPrograms(file, written, readSource, program !== undefined || folder === corpus);
-        if (folder === corpus && content.ambient === undefined) {
+        const content = withPrograms(file, written, readSource, program !== undefined || published);
+        if (published && content.ambient === undefined) {
             const instances = content.modules?.flatMap(rowsOf).map(row => row.instance) ?? ["app"];
             content.ambient = Object.fromEntries([...new Set(instances)].map(instance => [instance, ["lang:all"]]));
         }
