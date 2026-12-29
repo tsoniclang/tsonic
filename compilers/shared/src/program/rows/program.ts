@@ -89,7 +89,7 @@ export class ProgramRows {
     // Copy permission from the closed layout. 0 is none, 1 explicit only, 2 implicit.
     private copyOf: PairIndex;
     // Native requests and their checked premises, indexed by closed type and capability.
-    private nativeBounds: PairIndex;
+    private threadBounds: PairIndex;
     // The names of the classes, interfaces and aliases that closed types name.
     private nameOf: PairIndex;
     private names: List<string>;
@@ -127,7 +127,7 @@ export class ProgramRows {
         this.interfaceOf = new PairIndex();
         this.cleanupOf = new PairIndex();
         this.copyOf = new PairIndex();
-        this.nativeBounds = new PairIndex();
+        this.threadBounds = new PairIndex();
         this.nameOf = new PairIndex();
         this.names = createList<string>();
         this.declarations = createList<Origin | null>();
@@ -177,25 +177,30 @@ export class ProgramRows {
                 continue;
             }
             if (send) {
-                this.nativeBounds.insert(type.position, 1, 0);
+                this.requestBound(type, sendable);
             }
             if (share) {
-                this.nativeBounds.insert(type.position, 0, 0);
+                this.requestBound(type, shareable);
             }
         }
     }
 
+    requestBound(this: mut<ProgramRows>, type: TypeId, capability: ThreadCapability): void {
+        this.threadBounds.insert(type.position, capability.send ? 1 : 0, 0);
+    }
+
     // Each inserted pair also queues the premises of that proof. A repeated
     // pair (including a recursive field) adds no further work.
-    closeNativeBounds(this: mut<ProgramRows>, types: Types): void {
-        for (let row: uint32 = 0; row < this.nativeBounds.count(); row += 1) {
-            const type = new Id<TypeRow>(this.nativeBounds.leftAt(row));
-            const key = this.nativeBounds.rightAt(row);
-            const parts = new ThreadParts(types, type, key === 1 ? sendable : shareable);
+    closeThreadBounds(this: mut<ProgramRows>, types: Types): void {
+        for (let row: uint32 = 0; row < this.threadBounds.count(); row += 1) {
+            const type = new Id<TypeRow>(this.threadBounds.leftAt(row));
+            const key = this.threadBounds.rightAt(row);
+            const capability = key === 1 ? sendable : shareable;
+            const parts = new ThreadParts(types, type, capability);
             const count = parts.count;
             if (count !== null) {
                 for (let i: uint32 = 0; i < count; i += 1) {
-                    this.nativeBounds.insert(parts.part(i).position, parts.requires(i).send ? 1 : 0, 0);
+                    this.requestBound(parts.part(i), parts.requires(i));
                 }
             } else if (types.kind(type).same(kindNominal)) {
                 const layout: borrow<ClassLayout | null> = this.classLayout(type);
@@ -203,7 +208,7 @@ export class ProgramRows {
                     const fields = layout.fields;
                     for (let i: uint32 = 0; i < fields.count; i += 1) {
                         const field = this.fields.at(this.pool.at(fields, i)).type;
-                        this.nativeBounds.insert(field.position, key, 0);
+                        this.threadBounds.insert(field.position, key, 0);
                     }
                 }
             }
@@ -211,7 +216,7 @@ export class ProgramRows {
     }
 
     requested(type: TypeId, capability: ThreadCapability): boolean {
-        return this.nativeBounds.lookup(type.position, capability.send ? 1 : 0) !== null;
+        return this.threadBounds.lookup(type.position, capability.send ? 1 : 0) !== null;
     }
 
     addEvidence(this: mut<ProgramRows>, type: TypeId, copies: boolean, implicit: boolean): void {

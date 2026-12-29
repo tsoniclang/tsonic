@@ -172,7 +172,7 @@ export class Workers {
     private index(
         this: mut<Workers>,
         pending: Pending,
-        rows: ProgramRows,
+        rows: mut<ProgramRows>,
         syntax: Syntax,
         callers: mut<Callers>,
     ): boolean {
@@ -207,13 +207,25 @@ export class Workers {
                             const site = syntax.span(row.origin.node);
                             if (
                                 contract.sends &&
-                                !this.closure(syntax, new Supply(owner, op.result, site, sendable, false), body, op)
+                                !this.closure(
+                                    rows,
+                                    syntax,
+                                    new Supply(owner, op.result, site, sendable, false),
+                                    body,
+                                    op,
+                                )
                             ) {
                                 return false;
                             }
                             if (
                                 contract.shares &&
-                                !this.closure(syntax, new Supply(owner, op.result, site, shareable, false), body, op)
+                                !this.closure(
+                                    rows,
+                                    syntax,
+                                    new Supply(owner, op.result, site, shareable, false),
+                                    body,
+                                    op,
+                                )
                             ) {
                                 return false;
                             }
@@ -301,7 +313,14 @@ export class Workers {
         return true;
     }
 
-    private closure(this: mut<Workers>, syntax: Syntax, supply: Supply, body: BodyRows, build: ClosureBuild): boolean {
+    private closure(
+        this: mut<Workers>,
+        rows: mut<ProgramRows>,
+        syntax: Syntax,
+        supply: Supply,
+        body: BodyRows,
+        build: ClosureBuild,
+    ): boolean {
         if (this.arrows.insert(build.body.position, supply.key(), 0) !== null) {
             return true;
         }
@@ -325,6 +344,7 @@ export class Workers {
             if (!this.headers.requireThread(syntax, claim, this.reports)) {
                 return this.refuse(supply.transfer, site);
             }
+            rows.requestBound(claim.type, claim.capability);
         }
         return true;
     }
@@ -332,7 +352,7 @@ export class Workers {
     private check(
         this: mut<Workers>,
         pending: Pending,
-        rows: ProgramRows,
+        rows: mut<ProgramRows>,
         syntax: Syntax,
         callers: Callers,
         supply: Supply,
@@ -360,7 +380,7 @@ export class Workers {
             return true;
         }
         if (is<Id<OperationRow>>(source)) {
-            return this.closure(syntax, supply, body, buildAt(body, source));
+            return this.closure(rows, syntax, supply, body, buildAt(body, source));
         }
         if (is<Id<Slot>>(source)) {
             const role = body.slots.at(source).role;
@@ -390,7 +410,9 @@ export class Workers {
         return false;
     }
 
-    prove(this: mut<Workers>, pending: Pending, rows: ProgramRows, demand: Demand): boolean {
+    // Record the thread capability proved for each closed capture, including
+    // environments reached through forwarded and nested callables.
+    prove(this: mut<Workers>, pending: Pending, rows: mut<ProgramRows>, demand: Demand): boolean {
         const syntax = demand.bindings.syntax();
         if (!this.needed(rows)) {
             return true;
