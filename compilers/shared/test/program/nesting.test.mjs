@@ -904,3 +904,65 @@ test("traversal exhaustion ends the cursor before the source on one departure", 
         }
     }
 });
+
+test("a failing invocation in finally keeps its temporary cleanup on the escaping path", () => {
+    const select = compile(`
+        function* pending(): Sequence<int32> {
+            try { yield 1; } finally { throw new Error("close"); }
+        }
+        class Resource {
+            items: Sequence<int32>;
+            constructor() { this.items = pending(); }
+        }
+        function send(file: Resource, n: int32): void {
+            if (n < 0) throw new Error("send");
+        }
+        export function escape(n: int32): void {
+            try { if (n === 1) throw new Error("first"); }
+            finally { send(new Resource(), n); }
+        }
+        export function caught(n: int32): void {
+            try { if (n === 1) throw new Error("first"); }
+            finally { try { send(new Resource(), n); } catch (inner) {} }
+        }
+    `);
+    for (const name of ["escape", "caught"]) {
+        const body = select(name);
+        const call = body
+            .named("call")
+            .find(row => body.source.slice(row.row.site.start, row.row.site.end) === "send(new Resource(), n)");
+        const event = body.event(call.value.invoke);
+        const rows = [event.outcomes.value].flat();
+        assert.equal(rows.length, name === "escape" ? 1 : 2, name);
+        for (const row of rows) {
+            const path = row.failed.value;
+            assert.deepEqual(path.fault, event.site);
+            assert.equal(api.variantReason(path.transfer.pending.reason), "Raise");
+            assert.equal(row.context.waiting.length, name === "escape" ? 0 : 1);
+            assert.equal(api.variantArrival(path.transfer.arrival), name === "escape" ? "Finish" : "CatchAt");
+            const plan = api.cleanupOf(body.sample, true);
+            const entry = plan.entries[path.transfer.entry.position];
+            assert.ok(entry.start.value.index !== undefined || entry.start.value.plan !== undefined);
+        }
+    }
+});
+
+test("an empty test scope enters the constant condition of a branch", () => {
+    const select = compile(`
+        export function yes(): int32 { if (true) return 1; return 0; }
+        export function no(): int32 { if (false) return 1; return 0; }
+        export function chain(n: int32): int32 { if (n === 0) return 2; else if (false) return 1; return 0; }
+    `);
+    for (const name of ["yes", "no", "chain"]) {
+        const body = select(name);
+        const branch = body.named("branch").at(-1).value;
+        assert.ok(branch.test.decision);
+        checkNamedArrivals(body);
+        if (name !== "chain") {
+            const root = body.named("sequence")[0].value;
+            const first = body.event(root.enter).outcomes.value.completed.value.transfer.arrival.value;
+            assert.deepEqual(first.node.value, branch.test.expression);
+            assert.equal(first.phase, 0);
+        }
+    }
+});
