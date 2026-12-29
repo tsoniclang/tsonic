@@ -248,23 +248,17 @@ function receiver(target: MachineTarget): uint32 {
 // neither can travel from a projected element to the container.
 class Referents {
     address: Uint32Vector;
-    actuals: Uint32Vector;
     replaced: Uint32Vector;
 
     constructor(loans: LoanFlow) {
         const count = loans.nodes.count();
-        let address = zeros(count);
         let replaced = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (loans.compared(i)) {
-                address.replace(i, 1);
-            }
             if (loans.replaced(i)) {
                 replaced.replace(i, 1);
             }
         }
-        this.address = move(address);
-        this.actuals = new Uint32Vector(0xffff_ffff);
+        this.address = zeros(count);
         this.replaced = move(replaced);
     }
 
@@ -281,13 +275,13 @@ class Referents {
                 stops.replace(i, 1);
             }
         }
-        // Replacement can arrive through another call. A direct write in
-        // a closure, without a call handoff, still needs no address.
+        // First find every whole replacement. Only a loan crossing a
+        // boundary needs an address for that replacement. A write inside
+        // a capturing closure can use its shared home directly.
         loans.towardsOrigins(this.replaced, stops);
-        for (let i: uint32 = 0; i < this.actuals.count(); i += 1) {
-            const node = this.actuals.at(i);
-            if (this.replaced.at(node) !== 0) {
-                this.address.replace(node, 1);
+        for (let i: uint32 = 0; i < this.address.count(); i += 1) {
+            if (this.replaced.at(i) === 0) {
+                this.address.replace(i, 0);
             }
         }
         loans.towardsOrigins(this.address, stops);
@@ -386,7 +380,7 @@ class Lists {
             const external = externalOfTarget(target);
             if (body.slot(value).content.mutable()) {
                 const node = this.selected.loans.nodes.slot(this.number, value);
-                referents.actuals.append(node);
+                referents.address.replace(node, 1);
                 if (external !== null) {
                     const input = this.program.external(external).rules.input(i);
                     if (input.normal.whole() || input.failure.whole()) {
@@ -518,7 +512,7 @@ class Lists {
             if (kind.same(kindList) || kind.same(kindArray)) {
                 owners.replace(node, 1);
             }
-            if (!row.content.owned() && isResult(row)) {
+            if (row.content.mutable() && (is<InputSlot>(row.role) || isLocal(row) || isResult(row))) {
                 referents.address.replace(node, 1);
             }
             if (!row.content.owned() || kind.same(kindSlice)) {
@@ -608,6 +602,9 @@ export function storage(program: Program, selected: Facts): StorageUses {
         const edge = loans.edge(i);
         if (edge.to >= nodes.outside) {
             lasting.replace(edge.from, 1);
+        }
+        if (edge.to > nodes.outside) {
+            referents.address.replace(edge.to, 1);
         }
     }
     loans.towardsOrigins(lasting, zeros(loans.edgeCount()));
