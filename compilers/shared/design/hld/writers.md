@@ -364,11 +364,20 @@ await, item request, forwarding call or change of waiting point. For
 example, a main loop awaiting mid which awaits a timer has one frame
 for the whole loop. Each new timer still owns its own subscription.
 
-Select the instance for a reached Background, an asynchronous main
+A started task retained beyond the expression that starts it, without
+an immediate await, needs its own root at its first pending wait. For
+example, after `const a = signalAfterTimer(event)`, `await waitFor(event)`
+must progress before `await move(a)`. Register once with no independent
+liveness claim. Keep its value or failure for the owner after registration
+ends. A later await transfers the pending work to the waiting chain, or
+takes the stored outcome. Retire the old wake before transfer or close.
+Never poll from an installer or run two drivers for the same task.
+
+Select the instance for such a retained task, a reached Background, an asynchronous main
 with its launch, or a task or asynchronous sequence passed out to an
 independent caller. Follow the directions of the checked boundary,
 including results inside records. An ordinary call to the function or
-an Await or Advance inside another task does not select the slot.
+an immediate Await or Advance inside another task does not by itself select the slot.
 Report a missing entry when needed. Close its body, dependencies
 and both result ends in the same selection. Poll
 and end cross into the package. The two rights cross back. Reject an
@@ -410,7 +419,7 @@ call and its plain or fresh job choice.
 
 On completion or stop, retire the registration before end. A stop during
 poll takes effect on return. Call end once to close a pending frame or
-release an unread outcome. The common frame catches an unobserved
+release an unread outcome owned by that registration. The common frame catches an unobserved
 failure from poll or end on the owner and offers the original error
 through the common executor. A throwing poll completes the root.
 Retire it and still call end once. An observed child failure remains a
