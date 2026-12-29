@@ -1,3 +1,4 @@
+import { type RuntimeRole, roleSimdLoad, roleSimdGather } from "@source/facts";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
@@ -308,7 +309,7 @@ export function writeRecord(link: mut<Link>, types: Closed, type: TypeId, taking
 
 // Supply the result shape here so a function value and a direct call
 // have the same arity and allocate fresh storage on every use.
-function allocate(link: mut<Link>, types: Closed, id: ExternalId, key: string): Routine {
+function allocate(link: mut<Link>, types: Closed, id: ExternalId, key: RuntimeRole): Routine {
     const external = types.program.external(id);
     const shape = types.layout.shapes.at(external.signature.result);
     let parameters = new IdList<Binding>();
@@ -321,12 +322,12 @@ function allocate(link: mut<Link>, types: Closed, id: ExternalId, key: string): 
             throw new Error("Expected a fixed array result");
         }
         value = emptyArray(link.tree, shape);
-        if (key === "simd.load" || key === "simd.gather") {
+        if (roleSimdLoad.same(key) || roleSimdGather.same(key)) {
             let inputs = new IdList<Expression>();
             inputs.append(value);
             inputs.append(parameter(link, parameters));
             inputs.append(parameter(link, parameters));
-            value = link.invoke(key === "simd.load" ? runtimeLoadLanes : runtimeGatherLanes, inputs);
+            value = link.invoke(roleSimdLoad.same(key) ? runtimeLoadLanes : runtimeGatherLanes, inputs);
         }
     }
     const body = returning(link.tree, value);

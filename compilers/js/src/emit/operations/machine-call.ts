@@ -3,31 +3,32 @@ import type { Call } from "@core/operations/call";
 import {
     type MachineTarget,
     Storage,
-    Allocate,
-    Read,
-    Edit,
-    End,
+    storageAllocate,
+    storageRead,
+    storageEdit,
+    storageEnd,
     Interior,
-    Enclose,
-    Open,
+    interiorEnclose,
+    interiorOpen,
     Atomic,
     Init,
     ListAction,
-    Append,
-    AppendOwned,
-    Swap,
-    Len,
-    Pop,
-    Remove,
-    Clear,
+    listAppend,
+    listAppendOwned,
+    listSwap,
+    listLen,
+    listPop,
+    listRemove,
+    listClear,
     Resize,
     SliceAction,
     ScalarUnit,
-    CharCode,
-    Code8,
-    Code16,
+    scalarCharCode,
+    scalarCode8,
+    scalarCode16,
     ErrorAction,
-    NativeError,
+    errorMessage,
+    errorNativeError,
 } from "@core/operations/machine";
 import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
@@ -98,16 +99,16 @@ function block(frame: mut<Frame>, source: Source, call: Call, target: MachineTar
         throw new Error("Expected a storage action");
     }
     const kind = source.program.types.kind(carrier.element);
-    const helper = instruction(target, carrier, kind, call.inputs.count, false);
+    const helper = instruction(target, kind, false);
     let parts = values(frame, source, call);
-    if (is<Allocate>(op.action)) {
+    if (storageAllocate.same(op.action)) {
         parts.append(text(frame.link.tree, arrayKind(kind)));
     }
-    if (is<End>(op.action)) {
+    if (storageEnd.same(op.action)) {
         parts.append(releaser(frame.link, source.program, source.layout, carrier.element));
     }
     const value = frame.link.invoke(helper, parts);
-    if (is<Read>(op.action) || is<Edit>(op.action)) {
+    if (storageRead.same(op.action) || storageEdit.same(op.action)) {
         return projected(frame, source, call, value, parts.at(1));
     }
     return new Stored(value, null);
@@ -120,9 +121,9 @@ function carrierCall(frame: mut<Frame>, source: Source, call: Call, target: Mach
     }
     const kind = source.program.types.kind(carrier.element);
     const across = is<Atomic>(op) && source.layout.worker;
-    const helper = instruction(target, carrier, kind, call.inputs.count, across);
+    const helper = instruction(target, kind, across);
     if (is<Interior>(op)) {
-        if (!is<Enclose>(op.action) && !is<Open>(op.action)) {
+        if (!interiorEnclose.same(op.action) && !interiorOpen.same(op.action)) {
             return addressed(frame, source, call, helper, true);
         }
         return new Stored(behind(frame, source, input(source, call, 0)), null);
@@ -162,20 +163,20 @@ function list(
     const shape = source.layout.shapes.at(target.type);
     const packed = is<ListShape>(shape) && shape.packed;
     const kind = source.program.types.kind(target.type);
-    const helper = instruction(target, null, kind, call.inputs.count, packed);
+    const helper = instruction(target, kind, packed);
     let parts = values(frame, source, call);
     const first = parts.at(0);
-    if (is<Len>(op.action)) {
+    if (listLen.same(op.action)) {
         return countOf(frame, source, target.type, first);
     }
-    if (is<Swap>(op.action)) {
+    if (listSwap.same(op.action)) {
         const whole = new Whole(frame, source, target.type, first);
         return whole.exchange(frame, parts.at(1), parts.at(2), faultSite(source, id, "Swap"));
     }
     if (!is<ListShape>(shape)) {
         throw new Error("Expected a list shape");
     }
-    if (is<Append>(op.action) || is<AppendOwned>(op.action)) {
+    if (listAppend.same(op.action) || listAppendOwned.same(op.action)) {
         const other = takenType(source.program, source.code.body, input(source, call, 2));
         const whole = new Whole(frame, source, other, parts.at(2));
         let args = whole.behind(frame, first);
@@ -183,19 +184,19 @@ function list(
             args.append(parts.at(1));
         } else {
             args.append(
-                is<AppendOwned>(op.action)
+                listAppendOwned.same(op.action)
                     ? nothing(frame.link.tree)
                     : copierOf(frame.link, source.layout, shape.element),
             );
         }
         return frame.link.invoke(helper, args);
     }
-    if (is<Remove>(op.action)) {
+    if (listRemove.same(op.action)) {
         const removed = call.result;
         return remove(frame, source, id, packed, parts, removed !== null && homes.read(removed));
     }
     if (!packed && is<Resize>(op.action)) {
-        const clone = op.clone;
+        const clone = op.action.clone;
         if (clone === null) {
             parts.append(copierOf(frame.link, source.layout, shape.element));
         } else {
@@ -203,11 +204,11 @@ function list(
             parts.append(reference(frame.link.tree, binding));
         }
     }
-    if (!packed && (is<Clear>(op.action) || is<Resize>(op.action))) {
+    if (!packed && (listClear.same(op.action) || is<Resize>(op.action))) {
         parts.append(releaser(frame.link, source.program, source.layout, shape.element));
     }
     const result = call.result;
-    if (is<Pop>(op.action) && result !== null && !packed) {
+    if (listPop.same(op.action) && result !== null && !packed) {
         const union = source.slot(result).type;
         if (source.layout.shapes.encloses(union, shape.element)) {
             const item = frame.link.invoke(helper, parts);
@@ -222,13 +223,16 @@ function list(
 
 function scalar(frame: mut<Frame>, source: Source, id: OperationId, call: Call, target: MachineTarget): ExpressionId {
     const op = target.operation;
-    const helper = instruction(target, null, source.program.types.kind(target.type), call.inputs.count, false);
+    const helper = instruction(target, source.program.types.kind(target.type), false);
     let parts = values(frame, source, call);
     if (is<SliceAction>(op)) {
         return sliceOf(frame, source, id, target.type, parts);
     }
     if (is<ErrorAction>(op)) {
-        if (is<NativeError>(op.action)) {
+        if (errorMessage.same(op.action)) {
+            return member(frame.link.tree, parts.at(0), "message");
+        }
+        if (errorNativeError.same(op.action)) {
             return frame.link.nativeError(parts.at(0));
         }
         const binding = frame.link.runtime(helper);
@@ -239,10 +243,10 @@ function scalar(frame: mut<Frame>, source: Source, id: OperationId, call: Call, 
     if (!is<ScalarUnit>(op)) {
         throw new Error("Unpublished carrier or invalid scalar call");
     }
-    if (is<CharCode>(op.action)) {
+    if (scalarCharCode.same(op.action)) {
         return parts.at(0);
     }
-    const name = is<Code8>(op.action) ? "code8" : is<Code16>(op.action) ? "code16" : "char";
+    const name = scalarCode8.same(op.action) ? "code8" : scalarCode16.same(op.action) ? "code16" : "char";
     frame.locate(parts, faultSite(source, id, name));
     return frame.link.invoke(helper, parts);
 }

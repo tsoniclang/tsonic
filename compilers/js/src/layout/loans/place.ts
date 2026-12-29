@@ -3,9 +3,9 @@ import {
     ReplaceValue,
     type MachineOp,
     ListAction,
-    Len,
+    listLen,
     SliceAction,
-    PartToChange,
+    slicePartToChange,
 } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -29,9 +29,9 @@ export function temporary(rows: Body, id: SlotId): boolean {
 
 export function changesElements(operation: MachineOp): boolean {
     if (is<ListAction>(operation)) {
-        return !is<Len>(operation.action);
+        return !listLen.same(operation.action);
     }
-    return is<SliceAction>(operation) && is<PartToChange>(operation.action);
+    return is<SliceAction>(operation) && slicePartToChange.same(operation.action);
 }
 
 // A built-in uses its mutable receiver here. It never passes the

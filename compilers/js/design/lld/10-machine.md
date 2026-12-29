@@ -4,14 +4,11 @@
 and [machine actions](../../../shared/design/lld/core/operations/machine.ts)
 define the inputs. Use [public contracts](../../../shared/test/cases/public-contracts.test.mjs)
 for operand, access and lifetime contracts. The shared checker publishes
-one `MachineTarget` with a typed action, closed type and optional view.
-Only whole-place exchange can have a view.
+one `MachineTarget` with a typed action and closed type. Only `ReplaceValue` carries a view. Only resize carries its clone. Read each order on the atomic action that owns it.
 
 ## Selection
 
-Use the closed target, carrier at its type, operand count and word
-element domain. Check the shared shape and word predicates before
-selecting an instruction. Reject a raw address. The selection decides
+Shared validates the operation and carrier shape. Select an instruction from the closed target, carrier kind and element domain. Refuse unsupported representations at the use. Reject a raw address. The selection decides
 whether a word can stay local. An unknown scope cannot justify a plain
 load. Consume operands once in source order. A projection returns its
 actual owner and previously evaluated key. No action dispatch, order

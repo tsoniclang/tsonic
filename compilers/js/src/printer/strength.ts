@@ -19,15 +19,7 @@ import {
     type Expression,
 } from "../tree/expression.js";
 import { type Intrinsic } from "../tree/intrinsic.js";
-import {
-    FloatLiteral,
-    IntegerLiteral,
-    type PatternLiteral,
-    TextLiteral,
-    TruthLiteral,
-    WideLiteral,
-    type Keyword,
-} from "../tree/literal.js";
+import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral, WideLiteral, type Keyword } from "../tree/literal.js";
 import { operatorCoalesce, operatorPower } from "../tree/operator.js";
 import {
     accessStrength,
@@ -75,16 +67,7 @@ export function strength(row: Expression): uint32 {
 }
 
 function whole(
-    _row:
-        | Reference
-        | Intrinsic
-        | TextLiteral
-        | TruthLiteral
-        | PatternLiteral
-        | Create
-        | ArrayBuild
-        | ObjectBuild
-        | Anonymous,
+    _row: Reference | Intrinsic | TextLiteral | TruthLiteral | Create | ArrayBuild | ObjectBuild | Anonymous,
 ): uint32 {
     return primaryStrength;
 }

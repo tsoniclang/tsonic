@@ -1,3 +1,4 @@
+import type { RuntimeRole } from "@source/facts";
 import {
     type float64,
     type ImplicitlyCopyable,
@@ -86,7 +87,7 @@ export class ExternalSite implements ImplicitlyCopyable {
     readonly plain: boolean;
     readonly locations: boolean;
     readonly arity: uint32;
-    readonly runtime: string | null;
+    readonly runtime: RuntimeRole | null;
     readonly foreign: boolean;
 
     constructor(program: Program, external: External) {

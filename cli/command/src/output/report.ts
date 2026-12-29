@@ -7,13 +7,13 @@ import { ApplicationRow, DiagnosticRow, SiteRow, TextRow } from "@public/diagnos
 import { IssueRow } from "@public/issue";
 import { LimitRow, TrailRow } from "@public/limit";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join as joinPath } from "node:path";
 import { Package, locate, original, withoutEnding } from "../package/files";
 import { Libraries } from "../package/libraries";
 import { isFile, shown } from "../package/sources";
 import { Collecting } from "../project/collect";
 import { joined } from "../settings/paths";
-import { Finding } from "./finding";
+import { FileText, Finding } from "./finding";
 import { sentenceOf } from "./messages";
 import { Place, placeIn } from "./place";
 
@@ -22,10 +22,10 @@ function placed(path: string, place: Place | null): string {
 }
 
 export function findingLines(lines: mut<string[]>, finding: Finding): void {
-    lines.add(`${placed(finding.path, finding.place)} ${finding.code} ${finding.sentence}`);
+    lines.push(`${placed(finding.path, finding.place)} ${finding.code} ${finding.sentence}`);
     const related = finding.related;
     if (related !== null) {
-        lines.add(`  related ${placed(finding.path, related)}`);
+        lines.push(`  related ${placed(finding.path, related)}`);
     }
 }
 
@@ -49,22 +49,22 @@ function issueLines(lines: mut<string[]>, issue: IssueRow): void {
     let parts = [issue.path ?? issue.module ?? "The project", issue.code, issue.field];
     let words: string[] = [];
     for (const part of parts) {
-        words.add(part);
+        words.push(part);
     }
     const native = issue.native;
     if (native !== null) {
-        words.add(`"${native}"`);
+        words.push(`"${native}"`);
     }
     if (item !== null) {
-        words.add(item);
+        words.push(item);
     }
-    words.add(sentenceOf(issue.code));
-    lines.add(words.join(" "));
+    words.push(sentenceOf(issue.code));
+    lines.push(words.join(" "));
 }
 
 // The first place is the one where the limit was reached, and the next ones led there. A recursion gives the same place many times.
 function limitLines(lines: mut<string[]>, limit: LimitRow, libraries: Libraries, target: string): void {
-    lines.add(
+    lines.push(
         `The ${limit.kind} for ${limit.dimension} is exceeded during ${limit.operation}: ${limit.used} used, ${limit.requested} requested, ${limit.ceiling} allowed.`,
     );
     let trail = new Trail();
@@ -91,7 +91,7 @@ function limitLines(lines: mut<string[]>, limit: LimitRow, libraries: Libraries,
 }
 
 // A place of the trail as it is shown. `below` is empty for a place in a source, and has the piece of the text for one in a text of `code`.
-class Stop implements ImplicitlyCopyable {
+class Stop implements Copy {
     readonly line: string;
     readonly below: string;
 
@@ -105,9 +105,9 @@ function stopLines(lines: mut<string[]>, stop: Stop, times: uint32): void {
     if (times === 0) {
         return;
     }
-    lines.add(times === 1 ? stop.line : `${stop.line}, ${times} times`);
-    if (!stop.below.isEmpty) {
-        lines.add(stop.below);
+    lines.push(times === 1 ? stop.line : `${stop.line}, ${times} times`);
+    if (!stop.below.isEmpty()) {
+        lines.push(stop.below);
     }
 }
 
@@ -142,8 +142,8 @@ class Trail {
         const start = row.start;
         const home = `${instance}\n${module}`;
         const place = start === null ? home : `${home}\n${start}`;
-        if (!this.lines.has(place)) {
-            if (!this.files.has(home)) {
+        if (!this.lines.containsKey(place)) {
+            if (!this.files.containsKey(home)) {
                 this.files.set(home, trailFile(instance, module, libraries, target));
             }
             this.lines.set(place, lineOf(this.files[home], start));
@@ -165,7 +165,7 @@ function trailFile(instance: string, module: string, libraries: Libraries, targe
     const file = locate(libraries.packages[owner], module, target);
     return file === null
         ? new TrailFile(module, null)
-        : new TrailFile(shown(file.path), string.fromBytes(readFileSync(file.path)));
+        : new TrailFile(shown(file.path), fromBytes(readFileSync(file.path)));
 }
 
 // A place in the settings has no line, because the frontend does not have their text.
@@ -179,7 +179,8 @@ function siteText(site: SiteRow, libraries: Libraries): string {
     if (owner === null) {
         return site.path;
     }
-    return placed(site.path, placeIn(libraries.packages[owner].settings.file.text, site.start));
+    const file: borrow<FileText> = libraries.packages[owner].settings.file;
+    return placed(file.path, placeIn(file.text, site.start));
 }
 
 function expectedText(value: ExpectedText | uint32): string {
@@ -193,45 +194,45 @@ const alike = "Both are written like this, but they are two types, for example f
 
 function diagnosticLines(lines: mut<string[]>, row: DiagnosticRow, libraries: Libraries): void {
     let parts: string[] = [];
-    parts.add(siteText(row.site, libraries));
-    parts.add(row.code);
+    parts.push(siteText(row.site, libraries));
+    parts.push(row.code);
     const spelling = row.spelling;
     if (spelling !== null) {
-        parts.add(`"${spelling}"`);
+        parts.push(`"${spelling}"`);
     }
     const production = row.production;
     if (production !== null) {
-        parts.add(`in ${production}`);
+        parts.push(`in ${production}`);
     }
     const wanted = row.expectedSource;
     const given = row.actualSource;
     const expected = row.expected;
     if (expected !== null) {
-        parts.add(`expected ${wanted ?? expectedText(expected)}`);
+        parts.push(`expected ${wanted ?? expectedText(expected)}`);
     }
     const actual = row.actual;
     if (actual !== null) {
-        parts.add(`found ${given ?? actualText(actual)}`);
+        parts.push(`found ${given ?? actualText(actual)}`);
     }
-    parts.add(sentenceOf(row.code));
+    parts.push(sentenceOf(row.code));
     const reason = row.reason;
     if (reason !== null) {
-        parts.add(row.code === "CONST04" ? shownMessage(reason) : reason);
+        parts.push(row.code === "CONST04" ? shownMessage(reason) : reason);
     }
     if (wanted !== null && given !== null && wanted === given) {
-        parts.add(alike);
+        parts.push(alike);
     }
     if (row.code === "LINK01" && spelling !== null) {
         const hint = hintFor(row.site, spelling, libraries);
         if (hint !== null) {
-            parts.add(hint);
+            parts.push(hint);
         }
     }
-    lines.add(parts.join(" "));
+    lines.push(parts.join(" "));
     textLines(lines, row.site.text, "  ");
     for (let position: uint32 = 0; position < rowCount(row.related); position += 1) {
         const site = rowAt(row.related, position);
-        lines.add(`  related ${siteText(site, libraries)}`);
+        lines.push(`  related ${siteText(site, libraries)}`);
         textLines(lines, site.text, "    ");
     }
     applicationLines(lines, row.applications, libraries);
@@ -244,12 +245,12 @@ const longest: uint32 = 80;
 
 // A message supplied by the program occupies one line, even if it contains a line break.
 function shownMessage(message: string): string {
-    if (message.isEmpty) {
+    if (message.isEmpty()) {
         return '""';
     }
     let parts: string[] = [];
     for (const character of message) {
-        parts.add(shownCode(character.code));
+        parts.push(shownCode(character.code));
     }
     return parts.join("");
 }
@@ -266,15 +267,15 @@ function shownCode(code: uint32): string {
         return "\\t";
     }
     const hidden = code < 32 || (code > 126 && code < 160) || code === 0x2028 || code === 0x2029;
-    return hidden ? `\\u{${hexadecimal(code)}}` : (string.fromCode(code) ?? "");
+    return hidden ? `\\u{${hexadecimal(code)}}` : (fromCode(code) ?? "");
 }
 
 function hexadecimal(value: uint32): string {
     let left = value;
     let text = "";
-    while (text.isEmpty || left !== 0) {
+    while (text.isEmpty() || left !== 0) {
         const digit = left % 16;
-        text = `${string.fromCode(digit < 10 ? digit + 48 : digit + 87) ?? ""}${text}`;
+        text = `${fromCode(digit < 10 ? digit + 48 : digit + 87) ?? ""}${text}`;
         left = (left - (left % 16)) / 16;
     }
     return text;
@@ -303,7 +304,7 @@ class Excerpt {
             if (units < row.end) {
                 this.last += 1;
             }
-            this.codes.add(code);
+            this.codes.push(code);
             units += width16(code);
             if (!ends || units > row.start) {
                 continue;
@@ -316,7 +317,7 @@ class Excerpt {
 
     // Where the part begins that is shown. The place is in the middle, if there is enough on both sides.
     begin(): uint32 {
-        const count = this.codes.count;
+        const count = this.codes.len();
         if (count <= widest) {
             return 0;
         }
@@ -338,31 +339,31 @@ function textLines(lines: mut<string[]>, row: TextRow | null, space: string): vo
     let shown: string[] = [];
     let marks: string[] = [];
     if (begin > 0) {
-        shown.add("…");
-        marks.add(" ");
+        shown.push("…");
+        marks.push(" ");
     }
     let end = begin;
-    while (end < excerpt.codes.count && end - begin < widest) {
+    while (end < excerpt.codes.len() && end - begin < widest) {
         const part = shownCode(excerpt.codes[end]);
-        shown.add(part);
+        shown.push(part);
         const mark = end < excerpt.first ? " " : "^";
         for (const _ of part) {
             if (end <= excerpt.first || end < excerpt.last) {
-                marks.add(mark);
+                marks.push(mark);
             }
         }
         end += 1;
     }
-    if (end < excerpt.codes.count) {
-        shown.add("…");
+    if (end < excerpt.codes.len()) {
+        shown.push("…");
     }
     // The end of the text.
     else if (excerpt.first === end) {
-        marks.add("^");
+        marks.push("^");
     }
-    lines.add(`${space}in the text of this \`code\`, at ${row.start}:`);
-    lines.add(`${space}| ${shown.join("")}`);
-    lines.add(`${space}| ${marks.join("")}`);
+    lines.push(`${space}in the text of this \`code\`, at ${row.start}:`);
+    lines.push(`${space}| ${shown.join("")}`);
+    lines.push(`${space}| ${marks.join("")}`);
 }
 
 // A function with its types. Of long ones there is only the beginning.
@@ -371,15 +372,15 @@ function shownName(name: string): string {
     if (list === null) {
         return name;
     }
-    let parts: string[] = [name.slice(name.start, list)];
+    let parts: string[] = [name.slice(name.start(), list)];
     let count: uint32 = 0;
     for (const character of name.slice(list)) {
         const code = character.code;
         if (count > longest) {
-            parts.add("…");
+            parts.push("…");
             break;
         }
-        parts.add(string.fromCode(code) ?? "");
+        parts.push(fromCode(code) ?? "");
         count += 1;
     }
     return parts.join("");
@@ -390,12 +391,12 @@ function applicationLines(lines: mut<string[]>, rows: List<ApplicationRow>, libr
     for (let position: uint32 = 0; position < count; position += 1) {
         if (count > 5 && position >= 3 && position < count - 2) {
             if (position === 3) {
-                lines.add(`  … and ${count - 5} more`);
+                lines.push(`  … and ${count - 5} more`);
             }
             continue;
         }
         const row = rowAt(rows, position);
-        lines.add(`  ${shownName(row.name)} · ${siteText(row.site, libraries)}`);
+        lines.push(`  ${shownName(row.name)} · ${siteText(row.site, libraries)}`);
     }
 }
 
@@ -413,7 +414,7 @@ function hintFor(site: SiteRow, spelling: string, libraries: Libraries): string 
         return null;
     }
     const inside = `${withoutEnding(local)}/index.ts`;
-    if (isFile(join(named.sources(), inside))) {
+    if (isFile(joinPath(named.sources(), inside))) {
         return `A folder is no module. Write ${leading(folder, inside)}.`;
     }
     const stand = original(named.settings, local);
@@ -426,21 +427,21 @@ function hintFor(site: SiteRow, spelling: string, libraries: Libraries): string 
 function resolved(folder: Slice<string>, path: string): string | null {
     let parts: string[] = [];
     for (const part of folder) {
-        parts.add(part);
+        parts.push(part);
     }
     for (const part of path.split("/")) {
-        if (part === "." || part.isEmpty) {
+        if (part === "." || part.isEmpty()) {
             continue;
         }
         if (part !== "..") {
-            parts.add(part);
+            parts.push(part);
         } else if (parts.pop() === null) {
             return null;
         }
     }
     const whole = parts.join("/");
     if (whole.endsWith(".js")) {
-        return whole.slice(whole.start, whole.findLast(".js") ?? whole.end) + ".ts";
+        return whole.slice(whole.start(), whole.findLast(".js") ?? whole.end()) + ".ts";
     }
     return whole.endsWith(".ts") ? whole : whole + ".ts";
 }
@@ -449,17 +450,17 @@ function resolved(folder: Slice<string>, path: string): string | null {
 function leading(folder: Slice<string>, module: string): string {
     const parts = module.split("/");
     let same: uint32 = 0;
-    while (same < folder.count && same + 1 < parts.count && folder[same] === parts[same]) {
+    while (same < folder.len() && same + 1 < parts.len() && folder[same] === parts[same]) {
         same += 1;
     }
     let path = "";
-    for (let count = same; count < folder.count; count += 1) {
+    for (let count = same; count < folder.len(); count += 1) {
         path = joined(path, "..");
     }
-    if (path.isEmpty) {
+    if (path.isEmpty()) {
         path = ".";
     }
-    for (let position = same; position < parts.count; position += 1) {
+    for (let position = same; position < parts.len(); position += 1) {
         path = joined(path, parts[position]);
     }
     return path;

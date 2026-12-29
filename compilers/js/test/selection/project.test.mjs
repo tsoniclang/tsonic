@@ -1,3 +1,4 @@
+import { inlineDeclarations } from "../../../shared/test/program/build.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
@@ -14,8 +15,8 @@ const run = "export function run(): void {}";
 async function project(files, { roots = ["main.ts"], application = false, rules } = {}) {
     const read = module => {
         const text = files[module];
-        const named = rules?.[module] ? Object.entries(rules[module]) : null;
-        return { instance: "app", module, bytes: Buffer.from(text), named };
+        const declarations = Object.entries(rules?.[module] ?? {}).map(([name, facts]) => ({ name, facts }));
+        return { instance: "app", module, bytes: Buffer.from(inlineDeclarations(text, declarations)) };
     };
     return accepted(api, await collect(api, application, roots.map(read), { source: (_, path) => read(path) }));
 }
