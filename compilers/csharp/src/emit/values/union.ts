@@ -7,7 +7,7 @@ import { absence } from "../../layout/union.js";
 import { writeUse, writeInto } from "../expressions/expression.js";
 import { discard } from "../statements/statement.js";
 import { Declare, Assign, If } from "../../tree/statement.js";
-import { Syntax, Reference, type Expression, Literal, TextLiteral } from "../../tree/expression.js";
+import { Conditional, Syntax, Reference, type Expression, Literal, TextLiteral } from "../../tree/expression.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { rowAt, rowCount } from "@platform/list";
 import { armTag, tagged } from "../../layout/union.js";
@@ -82,6 +82,9 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
 }
 
 export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback: Use, result: TypeId): uint32 {
+    if (left.mode.mutable() && fallback.mode.mutable()) {
+        return coalescePlace(frame, source, left, fallback, result);
+    }
     const first = writeUse(frame, source, left);
     const original = source.body.expression(left.expression).type;
     if (absence(source.program, original)) {
@@ -175,4 +178,32 @@ function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target
     const result = frame.add(move(arms));
     frame.type = outer;
     return result;
+}
+
+function coalescePlace(frame: mut<Frame>, source: Source, left: Use, fallback: Use, result: TypeId): uint32 {
+    const first = writeUse(frame, source, left);
+    const original = source.body.expression(left.expression).type;
+    if (absence(source.program, original)) {
+        discard(frame, first);
+        return writeUse(frame, source, fallback);
+    }
+    if (!tagged(source.program, original)) {
+        return first;
+    }
+    const row: borrow<Expression> = frame.routine.expressions[first];
+    const held = is<Reference>(row) ? first : frame.hold(first, "ref ");
+    const condition = frame.add(new Syntax(["", ".Tag == 0U"], [held]));
+    const outer = frame.type;
+    const payload = armOf(frame, source, held, result);
+    frame.type = outer;
+    const block = frame.routine.child();
+    frame.routine.enter(block);
+    const right = writeUse(frame, source, fallback);
+    frame.routine.leave();
+    if (frame.routine.blocks[block].nodes.len() !== 0) {
+        frame.emit(new If(condition, block, null));
+    }
+    let choice = new Conditional(condition, right, payload);
+    choice.byRef = true;
+    return frame.add(move(choice));
 }

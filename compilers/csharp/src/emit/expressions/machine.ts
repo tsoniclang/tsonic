@@ -12,16 +12,18 @@ import { CollectionCall, MachineUnit, Child, Syntax, Reference } from "../../tre
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Invocation } from "@program/targets/control/bodies";
-import type { Event } from "@program/targets/control/events";
+import type { Call } from "@core/bodies/expressions";
+import { rowAt } from "@platform/list";
+import type { Use, Event } from "@program/targets/control/events";
 
 export function emitMachine(
     frame: mut<Frame>,
     source: Source,
-    invocation: Invocation,
+    call: Call<Use, Invocation>,
     values: uint32[],
     event: Event,
 ): uint32 {
-    const target: borrow<Target> = invocation.target;
+    const target: borrow<Target> = call.target.target;
     if (!is<MachineTarget>(target)) {
         throw new Error("Expected a selected machine operation");
     }
@@ -34,8 +36,18 @@ export function emitMachine(
             home = slot;
         } else {
             const type = frame.routine.expressionTypes[values[0]];
-            home = frame.temporary(type, "items");
-            frame.emit(new Declare(home, values[0], false));
+            const mutable = rowAt(call.inputs, 0).mode.mutable();
+            if (mutable && !type.view) {
+                const held = frame.hold(values[0], "ref ");
+                const reference: borrow<Expression> = frame.routine.expressions[held];
+                if (!is<Reference>(reference)) {
+                    throw new Error("Missing managed list location");
+                }
+                home = reference.slot;
+            } else {
+                home = frame.temporary(type, "items");
+                frame.emit(new Declare(home, values[0], false));
+            }
         }
         const action = indexedMethod(op);
         if (action.name === "Pop") {
@@ -48,16 +60,16 @@ export function emitMachine(
             }
             return frame.add(move(item));
         }
-        let call = new CollectionCall(home, "", "");
-        call.indexed = action;
+        let methodCall = new CollectionCall(home, "", "");
+        methodCall.indexed = action;
         const list = frame.routine.variables[home].type;
         if (list.listForm === "array") {
-            call.view = list.viewItem;
+            methodCall.view = list.viewItem;
         }
         for (let i: uint32 = 1; i < values.len(); i += 1) {
-            call.arguments.push(new Child(values[i]));
+            methodCall.arguments.push(new Child(values[i]));
         }
-        return frame.add(move(call));
+        return frame.add(move(methodCall));
     }
     const method = machineMethod(op);
     const carrier = source.program.types.carrier(target.type);

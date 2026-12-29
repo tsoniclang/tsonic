@@ -1,8 +1,14 @@
+import { fieldStorage } from "../types/struct.js";
+import { location } from "./places.js";
+import { fieldAt } from "../../layout/class.js";
+import { unionRead } from "../values/union.js";
+import { type Expression } from "../../tree/expression.js";
+import { writeInto } from "./expression.js";
 import { kindList } from "@types/domains/domains";
 import type { BindingRef } from "@core/bodies/structure";
-import { MoveValue } from "@program/targets/control/events";
+import { MoveValue, type Support } from "@program/targets/control/events";
 import { enumerate } from "../values/array.js";
-import { rowAt, rowCount } from "@platform/list";
+import { rowAt, rowCount, type List } from "@platform/list";
 import { writeUse } from "./expression.js";
 import { eventAt } from "../frame/events.js";
 import { applyChanges } from "../cleanup/ends.js";
@@ -74,4 +80,44 @@ export function installGroup(
         const expression = writeUse(frame, source, item.value);
         installField(frame, source, item, receiver, expression);
     }
+}
+
+export function initialValue(frame: mut<Frame>, source: Source, item: Initializer<Use>, receiver: BindingRef): uint32 {
+    const owner = source.body.binding(receiver).type;
+    const fields = source.program.fieldsOf(owner);
+    if (fields === null) {
+        const type = source.program.types.argument(owner, 0);
+        return writeInto(frame, source, item.value, type);
+    }
+    const field = fieldAt(source.program, owner, item.position);
+    if (field.content.owned()) {
+        return writeInto(frame, source, item.value, field.type);
+    }
+    const value = writeUse(frame, source, item.value);
+    const storage = fieldStorage(source.layout, field);
+    if (storage.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        return unionRead(frame, source, item.value, value);
+    }
+    if (!storage.address || frame.routine.expressionTypes[value].address) {
+        return value;
+    }
+    const outer = frame.type;
+    const row: borrow<Expression> = frame.routine.expressions[value];
+    frame.type = storage;
+    if (is<Reference>(row) && !row.constant) {
+        const backing = frame.routine.variables[row.slot].backing;
+        if (!backing.isEmpty()) {
+            const loan = frame.add(new Syntax([backing], []));
+            frame.type = outer;
+            return loan;
+        }
+    }
+    const support: borrow<List<Support>> = item.value.support;
+    let selected = value;
+    if (rowCount(support) === 1 && rowAt(support, 0).reborrow) {
+        selected = location(frame, source, rowAt(support, 0).backing);
+    }
+    const result = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [selected]));
+    frame.type = outer;
+    return result;
 }

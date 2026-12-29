@@ -79,7 +79,13 @@ export function extentOf(frame: mut<Frame>, collection: uint32): uint32 {
     return frame.add(new Syntax(["", ".Count()"], [collection]));
 }
 
-export function elementOf(frame: mut<Frame>, collection: uint32, index: uint32, take: boolean): uint32 {
+export function elementOf(
+    frame: mut<Frame>,
+    collection: uint32,
+    index: uint32,
+    take: boolean,
+    writable: boolean,
+): uint32 {
     const type = frame.routine.expressionTypes[collection];
     if (type.listForm === "array" || type.listForm === "list") {
         return frame.add(new Syntax(["", "[(int)", "]"], [collection, index]));
@@ -88,7 +94,7 @@ export function elementOf(frame: mut<Frame>, collection: uint32, index: uint32, 
         return frame.add(new Syntax(["", ".TakeAt((uint)", ")"], [collection, index]));
     }
     if (!type.inlineStorage.isEmpty()) {
-        const member = type.writableView ? ".Part()" : ".ReadPart()";
+        const member = writable || type.writableView ? ".Part()" : ".ReadPart()";
         return frame.add(new Syntax(["", member + "[(int)", "]"], [collection, index]));
     }
     return frame.add(new Syntax(["", ".Element((uint)", ")"], [collection, index]));

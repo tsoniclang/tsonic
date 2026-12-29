@@ -56,7 +56,7 @@ export function environment(
     return frame.add(move(result));
 }
 
-function capturePlace(frame: mut<Frame>, source: Source, use: Use, home: uint32): uint32 | null {
+export function capturePlace(frame: mut<Frame>, source: Source, use: Use, home: uint32): uint32 | null {
     if (rowCount(use.support) === 1) {
         const part = rowAt(use.support, 0);
         if (part.reborrow && rowCount(part.part) === 0 && is<BindingRef>(part.backing.root)) {

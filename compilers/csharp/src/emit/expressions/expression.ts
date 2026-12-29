@@ -33,6 +33,8 @@ import { constantOperand, zeroArray } from "../values/constant.js";
 import { binaryNumber, unaryNumber, conversion } from "../values/number.js";
 import { unionRead, test, widenValue, deliverValue, coalesce } from "../values/union.js";
 import { view } from "../values/view.js";
+import { fieldAt } from "../../layout/class.js";
+import { fieldStorage } from "../types/struct.js";
 import { armType } from "../../layout/shape.js";
 import { className } from "../../layout/platform.js";
 import type { Selection } from "@program/targets/control/select";
@@ -49,7 +51,7 @@ import { Declare, Evaluate, Assign, If } from "../../tree/statement.js";
 import { observe, save, checkBound } from "./places.js";
 import { invoke, handoff } from "./calls.js";
 import { sliceOf, array, beginAggregate, extentOf, elementOf } from "../values/array.js";
-import { installField, appendRange, installGroup } from "./construction.js";
+import { initialValue, installField, appendRange, installGroup } from "./construction.js";
 import { joinText } from "../values/text.js";
 import { environment } from "../types/environment.js";
 import { suspend } from "../suspension/resume.js";
@@ -80,7 +82,7 @@ import {
 import type { Use, Suspension } from "@program/targets/control/events";
 import { Forward, type Invocation, type Submissions } from "@program/targets/control/bodies";
 
-export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): uint32 {
+export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, writable: boolean): uint32 {
     const entry = source.body.expression(id);
     if (!entry.reachable) {
         return frame.add(new DefaultValue());
@@ -99,7 +101,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     } else if (is<Read>(node)) {
         value = writeRead(frame, source, id, node);
     } else if (is<Projection<Use>>(node)) {
-        value = writeProjection(frame, source, id, node);
+        value = writeProjection(frame, source, id, node, writable);
     } else if (is<TypeTest<Use>>(node)) {
         value = writeTypeTest(frame, source, id, node);
     } else if (is<Cast<Use>>(node)) {
@@ -113,7 +115,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     } else if (is<Prefix<Use>>(node)) {
         value = writePrefix(frame, source, id, node);
     } else if (is<Conditional<Use>>(node)) {
-        value = writeConditional(frame, source, id, node);
+        value = writeConditional(frame, source, id, node, writable);
     } else if (is<ShortCircuit<Use>>(node)) {
         value = writeShortCircuit(frame, source, id, node);
     } else if (is<Coalesce<Use>>(node)) {
@@ -142,10 +144,14 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
 }
 
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): uint32 {
+    return writeReceiver(frame, source, use, use.mode.mutable());
+}
+
+function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: boolean): uint32 {
     if (!source.body.expression(use.expression).reachable) {
         return frame.add(new DefaultValue());
     }
-    const value = writeExpression(frame, source, use.expression);
+    const value = writeExpression(frame, source, use.expression, writable);
     const outer = frame.type;
     frame.type = frame.routine.expressionTypes[value];
     const observed = observe(frame, source, use, value);
@@ -176,33 +182,44 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     return frame.add(move(value));
 }
 
-export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): uint32 {
-    const receiver = writeUse(frame, source, node.base);
+export function writeProjection(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Projection<Use>,
+    writable: boolean,
+): uint32 {
+    const receiver = writeReceiver(frame, source, node.base, writable || node.base.mode.mutable());
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
     if (is<Field>(part)) {
         const owner = source.body.expression(node.base.expression).type;
         if (!node.base.mode.owned()) {
             frame.requests.required.requireField(owner.position, part.position);
         }
+        const storage = fieldStorage(source.layout, fieldAt(source.program, owner, part.position));
+        frame.type = storage;
         return fieldOf(frame, receiver, part.position);
     }
     if (is<Element<Use>>(part)) {
         const index = writeUse(frame, source, part.selector);
         const event = eventAt(source.body, part.bounds);
         const check: borrow<Fault | BoundCheck | null> = event.check;
-        if (is<BoundCheck>(check) && !is<Proven | TestOnly>(check.policy)) {
+        if (is<BoundCheck>(check) && !is<Proven>(check.policy) && (source.layout.test || !is<TestOnly>(check.policy))) {
             const length = is<MeasuredLength>(check.length)
                 ? measured(frame, source, check.length, receiver)
                 : extentOf(frame, receiver);
             checkBound(frame, source, event, index, length);
         }
-        return elementOf(frame, receiver, index, false);
+        return elementOf(frame, receiver, index, false, writable);
     }
     if (is<SharedField>(part)) {
         return frame.add(new Syntax(["", "." + className(part.name)], [receiver]));
     }
     if (is<ArmValue>(part)) {
         return armOf(frame, source, receiver, part.type);
+    }
+    if (frame.routine.expressionTypes[receiver].address) {
+        return frame.add(new Syntax(["", ".Value"], [receiver]));
     }
     return receiver;
 }
@@ -269,7 +286,13 @@ export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef
     return writeUse(frame, source, node.result);
 }
 
-export function writeConditional(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Conditional<Use>): uint32 {
+export function writeConditional(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Conditional<Use>,
+    writable: boolean,
+): uint32 {
     const condition = writeUse(frame, source, node.test);
     if (!source.body.expression(node.no.expression).reachable) {
         discard(frame, condition);
@@ -289,7 +312,7 @@ export function writeConditional(frame: mut<Frame>, source: Source, id: Expressi
     frame.routine.leave();
     if (frame.routine.blocks[yes].nodes.len() === 0 && frame.routine.blocks[no].nodes.len() === 0) {
         let choice = new NativeConditional(condition, first, second);
-        choice.byRef = source.body.expression(id).place !== null && !node.yes.mode.owned() && !node.no.mode.owned();
+        choice.byRef = writable || (node.yes.mode.mutable() && node.no.mode.mutable());
         return frame.add(move(choice));
     }
     const type = frame.type;
@@ -353,7 +376,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<Initializer<Use>>(part)) {
-            const value = writeUse(frame, source, part.value);
+            const value = initialValue(frame, source, part, node.receiver);
             if (incremental) {
                 installField(frame, source, part, node.receiver, value);
             } else {

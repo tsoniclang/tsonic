@@ -39,7 +39,7 @@ export function invoke(
     const target: borrow<Target> = invocation.target;
     const event = eventAt(source.body, call.invoke);
     if (is<MachineTarget>(target)) {
-        const machine = emitMachine(frame, source, invocation, values, event);
+        const machine = emitMachine(frame, source, call, values, event);
         return invocation.fails ? protectedCall(frame, source, event, machine) : machine;
     }
     if (is<Submissions>(kernel)) {

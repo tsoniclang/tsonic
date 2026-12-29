@@ -295,13 +295,13 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
                 const value =
                     field !== null && !owner.block && !owner.view
                         ? frame.add(new FieldAccess(base, owner.keyword, field))
-                        : elementOf(frame, base, index, take);
+                        : elementOf(frame, base, index, take, false);
                 frame.emit(new NativeDeclare(home, value, false));
             }
         } else if (skipped !== null) {
             const home = frame.homes.local(skipped);
             const receiver = frame.add(new Reference(home));
-            const value = elementOf(frame, base, index, take);
+            const value = elementOf(frame, base, index, take, false);
             const call = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
             frame.emit(new NativeEvaluate(call));
         }
@@ -441,7 +441,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
         decisions(frame, source, node);
         return;
     }
-    const input = writeExpression(frame, source, node.subject.expression);
+    const input = writeExpression(frame, source, node.subject.expression, false);
     const subject = observe(frame, source, node.subject, input);
     applyChanges(frame, source, eventAt(source.body, node.subject.observe).changes);
     let cases: Case[] = [];
@@ -570,7 +570,7 @@ export function writeTraversal(
         const condition = frame.add(new Syntax(["", " < ", ""], [index, count]));
         const advance = frame.add(new Syntax(["", "++"], [index]));
         frame.routine.enter(body);
-        const value = elementOf(frame, collection, index, is<MoveValue>(node.deliver.access));
+        const value = elementOf(frame, collection, index, is<MoveValue>(node.deliver.access), element.mode.mutable());
         deliver(frame, source, node, value);
         writeStatement(frame, source, node.body);
         frame.routine.leave();
@@ -860,7 +860,7 @@ function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint3
         const step = frame.add(new Syntax(["", "++"], [index]));
         const block = frame.routine.child();
         frame.routine.enter(block);
-        const value = elementOf(frame, base, index, true);
+        const value = elementOf(frame, base, index, true, true);
         const append = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
         frame.emit(new NativeEvaluate(append));
         frame.routine.leave();

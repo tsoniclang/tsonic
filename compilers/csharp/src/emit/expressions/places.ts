@@ -78,7 +78,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
 
 export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {
     const check: borrow<Fault | BoundCheck | null> = event.check;
-    if (!is<BoundCheck>(check) || is<Proven>(check.policy) || is<TestOnly>(check.policy)) {
+    if (!is<BoundCheck>(check) || is<Proven>(check.policy) || (!source.layout.test && is<TestOnly>(check.policy))) {
         return;
     }
     const op = check.inclusive ? " > (uint)" : " >= (uint)";

@@ -35,7 +35,7 @@ export function projection(frame: mut<Frame>, source: Source, part: Component, r
         }
         const index = frame.add(move(item));
         frame.type = armType(source.layout.shapes, part.type);
-        return elementOf(frame, receiver, index, false);
+        return elementOf(frame, receiver, index, false, true);
     }
     return receiver;
 }
