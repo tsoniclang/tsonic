@@ -5,7 +5,11 @@ import { addExecutor, addFrame } from "./entry/executor.mjs";
 
 let api;
 before(async () => {
-    api = await bodyClient(["test/program/bodies/phase.tsonic.ts", "test/program/bodies/variants.tsonic.ts"]);
+    api = await bodyClient([
+        "test/program/bodies/phase.tsonic.ts",
+        "test/program/bodies/variants.tsonic.ts",
+        "test/program/bodies/read.tsonic.ts",
+    ]);
 });
 
 function compile(text, driver = null) {
@@ -331,6 +335,18 @@ test("closing an open call result preserves child delivery with and without a tr
             },
         )();
         assert.equal(body.named("call").length, 1);
+        const selected = api.textBody(body.sample.selection, "use", null);
+        const block = api.textStatement(selected, selected.root).kind.value;
+        const statement = api.textStatement(selected, block.children[0]);
+        assert.equal(api.variantStatement(statement.kind), "Evaluate");
+        const delivered = statement.kind.value.value;
+        const result = api.textExpression(selected, delivered.expression);
+        assert.equal(api.variantExpression(result.kind), type === "int32" ? "Call" : "Start");
+        if (type === "Task<void>") {
+            const start = result.kind.value;
+            assert.equal(start.background, true);
+            assert.equal(api.variantExpression(api.textExpression(selected, start.task.expression).kind), "Call");
+        }
     }
 });
 
