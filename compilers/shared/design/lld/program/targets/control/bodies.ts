@@ -127,9 +127,13 @@ export class Signature {
     readonly receiver: BindingRef | null;
     /** [lld] Formal bindings in argument order. */
     readonly parameters: List<BindingRef>;
-    /** [lld] Captured bindings in acquisition order. */
+    /** [lld] Logical captured bindings, in acquisition order, independent of the native carrier. */
     readonly captures: List<BindingRef>;
-    /** [lld] Additional checked ABI inputs. */
+    /** [lld]
+     * Include exactly one Environment for a closure with a retained hidden
+     * environment input. Its binding names the carrier, never an individual
+     * capture. Omit it when erased. Executor demand is independent.
+     */
     readonly implicit: List<Implicit>;
     /** [lld] Closed output contract. */
     readonly result: Result;
