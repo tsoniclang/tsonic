@@ -17,8 +17,6 @@ export const guard = `class Guard<T> implements MustNotSuspend {
 export const items = `class Items<T> {
     values: T[];
     constructor() { this.values = []; }
-    push(this: mut<Items<T>>, item: owned<T>): void { this.values.push(move(item)); }
-    set(this: mut<Items<T>>, i: uint32, item: owned<T>): void { this.values[i] = move(item); }
     remove(this: mut<Items<T>>, i: uint32): T { return this.values.remove(i); }
     clear(this: mut<Items<T>>): void { this.values.clear(); }
 }`;
@@ -30,7 +28,14 @@ export const releaseOrder = values => values.toReversed();
 export function counterLog(type = "int32", fields = ["n"]) {
     const declarations = fields.map(name => `readonly ${name}: Word<${type}>;`);
     const setup = fields.map(name => `this.${name} = init<${type}>(0);`);
-    return `@reference class Log {
+    return `import { Word, init, load, store } from "lang:atomic";
+import { Clone, Copy, MustNotSuspend, Send } from "lang:capabilities";
+import { reference, drop, finish } from "lang:classes";
+import { Sequence } from "lang:sequences";
+import { comptime } from "lang:comptime";
+import { replace } from "lang:storage";
+import { operators } from "lang:arithmetic";
+@reference class Log {
     ${declarations.join("\n    ")}
     constructor() { ${setup.join(" ")} }
 }

@@ -1,16 +1,18 @@
+import { counterLog, startLog } from "../../support/owners.mjs";
+
 // Conditions of several parts about a union `w: Tx | K | null`, in which somebody has to finish the `Tx`. For each way of a condition
 // there are two programs. One needs the type of `w` to be `K | null` there, and the other one that nothing is owed. Both are right, or
 // both are wrong. `possible` says whether a `Tx` can be there when the condition runs, without asking the compiler.
-const head = `class Log { made: Atomic<int32>; ended: Atomic<int32>; constructor() { this.made = new Atomic<int32>(0); this.ended = new Atomic<int32>(0); } }
-function add(count: Atomic<int32>): void { count.store(count.load() + 1); }
-class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); add(log.value.made); } @finish end(this: owned<Tx>): void { add(this.log.value.ended); } }
-class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); add(log.value.made); } @drop end(this: mut<K>): void { add(this.log.value.ended); } }
+const head = `${counterLog("int32", ["made", "ended"])}
+function add(count: Word<int32>): void { recordCount(count, countOf(count) + 1); }
+class Tx { log: Logs; constructor(log: Logs) { this.log = log.clone(); add(log.value.made); } @finish end(this: owned<Tx>): void { add(this.log.value.ended); } }
+class K { log: Logs; constructor(log: Logs) { this.log = log.clone(); add(log.value.made); } @drop end(this: mut<K>): void { add(this.log.value.ended); } }
 type U = Tx | K | null;
 function settle(w: owned<U>): void { if (is<Tx>(w)) { move(w).end(); } }
 function view(w: K | null): void { }
 function flip(b: boolean): boolean { return !b; }
 function put(w: mut<U>): boolean { return true; }
-function make(log: Shared<Log>, w: int32): U { return w === 0 ? new Tx(log) : w === 1 ? new K(log) : null; }
+function make(log: Logs, w: int32): U { return w === 0 ? new Tx(log) : w === 1 ? new K(log) : null; }
 `;
 
 export const members = ["Tx", "K", "null"];
@@ -75,7 +77,7 @@ export function* every() {
     }
 }
 
-export const inputs = "log: Shared<Log>, b: boolean, c: boolean, d: boolean, b0: boolean | null, c0: boolean | null";
+export const inputs = "log: Logs, b: boolean, c: boolean, d: boolean, b0: boolean | null, c0: boolean | null";
 export const given = "log, b, c, d, b ? true : null, c ? true : null";
 export const branch = (test, taken, asked, rest) => taken ? `if (${test}) { ${asked} } else { ${rest} }` : `if (${test}) { ${rest} } else { ${asked} }`;
 const owned = around => (x, test, taken) => {
@@ -83,7 +85,7 @@ const owned = around => (x, test, taken) => {
     return { typed: around(branch(test, taken, `view(${x}); ${end}`, end)), duty: around(branch(test, taken, "return;", end)) };
 };
 const lent = around => (x, test, taken) => ({ typed: around(branch(test, taken, `view(${x});`, "")), duty: around(branch(test, taken, `${x} = new Tx(log);`, "")) });
-const holder = method => `class H { w: U; log: Shared<Log>; b: boolean; c: boolean; constructor(w: owned<U>, log: Shared<Log>, b: boolean, c: boolean) { this.w = move(w); this.log = copy(log); this.b = b; this.c = c; }
+const holder = method => `class H { w: origins<U, w>; log: origins<Logs, log>; b: boolean; c: boolean; constructor(w: owned<U>, log: Logs, b: boolean, c: boolean) { this.w = move(w); this.log = log.clone(); this.b = b; this.c = c; }
     @finish close(this: owned<H>): void { settle(move(this.w)); } ${method} }`;
 
 // `call` runs the program with a member that `make` gives, and ends what is left.
@@ -112,9 +114,9 @@ function* ways(condition, place) {
 export function run(): int32 {
     let wrong: int32 = 0;
     for (let i: int32 = 0; i < 24; i += 1) {
-        const log = new Shared<Log>(new Log()); const w = i % 3; const b = i % 2 === 0; const c = i % 4 < 2; const d = i % 8 < 4;
+        ${startLog()} const w = i % 3; const b = i % 2 === 0; const c = i % 4 < 2; const d = i % 8 < 4;
         { ${place.call} }
-        if (log.value.made.load() !== log.value.ended.load()) wrong += 1;
+        if (countOf(log.value.made) !== countOf(log.value.ended)) wrong += 1;
     }
     return wrong;
 }

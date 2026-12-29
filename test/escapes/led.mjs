@@ -1,3 +1,5 @@
+import { counterLog, startLog } from "../support/owners.mjs";
+
 // What a function does in a handler or in a finalizer that only a failed release leads to. Each program has a twin in which a call
 // with a written `throw` leads to the same place. Both have the same findings, the same result and the same releases. The values
 // `p` and `q` of each function have a cleanup method that cannot fail.
@@ -5,9 +7,8 @@ const head = fixture => `
 async function tick(): Task<void> { }
 ${fixture?.start ?? 'async function start(): Task<void> { try { await tick(); } finally { throw new Error("close"); } }'}
 function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error("close"); } }
-class Log { n: Atomic<int64>; constructor() { this.n = new Atomic<int64>(0); } }
-type Logs = Shared<Log>;
-class R { l: Logs; d: int64; constructor(l: Logs, d: int64) { this.l = copy(l); this.d = d; } look(): void { } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }
+${counterLog("int64")}
+class R { l: Logs; d: int64; constructor(l: Logs, d: int64) { this.l = l.clone(); this.d = d; } look(): void { } @drop end(this: mut<R>): void { recordCount(this.l.value.n, countOf(this.l.value.n) * 10 + this.d); } }
 class Ticket { d: int32; constructor() { this.d = 1; } @finish end(this: owned<Ticket>): void { } }
 class Lent { r: borrow<R>; constructor(r: R) { this.r = r; } see(): int64 { return this.r.d; } }
 class Pair { a: R; b: R; constructor(l: Logs) { this.a = new R(l, 5); this.b = new R(l, 6); } }
@@ -17,7 +18,6 @@ function fails(): void { throw new Error("x"); }
 function late(): void { const t = start(); }
 function take(r: owned<R>): void { }
 function look(r: owned<R>): int32 { return 3; }
-function swap(r: mut<R>, l: Logs): void { r = new R(l, 7); }
 `;
 
 // What leads to the place, and the twin if it is not only `fails();`.
@@ -79,7 +79,7 @@ const does = [
     { name: "loan of a place that ends", text: "r = new Lent(new R(l, 4));", before: "let r = new Lent(p);", after: "const d = r.see();" },
     { name: "loan of another place", text: "r = new Lent(q);", before: "let r = new Lent(p);", after: "q = new R(l, 4); const d = r.see();" },
     { name: "store under a loan", text: "p = new R(l, 3);", before: "const r = new Lent(p);", after: "const d = r.see();" },
-    { name: "call that replaces under a loan", text: "swap(p, l);", before: "const r = new Lent(p);", after: "const d = r.see();" },
+    { name: "call that replaces under a loan", text: "swap(p, l);", more: "function swap(r: mut<R>, l: Logs): void { r = new R(l, 7); }", before: "const r = new Lent(p);", after: "const d = r.see();" },
     { name: "arrow that fails", text: "go();", before: "const go = (): void => { throw new Error(\"again\"); };" },
     { name: "arrow that captures", text: "const go = (): void => { p.look(); }; go();" },
     { name: "function of the caller", text: "f();", inputs: "f: () => void", given: "() => { }" },
@@ -120,14 +120,14 @@ function text(lead, { place, what, caller, owned }, fixture) {
     const steps = give(`let n: int32 = 1; const z = zero - zero; let p = new R(l, 1); let q = new R(l, 2); ${before} ${place(lead, what.text)} ${after} return n;`);
     const parts = [what.native ? "import { free, keep, tied } from \"native\";" : "", head(fixture), more];
     const list = `l: Logs, zero: int32${inputs === "" ? "" : `, ${inputs}`}`, values = `l, 2${given === "" ? "" : `, ${given}`}`;
-    const main = body => `export ${kind}function run(): ${waits ? "Task<string>" : "string"} { const l = new Shared<Log>(new Log()); let code: int32 = 0; try { let other = new R(l, 9); let lent = new Lent(other); const own = (): void => { }; ${body} } catch { code += 90; } return \`\${l.value.n.load()} \${code}\`; }`;
+    const main = body => `export ${kind}function run(): ${waits ? "Task<string>" : "string"} { ${startLog("l")} let code: int32 = 0; try { let other = new R(l, 9); let lent = new Lent(other); const own = (): void => { }; ${body} } catch { code += 90; } return \`\${countOf(l.value.n)} \${code}\`; }`;
     if (caller.hook) {
-        parts.push(`class Hook { l: Logs; constructor(l: Logs) { this.l = copy(l); } @drop close(this: mut<Hook>): void { const code = ${use("work(this.l, 2)")}; } }`);
+        parts.push(`class Hook { l: Logs; constructor(l: Logs) { this.l = l.clone(); } @drop close(this: mut<Hook>): void { const code = ${use("work(this.l, 2)")}; } }`);
         parts.push(`function work(${list}): ${result} { ${steps} }`, main("{ const h = new Hook(l); } code = 1;"));
     } else if (caller.arrow) {
         parts.push(main(`const zero: int32 = 2; const work = (): ${type} => { ${steps} }; const ticket = new Ticket(); code = ${use("work()")}; move(ticket).end();`));
     } else if (caller.thread) {
-        parts.push(`class Sent { n: int32; constructor() { this.n = 1; } go(${list}): void { ${steps.replaceAll(/return [^;]*;/g, "return;").replace(/return;$/, "")} } }`, "function send<T extends Sendable>(t: T): void { }", "export function run(s: Sent): void { send(s); }");
+        parts.push(`class Sent { n: int32; constructor() { this.n = 1; } go(${list}): void { ${steps.replaceAll(/return [^;]*;/g, "return;").replace(/return;$/, "")} } }`, "function send<T extends Send>(t: T): void { }", "export function run(s: Sent): void { send(s); }");
     } else {
         parts.push(`${kind}function work(${list}): ${result} { ${steps} }`);
         if (caller.between) parts.push(`${kind}function between(${list}): ${result} { return ${prefix}work(l, zero${inputs === "" ? "" : `, ${inputs.split(", ").map(row => row.includes("owned") ? `move(${row.split(":")[0]})` : row.split(":")[0]).join(", ")}`}); }`);
