@@ -34,7 +34,12 @@ export function represented(frame: mut<Frame>, source: Source, from: TypeId, tar
     design();
 }
 
-/** [lld] At a non-null Use.save call declare for the supplied home once, preserving a cell or a key where requested. Return a value read for owned storage, the original base and key for an address. The saved home controls its representation. Widen to the selected owner type here, before any later operand can fail. Load a computed element into a direct read or value slot. Keep both coordinates in a keyed loan slot, and preserve the slot of a saved cell. */
+/** [lld] At a non-null Use.save write a shared pending payload with storePending or declare a lexical home once, preserving a cell or a key where requested. Return a value read for owned storage, the original base and key for an address. The saved home controls its representation. Widen to the selected owner type here, before any later operand can fail. Load a computed element into a direct read or value slot. Keep both coordinates in a keyed loan slot, and preserve the slot of a saved cell. */
 export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+    design();
+}
+
+/** [lld] Test whether this save is also the pending payload of the named Leave handoff. */
+function pendingOperand(frame: Frame, source: Source, use: Use, id: BindingRef): boolean {
     design();
 }

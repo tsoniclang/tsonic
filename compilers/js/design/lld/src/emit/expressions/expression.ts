@@ -183,8 +183,8 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Collect only the operation prefix after handoff. Protect it and the operation together. An effect-only result needs no assignment. Leave a result inline through silent success. Evaluate into a temporary before a required success action or inside a protected call when failure needs work. */
-function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored, effect: boolean): Stored {
+/** [lld] Check delivery and complete only the successful outcome. A call is protected at invocation and completed once its result is in the selected home. A wait completes before resumption. Hold any outstanding native expression before explicit work. */
+function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored): Stored {
     design();
 }
 

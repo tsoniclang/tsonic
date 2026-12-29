@@ -35,7 +35,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Enter the named scope even if empty. Use the activation guards, emit children in order and transfer at fallthrough. Open native intervals only between reachable children. Its end stays on the fallthrough. Leave a resumesWaiting fallthrough to native finally. */
+/** [lld] Enter the named scope even if empty. Use the activation guards, emit children in order and transfer at fallthrough. Open native intervals only between reachable children. Its end stays on the fallthrough. Use resumeWaiting on a resumesWaiting fallthrough. */
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     design();
 }
@@ -160,8 +160,14 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef 
     design();
 }
 
-/** [lld] Evaluate a return or error once before explicit exit work. Write the selected pending home for cleanup with Frame.setPending, including loss of a displaced result. Preserve the base and optional key separately. Use the native expression only if both installation and departure are silent. */
-function exitingValue(frame: mut<Frame>, source: Source, id: StatementRef, result: Stored): ExpressionId {
+/** [lld] Evaluate a return or error once before explicit exit work. Reuse the same payload written by Use.save. Otherwise write the selected pending home with storePending before explicit cleanup. Preserve the base and optional key separately. Use the native expression only if both installation and departure are silent. */
+function exitingValue(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    result: Stored,
+    saved: BindingRef | null,
+): ExpressionId {
     design();
 }
 

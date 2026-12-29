@@ -8,7 +8,15 @@ import type { Source } from "./source.js";
 import type { Point, StatementRef } from "@core/bodies/structure";
 import type { borrow, uint32 } from "@platform/core";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { EntryKey, Departure, Outcome, FinalizeAt, Event, Outcomes } from "@program/targets/control/events";
+import type {
+    Arrival,
+    EntryKey,
+    Departure,
+    Outcome,
+    FinalizeAt,
+    Event,
+    Outcomes,
+} from "@program/targets/control/events";
 
 /** [lld] Select the statement or expression by point.node, then its event by point.phase. Use the original site including any foreign module. */
 export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
@@ -26,7 +34,7 @@ export function contexts(event: Event): uint32 {
 }
 
 /** [lld] Identify an arrival which requires a runtime selector even after silent cleanup. */
-export function dispatch(source: Source, departure: Departure): FinalizeAt | null {
+export function dispatch(source: Source, arrival: Arrival): FinalizeAt | null {
     design();
 }
 
