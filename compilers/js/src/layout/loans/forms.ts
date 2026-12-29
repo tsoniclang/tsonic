@@ -1,3 +1,5 @@
+import type { Types } from "@types/formation/formation";
+import { readMode } from "@types/rows/origins";
 import { Host } from "@program/targets/control/bodies";
 import { rowAt } from "@platform/list";
 import { Id } from "@base/identity/id";
@@ -51,6 +53,9 @@ export function directArgument(shapes: Shapes, selection: Selection, id: Instanc
     return direct(shapes, selection, body, formal);
 }
 
-export function cell(binding: Binding): boolean {
-    return binding.mode.owned() && (binding.storage.addressRequired || binding.storage.sharedCell);
+export function cell(types: Types, binding: Binding): boolean {
+    return (
+        binding.mode.owned() &&
+        (binding.storage.addressRequired || binding.storage.sharedCell || replaceable(types, binding.type, readMode))
+    );
 }

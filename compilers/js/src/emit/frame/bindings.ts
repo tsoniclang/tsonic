@@ -77,7 +77,7 @@ export class Homes {
             const row = rowAt(body.bindings, i);
             const captured = slots.at(i);
             const keyed = inputs.at(i) === 0 && replaceable(source.program.types, row.type, row.mode.local());
-            const boxed = cell(row);
+            const boxed = cell(source.program.types, row);
             let base: ExpressionId;
             let key: ExpressionId | null = null;
             if (captured !== 0) {
@@ -176,7 +176,7 @@ export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input
     }
     const local = binding(source.body, id);
     const name = frame.homes.name(id);
-    if (cell(local)) {
+    if (cell(source.program.types, local)) {
         let items = new IdList<Expression>();
         if (input !== null) {
             items.append(input.value);

@@ -446,7 +446,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     const finalizer = last === null || !source.body.statement(last).reachable ? null : block(frame, source, last);
     if (handler !== null && source.body.statement(handler.body).reachable) {
         const error = handler.error;
-        const boxed = error !== null && cell(binding(source.body, error));
+        const boxed = error !== null && cell(source.program.types, binding(source.body, error));
         const name =
             error === null
                 ? null
@@ -636,7 +636,7 @@ function exitingValue(frame: mut<Frame>, source: Source, id: StatementRef, resul
         returned = frame.keep(result.value, "result");
     } else {
         let value = result.value;
-        if (cell(source.body.binding(payload))) {
+        if (cell(source.program.types, source.body.binding(payload))) {
             let items = new IdList<Expression>();
             items.append(value);
             value = list(frame.link.tree, items);

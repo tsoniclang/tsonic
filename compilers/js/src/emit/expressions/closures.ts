@@ -40,7 +40,7 @@ export function closure(
         let environment = createList<Stored>();
         for (let i: uint32 = 0; i < rowCount(captures); i += 1) {
             const binding = body.binding(rowAt(body.signature.captures, i));
-            const value = home(frame, binding, rowAt(captures, i));
+            const value = home(frame, source, binding, rowAt(captures, i));
             appendRow(environment, value);
         }
         const id = frame.link.tree.reserveFunction();
@@ -65,11 +65,11 @@ export function closure(
     return reference(frame.link.tree, native);
 }
 
-function home(frame: mut<Frame>, binding: Binding, value: Stored): Stored {
+function home(frame: mut<Frame>, source: Source, binding: Binding, value: Stored): Stored {
     if (!binding.mode.owned()) {
         return value;
     }
-    if (cell(binding)) {
+    if (cell(source.program.types, binding)) {
         let items = new IdList<Expression>();
         items.append(value.value);
         const box = list(frame.link.tree, items);
@@ -121,7 +121,7 @@ function endAction(
             continue;
         }
         let value = rowAt(captures, i - 1).value;
-        if (cell(binding)) {
+        if (cell(source.program.types, binding)) {
             const zero = integer(frame.link.tree, 0);
             value = frame.link.tree.addExpression(new Element(value, zero));
         }

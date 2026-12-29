@@ -42,7 +42,7 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
         protocol.index === null &&
         frame.homes.key(loop.item) === null &&
         !local.mutable &&
-        !cell(local) &&
+        !cell(source.program.types, local) &&
         (!is<CopyValue>(loop.deliver.access) || same(source.layout, local.type));
     const sequence = direct || is<Cursor<Use>>(protocol) ? collection.value : frame.keep(collection.value, "items");
     const explicit = loop.close !== null && is<Cursor<Use>>(protocol);

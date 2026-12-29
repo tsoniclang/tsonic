@@ -59,7 +59,7 @@ function parameter(
 ): void {
     const base = frame.homes.name(id);
     const row = source.body.binding(id);
-    if (cell(row)) {
+    if (cell(source.program.types, row)) {
         const incoming = frame.link.tree.bindings.add(new Binding(row.name));
         inputs.append(incoming);
         inputNote(frame.link.tree, source, index, incoming);
@@ -180,7 +180,7 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
     }
     const form = body.form;
     const plain = is<ConstructorBody>(form) && source.layout.classes.maker(body.signature.result.type) === null;
-    if (is<ConstructorBody>(form) && (plain || cell(body.binding(form.receiver)))) {
+    if (is<ConstructorBody>(form) && (plain || cell(source.program.types, body.binding(form.receiver)))) {
         const initial = plain
             ? emptyObject(frame, source, body.binding(form.receiver).type)
             : frame.link.tree.addExpression(keywordThis);
