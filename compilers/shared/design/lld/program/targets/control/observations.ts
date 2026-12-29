@@ -17,7 +17,7 @@ import type { borrow, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
-import type { Binding, Domain } from "./bodies.js";
+import type { Binding, Domain, InputHome } from "./bodies.js";
 import type { ItemDelivery, Location, MeasuredLength, Resumption, Use } from "./events.js";
 
 /** [lld]
@@ -63,7 +63,7 @@ export class Observations {
      * no supply. Recognize entry inputs and captures, declared homes, explicit structural and protocol
      * deliveries, and saves at the producing operand. Report the first unresolved binding.
      */
-    missingSupply(): BindingRef | null {
+    missingSupply(inputs: List<InputHome>): BindingRef | null {
         design();
     }
 
