@@ -50,7 +50,7 @@ export class Installation {
                     continue;
                 }
                 const path = join(records, file);
-                inputs.add(path);
+                inputs.push(path);
                 const row = jsonOf(readFileSync(path, "utf8"));
                 versions.set(row.text("name"), row.text("version"));
             }

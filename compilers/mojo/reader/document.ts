@@ -48,7 +48,7 @@ export class DocParameter {
         this.given = row.text("default") !== "";
         const path = row.text("path");
         this.path = path;
-        this.callback = callbacks.has(path) ? path : "";
+        this.callback = callbacks.contains(path) ? path : "";
     }
 }
 
@@ -75,14 +75,14 @@ export class DocFunction {
         for (const value of row.list("args")) {
             // The object that a constructor makes stands beside the inputs.
             if (is<ObjectValue>(value) && value.text("convention") !== "out") {
-                inputs.add(new DocInput(value));
+                inputs.push(new DocInput(value));
             }
         }
         this.inputs = move(inputs);
         let parameters: DocParameter[] = [];
         for (const value of row.list("parameters")) {
             if (is<ObjectValue>(value)) {
-                parameters.add(new DocParameter(value, callbacks));
+                parameters.push(new DocParameter(value, callbacks));
             }
         }
         this.parameters = move(parameters);
@@ -122,7 +122,7 @@ export class DocStruct {
         let parameters: DocParameter[] = [];
         for (const value of row.list("parameters")) {
             if (is<ObjectValue>(value)) {
-                parameters.add(new DocParameter(value, callbacks));
+                parameters.push(new DocParameter(value, callbacks));
             }
         }
         this.parameters = move(parameters);
@@ -135,7 +135,7 @@ export class DocStruct {
             if (!is<ObjectValue>(value)) {
                 continue;
             }
-            traits.add(value.text("name"));
+            traits.push(value.text("name"));
             const path = value.text("path");
             if (path === "/std/traits/copyable/ImplicitlyCopyable") {
                 implicitCopy = true;
@@ -158,7 +158,7 @@ export class DocStruct {
         let fields: DocField[] = [];
         for (const value of row.list("fields")) {
             if (is<ObjectValue>(value)) {
-                fields.add(new DocField(value));
+                fields.push(new DocField(value));
             }
         }
         this.fields = move(fields);
@@ -184,11 +184,11 @@ export class DocModule {
                 continue;
             }
             const key = `${local}/${trait.text("name")}`;
-            if (!callbacks.has(key)) {
+            if (!callbacks.contains(key)) {
                 continue;
             }
             const methods = functionsOf(trait, callbacks);
-            if (methods.count !== 1) {
+            if (methods.len() !== 1) {
                 continue;
             }
             const method: borrow<DocFunction> = methods[0];
@@ -197,11 +197,11 @@ export class DocModule {
                 !method.raises ||
                 method.waits ||
                 method.fixed ||
-                method.inputs.count !== 3 ||
+                method.inputs.len() !== 3 ||
                 method.result !== "" ||
                 method.inputs[0].name !== "self" ||
                 method.inputs[0].convention !== "imm" ||
-                method.parameters.count !== 0 ||
+                method.parameters.len() !== 0 ||
                 !method.inputs[1].positional() ||
                 !method.inputs[2].positional()
             ) {
@@ -216,12 +216,12 @@ export class DocModule {
             }
         }
         this.tokens = move(tokens);
-        this.path = source.isEmpty ? path : source;
+        this.path = source.isEmpty() ? path : source;
         this.functions = functionsOf(row, callbacks);
         let structs: DocStruct[] = [];
         for (const value of row.list("structs")) {
             if (is<ObjectValue>(value)) {
-                structs.add(new DocStruct(value, callbacks));
+                structs.push(new DocStruct(value, callbacks));
             }
         }
         this.structs = move(structs);
@@ -236,7 +236,7 @@ function functionsOf(row: ObjectValue, callbacks: Set<string>): DocFunction[] {
         }
         for (const overload of value.list("overloads")) {
             if (is<ObjectValue>(overload)) {
-                result.add(new DocFunction(value.text("name"), overload, callbacks));
+                result.push(new DocFunction(value.text("name"), overload, callbacks));
             }
         }
     }
@@ -253,7 +253,7 @@ function traits(row: ObjectValue, folder: string, callbacks: mut<Set<string>>): 
         }
         for (const parent of trait.list("parentTraits")) {
             if (is<ObjectValue>(parent) && parent.text("path") === "/tsonic_runtime/callback/Callback") {
-                callbacks.add(`${path}/${trait.text("name")}`);
+                callbacks.insert(`${path}/${trait.text("name")}`);
             }
         }
     }
@@ -274,7 +274,7 @@ function collect(row: ObjectValue, folder: string | null, modules: mut<DocModule
     // null skips the documented package root as one name, including any dots.
     const path = folder === null ? "" : folder === "" ? name : modulePath(folder, name);
     if (row.text("kind") === "module") {
-        modules.add(new DocModule(path, row, callbacks, ""));
+        modules.push(new DocModule(path, row, callbacks, ""));
     }
     for (const value of row.list("modules")) {
         if (is<ObjectValue>(value)) {
@@ -298,7 +298,7 @@ function sourcePackage(path: string): string {
         if (parent === folder) {
             break;
         }
-        prefix = `/${parts[parts.count - 1]}${prefix}`;
+        prefix = `/${parts[parts.len() - 1]}${prefix}`;
         folder = parent;
     }
     return prefix;
@@ -326,14 +326,14 @@ export function documentOf(
     const row: borrow<ObjectValue | null> = whole.object("decl");
     if (row !== null) {
         let callbacks = new Set<string>();
-        const prefix = source.isEmpty ? "" : sourcePackage(path);
+        const prefix = source.isEmpty() ? "" : sourcePackage(path);
         traits(row, prefix, callbacks);
-        if (source.isEmpty) {
+        if (source.isEmpty()) {
             collect(row, relative ? null : "", modules, callbacks);
         } else if (row.text("kind") === "module") {
             const name = row.text("name");
-            const declared = prefix.isEmpty ? name : modulePath(prefix.split("/").slice(1).join("."), name);
-            modules.add(new DocModule(declared, row, callbacks, source));
+            const declared = prefix.isEmpty() ? name : modulePath(prefix.split("/").slice(1).join("."), name);
+            modules.push(new DocModule(declared, row, callbacks, source));
         }
     }
     return move(modules);

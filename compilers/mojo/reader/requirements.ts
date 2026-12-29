@@ -3,16 +3,17 @@
 // Design: LLD 06 section 2.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Library } from "@command/project/question";
 import { between } from "@command/settings/paths";
 import { Installation } from "./find";
 
 function valid(text: string, digits: boolean): boolean {
-    if (text.isEmpty) {
+    if (text.isEmpty()) {
         return false;
     }
-    let at = text.start;
-    while (at.code !== null) {
-        const c = at.code ?? 0;
+    let at = text.start();
+    while (at.code() !== null) {
+        const c = at.code() ?? 0;
         if (c < char("0").code || c > char("9").code) {
             if (digits) {
                 return false;
@@ -38,35 +39,35 @@ function numeric(parts: string[]): boolean {
             return false;
         }
     }
-    return parts.count !== 0;
+    return parts.len() !== 0;
 }
 
 // Compare digits without converting package versions to machine integers.
 function component(left: string, right: string): int32 {
-    let a = left.start;
-    let b = right.start;
-    while ((a.code ?? 0) === char("0").code) {
+    let a = left.start();
+    let b = right.start();
+    while ((a.code() ?? 0) === char("0").code) {
         a = a.next() ?? a;
     }
-    while ((b.code ?? 0) === char("0").code) {
+    while ((b.code() ?? 0) === char("0").code) {
         b = b.next() ?? b;
     }
     let difference: int32 = 0;
-    while (a.code !== null && b.code !== null) {
-        const x = a.code ?? 0;
-        const y = b.code ?? 0;
+    while (a.code() !== null && b.code() !== null) {
+        const x = a.code() ?? 0;
+        const y = b.code() ?? 0;
         if (difference === 0 && x !== y) {
             difference = x < y ? -1 : 1;
         }
         a = a.next() ?? a;
         b = b.next() ?? b;
     }
-    return a.code !== null ? 1 : b.code !== null ? -1 : difference;
+    return a.code() !== null ? 1 : b.code() !== null ? -1 : difference;
 }
 
 function compare(have: string[], want: string[]): int32 {
-    for (let i: uint32 = 0; i < have.count || i < want.count; i += 1) {
-        const difference = component(i < have.count ? have[i] : "0", i < want.count ? want[i] : "0");
+    for (let i: uint32 = 0; i < have.len() || i < want.len(); i += 1) {
+        const difference = component(i < have.len() ? have[i] : "0", i < want.len() ? want[i] : "0");
         if (difference !== 0) {
             return difference;
         }
@@ -76,7 +77,7 @@ function compare(have: string[], want: string[]): int32 {
 
 function matches(installed: string, bound: string): boolean | null {
     if (bound === "*") {
-        return !installed.isEmpty;
+        return !installed.isEmpty();
     }
     for (const op of ["==", ">=", "<=", "=", ">", "<"]) {
         const digits = between(bound, op, "");
@@ -114,7 +115,7 @@ function add(row: string, needed: mut<Map<string, string>>): boolean {
     if (equals === null) {
         return false;
     }
-    const name = row.slice(row.start, equals).trim();
+    const name = row.slice(row.start(), equals).trim();
     if (!valid(name, false) || name.startsWith("-")) {
         return false;
     }
@@ -130,7 +131,7 @@ function add(row: string, needed: mut<Map<string, string>>): boolean {
             return false;
         }
         if (bound !== "*" && !`,${bounds},`.contains(`,${bound},`)) {
-            bounds = bounds.isEmpty ? bound : `${bounds},${bound}`;
+            bounds = bounds.isEmpty() ? bound : `${bounds},${bound}`;
         }
     }
     needed.set(name, bounds);
@@ -143,7 +144,7 @@ function collect(file: string, needed: mut<Map<string, string>>): string | null 
     for (const raw of readFileSync(file, "utf8").split("\n")) {
         line += 1;
         const row = raw.split("#")[0].trim();
-        if (row.isEmpty) {
+        if (row.isEmpty()) {
             continue;
         }
         if (row === "[dependencies]") {
@@ -155,14 +156,14 @@ function collect(file: string, needed: mut<Map<string, string>>): string | null 
     return null;
 }
 
-export function requirements(folders: string[], installed: Installation, inputs: mut<string[]>): string | null {
+export function requirements(libraries: Library[], installed: Installation, inputs: mut<string[]>): string | null {
     let needed = new Map<string, string>();
-    for (const folder of folders) {
-        const file = join(folder, "pixi.toml");
+    for (const library of libraries) {
+        const file = join(library.folder, "pixi.toml");
         if (!existsSync(file)) {
             continue;
         }
-        inputs.add(file);
+        inputs.push(file);
         const problem = collect(file, needed);
         if (problem !== null) {
             return problem;
@@ -171,8 +172,8 @@ export function requirements(folders: string[], installed: Installation, inputs:
     let missing: string[] = [];
     for (const entry of needed) {
         const version = installed.version(entry.key);
-        let satisfied = !version.isEmpty;
-        if (!entry.value.isEmpty) {
+        let satisfied = !version.isEmpty();
+        if (!entry.value.isEmpty()) {
             for (const bound of entry.value.split(",")) {
                 if (!(matches(version, bound) ?? false)) {
                     satisfied = false;
@@ -180,8 +181,8 @@ export function requirements(folders: string[], installed: Installation, inputs:
             }
         }
         if (!satisfied) {
-            missing.add(`"${entry.key}${entry.value}"`);
+            missing.push(`"${entry.key}${entry.value}"`);
         }
     }
-    return missing.count === 0 ? null : `Run pixi add ${missing.join(" ")}`;
+    return missing.len() === 0 ? null : `Run pixi add ${missing.join(" ")}`;
 }

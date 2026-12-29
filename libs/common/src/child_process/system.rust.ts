@@ -2,7 +2,7 @@ import { drop } from "lang:classes";
 import { Mutex } from "../mutex";
 import { spawn } from "../threads";
 import { end, find, slice, start } from "../text";
-import { damaged } from "platform:system/host";
+import { damaged } from "platform:diagnostics";
 import type { Endpoint } from "platform:io";
 import { type Plan, type Request, channelLease, request } from "platform:child_process/plan";
 import { start as launch } from "platform:child_process/spawn";

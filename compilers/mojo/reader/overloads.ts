@@ -57,12 +57,12 @@ function pathBound(parameter: DocParameter, standard: boolean): boolean {
     if (parameter.bound === "PathLike") {
         return parameter.path === "/std/os/pathlike/PathLike";
     }
-    return standard && parameter.path.isEmpty && parameter.bound === "PathLike & Deinitable";
+    return standard && parameter.path.isEmpty() && parameter.bound === "PathLike & Deinitable";
 }
 
 // All type parameters must be inferred from arguments actually present at this arity.
 function paths(row: DocFunction, standard: boolean, count: uint32): boolean {
-    if (row.parameters.count === 0 || row.signature.contains(" where ")) {
+    if (row.parameters.len() === 0 || row.signature.contains(" where ")) {
         return false;
     }
     for (const parameter of row.parameters) {
@@ -99,7 +99,7 @@ function numbersOf(row: DocFunction): string[] | Omission {
         return [""];
     }
     const vector =
-        row.parameters.count === 2 &&
+        row.parameters.len() === 2 &&
         row.parameters[0].inferred &&
         row.parameters[1].inferred &&
         row.parameters[0].bound === "DType" &&
@@ -110,18 +110,18 @@ function numbersOf(row: DocFunction): string[] | Omission {
     const parts = row.signature.split(" where ");
     const name = row.parameters[0].name;
     let result: string[] = [];
-    const condition = parts.count > 1 ? parts[1].trim() : "";
+    const condition = parts.len() > 1 ? parts[1].trim() : "";
     if (condition !== "" && condition !== `${name}.is_floating_point()` && condition !== `${name}.is_integral()`) {
         return new Omission(`it has the condition ${condition}`, false);
     }
     if (condition !== `${name}.is_floating_point()`) {
         for (const number of wholeNumbers) {
-            result.add(number);
+            result.push(number);
         }
     }
     if (condition !== `${name}.is_integral()`) {
         for (const number of floats) {
-            result.add(number);
+            result.push(number);
         }
     }
     return move(result);
@@ -151,17 +151,17 @@ function overload(row: DocFunction, number: string, call: CallForm, count: uint3
     let changes: boolean[] = [];
     for (let position: uint32 = 0; position < count; position += 1) {
         const input: borrow<DocInput> = row.inputs[position];
-        if (position === 0 && !call.owner.isEmpty) {
+        if (position === 0 && !call.owner.isEmpty()) {
             const name = freeName(call.owner);
             const mode = input.convention;
             if (input.type !== "Self" || (mode !== "imm" && mode !== "mut" && mode !== "deinit")) {
                 return new Omission("its receiver has no calling convention in Tsonic", false);
             }
             const receiver = mode === "imm" ? name : mode === "mut" ? `mut<${name}>` : `owned<${name}>`;
-            words.add(`this: ${receiver}`);
-            forms.add(receiver);
-            changes.add(mode === "mut");
-            conversions.add("");
+            words.push(`this: ${receiver}`);
+            forms.push(receiver);
+            changes.push(mode === "mut");
+            conversions.push("");
             continue;
         }
         const type = typeOf(row, input.type, number, path);
@@ -172,15 +172,15 @@ function overload(row: DocFunction, number: string, call: CallForm, count: uint3
         if (is<Omission>(form)) {
             return move(form);
         }
-        words.add(`${freeName(input.name)}: ${form.text}`);
-        forms.add(form.text);
-        conversions.add(form.conversion);
-        changes.add(input.convention === "mut");
+        words.push(`${freeName(input.name)}: ${form.text}`);
+        forms.push(form.text);
+        conversions.push(form.conversion);
+        changes.push(input.convention === "mut");
     }
     let end = "void";
-    if (!call.result.isEmpty) {
+    if (!call.result.isEmpty()) {
         end = freeName(call.result);
-        conversions.add("");
+        conversions.push("");
     } else if (row.result !== "") {
         const type = typeOf(row, row.result, number, path);
         if (is<Omission>(type)) {
@@ -191,9 +191,9 @@ function overload(row: DocFunction, number: string, call: CallForm, count: uint3
             return move(form);
         }
         end = form.text;
-        conversions.add(form.conversion);
+        conversions.push(form.conversion);
     } else {
-        conversions.add("");
+        conversions.push("");
     }
     return new Overload(`(${words.join(", ")}): ${end}`, forms.join(", "), move(conversions), move(changes), false);
 }
@@ -206,17 +206,17 @@ export function scalarCasts(): Overload[] {
         let names: string[] = [];
         for (const type of wholeNumbers) {
             if (type === `Int${width}` || type === `UInt${width}`) {
-                names.add(type.lower());
+                names.push(type.toLowercase());
             }
         }
         for (const type of floats) {
             if (type.endsWith(width)) {
-                names.add(type.lower());
+                names.push(type.toLowercase());
             }
         }
         const choices = names.join(" | ");
         for (const name of names) {
-            result.add(new Overload(`<T extends ${choices}>(val: ${name}): T`, name, ["", ""], [false], true));
+            result.push(new Overload(`<T extends ${choices}>(val: ${name}): T`, name, ["", ""], [false], true));
         }
     }
     return move(result);
@@ -225,10 +225,10 @@ export function scalarCasts(): Overload[] {
 // §20. T and the origin are inferred from the initialized argument.
 export function scalarKeeps(): Overload[] {
     let result: Overload[] = [];
-    result.add(new Overload("(value: boolean): void", "boolean", ["", ""], [false], false));
+    result.push(new Overload("(value: boolean): void", "boolean", ["", ""], [false], false));
     for (const type of [...wholeNumbers, ...floats]) {
-        const name = type.lower();
-        result.add(new Overload(`(value: ${name}): void`, name, ["", ""], [false], false));
+        const name = type.toLowercase();
+        result.push(new Overload(`(value: ${name}): void`, name, ["", ""], [false], false));
     }
     return move(result);
 }
@@ -238,7 +238,7 @@ export function overloadsOf(row: DocFunction, call: CallForm): Overload[] | Omis
     if (row.waits) {
         return new Omission("it is asynchronous", false);
     }
-    const path = paths(row, call.standard, row.inputs.count);
+    const path = paths(row, call.standard, row.inputs.len());
     const numbers: string[] | Omission = path ? [""] : numbersOf(row);
     if (is<Omission>(numbers)) {
         return move(numbers);
@@ -270,7 +270,7 @@ export function overloadsOf(row: DocFunction, call: CallForm): Overload[] | Omis
             if (is<Omission>(made)) {
                 return move(made);
             }
-            result.add(move(made));
+            result.push(move(made));
         }
     }
     return move(result);
