@@ -589,7 +589,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private release(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         const waited = this.abandoned;
         this.abandoned = noReleases();
-        const result = this.records.scopes.receiver !== null ? givenBy(this.body, edge) : null;
+        const result = this.records.scopes.builds ? givenBy(this.body, edge) : null;
         if (result !== null && this.body.rows.slots.at(result).scope.same(scope)) {
             this.complete(held, result, edge.operation);
         }
@@ -704,7 +704,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         slot: SlotId,
         reports: mut<Reports>,
     ): boolean {
-        if (this.records.scopes.receiver !== null) {
+        if (this.records.scopes.builds) {
             return true;
         }
         const subject = this.records.subjects.slot(slot);
@@ -733,7 +733,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         slot: SlotId,
         reports: mut<Reports>,
     ): boolean {
-        const building = this.records.scopes.receiver !== null;
+        const building = this.records.scopes.builds;
         if (building && !scope.same(rootScope())) {
             return true;
         }

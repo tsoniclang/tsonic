@@ -120,6 +120,10 @@ export class Departures {
      * receiver from possibly incomplete to definitely whole, counting
      * trivial fields too. Use the same point for installation after a
      * failed old end. An exit before installation never completes it.
+     * Preserve conditionalReceiver from that same checked start. Require
+     * it exactly when a whole receiver may also enter this completion.
+     * Reject a conditional marker without completion. Compare both facts
+     * before sharing outcomes. No writer infers a join from prior stores.
      *
      * Independent branches can complete at different installs. At a join
      * of complete paths keep the common whole receiver with no new mark.

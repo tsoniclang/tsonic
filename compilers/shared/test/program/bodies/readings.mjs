@@ -651,6 +651,13 @@ function installationMarks(api, body) {
 }
 
 export async function receiverCompletion(api) {
+    const clone = await readFile(
+        "test/cases/corpus/closures/callbacks/persistent/function-keeps-view-only-run.ts",
+        "utf8",
+    );
+    const returned = selection(api, { library: true, source: clone }, "run");
+    assert.deepEqual(installationMarks(api, api.textMethod(returned, "constructor", null)), [[false], [true]]);
+    assert.deepEqual(installationMarks(api, api.textBody(returned, "s", null)), [[false]]);
     const both = await readFile(
         "test/cases/corpus/classes/constructor-access/changing-method-on-both-paths.ts",
         "utf8",
