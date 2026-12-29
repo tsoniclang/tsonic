@@ -8,9 +8,9 @@ test(
     "both native generations reproduce the bootstrap files",
     { skip: process.env.TSONIC_SELF !== "1" },
     async context => {
-        const { TSONIC_CSHARP_COMMAND: command, TSONIC_NODE_CSHARP: provider } = process.env;
+        const { TSONIC_CSHARP_COMMAND: command, TSONIC_NODE_NATIVE: provider } = process.env;
         assert.ok(command, "Set TSONIC_CSHARP_COMMAND to the JavaScript-hosted C# command");
-        assert.ok(provider, "Set TSONIC_NODE_CSHARP to the node-csharp package");
+        assert.ok(provider, "Set TSONIC_NODE_NATIVE to the node-native package");
         await mkdir(".temp", { recursive: true });
         const destination = join(await mkdtemp(resolve(".temp/self-")), "command");
         // The native command build compares all three file sets and their bytes before returning.

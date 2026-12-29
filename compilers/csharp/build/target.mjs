@@ -21,42 +21,69 @@ const project = `<Project Sdk="Microsoft.NET.Sdk">
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="node_modules/**/*.cs" />
-    <ProjectReference Include="node_modules/@tsonic/node-csharp/node-csharp.csproj" />
   </ItemGroup>
 </Project>
 `;
 
-export async function installWrapper(folder, provider) {
-    const backend = resolve(process.env.TSONIC_CSHARP_WRAPPER ?? join(dirname(provider), "csharp"));
-    const wrapper = JSON.parse(await readFile(join(backend, "package.json"), "utf8"));
-    if (wrapper.name !== "@tsonic/csharp" || wrapper.tsonic?.target !== "csharp") {
-        throw new Error("Expected the installed @tsonic/csharp wrapper in " + backend);
+// A workspace provides the source packages at their repository paths. In an
+// installation the same packages are siblings of the supplied Node package.
+export function commandLibraries(provider) {
+    const sibling = (name, path) =>
+        process.env.TSONIC_WORKSPACE ? resolve(process.env.TSONIC_WORKSPACE, path) : resolve(dirname(provider), name);
+    return new Map([
+        ["node-native", resolve(provider)],
+        [
+            "globals-native",
+            resolve(process.env.TSONIC_GLOBALS_NATIVE ?? sibling("globals-native", "libs/modules/js/native")),
+        ],
+        ["common", sibling("common", "libs/common")],
+        ["platform-csharp", sibling("platform-csharp", "libs/platform/csharp")],
+        ["service", resolve(process.env.TSONIC_SERVICE ?? sibling("service", "libs/service"))],
+    ]);
+}
+
+async function install(folder, provider) {
+    const packages = commandLibraries(provider);
+    packages.set("csharp", resolve(process.env.TSONIC_CSHARP_WRAPPER ?? join(dirname(provider), "csharp")));
+    const destination = join(folder, "node_modules/@tsonic");
+    await mkdir(destination, { recursive: true });
+    const dependencies = {};
+    for (const [name, path] of packages) {
+        const info = JSON.parse(await readFile(join(path, "package.json"), "utf8"));
+        if (info.name !== "@tsonic/" + name || !info.version) {
+            throw new Error("Expected @tsonic/" + name + " in " + path);
+        }
+        if (name === "csharp") {
+            if (info.tsonic?.target !== "csharp") {
+                throw new Error("Expected the installed @tsonic/csharp wrapper in " + path);
+            }
+        } else {
+            const settings = JSON.parse(await readFile(join(path, "tsonic.json"), "utf8"));
+            if (!settings.targets.includes("csharp")) {
+                throw new Error(info.name + " does not supply csharp");
+            }
+        }
+        await symlink(path, join(destination, name), "dir");
+        dependencies[info.name] = info.version;
     }
-    await mkdir(join(folder, "node_modules/@tsonic"), { recursive: true });
-    await symlink(backend, join(folder, "node_modules", wrapper.name), "dir");
-    return { [wrapper.name]: wrapper.version };
+    return dependencies;
 }
 
 export async function assemble(folder, provider) {
-    const info = JSON.parse(await readFile(join(provider, "package.json"), "utf8"));
-    if (info.name !== "@tsonic/node-csharp") {
-        throw new Error("Expected @tsonic/node-csharp");
-    }
-    const { sources } = await commandPackage(true);
     await mkdir(folder);
+    const dependencies = await install(folder, provider);
+    const { sources } = await commandPackage(true);
     for (const [name, bytes] of sources) {
         const file = join(folder, "src", name);
         await mkdir(dirname(file), { recursive: true });
         await writeFile(file, bytes, { flag: "wx" });
     }
-    const wrapper = await installWrapper(folder, provider);
-    await symlink(provider, join(folder, "node_modules", info.name), "dir");
     await writeFile(
         join(folder, "package.json"),
         JSON.stringify({
             private: true,
             name: "@tsonic/csharp-command",
-            dependencies: { [info.name]: info.version, ...wrapper },
+            dependencies,
         }),
     );
     await writeFile(

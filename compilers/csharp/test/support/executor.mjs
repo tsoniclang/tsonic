@@ -1,6 +1,8 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { stageBackend } from "../../../../tools/release/src/release.mjs";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 
@@ -8,18 +10,21 @@ const root = fileURLToPath(new URL("../../../../", import.meta.url));
 // Keep a caller's package manifest and any SDK project it has already set up.
 export function installExecutor(cwd) {
     const packages = join(cwd, "node_modules/@tsonic");
+    mkdirSync(packages, { recursive: true });
+    const wrapper = join(packages, "csharp");
+    if (!existsSync(wrapper)) {
+        const info = JSON.parse(readFileSync(join(root, "compilers/csharp/package.json"), "utf8"));
+        stageBackend(wrapper, "csharp", info.version);
+    }
     for (const [name, path] of [
-        ["csharp", "compilers/csharp"],
         ["common", "libs/common"],
         ["platform-csharp", "libs/platform/csharp"],
     ]) {
         const folder = join(packages, name);
         mkdirSync(folder, { recursive: true });
         copyFileSync(join(root, path, "package.json"), join(folder, "package.json"));
-        if (name !== "csharp") {
-            copyFileSync(join(root, path, "tsonic.json"), join(folder, "tsonic.json"));
-            cpSync(join(root, path, "src"), join(folder, "src"), { recursive: true });
-        }
+        copyFileSync(join(root, path, "tsonic.json"), join(folder, "tsonic.json"));
+        cpSync(join(root, path, "src"), join(folder, "src"), { recursive: true });
     }
     const service = process.env.TSONIC_SERVICE;
     if (service) {

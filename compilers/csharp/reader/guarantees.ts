@@ -1,4 +1,3 @@
-import { Unknown, Required } from "@source/conditions";
 import { base } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Type } from "./packages/signatures";
@@ -100,10 +99,8 @@ export function operation(item: mut<Item>, source: Assembly, result: Type, input
         item.link.raw = true;
     }
     if (source.raw || source.attrs.has(parent, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute")) {
-        item.condition = new Required();
+        item.whole("requires", "required");
     } else if (noCondition(source, item.link.owner, parent, result, inputs)) {
         item.whole("requires", "nothing");
-    } else {
-        item.condition = new Unknown();
     }
 }
