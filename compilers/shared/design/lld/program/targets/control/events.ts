@@ -566,6 +566,8 @@ export class Outcomes {
     /** [lld] Close from this precise suspended or unopened state. */
     readonly closed: Outcome | null;
     /** [lld]
+     * Enter the supplied ends for contents removed by this operation,
+     * including a cleared list or a truncated range, even without a failed outcome.
      * At a Store or Update replace point, enter this work before
      * completing the store. A plain initialization has no replacement.
      * Its successful completion carries the initialization's changes

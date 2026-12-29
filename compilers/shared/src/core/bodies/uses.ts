@@ -63,6 +63,7 @@ import {
     Element,
     Projection,
     Read,
+    Coalesce,
     AppendRange,
     Call as InvokeValue,
     Wait,
@@ -73,6 +74,7 @@ import {
 } from "./expressions.js";
 import type { Child, OpenQuotation, OpenScalar, Pause, Site, Structure } from "./links.js";
 import {
+    Acquire,
     Install,
     ExpressionRef,
     Observe,
@@ -84,7 +86,7 @@ import {
     sameNode,
 } from "./structure.js";
 import { Value } from "./ways.js";
-import { PatternCheck, Store, Update, type StatementKind } from "./statements.js";
+import { Destructure, Offer, PatternCheck, Store, Update, type StatementKind } from "./statements.js";
 
 export { observedPresence } from "./operands.js";
 
@@ -275,11 +277,13 @@ export function orderedActionUses(body: Body, facts: Facts, id: ActionId): List<
 // A prefix sum over phases in each reference family makes every checked
 // lookup independent of source order and the positions of neighboring rows.
 class PhaseUses {
+    unnamed: boolean;
     previous: boolean;
     operations: IdList<OperationRow>;
     children: List<Child>;
 
-    constructor() {
+    constructor(acquire: boolean) {
+        this.unnamed = acquire;
         this.previous = false;
         this.operations = new IdList<OperationRow>();
         this.children = createList<Child>();
@@ -347,7 +351,7 @@ class PhaseIndex {
         for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
             const site: borrow<Site> = rowAt(tree.statements, i).site;
             for (let j: uint32 = 0; j < rowCount(site.phases); j += 1) {
-                appendRow(phases, new PhaseUses());
+                appendRow(phases, new PhaseUses(is<Acquire>(rowAt(site.phases, j))));
             }
             statements.append(rowCount(phases));
         }
@@ -356,7 +360,7 @@ class PhaseIndex {
             const site: borrow<Site> = rowAt(tree.expressions, i).site;
             appendRow(inputs, new InputUse(new ExpressionRef(tree.owner, i), site));
             for (let j: uint32 = 0; j < rowCount(site.phases); j += 1) {
-                appendRow(phases, new PhaseUses());
+                appendRow(phases, new PhaseUses(is<Acquire>(rowAt(site.phases, j))));
             }
             expressions.append(rowCount(phases));
         }
@@ -397,6 +401,17 @@ class PhaseIndex {
         return rowAt(this.inputs, child.position);
     }
 
+    // Count the operand at its declared take even when the proof consumes
+    // its value at a later invocation or suspension.
+    private name(this: mut<PhaseIndex>, owner: Occurrence, point: Point): boolean {
+        const position = this.position(point);
+        if (position === null || !sameNode(owner, point.node)) {
+            return false;
+        }
+        editRow(this.phases, position).unnamed = false;
+        return true;
+    }
+
     private attach(
         this: mut<PhaseIndex>,
         code: Verified,
@@ -413,7 +428,7 @@ class PhaseIndex {
                 return false;
             }
             const take = edge.take;
-            if (this.position(take) === null || (!sameNode(take.node, owner) && !sameNode(take.node, id))) {
+            if ((!sameNode(take.node, owner) && !sameNode(take.node, id)) || !this.name(take.node, take)) {
                 return false;
             }
             const test = edge.decision;
@@ -544,7 +559,14 @@ class PhaseIndex {
         return old === null && target.same(place);
     }
 
-    private access(code: Verified, node: ExpressionRef, site: Site, at: Point | null, after: Point | null): boolean {
+    private access(
+        this: mut<PhaseIndex>,
+        code: Verified,
+        node: ExpressionRef,
+        site: Site,
+        at: Point | null,
+        after: Point | null,
+    ): boolean {
         let proof = new AccessProof(at);
         for (let i: uint32 = after === null ? 0 : after.phase + 1; i < rowCount(site.phases); i += 1) {
             const point = new Point(node, i);
@@ -552,7 +574,7 @@ class PhaseIndex {
                 return false;
             }
         }
-        return proof.complete();
+        return proof.complete() && (at === null || this.name(node, at));
     }
 
     link(this: mut<PhaseIndex>, code: Verified, makers: Fillers): boolean {
@@ -613,15 +635,34 @@ class PhaseIndex {
         for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
             const statement = rowAt(tree.statements, i);
             const children = statementInputs(statement);
-            if (!this.attach(code, makers, new StatementRef(tree.owner, i), children, null)) {
+            const node = new StatementRef(tree.owner, i);
+            if (!this.attach(code, makers, node, children, null)) {
                 return false;
             }
             const kind: borrow<StatementKind<Child, Pause, Point>> = statement.kind;
+            if (is<Destructure<Child>>(kind)) {
+                for (let j: uint32 = 0; j < rowCount(kind.parts); j += 1) {
+                    if (!this.name(node, rowAt(kind.parts, j).acquire)) {
+                        return false;
+                    }
+                }
+            } else if (is<PatternCheck<Child>>(kind)) {
+                const delivery = kind.delivery;
+                if (delivery !== null && !this.name(node, delivery.acquire)) {
+                    return false;
+                }
+            } else if (is<Offer<Child, Pause>>(kind) && !this.name(node, kind.transfer)) {
+                return false;
+            }
             const place = statement.destination;
             if (is<Store<Child>>(kind)) {
                 const previous = kind.previous;
                 const old = previous === null ? null : previous.old;
-                if (place === null || !this.destination(code, makers, kind.install, kind.place.take, place, old)) {
+                if (
+                    place === null ||
+                    (old !== null && !this.name(is<ExpressionRef>(old.node) ? kind.value.expression : node, old)) ||
+                    !this.destination(code, makers, kind.install, kind.place.take, place, old)
+                ) {
                     return false;
                 }
                 const condition = kind.condition;
@@ -642,7 +683,11 @@ class PhaseIndex {
                 }
                 editRow(this.inputs, kind.place.expression.position).location(place);
             } else if (is<Update<Child>>(kind)) {
-                if (place === null || !this.destination(code, makers, kind.install, kind.place.take, place, kind.old)) {
+                if (
+                    place === null ||
+                    !this.name(node, kind.old) ||
+                    !this.destination(code, makers, kind.install, kind.place.take, place, kind.old)
+                ) {
                     return false;
                 }
                 editRow(this.inputs, kind.place.expression.position).location(place);
@@ -654,6 +699,12 @@ class PhaseIndex {
             const row = rowAt(tree.expressions, i);
             const node = new ExpressionRef(tree.owner, i);
             const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+            if (is<Coalesce<Child>>(kind)) {
+                const acquire = kind.acquire;
+                if (acquire !== null && !this.name(node, acquire)) {
+                    return false;
+                }
+            }
             if (is<Read>(kind) && !this.access(code, node, row.site, kind.acquire, null)) {
                 return false;
             }
@@ -680,6 +731,11 @@ class PhaseIndex {
                 invoke = suspend;
             }
             if (!this.attach(code, makers, node, children, invoke)) {
+                return false;
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(this.phases); i += 1) {
+            if (rowAt(this.phases, i).unnamed) {
                 return false;
             }
         }

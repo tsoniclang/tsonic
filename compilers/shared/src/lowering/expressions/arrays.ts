@@ -6,7 +6,7 @@ import {
     Initializer,
 } from "../../core/bodies/expressions.js";
 import type { Child } from "../../core/bodies/links.js";
-import { Enter, Install } from "../../core/bodies/structure.js";
+import { Enter, Install, ProofOnly } from "../../core/bodies/structure.js";
 import { Complete as CompletePhase, Invoke as InvokePhase } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -67,7 +67,7 @@ export function extentOf(frame: mut<Frame>, term: TypeId): ConstantId {
 
 // The number of elements that a list has now.
 function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): SlotId {
-    const held = read(frame, node, list, readPassing);
+    const held = read(frame, node, list, readPassing, new ProofOnly());
     let inputs = new IdList<Taken>();
     const receiver = frame.builder.rows.taken.add(held);
     inputs.append(receiver);
@@ -198,7 +198,7 @@ export class Fill implements ImplicitlyCopyable {
             appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(position, child, install));
         }
         const place = frame.builder.place(target);
-        const held = read(frame, part.node, place, mutablePassing);
+        const held = read(frame, part.node, place, mutablePassing, new ProofOnly());
         let inputs = new IdList<Taken>();
         inputs.append(frame.builder.rows.taken.add(held));
         let operation: ListActionKind = listPush;
