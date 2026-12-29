@@ -1,7 +1,7 @@
 ---
 title: "Naming the source of a borrow"
 description: "An origin names an input whose storage must remain available while a result is in use. The function signature tells callers which inputs the result can depend on."
-spec: ["OWNERSHIP.md", "lld/01-source-to-signatures.md", "lld/03-ownership.md"]
+spec: ["OWNERSHIP.md", "LANGUAGE.md"]
 ---
 
 ## Identify the source

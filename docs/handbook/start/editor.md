@@ -1,7 +1,7 @@
 ---
 title: "TypeScript editors"
 description: "Resolve the language names and installed libraries in an editor."
-spec: ["lld/21-command.md"]
+spec: ["../../cli/command/design/21-command.md"]
 ---
 
 ## Open the project folder

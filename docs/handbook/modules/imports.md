@@ -1,7 +1,7 @@
 ---
 title: "Files, imports and exports"
 description: "Give one file a small public interface. Use its functions, constants and types in another file."
-spec: ["lld/13-modules.md", "LANGUAGE.md"]
+spec: ["LANGUAGE.md"]
 ---
 
 ## Import a named function

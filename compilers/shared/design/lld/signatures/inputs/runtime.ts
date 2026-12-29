@@ -14,11 +14,7 @@ import type { Item } from "../../source/items.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
-export function action(types: Types, type: TypeId): boolean {
-    design();
-}
-
-export function registration(types: Types, type: TypeId): boolean {
+export function installer(types: Types, type: TypeId): boolean {
     design();
 }
 

@@ -15,10 +15,6 @@ import { type ExpressionId } from "../rows/expressions.js";
 import { type LocalId } from "../rows/locals.js";
 import { type Bound, Relaying } from "../rows/statements.js";
 
-export function waiting(context: Context): boolean {
-    design();
-}
-
 export class Visited implements ImplicitlyCopyable {
     readonly source: ExpressionId;
     readonly element: TypeId;

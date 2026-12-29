@@ -1,7 +1,7 @@
 ---
 title: "Write native files"
 description: "Use a local C# function, then ship a native operation in an npm package and test it from an application."
-spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/14-descriptions.md"]
+spec: ["BOUNDARIES.md", "LANGUAGE.md"]
 ---
 
 ## Give a program a native function

@@ -1,7 +1,7 @@
 ---
 title: "Generic functions"
 description: "A type parameter gives a function a name for a type that its caller supplies. One body can then work with several kinds of data."
-spec: ["GENERICS.md", "lld/05-generics.md", "OWNERSHIP.md"]
+spec: ["GENERICS.md", "OWNERSHIP.md"]
 ---
 
 ## Read different kinds of lists

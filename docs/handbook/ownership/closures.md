@@ -1,7 +1,7 @@
 ---
 title: "What an arrow holds"
 description: "An arrow can refer to names declared outside its body. Each outside place it needs is a capture. A plain arrow borrows its captures."
-spec: ["lld/06-closures.md", "OWNERSHIP.md"]
+spec: ["OWNERSHIP.md"]
 ---
 
 ## Read from the surrounding function

@@ -1,7 +1,7 @@
 ---
 title: "Type patterns and public fields"
 description: "Use `is` to test the type of a value. Use `has` when several possible types have fields you want to read."
-spec: ["lld/20-records-and-patterns.md", "lld/04-unions.md", "VALUES.md"]
+spec: ["LANGUAGE.md", "VALUES.md"]
 ---
 
 ## Match an exact type

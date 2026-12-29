@@ -66,7 +66,7 @@ program behavior.
 C# consumes `Bound.check(test)` and typed attribute requests. Class payloads accept explicit alignment. The C ABI accepts integer, boolean and float32/64 arguments and results, plus void results. Signatures without a defined C representation receive `CSHARP_ATTRIBUTE`. Reader-backed attributes currently
 require representable C# identifiers, constants and CLR destinations.
 Structural aliases and their members lack distinct CLR metadata owners.
-Generated constructors are methods and generated class layouts are structs. Part 27 requires a marker-site refusal when the requested metadata owner is absent. The command regressions cover aliases, constructor-only and class-only destinations.
+Generated constructors are methods and generated class layouts are structs. The attribute contract requires a marker-site refusal when the requested metadata owner is absent. The command regressions cover aliases, constructor-only and class-only destinations.
 A property-only request fails where an address is needed. Deprecation
 survives erasure as an escaped comment. The C# packages in libs supply SIMD, memory, pointers
 and JSON. The reader reports an absent target at import. Checking the

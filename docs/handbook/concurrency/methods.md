@@ -1,7 +1,7 @@
 ---
 title: "Async methods and arrows"
 description: "Start a task from a method or an arrow. Choose what the task takes with it before its first wait."
-spec: ["lld/15-iteration-and-async.md", "lld/06-closures.md", "lld/09-concurrency.md"]
+spec: ["RESOURCES.md", "OWNERSHIP.md"]
 ---
 
 ## Read an object in a method

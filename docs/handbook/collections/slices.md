@@ -1,7 +1,7 @@
 ---
 title: "Slices"
 description: "A slice gives access to part of an array or list without copying its elements. Use a slice when a function needs the values and does not need to change how many there are."
-spec: ["lld/17-arrays.md", "OWNERSHIP.md"]
+spec: ["VALUES.md", "OWNERSHIP.md"]
 ---
 
 ## Take part of a list

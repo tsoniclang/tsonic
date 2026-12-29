@@ -1,7 +1,7 @@
 ---
 title: "Missing values"
 description: "Write null for a missing value and include it in the type. Test for it before using the value, or give a default."
-spec: ["VALUES.md", "LANGUAGE.md", "lld/04-unions.md"]
+spec: ["VALUES.md", "LANGUAGE.md"]
 ---
 
 ## Leave room for a missing value

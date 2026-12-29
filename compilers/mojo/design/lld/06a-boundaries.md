@@ -4,13 +4,13 @@ Use the [reader](06-libraries.md) for every declaration. Numbers continue from p
 
 ## 13. Selected archive calls
 
-Use shared part 14 §4, Linking a symbol from an archive. The ordinary
+Use the rules for binding an archive symbol. The ordinary
 typed declaration carries a symbol, a key into the declaring library's
 archive table and any byte-count input positions. The table supplies
 the system calling convention and the path for each supported target. The shared
 checker owns the declaration restrictions and caller acknowledgement.
 A checked reader in the provider owns status dispatch, ranges, failure
-take and release under shared part 16 §5. It is an ordinary program body
+take and release under the library contract. It is an ordinary program body
 and participates in normal reachability. Neither the callee name nor a
 particular host operation chooses an implementation.
 
@@ -104,7 +104,7 @@ separate limit checks of §6.
 
 ## 15. Foreign calls
 
-Apply [part 14 §4](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/14-descriptions.md#foreign-calls)
+Apply [the foreign call rules](../../../../docs/handbook/modules/platform-bindings.md)
 at the declaration and again at the selected link. An installed module
 uses its defining type, overload, calling convention and origins from
 §§3–7 and 14. A typed native provider uses §8. A direct C call needs
@@ -166,7 +166,7 @@ A process slot is an ordinary package call. Preserve its checked factory, transf
 
 ## 17. One route to a native declaration
 
-Shared parts 13 and 14 give both explicit files and installed
+The module and external contracts give both explicit files and installed
 modules to the ordinary import reader (§2 and §2.1). Each checked
 overload has its native identity there. Bind its exact id once.
 Use the same selection for a direct import, alias or re-export.
@@ -257,7 +257,7 @@ The raw author must establish the exact source rights, initialized extent, align
 Use the immutable role `pointer.Pointer` for an implicitly copied
 `Pointer[T, MutUntrackedOrigin]`. Keep each pointer's actual closed
 element type. Do not substitute a host integer or a pointer to a
-temporary. The caller holds the part 30 obligations in every mode.
+temporary. The caller holds the memory contract obligations in every mode.
 
 - `pointer.read` reads p[] once. Copy the whole representation while
   the address is live. `pointer.write` passes an independent complete
@@ -288,14 +288,14 @@ Mojo 1.3 declares this operation with no access to the origin. Its
 result retains the address space and origin. Therefore the conversion
 itself needs no claim of size, alignment or initialization, including
 at the end of storage. It grants no access. Each later operation still
-requires its own [part 30](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/30-memory.md)
+requires its own [the storage contract](../../../../libs/packages/memory/design/LLD.md)
 acknowledgement and facts for the new element type. Free only through
 the original allocation contract. Check a round trip, a changed
 element stride and conversion without access at the end of storage.
 
 ### First address of a slice
 
-For shared parts 16 and 30 select `pointer.address` by its checked
+For the library and memory contracts select `pointer.address` by its checked
 role. Use the supplied span once. Its `unsafe_ptr` already includes
 the offset, even at the end. Never take the address of the span
 itself, index it, copy elements or make an exclusive loan for a read.

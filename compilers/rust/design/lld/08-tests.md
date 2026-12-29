@@ -87,7 +87,7 @@ Exercise the cursor with a match at an empty boundary and a native iterator. Che
 
 Run the same generator with a throwing inner finalizer and an enclosing catch twice. Exhaustion enters the catch. Early break reports the failure to the closer. Add a local handler inside the finalizer as a control. Compare an owning first argument followed by failure with failure after entry to the callee.
 
-- **Every accepted inline case with an entry has an output.** For accepted libraries without calls, first check the original projects and all their closed entries, including module forests and declared native providers. Also use shared part 12's `everyOutput` on all inline sources. Select all its closed entry positions. Only a repeated name in a group asks for individual selections. An empty selection supplies no library. Report other refusals, including any singleton failure. Build the emitted libraries with `cargo check` in the usual batches with native support and without invented calls. Check Cargo warnings and errors as for called cases.
+- **Every accepted inline case with an entry has an output.** For accepted libraries without calls, first check the original projects and all their closed entries, including module forests and declared native providers. Also use the shared test plan's `everyOutput` on all inline sources. Select all its closed entry positions. Only a repeated name in a group asks for individual selections. An empty selection supplies no library. Report other refusals, including any singleton failure. Build the emitted libraries with `cargo check` in the usual batches with native support and without invented calls. Check Cargo warnings and errors as for called cases.
 - **Signatures.** Build all closed entries supplied by `everyOutput` above. Compare the generic and written programs of shared `generated/forms` with and without guards for sequence and task inputs. Shared `generated/written` also checks the corpus instances against the types written out. These checks cover the signatures those programs use.
 - Compare calls under dev, release and both Miri models as applicable (section 4).
 - Batch cases in a crate with separate modules for types and functions. Print one line per call.
@@ -95,7 +95,7 @@ Run the same generator with a throwing inner finalizer and an enclosing catch tw
 - **No list of exceptions.** The shared pending list is empty. Every callable case must run. After the answers match, pass exactly the original shared called rows to `checkForms`. Keep Rust-only controls out of the form inventory. A compiler failure, warning, unexpected refusal or incorrect result fails the run.
 - **The boundary module** has a native file in Rust. `support/boundary/links.mjs` supplies the bindings for `support/boundary/native.rs`. Keep the callback type directly at its thread-local slot. An isolated case that needs only the other operations must build without an unused alias. Each case includes the complete native fixture and can leave other cases’ operations unused. In `support/join.mjs` allow dead_code on that private boundary module alone. All generated code outside that fixture stays under the full warning check.
 - **A pending task.** `later` of the shared adapter is `wait::sleep(0)`, which needs a later turn.
-- Check ready waits inline, immediate disposal and close error precedence under part 0, Where targets may differ.
+- Check ready waits inline, immediate disposal and close error precedence under the allowed target differences.
 - **No lost block.** `support/heap.rs` compares live blocks and bytes before and after each call, including
   release of the result or failure. It checks allocation size and alignment
   on deallocation with a header in ordinary builds. Under Miri the same
@@ -125,7 +125,7 @@ their first step and while a loan is used only by a finalizer in the
 Rust programs group. Also cover a worker whose last background task
 starts another. Call a Rust export without a selected executor.
 
-**Evidence for the backend.** Apply [part 12, Evidence for a rule, a form and a target](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/12-cases.md#evidence-for-a-rule-a-form-and-a-target). Observe the actual result, effect or located refusal against the independent expectation. Use the same rule for any exception.
+**Evidence for the backend.** Apply [the evidence requirements](../../../../tests/TESTING.md#observations-across-targets). Observe the actual result, effect or located refusal against the independent expectation. Use the same rule for any exception.
 
 ## 4. Native runs
 
@@ -210,8 +210,8 @@ ignored or failed results and any timeout fail the run.
 
 ## 5. Structure
 
-- Check part 1's exact inventory and part 24, Files. Resolve aliases, relative paths, type imports, re-exports, generated and transitive dependencies. Check symbols, members and construction. Compile an allowed reader per group.
-- Reject a checker re-export, private constructor, hidden table, checked write, fabricated proof, missing answer defaulted to false or second route selector matching work. Verify reached demand and exhaustive part 0 dispatch.
+- Check part 1's exact inventory and the import restrictions. Resolve aliases, relative paths, type imports, re-exports, generated and transitive dependencies. Check symbols, members and construction. Compile an allowed reader per group.
+- Reject a checker re-export, private constructor, hidden table, checked write, fabricated proof, missing answer defaulted to false or second route selector matching work. Verify reached demand and exhaustive the checked program dispatch.
 - Enforce layer order, no cycles or dead declarations and function limits of 120 lines and five inputs.
 - Enforce 1,050 lines per file and 20 units per folder including tests. Keep subject groups, including three repeated first words.
 - Limit raw address and cast rows to [G1](03-loans-and-releases.md#5-rules-for-loans). Admit safe bindings and inputs only under G2. Reject a raw address in a reference-only adapter, a pointer cast in a numeric row, a misplaced reference mark and a calling convention from a third producer. Exercise renamed imports. Check that each registered label owner declares the class.
@@ -223,11 +223,11 @@ Measure release costs with link-time optimization off. Small runtime checks,
 accessors and numeric operators carry `#[inline]` so callers in another crate
 can optimize the success path. Failure constructors stay cold and out of line.
 Measure the selected library bodies for strong and weak ownership. Check one end for the final claim.
-Execute each Bound per part 0, including test builds.
+Execute each Bound per the checked program, including test builds.
 
 Compare release output with handwritten Rust using the same algorithm, input, checks and observable result. For `counted` and `removals` use the two-buffer ordered map on both sides. An unordered table omits the required insertion order. For `nested` start and wait for a public task on both sides. Measure frame sizes before that adapter.
 
-Apply [shared part 12, Cost on each target](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/12-cases.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
+Apply [the shared timing limits](../../../shared/design/hld/verification.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
 
 - `words` at 1.25. The loop compares row and name. Shared permits a direct read of name. The current row still needs its checked text claim and release. Handwritten Rust compares a borrowed string.
 - `joined` at 1.5. Each element claims and releases a Text. The Rust client stores borrowed slices.
@@ -236,7 +236,7 @@ Apply [shared part 12, Cost on each target](https://github.com/tsoniclang/tsonic
 - `cuts` at 3.0. The library cursor keeps its source. Slice must check both sources and their order at the call site. The Rust client gets two local offsets and counts bytes in a borrowed range.
 - `passed` and `stored` at 2.50. A parameter or field hides the producer. Its erased round costs one indirect call per item. A loop over a known local maker needs none. On Rust `51a260716` the two pairs took 84,341 and 84,831 ns for 100,000 inputs against 35,301 and 35,480 ns by hand. A program-wide enum would duplicate the round for every producer and consumer pair.
 
-Use the five shared inputs, clock declaration and clock rules of part 12,
+Use the five shared inputs, clock declaration and clock rules of the shared test plan,
 Cost on each target. Rust owns the matching `hand.rs` files and the clock
 implementation. Only add the four Rust exit controls to the waits input.
 Include the labelled break and its owner release in the operations pair.
@@ -306,7 +306,7 @@ of nested futures and the storage retained by suspended generators against
 native equivalents. Exercise projected loans through a moved owner handle
 and through disjoint elements under both Miri models.
 
-Exercise all admitted loan, owner, interface and guard placements. Run shared part 12 Loan crossings with a real pause. Compare named and inline owners, a view and reassigned holders. Count index evaluations and ends on delivery, failure and close. Unsupported backing on one branch or interference by a callback must fail before emission. Reject a synchronous guard across suspension at publication.
+Exercise all admitted loan, owner, interface and guard placements. Run the shared loan crossing tests with a real pause. Compare named and inline owners, a view and reassigned holders. Count index evaluations and ends on delivery, failure and close. Unsupported backing on one branch or interference by a callback must fail before emission. Reject a synchronous guard across suspension at publication.
 
 What Rust does not check has a program for each of the rules G1 to G8 whose result, trace or finding of Miri would show a broken one:
 
@@ -359,13 +359,13 @@ Compile callable and public cases in actual Cargo projects. Verify declarations,
 | Program | Required observation |
 | --- | --- |
 | for of a subview, map with gaps, set, non-BMP scalar and both producer kinds | one request per round. Save the current position through a reading finalizer. Test empty, null item, continue, nested break, failure and close. User Indexed retains every call. |
-| `s=s+(p?part():".")` | verify part 0 Prefix links across calls, choices, waits and Widen. Double rounds. Count bytes and ends. Fail before and after Replace and check old then installed text. For `s=s+indentOf(s)` test a finished read with a kept copy. Check one detachment per sharing and unchanged aliases. |
+| `s=s+(p?part():".")` | verify the checked program Prefix links across calls, choices, waits and Widen. Double rounds. Count bytes and ends. Fail before and after Replace and check old then installed text. For `s=s+indentOf(s)` test a finished read with a kept copy. Check one detachment per sharing and unchanged aliases. |
 | `xs=[...xs,x]` | count elements, bytes and owner ends, including failures either side of Replace. Check fresh and reused capacity. Require linear growth only with canGive for lists and text. Check ordinary copies for overlap and `s=s+s`. |
 | `yield make()` | close before claim and after claim. Test the same ready home once, including a failing item end. |
 | `await child()` and waiting producer | race close with unread, failed and late deliveries. Fail first and later cleanup. Verify FailedEnd, no second close, correct recipient and exhausted requester. |
 | constructor catches, then finishes or escapes | partial order, whole hook after last field, result kept through finally, no extra Complete |
 | work started by task and handler ends | drain or close through quiescence. Check listener, exact stderr line and exit status for an uncaught failure. |
-| each part 0 Language faults check | exact message at catch and rethrow. Include a foreign lone surrogate and an earlier non-BMP scalar in the source location. |
+| each checked Language faults check | exact message at catch and rethrow. Include a foreign lone surrogate and an earlier non-BMP scalar in the source location. |
 
 These are acceptance requirements. Record observed traces and tool versions separately. A missing run remains open.
 

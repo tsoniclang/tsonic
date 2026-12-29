@@ -124,7 +124,7 @@ only a different overload of the same constructor is called.
 
 ## 15. Foreign operations
 
-Apply [shared part 14 §4](../../../shared/design/legacy/lld/14-descriptions.md)
+Apply [the external declaration rules](../../../../docs/language/BOUNDARIES.md)
 to every library. The import reader owns .NET identity, direction, lifetime
 and physical layout. The generator owns any selected P/Invoke adapter,
 its cleanup and its unsafe inventory. Do not add a package-specific
@@ -157,7 +157,7 @@ partial failure cleanup, before admitting a foreign binding.
 ## 16. Runtime operations
 
 Read the reached ExternalId and `program.external(id).rules` first.
-Use only [shared writer boundaries](../../../shared/design/legacy/lld/program/writers.md#selected-boundaries).
+Use only [shared writer boundaries](../../../shared/design/hld/writers.md).
 Use the device plan in part 9 and the exact SIMD, unfilled memory
 and pointer obligations in part 10. Parts 5 and 5a own task suspension,
 uncaught reporting and executor input. Section 18 owns host conversion
@@ -246,7 +246,7 @@ local implementation. Only an archive can supply a foreign symbol.
 
 ## 21. Explicit C# source imports
 
-The shared collector in parts 13, 14 and 21 asks Target.sourceEnding()
+The shared collector in the module, external and command contracts asks Target.sourceEnding()
 for the exact suffix .cs. Target.ending() independently supplies .cs
 for existing declared providers until their removal. Neither path probes
 an adjacent file on a failed reader lookup.
@@ -273,7 +273,7 @@ real containing namespace, including the global namespace. Report
 invalid source at the import. Retain each unsupported member's own
 diagnostic without rejecting its usable siblings.
 
-Require the source compilation policy below and the shared part 14
+Require the source compilation policy below and the external contract
 evidence for a source operation. Respect RequiresUnsafe. Preserve the condition
 on excluded operations including DllImport and LibraryImport without
 a compiler guarantee. A referenced assembly gains no source proof.

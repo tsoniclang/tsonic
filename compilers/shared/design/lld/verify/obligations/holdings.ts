@@ -10,10 +10,6 @@ import { type Duty } from "../state/evidence.js";
 import { type StateId } from "../state/state.js";
 import { type SubjectId, type Subjects } from "../state/subjects.js";
 
-export function usual(subjects: Subjects, subject: SubjectId): StateId {
-    design();
-}
-
 export function mergedHolding(
     subjects: Subjects,
     key: SubjectId,

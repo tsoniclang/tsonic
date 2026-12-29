@@ -1,7 +1,7 @@
 ---
 title: "Arithmetic, overflow and division"
 description: "Use whole numbers to count complete groups and floating-point numbers to keep a fraction. Decide where a result outside the range of its type should stop a calculation."
-spec: ["VALUES.md", "lld/08-failure.md"]
+spec: ["VALUES.md", "RESOURCES.md"]
 ---
 
 ## Calculate a price

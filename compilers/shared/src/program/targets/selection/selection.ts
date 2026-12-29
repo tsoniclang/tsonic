@@ -1,7 +1,7 @@
 import type { Requirement } from "../../../core/storage/layout.js";
 import { CallScope, Invocations, type Reached } from "./invocations.js";
 import type { ExternalId } from "../../../core/storage/key.js";
-import { Driver } from "../../rows/driver.js";
+import { Driver, DriverBodies } from "../../rows/driver.js";
 import { Graph } from "../../../base/order/graph.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Id } from "../../../base/identity/id.js";
@@ -104,7 +104,7 @@ function selectedExternal(index: DemandIndex, id: ExternalId | null): ExternalId
 function selectedDriver(roots: Driver, index: DemandIndex, bodies: BodyList, executor: Reached): Driver {
     const start = roots.start;
     return new Driver(
-        start !== null && index.body(bodies.instance(start)) ? start : null,
+        new DriverBodies(start !== null && index.body(bodies.instance(start)) ? start : null, index.install),
         executor.any() ? roots.executor : null,
         selectedExternal(index, roots.uncaught),
         selectedExternal(index, roots.host),

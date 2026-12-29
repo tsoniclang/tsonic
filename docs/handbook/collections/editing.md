@@ -1,7 +1,7 @@
 ---
 title: "Insert, remove and take elements"
 description: "Choose a list operation by where an item belongs and whether you need the old value. Removing an item closes the gap."
-spec: ["lld/17-arrays.md", "RESOURCES.md", "OWNERSHIP.md"]
+spec: ["VALUES.md", "RESOURCES.md", "OWNERSHIP.md"]
 ---
 
 ## Insert an item

@@ -63,7 +63,15 @@ export class Demand implements ImplicitlyCopyable {
 }
 
 export class DemandIndex {
-    constructor(program: Program, bodies: BodyList, entries: List<Entry>, demand: List<Demand>) {
+    readonly install: InstanceId | null;
+
+    constructor(
+        program: Program,
+        bodies: BodyList,
+        entries: List<Entry>,
+        demand: List<Demand>,
+        install: InstanceId | null,
+    ) {
         design();
     }
 

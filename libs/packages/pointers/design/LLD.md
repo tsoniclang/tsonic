@@ -1,6 +1,6 @@
 # Plain addresses and allocation
 
-[Storage and addresses](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/30-memory.md)
+[Storage and addresses](../../memory/design/LLD.md)
 defines the contracts, including the owner's last visible use.
 The three native providers expose addresses. JavaScript cannot
 represent the required address and lifetime contract.

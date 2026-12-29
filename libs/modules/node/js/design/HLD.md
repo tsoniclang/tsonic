@@ -6,7 +6,7 @@ Services depend on the matching globals provider and common. A URL used by HTTP 
 A Tsonic program imports `node:fs` to use the installed library. Its absence
 is LINK07. On JavaScript, `"fs"` denotes Node itself. A wrapper imports that
 module directly. The target neither chooses this package nor rewrites its API.
-See Tsonic parts 13, 14 and 16.
+See Tsonic the module, external and library contracts.
 
 A program can change target by installing another implementation of the same
 library version for the modules it offers. Names, types, ownership, failure points and specified behavior

@@ -1,7 +1,7 @@
 ---
 title: "Bounds of numeric types"
 description: "A numeric bound lists the types a caller can choose for one calculation. Each call chooses one of them for the whole body."
-spec: ["GENERICS.md", "lld/05-generics.md", "VALUES.md"]
+spec: ["GENERICS.md", "VALUES.md"]
 ---
 
 ## Sum integers and decimals

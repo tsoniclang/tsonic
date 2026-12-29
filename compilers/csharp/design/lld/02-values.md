@@ -18,7 +18,7 @@ Layout determines size, shape, boxing, unions and views. The modules in src/emit
 
 ## 2. The form of each type
 
-Reserve each demanded closed TypeId before its dependencies. Use only part 24
+Reserve each demanded closed TypeId before its dependencies. Use only the writer interface
 selection.contents for inline edges. Choose indirection before size, offsets,
 alignment, stride, empty storage and permitted copy and end operations.
 Check sizes before allocation or addressing. Give empty values distinct cells
@@ -122,11 +122,11 @@ the checked handoff. An omitted slot has no assignment, declaration or end.
 * Foreign managed references remain typed references. A disposable
   keeps its checked release protocol, including on partial construction.
   Exhausted storage and unrepresentable dynamic allocation sizes are
-  terminal platform resource failures under shared part 0.
+  terminal platform resource failures under the checked program.
 
 Give each closed record and class its declared fields, including private
 ones. Use the constructor receiver and complete construction proof
-of part 24, State. Group only a proven run, in store order. Otherwise
+of the storage facts. Group only a proven run, in store order. Otherwise
 emit each operation. Preserve the identity allocation and partial ends.
 For `{b:f(),a:g()}` write `B=F()` before `A=G()` even in layout A,B.
 Indirect storage gives a value record no identity.
@@ -218,7 +218,7 @@ Select one ABI per emitted closed layout. A closed specialization can differ fro
 
 Use one storage decision per connected representation group. Query
 `storage(program, selected)` once. For each list slot use
-`needs(group(selected.loans.nodes.slot(body, slot)))` from part 24 §3.
+`needs(group(selected.loans.nodes.slot(body, slot)))` from the writer interface.
 Null selects array and count. Every owner of a group uses one layout.
 Pass a synchronous unretained read input by ReadOnlySpan over that layout.
 If the input projects a range for a managed slice consumer, carry the
@@ -268,7 +268,7 @@ A view neither owns nor releases elements.
   a managed array, starting offset and unsigned count for persistence.
   A mutable
   slice permits element changes alone. For `xs.slice(i)` check the start against the count.
-  For `xs.slice(i,j)` check order before the upper bound, as in part 0,
+  For `xs.slice(i,j)` check order before the upper bound, as in the checked program,
   Part or PartToChange. Add the offset only after the checks. `Split` admits the count and creates two
   disjoint subranges in one operation. Use bounds proofs only for the exact
   closed extent. Moving native data invalidates no live loan in a verified
@@ -310,7 +310,7 @@ tie and notation rules of Join of a float. Write to the measured span.
 
 ### Text and list replacement
 
-Use part 0, Prefix links and Capacity and cost. Index `prefix(write)` by
+Use the prefix links and capacity bounds. Index `prefix(write)` by
 step. Use Direct or the Arm store selected by the executed choice.
 Preserve every transfer and Widen tag. A choice of suffix needs no new
 prefix. Read `canGive` at the supplying Copy or first copying append.
@@ -397,7 +397,7 @@ clears detached ranges before ending the source.
 
 ### Read-only projections and empty owners
 
-Read `nesting(verified,reads).at({operation,order})` as in part 24, Files.
+Read `nesting(verified,reads).at({operation,order})` as in the import restrictions.
 Request once per body. Use Ordered for left-to-right value reads and Late
 for delayed or mixed reads. Nest a consecutive suffix with `here`.
 Only a use of the whole slot qualifies, whether named directly or as
@@ -465,7 +465,7 @@ A list header and a loan cell cut layout recursion. An empty local delivery set
 does not exclude outside values. Use the rule in part 4.
 
 Keep unsigned counts. A required CLR array, span or string that cannot
-fit exhausts resources under part 0. Check the requested length before
+fit exhausts resources under the checked program. Check the requested length before
 narrowing, including at adapters, and use the actual array limit when
 allocating. Do not convert this event into a catchable language error.
 Exercise an oversized count without reading any element. Use a managed

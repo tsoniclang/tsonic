@@ -1,7 +1,7 @@
 ---
 title: "Sharing ownership"
 description: "Keep one object alive while several parts of a program need it. Copy a handle to add an owner and move it to pass ownership on."
-spec: ["RESOURCES.md", "lld/09-concurrency.md"]
+spec: ["RESOURCES.md"]
 ---
 
 ## Give two owners one value

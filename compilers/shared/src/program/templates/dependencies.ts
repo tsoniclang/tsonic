@@ -165,7 +165,7 @@ export function origin(bindings: Bindings, step: Step): Span {
 }
 
 // Without this step the check still gives an answer. A step without a site is the request itself.
-export function optional(step: Step): boolean {
+function optional(step: Step): boolean {
     if (is<Question>(step)) {
         return !step.needed;
     }

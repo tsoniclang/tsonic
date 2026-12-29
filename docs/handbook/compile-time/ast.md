@@ -1,7 +1,7 @@
 ---
 title: "Reading types with ast"
 description: "A library that writes JSON, builds a query or checks a form needs the names and types of your fields. `ast` gives them to code that runs in the compiler."
-spec: ["lld/22-ast.md", "lld/07-evaluation.md", "GENERICS.md"]
+spec: ["LANGUAGE.md", "GENERICS.md"]
 ---
 
 ## Compare two types

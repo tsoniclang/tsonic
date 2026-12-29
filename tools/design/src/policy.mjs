@@ -222,26 +222,40 @@ function consumers({ source }, rules, shared) {
     }
 }
 
-export function dependencies(source, hld, moving = false) {
+function tables(hld) {
+    const pages = hld instanceof Map ? hld : new Map([["HLD.md", hld ?? ""]]);
+    const found = [];
+    for (const [file, text] of pages) {
+        const rows = text.split(/\r?\n/).map(s =>
+            s
+                .trim()
+                .replace(/^\||\|$/g, "")
+                .split("|")
+                .map(c => c.trim().replaceAll(String.fromCharCode(96), "")),
+        );
+        for (const [i, [a, b]] of rows.entries()) {
+            if (a === "Folder" && b === "May use") {
+                found.push({ file, rows, first: i + 1 });
+            }
+        }
+    }
+    return found;
+}
+
+export function dependencies(source, hld, moving = false, shared = false) {
     const findings = [],
         table = new Map();
-    const fail = (path, message, line = 1) => findings.push(issue(8, "HLD.md", path, message, line));
-    const rows = (hld ?? "").split(/\r?\n/).map(s =>
-        s
-            .trim()
-            .replace(/^\||\|$/g, "")
-            .split("|")
-            .map(c => c.trim().replaceAll(String.fromCharCode(96), "")),
-    );
-    const headers = rows.flatMap(([a, b], i) => (a === "Folder" && b === "May use" ? [i] : []));
+    const headers = tables(hld);
+    const fail = (path, message, line = 1) =>
+        findings.push(issue(8, headers.at(-1)?.file ?? "HLD.md", path, message, line));
     if (!headers.length && moving) {
         return findings;
     }
     if (headers.length !== 1) {
-        fail("<table>", "expected one Folder | May use table");
+        fail("<table>", "expected one Folder | May use table", headers.at(-1)?.first);
         return findings;
     }
-    const first = headers[0] + 1;
+    const { first, rows } = headers[0];
     if (rows[first]?.length !== 2 || !rows[first].every(s => /^:?-{3,}:?$/.test(s))) {
         fail("<table>", "invalid table separator", first + 1);
     }
@@ -273,7 +287,8 @@ export function dependencies(source, hld, moving = false) {
                         ? n.arguments[0]
                         : null;
             if (spec && ts.isStringLiteralLike(spec)) {
-                const path = modulePath(file, spec.text);
+                const path =
+                    shared && spec.text.startsWith("@") ? spec.text.slice(1) + ".ts" : modulePath(file, spec.text);
                 if (path) {
                     const to = owner(path);
                     if (to !== row) {
@@ -320,7 +335,7 @@ export function policy(components, moving = false) {
                 rules.findings.push(report(7, "unresolved citation " + ref));
             }
         }
-        rules.findings.push(...dependencies(component.source, component.hld, moving));
+        rules.findings.push(...dependencies(component.source, component.hld, moving, component.name === "shared"));
         consumers(component, rules, all.get("shared"));
     }
     return all;

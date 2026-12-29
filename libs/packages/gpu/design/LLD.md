@@ -23,7 +23,7 @@ available. There is no JavaScript execution path for a kernel.
 
 ## 1. Division of work
 
-Parts 16 §5 and 25 apply. The public roots live in `gpu/src`. Use ordinary
+The common library and kernel rules apply. The public roots live in `gpu/src`. Use ordinary
 Tsonic for operations shared by JavaScript and Mojo. Only common imports
 platform operations. A hardware operation needs an actual consuming
 call and a typed contract. A writer operation needs a checked declaration
@@ -32,7 +32,7 @@ available to any library. Package names and source paths convey no facts.
 | Responsibility | Tsonic | Device or system | Compiler |
 | --- | --- | --- | --- |
 | core, shape | Read-only triples, explicit and automatic shapes, limits, checked range products, empty work | Adapter limits | None |
-| native | Supply the checked grid and kernel | Submit a concrete closure | Check part 25, bind the kernel input and encode the closed captures |
+| native | Supply the checked grid and kernel | Submit a concrete closure | Check the device contract, bind the kernel input and encode the closed captures |
 | device, atomics, cooperate | Preserve At, Wave and Cells, active lanes and error policy | Indices, fences, barriers, address spaces, atomics and subgroup operations | Project device views, per-site shared storage, place IDs and checked access |
 | memory, buffer | Queue and allocation owners, bounds, parts, operation order, completion and error delivery | Discovery, allocation, stream dependencies, events, error slot | Device element layout and capture projection |
 | transfer | Counts, ownership, overlapping copy and staging policy | Pinned storage, fills, byte copies and completion | Carry closed element layout |

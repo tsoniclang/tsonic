@@ -1,7 +1,7 @@
 ---
 title: "Values, copies and identity"
 description: "An owner is responsible for a value until the value is transferred or released. A borrow lets other code use the value while the owner keeps it alive."
-spec: ["OWNERSHIP.md", "lld/03-ownership.md"]
+spec: ["OWNERSHIP.md"]
 ---
 
 When you make a list, its owner is responsible for keeping it alive and releasing it. A borrow gives a reader temporary access to that list. A move transfers responsibility to a new owner. Tsonic has no garbage collector that keeps the same object alive for two independent names. Even on a platform with garbage collection, the language checks who owns each value.

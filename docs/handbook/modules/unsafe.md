@@ -1,7 +1,7 @@
 ---
 title: "Checking a condition before an unsafe call"
 description: "Guard the operation that has an extra requirement. Keep the responsibility inside one function that knows how to meet it."
-spec: ["BOUNDARIES.md", "lld/14-descriptions.md", "lld/09-concurrency.md"]
+spec: ["BOUNDARIES.md", "RESOURCES.md"]
 ---
 
 ## Find the value a function cannot accept

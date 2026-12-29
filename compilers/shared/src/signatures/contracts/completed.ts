@@ -47,6 +47,7 @@ import {
 import { type Contract, Contracts, ClaimSearch, type Offered } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "../types/annotations.js";
+import { installer } from "../inputs/runtime.js";
 import { CallableOrigins, resultBinding } from "../inputs/origins.js";
 import { inferredSignature, outcome, type ReturnSource } from "../types/results.js";
 import { Storage } from "../types/storage.js";
@@ -526,6 +527,20 @@ export class Headers {
     bodyResult(id: DeclarationId): TypeId | null {
         const header = this.at(id);
         return is<CallableHeader>(header) ? header.bodyResult : null;
+    }
+
+    canInstall(bindings: Bindings, id: DeclarationId): boolean {
+        const header = this.at(id);
+        return (
+            is<CallableHeader>(header) &&
+            header.receiver === null &&
+            header.suspension === null &&
+            bindings.typeCount(id) === 0 &&
+            bindings.quotedCount(id) === 0 &&
+            this.hasBody(bindings, id) &&
+            !this.table.open(header.signature) &&
+            installer(this.table, header.signature)
+        );
     }
 
     // Whether it has a body that the program can run. A function of an interface and an external operation have none. The body in

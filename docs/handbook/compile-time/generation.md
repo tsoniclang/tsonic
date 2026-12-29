@@ -1,7 +1,7 @@
 ---
 title: "Generating a function for a type"
 description: "A library can inspect one type at compile time and generate operations for its fields. The running program then uses ordinary field access on each value."
-spec: ["lld/23-code.md", "lld/22-ast.md", "lld/07-evaluation.md"]
+spec: ["GENERICS.md", "LANGUAGE.md"]
 ---
 
 ## Choose an operation for each type

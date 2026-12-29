@@ -1,19 +1,30 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { files, tree } from "./tree.mjs";
+import { checkDesignDirectory, files, markdown, tree } from "./tree.mjs";
 import { compareTrees, sourceMarkers } from "./compare.mjs";
 import { compile } from "./compile.mjs";
 import { exportHints } from "./exports.mjs";
 import { policy } from "./policy.mjs";
 
 export function read({ name, source, design }) {
-    const path = join(dirname(design), "HLD.md");
+    checkDesignDirectory(design);
+    const root = dirname(design),
+        folder = join(root, "hld");
+    const hld = new Map();
+    if (existsSync(join(root, "HLD.md"))) {
+        hld.set("HLD.md", readFileSync(join(root, "HLD.md"), "utf8"));
+    }
+    if (existsSync(folder)) {
+        for (const name of readdirSync(folder).filter(markdown).sort()) {
+            hld.set("hld/" + name, readFileSync(join(folder, name), "utf8"));
+        }
+    }
     return {
         name,
         location: source,
         source: files(source),
         design: files(design),
-        hld: existsSync(path) ? readFileSync(path, "utf8") : undefined,
+        hld,
     };
 }
 

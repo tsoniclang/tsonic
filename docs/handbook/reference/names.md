@@ -1,7 +1,7 @@
 ---
 title: "Language and library names"
 description: "Find the module that supplies a name and see how to use it."
-spec: ["LANGUAGE.md", "OWNERSHIP.md", "GENERICS.md", "RESOURCES.md", "lld/22-ast.md", "lld/23-code.md"]
+spec: ["LANGUAGE.md", "OWNERSHIP.md", "GENERICS.md", "RESOURCES.md"]
 ---
 
 ## Find the declaration a name selects
