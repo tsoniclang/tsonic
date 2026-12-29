@@ -67,12 +67,17 @@ export class Contents {
     private types: IdList<TypeRow>;
 
     // Follow all storage with null, finish obligations with dutyFinish, and cleanup with dutyRelease.
+    // A raw block leaves its element ends to explicit operations. Its own cleanup sees no elements.
     constructor(headers: Headers, layouts: Layouts, type: TypeId, only: Duty | null) {
         this.seen = new PairIndex();
         this.types = new IdList<TypeRow>();
         this.add(type);
         for (let next: uint32 = 0; next < this.types.count(); next += 1) {
-            const found = inside(headers, layouts, this.types.at(next));
+            const holder = this.types.at(next);
+            if (only !== null && only.same(dutyRelease) && headers.types().kind(holder).same(kindBlock)) {
+                continue;
+            }
+            const found = inside(headers, layouts, holder);
             for (let position: uint32 = 0; position < found.count(); position += 1) {
                 const part = found.at(position);
                 if (

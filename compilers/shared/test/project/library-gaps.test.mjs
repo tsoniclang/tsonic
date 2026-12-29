@@ -591,3 +591,20 @@ test("suspension still sees the stored payload of a copied handle", () => {
         "SUSPEND03",
     );
 });
+
+test("replacing an empty generic block does not close any element", () => {
+    const source = `
+        import { Block, allocate } from "lang:storage";
+        import { drop } from "lang:classes";
+        class Element { @drop end(this: mut<Element>): void { throw new Error("element"); } }
+        class Empty<T> {
+            private block: Block<T>;
+            constructor() { this.block = allocate<T>(0); }
+            change(this: mut<Empty<T>>): void { this.block = allocate<T>(2); }
+            run(this: mut<Empty<T>>): void { this.change(); }
+        }
+        export function run(): void { let empty = new Empty<Element>(); empty.run(); }
+    `;
+    check(source, "DROP03");
+    check(source.replace('throw new Error("element");', ""));
+});
