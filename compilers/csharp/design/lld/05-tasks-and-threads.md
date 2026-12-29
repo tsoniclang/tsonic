@@ -144,6 +144,17 @@ no independent claim. A task or asynchronous sequence delivered to a
 library caller has its own root. Keep child awaiters and continuations
 on that root. Publish the waiting state before enabling a notification.
 
+For a checked call marked by `selection.index.retainsTask`, attach one
+non-independent root to a pending, unregistered execution after the call
+succeeds. Its poll leaves the completed value or failure with the job.
+Retiring the root clears registration. Moving a job preserves registration.
+Detach retires the wake before await, publication, background transfer or
+close. Close the acquired job if admission fails.
+
+Hand both a background statement and `task.background` to the same
+non-independent frame, even on inline completion. The operation returns
+the frame's stop right. Dropping the right leaves the work running.
+
 A leaf publishes its result before signalling the root. Only the Send
 wake right may cross threads. On the owner, poll the ready chain
 iteratively. Return true at completion, false on a local wait and null
