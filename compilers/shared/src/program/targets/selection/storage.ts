@@ -248,6 +248,7 @@ function receiver(target: MachineTarget): uint32 {
 // neither can travel from a projected element to the container.
 class Referents {
     address: Uint32Vector;
+    actuals: Uint32Vector;
     replaced: Uint32Vector;
 
     constructor(loans: LoanFlow) {
@@ -263,6 +264,7 @@ class Referents {
             }
         }
         this.address = move(address);
+        this.actuals = new Uint32Vector(0xffff_ffff);
         this.replaced = move(replaced);
     }
 
@@ -279,8 +281,16 @@ class Referents {
                 stops.replace(i, 1);
             }
         }
-        loans.towardsOrigins(this.address, stops);
+        // Replacement can arrive through another call. A direct write in
+        // a closure, without a call handoff, still needs no address.
         loans.towardsOrigins(this.replaced, stops);
+        for (let i: uint32 = 0; i < this.actuals.count(); i += 1) {
+            const node = this.actuals.at(i);
+            if (this.replaced.at(node) !== 0) {
+                this.address.replace(node, 1);
+            }
+        }
+        loans.towardsOrigins(this.address, stops);
     }
 
     needs(node: uint32): uint32 {
@@ -376,7 +386,7 @@ class Lists {
             const external = externalOfTarget(target);
             if (body.slot(value).content.mutable()) {
                 const node = this.selected.loans.nodes.slot(this.number, value);
-                referents.address.replace(node, 1);
+                referents.actuals.append(node);
                 if (external !== null) {
                     const input = this.program.external(external).rules.input(i);
                     if (input.normal.whole() || input.failure.whole()) {

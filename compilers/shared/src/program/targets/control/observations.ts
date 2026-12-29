@@ -36,7 +36,6 @@ import {
 } from "../../../core/bodies/structure.js";
 import { PointUses } from "../../../core/bodies/uses.js";
 import {
-    Callee,
     Thread,
     Use as ProofUse,
     useChange,
@@ -247,8 +246,8 @@ function storageFacts(code: Verified, selected: Facts, number: uint32, points: P
         if (use.action.same(useTake) && !use.access.owned()) {
             const slot = is<Id<Slot> | Id<Place>>(target) ? slotOf(code, target) : null;
             const stored = slot !== null && (isLocal(code.body.slot(slot)) || isResult(code.body.slot(slot)));
-            const passed = is<Thread>(target) || (is<Callee>(target) && use.access.mutable());
-            if (stored || passed) {
+            // StorageUses resolves call arguments after whole replacement has propagated.
+            if (stored || is<Thread>(target)) {
                 for (let j: uint32 = 0; j < use.support.count; j += 1) {
                     const right = code.support(code.at(use.support, j));
                     const whole = wholeSlot(code.body, right.backing);

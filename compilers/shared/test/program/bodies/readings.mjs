@@ -152,6 +152,44 @@ export function inputReplacement(api) {
     }
 }
 
+export function mutableAddresses(api) {
+    const source = `
+        class Box {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        function edit(value: mut<Box>): void { value.n += 1; }
+        function replace(value: mut<Box>): void { value = new Box(10); }
+        function forward(x: mut<Box>, y: mut<Box>): void { edit(x); replace(y); }
+        export function run(): int32 {
+            let direct = new Box(1);
+            let changed = new Box(2);
+            let replaced = new Box(3);
+            let whole = new Box(4);
+            edit(direct);
+            forward(changed, replaced);
+            replace(whole);
+            return direct.n + changed.n + replaced.n + whole.n;
+        }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    for (const [name, address] of Object.entries({ direct: false, changed: false, replaced: true, whole: true })) {
+        const binding = body.bindings.find(item => item.name === name);
+        assert.equal(binding.storage.addressRequired, address, name);
+    }
+    const forwarded = api.textBody(selected, "forward", null);
+    const inputs = forwarded.signature.parameters.map(id => api.textBinding(forwarded, id.position).storage);
+    assert.deepEqual(
+        inputs.map(item => item.replacesInput),
+        [false, true],
+    );
+    assert.deepEqual(
+        inputs.map(item => item.addressRequired),
+        [false, true],
+    );
+}
+
 export function capturedAddress(api) {
     for (const passed of [false, true]) {
         const source = `
