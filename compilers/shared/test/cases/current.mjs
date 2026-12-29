@@ -63,9 +63,9 @@ const place = ({ instance, module, start, end, text }) => ({
     ...(text === null ? {} : inText(text)),
 });
 
-export function outcomeOf(api, { program, issue, diagnostics, limit }) {
-    if (program !== null) {
-        return { accepted: api.programEntries(program).map(entry => entry.name) };
+export function outcomeOf(api, { assembly, issue, diagnostics, limit }) {
+    if (assembly !== null) {
+        return { accepted: api.programEntries(assembly.program).map(entry => entry.name) };
     }
     if (issue !== null) {
         return { invalid: { ...issue } };
@@ -83,24 +83,25 @@ export function outcomeOf(api, { program, issue, diagnostics, limit }) {
     };
 }
 
-// `emit` belongs to a backend, or is null without one.
+// The shared case harness calls the opaque backend input "program".
+// Pass the whole assembly to emission so selections share its stamp source.
 export function compiler(api, emit) {
     function prepare(project) {
         const result = api.checkSource(build(api, project));
-        return { outcome: outcomeOf(api, result), program: result.program };
+        return { outcome: outcomeOf(api, result), program: result.assembly };
     }
     return {
         prepare,
         check: project => prepare(project).outcome,
-        async emit(project, calls, program) {
+        async emit(project, calls, assembly) {
             const [instance, module] = project.roots[0];
             const root = api
-                .programModules(program)
+                .programModules(assembly.program)
                 .findIndex(row => row.instance === instance && row.module === module);
-            return await emit(program, root, [...new Set(calls.map(row => row.call))]);
+            return await emit(assembly, root, [...new Set(calls.map(row => row.call))]);
         },
-        async call(project, calls, program) {
-            return emit === null ? null : callAll(await this.emit(project, calls, program), calls);
+        async call(project, calls, assembly) {
+            return emit === null ? null : callAll(await this.emit(project, calls, assembly), calls);
         },
     };
 }

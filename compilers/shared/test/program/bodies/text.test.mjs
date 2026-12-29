@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { bodyText } from "./text.mjs";
+import { account } from "./account.mjs";
+
+// Small model of the public reads. Renumbering local rows cannot change a
+// reading. Moving a failure, omitting an edge or changing its destination must.
+function fixture(serial, base) {
+    const owner = { serial };
+    const id = position => ({ owner, position });
+    const variant = (name, value = {}) => ({ tag: name, value });
+    const root = id(base);
+    const site = { instance: "fixture", source: "a.ts", start: 12, end: 15 };
+    const point = { node: variant("StatementRef", root), phase: 0 };
+    const next = { node: variant("StatementRef", id(base + 1)), phase: 0 };
+    const row = {
+        site,
+        kind: variant("Sequence", { scope: id(0), children: [id(base + 1)], enter: point, fallthrough: next }),
+        events: [
+            {
+                point,
+                site,
+                changes: [],
+                phase: variant("Enter"),
+                reachable: true,
+                outcomes: variant("Outcomes", {
+                    completed: variant("ContinueHere", { next }),
+                    failed: variant("Impossible"),
+                    left: null,
+                }),
+                giveTo: null,
+                check: null,
+            },
+        ],
+    };
+    const end = { site, kind: variant("ReturnValue", { value: null }), events: [] };
+    const plan = { owner, entries: [], regions: [null], generals: [] };
+    const body = {
+        root,
+        owner,
+        bindings: [],
+        form: variant("Ordinary"),
+        id: variant("Instance", { position: 2 }),
+        definition: { site, name: "f" },
+        domain: variant("Host"),
+        signature: { parameters: [], captures: [], implicit: [], receiver: null },
+        number: 2,
+        initial: null,
+        cost: 2,
+        taskLoss: null,
+        canSuspend: false,
+    };
+    const reads = [];
+    const api = {
+        textStatement(_, ref) {
+            reads.push(ref.position);
+            return [row, end][ref.position - base];
+        },
+        textCleanup() {
+            return plan;
+        },
+        phaseName: p => p.tag,
+    };
+    for (const family of ["Statement", "Form", "Body", "Domain", "Occurrence", "Region", "Contexts", "Outcome"]) {
+        api["variant" + family] = x => x.tag;
+    }
+    return { read: () => bodyText(api, body), row, plan, reads, point };
+}
+
+test("Account has the fixed 44-line source denominator", () => {
+    assert.equal(account.trimEnd().split("\n").length, 44);
+});
+
+test("body text follows each occurrence once, normalizes local references and preserves paths and ranges", () => {
+    const a = fixture(4, 5);
+    const expected = a.read();
+    assert.deepEqual(a.reads, [5, 6]);
+    assert.equal(fixture(7, 21).read(), expected);
+    const moved = fixture(4, 5);
+    moved.row.events[0].outcomes.value.completed.value.next = moved.point;
+    assert.notEqual(moved.read(), expected);
+    const possible = fixture(4, 5);
+    possible.row.events[0].outcomes.value.failed = null;
+    assert.notEqual(possible.read(), expected);
+    const range = fixture(4, 5);
+    range.row.site.end += 1;
+    assert.notEqual(range.read(), expected);
+    const changed = fixture(4, 5);
+    changed.plan.regions[0] = {
+        scope: changed.row.kind.value.scope,
+        initial: [],
+        form: { tag: "Ordered", value: { ends: [] } },
+    };
+    assert.notEqual(changed.read(), expected);
+});
+
+test("a stale child and an unclassified union both invalidate text", () => {
+    const foreign = fixture(7, 0);
+    foreign.row.kind.value.children[0].owner = { serial: 4 };
+    assert.throws(foreign.read, /StatementRef/);
+    const extra = fixture(7, 0);
+    extra.row.unseen = { tag: 9, value: {} };
+    assert.throws(extra.read, /Unclassified union/);
+});
