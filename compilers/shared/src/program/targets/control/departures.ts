@@ -124,12 +124,13 @@ import { Actions, type Retained } from "./exits.js";
 import { Flags } from "./flags.js";
 import {
     type AlternativesAt,
-    commonCompletion,
+    commonLocal,
     commonLeave,
     coversSignals,
     Landings,
     proofOnly,
     resumption,
+    resumesWaiting,
     SignalOwners,
     Starts,
 } from "./signals.js";
@@ -812,11 +813,9 @@ export class Departures {
         if (is<StatementRef>(node)) {
             const code: borrow<Verified> = this.view.code;
             const row = rowAt(code.body.structure().statements, node.position);
-            if (
-                is<Sequence>(row.kind) &&
-                row.kind.fallthrough.phase === at.phase &&
-                commonCompletion(code, this.outline.landings, this.starts.at(at))
-            ) {
+            const exhaustion = is<Traversal<Child, Pause, Point>>(row.kind) && row.kind.exhausted.phase === at.phase;
+            const completion = is<Sequence>(row.kind) && row.kind.fallthrough.phase === at.phase;
+            if ((completion || exhaustion) && commonLocal(code, this.outline.landings, groups, exhaustion)) {
                 return this.outcomes(at, 0, origin, true);
             }
         }
@@ -835,7 +834,9 @@ export class Departures {
         for (let i: uint32 = 0; i < rowCount(here.phases); i += 1) {
             const at = new Point(node, i);
             const reachable = visible(view, at) || view.points.count(at) === 0;
-            const source = new EventSite(view.point(at), rowAt(here.phases, i), origin, reachable);
+            const resumes =
+                reachable && resumesWaiting(view.code, this.outline.landings, this.actions, at, this.starts.at(at));
+            const source = new EventSite(view.point(at), rowAt(here.phases, i), origin, reachable, resumes);
             appendRow(
                 rows,
                 new Event(source, checkAt(view, at), createList<Change>(), this.cases(at, origin), this.growth.at(at)),

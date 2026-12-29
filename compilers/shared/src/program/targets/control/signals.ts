@@ -36,7 +36,7 @@ import {
     type StartId,
 } from "../../../core/bodies/release.js";
 import type { Child, Pause } from "../../../core/bodies/links.js";
-import { Loop, Sequence, Traversal } from "../../../core/bodies/statements.js";
+import { Loop, Protected, Sequence, Traversal } from "../../../core/bodies/statements.js";
 import { ExpressionRef, Point, ProofOnly, StatementRef } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Call } from "../../../core/operations/call.js";
@@ -48,7 +48,7 @@ import { Write } from "../../../core/operations/transfer.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
-import { ClosingBody, Normal, Raising, Returning, Value } from "../../../core/bodies/ways.js";
+import { Breaking, ClosingBody, Normal, Raising, Returning, Value } from "../../../core/bodies/ways.js";
 import type { Actions } from "./exits.js";
 
 export function proofOnly(code: Verified, point: Point): boolean {
@@ -636,7 +636,16 @@ function sameWork(code: Verified, a: StartId, b: StartId): boolean {
     return sameAction(code.route(u.route).first, code.route(v.route).first);
 }
 
-function localPath(code: Verified, landings: Landings, a: StartId, b: StartId): boolean {
+function localRoute(route: Route, exhaustion: boolean): boolean {
+    if (!exhaustion) {
+        return is<Normal>(route.reason);
+    }
+    const reason = route.reason;
+    const to = route.to;
+    return is<Breaking>(reason) && is<AfterLoop>(to) && reason.loop.same(to.loop);
+}
+
+function localPath(code: Verified, landings: Landings, a: StartId, b: StartId, exhaustion: boolean): boolean {
     let left = a;
     let right = b;
     while (true) {
@@ -645,8 +654,8 @@ function localPath(code: Verified, landings: Landings, a: StartId, b: StartId): 
         if (
             !is<Possible>(x) ||
             !is<Possible>(y) ||
-            !is<Normal>(code.route(x.route).reason) ||
-            !is<Normal>(code.route(y.route).reason) ||
+            !localRoute(code.route(x.route), exhaustion) ||
+            !localRoute(code.route(y.route), exhaustion) ||
             landings.changes(left) ||
             landings.changes(right) ||
             !sameWork(code, left, right) ||
@@ -665,15 +674,20 @@ function localPath(code: Verified, landings: Landings, a: StartId, b: StartId): 
     }
 }
 
-export function commonCompletion(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+export function commonLocal(
+    code: Verified,
+    landings: Landings,
+    rows: List<AlternativesAt>,
+    exhaustion: boolean,
+): boolean {
     let first: StartId | null = null;
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const row = rowAt(rows, i);
-        const id = row.completed;
+        const id = exhaustion ? row.left : row.completed;
         if (
             id === null ||
             row.failed !== null ||
-            row.left !== null ||
+            (exhaustion ? row.completed !== null : row.left !== null) ||
             row.yes !== null ||
             row.no !== null ||
             row.closed !== null ||
@@ -682,12 +696,90 @@ export function commonCompletion(code: Verified, landings: Landings, rows: List<
         ) {
             return false;
         }
-        if (first !== null && !localPath(code, landings, first, id)) {
+        if (first !== null && !localPath(code, landings, first, id, exhaustion)) {
             return false;
         }
         first = id;
     }
     return first !== null;
+}
+
+// A native finally cannot select a saved wait. Check its own completion
+// and each intervening scope, stopping at the resumption of that wait.
+function unchangedResume(
+    code: Verified,
+    landings: Landings,
+    actions: Actions,
+    id: StartId,
+    body: StatementRef,
+): boolean {
+    const incoming = code.start(id);
+    const waiting = incoming.waiting;
+    if (waiting === null) {
+        return false;
+    }
+    const tree = code.body.structure();
+    const owner = tree.link(code.waiting(waiting).protect).point.node;
+    if (!is<StatementRef>(owner)) {
+        return false;
+    }
+    const row = rowAt(tree.statements, owner.position);
+    if (!is<Protected>(row.kind)) {
+        return false;
+    }
+    const finalizer = row.kind.finalizer;
+    if (finalizer === null || finalizer.position !== body.position) {
+        return false;
+    }
+    let current = id;
+    while (true) {
+        const answer = code.answer(current);
+        if (!is<Possible>(answer) || landings.changes(current) || carriesWork(code, actions, current)) {
+            return false;
+        }
+        const route = code.route(answer.route);
+        if (!is<Normal>(route.reason)) {
+            return false;
+        }
+        const to = route.to;
+        if (is<ResumeWaiting>(to)) {
+            return to.waiting.same(waiting);
+        }
+        const next = landings.next(answer.route);
+        if (next === null || !same(incoming, code.start(next))) {
+            return false;
+        }
+        current = next;
+    }
+}
+
+export function resumesWaiting(
+    code: Verified,
+    landings: Landings,
+    actions: Actions,
+    point: Point,
+    rows: List<AlternativesAt>,
+): boolean {
+    const node = point.node;
+    if (!is<StatementRef>(node) || rowCount(rows) === 0) {
+        return false;
+    }
+    const row = rowAt(code.body.structure().statements, node.position);
+    if (!is<Sequence>(row.kind) || row.kind.fallthrough.phase !== point.phase) {
+        return false;
+    }
+    let possible = false;
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const id = rowAt(rows, i).completed;
+        if (id === null || !is<Possible>(code.answer(id))) {
+            continue;
+        }
+        if (!unchangedResume(code, landings, actions, id, node)) {
+            return false;
+        }
+        possible = true;
+    }
+    return possible;
 }
 
 function leaves(code: Verified, id: StartId): boolean {
