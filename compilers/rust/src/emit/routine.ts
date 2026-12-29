@@ -1,3 +1,4 @@
+import { ConstructorBody } from "@program/targets/control/bodies";
 import type { RoutineName } from "../tree/routine.js";
 import type { Source } from "./frame/source.js";
 import type { borrow } from "@platform/core";
@@ -29,7 +30,9 @@ import type { Block } from "../tree/block.js";
 
 export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusal | null {
     const item = writeBody(link, number, domain);
-    if (is<Refusal>(item)) return item;
+    if (is<Refusal>(item)) {
+        return item;
+    }
     link.tree.items.add(item);
     return null;
 }
@@ -46,7 +49,9 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const forms = new Forms(page.program, page.layout);
     const outputType = is<Task>(body.form) ? page.program.types.argument(result.type, 0) : result.type;
     const output = contentType(frame.tree, forms, outputType, result.mode, false);
-    if (output === null) return internal("selected result representation", body.definition.site);
+    if (output === null) {
+        return internal("selected result representation", body.definition.site);
+    }
     let inputs = new IdList<Parameter>();
     if (is<Id<ClosureKey>>(id) && rowCount(signature.captures) > 0) {
         const environment = new Type(concat("crate::tsonic_types::", environmentName(id)), null, null, null);
@@ -56,23 +61,33 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
             ? environment
             : new Type(exclusive ? "&mut" : "&", frame.tree.types.add(environment), null, null);
         const owner = frame.environment;
-        if (owner === null) return internal("closure receiver", body.definition.site);
+        if (owner === null) {
+            return internal("closure receiver", body.definition.site);
+        }
         inputs.append(frame.tree.parameters.add(new Parameter(owner, mode)));
     }
     const receiver = signature.receiver;
-    if (receiver !== null) parameter(frame, inputs, receiver);
-    for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1)
+    if (receiver !== null) {
+        parameter(frame, inputs, receiver);
+    }
+    for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
         parameter(frame, inputs, rowAt(signature.parameters, i));
+    }
     const held = effects.waits && !effects.yields;
     for (let i: uint32 = 0; i < rowCount(signature.implicit); i += 1) {
         const input = rowAt(signature.implicit, i);
         if (is<Executor>(input.purpose)) {
             const key = callerParameter(frame.tree, page.layout, inputs, held);
-            if (key === null) return internal("selected executor parameter", body.definition.site);
+            if (key === null) {
+                return internal("selected executor parameter", body.definition.site);
+            }
         }
     }
     const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
+    const form = body.form;
+    const owner = is<ConstructorBody>(form) ? form.receiver : signature.receiver;
+    item.ownerBorrowed = owner !== null && page.layout.carriesLoan(body.binding(owner).type);
     item.holdsExecutor = held && rowCount(signature.implicit) !== 0;
     return item;
 }

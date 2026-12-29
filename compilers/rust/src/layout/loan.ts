@@ -1,3 +1,4 @@
+import { kindCallable } from "@types/domains/domains";
 import type { Layout } from "./layout.js";
 import type { Program } from "@program/rows/program";
 import { kindAbsence, kindUnion, kindChar, kindBoolean, kindSlice } from "@types/domains/domains";
@@ -21,5 +22,8 @@ export function pointer(program: Program, type: TypeId, mode: PassingMode, layou
         return false;
     }
     const kind = program.types.kind(type);
+    if (kind.same(kindCallable) && layout !== null && layout.arrow(program, type).pointer) {
+        return false;
+    }
     return !kind.same(kindAbsence) && !kind.numeric() && !kind.same(kindChar) && !kind.same(kindBoolean);
 }

@@ -32,10 +32,14 @@ import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
 import { Forms, valueType, contentType, nativeArgument, rustPath } from "./typing.js";
 
-export function emitTypes(program: Program, forms: Layout, structs: OutputStructs): Tree | Refusal {
+export function emitTypes(program: Program, forms: mut<Layout>, structs: OutputStructs): Tree | Refusal {
     let tree = new Tree();
     const reason = declarations(tree, program, forms, structs);
-    return reason === null ? move(tree) : reason;
+    if (reason !== null) {
+        return reason;
+    }
+    const failed = globals(tree, program, forms);
+    return failed === null ? move(tree) : failed;
 }
 
 function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs: OutputStructs): Refusal | null {
@@ -104,7 +108,7 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
             return internal("capture representation or cleanup", siteOf(program, program.closure(id).origin));
         }
     }
-    return globals(tree, typesOf);
+    return null;
 }
 
 function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boolean): Refusal | null {

@@ -67,6 +67,8 @@ export class Tree {
     activeArm: Id<Expression> | null;
     joint: PairIndex;
     publicNames: Rows<PublicName>;
+
+    constants: PairIndex;
     getters: Rows<string>;
     storage: Rows<StoredField>;
     fields: Rows<string>;
@@ -171,7 +173,9 @@ export class Tree {
     }
 
     markWrite(this: mut<Tree>, id: Id<Binding>): void {
-        if (!this.reference(id)) this.writeBinding(id, true);
+        if (!this.reference(id)) {
+            this.writeBinding(id, true);
+        }
     }
 
     private writeBinding(this: mut<Tree>, id: Id<Binding>, repeated: boolean): void {
@@ -323,6 +327,7 @@ export class Tree {
         this.references = new Uint32Vector(0xffff_ffff);
         this.receivers = new Uint32Vector(0xffff_ffff);
         this.elements = new Uint32Vector(0xffff_ffff);
+        this.constants = new PairIndex();
         this.publicNames = new Rows<PublicName>();
         this.getters = new Rows<string>();
         this.storage = new Rows<StoredField>();
@@ -370,9 +375,13 @@ export class Tree {
         this.destinationsOf(statement, loop);
         if (is<PushItem | Grow>(statement)) {
             const expr = this.expressions.at(is<PushItem>(statement) ? statement.target : statement.target);
-            if (is<Variable>(expr)) this.assigned(expr.name, true);
+            if (is<Variable>(expr)) {
+                this.assigned(expr.name, true);
+            }
         }
-        if (is<Request>(statement)) this.assigned(statement.source, true);
+        if (is<Request>(statement)) {
+            this.assigned(statement.source, true);
+        }
         if (is<CatchError>(statement)) {
             this.labels.insert(0, statement.target.position, 1);
         }

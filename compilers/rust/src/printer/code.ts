@@ -613,7 +613,9 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
     const form = row.form;
     const exclusive = form !== null && (form.consumes || form.exclusive);
     out.text(exclusive ? "{ let function = &mut " : "{ let function = &");
-    if (tree.isReference(row.callee)) out.text("*");
+    if (tree.isReference(row.callee)) {
+        out.text("*");
+    }
     plain(out, tree, row.callee, true);
     out.text("; ");
     beginInvocation(out, form);

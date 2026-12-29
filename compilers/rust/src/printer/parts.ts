@@ -97,7 +97,9 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
         }
         const part = tree.destinations.at(tree.destinations.item(row.named, i));
         if (structure === null) {
-            for (let slot: uint32 = 0; slot < part.gap; slot += 1) out.text("_, ");
+            for (let slot: uint32 = 0; slot < part.gap; slot += 1) {
+                out.text("_, ");
+            }
         }
         if (structure !== null) {
             out.text(part.field);
@@ -110,8 +112,12 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
     }
     const rest = row.rest;
     if (rest !== null && rest.fixed) {
-        if (row.named.count !== 0) out.text(", ");
-        for (let slot: uint32 = 0; slot < rest.gap; slot += 1) out.text("_, ");
+        if (row.named.count !== 0) {
+            out.text(", ");
+        }
+        for (let slot: uint32 = 0; slot < rest.gap; slot += 1) {
+            out.text("_, ");
+        }
         const tail = rest.tail;
         if (tail !== null) {
             out.text(binding(tree, tail));

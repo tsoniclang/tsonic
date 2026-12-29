@@ -15,7 +15,9 @@ export function bound(
     index: ExpressionId,
     length: ExpressionId,
 ): void {
-    if (is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !page.layout.test)) return;
+    if (is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !page.layout.test)) {
+        return;
+    }
     const path = check.inclusive ? "tsonic_runtime::slice::split_check" : "tsonic_runtime::slice::check";
     const site = placeText(page.program, page.body.definition.site);
     let args = new IdList<Expression>();
@@ -27,7 +29,9 @@ export function bound(
     frame.statement(new Evaluate(result));
 }
 export function sliceBase(frame: mut<Frame>, source: Use, value: ExpressionId): ExpressionId {
-    if (frame.tree.isReference(value)) return value;
+    if (frame.tree.isReference(value)) {
+        return value;
+    }
     return frame.expression(new Address(value, source.mode.mutable(), false));
 }
 export function split(frame: mut<Frame>, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {

@@ -1,3 +1,5 @@
+import { pack } from "../values/arm.js";
+import { optionalPayload } from "@program/types/type-contents";
 import type { Id } from "@base/identity/id";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
@@ -95,24 +97,60 @@ import type { Frame } from "../frame/frame.js";
 
 export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef): void {
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
-    if (is<Sequence>(node)) return writeSequence(frame, page, id, node);
-    if (is<Evaluate<Use>>(node)) return writeEvaluate(frame, page, id, node);
-    if (is<Declare<Use>>(node)) return writeDeclare(frame, page, id, node);
-    if (is<Destructure<Use>>(node)) return writeDestructure(frame, page, id, node);
-    if (is<PatternCheck<Use>>(node)) return writePatternCheck(frame, page, id, node);
-    if (is<Store<Use>>(node)) return writeStore(frame, page, id, node);
-    if (is<Update<Use>>(node)) return writeUpdate(frame, page, id, node);
-    if (is<Split<Use>>(node)) return writeSplit(frame, page, id, node);
-    if (is<Branch<Use>>(node)) return writeBranch(frame, page, id, node);
-    if (is<Choose<Use>>(node)) return writeChoose(frame, page, id, node);
-    if (is<Loop<Use>>(node)) return writeLoop(frame, page, id, node);
-    if (is<Traversal<Use, Suspension, ItemDelivery>>(node)) return writeTraversal(frame, page, id, node);
-    if (is<Protected>(node)) return writeProtected(frame, page, id, node);
-    if (is<ReturnValue<Use>>(node)) return writeReturnValue(frame, page, id, node);
-    if (is<ThrowValue<Use>>(node)) return writeThrowValue(frame, page, id, node);
-    if (is<BreakLoop>(node)) return writeBreakLoop(frame, page, id, node);
-    if (is<ContinueLoop>(node)) return writeContinueLoop(frame, page, id, node);
-    if (is<CloseBody>(node)) return writeCloseBody(frame, page, id, node);
+    if (is<Sequence>(node)) {
+        return writeSequence(frame, page, id, node);
+    }
+    if (is<Evaluate<Use>>(node)) {
+        return writeEvaluate(frame, page, id, node);
+    }
+    if (is<Declare<Use>>(node)) {
+        return writeDeclare(frame, page, id, node);
+    }
+    if (is<Destructure<Use>>(node)) {
+        return writeDestructure(frame, page, id, node);
+    }
+    if (is<PatternCheck<Use>>(node)) {
+        return writePatternCheck(frame, page, id, node);
+    }
+    if (is<Store<Use>>(node)) {
+        return writeStore(frame, page, id, node);
+    }
+    if (is<Update<Use>>(node)) {
+        return writeUpdate(frame, page, id, node);
+    }
+    if (is<Split<Use>>(node)) {
+        return writeSplit(frame, page, id, node);
+    }
+    if (is<Branch<Use>>(node)) {
+        return writeBranch(frame, page, id, node);
+    }
+    if (is<Choose<Use>>(node)) {
+        return writeChoose(frame, page, id, node);
+    }
+    if (is<Loop<Use>>(node)) {
+        return writeLoop(frame, page, id, node);
+    }
+    if (is<Traversal<Use, Suspension, ItemDelivery>>(node)) {
+        return writeTraversal(frame, page, id, node);
+    }
+    if (is<Protected>(node)) {
+        return writeProtected(frame, page, id, node);
+    }
+    if (is<ReturnValue<Use>>(node)) {
+        return writeReturnValue(frame, page, id, node);
+    }
+    if (is<ThrowValue<Use>>(node)) {
+        return writeThrowValue(frame, page, id, node);
+    }
+    if (is<BreakLoop>(node)) {
+        return writeBreakLoop(frame, page, id, node);
+    }
+    if (is<ContinueLoop>(node)) {
+        return writeContinueLoop(frame, page, id, node);
+    }
+    if (is<CloseBody>(node)) {
+        return writeCloseBody(frame, page, id, node);
+    }
     return writeOffer(frame, page, id, node);
 }
 
@@ -120,13 +158,17 @@ function writeSequence(frame: mut<Frame>, page: Source, id: StatementRef, node: 
     const region = rowAt(page.cleanup.regions, node.scope.position);
     finishScope(frame, region);
     point(frame, page, node.enter);
-    for (let i: uint32 = 0; i < rowCount(node.children); i += 1) writeStatement(frame, page, rowAt(node.children, i));
+    for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
+        writeStatement(frame, page, rowAt(node.children, i));
+    }
     point(frame, page, node.fallthrough);
 }
 
 function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: Evaluate<Use>): void {
     const result = writeUse(frame, page, node.value);
-    if (result !== null) frame.statement(new EvaluateValue(result));
+    if (result !== null) {
+        frame.statement(new EvaluateValue(result));
+    }
 }
 
 function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: Declare<Use>): void {
@@ -136,9 +178,14 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
     const parameter = new Parameter(name, frame.type(node.binding));
     if (frame.tree.bindings.at(name).manual) {
         frame.statement(new Storage(parameter, false));
-        if (value !== null) frame.statement(new Assign(name, value));
-    } else if (value !== null) frame.statement(new Hold(name, value));
-    else frame.statement(new Local(parameter));
+        if (value !== null) {
+            frame.statement(new Assign(name, value));
+        }
+    } else if (value !== null) {
+        frame.statement(new Hold(name, value));
+    } else {
+        frame.statement(new Local(parameter));
+    }
     point(frame, page, node.complete);
 }
 
@@ -175,11 +222,14 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
         if (part.rest) {
             const tail = binding === null ? null : frame.name(binding);
             rest = new Remainder(length, omitted, tail, fixed, gap);
-        } else if (binding === null) gap += 1;
-        else {
+        } else if (binding === null) {
+            gap += 1;
+        } else {
             const position = fixed || dynamic ? null : part.field;
             const field = position === null ? "" : fieldPath(page.program, page.layout.fields, type, position);
-            if (position !== null) structure = page.layout.structs.path(type);
+            if (position !== null) {
+                structure = page.layout.structs.path(type);
+            }
             const home = frame.name(binding);
             named.append(frame.tree.destinations.add(new Destination(gap, home, index, field)));
             gap = 0;
@@ -188,8 +238,12 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
     }
     const targets = frame.tree.destinations.run(named);
     const pattern = dynamic || skipped !== null ? null : new BindingPattern(structure, true);
-    if (fixed && rest === null) rest = new Remainder(length, omitted, null, true, gap);
-    if (dynamic && rest === null) rest = new Remainder(length, omitted, null, false, gap);
+    if (fixed && rest === null) {
+        rest = new Remainder(length, omitted, null, true, gap);
+    }
+    if (dynamic && rest === null) {
+        rest = new Remainder(length, omitted, null, false, gap);
+    }
     const width = rest !== null && rest.tail !== null ? rowCount(node.parts) - 1 : rowCount(node.parts);
     frame.statement(new Decompose(source, targets, rest, width, pattern));
     point(frame, page, node.complete);
@@ -248,7 +302,9 @@ function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Up
             : op === null
               ? null
               : frame.expression(new Binary(old, op, right));
-    if (value === null) throw new Error("Missing Rust arithmetic operation");
+    if (value === null) {
+        throw new Error("Missing Rust arithmetic operation");
+    }
     replace(frame, page, node, place, value);
 }
 
@@ -272,7 +328,9 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
     const miss = node.miss;
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
         const arm = rowAt(node.arms, i);
-        if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0) continue;
+        if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0) {
+            continue;
+        }
         if (arm.guard !== null || arm.constants === null) {
             const saved = operand(frame, page, node.subject);
             selectionArm(frame, page, saved, node, 0);
@@ -280,21 +338,30 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
         }
     }
     const subject = writeExpression(frame, page, node.subject.expression);
-    if (subject === null) throw new Error("Missing Rust switch subject");
+    if (subject === null) {
+        throw new Error("Missing Rust switch subject");
+    }
     applyChanges(frame, eventAt(page.body, node.subject.observe).changes);
-    if (node.subject.observe.phase !== node.subject.handoff.phase)
+    if (node.subject.observe.phase !== node.subject.handoff.phase) {
         applyChanges(frame, eventAt(page.body, node.subject.handoff).changes);
+    }
     const forms = new Forms(page.program, page.layout);
     let arms = new IdList<MatchArm>();
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
         const arm = rowAt(node.arms, i);
-        if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0) continue;
+        if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0) {
+            continue;
+        }
         const constants: borrow<List<ConstantId> | null> = arm.constants;
-        if (constants === null) throw new Error("Missing constant pattern");
+        if (constants === null) {
+            throw new Error("Missing constant pattern");
+        }
         let keys = new IdList<Expression>();
         for (let j: uint32 = 0; j < rowCount(constants); j += 1) {
             const key = constant(frame.tree, forms, rowAt(constants, j));
-            if (key === null) throw new Error("Missing Rust pattern representation");
+            if (key === null) {
+                throw new Error("Missing Rust pattern representation");
+            }
             keys.append(key);
         }
         const body = block(frame, page, arm.body);
@@ -308,7 +375,9 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
 
 function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop<Use>): void {
     const initial = node.initial;
-    if (initial !== null) writeStatement(frame, page, initial);
+    if (initial !== null) {
+        writeStatement(frame, page, initial);
+    }
     const label = id.position;
     frame.openLoop(label, node.step === null && !node.testAfterBody);
     const condition: borrow<Use | null> = node.test;
@@ -318,7 +387,9 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     const body = block(frame, page, node.body);
     frame.begin();
     const step = node.step;
-    if (step !== null) writeStatement(frame, page, step);
+    if (step !== null) {
+        writeStatement(frame, page, step);
+    }
     if (condition !== null && node.testAfterBody) {
         const value = operand(frame, page, condition);
         const inverted = frame.expression(new Negated(value));
@@ -375,15 +446,22 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
     let carries = false;
     for (let i: uint32 = start; i < rowCount(frame.routes); i += 1) {
         const route = rowAt(frame.routes, i);
-        if (route.label !== finalizer.position) continue;
+        if (route.label !== finalizer.position) {
+            continue;
+        }
         routes.append(route.resume);
-        if (route.carries) carries = true;
+        if (route.carries) {
+            carries = true;
+        }
     }
     if (routes.count() === 0) {
         frame.statement(new Group(body));
         frame.statement(new Group(cleanup));
     } else {
         frame.statement(new Finalized(finalizer.position, body, cleanup, carries));
+        if (!completes(frame, page, finalizer)) {
+            return;
+        }
         const arms = frame.tree.block(routes);
         frame.statement(new Cases(finalizer.position, arms));
     }
@@ -399,6 +477,15 @@ function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, nod
             : is<ConstructorBody>(form)
               ? completeReceiver(frame, page, form.receiver)
               : null;
+    if (input !== null && value !== null) {
+        const result = page.body.signature.result.type;
+        const arm = optionalPayload(page.program, result);
+        if (arm !== null && arm.same(page.body.expression(input.expression).type)) {
+            const wrapped = pack(frame.tree, new Forms(page.program, page.layout), result, arm, value);
+            leave(frame, page, id, wrapped);
+            return;
+        }
+    }
     leave(frame, page, id, value);
 }
 
@@ -427,7 +514,9 @@ function writeOffer(frame: mut<Frame>, page: Source, id: StatementRef, node: Off
     const wait: borrow<Suspension> = node.waiting;
     for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
         const active = rowAt(wait.cases, i);
-        if (active.context !== frame.context) continue;
+        if (active.context !== frame.context) {
+            continue;
+        }
         const closing = suspend(frame, page, wait, active);
         const policy = page.layout.releasePolicy(page.body.expression(node.value.expression).type);
         const suspension = new YieldValue(value, policy, closing);
@@ -438,24 +527,33 @@ function writeOffer(frame: mut<Frame>, page: Source, id: StatementRef, node: Off
 
 function block(frame: mut<Frame>, page: Source, id: StatementRef | null): Block {
     frame.begin();
-    if (id !== null) writeStatement(frame, page, id);
+    if (id !== null) {
+        writeStatement(frame, page, id);
+    }
     return frame.end();
 }
 function point(frame: mut<Frame>, page: Source, at: Point): void {
     const event = eventAt(page.body, at);
-    if (!event.reachable) return;
+    if (!event.reachable) {
+        return;
+    }
     applyChanges(frame, event.changes);
     const answers = outcomesAt(event, frame.context);
     const outcome: borrow<Outcome | null> = answers.completed;
     const left: borrow<Outcome | null> = answers.left;
-    if (is<Path>(outcome)) depart(frame, page, outcome.transfer, null, null);
-    else if (is<Path>(left)) depart(frame, page, left.transfer, null, null);
+    if (is<Path>(outcome)) {
+        depart(frame, page, outcome.transfer, null, null);
+    } else if (is<Path>(left)) {
+        depart(frame, page, left.transfer, null, null);
+    }
 }
 function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: ExpressionId | null): void {
     const events: borrow<List<SharedEvent>> = page.body.statement(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
-        if (!event.reachable) continue;
+        if (!event.reachable) {
+            continue;
+        }
         const answers = outcomesAt(event, frame.context);
         const exit: borrow<Outcome | null> = answers.left;
         if (is<Path>(exit)) {
@@ -475,13 +573,16 @@ function testStore(frame: mut<Frame>, page: Source, node: Store<Use>, place: Exp
 function selectionArm(frame: mut<Frame>, page: Source, subject: ExpressionId, node: Choose<Use>, index: uint32): void {
     if (index === rowCount(node.arms)) {
         const miss = node.miss;
-        if (miss !== null) writeStatement(frame, page, miss);
+        if (miss !== null) {
+            writeStatement(frame, page, miss);
+        }
         return;
     }
     const arm = rowAt(node.arms, index);
     const miss = node.miss;
-    if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0)
+    if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0) {
         return selectionArm(frame, page, subject, node, index + 1);
+    }
     let test = frame.expression(new Truth(false));
     for (let i: uint32 = 0; i < rowCount(arm.keys); i += 1) {
         frame.begin();
@@ -524,9 +625,13 @@ function protectedBody(frame: mut<Frame>, page: Source, node: Protected): void {
 
 function completes(frame: Frame, page: Source, id: StatementRef): boolean {
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
-    if (!is<Sequence>(node)) return true;
+    if (!is<Sequence>(node)) {
+        return true;
+    }
     const event = eventAt(page.body, node.fallthrough);
-    if (!event.reachable) return false;
+    if (!event.reachable) {
+        return false;
+    }
     const normal: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
     return is<ContinueHere>(normal) || (is<Path>(normal) && is<Point>(normal.transfer.arrival));
 }

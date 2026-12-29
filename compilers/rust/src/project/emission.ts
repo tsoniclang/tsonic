@@ -110,7 +110,6 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (is<Refusal>(types)) {
         return refused(types);
     }
-    recordLazy(layout, types);
     let files = createList<RustFile>();
     let manifest = new RustManifest(program.main !== null, createList<string>(), createList<RustExport>());
     let root = new Tree();
@@ -188,15 +187,6 @@ function notices(root: mut<Tree>, program: Program, layout: Layout): void {
             root.items.add(
                 new Notice(program.attributes.at(rowAt(layout.selection.facts.attributes, i)).label, mark.text),
             );
-        }
-    }
-}
-
-function recordLazy(layout: mut<Layout>, types: Tree): void {
-    for (let i: uint32 = 0; i < types.items.count(); i += 1) {
-        const item = types.items.row(i);
-        if (is<StaticValue>(item) && item.lazy) {
-            layout.lazyConstants.replace(item.index, 1);
         }
     }
 }

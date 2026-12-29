@@ -7,7 +7,9 @@ function items(file) {
     const result = [];
     let lines = [];
     for (const line of file.text.match(/[^\n]*\n|[^\n]+$/g) ?? []) {
-        if (line.startsWith("#!") || (!lines.length && !line.trim())) continue;
+        if (line.startsWith("#!") || (!lines.length && !line.trim())) {
+            continue;
+        }
         lines.push(line);
         if (line.startsWith("}") || (/^\w/.test(line) && /[};]\s*$/.test(line))) {
             result.push(lines.join(""));
@@ -32,9 +34,13 @@ export function measured({ number, name, project }) {
     }
     if (number === 5) {
         text.push(...declarations.filter(item => /fn closure_\d+\(/.test(item)));
-        if (types) text.push(...items(types).filter(item => /\b(?:Captures\d+|Function_\d+)\b/.test(item)));
+        if (types) {
+            text.push(...items(types).filter(item => /\b(?:Captures\d+|Function_\d+)\b/.test(item)));
+        }
     }
-    if (number === 10) text.push(...declarations.filter(item => /fn produce_\w+\(/.test(item)));
+    if (number === 10) {
+        text.push(...declarations.filter(item => /fn produce_\w+\(/.test(item)));
+    }
     assert.ok(text.length, name);
     return { number, name, text };
 }

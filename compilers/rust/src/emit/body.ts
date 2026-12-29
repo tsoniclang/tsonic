@@ -71,9 +71,13 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
         frame.statement(new Hold(owner, value));
     }
     const form = body.form;
-    if (is<ConstructorBody>(form)) declareReceiver(frame, page, form.receiver);
+    if (is<ConstructorBody>(form)) {
+        declareReceiver(frame, page, form.receiver);
+    }
     const initial: borrow<Suspension | null> = body.initial;
-    if (initial !== null) closeUnopened(frame, page, initial);
+    if (initial !== null) {
+        closeUnopened(frame, page, initial);
+    }
     writeStatement(frame, page, body.root);
     const block = frame.end();
     const effects = new Effects(signature.fails, new Convention(waits, yields, false, false), attributes, inline);

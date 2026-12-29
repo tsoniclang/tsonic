@@ -22,7 +22,9 @@ import { type GeneralRef, StepRef } from "@program/targets/control/cleanup";
 
 export function writeGeneral(frame: mut<Frame>, page: Source, plan: GeneralRef): void {
     const planBody = rowAt(page.cleanup.generals, plan.position);
-    if (rowCount(planBody.steps) !== 0) writeStep(frame, page, new StepRef(plan, 0), null);
+    if (rowCount(planBody.steps) !== 0) {
+        writeStep(frame, page, new StepRef(plan, 0), null);
+    }
 }
 
 export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: CleanupInput): void {
@@ -33,10 +35,14 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: C
         const chosen = step.yes;
         const other = step.no;
         frame.begin();
-        if (chosen !== null) writeStep(frame, page, chosen, input);
+        if (chosen !== null) {
+            writeStep(frame, page, chosen, input);
+        }
         const yes = frame.end();
         frame.begin();
-        if (other !== null) writeStep(frame, page, other, input);
+        if (other !== null) {
+            writeStep(frame, page, other, input);
+        }
         const no = frame.end();
         frame.statement(new Branch(test, yes, no));
         return;
@@ -46,8 +52,9 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: C
     if (is<Install>(work)) {
         const owner = rowAt(page.cleanup.entries, work.entry.position);
         const value: borrow<InstallValue | null> = owner.install;
-        if (owner.key.owner.serial !== work.entry.owner.serial || value === null)
+        if (owner.key.owner.serial !== work.entry.owner.serial || value === null) {
             throw new Error("Missing selected replacement");
+        }
         install(frame, page, value, is<Prepared>(input) ? input : null);
     } else {
         const failed: borrow<Departure | null> = step.failure;
@@ -60,5 +67,7 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: C
         writeEnd(frame, page, work, residual, input);
     }
     const next = step.success;
-    if (next !== null) writeStep(frame, page, next, input);
+    if (next !== null) {
+        writeStep(frame, page, next, input);
+    }
 }

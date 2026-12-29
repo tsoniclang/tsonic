@@ -1,3 +1,9 @@
+import type { CallSignature } from "@core/storage/signature";
+import type { TypeId } from "@types/rows/type-rows";
+import { optionalPayload } from "@program/types/type-contents";
+import type { TypeRow } from "@types/rows/type-rows";
+import { Forms } from "../types/typing.js";
+import { pack } from "../values/arm.js";
 import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
@@ -38,7 +44,9 @@ export function prepareCall(
     const callee: borrow<Use | null> = call.callee;
     const dest = callee === null ? frame.expression(new Truth(false)) : operand(frame, page, callee);
     const receiver: borrow<Use | null> = call.receiver;
-    if (receiver !== null) values.append(operand(frame, page, receiver));
+    if (receiver !== null) {
+        values.append(operand(frame, page, receiver));
+    }
     let holdsOwner = receiver !== null && is<MoveValue>(receiver.access) && receiver.save !== null;
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
         const use = rowAt(call.inputs, i);
@@ -48,8 +56,12 @@ export function prepareCall(
             frame.statement(new Hold(name, value));
             const observed = frame.tree.read(name);
             values.append(jobAt(frame, page, call.target, i, observed));
-        } else values.append(jobAt(frame, page, call.target, i, value));
-        if (is<MoveValue>(use.access) && use.save !== null) holdsOwner = true;
+        } else {
+            values.append(jobAt(frame, page, call.target, i, value));
+        }
+        if (is<MoveValue>(use.access) && use.save !== null) {
+            holdsOwner = true;
+        }
     }
     return dest;
 }
@@ -62,17 +74,30 @@ export function handoff(
 ): void {
     const receiver: borrow<Use | null> = call.receiver;
     const offset: uint32 = receiver === null ? 0 : 1;
+    const signature: borrow<CallSignature | TypeId> = call.target.signature;
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
+        if (is<Callable>(call.target.target) && is<Id<TypeRow>>(signature) && i >= offset) {
+            const wanted = page.program.types.parameterType(signature, i - offset);
+            const arm = optionalPayload(page.program, wanted);
+            if (arm !== null && arm.same(page.body.expression(use.expression).type)) {
+                const supplied = values.at(i);
+                const value = pack(frame.tree, new Forms(page.program, page.layout), wanted, arm, supplied);
+                values.replace(i, value);
+            }
+        }
         if (is<Lend>(use.access) && !is<Immediate>(use.activation)) {
             const value = values.at(i);
             const type = page.body.expression(use.expression).type;
-            if (pointer(page.program, type, use.mode, page.layout) && !frame.tree.isReference(value))
+            if (pointer(page.program, type, use.mode, page.layout) && !frame.tree.isReference(value)) {
                 values.replace(i, frame.expression(new Address(value, use.mode.mutable(), false)));
+            }
         }
     }
     applyChanges(frame, eventAt(page.body, call.handoff).changes);
-    if (call.target.requiresExecutor) callerArgument(frame.tree, values, call.target.retainsTask);
+    if (call.target.requiresExecutor) {
+        callerArgument(frame.tree, values, call.target.retainsTask);
+    }
 }
 
 export function invoke(
@@ -84,13 +109,17 @@ export function invoke(
 ): ExpressionId | null {
     const invocation: borrow<Invocation> = call.target;
     const destination: borrow<SharedTarget> = invocation.target;
-    if (is<MachineTarget>(destination)) return machineCall(frame, page, destination, call, values);
+    if (is<MachineTarget>(destination)) {
+        return machineCall(frame, page, destination, call, values);
+    }
     const args = frame.tree.expressions.run(values);
     const fails = invocation.fails;
     let result: ExpressionId;
     if (is<Callable>(destination)) {
         const callee: borrow<Use | null> = call.callee;
-        if (callee === null) throw new Error("Missing Rust callable value");
+        if (callee === null) {
+            throw new Error("Missing Rust callable value");
+        }
         const type = page.body.expression(callee.expression).type;
         const form = page.layout.arrow(page.program, type);
         frame.tree.usage.invoke(arrowPath(type));
@@ -107,6 +136,8 @@ export function invoke(
             : externalName(destination);
         result = frame.expression(new Builtin(concat("crate::", path), args, fails));
     }
-    if (invocation.retainsTask) return frame.expression(new Launch(result, 0, "retain", null));
+    if (invocation.retainsTask) {
+        return frame.expression(new Launch(result, 0, "retain", null));
+    }
     return result;
 }

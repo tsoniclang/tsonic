@@ -82,16 +82,23 @@ export class Environments {
                 const delivery = program.delivery(key);
                 const type = delivery.seen;
                 const source = delivery.concrete;
-                if (!type.same(source) && program.types.kind(source).same(kindInterface))
+                if (!type.same(source) && program.types.kind(source).same(kindInterface)) {
                     this.views.insert(type.position, source.position, 1);
+                }
                 continue;
             }
-            if (!is<Id<ClosureKey>>(key)) continue;
+            if (!is<Id<ClosureKey>>(key)) {
+                continue;
+            }
             const number = selected.facts.bodies.closure(key);
-            if (!selected.facts.index.body(number)) continue;
+            if (!selected.facts.index.body(number)) {
+                continue;
+            }
             const body = selected.body(number, host);
             const captures: borrow<List<BindingRef>> = body.signature.captures;
-            if (rowCount(captures) === 0) continue;
+            if (rowCount(captures) === 0) {
+                continue;
+            }
             const type = program.closure(key).type;
             this.variants.insert(type.position, key.position, 1);
             for (let j: uint32 = 0; j < rowCount(captures); j += 1) {

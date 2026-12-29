@@ -19,7 +19,9 @@ import type { Entry, Ordered } from "@program/targets/control/cleanup";
 export function writeOrdered(frame: mut<Frame>, page: Source, entry: Entry, order: Ordered, input: CleanupInput): void {
     const failure: borrow<Departure | null> = entry.onFailure;
     const start = entry.start;
-    if (!is<OrderedStart>(start)) throw new Error("Expected ordered Rust end");
+    if (!is<OrderedStart>(start)) {
+        throw new Error("Expected ordered Rust end");
+    }
     frame.begin();
     const empty = frame.end();
     const combined = failure !== null && start.index + 1 < rowCount(order.ends);
@@ -29,12 +31,16 @@ export function writeOrdered(frame: mut<Frame>, page: Source, entry: Entry, orde
         depart(frame, page, failure, null, input);
         failed = frame.end();
     }
-    if (combined) frame.begin();
+    if (combined) {
+        frame.begin();
+    }
     for (let i: uint32 = start.index; i < rowCount(order.ends); i += 1) {
         const action = rowAt(order.ends, i);
         const guard = action.condition;
         const test = guard === null ? null : sampled(frame, guard);
-        if (test !== null) frame.begin();
+        if (test !== null) {
+            frame.begin();
+        }
         applyChanges(frame, action.before);
         const residual: EndFailure = action.fails ? (combined ? new Remember() : failed) : null;
         writeEnd(frame, page, action.work, residual, input);

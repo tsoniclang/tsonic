@@ -42,7 +42,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (owner !== null) {
         out.text("impl crate::");
         out.text(owner);
-        out.text(" {");
+        out.text(row.ownerBorrowed ? "<'_> {" : " {");
         out.depth += 1;
         out.line();
     }
@@ -273,7 +273,9 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
         const item = tree.items.row(i);
         if (is<StaticValue>(item)) {
             storage(out, tree, item);
-            if (item.lazy) appendRow(statics, concat(prefix, concat("VALUE_", decimal(item.index))));
+            if (item.lazy) {
+                appendRow(statics, concat(prefix, concat("VALUE_", decimal(item.index))));
+            }
         } else if (is<Notice>(item)) {
             out.text("// deprecated ");
             quote(out, item.subject);

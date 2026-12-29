@@ -20,6 +20,8 @@ export function array(frame: mut<Frame>, page: Source, type: TypeId, parts: IdLi
 
 export function zeroArray(frame: mut<Frame>, page: Source, row: Fill, type: TypeId): ExpressionId {
     const result = zeros(frame.tree, new Forms(page.program, page.layout), type, null);
-    if (result === null) throw new Error("Missing selected Rust array representation");
+    if (result === null) {
+        throw new Error("Missing selected Rust array representation");
+    }
     return result;
 }

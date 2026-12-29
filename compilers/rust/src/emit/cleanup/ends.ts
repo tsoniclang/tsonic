@@ -1,3 +1,5 @@
+import { Prepared } from "./entries.js";
+import { Method } from "../../tree/expression.js";
 import type { EndFailure } from "../../tree/statement.js";
 import type { CleanupInput } from "./entries.js";
 import type { Source } from "../frame/source.js";
@@ -29,13 +31,24 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
             frame.statement(new EndCall(null, failed, false));
             return;
         }
-        const value = location(frame, page, end.value);
         const executor = page.layout.releaseExecutor(end.type) !== null;
-        if (page.layout.drops(page.program, end.type) && failed === null) {
-            frame.statement(new Destroy(value, true, executor));
+        const slot = is<Prepared>(input) ? input.slot : null;
+        let value = location(frame, page, end.value);
+        if (
+            slot !== null &&
+            is<BindingRef>(root) &&
+            root.position === slot.position &&
+            rowCount(end.value.path) === 1
+        ) {
+            const owner = frame.local(slot);
+            const old = frame.expression(new Method(owner, "take"));
+            value = frame.expression(new Method(old, "unwrap"));
+        }
+        if (failed === null && !page.layout.releasing.throws(end.type)) {
+            const native = page.layout.drops(page.program, end.type) || !page.layout.ends(end.type);
+            frame.statement(new Destroy(value, native, executor));
         } else {
-            const action = new EndCall(value, failed, executor);
-            frame.statement(action);
+            frame.statement(new EndCall(value, failed, executor));
         }
     } else if (is<EndOffer>(end)) {
         const action = new EndCall(null, failed, false);
@@ -57,8 +70,9 @@ export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
         const target = frame.flag(change.guard);
         const value = frame.expression(new Truth(change.value));
         const except = change.unless;
-        if (except === null) frame.statement(new Assign(target, value));
-        else {
+        if (except === null) {
+            frame.statement(new Assign(target, value));
+        } else {
             const key = frame.flag(except);
             const test = frame.tree.read(key);
             frame.begin();

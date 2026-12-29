@@ -67,13 +67,16 @@ async function read(file: File): Task<int32> { return file.n; }`,
 
 export function reading(number) {
     const body = spans.get(number);
-    if (number === 4) return { entry: "shutdown", name: "retire", source: surroundings + body + shutdown };
-    if (number === 11)
+    if (number === 4) {
+        return { entry: "shutdown", name: "retire", source: surroundings + body + shutdown };
+    }
+    if (number === 11) {
         return {
             entry: "visit",
             name: "File",
             source: file + "\nexport function visit(n: int32): int32 { const file = new File(n); return file.n; }",
         };
+    }
     const name = /function\*? (\w+)/.exec(body)[1];
     const source = (support.get(number) ?? "") + "\n" + (body.startsWith("export ") ? body : "export " + body);
     return { entry: name, name, source };

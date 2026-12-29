@@ -83,6 +83,8 @@ export function machineCall(
     const element = new MachineElement(carrier, kind, pointerClass(program, type), policy, executor);
     const place = placeText(program, eventAt(page.body, call.invoke).site);
     const native = instruction(target, frame.tree.expressions.run(values), element, place, growth);
-    if (native === null || (native.premise !== null && !call.target.acknowledged)) return null;
+    if (native === null || (native.premise !== null && !call.target.acknowledged)) {
+        return null;
+    }
     return frame.expression(native);
 }

@@ -74,7 +74,9 @@ export function foreign(
         );
     }
     const boundResult = program.types.binding(signature.origins).count() !== 0;
-    if (program.types.kind(signature.result).same(kindCallable)) tree.usage.store(arrowPath(signature.result));
+    if (program.types.kind(signature.result).same(kindCallable)) {
+        tree.usage.store(arrowPath(signature.result));
+    }
     const result = contentType(tree, forms, signature.result, signature.content, boundResult);
     if (result === null) {
         return internal("native result", site);
@@ -312,10 +314,14 @@ function argumentsOf(
             continue;
         }
         const kind = program.types.kind(input.type);
-        if (kind.same(kindCallable)) tree.usage.invoke(arrowPath(input.type));
+        if (kind.same(kindCallable)) {
+            tree.usage.invoke(arrowPath(input.type));
+        }
         if (kind.same(kindList)) {
             const item = program.types.argument(input.type, 0);
-            if (program.types.kind(item).same(kindCallable)) tree.usage.invoke(arrowPath(item));
+            if (program.types.kind(item).same(kindCallable)) {
+                tree.usage.invoke(arrowPath(item));
+            }
         }
         let side = new Side(input.type, type, true, !lendsInput(program, signature, i), null);
         side.executor = external.rules.input(i).executor;

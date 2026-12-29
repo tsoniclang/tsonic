@@ -28,9 +28,11 @@ import type { BindingRef } from "@core/bodies/structure";
 
 export class Prepared implements ImplicitlyCopyable {
     readonly place: ExpressionId;
+    readonly slot: BindingRef | null;
     readonly value: ExpressionId;
-    constructor(place: ExpressionId, value: ExpressionId) {
+    constructor(place: ExpressionId, value: ExpressionId, slot: BindingRef | null) {
         this.place = place;
+        this.slot = slot;
         this.value = value;
     }
 }
@@ -42,7 +44,9 @@ export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): 
 }
 
 export function finishScope(frame: mut<Frame>, region: Region | null): void {
-    if (region === null) return;
+    if (region === null) {
+        return;
+    }
     for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
         const initial = rowAt(region.initial, i);
         const home = frame.flag(initial.guard);
@@ -59,7 +63,9 @@ export function enterCleanup(frame: mut<Frame>, page: Source, departure: Departu
 
 export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey, input: CleanupInput): void {
     const entry = rowAt(page.cleanup.entries, key.position);
-    if (entry.key.owner.serial !== key.owner.serial) throw new Error("Rust end in the wrong activation");
+    if (entry.key.owner.serial !== key.owner.serial) {
+        throw new Error("Rust end in the wrong activation");
+    }
     const level = frame.sample.count();
     for (let i: uint32 = 0; i < rowCount(entry.sample); i += 1) {
         const guard = rowAt(entry.sample, i);
@@ -73,15 +79,25 @@ export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey, input
     const start = entry.start;
     if (is<OrderedStart>(start)) {
         const scope = entry.scope;
-        if (scope === null) throw new Error("Missing ordered Rust end region");
+        if (scope === null) {
+            throw new Error("Missing ordered Rust end region");
+        }
         const region = rowAt(page.cleanup.regions, scope.position);
-        if (region === null || !is<Ordered>(region.form)) throw new Error("Missing ordered Rust end");
+        if (region === null || !is<Ordered>(region.form)) {
+            throw new Error("Missing ordered Rust end");
+        }
         writeOrdered(frame, page, entry, region.form, input);
-    } else if (is<StepRef>(start)) writeStep(frame, page, start, input);
+    } else if (is<StepRef>(start)) {
+        writeStep(frame, page, start, input);
+    }
 
-    while (frame.sample.count() > level) frame.sample.pop();
+    while (frame.sample.count() > level) {
+        frame.sample.pop();
+    }
     const next = entry.success;
-    if (is<NextEntry>(next)) entryBlock(frame, page, next, input);
+    if (is<NextEntry>(next)) {
+        entryBlock(frame, page, next, input);
+    }
 }
 
 export function sampled(frame: mut<Frame>, guard: Guard): ExpressionId {
@@ -89,7 +105,9 @@ export function sampled(frame: mut<Frame>, guard: Guard): ExpressionId {
     let i = frame.sample.count();
     while (i !== 0) {
         i -= 1;
-        if (frame.sample.leftAt(i) === home.position) return frame.tree.read(new Id<Binding>(frame.sample.valueAt(i)));
+        if (frame.sample.leftAt(i) === home.position) {
+            return frame.tree.read(new Id<Binding>(frame.sample.valueAt(i)));
+        }
     }
     return frame.tree.read(home);
 }

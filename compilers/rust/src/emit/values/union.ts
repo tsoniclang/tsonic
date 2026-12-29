@@ -61,11 +61,17 @@ export function widen(
     target: TypeId,
 ): ExpressionId | null {
     const type = page.body.expression(row.value.expression).type;
-    if (type.same(target)) return value;
+    if (type.same(target)) {
+        return value;
+    }
     const forms = new Forms(page.program, page.layout);
     if (page.program.types.kind(target).same(kindUnion)) {
-        if (absence(page.program, type)) return frame.expression(new Optional(null));
-        if (!page.program.types.kind(type).same(kindUnion)) return pack(frame.tree, forms, target, type, value);
+        if (absence(page.program, type)) {
+            return frame.expression(new Optional(null));
+        }
+        if (!page.program.types.kind(type).same(kindUnion)) {
+            return pack(frame.tree, forms, target, type, value);
+        }
         let maps = new IdList<Mapping>();
         for (let i: uint32 = 0; i < page.program.types.memberCount(type); i += 1) {
             const arm = page.program.types.member(type, i);
@@ -76,7 +82,8 @@ export function widen(
         const mapping = new Remap(value, frame.tree.mappings.run(maps), row.value.mode.read(), false);
         return frame.expression(mapping);
     }
-    if (page.program.types.kind(type).same(kindUnion))
+    if (page.program.types.kind(type).same(kindUnion)) {
         return selectArm(frame.tree, forms, new ArmSource(type, value, row.value.mode.read(), false), target);
+    }
     return value;
 }

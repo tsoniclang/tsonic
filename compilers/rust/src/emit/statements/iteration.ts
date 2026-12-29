@@ -1,3 +1,5 @@
+import { NextItem } from "../../tree/statement.js";
+import { Point } from "@core/bodies/structure";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { Block } from "../../tree/block.js";
@@ -50,7 +52,10 @@ export function request(
 
     if (is<Cursor<Use>>(kind)) {
         const next = operand(frame, page, kind.advance);
-        frame.statement(new Hold(target, next));
+        frame.begin();
+        exhaust(frame, page, loop, iteration.label);
+        const empty = frame.end();
+        frame.statement(new NextItem(target, next, empty));
         return null;
     }
     if (is<Producer>(kind)) {
@@ -58,19 +63,25 @@ export function request(
         exhaust(frame, page, loop, iteration.label);
         const exhausted = frame.end();
         const home = iteration.cursor;
-        if (home === null) throw new Error("Missing Rust producer");
+        if (home === null) {
+            throw new Error("Missing Rust producer");
+        }
         const waiting: borrow<Suspension | null> = loop.waiting;
         let closing: Block | null = null;
         if (waiting !== null) {
             for (let i: uint32 = 0; i < rowCount(waiting.cases); i += 1) {
                 const active = rowAt(waiting.cases, i);
-                if (active.context === frame.context) closing = suspend(frame, page, waiting, active);
+                if (active.context === frame.context) {
+                    closing = suspend(frame, page, waiting, active);
+                }
             }
         }
         const answers = outcomesAt(request, frame.context);
         const failure: borrow<Outcome | null> = answers.failed;
         frame.begin();
-        if (is<Path>(failure)) depart(frame, page, failure.transfer, null, null);
+        if (is<Path>(failure)) {
+            depart(frame, page, failure.transfer, null, null);
+        }
         const failed = frame.end();
         const exits = new RequestExits(exhausted, is<Path>(failure) ? failed : null, closing);
         frame.statement(new Request(home, target, waiting !== null, exits));
@@ -86,8 +97,9 @@ export function request(
         !is<MoveValue>(access) &&
         (is<CopyValue>(access) || !pointer(page.program, binding.type, binding.mode, page.layout));
     let iter = source;
-    if (scalar) iter = frame.expression(new Method(source, "chars"));
-    else if (!changing && index !== null) {
+    if (scalar) {
+        iter = frame.expression(new Method(source, "chars"));
+    } else if (!changing && index !== null) {
         const method = is<MoveValue>(access)
             ? "into_iter"
             : page.body.binding(loop.item).mode.mutable()
@@ -108,7 +120,9 @@ export function deliver(
     const event = eventAt(page.body, loop.deliver.point);
     applyChanges(frame, event.changes);
     const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
-    if (is<Path>(outcome)) depart(frame, page, outcome.transfer, null, null);
+    if (is<Path>(outcome)) {
+        depart(frame, page, outcome.transfer, null, null);
+    }
 }
 
 export function exhaust(
@@ -118,14 +132,21 @@ export function exhaust(
     label: uint32,
 ): void {
     const result: borrow<Outcome | null> = outcomesAt(eventAt(page.body, loop.request), frame.context).exhausted;
-    if (is<Path>(result)) depart(frame, page, result.transfer, null, null);
-    else frame.statement(exitLoop(label));
+    if (is<Path>(result)) {
+        depart(frame, page, result.transfer, null, null);
+        if (!is<Point>(result.transfer.arrival)) {
+            return;
+        }
+    }
+    frame.statement(exitLoop(label));
 }
 
 export function close(frame: mut<Frame>, page: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     const close: borrow<Use | null> = loop.close;
     if (close !== null) {
         const action = writeUse(frame, page, close);
-        if (action !== null) frame.statement(new Evaluate(action));
+        if (action !== null) {
+            frame.statement(new Evaluate(action));
+        }
     }
 }

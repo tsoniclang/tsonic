@@ -146,7 +146,9 @@ function callbackProvider(target, site) {
             }`;
         case "nested": {
             const returned = site.result.callbackResult;
-            if (!returned) throw new Error("Missing nested callback result");
+            if (!returned) {
+                throw new Error("Missing nested callback result");
+            }
             return `pub fn nested() -> ${output} {
                 ${output}::Plain(|first| complete(outcome(first.call()).map(|()| ${returned}::Plain(${consume}))))
             }`;
@@ -202,7 +204,9 @@ export function boundary(program, options) {
         if (!providers.has(target)) {
             const provider = callbackProvider(target, site);
             if (provider) {
-                if (!providers.size) source += callbackOutcomes;
+                if (!providers.size) {
+                    source += callbackOutcomes;
+                }
                 source += "\n" + provider + "\n";
                 providers.add(target);
             }

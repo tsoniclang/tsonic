@@ -1,3 +1,7 @@
+import type { Location } from "@program/targets/control/events";
+import type { borrow } from "@platform/core";
+import { Deref } from "@program/targets/control/events";
+import { Load, Optional } from "../../tree/expression.js";
 import { Prepared } from "../cleanup/entries.js";
 import { rowAt, rowCount } from "@platform/list";
 import { Action, Install, StepRef } from "@program/targets/control/cleanup";
@@ -49,7 +53,15 @@ export function replace(
         frame.statement(new Hold(saved, value));
         staged = frame.tree.read(saved);
     }
-    entryBlock(frame, page, entry, new Prepared(place, staged));
+    const selected: borrow<Location | null> = is<WrittenStore<Use>>(node) ? node.place.place : node.place.place;
+    let slot: BindingRef | null = null;
+    if (selected !== null && rowCount(selected.path) === 1 && is<Deref>(rowAt(selected.path, 0))) {
+        const root = selected.root;
+        if (is<BindingRef>(root) && rowAt(frame.storage, root.position).vacant) {
+            slot = root;
+        }
+    }
+    entryBlock(frame, page, entry, new Prepared(place, staged, slot));
 }
 
 export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {
@@ -61,7 +73,17 @@ export function install(frame: mut<Frame>, page: Source, work: InstallValue, pre
             : is<BindingRef>(source)
               ? frame.local(source)
               : constant(frame.tree, new Forms(page.program, page.layout), source);
-    if (value === null) throw new Error("Missing Rust installation source");
-    frame.statement(new Store(destination, value));
+    if (value === null) {
+        throw new Error("Missing Rust installation source");
+    }
+    const slot = prepared === null ? null : prepared.slot;
+    if (slot === null) {
+        frame.statement(new Store(destination, value));
+    } else {
+        const owner = frame.local(slot);
+        const target = frame.expression(new Load(owner, true));
+        const occupied = frame.expression(new Optional(value));
+        frame.statement(new Store(target, occupied));
+    }
     applyChanges(frame, eventAt(page.body, work.at).changes);
 }

@@ -23,11 +23,15 @@ import type { Use } from "@program/targets/control/events";
 export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
     const type = page.body.binding(receiver).type;
     const kind = page.program.types.kind(type);
-    if (kind.same(kindList)) return frame.local(receiver);
+    if (kind.same(kindList)) {
+        return frame.local(receiver);
+    }
     if (kind.same(kindArray)) {
         let elements = new IdList<Expression>();
         const length = page.program.types.size(page.program.types.extent(type));
-        if (length === null) throw new Error("Missing closed Rust array length");
+        if (length === null) {
+            throw new Error("Missing closed Rust array length");
+        }
         for (let i: uint32 = 0; i < length; i += 1) {
             const part = frame.part(receiver, i);
             elements.append(frame.tree.read(part));
@@ -86,12 +90,16 @@ export function installGroup(frame: mut<Frame>, group: FieldGroup<Use>, value: E
 export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
     const owner = page.body.binding(receiver).type;
     const fields = page.program.fieldsOf(owner);
-    if (fields === null) return;
+    if (fields === null) {
+        return;
+    }
     const forms = new Forms(page.program, page.layout);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = page.program.field(page.program.at(fields, i));
         const type = contentType(frame.tree, forms, field.type, field.content, false);
-        if (type === null) throw new Error("Missing Rust constructor field type");
+        if (type === null) {
+            throw new Error("Missing Rust constructor field type");
+        }
         const slot = frame.part(receiver, i);
         frame.statement(new Declare(new Parameter(slot, type)));
     }

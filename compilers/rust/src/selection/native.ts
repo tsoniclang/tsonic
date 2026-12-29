@@ -16,7 +16,9 @@ import { concat, decimal } from "../platform/format.js";
 
 function nativeName(program: Program, names: StructNames, type: TypeId): string {
     const kind = program.types.kind(type);
-    if (kind.same(kindCallable)) return arrowPath(type);
+    if (kind.same(kindCallable)) {
+        return arrowPath(type);
+    }
     if (kind.same(kindArray)) {
         const size = program.types.size(program.types.extent(type));
         if (size === null) {

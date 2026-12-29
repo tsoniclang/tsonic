@@ -15,9 +15,13 @@ export function jobAt(
     input: uint32,
     value: ExpressionId,
 ): ExpressionId {
-    if (input >= rowCount(call.suppliers)) return value;
+    if (input >= rowCount(call.suppliers)) {
+        return value;
+    }
     const suppliers = rowAt(call.suppliers, input);
-    if (suppliers === null || rowCount(suppliers) !== 1) return value;
+    if (suppliers === null || rowCount(suppliers) !== 1) {
+        return value;
+    }
     return jobAdapter(frame, page, rowAt(suppliers, 0), value);
 }
 
@@ -28,8 +32,12 @@ export function jobAdapter(
     value: ExpressionId,
 ): ExpressionId {
     const item = frame.tree.expressions.at(value);
-    if (!is<FunctionValue>(item) || supplier.callExecutor || supplier.endExecutor) return value;
-    if (!page.layout.environments.bounded(supplier.invocation)) return value;
+    if (!is<FunctionValue>(item) || supplier.callExecutor || supplier.endExecutor) {
+        return value;
+    }
+    if (!page.layout.environments.bounded(supplier.invocation)) {
+        return value;
+    }
     const form = new ArrowForm(false, "job", false, false, false);
     return frame.expression(new FunctionValue(item.alias, item.path, item.arity, item.effect, form));
 }

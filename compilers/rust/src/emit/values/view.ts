@@ -13,7 +13,9 @@ import type { Cast } from "@core/bodies/expressions";
 
 export function view(frame: mut<Frame>, page: Source, row: Cast<Use>, value: ExpressionId): ExpressionId {
     const key = row.delivery;
-    if (key === null) throw new Error("Missing Rust interface delivery");
+    if (key === null) {
+        throw new Error("Missing Rust interface delivery");
+    }
     const delivery = page.program.delivery(key);
     const slice = page.program.types.kind(delivery.concrete).same(kindSlice);
     if (!row.value.mode.owned() && !page.layout.sliced(delivery.seen)) {

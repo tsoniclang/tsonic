@@ -55,8 +55,9 @@ export class Frame {
     private joins: PairIndex;
     readonly first: uint32;
     name(id: BindingRef): Id<Binding> {
-        if (id.owner.serial !== this.owner || id.position >= rowCount(this.storage))
+        if (id.owner.serial !== this.owner || id.position >= rowCount(this.storage)) {
             throw new Error("Invalid Rust binding reference");
+        }
         return new Id<Binding>(this.first + id.position);
     }
     expression(this: mut<Frame>, value: Expression): ExpressionId {
@@ -65,14 +66,18 @@ export class Frame {
     flag(this: mut<Frame>, guard: Guard): Id<Binding> {
         const scope = guard.scope.position;
         const found = this.flags.lookup(scope, guard.position);
-        if (found !== null) return new Id<Binding>(found);
+        if (found !== null) {
+            return new Id<Binding>(found);
+        }
         const id = this.tree.bindings.add(new Binding(null, null, false, null));
         this.flags.insert(scope, guard.position, id.position);
         return id;
     }
     type(id: BindingRef): Type {
         const type = rowAt(this.storage, id.position).type;
-        if (type === null) throw new Error("Missing Rust storage type");
+        if (type === null) {
+            throw new Error("Missing Rust storage type");
+        }
         return this.tree.types.at(type);
     }
 
@@ -106,7 +111,9 @@ export class Frame {
         this.continues.replace(label, direct ? 0 : 1);
     }
     closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
-        if (this.loops.pop() !== label) throw new Error("Unbalanced Rust loop");
+        if (this.loops.pop() !== label) {
+            throw new Error("Unbalanced Rust loop");
+        }
         return new LoopHead(prepare, test, this.exits.at(label) !== 0, this.continues.at(label) > 1);
     }
     statement(this: mut<Frame>, value: owned<Statement>): void {
@@ -125,7 +132,9 @@ export class Frame {
                     this.pending.append(this.tree.addStatement(repeatLoop(label), true));
                     return;
                 }
-            } else this.continues.replace(label, 2);
+            } else {
+                this.continues.replace(label, 2);
+            }
         }
         this.pending.append(this.tree.addStatement(value, depth !== 0));
     }
@@ -138,9 +147,13 @@ export class Frame {
         const pos = is<StatementRef>(node) ? node.position * 2 : node.position * 2 + 1;
         const number = this.points.lookup(pos, point.phase);
         const index = number === null ? this.points.count() : number;
-        if (number === null) this.points.insert(pos, point.phase, index);
+        if (number === null) {
+            this.points.insert(pos, point.phase, index);
+        }
         const label = this.joins.lookup(index, context);
-        if (label !== null) return label;
+        if (label !== null) {
+            return label;
+        }
         const next = this.joins.count();
         this.joins.insert(index, context, next);
         return next;
@@ -151,13 +164,17 @@ export class Frame {
     end(this: mut<Frame>): Block {
         const start = this.blocks.pop();
         let block = new IdList<Statement>();
-        for (let i: uint32 = start; i < this.pending.count(); i += 1) block.append(this.pending.at(i));
+        for (let i: uint32 = start; i < this.pending.count(); i += 1) {
+            block.append(this.pending.at(i));
+        }
         this.pending.truncate(start);
         return this.tree.block(block);
     }
     part(this: mut<Frame>, id: BindingRef, index: uint32): Id<Binding> {
         const found = this.parts.lookup(id.position, index);
-        if (found !== null) return new Id<Binding>(found);
+        if (found !== null) {
+            return new Id<Binding>(found);
+        }
         const key = this.fresh();
         this.parts.insert(id.position, index, key.position);
         return key;
@@ -167,7 +184,9 @@ export class Frame {
     }
     handler(this: mut<Frame>, index: uint32): Id<Binding> {
         const found = this.handlers.lookup(index, 0);
-        if (found !== null) return new Id<Binding>(found);
+        if (found !== null) {
+            return new Id<Binding>(found);
+        }
         const key = this.fresh();
         this.handlers.insert(index, 0, key.position);
         return key;

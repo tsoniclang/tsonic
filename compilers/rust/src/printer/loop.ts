@@ -60,10 +60,16 @@ export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
             out.line();
         } else {
             out.text("for ");
-            if (index !== null) out.text("(ts0_at, ");
-            if (scan.copy) out.text("&");
+            if (index !== null) {
+                out.text("(ts0_at, ");
+            }
+            if (scan.copy) {
+                out.text("&");
+            }
             out.text(item);
-            if (index !== null) out.text(")");
+            if (index !== null) {
+                out.text(")");
+            }
             out.text(" in ");
             expression(out, tree, scan.iterator);
             out.text(" ");

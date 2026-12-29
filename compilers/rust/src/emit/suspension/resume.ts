@@ -16,18 +16,24 @@ import type { ExpressionId } from "../frame/frame.js";
 export function awaitValue(frame: mut<Frame>, page: Source, wait: Suspension, task: ExpressionId): ExpressionId {
     for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
         const active = rowAt(wait.cases, i);
-        if (active.context !== frame.context) continue;
+        if (active.context !== frame.context) {
+            continue;
+        }
         const target = frame.fresh();
         const closed = suspend(frame, page, wait, active);
         const answer = outcomesAt(eventAt(page.body, wait.resume), active.context);
         const failure: borrow<Outcome | null> = answer.failed;
         frame.begin();
-        if (is<Path>(failure)) depart(frame, page, failure.transfer, null, null);
+        if (is<Path>(failure)) {
+            depart(frame, page, failure.transfer, null, null);
+        }
         const failed = frame.end();
         frame.statement(new Receive(task, target, is<Path>(failure) ? failed : null, closed, wait.immediate !== null));
         for (let j: uint32 = 0; j < rowCount(active.deliveries); j += 1) {
             const delivery = rowAt(active.deliveries, j);
-            if (is<ValueDelivery>(delivery)) resume(frame, page, wait, active, delivery);
+            if (is<ValueDelivery>(delivery)) {
+                resume(frame, page, wait, active, delivery);
+            }
         }
         return frame.tree.read(target);
     }
@@ -39,7 +45,9 @@ import type { Suspension, Resumption, Delivery } from "@program/targets/control/
 export function suspend(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): Block | null {
     applyChanges(frame, eventAt(page.body, wait.point).changes);
     const closed: borrow<Outcome | null> = outcomesAt(eventAt(page.body, wait.pending), active.context).closed;
-    if (!is<Path>(closed)) return null;
+    if (!is<Path>(closed)) {
+        return null;
+    }
     frame.begin();
     closePaused(frame, page, wait, active);
     return frame.end();
@@ -60,5 +68,7 @@ export function resume(
           ? answers.exhausted
           : answers.completed;
     applyChanges(frame, event.changes);
-    if (is<Path>(outcome)) depart(frame, page, outcome.transfer, null, null);
+    if (is<Path>(outcome)) {
+        depart(frame, page, outcome.transfer, null, null);
+    }
 }

@@ -1,3 +1,4 @@
+import { NextItem, CloseResult } from "../tree/statement.js";
 import { Remember } from "../tree/statement.js";
 import { quote } from "./words.js";
 import { enqueue } from "./release/work.js";
@@ -84,6 +85,29 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<NextItem>(row)) {
+        out.text("let Some(");
+        out.text(binding(tree, row.target));
+        out.text(") = ");
+        expression(out, tree, row.advance);
+        out.text(" else ");
+        block(out, tree, row.exhausted);
+        out.text(";");
+        return;
+    }
+    if (is<CloseResult>(row)) {
+        out.text("return tsonic_runtime::task::Delivery::Closed(");
+        const value = row.value;
+        if (value === null) {
+            out.text("_closed");
+        } else {
+            out.text(endCall(true, row.executor));
+            expression(out, tree, value);
+            endTail(out, row.executor);
+        }
+        out.text(");");
+        return;
+    }
     if (is<Match>(row)) {
         return match(out, tree, row);
     }
@@ -413,14 +437,18 @@ function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
         const arm = tree.statement(row.arms, i);
-        if (!is<Resume>(arm)) throw new Error("Expected a waiting arm");
+        if (!is<Resume>(arm)) {
+            throw new Error("Expected a waiting arm");
+        }
         out.line();
         out.text("(");
         out.text(decimal(arm.number));
         const payload = arm.payload;
-        if (arm.error) out.text(", Err(ts0_error)");
-        else if (payload === null) out.text(", Ok(None)");
-        else {
+        if (arm.error) {
+            out.text(", Err(ts0_error)");
+        } else if (payload === null) {
+            out.text(", Ok(None)");
+        } else {
             out.text(", Ok(Some(");
             out.text(binding(tree, payload));
             out.text("))");
@@ -578,7 +606,9 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
     }
     out.text("tsonic_runtime::receive!(");
     expression(out, tree, row.task);
-    if (!row.immediate) out.text(".wait()");
+    if (!row.immediate) {
+        out.text(".wait()");
+    }
     out.text(row.failed === null ? ", _error => " : ", ts0_error => ");
     failureExit(out, tree, row.failed);
     out.text(", _closed => ");
@@ -605,7 +635,9 @@ function match(out: mut<Writer>, tree: Tree, row: Match): void {
         out.line();
         const arm = tree.arms.at(tree.arms.item(row.arms, i));
         for (let j: uint32 = 0; j < arm.keys.count; j += 1) {
-            if (j !== 0) out.text(" | ");
+            if (j !== 0) {
+                out.text(" | ");
+            }
             keyPattern(out, tree, tree.expressions.item(arm.keys, j));
         }
         out.text(" => ");
@@ -663,9 +695,11 @@ function pause(out: mut<Writer>, tree: Tree, row: Pause): void {
     out.text(" (");
     out.text(decimal(row.number));
     const payload = row.payload;
-    if (row.failure) out.text("u32, Err(ts0_error));");
-    else if (payload === null) out.text("u32, Ok(None));");
-    else {
+    if (row.failure) {
+        out.text("u32, Err(ts0_error));");
+    } else if (payload === null) {
+        out.text("u32, Ok(None));");
+    } else {
         out.text("u32, Ok(Some(");
         out.text(binding(tree, payload));
         out.text(")));");

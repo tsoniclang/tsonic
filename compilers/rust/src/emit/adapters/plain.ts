@@ -18,8 +18,12 @@ import { FunctionValue, TaskStart } from "../../tree/expression.js";
 
 export function invocationEffect(forms: Forms, body: SelectedBody): TaskStart | boolean {
     const form = body.form;
-    if (is<SequenceBody | AsyncSequence>(form)) return false;
-    if (!is<Task>(form)) return body.signature.fails;
+    if (is<SequenceBody | AsyncSequence>(form)) {
+        return false;
+    }
+    if (!is<Task>(form)) {
+        return body.signature.fails;
+    }
     const output = forms.program.types.argument(body.signature.result.type, 0);
     return new TaskStart(forms.layout.releasePolicy(output), bodyExecutor(forms.layout.selection, body.number));
 }

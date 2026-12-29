@@ -1,3 +1,5 @@
+import { MoveValue } from "@program/targets/control/events";
+import { Payload, Method, Extract } from "../../tree/expression.js";
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
@@ -64,7 +66,9 @@ export function selectPlace(frame: mut<Frame>, page: Source, place: Location, va
         } else if (is<SavedIndex>(part)) {
             const key = part.index;
             const index = is<BindingRef>(key) ? frame.local(key) : constant(frame.tree, forms, key);
-            if (index === null) throw new Error("Missing Rust array selector");
+            if (index === null) {
+                throw new Error("Missing Rust array selector");
+            }
             result = frame.expression(new Element(result, index, false, null, part.bound !== null));
         } else if (is<Deref>(part)) {
             result = frame.expression(new Load(result, true));
@@ -73,7 +77,9 @@ export function selectPlace(frame: mut<Frame>, page: Source, place: Location, va
             const arm = is<ArmPath>(part)
                 ? selectArm(frame.tree, forms, owner, part.type)
                 : common(frame.tree, forms, owner, part);
-            if (arm === null) throw new Error("Missing Rust projection");
+            if (arm === null) {
+                throw new Error("Missing Rust projection");
+            }
             result = arm;
         }
         type = is<FieldPath>(part)
@@ -98,17 +104,34 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         if (is<BindingRef>(root)) {
             const name = frame.name(root);
             const form = page.body.form;
-            if (is<ConstructorBody>(form) && form.receiver.position === root.position && rowCount(place.path) > 0)
+            if (is<ConstructorBody>(form) && form.receiver.position === root.position && rowCount(place.path) > 0) {
                 return selectPlace(frame, page, place, value);
+            }
             frame.tree.markWrite(name);
-            if (is<SelectOnly>(use.access) && frame.tree.isReference(value)) return frame.tree.dereference(value);
+            if (is<SelectOnly>(use.access) && frame.tree.isReference(value)) {
+                return frame.tree.dereference(value);
+            }
         }
     }
     if (is<Lend>(use.access)) {
-        if (!is<Immediate>(use.activation) || frame.tree.isReference(value)) return value;
+        if (!is<Immediate>(use.activation) || frame.tree.isReference(value)) {
+            return value;
+        }
         const type = page.body.expression(use.expression).type;
-        if (!pointer(page.program, type, use.mode, page.layout)) return value;
+        if (!pointer(page.program, type, use.mode, page.layout)) {
+            return value;
+        }
         return frame.expression(new Address(value, use.mode.mutable(), false));
+    }
+    if (is<MoveValue>(use.access)) {
+        const selected = frame.tree.expressions.at(value);
+        if (is<Payload>(selected)) {
+            const content = frame.expression(new Method(selected.owner, "unwrap"));
+            return selected.boxed ? frame.expression(new Method(content, "into_inner")) : content;
+        }
+        if (is<Extract>(selected)) {
+            return frame.expression(new Extract(selected.value, selected.tag, false, true, selected.boxed));
+        }
     }
     const observed = frame.tree.isReference(value) && is<CopyValue>(use.access) ? frame.tree.dereference(value) : value;
     if (

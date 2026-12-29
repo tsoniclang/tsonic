@@ -1,3 +1,4 @@
+import { Method } from "../../tree/expression.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Departure } from "@program/targets/control/events";
 import type { Source } from "../frame/source.js";
@@ -106,39 +107,91 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 
 export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
     const value = writeUse(frame, page, use);
-    if (value === null) throw new Error("Selected operand has no Rust value");
+    if (value === null) {
+        throw new Error("Selected operand has no Rust value");
+    }
     return value;
 }
 export function writeUse(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     const child = writeExpression(frame, page, use.expression);
-    if (child === null) return null;
+    if (child === null) {
+        return null;
+    }
     const value = observe(frame, page, use, child);
     const temporary = use.save;
+    // A deferred loan selects its place here. Its saved selectors have
+    // already run. Acquiring the address waits until the call handoff.
+    if (temporary !== null && is<Lend>(use.access) && !is<Immediate>(use.activation) && use.place !== null) {
+        const home = frame.name(temporary);
+        frame.tree.substitute(home, value);
+        if (use.observe.phase !== use.handoff.phase) {
+            applyChanges(frame, eventAt(page.body, use.handoff).changes);
+        }
+        return value;
+    }
     const delivered = temporary === null ? value : save(frame, temporary, value);
-    if (use.observe.phase !== use.handoff.phase) applyChanges(frame, eventAt(page.body, use.handoff).changes);
+    if (use.observe.phase !== use.handoff.phase) {
+        applyChanges(frame, eventAt(page.body, use.handoff).changes);
+    }
     return delivered;
 }
 
 export function writeExpression(frame: mut<Frame>, page: Source, id: ExpressionRef): ExpressionId | null {
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(id).kind;
-    if (is<Literal>(node)) return writeLiteral(frame, page, id, node);
-    if (is<Read>(node)) return writeRead(frame, page, id, node);
-    if (is<Projection<Use>>(node)) return writeProjection(frame, page, id, node);
-    if (is<TypeTest<Use>>(node)) return writeTypeTest(frame, page, id, node);
-    if (is<Cast<Use>>(node)) return writeCast(frame, page, id, node);
-    if (is<Scalar<Use>>(node)) return writeScalar(frame, page, id, node);
-    if (is<Negate<Use>>(node)) return writeNegate(frame, page, id, node);
-    if (is<Compare<Use>>(node)) return writeCompare(frame, page, id, node);
-    if (is<Prefix<Use>>(node)) return writePrefix(frame, page, id, node);
-    if (is<Conditional<Use>>(node)) return writeConditional(frame, page, id, node);
-    if (is<ShortCircuit<Use>>(node)) return writeShortCircuit(frame, page, id, node);
-    if (is<Coalesce<Use>>(node)) return writeCoalesce(frame, page, id, node);
-    if (is<Construct<Use>>(node)) return writeConstruct(frame, page, id, node);
-    if (is<Fill>(node)) return writeFill(frame, page, id, node);
-    if (is<Interpolate<Use>>(node)) return writeInterpolate(frame, page, id, node);
-    if (is<FunctionValue<Use>>(node)) return writeFunctionValue(frame, page, id, node);
-    if (is<Call<Use, Invocation>>(node)) return writeCall(frame, page, id, node);
-    if (is<Start<Use>>(node)) return writeStart(frame, page, id, node);
+    if (is<Literal>(node)) {
+        return writeLiteral(frame, page, id, node);
+    }
+    if (is<Read>(node)) {
+        return writeRead(frame, page, id, node);
+    }
+    if (is<Projection<Use>>(node)) {
+        return writeProjection(frame, page, id, node);
+    }
+    if (is<TypeTest<Use>>(node)) {
+        return writeTypeTest(frame, page, id, node);
+    }
+    if (is<Cast<Use>>(node)) {
+        return writeCast(frame, page, id, node);
+    }
+    if (is<Scalar<Use>>(node)) {
+        return writeScalar(frame, page, id, node);
+    }
+    if (is<Negate<Use>>(node)) {
+        return writeNegate(frame, page, id, node);
+    }
+    if (is<Compare<Use>>(node)) {
+        return writeCompare(frame, page, id, node);
+    }
+    if (is<Prefix<Use>>(node)) {
+        return writePrefix(frame, page, id, node);
+    }
+    if (is<Conditional<Use>>(node)) {
+        return writeConditional(frame, page, id, node);
+    }
+    if (is<ShortCircuit<Use>>(node)) {
+        return writeShortCircuit(frame, page, id, node);
+    }
+    if (is<Coalesce<Use>>(node)) {
+        return writeCoalesce(frame, page, id, node);
+    }
+    if (is<Construct<Use>>(node)) {
+        return writeConstruct(frame, page, id, node);
+    }
+    if (is<Fill>(node)) {
+        return writeFill(frame, page, id, node);
+    }
+    if (is<Interpolate<Use>>(node)) {
+        return writeInterpolate(frame, page, id, node);
+    }
+    if (is<FunctionValue<Use>>(node)) {
+        return writeFunctionValue(frame, page, id, node);
+    }
+    if (is<Call<Use, Invocation>>(node)) {
+        return writeCall(frame, page, id, node);
+    }
+    if (is<Start<Use>>(node)) {
+        return writeStart(frame, page, id, node);
+    }
     return writeWait(frame, page, id, node);
 }
 
@@ -148,7 +201,14 @@ function writeLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: 
 
 function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Read): ExpressionId | null {
     const root = node.root;
-    if (is<BindingRef>(root)) return frame.local(root);
+    if (is<BindingRef>(root)) {
+        const home = frame.local(root);
+        if (!rowAt(frame.storage, root.position).vacant) {
+            return home;
+        }
+        const contents = frame.expression(new Method(home, "as_mut"));
+        return frame.expression(new Method(contents, "unwrap"));
+    }
     return frame.expression(new Global(root.position, false, page.layout.lazyConstants.at(root.position) !== 0));
 }
 
@@ -177,10 +237,24 @@ function writeProjection(
         const name = fieldPath(page.program, page.layout.fields, type, part.position);
         return frame.expression(new Field(value, name));
     }
-    if (is<ThroughLoan>(part)) return frame.expression(new Load(value, true));
-    const owner = new ArmSource(type, value, node.base.mode.read(), node.base.mode.mutable());
-    if (is<ArmValue>(part)) return selectArm(frame.tree, forms, owner, part.type);
-    if (is<SharedField>(part)) return common(frame.tree, forms, owner, part);
+    if (is<ThroughLoan>(part)) {
+        return frame.expression(new Load(value, true));
+    }
+    const base: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(node.base.expression).kind;
+    let loan = node.base.mode.read();
+    if (is<Read>(base)) {
+        const root = base.root;
+        if (is<BindingRef>(root)) {
+            loan = page.body.binding(root).mode.read();
+        }
+    }
+    const owner = new ArmSource(type, value, loan, node.base.mode.mutable());
+    if (is<ArmValue>(part)) {
+        return selectArm(frame.tree, forms, owner, part.type);
+    }
+    if (is<SharedField>(part)) {
+        return common(frame.tree, forms, owner, part);
+    }
     const index = operand(frame, page, part.selector);
     const fixed = page.program.types.kind(type).same(kindArray);
     const result = frame.expression(new Element(value, index, node.base.mode.mutable(), null, fixed));
@@ -202,19 +276,25 @@ function writeCast(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Cas
         const result = convert(frame.tree, numeric, value, place, checked);
         return result === null ? null : checkedValue(frame, page, id, result);
     }
-    if (node.delivery !== null) return view(frame, page, node, value);
+    if (node.delivery !== null) {
+        return view(frame, page, node, value);
+    }
     return widen(frame, page, node, value, expression.type);
 }
 
 function writeScalar(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
     const left = operand(frame, page, node.left);
     const input: borrow<Use | null> = node.right;
-    if (input === null) return single(frame.tree, node.operation, left);
+    if (input === null) {
+        return single(frame.tree, node.operation, left);
+    }
     const right = operand(frame, page, input);
     if (hasCheck(frame, page, id)) {
         const site = placeText(page.program, page.body.expression(id).site);
         const result = checked(frame.tree, node.operation, left, right, site);
-        if (result !== null) return checkedValue(frame, page, id, result);
+        if (result !== null) {
+            return checkedValue(frame, page, id, result);
+        }
     }
     const op = arithmetic(node.operation);
     return op === null ? null : frame.expression(new Binary(left, op, right));
@@ -226,11 +306,17 @@ function writeNegate(frame: mut<Frame>, page: Source, id: ExpressionRef, node: N
 }
 
 function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
-    if (use.save !== null || !is<CopyValue>(use.access)) return operand(frame, page, use);
+    if (use.save !== null || !is<CopyValue>(use.access)) {
+        return operand(frame, page, use);
+    }
     const value = writeExpression(frame, page, use.expression);
-    if (value === null) throw new Error("Missing Rust comparison operand");
+    if (value === null) {
+        throw new Error("Missing Rust comparison operand");
+    }
     applyChanges(frame, eventAt(page.body, use.observe).changes);
-    if (use.observe.phase !== use.handoff.phase) applyChanges(frame, eventAt(page.body, use.handoff).changes);
+    if (use.observe.phase !== use.handoff.phase) {
+        applyChanges(frame, eventAt(page.body, use.handoff).changes);
+    }
     return frame.tree.isReference(value) ? frame.tree.dereference(value) : value;
 }
 
@@ -243,7 +329,9 @@ function writeCompare(frame: mut<Frame>, page: Source, id: ExpressionRef, node: 
 function writePrefix(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Prefix<Use>): ExpressionId | null {
     for (let i: uint32 = 0; i < rowCount(node.effects); i += 1) {
         const value = writeUse(frame, page, rowAt(node.effects, i));
-        if (value !== null) frame.statement(new Evaluate(value));
+        if (value !== null) {
+            frame.statement(new Evaluate(value));
+        }
     }
     return writeUse(frame, page, node.result);
 }
@@ -281,7 +369,9 @@ function writeCoalesce(frame: mut<Frame>, page: Source, id: ExpressionRef, node:
 function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Construct<Use>): ExpressionId | null {
     const type = page.body.expression(id).type;
     const kind = page.program.types.kind(type);
-    if (kind.same(kindList)) return listLiteral(frame, page, node);
+    if (kind.same(kindList)) {
+        return listLiteral(frame, page, node);
+    }
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<FieldInput<Use>>(part)) {
@@ -336,7 +426,9 @@ function writeFunctionValue(
     const target = node.functionId;
     const type = page.body.expression(id).type;
     const forms = new Forms(page.program, page.layout);
-    if (!is<Id<ClosureKey>>(target)) return frame.expression(plain(forms, new CallableConstant(type, target)));
+    if (!is<Id<ClosureKey>>(target)) {
+        return frame.expression(plain(forms, new CallableConstant(type, target)));
+    }
     const facts: borrow<Facts> = page.layout.selection.facts;
     const index = facts.bodies.closure(target);
     const effect = invocationEffect(forms, page.layout.selection.body(index, new Host()));
@@ -347,7 +439,9 @@ function writeFunctionValue(
     );
     const form = page.layout.arrow(page.program, type);
     const entry = new Arrow(arrowPath(type), closureName(target), arity, effect, form);
-    if (rowCount(node.captures) === 0) return frame.expression(entry);
+    if (rowCount(node.captures) === 0) {
+        return frame.expression(entry);
+    }
     let fields = new IdList<Initializer>();
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
         const capture = operand(frame, page, rowAt(node.captures, i));
@@ -393,23 +487,30 @@ function arm(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
     frame.begin();
     const value = operand(frame, page, use);
     const block = frame.end();
-    if (block.count === 0) return value;
+    if (block.count === 0) {
+        return value;
+    }
     return frame.expression(new TailValue(block, value));
 }
 function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value: ExpressionId): ExpressionId {
     const events: borrow<List<SharedEvent>> = page.body.expression(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
-        if (!event.reachable) continue;
+        if (!event.reachable) {
+            continue;
+        }
         const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
-        if (!is<Path>(outcome)) continue;
+        if (!is<Path>(outcome)) {
+            continue;
+        }
         const exit: borrow<Departure> = outcome.transfer;
         if (
             is<Raise>(exit.pending.reason) &&
             directFinish(page, exit) &&
             !is<Task | SequenceBody | AsyncSequence>(page.body.form)
-        )
+        ) {
             return value;
+        }
         frame.begin();
         depart(frame, page, exit, null, null);
         const failed = frame.end();
@@ -421,7 +522,9 @@ function hasCheck(frame: Frame, page: Source, id: ExpressionRef): boolean {
     const events: borrow<List<SharedEvent>> = page.body.expression(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
-        if (event.reachable && event.check !== null) return true;
+        if (event.reachable && event.check !== null) {
+            return true;
+        }
     }
     return false;
 }
@@ -434,8 +537,9 @@ function listLiteral(frame: mut<Frame>, page: Source, node: Construct<Use>): Exp
         const part = rowAt(node.parts, i);
         if (is<FieldInput<Use>>(part)) {
             const value = operand(frame, page, part.value);
-            if (open) installField(frame, page, node.receiver, part, value);
-            else {
+            if (open) {
+                installField(frame, page, node.receiver, part, value);
+            } else {
                 const saved = frame.fresh();
                 frame.statement(new Hold(saved, value));
                 prefix.append(frame.tree.read(saved));
@@ -452,14 +556,20 @@ function listLiteral(frame: mut<Frame>, page: Source, node: Construct<Use>): Exp
                 }
                 frame.statement(new ReserveList(receiver, source, prefix.count() + part.remaining));
                 const target = frame.local(node.receiver);
-                for (let j: uint32 = 0; j < prefix.count(); j += 1) frame.statement(new PushItem(target, prefix.at(j)));
+                for (let j: uint32 = 0; j < prefix.count(); j += 1) {
+                    frame.statement(new PushItem(target, prefix.at(j)));
+                }
                 open = true;
             }
             appendRange(frame, page, node.receiver, part, source);
-        } else throw new Error("A list receiver has a record field group");
+        } else {
+            throw new Error("A list receiver has a record field group");
+        }
     }
     applyChanges(frame, eventAt(page.body, node.complete).changes);
-    if (open) return frame.local(node.receiver);
+    if (open) {
+        return frame.local(node.receiver);
+    }
     const literal = new Vector(frame.tree.expressions.run(prefix), false);
     return frame.expression(literal);
 }
