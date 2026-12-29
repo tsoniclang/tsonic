@@ -164,3 +164,32 @@ export function main(): void {
     const result = execute(project);
     assert.equal(result.code, 0, result.errors);
 });
+
+test("numeric list constants preserve element order, width and signed zero", () => {
+    const items = (count, values) => Array.from({ length: count }, (_, i) => values[i % values.length]).join(", ");
+    const project = compile(`import { int32, uint8, float64 } from "lang:numbers";
+import { Error } from "lang:basics";
+
+const small: uint8[] = [${items(511, ["0", "255"])}];
+const bytes: uint8[] = [${items(512, ["255", "128", "0"])}];
+const numbers: int32[] = [${items(513, ["-2147483648", "0", "2147483647"])}];
+const fractions: float64[] = [${items(512, ["-0.0", "1.25"])}];
+
+export function main(): void {
+    if (small[1] !== 255 || bytes[0] !== 255 || bytes[2] !== 0 || bytes[511] !== 128) {
+        throw new Error("byte order");
+    }
+    if (numbers[0] !== -2147483648 || numbers[512] !== 2147483647) {
+        throw new Error("signed limits");
+    }
+    if (fractions[0] !== 0.0 || fractions[511] !== 1.25) {
+        throw new Error("fractions");
+    }
+}
+`);
+    const output = project.files.map(file => file.text).join("\n");
+    assert.equal(output.match(/numerictable\[DType\.uint8\]/g)?.length, 1);
+    assert.match(output, /80000000000000003ff4000000000000/);
+    const result = execute(project);
+    assert.equal(result.code, 0, result.errors);
+});

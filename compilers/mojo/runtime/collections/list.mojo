@@ -1,12 +1,30 @@
 # What a list needs beside the functions of Mojo.
 
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
+from std.sys.info import bit_width_of
 from std.os import abort
 from std.traits import is_trivially_movable
 
 from .fault import Failure, bounds
 from .place import Change, Read, endvalue, exchangeplace, forget, takefrom
 from .slice import viewarray
+
+
+def numerictable[D: DType](digits: StaticString) -> List[Scalar[D]]:
+    """Exact bits of a checked numeric constant, independent of host byte order."""
+    comptime width = bit_width_of[D]()
+    comptime U = DType.uint8 if width == 8 else DType.uint16 if width == 16 else DType.uint32 if width == 32 else DType.uint64 if width == 64 else DType.uint128
+    comptime count = width // 4
+    var text = digits.as_bytes()
+    var result = List[Scalar[D]](capacity=len(text) // count)
+    for start in range(0, len(text), count):
+        var word = Scalar[U](0)
+        comptime for i in range(count):
+            var code = text[start + i]
+            var digit = code - (UInt8(48) if code <= 57 else UInt8(87))
+            word = (word << Scalar[U](4)) | digit.cast[U]()
+        result.append(bitcast[D](word))
+    return result^
 
 
 @always_inline

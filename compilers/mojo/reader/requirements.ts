@@ -2,7 +2,7 @@
 // Not here: the versions in a Pixi environment (find) or npm resolution (the shared command).
 // Design: LLD 06 section 2.
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join as joinPath } from "node:path";
 import type { Library } from "@command/project/question";
 import { between } from "@command/settings/paths";
 import { Installation } from "./find";
@@ -159,7 +159,7 @@ function collect(file: string, needed: mut<Map<string, string>>): string | null 
 export function requirements(libraries: Library[], installed: Installation, inputs: mut<string[]>): string | null {
     let needed = new Map<string, string>();
     for (const library of libraries) {
-        const file = join(library.folder, "pixi.toml");
+        const file = joinPath(library.folder, "pixi.toml");
         if (!existsSync(file)) {
             continue;
         }
