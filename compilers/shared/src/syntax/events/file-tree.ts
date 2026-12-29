@@ -101,7 +101,7 @@ export class FileTree {
         }
     }
 
-    // Keep the surviving member offsets in declaration order. Node ids and spans do not move.
+    // Remove the marked fields from the contract and from linear visits. Preserve node numbers and spans.
     omitFields(this: mut<FileTree>, index: uint32, omitted: Uint32Vector): void {
         const data = this.production(index);
         if (!is<Contract>(data)) {

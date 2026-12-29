@@ -208,7 +208,8 @@ export class Outline {
         }
     }
 
-    // An imported name needed anywhere in the retained headers still resolves normally.
+    // Count public uses before following imports of a displaced file. Keep private fields as local
+    // representation evidence unless their type needs an import used only by private members.
     displace(file: mut<ParsedFile>): void {
         let imports = new TextIndex(0xffff_ffff);
         for (let index: uint32 = 0; index < file.rows.childCount(0); index += 1) {
