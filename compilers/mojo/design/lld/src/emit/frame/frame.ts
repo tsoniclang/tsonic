@@ -71,8 +71,12 @@ export class Frame {
     constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>, cleanup: Cleanup) {
         design();
     }
-    /** [lld] Declare empty local storage before any dispatch guard in the current routine. Flush the prefix once when the enclosing native routine closes. */
-    prepend(this: mut<Frame>, value: owned<Statement>): void {
+    /** [lld] Register the enclosing native block of the selected source scope at sequence entry. Nested scopes can share a block. Only suspendable bodies need this correspondence. */
+    enter(this: mut<Frame>, scope: ScopeRef): void {
+        design();
+    }
+    /** [lld] Put empty step-local storage in the lexical block containing its declared scope, before its first dispatch guard. Keep generated backing storage in the routine prefix. The selected binding identity distinguishes shadowed names. Flush declarations once on block exit. */
+    prepend(this: mut<Frame>, id: BindingRef, value: owned<Statement>): void {
         design();
     }
     /** [lld] Append to the current native block without moving child effects to the parent. */
@@ -87,7 +91,7 @@ export class Frame {
     destination(this: mut<Frame>, point: Point, context: uint32): uint32 {
         design();
     }
-    /** [lld] Seal the open native prefix at a suspension or recurrent entry. Only fresh execution and the immediately preceding selected delivery can enter it. The next prefix starts at the supplied resume label. */
+    /** [lld] Seal the open native prefix at a suspension or recurrent entry. Only fresh execution and the immediately preceding selected delivery can enter it. The next prefix starts at the supplied resume label. When the prefix contains only a one-sided native if, join its test to the entry guard with short-circuit and. The entry guard stays first and the body stays conditional. */
     segment(this: mut<Frame>, state: ExpressionId, next: uint32): void {
         design();
     }

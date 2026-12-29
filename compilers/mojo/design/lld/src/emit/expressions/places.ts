@@ -22,7 +22,7 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     design();
 }
 
-/** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. Store with heldAs and holding using the destination mode. Return the exposed native place, including when a guarded slot supplies the pointer. A whole loan is never wrapped in lend or subscripted. Fill an enclosing Keep in place without another declaration. Declare a local conditional container outside branch guards. Keep every fill and replacement in the selected arm. For a local initialized loan pointer use an inferred variable so Mojo tracks the initializer origin through projections and last use. A cell, conditional home, field or function signature supplies its own checked carrier type at the store or return. */
+/** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. Store with heldAs and holding using the destination mode. Return the exposed native place, including when a guarded slot supplies the pointer. A whole loan is never wrapped in lend or subscripted. Fill an enclosing Keep in place without another declaration. Declare a local conditional container outside branch guards. Keep every fill and replacement in the selected arm. For a local initialized loan pointer use an inferred variable so Mojo tracks the initializer origin through projections and last use. A cell, conditional home, field or function signature supplies its own checked carrier type at the store or return. For a declared binding in a suspendable body reserve its lexical storage before the first write. A field, alias or existing reservation already has a home. Keep synthetic temporaries at the operation unless a selected guard or backing requires a wider home. */
 export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
     design();
 }
@@ -58,7 +58,7 @@ export function savedOperand(
     design();
 }
 
-/** [lld] Reserve a single enclosing Keep once before the native alternatives using it. The same operation serves a loan backing and a selected pending result or error. For step-local declarations put empty storage in the step prefix, outside the distinct guards that initialize and use it. A compiler-generated conditional backing can be released after the surrounding branch, so its empty container also belongs in the native routine prefix. */
+/** [lld] Reserve a single enclosing Keep once before the native alternatives using it. The same operation serves a loan backing and a selected pending result or error. For step-local declarations prepend empty storage in the native block of Binding.scope, outside the distinct guards that initialize and use it. A compiler-generated conditional backing can be released after the surrounding branch, so its empty container also belongs in the native routine prefix. */
 export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     design();
 }
