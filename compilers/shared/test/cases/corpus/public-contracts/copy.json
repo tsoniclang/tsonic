@@ -1,0 +1,66 @@
+{
+  "rules": [
+    {
+      "rule": "a failed resize keeps its committed prefix and retires each item in reverse order",
+      "cases": [
+        {
+          "name": "partial-growth",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0,
+                0
+              ],
+              "gives": 4
+            },
+            {
+              "call": "run",
+              "with": [
+                0,
+                1
+              ],
+              "gives": 1154
+            },
+            {
+              "call": "run",
+              "with": [
+                0,
+                3
+              ],
+              "gives": 12337654
+            },
+            {
+              "call": "run",
+              "with": [
+                1,
+                3
+              ],
+              "gives": 1804
+            },
+            {
+              "call": "run",
+              "with": [
+                2,
+                3
+              ],
+              "gives": 128154
+            },
+            {
+              "call": "run",
+              "with": [
+                3,
+                3
+              ],
+              "gives": 12382654
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

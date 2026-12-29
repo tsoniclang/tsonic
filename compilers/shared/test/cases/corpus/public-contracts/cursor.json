@@ -1,0 +1,66 @@
+{
+  "rules": [
+    {
+      "rule": "a loan-backed cursor closes before the handler on failure and once on early exit",
+      "cases": [
+        {
+          "name": "walk",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 12324257
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 12357
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 1232567
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 123567,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "mutate-while-scanning",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "range.values",
+              "start": 1978,
+              "end": 1990,
+              "related": [
+                {
+                  "at": "range",
+                  "start": 1961,
+                  "end": 1966
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

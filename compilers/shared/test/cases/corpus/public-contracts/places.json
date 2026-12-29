@@ -1,0 +1,46 @@
+{
+  "rules": [
+    {
+      "rule": "the base and key run once before the writable projection and the right side",
+      "cases": [
+        {
+          "name": "compound",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 123469
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 12567
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 123567
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 1234567
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
