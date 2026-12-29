@@ -9,7 +9,7 @@ import type { ExternalKey } from "@core/storage/key";
 import { siteOf } from "@program/targets/refusal";
 import { OutputOrder } from "../src/selection/exports";
 import { linkCallback, linkClass, linkExplicit, linkFunction, linkNeeds, linkParameter, linkValue } from "../src/index";
-import { MojoOptions } from "../src/selection/options";
+import { MojoOptions } from "../src/project/options";
 import { Reader } from "../reader/describe";
 import { NativeLink } from "../reader/links";
 

@@ -4,7 +4,7 @@ import { ById, ByName, type Choice } from "@program/targets/selection/selection"
 import type { ModuleKey } from "@source/project";
 import type { mut, uint32 } from "@platform/core";
 import type { Entry } from "@program/rows/boundary";
-import { SuppliedLinks } from "./links.js";
+import { SuppliedLinks } from "../selection/links.js";
 
 // What the caller selects. For an application the list of entries is empty.
 export class MojoOptions {

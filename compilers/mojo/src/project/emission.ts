@@ -23,7 +23,7 @@ import { OutputOrder, selectExports } from "../selection/exports.js";
 import { selectLinks } from "../selection/select.js";
 import { filePath } from "../selection/qualification.js";
 import { OutputNames } from "../selection/names.js";
-import type { MojoOptions } from "../selection/options.js";
+import type { MojoOptions } from "./options.js";
 import { publicTypes, typesModule } from "../selection/structs.js";
 import { MojoFile } from "./files.js";
 import { ExportName, MojoExport, MojoManifest, MojoType } from "./manifest.js";

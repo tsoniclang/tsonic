@@ -21,7 +21,7 @@ import { Layout } from "../../src/layout/layout.js";
 import { emitSelected, type MojoEmission } from "../../src/project/emission.js";
 import { OutputOrder, selectForOutput } from "../../src/selection/exports.js";
 import { OutputNames } from "../../src/selection/names.js";
-import type { MojoOptions } from "../../src/selection/options.js";
+import type { MojoOptions } from "../../src/project/options.js";
 import { selectLinks } from "../../src/selection/select.js";
 import { conventionRead } from "../../src/tree/type.js";
 

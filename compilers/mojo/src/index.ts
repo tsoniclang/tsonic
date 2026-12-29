@@ -4,7 +4,7 @@ import type { Program } from "@program/rows/program";
 import { emitProject, type MojoEmission } from "./project/emission.js";
 import { conversionOf, Needs, TypeBound, TypeLink } from "./selection/links.js";
 import { type ExternalSite, externalSites, type ExternalType, externalTypes } from "./selection/native.js";
-import { MojoOptions } from "./selection/options.js";
+import { MojoOptions } from "./project/options.js";
 
 // For a caller in JavaScript: positions and texts, and objects that another function of this file returned.
 

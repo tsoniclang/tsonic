@@ -19,7 +19,7 @@ import { createOptions, selectName } from "../src/index";
 import { Refusal } from "@program/targets/refusal";
 import { emitSelected, MojoProject } from "../src/project/emission";
 import { OutputOrder, selectExports } from "../src/selection/exports";
-import { MojoOptions } from "../src/selection/options";
+import { MojoOptions } from "../src/project/options";
 import { PackageIdentity, Reader } from "../reader/describe";
 import { input } from "../reader/bytes";
 import { pinned } from "../reader/standard";
@@ -57,6 +57,14 @@ export class Mojo implements Target {
         } else if (system === "darwin" && cpu === "arm64") {
             plan.system("macos");
         }
+        const wrapper = "@tsonic/mojo";
+        plan.driver(wrapper, "launch", "common:executor/driver", "launch");
+        plan.driver(wrapper, "install", "common:tasks/install", "install");
+        plan.driver(wrapper, "uncaught", "common:tasks", "uncaught");
+        plan.driver(wrapper, "host", "common:host-failure", "raise");
+        plan.driver(wrapper, "claim", "common:host-failure", "claim");
+        plan.driver(wrapper, "executor", "common:executor/driver", "Executor");
+        plan.sourceType(wrapper, "pointer", "common:pointers", "Pointer");
         readExports(own, plan);
     }
 
