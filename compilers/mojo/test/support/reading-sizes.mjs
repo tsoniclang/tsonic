@@ -9,7 +9,9 @@ function* declarations(text) {
         const start = starts[i];
         const end = starts[i + 1]?.index ?? text.length;
         let last = end;
-        while (last > start.index && text.slice(last - 2, last) === "\n\n") last -= 1;
+        while (last > start.index && text.slice(last - 2, last) === "\n\n") {
+            last -= 1;
+        }
         yield { name: start[1], text: text.slice(start.index, last) };
     }
 }
@@ -18,15 +20,21 @@ export function readingSpan(number, name, files) {
     const parts = [];
     let main = false;
     for (const file of files) {
-        if (!file.path.endsWith(".mojo")) continue;
+        if (!file.path.endsWith(".mojo")) {
+            continue;
+        }
         for (const row of declarations(file.text)) {
             const primary = number === 11 ? /^File(?:_[\da-f]{8})?$/.test(row.name) : row.name === name;
             const exclusive =
                 number === 11
                     ? row.name === "close" || /^File_(?:close|init|release)\b/.test(row.name)
                     : row.name.startsWith(name + "_");
-            if (primary) main = true;
-            if (primary || exclusive) parts.push(row.text);
+            if (primary) {
+                main = true;
+            }
+            if (primary || exclusive) {
+                parts.push(row.text);
+            }
         }
     }
     assert.ok(main, "Missing reviewed declaration for " + number + " " + name);

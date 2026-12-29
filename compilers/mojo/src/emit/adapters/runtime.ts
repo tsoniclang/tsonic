@@ -1,4 +1,3 @@
-// Lowering §22. Only shared, checked runtime roles arrive here.
 import {
     type RuntimeRole,
     roleFailureClaim,
@@ -36,6 +35,8 @@ import { subscribe } from "./subscription.js";
 import { localCall } from "./local.js";
 import type { Link } from "../frame/link.js";
 
+// Lowering §22. Only shared, checked runtime roles arrive here.
+
 // Lowering §23.2. A damaged installation is outside the catchable failure route.
 export function damaged(link: mut<Link>, message: ExpressionId): ExpressionId {
     const abort = link.library("std.os", "abort");
@@ -51,13 +52,13 @@ function spanAddress(link: mut<Link>, view: ExpressionId, change: boolean): Expr
         let mode = new IdList<Type>();
         mode.append(link.plain(new TruthName(true)));
         const set = link.tree.types.run(mode);
-        const cast = link.tree.expressions.add(new Member(pointer, "unsafe_mut_cast", set));
+        const cast = link.tree.addExpression(new Member(pointer, "unsafe_mut_cast", set));
         pointer = invoke0(link.tree, cast);
     }
     let origins = new IdList<Type>();
     origins.append(link.plain(intrinsicUntracked));
     const types = link.tree.types.run(origins);
-    const untracked = link.tree.expressions.add(new Member(pointer, "unsafe_origin_cast", types));
+    const untracked = link.tree.addExpression(new Member(pointer, "unsafe_origin_cast", types));
     return invoke0(link.tree, untracked);
 }
 
@@ -99,7 +100,7 @@ export function runtimeExpression(
         let argumentsList = new IdList<Type>();
         argumentsList.append(valueType(link, element));
         const types = link.tree.types.run(argumentsList);
-        const method = link.tree.expressions.add(new Member(given.at(0), "unsafe_bitcast", types));
+        const method = link.tree.addExpression(new Member(given.at(0), "unsafe_bitcast", types));
         return invoke0(link.tree, method);
     }
     if (rolePointerRead.same(role)) {

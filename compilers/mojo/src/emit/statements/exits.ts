@@ -224,7 +224,7 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point): Expr
     const event = eventAt(reading.body, point);
     const check: borrow<Fault | BoundCheck | null> = event.check;
     if (check !== null && is<BoundCheck>(check) && is<AlwaysCheck>(check.policy)) {
-        if (frame.link.gpu.device !== null) {
+        if (frame.link.inDevice()) {
             const test = deviceBound(reading, frame, check, event.site);
             complete(reading, frame, point);
             return test;

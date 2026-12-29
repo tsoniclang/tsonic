@@ -1,7 +1,6 @@
-// Lowering §30.1. Native optionals own each arm and its empty state.
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type mut, type uint32 } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
@@ -45,6 +44,8 @@ import { boxedType, fieldValue, itemName, makeFields, readField, scheduledBox, t
 import { ending, structForm } from "../releases/ending.js";
 import { loanType, loopParameter, valueType } from "./typing.js";
 
+// Lowering §30.1. Native optionals own each arm and its empty state.
+
 function method(link: mut<Link>, name: string, consume: boolean, result: Id<Type>, body: IdList<Statement>): Method {
     const parameters = link.tree.parameters.run(new IdList<Parameter>());
     const block = link.tree.block(body);
@@ -54,7 +55,7 @@ function method(link: mut<Link>, name: string, consume: boolean, result: Id<Type
 
 // §30.2. Close the inactive explicit fields before giving the selected owner to its caller.
 function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     let body = new IdList<Statement>();
     if (link.layout.releasing.requiresPlan(type)) {
         for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
@@ -97,7 +98,7 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
 function releaseFields(link: mut<Link>, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
     const loop = link.layout.releaseLooped(type) ? loopParameter(link, inputs) : null;
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     const tag = member(link.tree, self, "tag");
     let body = new IdList<Statement>();
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
@@ -127,7 +128,7 @@ function releaseFields(link: mut<Link>, type: TypeId): Method {
 // Copying a loan is legal only on the copyable alternatives of the checked view.
 function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId, read: boolean): ExpressionId {
     if (absence(link.program, arm)) {
-        return link.tree.expressions.add(absent);
+        return link.tree.addExpression(absent);
     }
     const place = read && recordChoice(link, type) ? readChoice(link, type, self, arm) : fieldValue(link, self, arm);
     if (read) {
@@ -136,7 +137,7 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
             child = scheduledBox(link, type) ? method0(link.tree, place, "at") : load(link.tree, place, null);
         }
         const value = readField(link, arm, child);
-        const optional = link.tree.expressions.add(intrinsicOptional);
+        const optional = link.tree.addExpression(intrinsicOptional);
         return invoke1(link.tree, optional, value);
     }
     const value = loanForm(link.program, arm, false).whole ? place : load(link.tree, place, false);
@@ -144,7 +145,7 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
 }
 
 function convert(link: mut<Link>, type: TypeId, result: Id<Type>, read: boolean): Method | null {
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     const tag = member(link.tree, self, "tag");
     let body = new IdList<Statement>();
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {

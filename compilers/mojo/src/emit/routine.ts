@@ -34,11 +34,11 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
     const identity = reading.body.id;
     if (is<Device>(reading.body.domain)) {
         const at = frame.link.tree.bindings.add(new Binding("position"));
-        const module = frame.link.gpu.provider;
+        const module = frame.link.current().provider;
         const binding = frame.link.library(module, "At");
         const type = frame.link.plain(binding);
         inputs.append(frame.link.tree.parameters.add(new Parameter(conventionRead, at, type)));
-        frame.link.gpu.position = reference(frame.link.tree, at);
+        frame.position = reference(frame.link.tree, at);
         for (let i: uint32 = 0; i < rowCount(sig.captures); i += 1) {
             const name = frame.link.tree.bindings.add(new Binding(captureName(i)));
             const form = fixedCapture(frame.link, reading.body.number, i);
@@ -81,7 +81,7 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
     if (object !== null) {
         const id = reading.body.id;
         if (is<Id<InstanceKey>>(id) && frame.link.names.methods.name(id) !== null && is<Host>(reading.body.domain)) {
-            const self = frame.link.tree.expressions.add(receiver);
+            const self = frame.link.tree.addExpression(receiver);
             frame.bind(object, self);
         } else {
             parameter(reading, frame, object, inputs);
@@ -89,7 +89,7 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
     }
     const form = reading.body.form;
     if (is<ConstructorBody>(form)) {
-        const self = frame.link.tree.expressions.add(receiver);
+        const self = frame.link.tree.addExpression(receiver);
         frame.bind(form.receiver, self);
     }
     const environment = frame.environment;

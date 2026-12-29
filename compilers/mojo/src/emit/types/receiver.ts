@@ -1,5 +1,4 @@
 import { runtimeNoobject } from "../../runtime/catalog.js";
-// Lowering §29.1. A closed local read carries its actual receiver, with the origin of the view.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { DeliveryKey } from "@core/storage/key";
@@ -30,6 +29,8 @@ import {
 import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { contentType, pointerTo, valueType } from "./typing.js";
+
+// Lowering §29.1. A closed local read carries its actual receiver, with the origin of the view.
 
 function field(count: uint32, ordinal: uint32): string {
     return count === 1 ? "subject" : concat("subject_", decimal(ordinal));
@@ -74,7 +75,7 @@ export function readView(
     const count = link.names.callables.receivers(type);
     let subject = value;
     if (!slice) {
-        const pointer = link.tree.expressions.add(intrinsicPointer);
+        const pointer = link.tree.addExpression(intrinsicPointer);
         const place = named(link.tree, "to", value);
         subject = invoke1(link.tree, pointer, place);
     }
@@ -83,22 +84,22 @@ export function readView(
     let fields = new IdList<Expression>();
     if (count !== 1) {
         // The first field may be absent. Get the origin from the actual pointer or span at compile time.
-        const typeOf = link.tree.expressions.add(intrinsicTypeOf);
+        const typeOf = link.tree.addExpression(intrinsicTypeOf);
         const form = invoke1(link.tree, typeOf, subject);
         const origin = member(link.tree, form, "origin");
-        constructor = link.tree.expressions.add(new Subscript(constructor, origin));
-        const optional = link.tree.expressions.add(intrinsicOptional);
+        constructor = link.tree.addExpression(new Subscript(constructor, origin));
+        const optional = link.tree.addExpression(intrinsicOptional);
         subject = invoke1(link.tree, optional, subject);
         fields.append(integer(link.tree, number));
     }
     for (let i: uint32 = 0; i < count; i += 1) {
-        fields.append(i === number ? subject : link.tree.expressions.add(absent));
+        fields.append(i === number ? subject : link.tree.addExpression(absent));
     }
     return invoke(link.tree, constructor, fields);
 }
 
 export function readSubject(link: mut<Link>, count: uint32, number: uint32, concrete: TypeId): ExpressionId {
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     const slot = member(link.tree, self, field(count, number));
     const view = count === 1 ? slot : method0(link.tree, slot, "value");
     if (link.program.types.kind(concrete).same(kindSlice)) {

@@ -62,7 +62,7 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
 
 // The object as the functions of the program take it, with the wildcards for its loans.
 function object(link: mut<Link>, type: TypeId): ExpressionId {
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     if (!readsLoans(link, type) && !changesLoans(link, type)) {
         return self;
     }
@@ -134,7 +134,7 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
         const place = reference(link.tree, binding);
         const given = field.content.owned() ? movedOut(link, field.type, place) : place;
         const value = packedInput(link, type, position, given);
-        const object = link.tree.expressions.add(receiver);
+        const object = link.tree.addExpression(receiver);
         const target = member(link.tree, object, name);
         statements.append(link.tree.addStatement(new Assign(target, value)));
     }
@@ -150,7 +150,7 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
 
 // §36.1. Move every nontrivial field from the consuming receiver, in order.
 function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
-    const object = link.tree.expressions.add(receiver);
+    const object = link.tree.addExpression(receiver);
     let members = new IdList<Type>();
     let values = new IdList<Expression>();
     const count = fieldRun(link.program, type).count;

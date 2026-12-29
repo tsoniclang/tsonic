@@ -35,7 +35,7 @@ import { frameTypeAt, frameInput, frameParameter, valueType } from "./typing.js"
 const addressName = "at";
 
 function address(link: mut<Link>): ExpressionId {
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     return member(link.tree, self, addressName);
 }
 
@@ -128,7 +128,7 @@ function consume(link: mut<Link>, type: TypeId, item: Id<Type>): Method {
     const loan = link.layout.releaseLooped(type);
     const consumer = new Consumer(link, parameters, item, loan);
     let body = new IdList<Statement>();
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     const args = consumer.arguments(take(link.tree, self));
     const call = runtimeCalls(link, runtimeRequests, args);
     body.append(link.tree.addStatement(new Evaluate(call, true)));

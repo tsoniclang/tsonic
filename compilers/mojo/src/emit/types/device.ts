@@ -174,7 +174,7 @@ export class Projection implements ImplicitlyCopyable {
         let mode = this.inherited;
         for (let use = launch.plan.firstAccess(this.capture, path); use !== 0; use = launch.plan.nextAccess(use)) {
             const access = rowAt(launch.plan.accesses, use - 1);
-            if (!launch.plan.enabled(link.gpu.answers, access.guard)) {
+            if (!launch.plan.enabled(link.current().answers, access.guard)) {
                 continue;
             }
             if (access.role === "cells") {
@@ -198,7 +198,7 @@ function elements(
     const size = extent(link, type);
     for (let i: uint32 = 0; i < size; i += 1) {
         const index = integer(link.tree, i);
-        const part = link.tree.expressions.add(new Subscript(value, index));
+        const part = link.tree.addExpression(new Subscript(value, index));
         const child = at.part(link, launch, i);
         items.append(encodeField(link, launch, child, new EncodedField(part, element, ownedPassing)));
     }
@@ -212,14 +212,14 @@ function alternative(link: mut<Link>, launch: KernelLaunch, at: Projection, spot
     const make = typeValue(link.tree, form);
     const only = onlyArm(link.program, type);
     if (only !== null) {
-        const none = link.tree.expressions.add(absent);
+        const none = link.tree.addExpression(absent);
         const test = binary(link.tree, operatorIsNot, value, none);
         const part = selected(link, spot, only);
         const child = at.part(link, launch, only.position);
         const item = encodeField(link, launch, child, part);
         const yes = invoke1(link.tree, make, item);
         const no = invoke1(link.tree, make, none);
-        return link.tree.expressions.add(new Choice(test, yes, no));
+        return link.tree.addExpression(new Choice(test, yes, no));
     }
     const tag = nativeChoice(link, type) ? null : member(link.tree, value, "tag");
     const empty = noArm(link);
@@ -237,7 +237,7 @@ function alternative(link: mut<Link>, launch: KernelLaunch, at: Projection, spot
         const body = deviceForm(link, arm);
         const pieces = applied2(link, runtimeArmof, body, item, number);
         const yes = invoke1(link.tree, make, pieces);
-        result = link.tree.expressions.add(new Choice(test, yes, result));
+        result = link.tree.addExpression(new Choice(test, yes, result));
     }
     return result;
 }

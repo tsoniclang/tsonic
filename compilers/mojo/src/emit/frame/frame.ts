@@ -1,3 +1,13 @@
+import {
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type uint32,
+    type borrow,
+    type owned,
+} from "@platform/core";
 import { If, type Statement, Variable, Inferred } from "../../tree/statement.js";
 import { operatorOr, operatorEqual } from "../../tree/operator.js";
 import { integer, binary, type ExpressionId, member, method0, reference } from "./expression.js";
@@ -6,16 +16,13 @@ import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ConstantId } from "@core/storage/constant";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32, type borrow, type owned } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
 import { runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Choice, type Expression, ListLiteral, Load, Reference, receiver } from "../../tree/expression.js";
-import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral } from "../../tree/literal.js";
-import type { Tree } from "../../tree/tree.js";
+import { type Expression, receiver } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
 import type { Link } from "./link.js";
@@ -27,6 +34,14 @@ import type { Home } from "./bindings.js";
 // How many expressions can be inside each other. A deeper one gets a name.
 
 export class Frame {
+    position: ExpressionId | null;
+    at(): ExpressionId {
+        const input = this.position;
+        if (input === null) {
+            throw new Error("A device call without its position");
+        }
+        return input;
+    }
     link: mut<Link, link>;
     readonly body: borrow<SelectedBody, body>;
     readonly storage: List<Home>;
@@ -72,7 +87,7 @@ export class Frame {
         const field = rowAt(this.storage, id.position).field;
         if (field !== null) {
             this.fields.replace(id.position, 1);
-            const self = this.link.tree.expressions.add(receiver);
+            const self = this.link.tree.addExpression(receiver);
             return member(this.link.tree, self, fieldName(field));
         }
         const name = this.name(id);
@@ -96,6 +111,7 @@ export class Frame {
     }
     constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>) {
         this.link = link;
+        this.position = null;
         this.body = body;
         this.storage = move(storage);
 
@@ -219,34 +235,11 @@ export const heldValue = new Held("value");
 export const heldRead = new Held("read");
 export const heldChange = new Held("change");
 
-export function literal(tree: Tree, value: ExpressionId): boolean {
-    const row = tree.expressions.at(value);
-    return is<IntegerLiteral>(row) || is<FloatLiteral>(row) || is<TextLiteral>(row) || is<TruthLiteral>(row);
-}
-
-// Whether Mojo has to be told the type before it converts the expression to an `Optional`.
-export function bare(link: Link, value: ExpressionId): boolean {
-    const row = link.tree.expressions.at(value);
-    return literal(link.tree, value) || is<ListLiteral>(row) || staticText(link, row);
-}
-
-// A constant text, or a choice of two texts that the program writes. Its type is `StaticString`.
-function staticText(link: Link, row: Expression): boolean {
-    if (is<Reference>(row)) {
-        return link.text(row.binding);
-    }
-    if (!is<Choice>(row)) {
-        return false;
-    }
-    const other = link.tree.expressions.at(row.no);
-    return is<TextLiteral>(other) || staticText(link, other);
-}
-
 // How a slot or a field holds something of this type.
 export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
     if (
         content.owned() ||
-        link.gpu.registerRead(type, content) ||
+        (link.inDevice() && link.gpu.registerRead(type, content)) ||
         loanForm(link.program, type, content.mutable()).whole
     ) {
         return heldValue;
@@ -259,8 +252,8 @@ export function holding(link: mut<Link>, value: ExpressionId, held: Held): Expre
         return value;
     }
     const change = held.same(heldChange);
-    const row = link.tree.expressions.at(value);
-    if (is<Load>(row) && row.change !== null && row.change === change) {
+    const row = link.tree.form(value).projection;
+    if (row !== null && row.change !== null && row.change === change) {
         return row.pointer;
     }
     return runtimeCall(link, change ? runtimeLendmut : runtimeLend, value);

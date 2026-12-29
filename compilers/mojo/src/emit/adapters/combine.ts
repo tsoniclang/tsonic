@@ -21,7 +21,7 @@ import { valueType } from "../types/typing.js";
 function method(link: mut<Link>, child: uint32, type: TypeId, output: Id<Type>): Method {
     const device = link.layout.selected.body(child, new Device());
     const count = rowCount(device.signature.captures);
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     let inputs = new IdList<Expression>();
     inputs.append(member(link.tree, self, "at"));
     const wrapper = member(link.tree, self, "environment");
@@ -66,7 +66,7 @@ export function combine(frame: mut<Frame>, call: Invocation, input: uint32, valu
     const result = frame.link.program.types.resultType(type);
     const output = valueType(frame.link, result);
     const associated = new ElementTrait(trait, output, "T", null);
-    const module = frame.link.gpu.provider;
+    const module = frame.link.current().provider;
     const at = frame.link.library(module, "At");
     const position = frame.link.plain(at);
     const environment = fixedForm(frame.link, child);
@@ -83,6 +83,6 @@ export function combine(frame: mut<Frame>, call: Invocation, input: uint32, valu
     const functions = frame.link.tree.methods.run(methods);
     frame.link.item(new StructItem(binding, form, data, functions, null));
     const make = reference(frame.link.tree, binding);
-    const context = frame.link.gpu.at();
+    const context = frame.at();
     return invoke2(frame.link.tree, make, context, value);
 }

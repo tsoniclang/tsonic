@@ -201,11 +201,14 @@ function writeProjection(
     if (is<Element<Use>>(part)) {
         const selector = required(reading, frame, part.selector);
         const checked = checkAt(reading, frame, part.bounds);
-        const element = frame.link.tree.expressions.add(new Subscript(base, selector));
-        if (checked === null) return element;
+        const element = frame.link.tree.addExpression(new Subscript(base, selector));
+        if (checked === null) {
+            return element;
+        }
         const resultType = reading.body.expression(id).type;
-        if (use !== null && (is<Lend>(use.access) || is<SelectOnly>(use.access)))
+        if (use !== null && (is<Lend>(use.access) || is<SelectOnly>(use.access))) {
             return deviceLoan(frame, resultType, element, checked, use.mode.mutable());
+        }
         return deviceRead(frame, resultType, element, checked);
     }
     return load(frame.link.tree, base, null);
@@ -244,7 +247,7 @@ function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     }
     const right = required(reading, frame, other);
     const place = frame.link.place(reading.body.expression(id).site);
-    if (frame.link.gpu.device !== null) {
+    if (frame.link.inDevice()) {
         const operator = node.operation.operator;
         const site = reading.body.expression(id).site;
         if (!floating(node.operation.domain) && (operator.same(opDivide) || operator.same(opRemainder))) {
@@ -335,7 +338,7 @@ function writeCoalesce(
 ): ExpressionId | null {
     const first = required(reading, frame, node.left);
     const value = frame.temporary(first, false);
-    const none = frame.link.tree.expressions.add(absent);
+    const none = frame.link.tree.addExpression(absent);
     const present = binary(frame.link.tree, operatorIsNot, value, none);
     const result = joinPlace(reading, frame, id);
     frame.begin();
@@ -453,7 +456,9 @@ function writeFunctionValue(
 
 function deviceText(reading: Reading, call: Call<Use, Invocation>): string | null {
     const target: borrow<Target> = call.target.target;
-    if (!is<Device>(call.target.domain) || !is<Id<ExternalKey>>(target)) return null;
+    if (!is<Device>(call.target.domain) || !is<Id<ExternalKey>>(target)) {
+        return null;
+    }
     const external = reading.program.external(target);
     const effect = external.rules.effects.device;
     const role = effect === null ? "" : (effect.role ?? "");

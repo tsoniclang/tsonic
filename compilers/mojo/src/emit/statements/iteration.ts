@@ -57,7 +57,7 @@ export function request(
             if (binding !== null) {
                 save(reading, frame, binding, index);
             }
-            const value = frame.link.tree.expressions.add(new Subscript(iterator, index));
+            const value = frame.link.tree.addExpression(new Subscript(iterator, index));
             deliver(reading, frame, loop, value);
             const one = integer(frame.link.tree, 1);
             const next = binary(frame.link.tree, operatorAdd, index, one);
@@ -69,7 +69,7 @@ export function request(
             const waiting: borrow<Suspension | null> = loop.waiting;
             const next = waiting === null ? advance : awaitTask(reading, frame, waiting, advance);
             const result = frame.temporary(next, false);
-            const none = frame.link.tree.expressions.add(absent);
+            const none = frame.link.tree.addExpression(absent);
             const finished = binary(frame.link.tree, operatorIs, result, none);
             stop(frame, finished);
             const value = method0(frame.link.tree, result, "take");

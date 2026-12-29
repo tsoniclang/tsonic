@@ -1,3 +1,4 @@
+import { Error, type mut, type uint32 } from "@platform/core";
 import type { Reading } from "../frame/source.js";
 import type { SourceSite } from "@program/rows/program";
 import type { BoundCheck } from "@program/targets/control/events";
@@ -5,8 +6,6 @@ import type { NumericOperation } from "@types/domains/operators";
 import { checkedValue } from "../cleanup/ends.js";
 import { typed, arithmetic } from "../values/number.js";
 import { IdList } from "@base/identity/list";
-import { appendRow, rowCount } from "@platform/list";
-import { Error, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindBoolean, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
@@ -38,19 +37,20 @@ import { missingValue } from "../values/arm.js";
 import { objectValue } from "../values/constant.js";
 
 export function devicePlace(link: mut<Link>, site: SourceSite, message: string): ExpressionId {
-    appendRow(link.gpu.origins, site);
-    appendRow(link.gpu.messages, message);
-    return integer(link.tree, rowCount(link.gpu.origins));
+    if (link.variant === null) {
+        throw new Error("Diagnostic without an active variant");
+    }
+    const number = link.variant.place(site, message);
+    return integer(link.tree, number);
 }
-
-export function noted(link: mut<Link>, origin: SourceSite, code: uint32, message: string): ExpressionId {
-    const module = link.gpu.provider;
-    const binding = link.library(module, "noted");
-    const callee = reference(link.tree, binding);
-    const number = integer(link.tree, code);
-    const site = devicePlace(link, origin, message);
-    const at = link.gpu.at();
-    return invoke3(link.tree, callee, at, number, site);
+export function noted(frame: mut<Frame>, origin: SourceSite, code: uint32, message: string): ExpressionId {
+    const module = frame.link.current().provider;
+    const binding = frame.link.library(module, "noted");
+    const callee = reference(frame.link.tree, binding);
+    const number = integer(frame.link.tree, code);
+    const site = devicePlace(frame.link, origin, message);
+    const at = frame.at();
+    return invoke3(frame.link.tree, callee, at, number, site);
 }
 
 function block(link: mut<Link>, statement: Statement): Block {
@@ -66,7 +66,7 @@ export function deviceBound(reading: Reading, frame: mut<Frame>, check: BoundChe
     const valid = binary(frame.link.tree, comparison, index, length);
     const test = frame.temporary(valid, false);
     const invalid = unary(frame.link.tree, operatorNot, test);
-    const record = noted(frame.link, site, 1, "");
+    const record = noted(frame, site, 1, "");
     const failure = block(frame.link, new Evaluate(record, true));
     frame.statement(new If(invalid, failure, null));
     return test;
@@ -95,7 +95,7 @@ function deviceZero(link: mut<Link>, type: TypeId): ExpressionId {
         return invoke1(link.tree, constructor, fill);
     }
     if (absence(link.program, type)) {
-        return link.tree.expressions.add(absent);
+        return link.tree.addExpression(absent);
     }
     if (kind.same(kindUnion)) {
         for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
@@ -140,7 +140,7 @@ function scratch(frame: mut<Frame>, type: TypeId, test: ExpressionId): Expressio
 // A failed read supplies a value without forming either address.
 export function deviceRead(frame: mut<Frame>, type: TypeId, value: ExpressionId, test: ExpressionId): ExpressionId {
     const zero = deviceZero(frame.link, type);
-    const selected = frame.link.tree.expressions.add(new Choice(test, value, zero));
+    const selected = frame.link.tree.addExpression(new Choice(test, value, zero));
     const form = valueType(frame.link, type);
     return frame.temporary(selected, false);
 }
@@ -156,7 +156,7 @@ export function deviceLoan(
     const held = change ? heldChange : heldRead;
     const address = holding(frame.link, element, held);
     const fallback = holding(frame.link, empty, held);
-    const pointer = frame.link.tree.expressions.add(new Choice(test, address, fallback));
+    const pointer = frame.link.tree.addExpression(new Choice(test, address, fallback));
     return load(frame.link.tree, pointer, change);
 }
 
@@ -174,7 +174,7 @@ export function division(
     const initial = typed(frame.link, op.domain, zero);
     const result = frame.temporary(initial, false);
     const empty = binary(frame.link.tree, operatorEqual, right, zero);
-    const record = noted(frame.link, origin, 2, "");
+    const record = noted(frame, origin, 2, "");
     const failure = block(frame.link, new Evaluate(record, true));
     const value = arithmetic(frame.link, op, left, right, null);
     const valid = block(frame.link, new Assign(result, value));

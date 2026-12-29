@@ -65,7 +65,7 @@ function ordered(link: mut<Link>, op: Atomic): ExpressionId {
         params.append(link.plain(new CountName(failure.code)));
     }
     const types = link.tree.types.run(params);
-    return link.tree.expressions.add(new Specialize(binding, types));
+    return link.tree.addExpression(new Specialize(binding, types));
 }
 
 export function wordCall(

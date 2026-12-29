@@ -36,7 +36,7 @@ import { Parameter, conventionEnd, conventionRead, Outcome, Type } from "../../t
 import { endField, ending, Endings } from "../releases/ending.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import { changesLoans, contentType, loopParameter, origin, pointerTo, readsLoans, storeType } from "./typing.js";
+import { contentType, loopParameter, origin, pointerTo, storeType } from "./typing.js";
 
 export const objectName = "object";
 const provedName = "release_known";
@@ -56,16 +56,8 @@ export function captureCount(link: Link, id: ClosureId): uint32 {
 
 // Whether the struct has a parameter for loans for reading, or for change.
 export function lends(link: Link, id: ClosureId, change: boolean): boolean {
-    for (let position: uint32 = 0; position < captureCount(link, id); position += 1) {
-        const slot = captureSlot(link, id, position);
-        if (!slot.mode.owned() && slot.mode.mutable() === change) {
-            return true;
-        }
-        if (change ? changesLoans(link, slot.type) : readsLoans(link, slot.type)) {
-            return true;
-        }
-    }
-    return false;
+    const plan = link.layout.environments.convention(id);
+    return change ? plan.changes : plan.reads;
 }
 
 // add_captures[ImmUnsafeAnyOrigin]
@@ -86,33 +78,15 @@ export function environmentType(link: mut<Link>, id: ClosureId): Id<Type> {
 
 // Whether something in it has a planned release, and whether that can fail or needs the loop.
 export function endsPlanned(link: Link, id: ClosureId): boolean {
-    for (let position: uint32 = 0; position < captureCount(link, id); position += 1) {
-        const slot = captureSlot(link, id, position);
-        if (slot.mode.owned() && link.layout.releasing.has(slot.type)) {
-            return true;
-        }
-    }
-    return false;
+    return link.layout.environments.convention(id).planned;
 }
 
 export function endsLooped(link: Link, id: ClosureId): boolean {
-    for (let position: uint32 = 0; position < captureCount(link, id); position += 1) {
-        const slot = captureSlot(link, id, position);
-        if (slot.mode.owned() && link.layout.releasing.has(slot.type) && link.layout.releaseLooped(slot.type)) {
-            return true;
-        }
-    }
-    return false;
+    return link.layout.environments.convention(id).looped;
 }
 
 export function endsThrowing(link: Link, id: ClosureId): boolean {
-    for (let position: uint32 = 0; position < captureCount(link, id); position += 1) {
-        const slot = captureSlot(link, id, position);
-        if (slot.mode.owned() && link.layout.releasing.throws(slot.type)) {
-            return true;
-        }
-    }
-    return false;
+    return link.layout.environments.convention(id).throwing;
 }
 
 // The same end of a block in a dispatch branch and at a known release.
@@ -148,7 +122,7 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
         }
         const name = captureName(position - 1);
         if (link.layout.environments.needsEnd(id)) {
-            const self = link.tree.expressions.add(receiver);
+            const self = link.tree.addExpression(receiver);
             const field = member(link.tree, self, name);
             const present = method0(link.tree, field, "there");
             const value = method0(link.tree, field, "take");

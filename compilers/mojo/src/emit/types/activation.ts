@@ -113,7 +113,7 @@ function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
     const demanding = closeLoan(link, body);
     const loop = frameParameter(link, inputs, demanding);
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     const base = member(link.tree, self, "base");
     const kept = member(link.tree, base, "value");
     const value = method0(link.tree, kept, "take");
@@ -169,14 +169,14 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
     const value = invoke(frame.link.tree, makeFrame, args);
     const number = integer(frame.link.tree, frame.link.names.frames.number(body.number, null));
     if (ready && is<Task>(body.form)) {
-        const argument = loop ?? frame.link.tree.expressions.add(absent);
+        const argument = loop ?? frame.link.tree.addExpression(absent);
         const inner = frame.link.program.types.argument(sig.result.type, 0);
         const resultType = valueType(frame.link, inner);
         let types = new IdList<Type>();
         types.append(resultType);
         const run = frame.link.tree.types.run(types);
         const start = frame.link.runtime(runtimeStartTask);
-        const callee = frame.link.tree.expressions.add(new Specialize(start, run));
+        const callee = frame.link.tree.addExpression(new Specialize(start, run));
         const task = invoke3(frame.link.tree, callee, value, number, argument);
         frame.statement(new Return(task));
         const initial = frame.end();
@@ -185,12 +185,16 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
     const address = runtimeCall2(frame.link, runtimeMakeframe, value, number);
     const target = frame.temporary(address, false);
     for (let i: uint32 = 0; i < rowCount(frame.storage); i += 1) {
-        if (frame.fields.at(i) === 0 || !rowAt(frame.storage, i).guarded) continue;
+        if (frame.fields.at(i) === 0 || !rowAt(frame.storage, i).guarded) {
+            continue;
+        }
         const source = inputFor(sig, i);
-        if (source !== null) inputField(reading, frame, target, new BindingRef(body.owner, i), source);
+        if (source !== null) {
+            inputField(reading, frame, target, new BindingRef(body.owner, i), source);
+        }
     }
     if (is<Task>(body.form)) {
-        const argument = loop ?? frame.link.tree.expressions.add(absent);
+        const argument = loop ?? frame.link.tree.addExpression(absent);
         const start = applied2(frame.link, runtimeRunframe, form, target, argument);
         frame.statement(new Evaluate(start, true));
     }
@@ -256,13 +260,19 @@ export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<
 function inputFor(sig: Signature, position: uint32): BindingRef | null {
     for (let i: uint32 = 0; i < rowCount(sig.homes); i += 1) {
         const init = rowAt(sig.homes, i);
-        if (init.home.position === position) return init.input;
+        if (init.home.position === position) {
+            return init.input;
+        }
     }
     const object = sig.receiver;
-    if (object !== null && object.position === position) return object;
+    if (object !== null && object.position === position) {
+        return object;
+    }
     for (let i: uint32 = 0; i < rowCount(sig.parameters); i += 1) {
         const input = rowAt(sig.parameters, i);
-        if (input.position === position) return input;
+        if (input.position === position) {
+            return input;
+        }
     }
     return null;
 }

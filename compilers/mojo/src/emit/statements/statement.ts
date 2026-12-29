@@ -201,7 +201,7 @@ function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef,
     const base = node.source.save !== null ? value : frame.temporary(value, !node.source.mode.owned());
     const count = node.count;
     if (count !== null) {
-        const length = frame.link.tree.expressions.add(intrinsicLen);
+        const length = frame.link.tree.addExpression(intrinsicLen);
         const size = invoke1(frame.link.tree, length, base);
         save(reading, frame, count, size);
     }
@@ -219,7 +219,7 @@ function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef,
             } else if (field !== null) {
                 item = projectField(frame, type, field, base);
             } else {
-                item = frame.link.tree.expressions.add(new Subscript(base, index));
+                item = frame.link.tree.addExpression(new Subscript(base, index));
             }
             save(reading, frame, binding, item);
         }
@@ -261,7 +261,7 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     complete(reading, frame, condition.old);
     let test = old;
     if (condition.presence) {
-        const none = frame.link.tree.expressions.add(absent);
+        const none = frame.link.tree.addExpression(absent);
         test = binary(frame.link.tree, operatorIsNot, old, none);
     }
     if (!condition.when) {
@@ -314,7 +314,7 @@ function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     const base = frame.temporary(source, true);
     const at = required(reading, frame, node.at);
     const point = frame.temporary(at, false);
-    if (frame.link.gpu.device !== null) {
+    if (frame.link.inDevice()) {
         deviceSplit(reading, frame, node, base, point);
         complete(reading, frame, node.end);
         return;

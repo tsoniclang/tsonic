@@ -143,8 +143,9 @@ export function renderReading([number, name, code]) {
     api.useAmbient(project, "app", "lang:all", "tsonic.json", 1, 11);
     caseApi.installCaseDriver(project);
     const check = api.checkSource(project);
-    if (check.assembly === null)
+    if (check.assembly === null) {
         throw Error(JSON.stringify(check.issue ?? check.limit ?? check.diagnostics).slice(0, 1600));
+    }
     const { assembly } = check;
     const { program } = assembly;
     const options = api.createOptions();
@@ -154,7 +155,9 @@ export function renderReading([number, name, code]) {
     api.selectEntry(options, selected);
     const linked = linkDriver(program, options);
     for (const site of api.externals(program)) {
-        if (linked.has(site.id)) continue;
+        if (linked.has(site.id)) {
+            continue;
+        }
         assert.equal(site.name, "started");
         api.linkFunction(options, site.id, "boundary", "", "started");
         api.linkNeeds(options, site.fails);

@@ -43,7 +43,7 @@ function specialized(link: mut<Link>, module: string, name: string, element: Id<
     types.append(element);
     const run = link.tree.types.run(types);
     const operation = link.library(module, name);
-    return link.tree.expressions.add(new Specialize(operation, run));
+    return link.tree.addExpression(new Specialize(operation, run));
 }
 
 function pointer(link: mut<Link>, id: ExternalId, inputs: IdList<Expression>, body: mut<IdList<Statement>>): void {
@@ -90,9 +90,9 @@ function detail(link: mut<Link>, code: ExpressionId, union: TypeId, kind: Kind):
         const optional = link.typeOf1(intrinsicOptional, value);
         const make = typeValue(link.tree, optional);
         const some = invoke1(link.tree, make, owned);
-        const none = link.tree.expressions.add(absent);
+        const none = link.tree.addExpression(absent);
         const empty = invoke1(link.tree, make, none);
-        return link.tree.expressions.add(new Choice(present, some, empty));
+        return link.tree.addExpression(new Choice(present, some, empty));
     }
     throw new Error("Missing checked host failure code arm");
 }

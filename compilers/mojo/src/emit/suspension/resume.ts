@@ -70,7 +70,7 @@ export function resume(
 }
 
 function baseField(frame: mut<Frame>, field: string): ExpressionId {
-    const self = frame.link.tree.expressions.add(receiver);
+    const self = frame.link.tree.addExpression(receiver);
     const base = member(frame.link.tree, self, "base");
     return member(frame.link.tree, base, field);
 }
@@ -146,7 +146,7 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     let types = new IdList<Type>();
     types.append(form);
     const run = frame.link.tree.types.run(types);
-    const receive = frame.link.tree.expressions.add(new Specialize(receiveBinding, run));
+    const receive = frame.link.tree.addExpression(new Specialize(receiveBinding, run));
     const receiving = baseField(frame, "head");
     const received = invoke3(frame.link.tree, receive, receiving, loop, dispatch);
     const error: borrow<Outcome | null> = outcomesAt(eventAt(reading.body, wait.resume), active.context).failed;
@@ -193,7 +193,7 @@ export function offer(
 }
 export function finishStep(frame: mut<Frame>, item: ExpressionId | null): void {
     if (item !== null) {
-        const self = frame.link.tree.expressions.add(receiver);
+        const self = frame.link.tree.addExpression(receiver);
         const base = member(frame.link.tree, self, "base");
         const finish = method1(frame.link.tree, base, "completed", item);
         frame.statement(new Return(finish));

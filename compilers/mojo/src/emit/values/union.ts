@@ -89,7 +89,7 @@ export function widen(
 }
 
 function presence(link: mut<Link>, union: ExpressionId, arm: TypeId): ExpressionId {
-    const none = link.tree.expressions.add(absent);
+    const none = link.tree.addExpression(absent);
     return binary(link.tree, absence(link.program, arm) ? operatorIs : operatorIsNot, union, none);
 }
 

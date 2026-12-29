@@ -1,4 +1,3 @@
-// Lowering §23.1. One checked declaration, one fixed system call.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
@@ -19,6 +18,8 @@ import type { Link } from "../frame/link.js";
 import { inputForm, valueType } from "../types/typing.js";
 import { damaged } from "./runtime.js";
 import { plainInvoke } from "./view.js";
+
+// Lowering §23.1. One checked declaration, one fixed system call.
 
 // This is an installation or caller error. A no-failure callee cannot acquire a catchable exit.
 function checkLength(link: mut<Link>, span: ExpressionId, count: ExpressionId): Id<Statement> {
@@ -66,7 +67,7 @@ function invocation(
     const run = link.tree.types.run(types);
     // Exception 21. Part 14 checked the fixed signature, explicit obligation and nonretention.
     const binding = link.library("std.ffi", "external_call");
-    const callee = link.tree.expressions.add(new Specialize(binding, run));
+    const callee = link.tree.addExpression(new Specialize(binding, run));
     return invoke(link.tree, callee, inputs);
 }
 

@@ -1,7 +1,8 @@
+import { DeviceVariant } from "../frame/kernel.js";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { DeviceCapture } from "@program/targets/selection/demand";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { zeros } from "@base/identity/uint32-vector";
 import { type borrow, Error, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { KernelLaunch } from "@program/rows/kernels";
@@ -16,7 +17,7 @@ import { intrinsicBool, intrinsicError } from "../../tree/intrinsic.js";
 import { copyNever, FunctionItem, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Capturing, Evaluate, If, Inferred, type Statement, Variable } from "../../tree/statement.js";
-import { conventionChange, conventionRead, Outcome, Parameter, type Type } from "../../tree/type.js";
+import { conventionChange, conventionRead, Outcome, Parameter } from "../../tree/type.js";
 import {
     type ExpressionId,
     integer,
@@ -57,12 +58,6 @@ function provider(link: Link, index: uint32): string {
     return link.names.functions.at(new Id<ExternalKey>(key)).module;
 }
 
-function nativeType(link: mut<Link>, name: string): Id<Type> {
-    const module = link.gpu.provider;
-    const binding = link.library(module, name);
-    return link.plain(binding);
-}
-
 // A local evaluated before the closure is built. No host object enters the closure by reference.
 function local(link: mut<Link>, body: mut<IdList<Statement>>, name: string, value: ExpressionId): ExpressionId {
     const binding = link.tree.bindings.add(new Binding(name));
@@ -72,18 +67,14 @@ function local(link: mut<Link>, body: mut<IdList<Statement>>, name: string, valu
 
 function routine(link: mut<Link>, program: Program, layout: Layout, index: uint32): void {
     const binding = link.deviceRoutine(index);
-    link.gpu.device = index;
     const body = writeBody(link, program, layout.selected, index, new Device());
     link.item(new FunctionItem(binding, body));
-    link.gpu.device = null;
-    link.gpu.position = null;
 }
 
 function routines(link: mut<Link>, program: Program, layout: Layout, launch: KernelLaunch): void {
-    link.gpu.variant();
     link.deviceRoutine(layout.selected.facts.kernels.deviceNumber(launch.entry));
-    for (let i: uint32 = 0; i < link.gpu.routines.count(); i += 1) {
-        const index = link.gpu.routines.leftAt(i);
+    for (let i: uint32 = 0; i < link.current().routines.count(); i += 1) {
+        const index = link.current().routines.leftAt(i);
         routine(link, program, layout, index);
     }
 }
@@ -91,19 +82,20 @@ function routines(link: mut<Link>, program: Program, layout: Layout, launch: Ker
 function requirements(link: mut<Link>, launch: KernelLaunch, plan: ExpressionId, body: mut<IdList<Statement>>): void {
     for (let i: uint32 = 0; i < rowCount(launch.plan.requirements); i += 1) {
         const feature = rowAt(launch.plan.requirements, i);
-        if (!launch.plan.enabled(link.gpu.answers, feature.guard)) {
+        if (!launch.plan.enabled(link.current().answers, feature.guard)) {
             continue;
         }
         const name = text(link.tree, feature.name);
         const call = method1(link.tree, plan, "require", name);
         body.append(link.tree.addStatement(new Evaluate(call, true)));
     }
-    for (let i: uint32 = 0; i < rowCount(link.gpu.origins); i += 1) {
-        const origin = rowAt(link.gpu.origins, i);
-        const message = rowAt(link.gpu.messages, i);
+    for (let i: uint32 = 0; i < rowCount(link.current().origins); i += 1) {
+        const origin = rowAt(link.current().origins, i);
+        const message = rowAt(link.current().messages, i);
         const site = placeText(link.program, origin);
+        const diagnostic = message === "" ? site : concat(concat(site, " "), message);
         const number = integer(link.tree, i + 1);
-        const value = text(link.tree, message === "" ? site : concat(concat(site, " "), message));
+        const value = text(link.tree, diagnostic);
         const call = method2(link.tree, plan, "place", number, value);
         body.append(link.tree.addStatement(new Evaluate(call, true)));
     }
@@ -170,7 +162,7 @@ class Submission {
         if (id === null) {
             return;
         }
-        const self = link.tree.expressions.add(receiver);
+        const self = link.tree.addExpression(receiver);
         const pointer = member(link.tree, self, "captured");
         const stored = load(link.tree, pointer, true);
         const form = environmentType(link, id);
@@ -183,7 +175,7 @@ class Submission {
             const binding = link.tree.bindings.add(new Binding(captureName(i)));
             const input = reference(link.tree, binding);
             if (link.gpu.needsPacking(type.position)) {
-                const module = link.gpu.provider;
+                const module = link.current().provider;
                 const wrapper = link.library(module, "DeviceCapture");
                 const carrier = link.typeOf1(wrapper, type);
                 const make = typeValue(link.tree, carrier);
@@ -202,7 +194,7 @@ class Submission {
         const grid = local(link, this.body, "grid", first);
         const second = member(link.tree, this.plan, "note");
         const note = local(link, this.body, "note", second);
-        const module = link.gpu.provider;
+        const module = link.current().provider;
         const binding = link.library(module, "At");
         const constructor = reference(link.tree, binding);
         const value = invoke2(link.tree, constructor, grid, note);
@@ -240,32 +232,45 @@ class Submission {
 
 // A query is answered by the selected device before encoding, including for nested tests in helpers.
 class Variants {
-    private readonly launch: borrow<KernelLaunch, launch>;
+    private readonly launch: borrow<KernelLaunch, program>;
     private readonly plan: ExpressionId;
     private readonly program: borrow<Program, program>;
     private readonly layout: borrow<Layout, layout>;
+    private readonly index: uint32;
+    private readonly module: string;
+    private answers: Uint32Vector;
 
-    constructor(program: Program, layout: Layout, launch: KernelLaunch, plan: ExpressionId) {
+    constructor(program: Program, layout: Layout, index: uint32, plan: ExpressionId, module: string) {
+        const launch = rowAt(program.kernels.launches, index);
         this.program = program;
         this.layout = layout;
         this.launch = launch;
         this.plan = plan;
+        this.index = index;
+        this.module = module;
+        this.answers = zeros(rowCount(launch.plan.queries));
     }
-
-    write(link: mut<Link>): Block {
-        const index = this.launch.plan.question(link.gpu.answers);
+    write(this: mut<Variants>, link: mut<Link>): Block {
+        const index = this.launch.plan.question(this.answers);
         if (index === null) {
+            link.variant = new DeviceVariant(this.index, this.module, this.answers);
             routines(link, this.program, this.layout, this.launch);
+            if (link.variant === null) {
+                throw new Error("Missing variant at submission");
+            }
+            link.variant.device = false;
             let submit = new Submission(this.launch, this.plan);
-            return submit.write(link);
+            const body = submit.write(link);
+            link.variant = null;
+            return body;
         }
         const name = text(link.tree, rowAt(this.launch.plan.queries, index).name);
         const test = method1(link.tree, this.plan, "has", name);
-        link.gpu.answers.replace(index, 1);
+        this.answers.replace(index, 1);
         const yes = this.write(link);
-        link.gpu.answers.replace(index, 2);
+        this.answers.replace(index, 2);
         const no = this.write(link);
-        link.gpu.answers.replace(index, 0);
+        this.answers.replace(index, 0);
         let statements = new IdList<Statement>();
         statements.append(link.tree.addStatement(new If(test, yes, no)));
         return link.tree.block(statements);
@@ -274,10 +279,7 @@ class Variants {
 
 function submission(link: mut<Link>, program: Program, layout: Layout, index: uint32, binding: Id<Binding>): void {
     const launch = rowAt(program.kernels.launches, index);
-    link.gpu.launch = index;
-    link.gpu.provider = provider(link, index);
-    link.gpu.answers = zeros(rowCount(launch.plan.queries));
-    const module = link.gpu.provider;
+    const module = provider(link, index);
     const trait = link.library(module, "Kernel");
     const id = environment(link, layout.selected.facts.kernels.deviceNumber(launch.entry));
     link.inside = true;
@@ -286,11 +288,12 @@ function submission(link: mut<Link>, program: Program, layout: Layout, index: ui
     let fields = new IdList<StructField>();
     fields.append(link.tree.fields.add(new StructField("captured", value)));
     const plan = link.tree.bindings.add(new Binding("plan"));
-    const type = nativeType(link, "Launch");
+    const launchType = link.library(module, "Launch");
+    const type = link.plain(launchType);
     let inputs = new IdList<Parameter>();
     inputs.append(link.tree.parameters.add(new Parameter(conventionChange, plan, type)));
     const argument = reference(link.tree, plan);
-    const variants = new Variants(program, layout, launch, argument);
+    let variants = new Variants(program, layout, index, argument, module);
     const body = variants.write(link);
     const parameters = link.tree.parameters.run(inputs);
     const error = link.plain(intrinsicError);
@@ -301,7 +304,6 @@ function submission(link: mut<Link>, program: Program, layout: Layout, index: ui
     const data = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
     link.item(new StructItem(binding, form, data, functions, null));
-    link.gpu.launch = null;
 }
 
 export function writeSubmissions(link: mut<Link>, program: Program, layout: Layout): void {

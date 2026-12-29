@@ -1,61 +1,25 @@
-import type { Id } from "@base/identity/id";
+import { move, Error, type mut, type uint32 } from "@platform/core";
+import { appendRow, rowCount, createList, type List, rowAt } from "@platform/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { SourceSite, Program } from "@program/rows/program";
-import { Error, type mut, type uint32 } from "@platform/core";
-import { createList, type List, rowAt } from "@platform/list";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import type { Expression } from "../../tree/expression.js";
 
-// The current host specialization and the names of one device variant in this module.
 export class KernelOutput {
     hosts: PairIndex;
-    host: uint32 | null;
-    launch: uint32 | null;
-    device: uint32 | null;
-    provider: string;
-    position: Id<Expression> | null;
-    routines: PairIndex;
-    forms: PairIndex;
-    // Output types that need a register carrier when a closure captures them.
-    private packed: PairIndex;
-    fixed: PairIndex;
     submissions: PairIndex;
-    answers: Uint32Vector;
-    places: PairIndex;
-    bounds: PairIndex;
-    origins: List<SourceSite>;
-    messages: List<string>;
     providers: PairIndex;
-    private allocations: PairIndex;
-
+    forms: PairIndex;
+    fixed: PairIndex;
+    private packed: PairIndex;
     constructor() {
         this.hosts = new PairIndex();
-        this.host = null;
-        this.launch = null;
-        this.device = null;
-        this.position = null;
-        this.provider = "";
-        this.routines = new PairIndex();
-        this.forms = new PairIndex();
-        this.packed = new PairIndex();
-        this.fixed = new PairIndex();
         this.submissions = new PairIndex();
-        this.places = new PairIndex();
-        this.bounds = new PairIndex();
-        this.origins = createList<SourceSite>();
-        this.messages = createList<string>();
-        this.answers = zeros(0);
         this.providers = new PairIndex();
-        this.allocations = new PairIndex();
+        this.forms = new PairIndex();
+        this.fixed = new PairIndex();
+        this.packed = new PairIndex();
     }
-
-    allocation(this: mut<KernelOutput>, site: SourceSite): uint32 {
-        const next = this.allocations.count() + 1;
-        this.allocations.insert(next, 0, next);
-        return next;
-    }
-
     markPacked(this: mut<KernelOutput>, type: uint32): void {
         this.packed.insert(type, 0, 1);
     }
@@ -65,36 +29,50 @@ export class KernelOutput {
 
     // A projected register value already contains the device address. Its read loan needs no address of a register.
     registerRead(type: TypeId, content: PassingMode): boolean {
-        if (this.device === null || !content.read()) {
+        if (!content.read()) {
             return false;
         }
         const form = this.forms.lookup(type.position, 0);
         return form !== null && !this.needsPacking(form);
     }
-
-    variant(this: mut<KernelOutput>): void {
+}
+export class DeviceVariant {
+    readonly launch: uint32;
+    readonly provider: string;
+    readonly answers: Uint32Vector;
+    routines: PairIndex;
+    origins: List<SourceSite>;
+    messages: List<string>;
+    device: boolean;
+    private allocations: uint32;
+    constructor(launch: uint32, provider: string, answers: Uint32Vector) {
+        this.launch = launch;
+        this.provider = provider;
+        let choices = zeros(answers.count());
+        for (let i: uint32 = 0; i < answers.count(); i += 1) {
+            choices.replace(i, answers.at(i));
+        }
+        this.answers = move(choices);
         this.routines = new PairIndex();
-        this.bounds = new PairIndex();
-        this.places = new PairIndex();
         this.origins = createList<SourceSite>();
         this.messages = createList<string>();
+        this.device = true;
+        this.allocations = 0;
     }
-
-    at(): Id<Expression> {
-        if (this.position === null) {
-            throw new Error("A device call without its position");
-        }
-        return this.position;
+    allocation(this: mut<DeviceVariant>): uint32 {
+        this.allocations += 1;
+        return this.allocations;
     }
-
+    place(this: mut<DeviceVariant>, site: SourceSite, message: string): uint32 {
+        appendRow(this.origins, site);
+        appendRow(this.messages, message);
+        return rowCount(this.origins);
+    }
     answer(program: Program, feature: string): boolean {
-        if (this.launch === null) {
-            throw new Error("A device test without a launch");
-        }
         const launch = rowAt(program.kernels.launches, this.launch);
         const answer = launch.plan.answer(this.answers, feature);
         if (answer === null) {
-            throw new Error("A device test that the program did not request");
+            throw new Error("Unrequested device feature");
         }
         return answer;
     }

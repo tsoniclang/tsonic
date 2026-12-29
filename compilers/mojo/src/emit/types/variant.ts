@@ -73,7 +73,7 @@ import type { Link } from "../frame/link.js";
 import { armType, loanType, loopParameter, valueType } from "./typing.js";
 
 function own(link: mut<Link>, name: string): ExpressionId {
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     return member(link.tree, self, name);
 }
 

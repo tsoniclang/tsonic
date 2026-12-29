@@ -139,7 +139,7 @@ function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId): Id<Ty
 
 // The type of a value of the program where it is stored.
 export function valueType(link: mut<Link>, type: TypeId): Id<Type> {
-    if (link.gpu.device !== null) {
+    if (link.inDevice()) {
         const projected = link.gpu.forms.lookup(type.position, 0);
         if (projected !== null) {
             return new Id<Type>(projected);
@@ -253,7 +253,7 @@ function resource(link: mut<Link>, kind: Kind, inside: Id<Type>): Id<Type> {
 // The type of a loan everywhere except in an input.
 export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     // A device pointer targets the projected value. Do not share its type with a loan from the host.
-    if (link.gpu.device !== null && link.gpu.forms.lookup(type.position, 0) !== null) {
+    if (link.inDevice() && link.gpu.forms.lookup(type.position, 0) !== null) {
         return lent(link, type, change);
     }
     const known = link.knownType(type, change ? formChange : formRead);
@@ -283,7 +283,7 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     }
     if (form.same(loanUnion) || form.same(loanWide)) {
         const name = link.names.structs.at(type).readName;
-        if (name !== null && link.gpu.device === null) {
+        if (name !== null && !link.inDevice()) {
             const binding = link.common(name);
             return link.typeOf1(binding, from);
         }
@@ -300,7 +300,7 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
 
 // The type of what is in a slot, a field, a capture or a result.
 export function contentType(link: mut<Link>, type: TypeId, content: PassingMode): Id<Type> {
-    if (content.owned() || link.gpu.registerRead(type, content)) {
+    if (content.owned() || (link.inDevice() && link.gpu.registerRead(type, content))) {
         return valueType(link, type);
     }
     return loanType(link, type, content.mutable());
@@ -311,7 +311,7 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
     if (content.owned()) {
         return new SignatureInput(conventionOwn, valueType(link, type));
     }
-    if (link.gpu.registerRead(type, content)) {
+    if (link.inDevice() && link.gpu.registerRead(type, content)) {
         return new SignatureInput(conventionRead, valueType(link, type));
     }
     const change = content.mutable();
@@ -321,7 +321,7 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
         const view =
             !change &&
             (form.same(loanUnion) || form.same(loanWide)) &&
-            link.gpu.device === null &&
+            !link.inDevice() &&
             link.names.structs.at(type).readName !== null;
         return new SignatureInput(view ? conventionOwn : conventionRead, loanType(link, type, change));
     }
@@ -395,7 +395,7 @@ export function frameParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>, 
 
 // The type of the frame of a body as everything outside of it writes it: load_frame, or load_frame[ImmUnsafeAnyOrigin].
 export function frameType(link: mut<Link>, body: uint32): Id<Type> {
-    const position = link.names.frames.number(body, link.gpu.host) - 1;
+    const position = link.names.frames.number(body, null) - 1;
     return frameTypeAt(link, position);
 }
 

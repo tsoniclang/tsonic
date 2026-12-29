@@ -26,7 +26,7 @@ export function deviceResult(frame: mut<Frame>, origin: SourceSite, value: Expre
     frame.statement(new Inferred(binding, value, false));
     const result = reference(frame.link.tree, binding);
     const failed = member(frame.link.tree, result, "failed");
-    const note = noted(frame.link, origin, code, "");
+    const note = noted(frame, origin, code, "");
     let body = new IdList<Statement>();
     body.append(frame.link.tree.addStatement(new Evaluate(note, true)));
     const yes = frame.link.tree.block(body);

@@ -1,4 +1,3 @@
-// Lowering §30.1. The tag and the field share the closed arm number, not its native spelling.
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { is, type mut, type uint32 } from "@platform/core";
@@ -11,12 +10,13 @@ import { intrinsicPointer } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import type { Type } from "../../tree/type.js";
 import { type ExpressionId, integer, invoke, invoke1, member, method0, named, typeValue } from "../frame/expression.js";
-import { bare } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { armType, loanType, valueType } from "../types/typing.js";
 
+// Lowering §30.1. The tag and the field share the closed arm number, not its native spelling.
+
 export function fieldChoice(link: Link, type: TypeId): boolean {
-    return link.gpu.device === null && tagged(link.program, type) && link.names.structs.at(type).readName !== null;
+    return !link.inDevice() && tagged(link.program, type) && link.names.structs.at(type).readName !== null;
 }
 
 export function itemName(arm: TypeId): string {
@@ -55,7 +55,7 @@ export function readField(link: mut<Link>, arm: TypeId, place: ExpressionId): Ex
     if (is<Load>(row) && row.change !== null && row.change === false) {
         return row.pointer;
     }
-    const pointer = link.tree.expressions.add(intrinsicPointer);
+    const pointer = link.tree.addExpression(intrinsicPointer);
     const input = named(link.tree, "to", place);
     return invoke1(link.tree, pointer, input);
 }
@@ -79,8 +79,8 @@ export function makeFields(
         if (absence(link.program, arm) && inputs.count() === 1) {
             inputs.append(item);
         } else if (!arm.same(type)) {
-            inputs.append(link.tree.expressions.add(absent));
-        } else if (bare(link, item)) {
+            inputs.append(link.tree.addExpression(absent));
+        } else if (link.tree.form(item).contextual) {
             const width = valueType(link, arm);
             const callee = typeValue(link.tree, width);
             inputs.append(invoke1(link.tree, callee, item));

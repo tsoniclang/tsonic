@@ -1,4 +1,3 @@
-// Lowering §30.4. The order stack names the typed stack owning the next value.
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Cleanup } from "@core/storage/layout";
@@ -38,6 +37,8 @@ import { loopParameter, valueType } from "../types/typing.js";
 import { takeName } from "../values/fields.js";
 import { hooked, stepRelease } from "./ending.js";
 import { add, call } from "./stepped.js";
+
+// Lowering §30.4. The order stack names the typed stack owning the next value.
 
 function optional(link: mut<Link>, type: TypeId): Id<Type> {
     const owner = valueType(link, type);
@@ -115,7 +116,7 @@ function changing(link: mut<Link>, inputs: mut<IdList<Parameter>>, name: string,
 // Only a consuming method can dismantle a non-deinitable native struct field by field.
 export function pendingFields(link: mut<Link>, type: TypeId): Method {
     let types = link.names.structs.pending.members(type);
-    const value = link.tree.expressions.add(receiver);
+    const value = link.tree.addExpression(receiver);
     let inputs = new IdList<Parameter>();
     const number = link.plain(intrinsicUInt32);
     const form = link.typeOf1(intrinsicList, number);
@@ -250,7 +251,7 @@ function driver(link: mut<Link>, types: owned<IdList<TypeRow>>, name: string, lo
     const pending = new Pending(move(types), move(stacks), order);
     consume(link, pending, loop, actions);
     const step = link.tree.block(actions);
-    const len = link.tree.expressions.add(intrinsicLen);
+    const len = link.tree.addExpression(intrinsicLen);
     const count = invoke1(link.tree, len, order);
     const zero = integer(link.tree, 0);
     const more = binary(link.tree, operatorNotEqual, count, zero);

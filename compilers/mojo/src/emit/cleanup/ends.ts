@@ -83,7 +83,7 @@ export function writeEnd(
     ) {
         // _closechain took Head.inner before calling the parent step.
         if (frame.link.layout.releasing.throws(end.type)) {
-            const self = frame.link.tree.expressions.add(receiver);
+            const self = frame.link.tree.addExpression(receiver);
             const base = member(frame.link.tree, self, "base");
             const head = member(frame.link.tree, base, "head");
             const endChild = method0(frame.link.tree, head, "end_child");

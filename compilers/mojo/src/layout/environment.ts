@@ -1,60 +1,97 @@
+import { Error, type ImplicitlyCopyable, is, type borrow, type mut, type uint32 } from "@platform/core";
+import { createList, appendRow, type List, rowAt, rowCount } from "@platform/list";
+import type { Releasing } from "./release.js";
 import type { BindingRef } from "@core/bodies/structure";
-import { type List, rowAt, rowCount } from "@platform/list";
 import type { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClosureKey, ClosureId } from "@core/storage/key";
-import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/control/select";
-import type { SelectedBody, Invocation } from "@program/targets/control/bodies";
+import type { SelectedBody } from "@program/targets/control/bodies";
 import type { TypeId } from "@types/rows/type-rows";
+
+export class CaptureConvention implements ImplicitlyCopyable {
+    readonly reads: boolean;
+    readonly changes: boolean;
+    readonly planned: boolean;
+    readonly looped: boolean;
+    readonly throwing: boolean;
+    constructor(reads: boolean, changes: boolean, planned: boolean, looped: boolean, throwing: boolean) {
+        this.reads = reads;
+        this.changes = changes;
+        this.planned = planned;
+        this.looped = looped;
+        this.throwing = throwing;
+    }
+}
 
 export class Environments {
     private readonly facts: borrow<Selection, selection>;
     private blocks: Uint32Vector;
     private ends: Uint32Vector;
-    private objects: PairIndex;
-    private conventions: PairIndex;
+    private plans: List<CaptureConvention>;
+    private positions: PairIndex;
     constructor(selection: Selection) {
         this.blocks = zeros(selection.facts.bodies.count);
         this.ends = zeros(selection.facts.bodies.count);
-        this.objects = new PairIndex();
-        this.conventions = new PairIndex();
+        this.plans = createList<CaptureConvention>();
+        this.positions = new PairIndex();
         this.facts = selection;
     }
-    capture(this: mut<Environments>, body: SelectedBody): void {
+    capture(
+        this: mut<Environments>,
+        body: SelectedBody,
+        reads: Uint32Vector,
+        changes: Uint32Vector,
+        releasing: Releasing,
+    ): void {
         const key = body.id;
         if (!is<Id<ClosureKey>>(key)) {
             return;
         }
         const captures: borrow<List<BindingRef>> = body.signature.captures;
-        if (rowCount(captures) === 0) {
-            return;
-        }
+        let read = false;
+        let change = false;
+        let planned = false;
+        let looped = false;
+        let throwing = false;
         for (let i: uint32 = 0; i < rowCount(captures); i += 1) {
-            const capture = body.binding(rowAt(captures, i));
-            if (capture.storage.escapes || capture.storage.sharedCell || capture.mode.owned()) {
+            const slot = body.binding(rowAt(captures, i));
+            const type = slot.type;
+            const own = slot.mode.owned();
+            if (slot.storage.escapes || slot.storage.sharedCell || own) {
                 this.blocks.replace(key.position, 1);
             }
-            if (capture.mode.owned() && this.facts.facts.index.release(capture.type)) {
+            if (own && this.facts.facts.index.release(type)) {
                 this.ends.replace(key.position, 1);
             }
-        }
-    }
-    worker(this: mut<Environments>, call: Invocation, input: uint32): void {
-        const supplies = rowAt(call.suppliers, input);
-        if (supplies === null) {
-            return;
-        }
-        for (let i: uint32 = 0; i < rowCount(supplies); i += 1) {
-            const supply = rowAt(supplies, i);
-            let flags: uint32 = supply.callExecutor ? 1 : 0;
-            if (supply.endExecutor) {
-                flags += 2;
+            if ((!own && !slot.mode.mutable()) || reads.at(type.position) !== 0) {
+                read = true;
             }
-            this.conventions.insert(supply.invocation, input, flags);
+            if ((!own && slot.mode.mutable()) || changes.at(type.position) !== 0) {
+                change = true;
+            }
+            if (own && releasing.has(type)) {
+                planned = true;
+                if (this.facts.facts.needsExecutorRelease(type)) {
+                    looped = true;
+                }
+                if (releasing.throws(type)) {
+                    throwing = true;
+                }
+            }
         }
+        const next = rowCount(this.plans);
+        this.positions.insert(key.position, 0, next);
+        appendRow(this.plans, new CaptureConvention(read, change, planned, looped, throwing));
+    }
+    convention(id: ClosureId): CaptureConvention {
+        const position = this.positions.lookup(id.position, 0);
+        if (position === null) {
+            throw new Error("Missing selected closure convention");
+        }
+        return rowAt(this.plans, position);
     }
     needsEnd(id: ClosureId): boolean {
         return this.ends.at(id.position) !== 0;

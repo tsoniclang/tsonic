@@ -48,7 +48,7 @@ export function applied(link: mut<Link>, name: RuntimeName, type: Id<Type>, inpu
     let types = new IdList<Type>();
     types.append(type);
     const run = link.tree.types.run(types);
-    const callee = link.tree.expressions.add(new Specialize(binding, run));
+    const callee = link.tree.addExpression(new Specialize(binding, run));
     return invoke1(link.tree, callee, input);
 }
 
@@ -58,7 +58,7 @@ export function appliedTo(link: mut<Link>, name: RuntimeName, type: Id<Type>): E
     let types = new IdList<Type>();
     types.append(type);
     const run = link.tree.types.run(types);
-    const callee = link.tree.expressions.add(new Specialize(binding, run));
+    const callee = link.tree.addExpression(new Specialize(binding, run));
     const inputs = new IdList<Expression>();
     return invoke(link.tree, callee, inputs);
 }
@@ -75,7 +75,7 @@ export function applied2(
     let types = new IdList<Type>();
     types.append(type);
     const run = link.tree.types.run(types);
-    const callee = link.tree.expressions.add(new Specialize(binding, run));
+    const callee = link.tree.addExpression(new Specialize(binding, run));
     return invoke2(link.tree, callee, first, second);
 }
 
@@ -84,7 +84,7 @@ export function requirePlace(link: Link, input: ExpressionId): void {
     let at = input;
     while (true) {
         const row = link.tree.expressions.at(at);
-        if (is<Reference>(row) && !link.text(row.binding)) {
+        if (is<Reference>(row) && !link.tree.form(at).staticText) {
             return;
         }
         if (is<Receiver>(row) || is<Load>(row)) {

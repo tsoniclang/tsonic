@@ -30,7 +30,7 @@ function shared(frame: mut<Frame>, target: ExternalId, object: ExpressionId, sit
     parameters.append(frame.link.plain(new CountName(site)));
     const types = frame.link.tree.types.run(parameters);
     const name = frame.link.names.functions.at(target).name;
-    return frame.link.tree.expressions.add(new Member(object, name, types));
+    return frame.link.tree.addExpression(new Member(object, name, types));
 }
 
 function native(
@@ -40,10 +40,9 @@ function native(
     target: ExternalId,
     prepared: PreparedCall,
 ): ExpressionId {
-    const index = frame.link.gpu.device;
     const external = frame.link.program.external(target);
     const effect = external.rules.effects.device;
-    if (effect === null || index === null) {
+    if (effect === null || !frame.link.inDevice()) {
         throw new Error("A host operation in device code");
     }
     const role = effect.role ?? "";
@@ -57,15 +56,18 @@ function native(
             throw new Error("A device operation without its literal");
         }
         if (role === "fail") {
-            return noted(frame.link, origin, 3, literal);
+            return noted(frame, origin, 3, literal);
         }
-        const answer = frame.link.gpu.answer(frame.link.program, literal);
+        const answer = frame.link.current().answer(frame.link.program, literal);
         return truth(frame.link.tree, answer);
     }
     const object = receiver ? values.at(0) : null;
     let callee: ExpressionId;
     if (role === "shared" && object !== null) {
-        const site = frame.link.gpu.allocation(origin);
+        if (frame.link.variant === null) {
+            throw new Error("Shared memory outside launch");
+        }
+        const site = frame.link.variant.allocation();
         callee = shared(frame, target, object, site);
     } else {
         callee = nativeCallee(frame.link, target, object);
@@ -111,11 +113,13 @@ export function deviceCall(
         placed = effect.place;
     }
     const child = call.device;
-    if (child === null) throw new Error("Missing closed device invocation");
+    if (child === null) {
+        throw new Error("Missing closed device invocation");
+    }
     const binding = frame.link.deviceRoutine(child);
     const callee = reference(frame.link.tree, binding);
     let inputs = new IdList<Expression>();
-    inputs.append(frame.link.gpu.at());
+    inputs.append(frame.at());
     const body = frame.link.layout.selected.body(child, new Device());
     for (let i: uint32 = 0; i < rowCount(body.signature.captures); i += 1) {
         const captured = prepared.callee;

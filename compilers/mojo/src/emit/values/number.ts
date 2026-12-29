@@ -90,7 +90,6 @@ import {
 } from "../../tree/operator.js";
 import type { Type } from "../../tree/type.js";
 import { binary, type ExpressionId, invoke, invoke1, reference, unary } from "../frame/expression.js";
-import { literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 
 export function relation(relation: Relation): BinaryOperator {
@@ -110,13 +109,13 @@ export function relation(relation: Relation): BinaryOperator {
 }
 
 function converted(link: mut<Link>, domain: NumericDomain, value: ExpressionId): ExpressionId {
-    const type = link.tree.expressions.add(numberType(domain));
+    const type = link.tree.addExpression(numberType(domain));
     return invoke1(link.tree, type, value);
 }
 
 // A literal has no type of its own in Mojo. Here it gets one.
 export function typed(link: mut<Link>, domain: NumericDomain, value: ExpressionId): ExpressionId {
-    return literal(link.tree, value) ? converted(link, domain, value) : value;
+    return link.tree.form(value).literal ? converted(link, domain, value) : value;
 }
 
 // The same with a type of the output. A text and a truth value need none.
@@ -126,7 +125,7 @@ export function typedAs(link: mut<Link>, type: Id<Type>, value: ExpressionId): E
     if (!is<Intrinsic>(name) || !is<IntegerLiteral | FloatLiteral>(row)) {
         return value;
     }
-    const callee = link.tree.expressions.add(name);
+    const callee = link.tree.addExpression(name);
     return invoke1(link.tree, callee, value);
 }
 
@@ -138,7 +137,7 @@ export function operands(
     left: ExpressionId,
     right: ExpressionId,
 ): ExpressionId {
-    const first = literal(link.tree, right) ? typed(link, domain, left) : left;
+    const first = link.tree.form(right).literal ? typed(link, domain, left) : left;
     return binary(link.tree, operator, first, right);
 }
 
@@ -273,7 +272,7 @@ function rightShift(
         const first = typed(link, domain, left);
         return runtime(link, runtimeRight, first, right, place);
     }
-    const count = literal(link.tree, right) || domain.same(domainUInt32) ? right : converted(link, domain, right);
+    const count = link.tree.form(right).literal || domain.same(domainUInt32) ? right : converted(link, domain, right);
     return operands(link, domain, operatorShiftRight, left, count);
 }
 
@@ -296,7 +295,7 @@ function shifted(
         return runtime(link, runtimeLeft, first, right, place);
     }
     // Mojo wants the count in the type of the value.
-    const count = literal(link.tree, right) || domain.same(domainUInt32) ? right : converted(link, domain, right);
+    const count = link.tree.form(right).literal || domain.same(domainUInt32) ? right : converted(link, domain, right);
     return operands(link, domain, operatorShiftLeft, left, count);
 }
 
@@ -349,7 +348,7 @@ export function checked(
     const type: Id<Type> = link.plain(numberKind(to));
     types.append(type);
     const run = link.tree.types.run(types);
-    const callee = link.tree.expressions.add(new Specialize(binding, run));
+    const callee = link.tree.addExpression(new Specialize(binding, run));
     let inputs = new IdList<Expression>();
     inputs.append(value);
     if (place !== null) {

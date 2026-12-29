@@ -1,8 +1,8 @@
+import { type DeviceVariant, KernelOutput } from "./kernel.js";
 import { identityModule } from "../../layout/constant.js";
 import type { FrameName } from "../../selection/frames.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
-import { KernelOutput } from "./kernel.js";
 import { homeOf } from "../../selection/kernels.js";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
@@ -43,6 +43,16 @@ export class Link {
     promotions: PairIndex;
     tree: Tree;
     gpu: KernelOutput;
+    variant: DeviceVariant | null;
+    current(): borrow<DeviceVariant, this> {
+        if (this.variant === null) {
+            throw new Error("Device operation outside launch");
+        }
+        return this.variant;
+    }
+    inDevice(): boolean {
+        return this.variant !== null && this.variant.device;
+    }
     readonly test: boolean;
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
@@ -71,8 +81,6 @@ export class Link {
     private instances: Uint32Vector;
     private constants: Uint32Vector;
     private values: Uint32Vector;
-    // By binding: one if it is a constant text, which has a type of its own in Mojo.
-    private texts: Uint32Vector;
     private closures: Uint32Vector;
     private environments: Uint32Vector;
     // By body: its frame, and the function with its code.
@@ -92,6 +100,7 @@ export class Link {
         this.tree = new Tree();
         this.promotions = new PairIndex();
         this.gpu = new KernelOutput();
+        this.variant = null;
         this.program = program;
         this.layout = layout;
         this.inside = false;
@@ -113,7 +122,6 @@ export class Link {
         this.instances = zeros(program.instances());
         this.initializers = new IdList<TypeRow>();
         this.constants = zeros(program.constants());
-        this.texts = new Uint32Vector(0xffff_ffff);
         this.values = zeros(program.values());
         this.closures = zeros(program.closures());
         this.environments = zeros(program.closures());
@@ -184,12 +192,15 @@ export class Link {
     }
 
     deviceRoutine(this: mut<Link>, index: uint32): Id<Binding> {
-        const known = this.gpu.routines.lookup(index, 0);
+        if (this.variant === null) {
+            throw new Error("Missing variant for device routine");
+        }
+        const known = this.variant.routines.lookup(index, 0);
         if (known !== null) {
             return new Id<Binding>(known);
         }
         const binding = this.tree.bindings.add(new Binding("device"));
-        this.gpu.routines.insert(index, 0, binding.position);
+        this.variant.routines.insert(index, 0, binding.position);
         return binding;
     }
 
@@ -247,7 +258,7 @@ export class Link {
 
     // The struct of the frame of a body that waits, and the function with its code.
     frame(this: mut<Link>, body: uint32): Id<Binding> {
-        const number = this.names.frames.number(body, this.gpu.host);
+        const number = this.names.frames.number(body, null);
         return this.frameAt(number - 1);
     }
 
@@ -272,21 +283,9 @@ export class Link {
         const binding = this.own(module, name);
         this.constants.replace(id.position, binding.position + 1);
         if (is<TextConstant>(this.program.value(this.program.constant(id).value))) {
-            this.markText(binding);
+            this.tree.markText(binding);
         }
         return binding;
-    }
-
-    private markText(this: mut<Link>, binding: Id<Binding>): void {
-        while (this.texts.count() <= binding.position) {
-            this.texts.append(0);
-        }
-        this.texts.replace(binding.position, 1);
-    }
-
-    // Whether the binding is a constant text.
-    text(binding: Id<Binding>): boolean {
-        return binding.position < this.texts.count() && this.texts.at(binding.position) !== 0;
     }
 
     // The name of a constant that has none in the source, or null if this module has not written it.
@@ -417,7 +416,7 @@ export class Link {
 
     // Where something is in the source, as a failure names it.
     place(this: mut<Link>, origin: SourceSite): Id<Expression> {
-        return this.tree.expressions.add(new TextLiteral(placeText(this.program, origin)));
+        return this.tree.addExpression(new TextLiteral(placeText(this.program, origin)));
     }
 
     // The whole module: imports first, then everything else in the order in which it was added.

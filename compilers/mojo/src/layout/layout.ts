@@ -90,21 +90,21 @@ export class Layout {
         this.selected = selection;
         const bodies: borrow<BodyList> = selection.facts.bodies;
         let environments = new Environments(selection);
-        for (let i: uint32 = 0; i < bodies.count; i += 1) {
-            if (selection.facts.index.body(i)) {
-                environments.capture(selection.body(i, new Host()));
-            }
-        }
         const places = placesOf(program.types.count(), selection.facts.contents);
         this.demand = selection.facts.index;
         this.contents = selection.facts.contents;
         this.outside = selection.facts.outside;
         const parameters = new Parameters(program, selection, environments);
-        this.parameters = move(parameters);
         const boxes = new Boxes(places);
         const bits = new Bits(program, selection, places, boxes);
         this.boxes = move(boxes);
         const releasing = new Releasing(program, selection, environments);
+        for (let i: uint32 = 0; i < bodies.count; i += 1) {
+            if (selection.facts.index.body(i)) {
+                environments.capture(selection.body(i, new Host()), parameters.reads, parameters.changes, releasing);
+            }
+        }
+        this.parameters = move(parameters);
         this.loans = new Loans(program, selection, places);
         this.places = move(places);
         this.views = new Views(program, selection);

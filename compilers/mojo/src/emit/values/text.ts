@@ -22,7 +22,7 @@ export function showPart(frame: mut<Frame>, type: TypeId, given: ExpressionId): 
     if (kind.same(kindBoolean)) {
         const yes = text(frame.link.tree, "true");
         const no = text(frame.link.tree, "false");
-        return frame.link.tree.expressions.add(new Choice(given, yes, no));
+        return frame.link.tree.addExpression(new Choice(given, yes, no));
     }
     const domain = numeric(kind);
     if (domain === null) {

@@ -223,7 +223,7 @@ export class Endings {
         const pending = link.tree.bindings.add(new Binding("pending"));
         const error = link.runtimeType(runtimeFailure);
         const type = incoming === null ? link.typeOf1(intrinsicOptional, error) : error;
-        const initial = incoming ?? link.tree.expressions.add(absent);
+        const initial = incoming ?? link.tree.addExpression(absent);
         result.append(link.tree.addStatement(new Variable(pending, type, initial)));
         for (let position: uint32 = 0; position < this.statements.count(); position += 1) {
             const step = this.statements.at(position);
@@ -235,7 +235,7 @@ export class Endings {
             result.append(link.tree.addStatement(new Raise(last)));
             return move(result);
         }
-        const none = link.tree.expressions.add(absent);
+        const none = link.tree.addExpression(absent);
         const test = binary(link.tree, operatorIsNot, held, none);
         const again = reference(link.tree, pending);
         // Only the nonempty branch rethrows the pending error.
@@ -284,7 +284,7 @@ export function endField(
     type: TypeId,
     loop: ExpressionId | null,
 ): void {
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     const place = member(link.tree, self, name);
     const statement = fieldEnding(link, type, place, loop);
     const throws = link.layout.releasing.throws(type);

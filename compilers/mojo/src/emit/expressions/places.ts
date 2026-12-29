@@ -54,7 +54,7 @@ export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location
             const index = is<BindingRef>(saved)
                 ? frame.local(saved)
                 : constantOperand(frame.link, reading.program, saved);
-            selected = frame.link.tree.expressions.add(new Subscript(selected, index));
+            selected = frame.link.tree.addExpression(new Subscript(selected, index));
         } else if (is<ArmPath>(step)) {
             selected = armOut(frame.link, type, step.type, selected);
         } else {
@@ -158,7 +158,7 @@ export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, 
     const kind = frame.link.program.types.kind(type);
     if (kind.same(kindArray) || kind.same(kindList)) {
         const index = integer(frame.link.tree, position);
-        return frame.link.tree.expressions.add(new Subscript(value, index));
+        return frame.link.tree.addExpression(new Subscript(value, index));
     }
     const field = fieldAt(frame.link.program, type, position);
     const name = fieldName(frame.link.program, type, field.name);

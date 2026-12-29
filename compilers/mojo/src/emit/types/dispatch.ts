@@ -146,7 +146,7 @@ class Dispatch {
 
     // self.code or self.object
     part(this: mut<Dispatch>, name: string): ExpressionId {
-        const self = this.link.tree.expressions.add(receiver);
+        const self = this.link.tree.addExpression(receiver);
         return member(this.link.tree, self, name);
     }
 
@@ -472,7 +472,7 @@ function callbackEnd(link: mut<Link>, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
     let statements = new IdList<Statement>();
     if (link.layout.releasing.has(type)) {
-        const self = link.tree.expressions.add(receiver);
+        const self = link.tree.addExpression(receiver);
         const value = member(link.tree, self, "f");
         let given = new IdList<Expression>();
         const action = movedOut(link, type, value);

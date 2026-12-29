@@ -364,7 +364,7 @@ function whenEmpty(
     value: ExpressionId,
     end: ExpressionId | null,
 ): void {
-    const none = step.link.tree.expressions.add(absent);
+    const none = step.link.tree.addExpression(absent);
     const empty = binary(step.link.tree, operatorIs, value, none);
     let done = new IdList<Statement>();
     if (end !== null) {

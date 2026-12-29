@@ -121,7 +121,7 @@ function viewCall(
 // `partof(view, start, end, place)`, `partfrom(view, start, place)`, or all elements.
 export function part(frame: mut<Frame>, call: Call<Use, Invocation>, values: IdList<Expression>): ExpressionId {
     const type = inputType(frame, call, 0);
-    if (values.count() > 1 && frame.link.gpu.device !== null) {
+    if (values.count() > 1 && frame.link.inDevice()) {
         const origin = eventAt(frame.body, call.invoke).site;
         return devicePart(frame, type, values, origin);
     }

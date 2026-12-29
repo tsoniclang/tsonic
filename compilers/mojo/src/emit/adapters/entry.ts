@@ -26,7 +26,7 @@ function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method 
     let parameters = new IdList<Parameter>();
     parameters.append(link.tree.parameters.add(new Parameter(conventionRead, name, type)));
     const executor = reference(link.tree, name);
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     const action = member(link.tree, self, "operation");
     const call = link.layout.valueLooped(operation)
         ? method1(link.tree, action, "call", executor)
