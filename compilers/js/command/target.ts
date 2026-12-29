@@ -4,7 +4,7 @@ import type { InputBytes } from "@platform/input";
 import { List, rowAt, rowCount } from "@platform/list";
 import { Refusal } from "@program/targets/refusal";
 import { codeProvider } from "../src/selection/diagnostic";
-import type { Program } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
 import { commandLine, pathArgument } from "@command/output/line";
@@ -72,7 +72,8 @@ export class JavaScript implements Target {
         describe(this.reader, question, answer);
     }
 
-    emit(this: mut<JavaScript>, program: Program, plan: Plan, output: mut<Output>): void {
+    emit(this: mut<JavaScript>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
+        const program = assembly.program;
         let options = createOptions(this.worker);
         options.test = plan.test;
         let choices = createChoices();
@@ -85,7 +86,7 @@ export class JavaScript implements Target {
             const root = rootOf(program, entry.module);
             selectName(choices, root, entry.name);
         }
-        const preparation = prepareJavaScript(program, choices);
+        const preparation = prepareJavaScript(assembly, choices);
         const issue = preparation.issue;
         if (issue !== null) {
             if (issue.site !== null) {

@@ -2,7 +2,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { type RuntimeFunction } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -12,7 +12,6 @@ import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral, WideLiteral } 
 import { Caught, Constant, Evaluate, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
-import { type owned } from "@platform/core";
 import { createList } from "@platform/list";
 import type { Point } from "@core/bodies/structure";
 import { Context, type Waiting } from "@program/targets/control/events";

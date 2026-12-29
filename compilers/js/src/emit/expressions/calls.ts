@@ -15,7 +15,7 @@ import { runtimeRetainTask } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { applyChanges } from "../cleanup/ends.js";
 import { eventAt } from "../frame/events.js";
-import { create, type ExpressionId, invoke as callNative, member, reference } from "../frame/expression.js";
+import { create, type ExpressionId, nothing, invoke as callNative, member, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Stored } from "../values/place.js";
@@ -92,8 +92,7 @@ export function invoke(
         }
         const launch = is<Submissions>(kernel) ? rowAt(kernel.launches, i - first) : null;
         if (launch !== null) {
-            const helper = frame.link.host(source.program, launch);
-            args.append(reference(frame.link.tree, helper));
+            args.append(nothing(frame.link.tree));
         } else {
             args.append(item.value);
         }

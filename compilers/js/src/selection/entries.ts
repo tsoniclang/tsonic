@@ -6,7 +6,7 @@ import type { Entry } from "@program/rows/boundary";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
 import { textOfType } from "@program/types/type-text";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import {
     ArgumentPart,
     ArmPart,
@@ -185,8 +185,8 @@ export class Receivers {
         this.selection = selection;
         this.heads = zeros(program.types.count());
         this.inputs = createList<Receiver>();
-        for (let i = rowCount(selection.entries); i !== 0; i -= 1) {
-            const signature = program.instance(rowAt(selection.entries, i - 1).instance).signature;
+        for (let i = rowCount(selection.facts.entries); i !== 0; i -= 1) {
+            const signature = program.instance(rowAt(selection.facts.entries, i - 1).instance).signature;
             for (let j = signature.inputs.count; j !== 0; j -= 1) {
                 const input = program.input(program.at(signature.inputs, j - 1));
                 if (!input.content.owned()) {
@@ -200,8 +200,8 @@ export class Receivers {
     }
 
     private collect(type: TypeId, path: mut<List<string>>, rows: mut<List<TakeBack>>): TypeId | null {
-        const contents: borrow<TypeContents> = this.selection.contents;
-        if (!this.selection.hasDuty(type)) {
+        const contents: borrow<TypeContents> = this.selection.facts.contents;
+        if (!this.selection.facts.hasDuty(type)) {
             return null;
         }
         const first = this.heads.at(type.position);

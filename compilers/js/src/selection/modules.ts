@@ -76,6 +76,9 @@ export class OutputModules {
         const kernels = selection.facts.kernels;
         for (let i: uint32 = 0; i < kernels.hosts.count(); i += 1) {
             const number = kernels.hostNumber(kernels.hosts.at(i).position);
+            if (number < selection.facts.bodies.count) {
+                continue;
+            }
             const id = selection.body(number, new Host()).id;
             if (is<Id<InstanceKey>>(id)) {
                 const file = this.positions.at(program.instance(id).module.position) - 1;

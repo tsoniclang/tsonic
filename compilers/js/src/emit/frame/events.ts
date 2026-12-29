@@ -61,7 +61,7 @@ function sameArrival(left: Arrival, right: Arrival): boolean {
     return is<Point>(right) && samePoint(left, right);
 }
 
-function matches(left: Context, right: Context): boolean {
+export function matches(left: Context, right: Context): boolean {
     if (!sameClosing(left.closing, right.closing) || rowCount(left.waiting) !== rowCount(right.waiting)) {
         return false;
     }

@@ -12,9 +12,9 @@ import {
 import { createFloatCodec, packFloat } from "@platform/ieee";
 import { appendRow, createList, type List } from "@platform/list";
 import type { External, Module } from "@program/rows/boundary";
-import type { Program } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
 import type { NativeSlots } from "@source/facts";
-import { SelectionIssue } from "@program/targets/selection/selection";
+import { SelectionIssue } from "@program/targets/control/select";
 import { JavaScriptChoices, type JavaScriptRequest, prepare } from "./selection/request.js";
 import { locations, plain } from "./layout/model/shape.js";
 import { emitProject, type JavaScriptEmission } from "./project/emission.js";
@@ -56,11 +56,11 @@ export function selectEntry(choices: mut<JavaScriptChoices>, entry: uint32): voi
 // Keep the checked union tag private to the compiler. The host reads
 // one of two nullable fields without knowing any internal type id.
 export class JavaScriptPreparation {
-    readonly request: origins<JavaScriptRequest | null, program>;
+    readonly request: origins<JavaScriptRequest | null, assembly>;
     readonly issue: SelectionIssue | null;
 
-    constructor(program: Program, choices: JavaScriptChoices) {
-        const result = prepare(program, choices);
+    constructor(assembly: mut<Assembly>, choices: JavaScriptChoices) {
+        const result = prepare(assembly, choices);
         if (is<SelectionIssue>(result)) {
             this.issue = result;
             this.request = null;
@@ -72,10 +72,10 @@ export class JavaScriptPreparation {
 }
 
 export function prepareJavaScript(
-    program: Program,
+    assembly: mut<Assembly>,
     choices: JavaScriptChoices,
-): origins<JavaScriptPreparation, program> {
-    return new JavaScriptPreparation(program, choices);
+): origins<JavaScriptPreparation, assembly> {
+    return new JavaScriptPreparation(assembly, choices);
 }
 
 // A function without a body: its id, its package, its module, the offset there, its name, whether its first input is its
@@ -128,16 +128,12 @@ export function externals(request: JavaScriptRequest): List<ExternalSite> {
 }
 
 // How the output reaches the function with this id. Its conversions follow with `linkValue`.
-export function linkFunction(
-    options: mut<JavaScriptOptions>,
-    id: string,
-    form: string,
-    specifier: string,
-    access: string,
-    name: string,
-): void {
-    const found = accessOf(access);
-    options.links.add(id, formOf(form), new LibraryExport(specifier, found, name));
+export function libraryExport(specifier: string, access: string, name: string): LibraryExport {
+    return new LibraryExport(specifier, accessOf(access), name);
+}
+
+export function linkFunction(options: mut<JavaScriptOptions>, id: string, form: string, target: LibraryExport): void {
+    options.links.add(id, formOf(form), target);
 }
 
 // The function of the last link is a static one of the class that the link names.

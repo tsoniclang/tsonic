@@ -65,7 +65,7 @@ export function checkOwners(program: Program, layout: Layout): Refusal | null {
             }
             const argument = program.types.argument(type, i);
             hidden = hidden || layout.releasing.has(argument);
-            unfinished = unfinished || layout.selection.contents.finish(argument);
+            unfinished = unfinished || layout.selection.facts.contents.finish(argument);
         }
         const cleanup = program.cleanup(type);
         if (is<Cleanup>(cleanup)) {
@@ -86,7 +86,7 @@ export function checkOwners(program: Program, layout: Layout): Refusal | null {
         }
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
             const field = program.field(program.at(row.fields, i));
-            if (field.restricted && field.content.owned() && layout.selection.contents.finish(field.type)) {
+            if (field.restricted && field.content.owned() && layout.selection.facts.contents.finish(field.type)) {
                 unfinished = true;
             }
         }

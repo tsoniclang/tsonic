@@ -105,8 +105,11 @@ export class Links {
         const kernels = request.selection.facts.kernels;
         for (let i: uint32 = 0; i < kernels.hosts.count(); i += 1) {
             const number = kernels.hostNumber(kernels.hosts.at(i).position);
+            if (number < this.offset) {
+                continue;
+            }
             const id = request.selection.body(number, new Host()).id;
-            if (!is<Id<InstanceKey>>(id) || number !== this.offset + i) {
+            if (!is<Id<InstanceKey>>(id) || number !== this.offset + rowCount(this.variants)) {
                 throw new Error("Missing selected host definition");
             }
             const row = program.instance(id);

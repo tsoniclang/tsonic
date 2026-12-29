@@ -626,8 +626,8 @@ export function selectLinks(
 
 // Reader and backend refusals use the same requesting operation.
 export function providerRefusal(request: JavaScriptRequest, position: uint32, message: string): Refusal {
-    const demand = rowAt(request.selection.demand, request.providerUses.at(position));
-    const issue = request.selection.providerIssue(request.program, demand, message);
+    const demand = rowAt(request.selection.facts.demand, request.providerUses.at(position));
+    const issue = request.selection.facts.providerIssue(request.program, demand, message);
     let refusal = new Refusal(codeProvider, issue.reason, issue.site);
     refusal.related = issue.related;
     return demand.body === null ? refusal : inBody(request.program, demand.body, refusal);

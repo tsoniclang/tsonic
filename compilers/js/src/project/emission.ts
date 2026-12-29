@@ -10,6 +10,8 @@ import { Layout } from "../layout/layout.js";
 import { printModule } from "../printer/module.js";
 import { RuntimeFiles } from "../runtime/files.js";
 import { InternalError } from "../selection/diagnostic.js";
+import { Host } from "@program/targets/control/bodies";
+import { inBody } from "../selection/diagnostic.js";
 import { checkAsync } from "../selection/async.js";
 import { checkExportNames } from "../selection/exports.js";
 import { selectLinks } from "../selection/library.js";
@@ -20,7 +22,7 @@ import { type JavaScriptOptions, type Profile, profileWorker } from "../selectio
 import type { JavaScriptRequest } from "../selection/request.js";
 import { JavaScriptFile } from "./files.js";
 import { bindingRows, exportRows, type JavaScriptBinding, type JavaScriptExport } from "./manifest.js";
-import { checkDriver } from "../selection/failure.js";
+import { checkDevice, checkDriver } from "../selection/failure.js";
 import { startModule, startPath } from "./start.js";
 
 export { JavaScriptFile } from "./files.js";
@@ -125,11 +127,11 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
     if (driver !== null) {
         return refused(driver);
     }
-    const conflict = checkExportNames(program, request.selection.entries);
+    const conflict = checkExportNames(program, request.selection.facts.entries);
     if (conflict !== null) {
         return refused(conflict);
     }
-    const attribute = checkAttributes(program, request.selection.attributes);
+    const attribute = checkAttributes(program, request.selection.facts.attributes);
     if (attribute !== null) {
         return refused(attribute);
     }
@@ -142,12 +144,20 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
     if (owner !== null) {
         return refused(owner);
     }
-    const waiting = checkAsync(program, layout, request);
-    if (waiting !== null) {
-        return refused(waiting);
+    const device = checkDevice(program, request.selection);
+    if (device !== null) {
+        return refused(device);
+    }
+    for (let i: uint32 = 0; i < request.bodies.count(); i += 1) {
+        const number = request.bodies.at(i);
+        const body = request.selection.body(number, new Host());
+        const waiting = checkAsync(program, layout, body);
+        if (waiting !== null) {
+            return refused(inBody(program, number, waiting));
+        }
     }
     const modules = new OutputModules(program, request.selection);
-    const links = new Links(program, request.selection.entries, request, move(modules), move(functions));
+    const links = new Links(program, request.selection.facts.entries, request, move(modules), move(functions));
     const exports = exportRows(program, layout, links, request.selection);
     if (is<Refusal>(exports)) {
         return refused(exports);
@@ -162,12 +172,12 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
         return new JavaScriptEmission(null, diagnostic, move(files));
     }
     const application = program.main !== null;
-    const start = request.selection.driver.start;
+    const start = request.selection.facts.driver.start;
     if (application && start !== null) {
         const launch = links.launcher(start);
         appendRow(files, startModule(launch.specifier, launch.name, false));
     } else if (application) {
-        const main = rowAt(request.selection.entries, 0);
+        const main = rowAt(request.selection.facts.entries, 0);
         // The body of an `async` function has no result itself, so the signature says it.
         const result = program.types.at(program.instance(main.instance).signature.result).shape;
         const waits = is<LibraryType>(result) && result.family.same(libraryTask);
