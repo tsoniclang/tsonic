@@ -1,5 +1,4 @@
 import { rowCount } from "@platform/list";
-import { Host } from "@program/targets/control/bodies";
 import { environment } from "./environment.js";
 import { Id } from "@base/identity/id";
 import type { ClosureKey } from "@core/storage/key";
@@ -109,8 +108,7 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
         const id = new Id<ClosureKey>(i);
         if (
             forms.selection.facts.index.body(forms.selection.facts.bodies.closure(id)) &&
-            rowCount(forms.selection.body(forms.selection.facts.bodies.closure(id), new Host()).signature.captures) !==
-                0 &&
+            rowCount(forms.selection.environment(id)) !== 0 &&
             !environment(tree, typesOf, id)
         ) {
             return internal("capture representation or cleanup", siteOf(program, program.closure(id).origin));

@@ -3,7 +3,7 @@ import { smallLiteral } from "../../tree/literal.js";
 import { PendingPart, Excluded } from "../../tree/expression.js";
 import { Match, MatchArm } from "../../tree/statement.js";
 import { type Signal, writtenSignal, impossibleSignal, nativeSignal } from "@program/targets/control/bodies";
-import { written, nativeFlow } from "../frame/events.js";
+import { written } from "../frame/events.js";
 import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
 import { type borrow } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
@@ -325,8 +325,6 @@ export function writeChain(frame: mut<Frame>, page: Source, node: Sequence, firs
         const invoke = eventAt(page.body, call.invoke);
         const answers = outcomesAt(page.body, invoke, frame.context);
         written(frame, page, invoke, signalFailed, answers.failed);
-        nativeFlow(frame, page, page.body.expression(statement.value.expression).events);
-        nativeFlow(frame, page, page.body.statement(id).events);
     }
     const region = rowAt(page.cleanup.regions, node.scope.position);
     if (region === null) {

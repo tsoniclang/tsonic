@@ -390,3 +390,29 @@ test("a present or fallback Mark is acquired and ended exactly once", async () =
     assert.deepEqual(wrong, []);
     assert.equal(ran, cases.length);
 });
+
+test("a nested choice borrows its selected local through the consuming call", async () => {
+    const content = {
+        library: true,
+        ambient: { app: ["lang:all"] },
+        accepted: ["run"],
+        source: [
+            "interface Shape { area(): int32; }",
+            "class A implements Shape { area(): int32 { return 1; } }",
+            "class B implements Shape { area(): int32 { return 2; } }",
+            "function readArea(s: Shape): int32 { return s.area(); }",
+            "export function run(first: boolean, second: boolean): int32 {",
+            "    return readArea(first ? (second ? new A() : new B()) : new A());",
+            "}",
+        ],
+        calls: [
+            { call: "run", with: [true, true], gives: 1 },
+            { call: "run", with: [true, false], gives: 2 },
+            { call: "run", with: [false, false], gives: 1 },
+        ],
+    };
+    const cases = [{ name: "rust/choices:borrowed-owner", content }];
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});

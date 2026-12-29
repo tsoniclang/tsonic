@@ -1,4 +1,4 @@
-import { nativeFlow, written, writtenExit } from "../frame/events.js";
+import { testEdges, written, writtenExit } from "../frame/events.js";
 import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
 import { nullable } from "../../layout/union.js";
 import { samePoint } from "@core/bodies/structure";
@@ -32,7 +32,7 @@ import { Path, BoundCheck, Proven, TestOnly } from "@program/targets/control/eve
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { Producer } from "@core/bodies/statements";
 import { Point } from "@core/bodies/structure";
-import { kindArray, kindList, kindNever, kindString, kindUnion, kindVoid } from "@types/domains/domains";
+import { kindArray, kindInterface, kindList, kindNever, kindString, kindUnion, kindVoid } from "@types/domains/domains";
 import {
     Declare as Local,
     Storage,
@@ -115,7 +115,6 @@ export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef
         return;
     }
     dispatch(frame, page, id);
-    nativeFlow(frame, page, page.body.statement(id).events);
 }
 
 function dispatch(frame: mut<Frame>, page: Source, id: StatementRef): void {
@@ -251,7 +250,9 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
         const source = frame.tree.expressions.at(value);
         const empty = is<Vector>(source) && source.elements.count === 0;
         const pointer = is<NativeFunction>(source) && source.form.pointer;
-        if (empty || is<Filled>(source) || pointer) {
+        const none = is<Optional>(source) && source.value === null;
+        const contract = page.program.types.kind(page.body.binding(node.binding).type).same(kindInterface);
+        if (none || contract || empty || is<Filled>(source) || pointer) {
             const parameter = new Parameter(name, frame.type(page, node.binding));
             let declaration = new Local(parameter);
             declaration.authored = true;
@@ -390,6 +391,7 @@ function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Sto
         return;
     }
     point(frame, page, condition.old);
+    testEdges(frame, page, condition.decision);
     const old = condition.presence ? frame.expression(new Method(place, "is_some")) : place;
     const test = condition.when ? old : frame.expression(new Negated(old));
     frame.begin();
@@ -397,6 +399,7 @@ function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Sto
     const yes = frame.end();
     const no = empty(frame);
     frame.statement(new If(test, yes, no));
+    point(frame, page, condition.decision);
 }
 
 function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Update<Use>): void {
@@ -434,6 +437,8 @@ function writeSplit(frame: mut<Frame>, page: Source, id: StatementRef, node: Spl
 
 function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Branch<Use>): void {
     const test = operand(frame, page, node.test);
+    const at = node.test.decision;
+    testEdges(frame, page, at);
     const incoming = frame.assembled;
     const yes = block(frame, page, node.yes);
     const afterYes = frame.assembled;
@@ -444,6 +449,9 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
         frame.assembled = afterYes;
     }
     frame.statement(new If(test, yes, no));
+    if (at !== null) {
+        point(frame, page, at);
+    }
 }
 
 function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Choose<Use>): void {
@@ -817,11 +825,6 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
     const saved = frame.fresh();
     frame.statement(new CaughtValue(saved, attempted, binding, result));
     written(frame, page, invoke, signalFailed, failed);
-    nativeFlow(frame, page, page.body.expression(value.expression).events);
-    nativeFlow(frame, page, page.body.statement(node.body).events);
-    nativeFlow(frame, page, page.body.statement(handler.body).events);
-    nativeFlow(frame, page, page.body.statement(first.site).events);
-    nativeFlow(frame, page, page.body.statement(second.site).events);
     writtenExit(frame, page, page.body.statement(first.site).events);
     writtenExit(frame, page, page.body.statement(second.site).events);
     const outer = frame.context;
@@ -996,7 +999,9 @@ function selectionArm(frame: mut<Frame>, page: Source, node: Choose<Use>, index:
     let test = frame.expression(new Truth(false));
     for (let i: uint32 = 0; i < rowCount(arm.keys); i += 1) {
         frame.begin();
-        const compare = operand(frame, page, rowAt(arm.keys, i));
+        const key = rowAt(arm.keys, i);
+        const compare = operand(frame, page, key);
+        testEdges(frame, page, key.decision);
         const prefix = frame.end();
         const next = prefix.count === 0 ? compare : frame.expression(new TailValue(prefix, compare));
         const yes = frame.expression(new Truth(true));
@@ -1006,6 +1011,7 @@ function selectionArm(frame: mut<Frame>, page: Source, node: Choose<Use>, index:
     if (guard !== null) {
         frame.begin();
         const condition = operand(frame, page, guard);
+        testEdges(frame, page, guard.decision);
         const prepared = frame.end();
         const value = frame.expression(new TailValue(prepared, condition));
         const no = frame.expression(new Truth(false));
@@ -1016,6 +1022,15 @@ function selectionArm(frame: mut<Frame>, page: Source, node: Choose<Use>, index:
     selectionArm(frame, page, node, index + 1);
     const no = frame.end();
     frame.statement(new If(test, yes, no));
+    if (guard !== null && guard.decision !== null) {
+        point(frame, page, guard.decision);
+    }
+    for (let i = rowCount(arm.keys); i > 0; i -= 1) {
+        const key = rowAt(arm.keys, i - 1).decision;
+        if (key !== null) {
+            point(frame, page, key);
+        }
+    }
 }
 function protectedBody(frame: mut<Frame>, page: Source, node: Protected): void {
     const handler = node.handler;

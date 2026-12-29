@@ -1,7 +1,7 @@
 import { receiverField } from "./construction.js";
 import { proceed } from "../statements/exits.js";
 import { Id } from "@base/identity/id";
-import type { TypeRow } from "@types/rows/type-rows";
+import { readPassing, type TypeRow } from "@types/rows/type-rows";
 import { MachineTarget, projection } from "@core/operations/machine";
 import { type ExpressionKind, Call, Projection, Read } from "@core/bodies/expressions";
 import { Callable, type Invocation } from "@program/targets/control/bodies";
@@ -104,7 +104,9 @@ export function selectPlace(
             const fixed = page.program.types.kind(type).same(kindArray);
             result = frame.expression(new Element(result, index, write, null, fixed));
         } else if (is<Deref>(part)) {
-            result = frame.expression(new Load(result, true));
+            if (frame.tree.isReference(result) || pointer(page.program, type, readPassing, page.layout)) {
+                result = frame.expression(new Load(result, true));
+            }
         } else {
             if (write && is<ArmPath>(part) && absence(page.program, part.type)) {
                 return result;

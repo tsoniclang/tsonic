@@ -1,4 +1,4 @@
-import { Host, type Binding } from "@program/targets/control/bodies";
+import type { Input } from "@core/storage/signature";
 import { rowAt, rowCount } from "@platform/list";
 import { job } from "../releases/work.js";
 import { localField } from "../../layout/class.js";
@@ -15,16 +15,14 @@ import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 import { contentType, type Forms } from "./typing.js";
 
-function capture(forms: Forms, id: ClosureId, index: uint32): borrow<Binding, forms> {
-    const position = forms.layout.selection.facts.bodies.closure(id);
-    const selected = forms.layout.selection.body(position, new Host());
-    return selected.binding(rowAt(selected.signature.captures, index));
+function capture(forms: Forms, id: ClosureId, index: uint32): Input {
+    return rowAt(forms.layout.selection.environment(id), index);
 }
 function captureType(tree: mut<Tree>, forms: Forms, id: ClosureId, index: uint32): Type | null {
     const position = forms.layout.selection.facts.bodies.closure(id);
     const slot = capture(forms, id, index);
     const scoped = forms.layout.environments.lifetime(position, true);
-    const type = contentType(tree, forms, slot.type, slot.mode, scoped);
+    const type = contentType(tree, forms, slot.type, slot.content, scoped);
     if (!scoped || type === null || (type.name !== "&" && type.name !== "&mut")) {
         return type;
     }
@@ -32,9 +30,7 @@ function captureType(tree: mut<Tree>, forms: Forms, id: ClosureId, index: uint32
 }
 
 export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boolean {
-    const count = rowCount(
-        forms.layout.selection.body(forms.layout.selection.facts.bodies.closure(id), new Host()).signature.captures,
-    );
+    const count = rowCount(forms.layout.selection.environment(id));
     let fields = new IdList<Type>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const type = captureType(tree, forms, id, i);
@@ -53,7 +49,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         // A step stack reverses its actions, so enqueue in capture order.
         const index = recursive ? count - i : i - 1;
         const slot = capture(forms, id, index);
-        if (!slot.mode.owned()) {
+        if (!slot.content.owned()) {
             continue;
         }
         const executor = forms.layout.releaseExecutor(slot.type) !== null;

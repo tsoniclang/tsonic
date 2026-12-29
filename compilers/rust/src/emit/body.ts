@@ -63,7 +63,7 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
     const selected = retained(body, storage);
     let cleanup = projectCleanup(body, selected);
     const page = new Source(link.program, link.layout, body, move(cleanup));
-    let frame = new Frame(link.tree, body, move(storage));
+    let frame = new Frame(link.tree, body, page.cleanup, move(storage));
     frame.environment = environment;
     for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
         const input = rowAt(signature.parameters, i);

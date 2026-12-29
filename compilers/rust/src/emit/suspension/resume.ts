@@ -1,4 +1,4 @@
-import { written, nativeFlow, writtenExit } from "../frame/events.js";
+import { written, writtenExit } from "../frame/events.js";
 import { signalFailed, signalCompleted, signalClosed, signalExhausted } from "@program/targets/control/bodies";
 import { proceed, continues } from "../statements/exits.js";
 import { type Sequence, type StatementKind, Declare, ReturnValue } from "@core/bodies/statements";
@@ -277,9 +277,6 @@ export function terminalAwait(frame: mut<Frame>, page: Source, node: Sequence): 
     const closing = outcomesAt(page.body, pending, frame.context);
     written(frame, page, waiting, signalFailed, answers.failed);
     written(frame, page, pending, signalClosed, closing.closed);
-    nativeFlow(frame, page, page.body.expression(input.expression).events);
-    nativeFlow(frame, page, page.body.statement(previous).events);
-    nativeFlow(frame, page, page.body.statement(id).events);
     writtenExit(frame, page, page.body.statement(id).events);
     return true;
 }

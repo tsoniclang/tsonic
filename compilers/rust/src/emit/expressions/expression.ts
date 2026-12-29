@@ -1,5 +1,11 @@
-import { handled, nativeFlow, nativeReplacement, written } from "../frame/events.js";
-import { nativeSignal, writtenSignal, signalFailed, signalReplacement } from "@program/targets/control/bodies";
+import { handled, testEdges, nativeReplacement, written } from "../frame/events.js";
+import {
+    nativeSignal,
+    writtenSignal,
+    signalCompleted,
+    signalFailed,
+    signalReplacement,
+} from "@program/targets/control/bodies";
 import { absence, nullable } from "../../layout/union.js";
 import { pointer } from "../../layout/loan.js";
 import { optionalPayload } from "@program/types/type-contents";
@@ -21,7 +27,7 @@ import type { List } from "@platform/list";
 import type { Event as SharedEvent } from "@program/targets/control/events";
 import type { Outcome } from "@program/targets/control/events";
 import { ReserveList, PushItem } from "../../tree/statement.js";
-import { Variable, Optional, Address } from "../../tree/expression.js";
+import { Variable, Optional, Address, Tuple } from "../../tree/expression.js";
 import { convertUnion, deliverUnion, readMember, storedView, test, widen } from "../values/union.js";
 import { view } from "../values/view.js";
 import { zeroArray } from "../values/array.js";
@@ -40,7 +46,7 @@ import {
     Initializer as FieldInput,
     AppendRange,
 } from "@core/bodies/expressions";
-import { Path, Raise, Lend, Immediate, CopyValue } from "@program/targets/control/events";
+import { Path, Raise, Lend, Immediate, CopyValue, Impossible } from "@program/targets/control/events";
 import { Task, SequenceBody, AsyncSequence, ConstructorBody } from "@program/targets/control/bodies";
 import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import {
@@ -113,7 +119,7 @@ import {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import type { ExpressionRef } from "@core/bodies/structure";
+import type { ExpressionRef, Point } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
@@ -170,7 +176,17 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
             actual = frame.expression(new Optional(null));
         }
     }
-    let delivered = temporary === null ? actual : save(frame, temporary, actual);
+    let delivered = actual;
+    if (temporary !== null) {
+        const saved = page.body.binding(temporary);
+        const owner =
+            is<Lend>(use.access) &&
+            is<Immediate>(use.activation) &&
+            saved.mode.owned() &&
+            saved.storage.conditional &&
+            pointer(page.program, saved.type, use.mode, page.layout);
+        delivered = owner ? frame.saveOwner(page, temporary, actual) : save(frame, temporary, actual);
+    }
     if (temporary !== null && is<Lend>(use.access) && is<Immediate>(use.activation)) {
         const home = page.body.binding(temporary);
         if (home.mode.owned() && pointer(page.program, home.type, use.mode, page.layout)) {
@@ -192,9 +208,7 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
     if (!page.body.expression(id).reachable) {
         return frame.expression(new Excluded());
     }
-    const result = dispatch(frame, page, use);
-    nativeFlow(frame, page, page.body.expression(id).events);
-    return result;
+    return dispatch(frame, page, use);
 }
 
 function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
@@ -309,7 +323,9 @@ function writeProjection(
         return frame.expression(new Field(value, name));
     }
     if (is<ThroughLoan>(part)) {
-        return frame.expression(new Load(value, true));
+        return pointer(page.program, type, node.base.mode, page.layout) || frame.tree.isReference(value)
+            ? frame.expression(new Load(value, true))
+            : value;
     }
     const loan = storedView(page, node.base);
     const owner = new ArmSource(type, value, loan, node.base.mode.mutable());
@@ -421,9 +437,14 @@ function writeConditional(
     node: Conditional<Use>,
 ): ExpressionId | null {
     const test = operand(frame, page, node.test);
-    const yes = arm(frame, page, node.yes);
-    const no = arm(frame, page, node.no);
-    return frame.expression(new IfValue(test, yes, no));
+    const at = node.test.decision;
+    testEdges(frame, page, at);
+    frame.openChoice();
+    const yes = arm(frame, page, node.yes, node.installs.yes);
+    const no = arm(frame, page, node.no, node.installs.no);
+    frame.closeChoice();
+    const result = frame.expression(new IfValue(test, yes, no));
+    return afterValue(frame, page, result, at);
 }
 
 function writeShortCircuit(
@@ -433,9 +454,18 @@ function writeShortCircuit(
     node: ShortCircuit<Use>,
 ): ExpressionId | null {
     const test = operand(frame, page, node.left);
-    const decisive = frame.expression(new Truth(node.decisive));
-    const right = arm(frame, page, node.right);
-    return frame.expression(new IfValue(test, node.decisive ? decisive : right, node.decisive ? right : decisive));
+    const at = node.left.decision;
+    testEdges(frame, page, at);
+    frame.openChoice();
+    const yes = node.decisive
+        ? decisiveArm(frame, page, true, node.installs.yes)
+        : arm(frame, page, node.right, node.installs.yes);
+    const no = node.decisive
+        ? arm(frame, page, node.right, node.installs.no)
+        : decisiveArm(frame, page, false, node.installs.no);
+    frame.closeChoice();
+    const result = frame.expression(new IfValue(test, yes, no));
+    return afterValue(frame, page, result, at);
 }
 
 function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coalesce<Use>): ExpressionId | null {
@@ -463,21 +493,32 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         frame.tree.markWrite(name);
         test = frame.expression(new Method(left, "take"));
     }
+    const at = node.left.decision;
+    testEdges(frame, page, at);
+    if (!absence(page.program, source) && !nullable(page.program, source)) {
+        const acquired = afterValue(frame, page, left, acquire);
+        const result = afterValue(frame, page, acquired, node.installs.yes);
+        return afterValue(frame, page, result, at);
+    }
+    frame.openChoice();
     frame.begin();
     if (acquire !== null) {
         proceed(frame, page, acquire);
     }
-    const present = frame.end();
-    if (!absence(page.program, source) && !nullable(page.program, source)) {
-        return present.count === 0 ? left : frame.expression(new TailValue(present, left));
+    const installed = node.installs.yes;
+    if (installed !== null) {
+        proceed(frame, page, installed);
     }
-    const fallback = arm(frame, page, node.fallback);
+    const present = frame.end();
+    const fallback = arm(frame, page, node.fallback, node.installs.no);
+    frame.closeChoice();
     let choice = new IfValue(test, null, fallback);
     if (present.count !== 0) {
         choice.present = present;
     }
     choice.keepOption = page.body.expression(node.left.expression).type.same(page.body.expression(id).type);
-    return frame.expression(choice);
+    const result = frame.expression(choice);
+    return afterValue(frame, page, result, at);
 }
 
 function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Construct<Use>): ExpressionId | null {
@@ -603,11 +644,19 @@ function writeCall(
         return null;
     }
     const kind = page.program.types.kind(page.body.expression(id).type);
+    const invocation = eventAt(page.body, node.invoke);
+    const answers = outcomesAt(page.body, invocation, frame.context);
+    const completed: borrow<Outcome | null> = answers.completed;
+    if (is<Impossible>(completed)) {
+        written(frame, page, invocation, signalCompleted, completed);
+    }
     if (kind.same(kindNever)) {
         return frame.expression(new Absurd(checked));
     }
-    const invocation = eventAt(page.body, node.invoke);
-    if (continues(frame, page, invocation)) {
+    if (continues(frame, page, invocation) && !answers.completesReceiver) {
+        if (answers.delivered !== null && is<Path>(completed)) {
+            handled(frame, page, invocation, signalCompleted, nativeSignal);
+        }
         return checked;
     }
     if (kind.same(kindVoid)) {
@@ -637,7 +686,6 @@ export function directFuture(frame: mut<Frame>, page: Source, use: Use): Express
     ) {
         const future = writeCall(frame, page, use.expression, kind, true);
         const task = finishUse(frame, page, use, future);
-        nativeFlow(frame, page, selected.events);
         if (task === null) {
             throw new Error("Missing direct task producer");
         }
@@ -660,15 +708,50 @@ function writeWait(
         : value;
 }
 
-function arm(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
-    frame.begin();
-    const value = operand(frame, page, use);
-    const block = frame.end();
-    if (block.count === 0) {
+function afterValue(frame: mut<Frame>, page: Source, value: ExpressionId, at: Point | null): ExpressionId {
+    if (at === null) {
         return value;
     }
-    return frame.expression(new TailValue(block, value));
+    const event = eventAt(page.body, at);
+    if (!event.reachable) {
+        return value;
+    }
+    const answers = outcomesAt(page.body, event, frame.context);
+    if (!answers.completesReceiver && continues(frame, page, event)) {
+        proceed(frame, page, at);
+        return value;
+    }
+    const name = frame.fresh();
+    frame.statement(new Hold(name, value));
+    proceed(frame, page, at);
+    return frame.tree.read(name);
 }
+
+function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, install: Point | null): ExpressionId {
+    frame.begin();
+    const literal = frame.expression(new Truth(value));
+    const result = afterValue(frame, page, literal, install);
+    const block = frame.end();
+    return block.count === 0 ? result : frame.expression(new TailValue(block, result));
+}
+
+function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null): ExpressionId {
+    frame.begin();
+    const answer = writeUse(frame, page, use);
+    let value: ExpressionId;
+    if (answer === null) {
+        if (!page.program.types.kind(page.body.expression(use.expression).type).same(kindVoid)) {
+            throw new Error("Missing selected choice value");
+        }
+        const elements = frame.tree.expressions.run(new IdList<Expression>());
+        value = frame.expression(new Tuple(elements));
+    } else {
+        value = afterValue(frame, page, answer, install);
+    }
+    const block = frame.end();
+    return block.count === 0 ? value : frame.expression(new TailValue(block, value));
+}
+
 function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value: ExpressionId): ExpressionId | null {
     let delivered = value;
     const events: borrow<List<SharedEvent>> = page.body.expression(id).events;

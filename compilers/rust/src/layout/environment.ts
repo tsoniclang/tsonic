@@ -1,6 +1,6 @@
 import type { Dispatch } from "@program/targets/selection/dispatch";
 import type { List } from "@platform/list";
-import type { BindingRef } from "@core/bodies/structure";
+import type { Input } from "@core/storage/signature";
 import { Host } from "@program/targets/control/bodies";
 import { type ClosureKey, type DeliveryKey } from "@core/storage/key";
 import { rowCount, rowAt } from "@platform/list";
@@ -102,19 +102,20 @@ export class Environments {
                 continue;
             }
             const body = selected.body(number, host);
-            const captures: borrow<List<BindingRef>> = body.signature.captures;
+            const captures: borrow<List<Input>> = selected.environment(key);
             if (rowCount(captures) === 0) {
                 continue;
             }
             const type = program.closure(key).type;
             this.variants.insert(type.position, key.position, 1);
             for (let j: uint32 = 0; j < rowCount(captures); j += 1) {
-                const capture = body.binding(rowAt(captures, j));
-                if (capture.mutable || capture.mode.mutable() || capture.storage.changedAfterCapture) {
+                const capture = rowAt(captures, j);
+                const binding = body.binding(rowAt(body.signature.captures, j));
+                if (binding.mutable || capture.content.mutable() || binding.storage.changedAfterCapture) {
                     this.mutable.replace(type.position, 1);
                 }
                 if (
-                    pointer(program, capture.type, capture.mode, null) ||
+                    pointer(program, capture.type, capture.content, null) ||
                     selected.facts.contents.containsLoan(capture.type)
                 ) {
                     this.scope(number, true);

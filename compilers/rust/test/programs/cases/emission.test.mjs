@@ -3,9 +3,9 @@ import { fileURLToPath } from "node:url";
 import { shared } from "../../support/adapter.mjs";
 
 const { bodyClient } = await shared("../program/bodies.mjs");
-const { emissionCoverage } = await shared("../program/control/emission.mjs");
+const { emissionCoverage, sequentialCoverage } = await shared("../program/control/emission.mjs");
 
-test("the clear replacement obligation survives all planning reads", async () => {
+test("the clear replacement obligation and empty break survive all planning reads", async () => {
     // The shared test compiler resolves client modules from its package root.
     const previous = process.cwd();
     try {
@@ -17,6 +17,7 @@ test("the clear replacement obligation survives all planning reads", async () =>
             "test/program/bodies/coverage.tsonic.ts",
         ]);
         await emissionCoverage(api);
+        await sequentialCoverage(api);
     } finally {
         process.chdir(previous);
     }

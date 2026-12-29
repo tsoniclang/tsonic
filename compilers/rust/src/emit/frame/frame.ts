@@ -7,7 +7,7 @@ import { Uint32Vector } from "@base/identity/uint32-vector";
 import { PairIndex } from "@base/identity/pair-index";
 
 import { Binding } from "../../tree/binding.js";
-import { Type } from "../../tree/type.js";
+import { Type, Parameter } from "../../tree/type.js";
 import { environmentName } from "../../layout/environment.js";
 import { concat } from "../../platform/format.js";
 import { Forms, contentType } from "../types/typing.js";
@@ -17,10 +17,11 @@ import type { ClosureId, ClosureKey } from "@core/storage/key";
 import type { BindingRef, ExpressionRef, Point, ScopeRef } from "@core/bodies/structure";
 import type { borrow, mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
+import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 
 import type { Block } from "../../tree/block.js";
-import type { Resume, Statement } from "../../tree/statement.js";
+import { Assign, Declare, Hold, type Resume, type Statement } from "../../tree/statement.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
@@ -53,6 +54,8 @@ export class Frame {
     private boundScopes: Uint32Vector;
     private blocks: Uint32Vector;
     private pending: IdList<Statement>;
+    private choices: uint32;
+    private reservations: IdList<Statement>;
     private direct: PairIndex;
     private flags: PairIndex;
     private parts: PairIndex;
@@ -119,11 +122,11 @@ export class Frame {
         return type;
     }
 
-    constructor(tree: mut<Tree>, body: SelectedBody, storage: owned<List<Home>>) {
+    constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
         this.first = tree.bindings.count() - rowCount(storage);
         this.tree = tree;
         this.owner = body.owner.serial;
-        this.emission = body.emission();
+        this.emission = body.emission(cleanup);
         this.storage = move(storage);
 
         this.context = null;
@@ -133,6 +136,8 @@ export class Frame {
         this.boundScopes = new Uint32Vector(0xffff_ffff);
         this.blocks = new Uint32Vector(0xffff_ffff);
         this.pending = new IdList<Statement>();
+        this.choices = 0;
+        this.reservations = new IdList<Statement>();
         this.direct = new PairIndex();
         this.flags = new PairIndex();
         this.parts = new PairIndex();
@@ -192,6 +197,31 @@ export class Frame {
     local(this: mut<Frame>, id: BindingRef): ExpressionId {
         const name = this.name(id);
         return this.tree.read(name);
+    }
+    openChoice(this: mut<Frame>): void {
+        this.choices += 1;
+    }
+    saveOwner(this: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): ExpressionId {
+        const name = this.name(id);
+        if (this.choices === 0 || this.tree.bindings.at(name).manual) {
+            this.statement(new Hold(name, value));
+        } else {
+            const parameter = new Parameter(name, this.type(page, id));
+            const declaration = this.tree.addStatement(new Declare(parameter), false);
+            this.reservations.append(declaration);
+            // The declaration is evaluated afresh on each visit to the choice.
+            this.pending.append(this.tree.addStatement(new Assign(name, value), false));
+        }
+        return this.local(id);
+    }
+    closeChoice(this: mut<Frame>): void {
+        this.choices -= 1;
+        if (this.choices === 0) {
+            for (let i: uint32 = 0; i < this.reservations.count(); i += 1) {
+                this.pending.append(this.reservations.at(i));
+            }
+            this.reservations.truncate(0);
+        }
     }
     begin(this: mut<Frame>): void {
         this.blocks.append(this.pending.count());

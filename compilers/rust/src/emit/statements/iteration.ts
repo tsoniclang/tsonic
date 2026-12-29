@@ -1,4 +1,4 @@
-import { written, handled } from "../frame/events.js";
+import { written, handled, testEdges } from "../frame/events.js";
 import {
     nativeSignal,
     signalLeft,
@@ -6,7 +6,7 @@ import {
     signalFailed,
     signalExhausted,
 } from "@program/targets/control/bodies";
-import { excludesMiss, proceed } from "../statements/exits.js";
+import { continues, excludesMiss, proceed } from "../statements/exits.js";
 import { kindArray, kindUnion } from "@types/domains/domains";
 import { NextItem, Branch } from "../../tree/statement.js";
 import { Point, samePoint } from "@core/bodies/structure";
@@ -66,10 +66,15 @@ export function request(
 
     if (is<Cursor<Use>>(kind)) {
         const next = operand(frame, page, kind.advance);
+        const at = kind.advance.decision;
+        testEdges(frame, page, at);
         frame.begin();
         exhaust(frame, page, loop, iteration.label);
         const empty = frame.end();
         frame.statement(new NextItem(target, next, empty));
+        if (at !== null) {
+            proceed(frame, page, at);
+        }
         return null;
     }
     if (is<Producer>(kind)) {
@@ -206,6 +211,8 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
         return null;
     }
     const value = operand(frame, page, use);
+    const decision = use.decision;
+    testEdges(frame, page, decision);
     const at = loop.exhausted;
     if (at === null) {
         throw new Error("Missing selected loop departure");
@@ -213,12 +220,18 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
     const event = eventAt(page.body, at);
     if (!event.reachable || excludesMiss(frame, page, use)) {
         frame.statement(new Evaluate(value));
+        if (decision !== null) {
+            proceed(frame, page, decision);
+        }
         return null;
     }
     const exit: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
     if (is<Impossible>(exit)) {
         written(frame, page, event, signalLeft, exit);
         frame.statement(new Evaluate(value));
+        if (decision !== null) {
+            proceed(frame, page, decision);
+        }
         return null;
     }
     if (!is<Path>(exit)) {
@@ -227,6 +240,7 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
     const reason = exit.transfer.pending.reason;
     if (
         !loop.testAfterBody &&
+        (decision === null || continues(frame, page, eventAt(page.body, decision))) &&
         is<BreakTo>(reason) &&
         reason.loop.position === label &&
         rowCount(exit.transfer.continuation) === 0 &&
@@ -234,6 +248,9 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
         (!frame.insideFinalizer || rowCount(page.cleanup.nativeGroups(event)) === 1)
     ) {
         handled(frame, page, event, signalLeft, nativeSignal);
+        if (decision !== null) {
+            proceed(frame, page, decision);
+        }
         return value;
     }
     const inverted = frame.expression(new Negated(value));
@@ -246,5 +263,8 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
     frame.begin();
     const repeat = frame.end();
     frame.statement(new Branch(inverted, leave, repeat));
+    if (decision !== null) {
+        proceed(frame, page, decision);
+    }
     return null;
 }
