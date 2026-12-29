@@ -113,7 +113,7 @@ import {
     Site,
 } from "../../../src/program/rows/boundary.js";
 import { Outline } from "../../../src/program/rows/outline.js";
-import { Program, ProgramRows } from "../../../src/program/rows/program.js";
+import { Assembly, Program, ProgramRows } from "../../../src/program/rows/program.js";
 import { Lines } from "../../../src/source/position.js";
 import type { ModuleKey } from "../../../src/source/project.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
@@ -878,6 +878,12 @@ export function ticketSites(stamps: mut<BodyStamps>, types: owned<Types>, rows: 
     appendRow(lines, new Lines());
     const driver = ticketDriver(stamps, types, rows, originAt(1));
     return new Program(move(types), move(rows), move(sites), move(lines), new EntryPoints(null, driver));
+}
+
+export function ticketAssembly(): Assembly {
+    let stamps = new BodyStamps();
+    const program = ticketProject(stamps);
+    return new Assembly(move(program), move(stamps));
 }
 
 export function ticketProgram(): Program {
