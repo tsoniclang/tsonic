@@ -8,7 +8,6 @@
 import { design } from "../../../design.js";
 import { Jobs } from "./jobs.js";
 import { IdList } from "../../../base/identity/list.js";
-import type { ClosureId } from "../../../core/storage/key.js";
 import type { PassingMode, TypeId } from "../../../types/rows/type-rows.js";
 import type { ClosureId } from "../../../core/storage/key.js";
 import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../../platform/core.js";
@@ -31,18 +30,6 @@ export class DeviceCapture implements ImplicitlyCopyable {
     readonly layout: uint32 | null;
 
     constructor(type: TypeId, mode: PassingMode, layout: uint32 | null) {
-        design();
-    }
-}
-
-/** [lld] Identify the fixed closure independently of whether its invocation was selected. */
-export class DeviceEnvironment {
-    /** [lld] Exact closed declaration. Null for a named function, including an empty layout. */
-    readonly closure: ClosureId | null;
-    /** [lld] Preserve the original capture order even for a function that is never called. */
-    readonly fields: List<DeviceCapture>;
-
-    constructor(closure: ClosureId | null, fields: owned<List<DeviceCapture>>) {
         design();
     }
 }
