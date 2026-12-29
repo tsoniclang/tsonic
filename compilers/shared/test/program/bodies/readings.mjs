@@ -59,6 +59,45 @@ export function nestedReading(api) {
 }
 
 export function entryReachability(api) {
+    for (const [value, completes] of [
+        ["stop()", false],
+        ["n > 0 ? n : stop()", true],
+        ["n > 0 ? stop() : n", true],
+        ["n > 0 ? stop() : stop()", false],
+    ]) {
+        const source = `
+            function stop(): never { throw new Error("stop"); }
+            export function run(n: int32): int32 {
+                let x = n;
+                try { x = ${value}; } catch { return x; }
+                return x;
+            }
+        `;
+        const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+        const statement = ref => api.textStatement(body, ref);
+        const root = statement(body.root).kind.value;
+        const attempt = statement(root.children[1]).kind.value;
+        const store = statement(statement(attempt.body).kind.value.children[0]);
+        assert.equal(api.variantStatement(store.kind), "Store");
+        assert.ok(store.reachable);
+        const { place, value: input, replace, install } = store.kind.value;
+        assert.ok(api.textExpression(body, place.expression).reachable);
+        assert.ok(store.events[place.handoff.phase].reachable);
+        const operand = api.textExpression(body, input.expression);
+        assert.ok(operand.reachable);
+        assert.equal(operand.events[input.observe.phase].reachable, completes, value);
+        assert.equal(store.events[replace.phase].reachable, completes, value);
+        assert.equal(store.events[install.phase].reachable, completes, value);
+        if (!completes) {
+            const completion = api.eventAt(store.events[replace.phase], 0).completed;
+            assert.equal(api.variantOutcome(completion), "Impossible");
+        }
+        if (api.variantExpression(operand.kind) === "Call") {
+            const invoke = operand.events[operand.kind.value.invoke.phase];
+            assert.ok(invoke.reachable);
+            assert.equal(api.variantOutcome(api.eventAt(invoke, 0).failed), "Path");
+        }
+    }
     function load(code) {
         const source = `
             function stop(): never { while (true) {} }
