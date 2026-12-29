@@ -25,6 +25,10 @@ export class Rows<Row extends ImplicitlyCopyable> {
         return id;
     }
 
+    reserved(id: Id<Row>): boolean {
+        return rowAt(this.rows, id.position) === null;
+    }
+
     reserve(this: mut<Rows<Row>>): Id<Row> {
         const id = new Id<Row>(rowCount(this.rows));
         appendRow<Row | null>(this.rows, null);

@@ -38,13 +38,8 @@ export function named(link: Link, value: ExpressionId): Id<Native> {
 function captures(source: Source): Uint32Vector {
     const inputs: borrow<List<BindingRef>> = source.body.signature.captures;
     let positions = zeros(rowCount(source.body.bindings));
-    let index: uint32 = 1;
     for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
-        const id = rowAt(inputs, i);
-        const row = binding(source.body, id);
-        positions.replace(id.position, index);
-        const width: uint32 = replaceable(source.program.types, row.type, row.mode.local()) ? 2 : 1;
-        index += width;
+        positions.replace(rowAt(inputs, i).position, i + 1);
     }
     return move(positions);
 }
@@ -74,10 +69,9 @@ export class Homes {
                 if (creation === null) {
                     throw new Error("Missing lexical creation");
                 }
-                base = creation.captures.at(captured - 1);
-                if (keyed) {
-                    key = creation.captures.at(captured);
-                }
+                const coordinate = rowAt(creation.captures, captured - 1);
+                base = coordinate.value;
+                key = coordinate.key;
             } else if (
                 (is<ConstructorBody>(form) &&
                     form.receiver.position === i &&

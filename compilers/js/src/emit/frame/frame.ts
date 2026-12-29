@@ -104,6 +104,9 @@ export class Frame {
 
     // Whether the value can be used twice, and later, without a difference.
     stable(value: ExpressionId): boolean {
+        if (this.link.tree.expressions.reserved(value)) {
+            return false;
+        }
         const row = this.link.tree.expressions.at(value);
         if (is<Reference>(row)) {
             return this.link.settled(row.binding);
@@ -136,6 +139,9 @@ export class Frame {
 
     // Computes a value that nothing uses. Reading a name does nothing.
     effect(this: mut<Frame>, value: ExpressionId): void {
+        if (this.link.tree.expressions.reserved(value)) {
+            return;
+        }
         const row = this.link.tree.expressions.at(value);
         if (this.stable(value) || is<Reference>(row)) {
             return;

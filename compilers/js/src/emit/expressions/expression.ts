@@ -1,3 +1,4 @@
+import { MachineTarget } from "@core/operations/machine";
 import { kindVoid } from "@types/domains/domains";
 import { keywordEmpty } from "../../tree/literal.js";
 import { SelectOnly } from "@program/targets/control/events";
@@ -35,19 +36,27 @@ import {
 import { BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import type { Outcome, Location, Change, Suspension, Use } from "@program/targets/control/events";
-import { Forward, type Invocation, type Submissions } from "@program/targets/control/bodies";
+import { type Target, DispatchSlot, Forward, type Invocation, Submissions } from "@program/targets/control/bodies";
 import { Address, content, fieldRow, Stored } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
 import { IdList } from "@base/identity/list";
-import { type List, appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
+import { type List, replaceRow, appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
 import { BoundCheck, type Event, Path } from "@program/targets/control/events";
 import { ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { runtimeBackground, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { same } from "../adapters/helper.js";
-import { Spread, Assign, Choice, Element as Index, type Expression, type FieldValue } from "../../tree/expression.js";
+import {
+    Reference,
+    Spread,
+    Assign,
+    Choice,
+    Element as Index,
+    type Expression,
+    type FieldValue,
+} from "../../tree/expression.js";
 import {
     operatorAdd,
     operatorAnd,
@@ -381,6 +390,18 @@ export function writeFunctionValue(
     return new Stored(closure(frame, source, node, captures, forward), null);
 }
 
+// Retain the part of the JS argument list still awaiting evaluation. The
+// cursor moves only forwards, even with one prefix per argument.
+function holdInputs(frame: mut<Frame>, inputs: mut<List<Stored>>, first: uint32): uint32 {
+    const limit = rowCount(inputs);
+    for (let i = first; i < limit; i += 1) {
+        const original = rowAt(inputs, i);
+        const value = held(frame, original);
+        replaceRow(inputs, i, value);
+    }
+    return limit;
+}
+
 export function writeCall(
     frame: mut<Frame>,
     source: Source,
@@ -389,25 +410,51 @@ export function writeCall(
     kernel: Forward | Submissions | null,
 ): Stored {
     let args = createList<Stored>();
+    let first: uint32 = 0;
     const callee: borrow<Use | null> = node.callee;
     if (callee !== null) {
         const callable = writeExpression(frame, source, callee.expression);
         const name = observedUse(frame, source, callee, callable, false);
-        appendRow(args, held(frame, name));
+        // Calling a member would bind its base as this. Read the function first.
+        const direct =
+            frame.link.tree.expressions.reserved(name.value) ||
+            is<Reference>(frame.link.tree.expressions.at(name.value));
+        appendRow(args, direct ? name : held(frame, name));
     }
     const receiver: borrow<Use | null> = node.receiver;
-    if (receiver !== null) {
-        const item = writeUse(frame, source, receiver);
-        appendRow(args, held(frame, item));
+    const skip: uint32 = receiver === null ? 0 : 1;
+    for (let i: uint32 = 0; i < rowCount(node.inputs) + skip; i += 1) {
+        frame.enter();
+        const item =
+            i === 0 && receiver !== null
+                ? writeUse(frame, source, receiver)
+                : writeUse(frame, source, rowAt(node.inputs, i - skip));
+        const prefix = frame.leave();
+        if (prefix.count() !== 0) {
+            first = holdInputs(frame, args, first);
+            for (let j: uint32 = 0; j < prefix.count(); j += 1) {
+                frame.include(prefix.at(j));
+            }
+        }
+        appendRow(args, item);
     }
+    const event = eventAt(source.body, node.invoke);
     const changes: borrow<List<Change>> = eventAt(source.body, node.handoff).changes;
-    for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
-        const item = writeUse(frame, source, rowAt(node.inputs, i));
-        const save = i + 1 < rowCount(node.inputs) || rowCount(changes) !== 0;
-        appendRow(args, save ? held(frame, item) : item);
+    const target: borrow<Target> = node.target.target;
+    let barrier =
+        rowCount(changes) !== 0 ||
+        is<DispatchSlot>(target) ||
+        is<MachineTarget>(target) ||
+        is<Submissions>(kernel) ||
+        (callee !== null && is<Forward>(kernel));
+    if (!barrier && event.reachable) {
+        const outcomes = outcomesAt(event, frame.context, source.cleanup);
+        barrier = !silent(source.cleanup, outcomes.failed);
+    }
+    if (barrier) {
+        holdInputs(frame, args, first);
     }
     handoff(frame, source, node, args);
-    const event = eventAt(source.body, node.invoke);
     const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
     frame.enter();
     const value = invoke(frame, source, node, args, kernel);

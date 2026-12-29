@@ -1,3 +1,4 @@
+import type { Stored } from "../values/place.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
@@ -48,13 +49,21 @@ export class ClosureSite {
     readonly number: uint32;
     readonly expression: Id<Expression>;
     readonly depth: uint32;
-    readonly captures: IdList<Expression>;
+    readonly captures: List<Stored>;
+    readonly pending: Id<Binding> | null;
 
-    constructor(number: uint32, expression: Id<Expression>, depth: uint32, captures: owned<IdList<Expression>>) {
+    constructor(
+        number: uint32,
+        expression: Id<Expression>,
+        depth: uint32,
+        captures: owned<List<Stored>>,
+        pending: Id<Binding> | null,
+    ) {
         this.number = number;
         this.expression = expression;
         this.depth = depth;
         this.captures = move(captures);
+        this.pending = pending;
     }
 }
 

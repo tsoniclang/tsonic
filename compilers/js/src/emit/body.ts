@@ -1,3 +1,5 @@
+import type { Id } from "@base/identity/id";
+import { TruthLiteral } from "../tree/literal.js";
 import type { Suspension } from "@program/targets/control/events";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
@@ -114,6 +116,14 @@ export function writeBody(link: mut<Link>, source: Source): Routine {
     link.from(source.program, body.definition.site);
     const homes = new Homes(link, source);
     let frame = new Frame(link, move(homes));
+    const creation = frame.link.creation();
+    const pending: Id<Binding> | null = creation === null ? null : creation.pending;
+    if (pending !== null) {
+        const flag = reference(frame.link.tree, pending);
+        const taken = frame.link.tree.expressions.add(new TruthLiteral(false));
+        const write = frame.link.tree.expressions.add(new Assign(flag, taken));
+        frame.effect(write);
+    }
     const inputs = parameters(frame, source);
     const params = frame.link.tree.bindings.run(inputs);
     frame.enter();

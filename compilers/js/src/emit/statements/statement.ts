@@ -231,7 +231,15 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
 
 export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
     const target = selectedAddress(frame, source, node.place);
-    const before = content(frame.link.tree, target);
+    let before = content(frame.link.tree, target);
+    const saved = node.saved;
+    if (saved !== null) {
+        const home = frame.homes.base(saved);
+        const name = named(frame.link, home);
+        frame.statement(new Constant(name, before));
+        frame.link.settle(name);
+        before = home;
+    }
     frame.enter();
     complete(frame, source, node.old);
     const input = writeUse(frame, source, node.right);
