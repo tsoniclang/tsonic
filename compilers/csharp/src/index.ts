@@ -53,6 +53,13 @@ export function externalIds(program: Program): string[] {
     return move(result);
 }
 
+export function supplySourceClass(options: mut<CSharpOptions>, key: string, name: string): void {
+    if (key.isEmpty() || qualified(name) === null || options.names.declarations.containsKey(key)) {
+        invalidRange("Invalid source class binding");
+    }
+    options.names.declarations.set(key, name);
+}
+
 // This embedding contract requires callbacks on the current program
 // thread only. It is not evidence for any other file or assembly.
 export function supplySerialSource(

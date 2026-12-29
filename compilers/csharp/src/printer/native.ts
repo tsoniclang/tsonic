@@ -274,17 +274,23 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
             continue;
         }
         const callback = input.callback;
+        if (callback !== null && !input.entry.isEmpty()) {
+            before.push(`using var cb${i} = new Entry${callback}(a${i});`);
+            inputs.push(`new global::System.Action<${input.entry}>(cb${i}.Invoke)`);
+            continue;
+        }
+        const caller = callback !== null && symbols.executor.callback(callback) ? "__executor, " : "";
         if (callback !== null && input.conversion === "Delegates") {
             before.push(`var calls${i} = new ${input.native}[Capacity.Length(a${i}.Count())];`);
             before.push(
-                `for (uint j = 0; j < calls${i}.Length; ++j) calls${i}[j] = new Callback${callback}(a${i}.Element(j).Take(), true).Invoke;`,
+                `for (uint j = 0; j < calls${i}.Length; ++j) calls${i}[j] = new Callback${callback}(${caller}a${i}.Element(j).Take(), true).Invoke;`,
             );
             inputs.push(`calls${i}`);
             continue;
         }
         if (callback !== null && input.conversion === "DelegateRecord") {
             before.push(
-                `using var cb${i} = new Callback${callback}(a${i}.${symbols.field(input.type.keyword, 0)}.Take(), true);`,
+                `using var cb${i} = new Callback${callback}(${caller}a${i}.${symbols.field(input.type.keyword, 0)}.Take(), true);`,
             );
             inputs.push(`new global::System.ValueTuple<${input.native}>(new ${input.native}(cb${i}.Invoke))`);
             continue;
@@ -293,7 +299,7 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
             const own = input.retained;
             const binding = own ? `a${i}.Take()` : `a${i}`;
             const prefix = own ? "" : "using ";
-            before.push(`${prefix}var cb${i} = new Callback${callback}(${binding}, ${own});`);
+            before.push(`${prefix}var cb${i} = new Callback${callback}(${caller}${binding}, ${own});`);
             inputs.push(`new ${input.native}(cb${i}.Invoke)`);
             continue;
         }
@@ -437,7 +443,6 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
     let inputs: string[] = [];
     if (!row.executor.isEmpty()) {
         signature.push(row.executor + " __executor");
-        inputs.push("__executor");
     }
     let cleanup: string[] = [];
     let before: string[] = [];
@@ -452,6 +457,9 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
     }
     if (!row.impossible) {
         additional(row, inputs);
+        if (row.nativeCaller) {
+            inputs.push("__executor");
+        }
     }
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];

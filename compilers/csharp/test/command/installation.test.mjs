@@ -296,8 +296,10 @@ function loopProject(source, exports) {
         : { main: "src/main.ts", targets: ["csharp"] };
     put("tsonic.json", JSON.stringify(config));
     if (exports) {
-        put("package.json", JSON.stringify({ name: "probe", version: "1.0.0" }));
+        const manifest = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+        put("package.json", JSON.stringify({ ...manifest, name: "probe", version: "1.0.0" }));
     }
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     function build(status = 0) {
         const result = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {
             cwd,
@@ -330,32 +332,16 @@ function loopProject(source, exports) {
     return { put, build, run };
 }
 
-function postSource(project, space = "") {
-    project.put(
-        "src/Observer.ts",
-        `import { attr, native } from "lang:attributes";
-attr(native({thread:"program",requires:"nothing",fails:false}));
-export declare function observe(): void;`,
-    );
-    project.put(
-        "src/Observer.cs",
-        `using System;
-using System.Threading;
-${space}
-public static class Observer {
-    public static void observe() {
-        Console.WriteLine("entered");
-        SynchronizationContext.Current!.Post(_ => Console.WriteLine("posted"), null);
-    }
-}`,
-    );
-}
-
-test("a synchronous application drains a post without a task", () => {
-    const app = loopProject('import { observe } from "./Observer"; export function main(): void { observe(); }');
-    postSource(app);
-    app.build();
-    assert.equal(app.run().stdout, "entered\nposted\n");
+test("a synchronous application enters main directly without a driver", () => {
+    const app = loopProject(`function twice(n: int32): int32 { return n+n; }
+export function main(): void {
+    if (twice(21) !== 42) { throw new Error("answer"); }
+}`);
+    const manifest = app.build();
+    assert.ok(!Object.hasOwn(manifest, "host"));
+    const result = app.run();
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "");
 });
 
 test("a synchronous uncaught error exits with the program status and message", () => {
@@ -364,51 +350,48 @@ test("a synchronous uncaught error exits with the program status and message", (
     assert.equal(app.run(1).stderr, "Error: synchronous failure\n");
 });
 
-test("a synchronous source link requires the library loop before entry, even under another context", () => {
+test("only a demanding library export takes the caller's executor and shares its slots", () => {
     const project = loopProject(
-        `import { observe } from "./Observer";
-function indirect(): void { observe(); }
-export function run(): void { indirect(); }
+        `import { executor, slot } from "common:threads";
+function indirect(seed: int32): int32 {
+    const value = seed;
+    const owner = slot<int32>(executor, move((): int32 => value));
+    return owner.value;
+}
+export function run(seed: int32): int32 { return indirect(seed); }
 export function pure(): int32 { return 17; }`,
         ["run", "pure"],
     );
-    postSource(project, "namespace probe;");
-    const { host, exports } = project.build();
-    assert.ok(host);
-    const owner = exports.find(row => row.name === "run").type;
+    const manifest = project.build();
+    assert.ok(!Object.hasOwn(manifest, "host"));
+    const demand = manifest.exports.find(row => row.name === "run");
+    const pure = manifest.exports.find(row => row.name === "pure");
+    assert.equal(pure.executor, null);
+    assert.equal(demand.executor, "global::@Tsonic.@Platform.@Executor");
     project.put(
         "Client.cs",
         `using System;
-using System.Threading;
-using System.Threading.Tasks;
-using Api = ${owner};
-class Queue : SynchronizationContext {
-    readonly System.Collections.Generic.Queue<Action> pending = new();
-    public override void Post(SendOrPostCallback callback, object? state) => pending.Enqueue(() => callback(state));
-    static void Reject() {
-        try { Api.run(); }
-        catch (InvalidOperationException e) when (e.Message.Contains("Host.Run")) { return; }
-        throw new Exception("unguarded export");
-    }
+using Executor = ${demand.executor};
+class Client {
     static void Main() {
-        if (Api.pure() != 17) throw new Exception("pure");
-        Reject();
-        var queue = new Queue();
-        SetSynchronizationContext(queue);
-        Reject();
-        ${host}.Run(() => {
-            var owner = Current;
-            SetSynchronizationContext(queue);
-            try { Reject(); }
-            finally { SetSynchronizationContext(owner); }
-            Api.run();
-            return Task.CompletedTask;
-        });
-        if (Current != queue || queue.pending.Count != 0) throw new Exception("foreign loop");
+        if (${pure.type}.${pure.method}() != 17) { throw new Exception("pure"); }
+        using (var first = new Executor()) {
+            first.enter(caller => {
+                if (${demand.type}.${demand.method}(caller, 31) != 31) { throw new Exception("create"); }
+                if (${demand.type}.${demand.method}(caller, 32) != 31) { throw new Exception("share"); }
+            });
+        }
+        using (var second = new Executor()) {
+            second.enter(caller => {
+                if (${demand.type}.${demand.method}(caller, 33) != 33) { throw new Exception("isolate"); }
+            });
+        }
     }
 }`,
     );
-    assert.equal(project.run().stdout, "entered\nposted\n");
+    const result = project.run();
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "");
 });
 
 test("a C export may reach an any-thread source operation but cannot require the program thread", () => {

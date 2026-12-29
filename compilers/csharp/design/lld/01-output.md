@@ -96,6 +96,8 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         publication.ts
         runtime/
           async.ts
+          executor.ts
+          frame.ts
           operations.ts
           reports.ts
           work.ts
@@ -136,8 +138,11 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         publication.ts
         raw.ts
         runtime/
+          executor.ts
+          frame.ts
           operations.ts
           reports.ts
+        signature.ts
       tree/
         attribute.ts
         binding.ts
@@ -156,7 +161,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         Background.cs
         Closed.cs
         Imports.cs
-        Loop.cs
         Native.cs
         Outcome.cs
         Publication.cs
@@ -179,10 +183,12 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         SmallFloat.cs
       sharing/
         Bounded.cs
+        Entry.cs
       storage/
         Binding.cs
         Block.cs
         Capacity.cs
+        Endpoint.cs
         Foreign.cs
         Handles.cs
         Interior.cs
@@ -284,6 +290,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         rules.ts
         structure.test.mjs
       programs/
+        applications.test.mjs
         cases/
           Machine.cs.in
           cases.test.mjs
@@ -357,6 +364,8 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
 
 ## 2. Imports
 
+The program-reading folders may import `@source/facts` under the shared symbol rules and `lang:storage` for ownership transfers. These two entries match exact module names.
+
 The import order is tree, runtime, printer, layout, selection, emit, project. Only the last four consume checked program facts. The command uses index.ts.
 Layout owns validation and escaping of qualified CLR identifiers for both physical types and method references. Selection owns the mapping from checked declarations to suppliers. Options describe target choices. Layout and OutputNames give closed representations and bindings.
 emitProject reserves methods before emitTypes and emitModule. startModule supplies the application entry. printModule renders a Tree.
@@ -364,6 +373,9 @@ emitProject reserves methods before emitTypes and emitModule. startModule suppli
 ## 3. What is read from Program
 
 The exported `emitCSharp` borrows the checked program and consumes `owned<CSharpOptions>` from `createOptions` on both success and [refusal](07-command.md).
+An embedded caller supplies each referenced source class by external id
+and qualified CLR name. Use the command's declaration table. Reject an
+empty id, malformed name or duplicate declaration before emission.
 The command calls `emitProject` with its local options, retaining framework and package identities for the manifest. Neither emitter accesses files.
 Project files are relative names and text, plus requests for the command to supply required runtime files. Identical input gives identical output.
 

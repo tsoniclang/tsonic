@@ -45,7 +45,7 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
             count = 0;
             scenario = choice;
             var ticket = Foreign.Create(new TicketSource(false));
-            var executor = Foreign.Create(new System.Threading.CancellationTokenSource());
+            using var executor = new System.Threading.CancellationTokenSource();
             var job = M0.run(executor, ${input});
             try
             {
@@ -59,7 +59,6 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
                 Console.WriteLine("ok");
             }
             catch (Fault failure) { Console.WriteLine(failure.Message); }
-            finally { executor.End(); }
         }
     }
 }
@@ -67,6 +66,7 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
 
 function execute(program, input) {
     const options = api.createOptions();
+    api.supplySourceClass(options, "Executor", "System.Threading.CancellationTokenSource");
     options.identity = "case";
     options.internalOnly = true;
     api.selectEntry(options, 0);
@@ -89,11 +89,30 @@ function execute(program, input) {
     return run(["bin/Debug/net11.0/Example.dll"]).trim().split(/\r?\n/);
 }
 
+test("missing or duplicate CLR executor declarations fail at the binding boundary", () => {
+    const program = api.ticketProgram();
+    const options = api.createOptions();
+    options.internalOnly = true;
+    api.selectEntry(options, 0);
+    for (const id of api.externalIds(program)) {
+        api.supplySerialSource(program, options, id, "TicketSource", id);
+    }
+    const { project, diagnostic } = api.emitCSharp(program, options);
+    assert.equal(project, null);
+    assert.equal(diagnostic.code, "CSHARP_LINK");
+    assert.match(diagnostic.message, /executor/);
+    assert.equal(diagnostic.site.instance, "ticket");
+    const next = api.createOptions();
+    api.supplySourceClass(next, "Executor", "Test.First");
+    assert.throws(() => api.supplySourceClass(next, "Executor", "Test.Second"), /Invalid source class binding/);
+});
+
 test("binding tick precedes public Ticket layout and gives the remedy at the first use", () => {
     const program = api.ticketProgram();
     for (const internalOnly of [false, true]) {
         for (const count of [0, 1, 2]) {
             const options = api.createOptions();
+            api.supplySourceClass(options, "Executor", "System.Threading.CancellationTokenSource");
             options.internalOnly = internalOnly;
             api.selectEntry(options, 0);
             for (const id of api.externalIds(program)) {

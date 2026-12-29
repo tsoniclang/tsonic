@@ -67,7 +67,7 @@ function remaining(plan: Plan, work: EndRemaining, routine: mut<Routine>): void 
             throw new Error("Range needs a collection call");
         }
         const target = plan.shapes.selected.index.target(routine.method, live.bounds, op);
-        let step = call(plan.shapes, rows, op, target, routine, plan.choices, plan.test);
+        let step = call(plan, op, target, routine);
         if (step === null) {
             throw new Error("Missing detached collection operation");
         }
