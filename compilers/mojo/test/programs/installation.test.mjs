@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {runOutput} from "../support/output.mjs";
 import test from "node:test";
 import * as api from "@tsonic/mojo";
 import { caseApi, emit, runAll } from "../support/adapter.mjs";
@@ -66,4 +68,64 @@ test("both suspension shapes call the selected installer and preserve registrati
     const calls = [{ call: "direct", with: [true] }, { call: "direct", with: [false] }, { call: "questioned" }];
     const [results] = await runAll([{ name: "registration and stop", output, calls }]);
     assert.deepEqual(results, [{ gives: 2 }, { gives: 3 }, { throws: "retired" }]);
+});
+
+test("case tickets coalesce marks, defer a reentrant stop and reject a stale wake", () => {
+    const driver = readFileSync(new URL("../support/frames.mojo", import.meta.url), "utf8");
+    const main = `${driver}
+
+@fieldwise_init
+struct Probe(CasePoll):
+    var number: Int32
+
+    def invoke(self) raises Failure -> Int32:
+        print("poll", self.number)
+        if self.number == 1:
+            wakeFrame(self.number)
+            stopFrame(self.number)
+            print("return")
+        return 0
+
+    def end(deinit self) raises Failure:
+        print("drop poll")
+
+
+@fieldwise_init
+struct Final(CaseEnd):
+    def invoke(self) raises Failure:
+        print("close")
+
+    def end(deinit self) raises Failure:
+        print("drop end")
+
+
+def check() raises Failure:
+    var first = registerFrame(Probe(1), Final(), False)
+    _ = stepCase(False)
+    var second = registerFrame(Probe(2), Final(), False)
+    wakeFrame(first)
+    wakeFrame(second)
+    wakeFrame(second)
+    _ = stepCase(False)
+    if stepCase(False):
+        print("extra poll")
+    stopFrame(second)
+    stopFrame(second)
+    wakeFrame(second)
+    if stepCase(False) or lastTicket():
+        print("still registered")
+
+
+def main():
+    prepareFrames()
+    try:
+        check()
+    except failure:
+        print("unexpected failure")
+    finishFrames()
+`;
+    assert.equal(
+        runOutput([], "case-driver", main),
+        "poll 1\nreturn\nclose\ndrop end\ndrop poll\npoll 2\nclose\ndrop end\ndrop poll\n",
+    );
 });
