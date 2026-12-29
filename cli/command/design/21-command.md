@@ -272,6 +272,14 @@ entry as a checked function argument to the driver wrapper at construction
 and specialize it for the application signature. No library root acquires
 a main function. Demand only reached operations from the selected program.
 
+**Native bindings.** After `answer.module`, pass the native implementation shape with
+`answer.binding(id, owner, name, form, arity)`. Use a unique id for each export or member and give the
+class before its members. The owner is the exported class name for a member and null for a top-level
+export. Forms are `function`, `class`, `constructor`, `method` and `static`. Follow
+[Native export identity](../../../compilers/shared/design/hld/writers.md#native-export-identity)
+for the slot count and contract. Shared checks the binding and limits it to authored `binds`.
+An ordinary source reference requires a typed description.
+
 **Source types for native readers.** In `configure` call `plan.sourceType(wrapper, key, specifier, exported)`.
 The target chooses a distinct key for each request. Resolve the ordinary package import from the installed
 wrapper and collect its source and dependencies exactly as for a driver. A missing wrapper or module gives
