@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { build } from "../../cases/current.mjs";
-import { projectOf } from "../../cases/read.mjs";
+import { build } from "../../../cases/current.mjs";
+import { projectOf } from "../../../cases/read.mjs";
 
 export const signals = ["completed", "failed", "left", "yes", "no", "exhausted", "closed", "replacement"];
 

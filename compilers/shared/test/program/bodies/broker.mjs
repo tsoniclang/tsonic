@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { followCleanup } from "./selected-cleanup.mjs";
+import { followCleanup } from "./execution/selected/cleanup.mjs";
 
 // Exercise the actual exits published for executor/broker.retire. Each
 // reader locates the operation in its own representation. No operation

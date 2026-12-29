@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { build } from "../../cases/current.mjs";
-import { projectOf } from "../../cases/read.mjs";
+import { build } from "../../../cases/current.mjs";
+import { projectOf } from "../../../cases/read.mjs";
 import { execution } from "./execution.mjs";
-import { nested } from "./damage.mjs";
-import { runVerified } from "./verified-order.mjs";
-import { runSelected } from "./selected-order.mjs";
+import { nested } from "../damage.mjs";
+import { runVerified } from "./verified/order.mjs";
+import { runSelected } from "./selected/order.mjs";
 
 // Observe acquisition and release independently of either walker's result.
 class Calls {

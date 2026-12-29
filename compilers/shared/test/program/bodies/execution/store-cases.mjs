@@ -1,4 +1,4 @@
-import { fileClass } from "./damage.mjs";
+import { fileClass } from "../damage.mjs";
 
 // Both readers trace the exported entry. A call label names a source call
 // below, not the operations inside it. Initial local declarations are silent.
