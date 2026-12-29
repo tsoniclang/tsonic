@@ -22,11 +22,12 @@ import {
     Point,
     ProofOnly,
     ScopeRef,
+    SelectPlace,
     StatementRef,
     Test,
 } from "../core/bodies/structure.js";
 import { Call as Invocation } from "../core/operations/call.js";
-import { Call } from "../core/bodies/expressions.js";
+import { Call, Coalesce } from "../core/bodies/expressions.js";
 import type { Target } from "../core/operations/call.js";
 import { OpenCompute, Test as ArmTest } from "../core/operations/compute.js";
 import { Copy, Write } from "../core/operations/transfer.js";
@@ -392,16 +393,37 @@ export class Occurrences {
         return new Pause(this.point(value.suspend), this.point(value.resume), this.point(value.close));
     }
 
+    private selection(id: Occurrence): OperationId | null {
+        const change: borrow<Specialization | Renumbering> = this.change;
+        if (!is<ExpressionRef>(id)) {
+            return null;
+        }
+        const row = rowAt(this.source.expressions, id.position);
+        if (!is<Coalesce<Child>>(row.kind)) {
+            return null;
+        }
+        const test = row.kind.left.decision;
+        const answer = test !== null && is<Renumbering>(change) ? change.retained().choice(test) : null;
+        return answer !== null && answer ? this.computation(id) : null;
+    }
+
     site(id: Occurrence, rows: BodyRows): Site {
         const index = this.columns.index(this.source.owner, id);
         const original = siteOf(this.source, id);
+        const selection = this.selection(id);
         const entries: borrow<List<Planned>> = rowAt(this.plan.layout, index).values;
         let phases = createList<Phase>();
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry: Planned = rowAt(entries, i);
             const phase = entry.phase;
             const operation = entry.operation;
-            if (is<Invoke>(phase) && operation !== null && !is<Invocation>(rows.operations.at(operation).operation)) {
+            if (selection !== null && operation !== null && operation.same(selection)) {
+                appendRow<Phase>(phases, new SelectPlace());
+            } else if (
+                is<Invoke>(phase) &&
+                operation !== null &&
+                !is<Invocation>(rows.operations.at(operation).operation)
+            ) {
                 const replacement = rows.operations.at(operation).operation;
                 appendRow<Phase>(phases, is<Copy | Write>(replacement) ? new Observe() : new Complete());
             } else if (is<Convert>(phase) && operation !== null && is<Write>(rows.operations.at(operation).operation)) {
