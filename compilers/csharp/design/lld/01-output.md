@@ -209,7 +209,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       bytes.mjs
       bytes.ts
       callbacks.ts
-      conditions.ts
       describe.ts
       find.ts
       forms.ts

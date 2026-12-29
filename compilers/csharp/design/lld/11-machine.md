@@ -156,7 +156,8 @@ the closed effect or selection.needsExecutor(body) says so, including
 zero-input calls and callbacks. A worker gets its own executor. The
 package owns all pumping, shutdown and idle work.
 
-Keep native condition evidence per subject and slot through comparison.
+Keep each native requires fact on Item by subject and slot. Pass it once
+through Answer.requires. Shared alone constructs and validates evidence.
 No fact means Unknown. A proved absence is None. An unsafe declaration
 or RequiresUnsafe with no predicate is Required. Stated retains the
 checked AboveMinimum or exact nonblank Residual. Never manufacture text
