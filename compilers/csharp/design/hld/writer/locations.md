@@ -89,7 +89,7 @@ For a loan which is neither a view nor a self-contained read descriptor,
 the retaining facts are `storedLoan`, `interfaceLoan`, `captured`, `suspended`, or
 `escapes` into an owned result. Sequence activations and a task
 with `canSuspend` also keep their inputs across the call boundary.
-`Storage.interfaceLoan` names an input supplying the backing of a
+`Storage.interfaceLoan` names a loan binding supplying the backing of a
 borrowed interface delivery. A call scoped to this method can require
 the address even when the result contains no loan. For example, in
 `outer<S extends Source<string>>(source: S)` calling `first(source)`,
@@ -97,6 +97,13 @@ the CLR getter for the concrete receiver cannot capture an `in S`
 parameter. Pass its location through the selected formal and forward
 that location to the interface. Copying the record would change the
 receiver. Do not inspect casts or call sites to select the signature.
+
+Use `layout/loan.retainedLoan` for the lifetime of an existing byref.
+Apply it at a formal, a declaration, an operand save and an iteration
+item. Keep the existing location through each use. A borrowed range
+uses its descriptor and an indexed element uses the original buffer
+and evaluated index. A `foreach` variable cannot stand for the element
+when a retained byref is required. An owned item still owns its value.
 
 A field retaining a loan captures the address in the containing value.
 At any such site forward a descriptor, an existing whole cell or a

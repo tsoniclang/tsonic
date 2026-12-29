@@ -14,7 +14,7 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     design();
 }
 
-/** [lld] Choose a CLR list, private array or borrowed range from storage.list and requiresBacking. Storage.storedLoan excludes a transient span. A null list answer keeps the standard representation. A slice with requiresBacking keeps its managed descriptor, even if the caller itself does not return the full input. */
+/** [lld] Choose a CLR list, private array or borrowed range from storage.list and requiresBacking. Storage.storedLoan excludes a transient span. A null list answer keeps the standard representation. A slice with requiresBacking keeps its managed descriptor, even if the caller itself does not return the full input. Keep the range descriptor for a borrowed interface delivery just as for a stored field. A Span cannot be the receiver in a retained Binding. */
 export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     design();
 }
@@ -66,7 +66,7 @@ function memberKey(row: Routine, receiver: uint32): string {
     design();
 }
 
-/** [lld] Reserve a local function for a directCallOnly initializer whose captures can use the original C# locals. Retain all other callable storage. Use the environment form if a nested capture needs a stored loan. A local function cannot expose the address of a stack capture to an inner environment. */
+/** [lld] Reserve a local function for a directCallOnly initializer whose captures can use the original C# locals. Retain all other callable storage. Use the environment form if a nested capture needs a stored loan. A local function cannot expose the address of a stack capture to an inner environment. Use a managed capture for an interface loan as well as a stored field loan. A byref cannot be captured in an interface getter. */
 function reserveLocal(body: SelectedBody, layout: mut<Layout>, row: Routine, id: BindingRef): uint32 | null {
     design();
 }

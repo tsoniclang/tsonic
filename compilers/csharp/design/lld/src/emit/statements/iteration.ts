@@ -45,7 +45,7 @@ export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32)
     design();
 }
 
-/** [lld] Return the native element or a retained indexed descriptor for a suspended byref. Capture the selected storage and position once, before the first suspension. */
+/** [lld] Return the native element or a retained indexed descriptor for a suspended byref. Capture the selected storage and position once, before the first suspension. Use the same indexed location for other retained byref items including a borrowed interface receiver. */
 export function traversalElement(
     frame: mut<Frame>,
     source: Source,
@@ -80,7 +80,7 @@ function requestWork(source: Source, event: Event): boolean {
     design();
 }
 
-/** [lld] Select the payload after the cursor’s presence test. For a borrowed structured item with a retained address use UnionLoan.Place<T> before suspension. For an immediate use, project the arm directly. Copy or take only as directed by delivery. */
+/** [lld] Select the payload after the cursor’s presence test. For a borrowed structured item with a retained address use UnionLoan.Place<T> before suspension. For an immediate use, project the arm directly. Copy or take only as directed by delivery. A receiver supplied to an interface also requires this location. */
 export function cursorItem(
     frame: mut<Frame>,
     source: Source,

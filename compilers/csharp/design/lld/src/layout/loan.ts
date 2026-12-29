@@ -1,5 +1,5 @@
 import type { BindingRef } from "@core/bodies/structure";
-import type { SelectedBody } from "@program/targets/control/bodies";
+import type { SelectedBody, Storage } from "@program/targets/control/bodies";
 import { design } from "../../design.js";
 import type { ResultBinding } from "@types/rows/origins";
 import type { Program } from "@program/rows/program";
@@ -19,6 +19,11 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
 }
 
 export function resultType(type: Type, read: boolean, ownedResult: boolean, native: boolean): Type {
+    design();
+}
+
+/** [lld] A binding that supplies a stored or interface loan, is captured or crosses suspension needs a durable representation of any byref. Use this test for formals, saved operands, declarations, ranges and iteration items. It does not turn an owned binding into a loan. */
+export function retainedLoan(storage: Storage): boolean {
     design();
 }
 
