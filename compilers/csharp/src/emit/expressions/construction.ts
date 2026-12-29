@@ -10,7 +10,7 @@ import { enumerate } from "../values/array.js";
 import { rowAt, rowCount } from "@platform/list";
 import { writeUse } from "./expression.js";
 import { Declare, Evaluate, Assign } from "../../tree/statement.js";
-import { Reference, Syntax, FieldAccess } from "../../tree/expression.js";
+import { Reference, Syntax, FieldAccess, type Expression } from "../../tree/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Initializer, AppendRange, FieldGroup } from "@core/bodies/expressions";
@@ -71,7 +71,10 @@ export function installGroup(
     value: uint32,
 ): void {
     const binding = frame.homes.local(group.binding);
-    frame.emit(new Declare(binding, value, false));
+    const current: borrow<Expression> = frame.routine.expressions[value];
+    if (!is<Reference>(current) || current.constant || current.slot !== binding) {
+        frame.emit(new Declare(binding, value, false));
+    }
     for (let i: uint32 = 0; i < rowCount(group.fields); i += 1) {
         const item = rowAt(group.fields, i);
         const expression = writeUse(frame, source, item.value);

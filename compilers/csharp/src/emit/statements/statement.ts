@@ -11,7 +11,7 @@ import type { Invocation } from "@program/targets/control/bodies";
 import { LocalFunction } from "../../tree/statement.js";
 import { Enter, Leave } from "@core/bodies/structure";
 import { writeExpression } from "../expressions/expression.js";
-import { observe } from "../expressions/places.js";
+import { finishValue, observe } from "../expressions/places.js";
 import { sliceOf, enumerate, extentOf, elementOf } from "../values/array.js";
 import { MoveValue } from "@program/targets/control/events";
 import type { ConstantId } from "@core/storage/constant";
@@ -294,6 +294,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
         frame.emit(new NativeDeclare(slot, empty, false));
     }
     const take = is<MoveValue>(node.source.access);
+    let rest = false;
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const item = rowAt(node.parts, i);
         const field = item.field;
@@ -305,6 +306,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
         if (target !== null) {
             const home = frame.homes.local(target);
             if (item.rest) {
+                rest = true;
                 collectTail(frame, base, home, position);
             } else {
                 const value =
@@ -326,12 +328,21 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
             }
         } else if (skipped !== null) {
             const home = frame.homes.local(skipped);
+            const size = count === null ? extentOf(frame, base) : frame.add(new Reference(frame.homes.local(count)));
+            const present = frame.add(new Syntax(["(uint)", " < (uint)", ""], [index, size]));
+            const block = frame.routine.child();
+            frame.routine.enter(block);
             const receiver = frame.add(new Reference(home));
             const value = elementOf(frame, base, index, take, false);
             const call = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
             frame.emit(new NativeEvaluate(call));
+            frame.routine.leave();
+            frame.emit(new If(present, block, null));
         }
         completeAt(frame, source, item.acquire);
+    }
+    if (skipped !== null && take && !rest && owner.block) {
+        appendTail(frame, base, frame.homes.local(skipped), rowCount(node.parts));
     }
     completeAt(frame, source, node.complete);
 }
@@ -441,7 +452,8 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
     const other = node.no;
     if (!source.body.statement(node.yes).reachable) {
-        const test = writeUse(frame, source, node.test);
+        const value = writeUse(frame, source, node.test);
+        const test = finishValue(frame, source, node.test.handoff, value, "");
         discard(frame, test);
         if (other !== null) {
             writeStatement(frame, source, other);
@@ -449,7 +461,8 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
         return;
     }
     if (other !== null && !source.body.statement(other).reachable) {
-        const test = writeUse(frame, source, node.test);
+        const value = writeUse(frame, source, node.test);
+        const test = finishValue(frame, source, node.test.handoff, value, "");
         discard(frame, test);
         writeStatement(frame, source, node.yes);
         return;
@@ -906,27 +919,31 @@ function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
     frame.emit(new Label(finish));
 }
 
+function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+    const receiver = frame.add(new Reference(home));
+    const cursor = frame.temporary(new Type("uint"), "index");
+    const name = frame.routine.variables[cursor].name;
+    const start = frame.add(new Syntax([`uint ${name} = ${first}U`], []));
+    const index = frame.add(new Reference(cursor));
+    const length = extentOf(frame, base);
+    const test = frame.add(new Syntax(["", " < ", ""], [index, length]));
+    const step = frame.add(new Syntax(["", "++"], [index]));
+    const block = frame.routine.child();
+    frame.routine.enter(block);
+    const value = elementOf(frame, base, index, true, true);
+    const append = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
+    frame.emit(new NativeEvaluate(append));
+    frame.routine.leave();
+    frame.emit(new For(start, test, step, block));
+}
+
 function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     const type = frame.routine.variables[home].type;
     const from = frame.routine.expressionTypes[base];
     if (!from.inlineStorage.isEmpty() && type.listForm.isEmpty()) {
         const empty = frame.add(new Syntax(["default"], []));
         frame.emit(new NativeDeclare(home, empty, false));
-        const receiver = frame.add(new Reference(home));
-        const cursor = frame.temporary(new Type("uint"), "index");
-        const name = frame.routine.variables[cursor].name;
-        const start = frame.add(new Syntax([`uint ${name} = ${first}U`], []));
-        const index = frame.add(new Reference(cursor));
-        const length = extentOf(frame, base);
-        const test = frame.add(new Syntax(["", " < ", ""], [index, length]));
-        const step = frame.add(new Syntax(["", "++"], [index]));
-        const block = frame.routine.child();
-        frame.routine.enter(block);
-        const value = elementOf(frame, base, index, true, true);
-        const append = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
-        frame.emit(new NativeEvaluate(append));
-        frame.routine.leave();
-        frame.emit(new For(start, test, step, block));
+        appendTail(frame, base, home, first);
         return;
     }
     if (type.listForm.isEmpty() && from.block && from.listForm.isEmpty()) {
@@ -998,7 +1015,8 @@ function writeCursor(
 }
 
 export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
-    const value = writeUse(frame, source, use);
+    const observed = writeUse(frame, source, use);
+    const value = finishValue(frame, source, use.handoff, observed, "");
     const decision = use.decision;
     if (decision === null) {
         return value;

@@ -1,5 +1,5 @@
 import { distinct } from "../../tree/item.js";
-import { Deref, type Location } from "@program/targets/control/events";
+import { Deref, SelectOnly, type Location } from "@program/targets/control/events";
 import type { Expression } from "../../tree/expression.js";
 import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
 import { Id } from "@base/identity/id";
@@ -144,6 +144,12 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     } else {
         throw new Error("Unknown selected expression");
     }
+    if (is<Read | Projection<Use>>(node)) {
+        const acquire = node.acquire;
+        if (acquire !== null) {
+            completeAt(frame, source, acquire);
+        }
+    }
     frame.line = previous;
     frame.site = site;
     frame.type = outer;
@@ -172,6 +178,22 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     ) {
         frame.type.address = false;
         operand = frame.add(new Syntax(["", ".Value"], [value]));
+    }
+    if (is<SelectOnly>(use.access) && use.save === null) {
+        const child: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+        if (is<Construct<Use>>(child)) {
+            const slot = frame.homes.local(child.receiver);
+            const current: borrow<Expression> = frame.routine.expressions[operand];
+            const binding = source.body.binding(child.receiver);
+            if (
+                (!is<Reference>(current) || current.constant || current.slot !== slot) &&
+                source.layout.shapes.selected.facts.hasDuty(binding.type)
+            ) {
+                frame.emit(new Declare(slot, operand, false));
+                frame.type = frame.routine.variables[slot].type;
+                operand = frame.add(new Reference(slot));
+            }
+        }
     }
     const observed = observe(frame, source, use, operand);
     const result =

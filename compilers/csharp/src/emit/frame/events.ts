@@ -70,7 +70,7 @@ function sameArrival(a: Arrival, b: Arrival): boolean {
         return is<CatchAt>(b) && a.handler.position === b.handler.position;
     }
     if (is<FinalizeAt>(a)) {
-        return is<FinalizeAt>(b) && a.body.position === b.body.position;
+        return is<FinalizeAt>(b) && a.body.position === b.body.position && a.context === b.context;
     }
     return is<Point>(b) && samePoint(a, b);
 }

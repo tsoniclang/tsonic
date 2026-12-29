@@ -1,4 +1,4 @@
-import { completeAt, enterCleanup } from "../cleanup/entries.js";
+import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
 import { armType } from "../../layout/shape.js";
 import { unionRead } from "../values/union.js";
 import type { Fault } from "@types/domains/operators";
@@ -11,10 +11,10 @@ import { mark } from "../frame/frame.js";
 import type { MeasuredLength } from "@program/targets/control/events";
 import { outcomesAt } from "../frame/events.js";
 import { extentOf } from "../values/array.js";
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, type Point } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import { Lend, CopyValue, MoveValue, SelectOnly, Proven, TestOnly } from "@program/targets/control/events";
-import { Declare, If, Raise } from "../../tree/statement.js";
+import { Declare, Evaluate, If, Raise } from "../../tree/statement.js";
 import { Reference, Syntax, type Expression } from "../../tree/expression.js";
 import { projection } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
@@ -138,4 +138,30 @@ function addressable(source: Source, use: Use): boolean {
         return is<CallSignature>(signature) && !signature.content.owned();
     }
     return is<Read | Projection<Use> | Conditional<Use>>(node);
+}
+
+export function finishValue(frame: mut<Frame>, source: Source, at: Point, value: uint32, reference: string): uint32 {
+    const path = completedAt(frame, source, at);
+    if (path === null) {
+        return value;
+    }
+    const block = frame.routine.child();
+    frame.routine.enter(block);
+    enterCleanup(frame, source, path, null);
+    frame.routine.leave();
+    if (frame.routine.blocks[block].nodes.len() === 0) {
+        return value;
+    }
+    const type = frame.routine.expressionTypes[value];
+    let held = value;
+    if (type.keyword === "void") {
+        if (frame.performed === null || frame.performed !== value) {
+            frame.emit(new Evaluate(value));
+        }
+        frame.performed = value;
+    } else {
+        held = frame.hold(value, reference);
+    }
+    frame.routine.appendPrefix(block);
+    return held;
 }

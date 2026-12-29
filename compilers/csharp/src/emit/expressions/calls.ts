@@ -1,3 +1,4 @@
+import { finishValue } from "./places.js";
 import { CallSignature } from "@core/storage/signature";
 import { Syntax } from "../../tree/expression.js";
 import { completeAt, enterCleanup } from "../cleanup/entries.js";
@@ -40,7 +41,8 @@ export function invoke(
     const event = eventAt(source.body, call.invoke);
     if (is<MachineTarget>(target)) {
         const machine = emitMachine(frame, source, call, values, event);
-        return invocation.fails ? protectedCall(frame, source, event, machine, "") : machine;
+        const result = invocation.fails ? protectedCall(frame, source, event, machine, "") : machine;
+        return finishValue(frame, source, call.invoke, result, "");
     }
     if (is<Submissions>(kernel)) {
         throw new Error("Device submission survived C# selection");
@@ -119,9 +121,6 @@ export function invoke(
         );
     }
     const value = frame.add(move(code));
-    if (!invocation.fails) {
-        return value;
-    }
     const signature = invocation.signature;
     const type = frame.routine.expressionTypes[value];
     let reference = "";
@@ -137,7 +136,8 @@ export function invoke(
             reference = "in ";
         }
     }
-    return protectedCall(frame, source, event, value, reference);
+    const result = invocation.fails ? protectedCall(frame, source, event, value, reference) : value;
+    return finishValue(frame, source, call.invoke, result, reference);
 }
 
 function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: uint32, reference: string): uint32 {
