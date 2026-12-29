@@ -31,7 +31,8 @@ import { NumericBits } from "../../platform/bits.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
-import { kindSlice, kindUInt32, lengthVaries } from "../../types/domains/domains.js";
+import { builtPart } from "../../types/builtins/operations.js";
+import { kindList, kindSlice, kindUInt32, lengthVaries } from "../../types/domains/domains.js";
 import { mutablePassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
@@ -40,6 +41,7 @@ import {
     type Element,
     type ExpressionId,
     ListSource,
+    ResourceCall,
     type ListValue,
     type TypedExpression,
 } from "../../typing/rows/expressions.js";
@@ -127,6 +129,23 @@ export function leading(rows: TypedRows, list: ListValue): uint32 {
     return count;
 }
 
+// Only a list lent by the spread itself has this full-range conversion.
+// A written range already had slice type before the spread was checked.
+export function spreadInput(frame: Frame, rows: TypedRows, row: TypedExpression, source: ListSource): ExpressionId {
+    const view = rows.expressions.at(source.list);
+    const op = view.meaning;
+    if (
+        frame.targets.kind(row.type).same(kindList) &&
+        frame.targets.kind(view.type).same(kindSlice) &&
+        is<ResourceCall>(op) &&
+        op.operation.same(builtPart) &&
+        op.count === 1
+    ) {
+        return rows.argument(op.first, 0);
+    }
+    return source.list;
+}
+
 // Begin with count elements, or append one part with count individual elements still to come.
 export class Fill implements ImplicitlyCopyable {
     private readonly id: ExpressionId;
@@ -164,7 +183,9 @@ export class Fill implements ImplicitlyCopyable {
         const install = frame.builder.point(new Install());
         const child = frame.occurrences.child(install);
         if (is<ListSource>(source)) {
-            appendRow<ConstructionPart<Child>>(parts, new AppendRange<Child>(child, this.count, install));
+            const input = spreadInput(frame, rows, part, source);
+            const whole = frame.targets.kind(rows.expressions.at(input).type).same(kindList);
+            appendRow<ConstructionPart<Child>>(parts, new AppendRange<Child>(child, this.count, install, whole));
         } else {
             const position = rowCount(parts);
             appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(position, child, install));

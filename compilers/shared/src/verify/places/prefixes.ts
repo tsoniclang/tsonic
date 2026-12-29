@@ -518,6 +518,11 @@ class Links {
             return null;
         }
         const part = body.row(view).operation;
+        if (is<Borrow>(part)) {
+            return is<MachineTarget>(target) && part.access.read() && body.slot(part.result).type.same(target.type)
+                ? part.place
+                : null;
+        }
         if (!is<Call>(part) || part.inputs.count !== 1) {
             return null;
         }
