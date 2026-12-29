@@ -2,12 +2,14 @@ import type { ConstantId } from "../../../core/storage/constant.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { zeros } from "../../../base/identity/uint32-vector.js";
 import { behind } from "../../../core/bodies/fillers.js";
-import { Copy } from "../../../core/operations/transfer.js";
+import { Copy, Write } from "../../../core/operations/transfer.js";
+import type { Block } from "../../../core/storage/block.js";
 import { InputSlot, isLocal, type SlotId } from "../../../core/storage/slot.js";
 import { Id } from "../../../base/identity/id.js";
 import {
     CallPoints,
     AppendRange,
+    ArmInstalls,
     ArmValue,
     Call as InvocationNode,
     Cast,
@@ -80,7 +82,16 @@ import {
     Update,
     UpdatePoints,
 } from "../../../core/bodies/statements.js";
-import { BindingRef, ExpressionRef, Point, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
+import {
+    BindingRef,
+    ExpressionRef,
+    Install,
+    Point,
+    sameNode,
+    samePoint,
+    ScopeRef,
+    StatementRef,
+} from "../../../core/bodies/structure.js";
 import {
     Call,
     EvaluationTarget,
@@ -89,10 +100,10 @@ import {
     ValueTarget,
 } from "../../../core/operations/call.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
-import { Advance } from "../../../core/operations/control.js";
+import { Advance, Choose as Decision } from "../../../core/operations/control.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { BodyId, ClosureKey, ExternalId, ExternalKey, InstanceKey } from "../../../core/storage/key.js";
-import { roleAcknowledged, roleImplicitCopy } from "../../../core/storage/origin.js";
+import { roleAcknowledged, roleImplicitCopy, roleResult } from "../../../core/storage/origin.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import { type borrow, is, move, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
@@ -543,6 +554,56 @@ function deviceText(view: Observations, id: ExpressionRef): Literal | null {
     return constant === null ? null : new Literal(constant);
 }
 
+// Check the named write against the proof block for this answer, including a missing write.
+// An inner choice owns its own installation even when it delivers this arm's value.
+function matchesInstall(view: Observations, id: ExpressionRef, block: Block, point: Point | null): boolean {
+    const body: borrow<Body> = view.code.body;
+    const tree = body.structure();
+    let found = false;
+    for (let i: uint32 = 0; i < block.count; i += 1) {
+        const operation = body.operation(block, i);
+        const row = body.row(operation);
+        if (!row.origin.role.same(roleResult) || !is<Write>(row.operation)) {
+            continue;
+        }
+        const link = tree.link(operation).point;
+        if (!sameNode(link.node, id)) {
+            continue;
+        }
+        if (found || point === null || !samePoint(point, link)) {
+            return false;
+        }
+        const expression = rowAt(tree.expressions, id.position);
+        if (!is<Install>(rowAt(expression.site.phases, point.phase)) || view.points.count(point) !== 1) {
+            return false;
+        }
+        found = true;
+    }
+    return found === (point !== null);
+}
+
+function matchingArms(view: Observations, id: ExpressionRef, test: Child, pair: ArmInstalls): boolean {
+    const decision = test.decision;
+    if (decision === null || view.points.count(decision) !== 1) {
+        return false;
+    }
+    const operation = view.code.body.row(view.points.operation(decision, 0)).operation;
+    if (!is<Decision>(operation)) {
+        return false;
+    }
+    if (pair.yes !== null && pair.no !== null && samePoint(pair.yes, pair.no)) {
+        return false;
+    }
+    return matchesInstall(view, id, operation.yes, pair.yes) && matchesInstall(view, id, operation.no, pair.no);
+}
+
+function installations(view: Observations, pair: ArmInstalls): ArmInstalls {
+    return new ArmInstalls(
+        pair.yes === null ? null : view.point(pair.yes),
+        pair.no === null ? null : view.point(pair.no),
+    );
+}
+
 function expression(
     exits: Departures,
     id: ExpressionRef,
@@ -593,16 +654,27 @@ function expression(
         return new Prefix<Use>(operands(view, op.effects), view.use(op.result));
     }
     if (is<Conditional<Child>>(op)) {
-        return new Conditional<Use>(view.use(op.test), view.use(op.yes), view.use(op.no));
+        return new Conditional<Use>(
+            view.use(op.test),
+            view.use(op.yes),
+            view.use(op.no),
+            installations(view, op.installs),
+        );
     }
     if (is<ShortCircuit<Child>>(op)) {
-        return new ShortCircuit<Use>(view.use(op.left), op.decisive, view.use(op.right));
+        return new ShortCircuit<Use>(
+            view.use(op.left),
+            op.decisive,
+            view.use(op.right),
+            installations(view, op.installs),
+        );
     }
     if (is<Coalesce<Child>>(op)) {
         return new Coalesce<Use>(
             view.use(op.left),
             view.use(op.fallback),
             op.acquire === null ? null : view.point(op.acquire),
+            installations(view, op.installs),
         );
     }
     if (is<Construct<Child>>(op)) {
@@ -976,8 +1048,16 @@ export function publishBody(
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const key = new ExpressionRef(tree.owner, i);
         const row = rowAt(tree.expressions, i);
-        const kind = expression(exits, key, row.kind, suppliers);
         const site = siteOf(view.program, row.site.origin);
+        const form: borrow<SourceExpression> = row.kind;
+        if (
+            (is<Conditional<Child>>(form) && !matchingArms(view, key, form.test, form.installs)) ||
+            (is<ShortCircuit<Child>>(form) && !matchingArms(view, key, form.left, form.installs)) ||
+            (is<Coalesce<Child>>(form) && !matchingArms(view, key, form.left, form.installs))
+        ) {
+            return new SelectionIssue(null, "Mismatched result installation on a choice arm", site, null);
+        }
+        const kind = expression(exits, key, form, suppliers);
         if (kind === null) {
             return new SelectionIssue(null, "Open expression or unresolved invocation in selected body", site, null);
         }
