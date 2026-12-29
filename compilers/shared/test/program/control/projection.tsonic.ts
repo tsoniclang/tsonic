@@ -261,3 +261,52 @@ export function residuals(otherSite: boolean): boolean {
     }
     return true;
 }
+
+// The first end succeeds into one copy and fails into another.
+// A later failure on either path must have the same disposition.
+export function duplicateTail(caught: boolean): boolean {
+    const owner = new BodyStamp(13);
+    const scope = new ScopeRef(owner, 0);
+    const plan = new GeneralRef(owner, 0);
+    const exit = new EntryKey(owner, 2);
+    const other = new EntryKey(owner, 3);
+    const tail = new EntryKey(owner, 1);
+    let steps = createList<Step>();
+    const last = new EndOffer(new BindingRef(owner, 1));
+    appendRow<Step>(steps, new Action(last, site(2), createList<Change>(), null, failed(exit, false)));
+    const first = new EndOffer(new BindingRef(owner, 0));
+    appendRow<Step>(steps, new Action(first, site(1), createList<Change>(), new StepRef(plan, 0), failed(tail, true)));
+    appendRow<Step>(steps, new Action(last, site(2), createList<Change>(), null, failed(other, false)));
+    let entries = createList<Entry>();
+    const begin = new EntryRoute(new EntryKey(owner, 0), scope, new StepRef(plan, 1), new Arrive(), null);
+    const again = new EntryRoute(tail, scope, new StepRef(plan, 2), exit, new PassOn());
+    const finish = new EntryRoute(exit, null, new NoWork(), new Arrive(), new PassOn());
+    const end = new EntryRoute(other, null, new NoWork(), new Arrive(), caught ? new Handler() : new PassOn());
+    appendRow(entries, new Entry(begin, createList<Guard>(), createList<Change>(), null, null));
+    appendRow(entries, new Entry(again, createList<Guard>(), createList<Change>(), null, null));
+    appendRow(entries, new Entry(finish, createList<Guard>(), createList<Change>(), null, null));
+    appendRow(entries, new Entry(end, createList<Guard>(), createList<Change>(), null, null));
+    let regions = createList<Region | null>();
+    appendRow<Region | null>(regions, new Region(scope, createList<InitialFlag>(), plan));
+    let generals = createList<General>();
+    appendRow(generals, new General(move(steps)));
+    const source = new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(generals)), acquisitions());
+    const projected = source.project(createList<BindingRef>());
+    const region = rowAt(projected.regions, 0);
+    if (region === null) {
+        return false;
+    }
+    if (caught) {
+        return is<GeneralRef>(region.form);
+    }
+    const a = rowAt(projected.entries, 0);
+    const b = rowAt(projected.entries, 1);
+    return (
+        is<Ordered>(region.form) &&
+        rowCount(region.form.ends) === 2 &&
+        a.onFailure !== null &&
+        a.onFailure.entry.position === exit.position &&
+        b.onFailure !== null &&
+        b.onFailure.entry.position === other.position
+    );
+}

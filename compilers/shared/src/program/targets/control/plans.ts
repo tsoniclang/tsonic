@@ -8,6 +8,7 @@ import {
     type ActionId,
     ByFlag,
     EndRemaining,
+    FailedEnd,
     type FlagId,
     CallerError,
     IfReady,
@@ -593,6 +594,19 @@ function acquisitions(view: Observations, count: uint32): List<Point | null> {
     return move(answer);
 }
 
+// An ordered failure must be able to arrive after the remaining ends
+// without entering them a second time. Only the disposition survives.
+function arrivalKey(exits: Departures, arrivals: mut<List<boolean>>, pass: boolean): EntryKey {
+    for (let i: uint32 = 0; i < rowCount(arrivals); i += 1) {
+        if (rowAt(arrivals, i) === pass) {
+            return new EntryKey(exits.view.owner, exits.entryCount + i);
+        }
+    }
+    const key = new EntryKey(exits.view.owner, exits.entryCount + rowCount(arrivals));
+    appendRow(arrivals, pass);
+    return key;
+}
+
 export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan | null {
     const view: borrow<Observations> = exits.view;
     const code: borrow<Verified> = view.code;
@@ -601,6 +615,7 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
         return null;
     }
     let entries = createList<Entry>();
+    let arrivals = createList<boolean>();
     let regions = createList<Region | null>();
     let locals = createList<Local>();
     let steps = createList<List<Step>>();
@@ -639,19 +654,26 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
                 start = editRow(locals, index).bind(request, editRow(steps, index), part.first, part.after, null);
                 read = samples(rowAt(steps, index), start);
             }
-            const after = j === count ? exits.onward(id) : exits.entry(id, j + 1);
+            const error = fallback(exits, id);
+            let after = j === count ? exits.onward(id) : exits.entry(id, j + 1);
+            if (after === null && j > 0 && start !== null && error !== null && is<FailedEnd>(code.start(id).site)) {
+                after = arrivalKey(exits, arrivals, is<PassOn>(error));
+            }
             const next: Arrive | EntryKey = after === null ? new Arrive() : after;
-            const route = new EntryRoute(
-                part.key,
-                part.scope,
-                start === null ? new NoWork() : start,
-                next,
-                fallback(exits, id),
-            );
+            const route = new EntryRoute(part.key, part.scope, start === null ? new NoWork() : start, next, error);
             const value = j === 0 ? installs.value(view, id) : null;
             const changes = j === first && exits.continued(id) ? before(exits, id) : createList<Change>();
             appendRow(entries, new Entry(route, move(read), move(changes), null, move(value)));
         }
+    }
+    if (rowCount(entries) !== exits.entryCount) {
+        return null;
+    }
+    for (let i: uint32 = 0; i < rowCount(arrivals); i += 1) {
+        const key = new EntryKey(view.owner, rowCount(entries));
+        const decision: Failure = rowAt(arrivals, i) ? new PassOn() : new Handler();
+        const route = new EntryRoute(key, null, new NoWork(), new Arrive(), decision);
+        appendRow(entries, new Entry(route, createList<Guard>(), createList<Change>(), null, null));
     }
     const all = new Cleanup(view.owner, move(entries), move(regions), plans(steps));
     return new CleanupPlan(move(all), acquisitions(view, bindingCount));

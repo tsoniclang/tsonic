@@ -10,7 +10,11 @@
  * Reserve dense family positions before filling rows. Follow explicit replacements of folded nodes, including
  * a chain of nested folds, once per reference with a work list. Check the source owner even on identity maps.
  * Reject absent or cyclic replacements, an out-of-range phase, a dangling binding or loop target and a broken
- * scope parent. A shared Origin, type, literal or callee is never a key for matching occurrences.
+ * scope parent. A Leave on a retained statement remains a structural
+ * point if compaction removes its operation. A sequence still names its
+ * fallthrough and a return or throw still names the take of its operand.
+ * Preserve the point without restoring the impossible transfer.
+ * A shared Origin, type, literal or callee is never a key for matching occurrences.
  */
 
 import { design } from "../design.js";

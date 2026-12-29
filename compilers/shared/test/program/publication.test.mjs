@@ -425,18 +425,32 @@ test("P1 validates every step from the type of its parent", () => {
     }
 });
 
-test("a coalesced literal decides presence with the corresponding boolean constant", () => {
+test("a coalesced literal must decide presence with its own active arm or the corresponding boolean", () => {
     for (const [type, fallback] of [
         ["boolean", "true"],
         ["int32", "0"],
     ]) {
-        const program = candidate(`export function run(): ${type} { return null ?? ${fallback}; }`);
+        const program = candidate(`
+            function empty(): ${type} | null { return null; }
+            export function run(): ${type} { return comptime(empty()) ?? ${fallback}; }
+        `);
         damage(program, "run", rows => {
             const choice = rows.operations.rows.find(row => row.operation.value.test).operation.value;
             const literals = rows.state.value.expressions.filter(row => row.kind.value.constant);
             assert.equal(literals.length, 2);
             // true has the wrong truth value. Integer zero has the right bits but the wrong type.
-            choice.test.value = structuredClone(literals[1].kind.value.constant);
+            const given = rows.operations.rows.find(
+                row => row.operation.value.value?.value?.position === literals[1].kind.value.constant.position,
+            );
+            choice.test = structuredClone(given.operation.value.value);
+        });
+        damage(program, "run", rows => {
+            const question = rows.operations.rows.find(row => row.operation.value.arms).operation.value;
+            assert.equal(question.arms.count, 1);
+            const absence = program.rows.constants.rows.find(
+                row => row.value.type && Object.keys(row.value).length === 1,
+            );
+            rows.pool.positions.rows[question.arms.first] = absence.value.type.position;
         });
     }
 });

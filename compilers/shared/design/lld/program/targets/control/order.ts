@@ -40,6 +40,10 @@ export class Order {
  * A failure that continues through more ends must preserve that suffix,
  * context and residual. Otherwise retain the general plan. Keep the actual
  * last failure and onward entry per start, including duplicate suffixes.
+ * Prove shape before comparing a failure's remaining work. An equal
+ * suffix through a different step must agree on later failures too.
+ * Compare residual entries by effect, including waits and outer work.
+ * A terminal empty crossing in the same scope can deliver directly.
  */
 export function commonOrder(all: Cleanup, ref: GeneralRef, retained: Uint32Vector): Order | null {
     design();

@@ -36,3 +36,8 @@ test("equal ends keep independent failure residuals while different sites stay d
     assert.equal(client.residuals(false), true);
     assert.equal(client.residuals(true), true);
 });
+
+test("failure can enter an equal copy of the remaining ends only with the same later failure", () => {
+    assert.equal(client.duplicateTail(false), true);
+    assert.equal(client.duplicateTail(true), true);
+});
