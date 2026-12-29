@@ -158,10 +158,7 @@ function caller(source: Source, operation: Call, target: Target): boolean {
         return selection.needsExecutorValue(takenType(source.program, source.code.body, target.callee));
     }
     if (is<Id<ExternalKey>>(target)) {
-        const uncaught = selection.driver.uncaught;
-        return (
-            source.program.external(target).rules.effects.needsExecutor || (uncaught !== null && uncaught.same(target))
-        );
+        return source.program.external(target).rules.effects.needsExecutor;
     }
     return false;
 }

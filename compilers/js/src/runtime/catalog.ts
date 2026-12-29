@@ -47,7 +47,6 @@ export function needsOf(name: string): string | null {
 export const runtimeHost = new RuntimeFunction(faultFile, "raiseFailure");
 export const runtimeClaim = new RuntimeFunction(faultFile, "claimFailure");
 export const runtimeSuspend = new RuntimeFunction(suspensionFile, "suspend");
-export const runtimeUncaught = new RuntimeFunction(libraryFile, "uncaught");
 
 export const runtimeCopyLanes = new RuntimeFunction(arrayFile, "copyLanes");
 export const runtimeStoreLanes = new RuntimeFunction(arrayFile, "storeLanes");

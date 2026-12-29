@@ -19,7 +19,7 @@ function root(task, trace) {
             wake: Object.assign(() => trace.push("wake"), { release: () => trace.push("wake end") }),
         };
     };
-    background(task, receive, admit, owner, receive);
+    background(task, receive, admit, owner);
     return { poll, end };
 }
 
@@ -37,24 +37,28 @@ test("one selected admission per root and one consumption on completion", async 
 
 test("an unread outcome and a late outcome each have one owner", async () => {
     for (const late of [false, true]) {
-        for (const failure of [false, true]) {
-            const trace = [];
-            const { promise, resolve, reject } = Promise.withResolvers();
-            promise[closeWait] = () => trace.push("close");
-            const { end } = root(promise, trace);
-            if (late) {
-                end();
-            }
-            const value = failure ? Error("failure") : 17;
-            (failure ? reject : resolve)(value);
-            await Promise.resolve();
+        const trace = [];
+        const { promise, resolve } = Promise.withResolvers();
+        promise[closeWait] = () => trace.push("close");
+        const { end } = root(promise, trace);
+        if (late) {
             end();
-            assert.deepEqual(
-                trace,
-                late ? ["close", "wake end", "stop end", value] : ["wake", value, "wake end", "stop end"],
-            );
         }
+        resolve(17);
+        await Promise.resolve();
+        end();
+        assert.deepEqual(trace, late ? ["close", "wake end", "stop end", 17] : ["wake", 17, "wake end", "stop end"]);
     }
+});
+
+test("retirement hands an unread failure to the frame after releasing both rights", async () => {
+    const trace = [];
+    const failure = Error("failure");
+    const { end } = root(Promise.reject(failure), trace);
+    await Promise.resolve();
+    assert.throws(end, error => error === failure);
+    end();
+    assert.deepEqual(trace, ["wake", "wake end", "stop end"]);
 });
 
 test("rejected admission closes a pending task and observes late ownership", async () => {
@@ -70,7 +74,6 @@ test("rejected admission closes a pending task and observes late ownership", asy
                     throw Error("admit");
                 },
                 {},
-                assert.fail,
             ),
         /admit/,
     );
