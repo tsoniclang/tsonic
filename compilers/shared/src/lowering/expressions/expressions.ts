@@ -124,7 +124,7 @@ import { show } from "../calls/interfaces.js";
 import { binary, unary } from "../values/operators.js";
 import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
-import { converts, test, tested, widen } from "../places/unions.js";
+import { converts, test, tested, widen, widenArm } from "../places/unions.js";
 import { constant, resultOfExpression, stored } from "../values/values.js";
 import {
     Arm,
@@ -168,6 +168,14 @@ function directRead(frame: mut<Frame>, row: TypedExpression, slot: SlotId, mode:
 function absent(frame: Frame, rows: TypedRows, choice: Choice): boolean {
     const yes = rows.expressions.at(choice.yes);
     return is<Present>(yes.meaning) && frame.targets.kind(yes.type).same(kindNever);
+}
+
+// A bare coalescence can return the payload or keep the original union.
+// Every other conversion needs a child on the selected arm.
+function implicit(rows: TypedRows, id: ExpressionId, result: TypeId): boolean {
+    const row = rows.expressions.at(id);
+    const present = row.meaning;
+    return is<Present>(present) && (row.type.same(result) || rows.expressions.at(present.source).type.same(result));
 }
 
 function testKind(frame: mut<Frame>, check: Tested, acquire: Point | null): TypeTest<Child> {
@@ -437,7 +445,7 @@ class Expressions {
         } else if (is<Joining>(op)) {
             this.texts(rows, visit.id);
         } else if (is<Choice>(op)) {
-            this.choose(frame, rows, op, visit.mode ?? ownedPassing, false);
+            this.choose(frame, rows, op, visit.mode ?? ownedPassing, row.type);
         } else if (is<ShortCircuit>(op)) {
             this.push(Visit.test(op.left));
         } else if (is<BoundCalculation>(op)) {
@@ -537,7 +545,7 @@ class Expressions {
         rows: TypedRows,
         choice: Choice,
         mode: PassingMode,
-        suffix: boolean,
+        result: TypeId | null,
     ): void {
         const check = rows.expressions.at(choice.test).meaning;
         const test = Visit.test(choice.test);
@@ -547,7 +555,7 @@ class Expressions {
                 this.push(Visit.value(check.subject, access));
                 return;
             }
-            const explicit = suffix || !is<Present>(rows.expressions.at(choice.yes).meaning);
+            const explicit = result === null || !implicit(rows, choice.yes, result);
             if (explicit) {
                 open(frame, rows.expressions.at(choice.test));
             }
@@ -643,7 +651,7 @@ class Expressions {
             // The choice itself adds no step to the place of either arm.
             const suffix = root.same(task.path.leaf) ? task.path.next : this.segments.add(task.path);
             this.push(new Selection(task, suffix, base));
-            this.choose(frame, rows, base, readPassing, suffix !== null);
+            this.choose(frame, rows, base, readPassing, suffix === null ? rows.expressions.at(root).type : null);
         } else {
             this.push(new Computed(task));
             this.prepare(frame, rows, task.path, transfer !== null && transfer.moving);
@@ -704,10 +712,7 @@ class Expressions {
         const mode = task.fork.mode;
         if (child === null) {
             this.put(constant(frame, row.type, truth(first)));
-        } else if (
-            is<Present>(rows.expressions.at(child).meaning) &&
-            (selection === null || selection.suffix === null)
-        ) {
+        } else if (implicit(rows, child, row.type) && (selection === null || selection.suffix === null)) {
             // Coalesce already owns this child. Deliver the payload to the
             // fork without evaluating the left expression or opening a node.
             if (selection === null && !frame.admit(rows.expressions.at(child).node)) {
@@ -936,7 +941,7 @@ class Expressions {
         const target = task.widenTo;
         if (target !== null) {
             const source = rows.expressions.at(task.child);
-            const wide = widen(frame, source, source.type, target, value);
+            const wide = widenArm(frame, source, target, value);
             value = deliver(frame, source.node, wide, task.visit.mode);
         }
         this.put(value);
@@ -957,7 +962,9 @@ class Expressions {
         if (child !== null && task.fork.slot !== null && (selection === null || selection.suffix === null)) {
             const source = rows.expressions.at(child);
             // The union of an absence is a value of its own, also if the choice gives loans.
-            const wide = widen(frame, source, source.type, row.type, value);
+            const wide = implicit(rows, child, row.type)
+                ? widen(frame, source, source.type, row.type, value)
+                : widenArm(frame, source, row.type, value);
             value = deliver(frame, source.node, wide, task.fork.mode);
         }
         const block = task.fork.arm(frame, row, value);
@@ -975,7 +982,7 @@ class Expressions {
             finishKind(frame, task.visit, new Logical<Child>(tested, choice.decisive, first), result !== null);
         } else if (
             is<Choice>(choice) &&
-            is<Present>(rows.expressions.at(choice.yes).meaning) &&
+            implicit(rows, choice.yes, row.type) &&
             (selection === null || selection.suffix === null)
         ) {
             finishKind(frame, task.visit, new Coalesce<Child>(tested, first), result !== null);

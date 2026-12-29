@@ -743,7 +743,13 @@ export class Event {
 
 /** [lld] Resume a wait or traversal with the delivered value on completed. */
 export class ValueDelivery implements ImplicitlyCopyable {}
-/** [lld] Resume a wait or traversal on failed. */
+/** [lld]
+ * Select failed at Suspension.point for the applicable Resumption.context.
+ * This includes a retained task's refused admission, even when the error
+ * is ready before the wait or the task arrived through a forwarding call.
+ * The producer's Invoke and the timing points ready and resume do not own
+ * this delivery.
+ */
 export class ErrorDelivery implements ImplicitlyCopyable {}
 /** [lld] Enter or resume a producer on completed for the next request. */
 export class RequestDelivery implements ImplicitlyCopyable {}

@@ -38,6 +38,12 @@ import type { Observations } from "./observations.js";
  * executor and can suspend. Keeping the result pending across another
  * await does. Neither executor demand nor Suspension.immediate decides
  * retention. Do not infer retention from adjacency or task type.
+ * A successful invocation can return a task whose independent admission
+ * is refused. Keep its local failure answer unchanged. The package leaves
+ * no live registration. Preserve the error after cleanup on the task for
+ * delivery through the observing wait, including after forwarding.
+ * Only a background statement reports refusal through the driver report
+ * slot. The explicit task.background operation propagates it to its caller.
  */
 export function invocation(view: Observations, expression: ExpressionRef, suppliers: Suppliers): Invocation | null {
     design();
@@ -47,6 +53,11 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * Before exposing a body, reject any lost or multiply assigned observable
  * transition at its source site. No writer reconstructs a proof-only exit.
  * Reject an unresolved operand access at the source site of its expression.
+ * Check a coalescing join against the actual present payload and the
+ * bound Widen. Reject a missing required conversion at its source site.
+ * Removing or restoring absence alone preserves the present payload.
+ * For a widened payload require the matching Cast in the present arm.
+ * The writer chooses the representation of that conversion.
  * Reject missing storage for an end or an installation at the affected binding before publishing the body.
  * An update uses the selected old snapshot if needed, before its right use.
  * Publish Store.previous with its observation and the exact first input
