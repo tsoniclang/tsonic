@@ -5,7 +5,8 @@
 
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
+import type { ClosureId } from "@core/storage/key";
+import type { mut, uint32 } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
 import type { Call } from "@core/bodies/expressions";
@@ -34,7 +35,7 @@ export function handoff(
     design();
 }
 
-/** [lld] At Call.invoke enter the already bound routine with the prepared arguments, including any selected executor. Use only its own failed outcome. Attach retention on success. */
+/** [lld] At Call.invoke enter the already bound routine with the prepared arguments, including any selected executor. Use the declaration ABI for direct, uniform and requirement calls. Leave the selected failure edge and task admission to rawCall. */
 export function invoke(
     frame: mut<Frame>,
     page: Source,
@@ -45,12 +46,22 @@ export function invoke(
     design();
 }
 
-/** [lld] Evaluate a selected invocation once, leaving its native Result for the owning failure interval. */
-export function rawCall(frame: mut<Frame>, page: Source, call: Call<Use, Invocation>): ExpressionId | null {
+/** [lld] Start a direct producer once unless the surrounding Wait consumes the future. Retain the resulting task only if selected. Leave its native Result for the owning failure interval. */
+export function rawCall(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    future: boolean,
+): ExpressionId | null {
     design();
 }
 
-/** [lld] Use a selected task body’s owned executor ABI both at declaration and invocation. Keep that choice independent of admission as a retained task. */
-export function taskBody(page: Source, invocation: Invocation): boolean {
+/** [lld] Look up only a concrete capture record registered by its declaration. A known supplier behind a uniform value still uses the uniform ABI. */
+function directClosure(frame: Frame, page: Source, call: Call<Use, Invocation>): ClosureId | null {
+    design();
+}
+
+/** [lld] Return the selected body number only when the called Rust item itself produces a future. Use it for executor ownership and payload release. */
+export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>): uint32 | null {
     design();
 }

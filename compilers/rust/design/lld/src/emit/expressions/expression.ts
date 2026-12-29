@@ -41,6 +41,11 @@ export function writeUse(frame: mut<Frame>, page: Source, use: Use): ExpressionI
     design();
 }
 
+/** [lld] Apply the published observation and handoff to a child once, including a future consumed directly by Wait. A never child stops at its own expression. */
+function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionId | null): ExpressionId | null {
+    design();
+}
+
 /** [lld] Use Rust comparison borrowing for a plain unsaved copy. A required saved observation still holds a separate value. */
 function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
     design();
@@ -162,6 +167,7 @@ function writeCall(
     page: Source,
     id: ExpressionRef,
     node: Call<Use, Invocation>,
+    future: boolean,
 ): ExpressionId | null {
     design();
 }

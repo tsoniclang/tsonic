@@ -134,6 +134,7 @@ export class Tree {
         design();
     }
 
+    /** [lld] Preserve references through the tail of a block and the arms of a Rust conditional. */
     isReference(value: Id<Expression>): boolean {
         design();
     }

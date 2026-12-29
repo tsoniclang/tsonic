@@ -71,7 +71,11 @@ Calling an inferred function pointer uses only the local. Calling a stored closu
 
 ### Direct and converted callables
 
-The declaration selects native storage once. A local with Storage.directCallOnly, initialized directly by a capturing FunctionValue, can bind its capture record itself when neither the binding nor its initializer requires a saved slot, a conditional home, a frame field or an explicit end. Record both the producing expression and its destination binding in the current Frame. Keep all capture evaluations, observation and handoff in their published order. A call through that binding uses the declared closure item with the record as the first argument. Use the same receiver mode as the item's declaration. The invocation still owns executor passing and failure handling. A value forwarded to another function, returned or put into a collection keeps its selected callable representation.
+The declaration selects native storage once. A local with Storage.directCallOnly, initialized directly by a capturing FunctionValue, can bind its capture record itself when neither the binding nor its initializer requires a saved slot, a conditional home or a separate producer field. An ordinary Rust async local remains in that form across a wait. A selected end releases the concrete capture record in its own home. Record both the producing expression and its destination binding in the current Frame. Keep all capture evaluations, observation and handoff in their published order. A call through that binding uses the declared closure item with the record as the first argument. Use the same receiver mode as the item's declaration. The invocation still owns executor passing and failure handling. A value forwarded to another function, returned or put into a collection keeps its selected callable representation.
+
+Keep a direct closure receiver at the declared Rust mode. A selected loan of the environment is the receiver itself. Apply the declaration's mutability to that one address. A direct item takes the executor of its selected body. A stored value uses the uniform entry and only forwards accepted arguments to each supplier. The uniform callable representation may cross in either direction. Include the native owner and call pair (Bound) only for a callable that Outside.gives permits the program to receive. Keep Outside.crosses for the choice of public representation.
+
+A DispatchSlot uses the requirement at the receiver type and position. Its declaration and its caller both use Layout.plainMethod. A plain signature yields its result directly. Only a Result signature can unwrap a call proved infallible at that site. Apply the same distinction to function values.
 
 Register a stored capture variant at construction. Finish arrow declarations after the module writers have registered their constructors. Do not emit a case just because a capturing body exists. Keep global constant registration before any body can read a lazy constant.
 
@@ -127,6 +131,10 @@ Each value-producing arm of a conditional and the fallback of a coalescing expre
 
 At a projection or split, emit the supplied BoundCheck at its own event before forming a native subscript or either slice. Take index and length from their selected locations or constants. For MeasuredLength use the selected base once and save its count in the specified binding. Use the event site for the fault. Omit only the comparison under Proven or disabled TestOnly. A failing check uses the same departure rules as a failing call and returns unit on success. The resulting access uses safe native indexing.
 
+### Native expression shapes
+
+A never operand emits the diverging expression at its position. It has no subsequent loan, saved value or conversion. A tail block preserves the reference shape of its last operand. A conditional with references in both arms already has reference shape. Preserve such a result through observation. Keep an explicit binding type when an array initializer repeats an empty array or an absent value, including nested repetitions. In a native traversal that reads no item, use the wildcard pattern in the item position. Keep the spelling of every named binding that appears in the Rust body.
+
 ## 4. Scope and transfer
 
 Use this exhaustive classification **after** projection, separately for every scope activation. A local replacement always has its own entry even when the surrounding region is absent.
@@ -179,6 +187,8 @@ For a try and catch that both consist solely of returning a value, use a Rust ma
 For a terminal awaited binding followed by its return, use one native delivery match if the selected child close, any failure and the delivered return share one terminal ordered end. Compare the closed suffix after consuming the outstanding child with the terminal return's effective region and action. Require no other selected changes or local handler, and preserve the child's own close outcome. Compute the returned value only on delivery. Match the saved delivery and the single end result. Successful cleanup preserves the delivery. Failing cleanup replaces an ordinary result with Failed and a close with Closed(Err). A different suffix, guard, nested transfer or extra suspended work keeps the separate selected routes.
 
 ## 5. Runtime activation
+
+The declared Rust return type distinguishes a task producer from a function returning a task. A direct selected Task body, including a direct capture record call, creates a native future. Pass it straight to its enclosing unretained Wait. Every other use of this future starts it once at the Call, with the release policy of the selected result payload. The uniform callable adapter performs that conversion itself for a Task supplier. Its plain form returns Task and its fallible form returns Result of Task. Ordinary routines, external adapters, dispatch and indirect calls already return their declared result. Leave a Task from any of those entries intact. Apply retention only to the started handle, with the invocation's own failure edge. A background Start hands its existing task to the driver for detachment.
 
 The executor parameter of a selected Task is owned by the native future. Use that same ABI at a direct call even when the task does not escape. A synchronous invocation that only borrows the executor keeps the borrowed ABI. Invocation.retainsTask selects retention separately.
 
