@@ -1,9 +1,10 @@
 import { Id } from "../../base/identity/id.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { Unpack, UnpackList } from "../../core/operations/parts.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
-import { type Place, type PlaceId, TargetStep } from "../../core/storage/place.js";
+import { ArmStep, type Place, type PlaceId, TargetStep } from "../../core/storage/place.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import {
     AppendRange,
@@ -73,7 +74,7 @@ import { Call, openTarget, type Target } from "../../core/operations/call.js";
 import { below, Bound, Not, Test as Presence, through } from "../../core/operations/compute.js";
 import { Advance, Await, Choose as Choice, Leave, Protect, Yield } from "../../core/operations/control.js";
 import type { Operation } from "../../core/operations/operation.js";
-import { Borrow, Copy, Write } from "../../core/operations/transfer.js";
+import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 
@@ -439,6 +440,17 @@ class Statements {
                 }
             }
         } else if (is<PatternCheck<Child>>(kind)) {
+            const delivery = kind.delivery;
+            if (
+                delivery !== null &&
+                (!binding(tree, delivery.staged) ||
+                    !binding(tree, delivery.binding) ||
+                    !owns(tree, id, delivery.acquire) ||
+                    !is<Acquire>(phase(tree, delivery.acquire)) ||
+                    delivery.acquire.phase <= kind.check.phase)
+            ) {
+                return false;
+            }
             return (
                 owns(tree, id, kind.check) &&
                 is<Check>(phase(tree, kind.check)) &&
@@ -646,7 +658,92 @@ function acquired(tree: Structure, target: BindingRef | null, slot: SlotId | nul
     return binding(tree, target) && rowAt(tree.bindings, target.position).slot.same(slot);
 }
 
-function pattern(code: Verified, points: PointUses, kind: Destructure<Child>): boolean {
+// Match by the count and the source position. Statement numbering is
+// independent of the order in which an instance visits its children.
+class Deliveries {
+    private checks: PairIndex;
+    private matched: PairIndex;
+    remaining: uint32;
+
+    constructor() {
+        this.checks = new PairIndex();
+        this.matched = new PairIndex();
+        this.remaining = 0;
+    }
+
+    add(this: mut<Deliveries>, code: Verified, points: PointUses, check: PatternCheck<Child>, index: uint32): boolean {
+        const delivery = check.delivery;
+        if (delivery === null) {
+            return true;
+        }
+        const tree = code.body.structure();
+        const row = rowAt(tree.expressions, check.limit.expression.position);
+        if (
+            !is<Read>(row.kind) ||
+            !is<BindingRef>(row.kind.root) ||
+            points.count(check.check) !== 1 ||
+            points.count(delivery.acquire) !== 1
+        ) {
+            return false;
+        }
+        const bound = code.body.row(points.operation(check.check, 0)).operation;
+        if (!is<Bound>(bound) || !is<Id<Place>>(bound.length)) {
+            return false;
+        }
+        const count = wholeSlot(code.body, bound.length);
+        if (count === null || !acquired(tree, row.kind.root, count)) {
+            return false;
+        }
+        const take = code.body.row(points.operation(delivery.acquire, 0)).operation;
+        if (!is<Move>(take) || !acquired(tree, delivery.binding, take.result)) {
+            return false;
+        }
+        const place = code.body.place(take.place);
+        const root = place.root;
+        if (!is<Id<Slot>>(root) || !acquired(tree, delivery.staged, root) || place.steps.count > 1) {
+            return false;
+        }
+        if (place.steps.count === 1) {
+            const arm = code.body.step(code.body.at(place.steps, 0));
+            if (!is<ArmStep>(arm) || !arm.type.same(code.body.slot(take.result).type)) {
+                return false;
+            }
+        }
+        this.remaining += 1;
+        return this.checks.insert(count.position, check.index, index) === null;
+    }
+
+    accepts(
+        this: mut<Deliveries>,
+        tree: Structure,
+        count: SlotId | null,
+        position: uint32,
+        target: BindingRef,
+        slot: SlotId,
+    ): boolean {
+        if (acquired(tree, target, slot)) {
+            return true;
+        }
+        if (count === null) {
+            return false;
+        }
+        const at = this.checks.lookup(count.position, position);
+        if (at === null || this.matched.insert(count.position, position, at) !== null) {
+            return false;
+        }
+        const row = rowAt(tree.statements, at);
+        if (!is<PatternCheck<Child>>(row.kind)) {
+            return false;
+        }
+        const delivery = row.kind.delivery;
+        this.remaining -= 1;
+        return (
+            delivery !== null && acquired(tree, delivery.staged, slot) && delivery.binding.position === target.position
+        );
+    }
+}
+
+function pattern(code: Verified, points: PointUses, kind: Destructure<Child>, deliveries: mut<Deliveries>): boolean {
     const tree = code.body.structure();
     const take = kind.source.take;
     if (points.count(take) !== 1) {
@@ -698,7 +795,7 @@ function pattern(code: Verified, points: PointUses, kind: Destructure<Child>): b
                 return false;
             }
             const element = code.body.element(code.body.at(op.named, next));
-            if (element.position !== i || !acquired(tree, part.binding, element.slot)) {
+            if (element.position !== i || !deliveries.accepts(tree, op.count, i, part.binding, element.slot)) {
                 return false;
             }
             next += 1;
@@ -717,6 +814,13 @@ function pattern(code: Verified, points: PointUses, kind: Destructure<Child>): b
 // Mark the writing block once and carry that identity through nested choices.
 function checks(code: Verified, points: PointUses, writing: mut<Uint32Vector>): boolean {
     const tree = code.body.structure();
+    let deliveries = new Deliveries();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const row = rowAt(tree.statements, i);
+        if (is<PatternCheck<Child>>(row.kind) && !deliveries.add(code, points, row.kind, i)) {
+            return false;
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
         const kind: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, i).kind;
         if (is<PatternCheck<Child>>(kind)) {
@@ -735,13 +839,13 @@ function checks(code: Verified, points: PointUses, writing: mut<Uint32Vector>): 
             if (!is<Copy>(copy) || !acquired(tree, kind.saved, copy.result)) {
                 return false;
             }
-        } else if (is<Destructure<Child>>(kind) && !pattern(code, points, kind)) {
+        } else if (is<Destructure<Child>>(kind) && !pattern(code, points, kind, deliveries)) {
             return false;
         } else if (is<Store<Child>>(kind) && !replacement(code, points, kind, writing)) {
             return false;
         }
     }
-    return true;
+    return deliveries.remaining === 0;
 }
 
 function listOperation(target: Target, method: ListMethod): boolean {

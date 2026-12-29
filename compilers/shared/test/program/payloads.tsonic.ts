@@ -1,3 +1,4 @@
+import { Destructure, PatternCheck, Declare } from "../../src/core/bodies/statements.js";
 import { Id } from "../../src/base/identity/id.js";
 import {
     AppendRange,
@@ -414,4 +415,47 @@ export function projectedPresence(program: Program, owner: BodyStamp): boolean {
         return root.position === saved.position && root.owner.serial === saved.owner.serial;
     }
     return false;
+}
+
+export function patternNames(program: Program, owner: BodyStamp): string {
+    const facts = select(program);
+    const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
+    const tree = view.code.body.structure();
+    let trace = createText();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const row = rowAt(tree.statements, i);
+        if (is<Declare<Child>>(row.kind)) {
+            const name = rowAt(tree.bindings, row.kind.binding.position).name;
+            appendText(trace, name ?? "_");
+            appendText(trace, " ");
+        } else if (is<Destructure<Child>>(row.kind)) {
+            for (let j: uint32 = 0; j < rowCount(row.kind.parts); j += 1) {
+                const binding = rowAt(row.kind.parts, j).binding;
+                if (binding === null) {
+                    appendText(trace, "hole ");
+                    continue;
+                }
+                const local = rowAt(tree.bindings, binding.position);
+                const at = local.declaration;
+                if (local.name !== null && (at === null || at.position !== i)) {
+                    return "wrong declaration";
+                }
+                appendText(trace, local.name ?? "_");
+                appendText(trace, " ");
+            }
+        } else if (is<PatternCheck<Child>>(row.kind)) {
+            const delivery = row.kind.delivery;
+            if (delivery !== null) {
+                const source = rowAt(tree.bindings, delivery.staged.position);
+                const target = rowAt(tree.bindings, delivery.binding.position);
+                if (source.name !== null || source.scope.position === target.scope.position) {
+                    return "wrong scope";
+                }
+                appendText(trace, "checked ");
+                appendText(trace, target.name ?? "_");
+                appendText(trace, " ");
+            }
+        }
+    }
+    return finishText(trace);
 }

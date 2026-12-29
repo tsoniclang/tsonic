@@ -23,6 +23,7 @@ import {
     Choose,
     Declare,
     Destructure,
+    PatternCheck,
     Elements,
     Loop,
     Protected,
@@ -450,6 +451,12 @@ export class Retained {
             this.local(op.skipped);
             for (let i: uint32 = 0; i < rowCount(op.parts); i += 1) {
                 this.local(rowAt(op.parts, i).binding);
+            }
+        } else if (is<PatternCheck<Child>>(op)) {
+            const delivery = op.delivery;
+            if (delivery !== null) {
+                this.local(delivery.staged);
+                this.local(delivery.binding);
             }
         } else if (is<Split<Child>>(op)) {
             this.local(op.left);
