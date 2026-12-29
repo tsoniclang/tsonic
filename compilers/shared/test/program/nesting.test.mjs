@@ -1000,3 +1000,26 @@ test("an empty test scope enters the constant condition of a branch", () => {
         }
     }
 });
+
+test("a loop enters its first child even after specialization removes the false arm", () => {
+    const select = compile(`
+        function cycle<T>(x: boolean): boolean {
+            while (true) { if (x) break; }
+            return x;
+        }
+        export function run(x: boolean): boolean { return cycle<int32>(x); }
+        export function before(x: boolean): boolean { while (true) { if (x) break; } return x; }
+        export function after(x: boolean): boolean { do { if (x) break; } while (x); return x; }
+        export function always(x: boolean): boolean { for (;;) { if (x) break; } return x; }
+    `);
+    checkNamedArrivals(select());
+    for (const name of ["before", "after", "always"]) {
+        const body = select(name);
+        const root = body.named("sequence")[0].value;
+        const loop = body.named("loop")[0].value;
+        const first = body.event(root.enter).outcomes.value.completed.value.transfer.arrival.value;
+        assert.deepEqual(first.node.value, name === "before" ? loop.test.expression : loop.body);
+        assert.equal(first.phase, 0);
+        checkNamedArrivals(body);
+    }
+});
