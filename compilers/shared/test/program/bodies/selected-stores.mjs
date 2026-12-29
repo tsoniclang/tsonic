@@ -30,13 +30,13 @@ export function selectedStores(api, body, literal, inputs, env) {
             cleanup,
             key,
             result,
-            work => env.end(read(binding(work.value.root))),
+            work => env.end(read(binding(work.value.root)), work.type, work.hook),
             pending === null ? null : { ...pending, write },
         );
     }
 
     function expression(use) {
-        const { kind } = api.textExpression(body, use.expression);
+        const { kind, events } = api.textExpression(body, use.expression);
         const op = kind.value;
         const variant = api.variantExpression(kind);
         switch (variant) {
@@ -73,7 +73,13 @@ export function selectedStores(api, body, literal, inputs, env) {
                 const args = op.inputs.map(expression);
                 const type = api.variantTarget(target);
                 if (type === "Instance") {
-                    return env.invoke(target.value, args);
+                    const result = env.invoke(target.value, args);
+                    if ("raised" in result) {
+                        const failure = events[op.invoke.phase].outcomes.value.failed;
+                        assert.equal(api.variantOutcome(failure), "Path");
+                        throw follow(failure.value.transfer.entry, result);
+                    }
+                    return result.returned;
                 }
                 assert.equal(type, "MachineTarget");
                 const { action } = target.value.operation.value;
@@ -144,5 +150,12 @@ export function selectedStores(api, body, literal, inputs, env) {
         }
         return null;
     }
-    return statement(body.root);
+    try {
+        return statement(body.root);
+    } catch (error) {
+        if (error?.raised !== undefined) {
+            return error;
+        }
+        throw error;
+    }
 }
