@@ -1,16 +1,19 @@
+import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { ClosureBuild } from "../../../core/operations/build.js";
+import { resultOf } from "../../../core/bodies/inputs.js";
 import { Id } from "../../../base/identity/id.js";
 import { filled, type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import { Install, Possible } from "../../../core/bodies/release.js";
-import type { Use, Verified } from "../../../core/bodies/verified.js";
-import { Call } from "../../../core/operations/call.js";
+import { type Subject, type Use, type Verified, useEnd, usePut, useRead } from "../../../core/bodies/verified.js";
+import { Call, ValueTarget } from "../../../core/operations/call.js";
 import { Arithmetic, Compare, Convert, Not, Test, Unary } from "../../../core/operations/compute.js";
 import { Scope } from "../../../core/operations/control.js";
-import type { Operation, OperationId } from "../../../core/operations/operation.js";
-import { Borrow, Copy, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
+import type { Operation, OperationId, OperationRow } from "../../../core/operations/operation.js";
+import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import type { Block } from "../../../core/storage/block.js";
-import { ArmStep, ElementStep, FieldStep, type PlaceId } from "../../../core/storage/place.js";
-import type { Slot, SlotId } from "../../../core/storage/slot.js";
-import { is, type uint32 } from "../../../platform/core.js";
+import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId } from "../../../core/storage/place.js";
+import { type Slot, type SlotId, isLocal, isTemporary } from "../../../core/storage/slot.js";
+import { is, move, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 
 // A widened loan retains its backing. Compare storage with the type actually
@@ -204,4 +207,120 @@ export function jointActivation(
     return (
         is<Id<Slot>>(a) && is<Id<Slot>>(b) && !a.same(b) && immediate(code, fillers, a) && immediate(code, fillers, b)
     );
+}
+
+export function slotOf(code: Verified, subject: Subject): SlotId | null {
+    if (is<Id<Slot>>(subject)) {
+        return subject;
+    }
+    if (is<Id<Place>>(subject)) {
+        const root = code.body.place(subject).root;
+        if (is<Id<Slot>>(root)) {
+            return root;
+        }
+    }
+    return null;
+}
+
+const constructed: uint32 = 1;
+const called: uint32 = 2;
+const other: uint32 = 4;
+
+function initializesClosure(code: Verified, makers: Fillers, use: Use): boolean {
+    const site = use.site;
+    if (!is<Id<OperationRow>>(site)) {
+        return false;
+    }
+    const op = code.body.row(site).operation;
+    if (is<ClosureBuild>(op)) {
+        return true;
+    }
+    if (!is<Write>(op) || wholeSlot(code.body, op.place) === null) {
+        return false;
+    }
+    const source = op.value;
+    return is<Id<Slot>>(source) && isTemporary(code.body.slot(source)) && is<ClosureBuild>(makers.only(source));
+}
+
+function invocation(code: Verified, use: Use, slot: SlotId): boolean {
+    const site = use.site;
+    if (!use.action.same(useRead) || use.order !== 0 || !is<Id<OperationRow>>(site)) {
+        return false;
+    }
+    const op = code.body.row(site).operation;
+    if (!is<Call>(op) || !is<ValueTarget>(op.target)) {
+        return false;
+    }
+    const callee = op.target.callee;
+    return is<Id<Slot>>(callee) && callee.same(slot);
+}
+
+function calleeLoad(code: Verified, makers: Fillers, use: Use, marks: Uint32Vector): boolean {
+    const site = use.site;
+    if (!is<Id<OperationRow>>(site)) {
+        return false;
+    }
+    const op = code.body.row(site).operation;
+    const subject = use.subject;
+    if (!is<Id<Place>>(subject) || wholeSlot(code.body, subject) === null || !is<Borrow | Copy | Move>(op)) {
+        return false;
+    }
+    const slot = resultOf(op);
+    if (slot === null) {
+        return false;
+    }
+    const source = makers.source(slot);
+    return (
+        isTemporary(code.body.slot(slot)) && source !== null && source.same(site) && marks.at(slot.position) === called
+    );
+}
+
+export function directCalls(code: Verified, makers: Fillers): Uint32Vector {
+    let marks = zeros(code.body.slotCount());
+    // Summarize callee temporaries first. Argument reads and end actions
+    // can belong to the same call as the callee, but have distinct roles.
+    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+        const use = code.use(new Id<Use>(i));
+        if (use.action.same(useEnd)) {
+            continue;
+        }
+        const subject = use.subject;
+        const root = slotOf(code, subject);
+        if (root === null) {
+            continue;
+        }
+        const n = root.position;
+        const before = marks.at(n);
+        const local = isLocal(code.body.slot(root));
+        if (use.action.same(usePut)) {
+            if (local) {
+                const first = (before & constructed) === 0 && initializesClosure(code, makers, use);
+                marks.replace(n, before | (first ? constructed : other));
+            }
+        } else if (is<Id<Slot>>(subject)) {
+            marks.replace(n, before | (invocation(code, use, root) ? called : other));
+        } else if (!local) {
+            marks.replace(n, other);
+        }
+    }
+    // A local can be borrowed several times for separate direct calls.
+    // A single non-callee use invalidates the permission for the binding.
+    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+        const use = code.use(new Id<Use>(i));
+        const subject = use.subject;
+        if (!is<Id<Place>>(subject) || use.action.same(useEnd) || use.action.same(usePut)) {
+            continue;
+        }
+        const root = code.body.place(subject).root;
+        if (is<Id<Slot>>(root) && (marks.at(root.position) & constructed) !== 0) {
+            const role = calleeLoad(code, makers, use, marks) ? called : other;
+            const before = marks.at(root.position);
+            marks.replace(root.position, before | role);
+        }
+    }
+    for (let i: uint32 = 0; i < marks.count(); i += 1) {
+        const direct = marks.at(i) === (constructed | called);
+        marks.replace(i, direct ? 1 : 0);
+    }
+    return move(marks);
 }
