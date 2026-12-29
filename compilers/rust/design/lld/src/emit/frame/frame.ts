@@ -65,6 +65,8 @@ export class Frame {
     iterator: Traversal | null;
     /** [lld] Close destination for a pending suspension. */
     closing: Block | null;
+    /** [lld] An awaited child consumed by wait. Its closed delivery carries its release result. */
+    outstanding: BindingRef | null;
     /** [lld] Contiguous native names and unsealed output, partitioned by lexical block. */
     readonly first: uint32;
     /** [lld] Native local identifier for a stamped binding. */

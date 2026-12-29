@@ -135,3 +135,8 @@ function writeCloseBody(frame: mut<Frame>, page: Source, id: StatementRef, node:
 function writeOffer(frame: mut<Frame>, page: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     design();
 }
+
+/** [lld] Read normal completion at the named sequence fallthrough. Reachability of the event alone does not imply normal completion. */
+function completes(frame: Frame, page: Source, id: StatementRef): boolean {
+    design();
+}

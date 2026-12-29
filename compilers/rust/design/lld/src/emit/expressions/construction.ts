@@ -42,3 +42,8 @@ export function appendRange(
 export function installGroup(frame: mut<Frame>, group: FieldGroup<Use>, value: ExpressionId): void {
     design();
 }
+
+/** [lld] Reserve the constructor receiver's selected native field homes before the first assignment. Only the successful return assembles the class value. */
+export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
+    design();
+}

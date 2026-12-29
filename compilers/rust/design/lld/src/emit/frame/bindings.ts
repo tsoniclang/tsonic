@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { Binding as Name } from "../../tree/binding.js";
 import type { Id } from "@base/identity/id";
 import type { BindingRef } from "@core/bodies/structure";
 import type { borrow, mut, uint32 } from "@platform/core";
@@ -34,7 +35,13 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
 }
 
 /** [lld] Use body.bindings in position order. Choose scalar, Rust reference, stable cell, separate initialized parts or frame field. Honor requiresBacking and the six storage.list demands. A null list never permits specialization. */
-export function homes(tree: mut<Tree>, program: Program, layout: Layout, body: SelectedBody): List<Home> {
+export function homes(
+    tree: mut<Tree>,
+    program: Program,
+    layout: Layout,
+    body: SelectedBody,
+    environment: Id<Name> | null,
+): List<Home> {
     design();
 }
 

@@ -259,13 +259,14 @@ export class Delivery implements ImplicitlyCopyable {
     readonly failed: Block | null;
     readonly closed: Block | null;
 
-    readonly immediate: boolean;
+    /** [lld] For a selected direct child, release the delivered content on cancellation. Null denotes an admitted Task with its own wait. */
+    readonly immediate: uint32 | null;
     constructor(
         task: Id<Expression>,
         target: Id<Binding> | null,
         failed: Block | null,
         closed: Block | null,
-        immediate: boolean,
+        immediate: uint32 | null,
     ) {
         design();
     }
