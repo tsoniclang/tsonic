@@ -29,7 +29,16 @@ import { dutyNothing } from "../state/evidence.js";
 import type { Fallible } from "../obligations/fallible.js";
 import { hole, setState, settle, stateOf, mergedHolding } from "../obligations/holdings.js";
 import { Known, rouse } from "../obligations/known.js";
-import { Departure, Drain, Fill, Misuse, Pause, ReceiverInstall, Replacement } from "../places/journal.js";
+import {
+    Departure,
+    Drain,
+    Fill,
+    FinalizerEntry,
+    Misuse,
+    Pause,
+    ReceiverInstall,
+    Replacement,
+} from "../places/journal.js";
 import { Escapes } from "../effects/escapes.js";
 import { type ListId, noReleases } from "../places/lists.js";
 import type { Recording } from "../state/recording.js";
@@ -676,19 +685,19 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     ): boolean {
         const slot = waiting.slot;
         const edge = waiting.edge;
-        if (edge === null) {
-            return true;
-        }
         if (slot !== null && waiting.failing) {
             setState(this.records.subjects, held, this.records.subjects.slot(slot), full());
-        } else if (slot !== null) {
+        } else if (slot !== null && edge !== null) {
             const writer = this.writers.at(edge.operation.position);
             if (writer !== 0) {
                 this.records.returns.wait(slot, new Id<OperationRow>(writer - 1));
             }
         }
         if (waiting.waits) {
-            this.records.note(new Pause(protect, edge, slot));
+            this.records.note(new FinalizerEntry(protect, held.logged()));
+            if (edge !== null) {
+                this.records.note(new Pause(protect, edge, slot));
+            }
         }
         return true;
     }

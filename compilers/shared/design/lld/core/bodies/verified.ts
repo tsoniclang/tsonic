@@ -299,6 +299,8 @@ export class Facts {
     receiverCompletions: PairIndex;
     /** [lld] Writes with a prior installation on at least one settled incoming path, indexed by operation. */
     priorWrites: PairIndex;
+    /** [lld] Whole slots whose presence differs across settled entries to the same finalizer. */
+    finalizerDifferences: PairIndex;
     live: Arena<LivePlace>;
     frames: Arena<Frame>;
     deliveries: Arena<FrameDelivery>;
@@ -511,6 +513,11 @@ export class Verified {
 
     /** [lld] Read the settled prior installation fact independently of the current occupant. */
     priorWrite(operation: OperationId): boolean {
+        design();
+    }
+
+    /** [lld] Compare all entries of each protected operation, including normal fallthrough. */
+    conditionalAtFinalizer(slot: SlotId): boolean {
         design();
     }
 
