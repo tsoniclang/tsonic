@@ -1,3 +1,4 @@
+import { LocalDeclaration } from "../../core/bodies/builder.js";
 import type { Pause } from "../../core/bodies/links.js";
 import { pause } from "../frame/occurrences.js";
 import { Observe as ObservePhase, Request as RequestPhase } from "../../core/bodies/structure.js";
@@ -33,7 +34,11 @@ export function own(frame: mut<Frame>, locals: Locals): void {
         const input = locals.at(id);
         const name = slotName(input, roleWritten);
         const scope = frame.scope();
-        const slot = frame.builder.local(input.type, ownedPassing, name, scope, false, frame.occurrences.enclosing());
+        const slot = frame.builder.local(
+            input.type,
+            ownedPassing,
+            new LocalDeclaration(name, scope, false, frame.occurrences.enclosing()),
+        );
         const lent = frame.slot(id);
         const place = through(frame, lent);
         frame.emit(new Origin(input.site, roleImplicitCopy), new Copy(slot, place), new ObservePhase());

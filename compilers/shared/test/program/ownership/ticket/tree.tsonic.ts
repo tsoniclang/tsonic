@@ -2,7 +2,7 @@
 // call, wait and exit supplies its own link when the proof is written.
 import { Id } from "../../../../src/base/identity/id.js";
 import type { BodyRows } from "../../../../src/core/bodies/body.js";
-import { Call as Invocation, Wait } from "../../../../src/core/bodies/expressions.js";
+import { CallPoints, Call as Invocation, Wait } from "../../../../src/core/bodies/expressions.js";
 import {
     Child,
     ExpressionRow,
@@ -13,7 +13,14 @@ import {
     Site,
     StatementRow,
 } from "../../../../src/core/bodies/links.js";
-import { Evaluate, Loop, Protected, ReturnValue, Sequence } from "../../../../src/core/bodies/statements.js";
+import {
+    LoopControl,
+    Evaluate,
+    Loop,
+    Protected,
+    ReturnValue,
+    Sequence,
+} from "../../../../src/core/bodies/statements.js";
 import {
     Acquire,
     BindingRef,
@@ -83,8 +90,7 @@ export class TicketTree {
             null,
             null,
             createList<Child>(),
-            new Point(id, 0),
-            new Point(id, 1),
+            new CallPoints(new Point(id, 0), new Point(id, 1)),
         );
         appendRow(this.expressions, new ExpressionRow(new Site(origin, move(phases)), type, move(kind)));
         return id;
@@ -150,7 +156,13 @@ export class TicketTree {
         appendRow<Phase>(phases, new Leave());
         const decision = new Point(test, 3);
         const input = new Child(test, ownedPassing, decision, decision);
-        const kind = new Loop<Child>(null, input, false, body, null, new Point(id, 1), new Point(id, 2));
+        const kind = new Loop<Child>(
+            null,
+            input,
+            false,
+            new LoopControl(body, new Point(id, 1), new Point(id, 2)),
+            null,
+        );
         appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), move(kind)));
         return id;
     }

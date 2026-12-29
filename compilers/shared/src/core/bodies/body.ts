@@ -1,5 +1,13 @@
 import { type BodyStamp, type Point, StatementRef } from "./structure.js";
-import { type ExpressionRow, type Link, type Local, type ScopeRow, type StatementRow, Structure } from "./links.js";
+import {
+    StructureRows,
+    type ExpressionRow,
+    type Link,
+    type Local,
+    type ScopeRow,
+    type StatementRow,
+    Structure,
+} from "./links.js";
 import { Sequence } from "./statements.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -174,10 +182,7 @@ export class BodyRows {
         this.state = new Structure(
             this.owner,
             root,
-            move(statements),
-            move(expressions),
-            move(bindings),
-            move(scopes),
+            new StructureRows(move(statements), move(expressions), move(bindings), move(scopes)),
             move(links),
         );
     }

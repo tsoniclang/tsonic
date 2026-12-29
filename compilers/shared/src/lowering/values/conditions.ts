@@ -29,6 +29,16 @@ export function predicate(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, 
     return constant(frame, rows.expressions.at(id).type, truth(known));
 }
 
+export class Tested implements ImplicitlyCopyable {
+    readonly test: Operand;
+    readonly decision: Point;
+
+    constructor(test: Operand, decision: Point) {
+        this.test = test;
+        this.decision = decision;
+    }
+}
+
 export class Fork implements ImplicitlyCopyable {
     readonly test: Operand;
     readonly decision: Point;
@@ -38,16 +48,15 @@ export class Fork implements ImplicitlyCopyable {
     readonly no: ExpressionId | null;
 
     constructor(
-        test: Operand,
-        decision: Point,
+        condition: Tested,
         slot: SlotId | null,
         yes: ExpressionId | null,
         no: ExpressionId | null,
         mode: PassingMode,
     ) {
         this.mode = mode;
-        this.test = test;
-        this.decision = decision;
+        this.test = condition.test;
+        this.decision = condition.decision;
         this.slot = slot;
         this.yes = yes;
         this.no = no;
@@ -57,18 +66,17 @@ export class Fork implements ImplicitlyCopyable {
         frame: mut<Frame>,
         row: TypedExpression,
         source: Choice | ShortCircuit,
-        test: Operand,
-        decision: Point,
+        condition: Tested,
         mode: PassingMode,
     ): Fork {
         const result = resultOfExpression(frame, row.type, mode);
         if (is<Choice>(source)) {
-            return new Fork(test, decision, result, source.yes, source.no, mode);
+            return new Fork(condition, result, source.yes, source.no, mode);
         }
         if (source.decisive) {
-            return new Fork(test, decision, result, null, source.right, mode);
+            return new Fork(condition, result, null, source.right, mode);
         }
-        return new Fork(test, decision, result, source.right, null, mode);
+        return new Fork(condition, result, source.right, null, mode);
     }
 
     arm(frame: mut<Frame>, row: TypedExpression, value: Taken | null): Block {

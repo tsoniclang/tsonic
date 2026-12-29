@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { changes } from "../src/history.mjs";
 import { models } from "../src/verify.mjs";
@@ -192,5 +192,57 @@ test("a writer resolves @command against the supplied command in the checkout an
     assert.throws(
         () => design("check", "--moving", ...args),
         error => error.stderr.includes("missing command module missing.ts"),
+    );
+});
+
+test("a grouped native writer resolves its complete design and checks real steps in nested files", () => {
+    const { cwd, git, design } = repository();
+    const write = (path, text) => {
+        mkdirSync(join(cwd, path, ".."), { recursive: true });
+        writeFileSync(join(cwd, path), text);
+    };
+    const writer = "compilers/rust";
+    const args = ["--component", "rust", writer + ":src,host", writer + "/design/lld"];
+    const check = (...more) => design("check", "--moving", ...args, ...more);
+    const shared = "export class SourceText { readonly n: uint32; constructor(n: uint32) { this.n = n; } }";
+    // The compiler supplies the portable arithmetic declarations at link time.
+    const bits = readFileSync(resolve(import.meta.dirname, "../../../compilers/shared/src/platform/bits.ts"), "utf8");
+    write("compilers/shared/src/platform/bits.ts", bits);
+    write("compilers/shared/design/lld/platform/bits.ts", bits);
+    write("compilers/shared/src/platform/text.ts", shared);
+    write("compilers/shared/design/lld/platform/text.ts", shared);
+    write("cli/command/src/answer.ts", "export class Answer {}");
+    const host =
+        'import {SourceText} from "./text.js"; export function decode(s: SourceText): SourceText { return s; }';
+    const entry =
+        'import {Answer} from "@command/answer"; import {SourceText} from "@platform/text"; export function use(s: SourceText, a: Answer): SourceText { return s; }';
+    write(writer + "/host/decode.ts", host);
+    write(writer + "/src/nested/main.ts", entry);
+    design("generate", ...args);
+    assert.match(check(), /0 errors/);
+    git("add", "compilers", "cli");
+    git("commit", "-qm", "initial grouped design");
+    write("cli/command/src/answer.ts", "export class Answer {} // note");
+    git("add", "cli");
+    git("commit", "-qm", "provider edit");
+    write("compilers/shared/design/lld/platform/text.ts", "export class Other {}");
+    assert.throws(
+        () => check(),
+        err => err.stderr.includes("rule 1"),
+    );
+    assert.match(check("--range", "HEAD^..HEAD"), /0 errors/);
+    write("compilers/shared/design/lld/platform/text.ts", shared);
+    write(
+        writer + "/design/lld/src/nested/main.ts",
+        'import { design } from "../../design.js"; ' + entry.replace("return s;", "use(s, a); design();"),
+    );
+    assert.throws(
+        () => check(),
+        err => /rule 4 .*use\(s, a\)/.test(err.stderr),
+    );
+    write(writer + "/design/lld/host/decode.ts", host.replace("./text", "./missing"));
+    assert.throws(
+        () => check(),
+        err => err.stderr.includes("rule 1") && err.stderr.includes("missing"),
     );
 });

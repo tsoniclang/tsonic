@@ -127,9 +127,13 @@ export class Signature {
     readonly receiver: BindingRef | null;
     /** [lld] Formal bindings in argument order. */
     readonly parameters: List<BindingRef>;
-    /** [lld] Captured bindings in acquisition order. */
+    /** [lld] Logical captured bindings, in acquisition order, independent of the native carrier. */
     readonly captures: List<BindingRef>;
-    /** [lld] Additional checked ABI inputs. */
+    /** [lld]
+     * Include exactly one Environment for a closure with a retained hidden
+     * environment input. Its binding names the carrier, never an individual
+     * capture. Omit it when erased. Executor demand is independent.
+     */
     readonly implicit: List<Implicit>;
     /** [lld] Closed output contract. */
     readonly result: Result;
@@ -343,7 +347,15 @@ export class Sharing implements ImplicitlyCopyable {
     readonly captured: boolean;
     /** [lld] Supply `Storage.changedAfterCapture` at construction. */
     readonly changedAfterCapture: boolean;
-    constructor(addressRequired: boolean, sharedCell: boolean, captured: boolean, changedAfterCapture: boolean) {
+    /** [lld] Supply the selected mutable input's Storage.replacesInput. */
+    readonly replacesInput: boolean;
+    constructor(
+        addressRequired: boolean,
+        sharedCell: boolean,
+        captured: boolean,
+        changedAfterCapture: boolean,
+        replacesInput: boolean,
+    ) {
         design();
     }
 }
@@ -367,8 +379,10 @@ export class Lifetime implements ImplicitlyCopyable {
 export class Storage {
     /** [lld]
      * Require the address of this binding exactly when a loan of the binding
-     * itself is stored, returned, captured by reference, held across another
-     * use or supplied to a mutable input. Preserve identity when a loan is
+     * itself needs a location beyond lexical capture, for example when
+     * stored, returned, held across another use or supplied to a mutable
+     * input. Lexical capture alone, even of a changing binding, imposes no
+     * address obligation. Preserve identity when a loan is
      * retained for comparison or as the source of another loan. An immediate
      * read, suspension or a loan of a projected element alone does not require
      * the address of the containing binding. Preserve the actual loan and its
@@ -376,6 +390,13 @@ export class Storage {
      * Only sharedCell requires aliases to share a mutable cell.
      */
     readonly addressRequired: boolean;
+    /** [lld]
+     * True exactly when this mutable receiver or parameter may have its whole
+     * referent replaced by this body, directly or through a forwarded loan.
+     * Writing a field or element alone does not replace the input. False for
+     * other bindings. Binding.mutable describes permission, not this effect.
+     */
+    readonly replacesInput: boolean;
     /** [lld] Aliases must observe the same mutable cell. Capturing a value alone does not require one. */
     readonly sharedCell: boolean;
     /** [lld] A selected closure captures this binding. */
