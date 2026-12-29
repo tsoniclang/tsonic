@@ -441,7 +441,9 @@ export class Workers {
             } else {
                 const external = rows.externals.at(target);
                 if (!external.rules.effects.independent) {
-                    return this.refuse(syntax.span(external.origin.node), null);
+                    const site = syntax.span(external.origin.node);
+                    this.reports.report(Finding.thread(site, null, external.name));
+                    return false;
                 }
             }
         }

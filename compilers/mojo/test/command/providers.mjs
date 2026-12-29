@@ -149,7 +149,7 @@ test("a checked subscription carries its own answer through the private entry dr
         `import { attr, native } from "lang:attributes";
 type Delivered = (error: owned<Error | null>) => void;
 type Register = (resume: owned<Delivered>) => void;
-attr(native({ runtime: "task.suspend", thread: "program", requires: "nothing",
+attr(native({ runtime: "task.suspend", thread: "any", executor: "caller", requires: "nothing",
     reenters: true, fails: true, failslater: true, failsclose: true }), {
     register: native({ keeps: false, calls: ["during"], accepts: "native" }),
     detach: native({ keeps: true, calls: ["later"], accepts: "native" })

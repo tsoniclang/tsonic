@@ -79,6 +79,19 @@ for (const name of applications) {
     );
 }
 
+test("the case launcher actually calls an asynchronous main", () => {
+    const result = runProgram(
+        {
+            "console.ts": "export declare function print(text: string): void;",
+            "main.ts": `import { print } from "./console.js";
+            async function message(): Task<string> { return "async entry"; }
+            export async function main(): Task<void> { print(await message()); }`,
+        },
+        [],
+    );
+    assert.deepEqual(result, { code: 0, output: "async entry\n", errors: "" });
+});
+
 test("one million ended awaits and a thousand nested tasks", () => {
     const folder = compile(`
 async function one(): Task<int32> { return 1; }

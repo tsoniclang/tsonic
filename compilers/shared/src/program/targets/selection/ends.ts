@@ -48,13 +48,11 @@ function proven(program: Program, bodies: BodyList, dispatch: Dispatch, outside:
 export class SelectedEnds {
     private readonly empty: Uint32Vector;
     private readonly work: Uint32Vector;
-    private readonly failures: Uint32Vector;
 
     constructor(program: Program, bodies: BodyList, contents: TypeContents, dispatch: Dispatch, outside: Outside) {
         const empty = proven(program, bodies, dispatch, outside);
         const count = program.types.count();
         let work = zeros(count);
-        let failures = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             if (empty.at(i) !== 0) {
                 continue;
@@ -63,15 +61,10 @@ export class SelectedEnds {
             if (contents.directVisible(type)) {
                 work.replace(i, 1);
             }
-            if (contents.directFailure(type)) {
-                failures.replace(i, 1);
-            }
         }
         contents.owned().spreadExcept(work, empty);
-        contents.owned().spreadExcept(failures, empty);
         this.empty = move(empty);
         this.work = move(work);
-        this.failures = move(failures);
     }
 
     environmentFree(type: TypeId): boolean {
@@ -79,9 +72,6 @@ export class SelectedEnds {
     }
     visible(type: TypeId): boolean {
         return this.work.at(type.position) !== 0;
-    }
-    throws(type: TypeId): boolean {
-        return this.failures.at(type.position) !== 0;
     }
 
     spread(contents: TypeContents, active: mut<Uint32Vector>): void {

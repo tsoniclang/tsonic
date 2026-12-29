@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Settle entry failure for one selection from the checked dependencies and deliveries
+ * Owns: Settle invocation and release failure together for one selection from checked paths, hooks and owned parts
  * Excludes: Checking source or planning cleanup
  */
 
@@ -12,15 +12,26 @@ import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { DemandIndex } from "../../rows/demand.js";
 import type { Program } from "../../rows/program.js";
 import type { Outside } from "../../types/outside.js";
+import type { TypeContents } from "../../types/type-contents.js";
 import { type Dispatch } from "./dispatch.js";
 import type { SelectedEnds } from "./ends.js";
 
 export class Failures {
-    constructor(program: Program, index: DemandIndex, dispatch: Dispatch, outside: Outside, ends: SelectedEnds) {
+    constructor(
+        program: Program,
+        index: DemandIndex,
+        dispatch: Dispatch,
+        outside: Outside,
+        contents: TypeContents,
+        ends: SelectedEnds,
+    ) {
         design();
     }
 
     body(number: uint32): boolean {
+        design();
+    }
+    release(type: TypeId): boolean {
         design();
     }
     value(type: TypeId): boolean {

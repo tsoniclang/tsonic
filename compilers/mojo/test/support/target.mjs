@@ -35,7 +35,7 @@ const later = `import { attr, native } from "lang:attributes";
 import { accept } from "case:frame";
 type Register = (resume: owned<(error: owned<Error | null>) => void>) => void;
 type Detach = () => void;
-attr(native({ runtime: "task.suspend", thread: "program", executor: "caller", requires: "nothing",
+attr(native({ runtime: "task.suspend", thread: "any", executor: "caller", requires: "nothing",
     reenters: true, fails: true, failslater: true, failsclose: true }), {
     register: native({ keeps: false, calls: ["during"], accepts: "native" }),
     detach: native({ keeps: true, calls: ["later"], accepts: "native" })

@@ -134,6 +134,7 @@ export interface Evidence {
     mayFail(external: ExternalId): boolean;
     executionMayFail(external: ExternalId): boolean;
     closeMayFail(external: ExternalId): boolean;
+    externalName(external: ExternalId): string;
     independent(external: ExternalId): boolean;
     // A function or interface without Send can enter from this operation.
     supplies(external: ExternalId): boolean;

@@ -185,6 +185,7 @@ export class Selection {
     readonly issue: SelectionIssue | null;
     readonly driver: Driver;
     private readonly executor: Reached;
+    private readonly programThread: Uint32Vector;
 
     constructor(program: Program, entries: owned<List<Entry>>) {
         const bodies = new BodyList(program);
@@ -236,9 +237,14 @@ export class Selection {
         this.demand = move(demand);
         this.names = new TypeNames(program, entries);
         this.executor = move(executor);
+        let tied = zeros(bodies.count);
+        for (let i: uint32 = 0; i < program.rows.programThread.count(); i += 1) {
+            tied.replace(program.rows.programThread.at(i), 1);
+        }
+        this.programThread = move(tied);
         this.driver = selectedDriver(program.driverRoots, index, this.executor);
         const ends = new SelectedEnds(program, bodies, contents, dispatch, outside);
-        this.failures = new Failures(program, index, dispatch, outside, ends);
+        this.failures = new Failures(program, index, dispatch, outside, contents, ends);
         this.ends = move(ends);
         this.dispatch = move(dispatch);
         this.obligations = duties(program, bodies, contents, index, outside);
@@ -257,6 +263,10 @@ export class Selection {
         return locatedIssue(graph, this.index, demand.origin, demand.body, reason);
     }
 
+    // Includes calls and cleanup. An executor loan alone does not tie a body to the program thread.
+    needsProgramThread(body: uint32): boolean {
+        return this.programThread.at(body) !== 0;
+    }
     needsExecutor(body: uint32): boolean {
         return this.executor.body(body);
     }
