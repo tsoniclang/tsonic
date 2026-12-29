@@ -201,7 +201,7 @@ const schema = {
     InstallValue: { destination: "Location", source: "?Index", at: "Point" },
     Region: { scope: "ScopeRef", initial: "Change", form: "?Region" },
     Ordered: { ends: "OrderedEnd" },
-    OrderedEnd: { work: "?Work", condition: "Guard", before: "Change", activeFrom: "Point" },
+    OrderedEnd: { work: "?Work", condition: "Guard", before: "Change", activeFrom: "?Acquisition" },
     General: { steps: "?Step" },
     Guarded: { sample: "Guard", yes: "StepRef", no: "StepRef" },
     Action: { work: "?Work", before: "Change", success: "StepRef", failure: "Departure" },

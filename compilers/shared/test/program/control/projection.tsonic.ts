@@ -1,4 +1,4 @@
-import { BindingRef, BodyStamp, Point, ScopeRef } from "../../../src/core/bodies/structure.js";
+import { BindingRef, BodyStamp, type Enter, Point, ScopeRef } from "../../../src/core/bodies/structure.js";
 import { is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import { SourceSite } from "../../../src/program/rows/program.js";
@@ -41,10 +41,10 @@ import {
 import { CleanupPlan } from "../../../src/program/targets/control/projection.js";
 import { ownedPassing } from "../../../src/types/rows/type-rows.js";
 
-function acquisitions(): List<Point | null> {
-    let result = createList<Point | null>();
-    appendRow<Point | null>(result, null);
-    appendRow<Point | null>(result, null);
+function acquisitions(): List<Enter | Point | null> {
+    let result = createList<Enter | Point | null>();
+    appendRow<Enter | Point | null>(result, null);
+    appendRow<Enter | Point | null>(result, null);
     return move(result);
 }
 

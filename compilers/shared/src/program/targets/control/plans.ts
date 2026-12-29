@@ -1,4 +1,4 @@
-import type { Verified } from "../../../core/bodies/verified.js";
+import { useTake, type Verified } from "../../../core/bodies/verified.js";
 import type { Child, ScopeRow } from "../../../core/bodies/links.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
@@ -6,6 +6,7 @@ import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.j
 import {
     type Action as ProofAction,
     type ActionId,
+    Always,
     ByFlag,
     EndRemaining,
     FailedEnd,
@@ -24,13 +25,13 @@ import {
     type StartId,
 } from "../../../core/bodies/release.js";
 import { Declare } from "../../../core/bodies/statements.js";
-import { BindingRef, type Point, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
+import { BindingRef, Enter, type Point, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
 import { ClosingBody, Raising, Value } from "../../../core/bodies/ways.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Cleanup as Duty } from "../../../core/storage/layout.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
-import { Move, Write as Store } from "../../../core/operations/transfer.js";
-import { Slot, type SlotId } from "../../../core/storage/slot.js";
+import { Write as Store } from "../../../core/operations/transfer.js";
+import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../../core/storage/slot.js";
 import {
     type borrow,
     type owned,
@@ -74,6 +75,7 @@ import type { Departures } from "./departures.js";
 import { Change, type Component, EntryKey, Guard, Location } from "./events.js";
 import type { Observations } from "./observations.js";
 import { CleanupPlan } from "./projection.js";
+import { slotOf } from "./storage.js";
 
 function scope(view: Observations, id: ScopeId): ScopeRef {
     const scopes: borrow<List<ScopeRow>> = view.code.body.structure().scopes;
@@ -548,20 +550,81 @@ function occupied(code: Verified, op: OperationId): boolean {
     return found;
 }
 
-// Only the declaration can start the interval. Transfer of the whole
-// owner or one part breaks it even if a later store fills the hole.
-function acquisitions(view: Observations, count: uint32): List<Point | null> {
+// Count independent exits, including empty ones, and the whole ends
+// they unconditionally select. Failure partway through an exit continues
+// that exit in its own scope but can start a new one in an outer scope.
+class Activations {
+    private crossings: Uint32Vector;
+    private ends: Uint32Vector;
+
+    constructor(code: Verified) {
+        this.crossings = zeros(code.body.scopeCount());
+        this.ends = zeros(code.body.slotCount());
+    }
+
+    cross(this: mut<Activations>, code: Verified, start: StartId, index: uint32): void {
+        const row = code.exit(code.at(code.exits(start), index));
+        const site = code.start(start).site;
+        if (is<FailedEnd>(site) && code.action(site.action).scope.same(row.scope)) {
+            return;
+        }
+        const scope = row.scope.position;
+        const paths = this.crossings.at(scope);
+        this.crossings.replace(scope, paths + 1);
+        let at = row.first;
+        while (at !== null && !equal(at, row.after)) {
+            const action = code.action(at);
+            const work = action.work;
+            at = action.then;
+            if (!is<RunEnd>(work)) {
+                continue;
+            }
+            const step = code.release(work.step);
+            const place = code.body.place(step.place);
+            const root = place.root;
+            if (
+                is<Always>(step.when) &&
+                place.steps.count === 0 &&
+                is<Id<Slot>>(root) &&
+                code.body.slot(root).scope.same(row.scope)
+            ) {
+                const count = this.ends.at(root.position);
+                this.ends.replace(root.position, count + 1);
+            }
+        }
+    }
+
+    whole(code: Verified, id: SlotId): boolean {
+        const slot = code.body.slot(id);
+        const exits = this.crossings.at(slot.scope.position);
+        return (
+            exits > 0 &&
+            exits === this.ends.at(id.position) &&
+            slot.content.owned() &&
+            is<InputSlot | CaptureSlot>(slot.role)
+        );
+    }
+}
+
+// A transfer of the whole owner or one part breaks the interval even
+// if a later store fills the hole. Occupied replacement preserves it.
+function acquisitions(view: Observations, count: uint32, active: Activations): List<Enter | Point | null> {
     const code: borrow<Verified> = view.code;
     const tree = code.body.structure();
     let writes = zeros(code.body.slotCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
-        if (is<Move>(op)) {
-            const moved = code.body.place(op.place).root;
-            if (is<Id<Slot>>(moved)) {
-                writes.replace(moved.position, 2);
+        const uses = code.uses(id);
+        for (let j: uint32 = 0; j < uses.count; j += 1) {
+            const use = code.use(code.at(uses, j));
+            if (use.action.same(useTake)) {
+                const moved = slotOf(code, use.subject);
+                if (moved !== null) {
+                    writes.replace(moved.position, 2);
+                }
             }
-        } else if (is<Store>(op)) {
+        }
+        if (is<Store>(op)) {
             const place = code.body.place(op.place);
             const root = place.root;
             if (is<Id<Slot>>(root) && place.steps.count === 0) {
@@ -576,20 +639,23 @@ function acquisitions(view: Observations, count: uint32): List<Point | null> {
             }
         }
     }
-    let answer = createList<Point | null>();
+    let answer = createList<Enter | Point | null>();
     for (let i: uint32 = 0; i < count; i += 1) {
-        let at: Point | null = null;
+        let at: Enter | Point | null = null;
         if (i < rowCount(tree.bindings)) {
             const local = rowAt(tree.bindings, i);
             const declared = local.declaration;
-            if (declared !== null && writes.at(local.slot.position) === 1) {
+            const changes = writes.at(local.slot.position);
+            if (changes === 0 && active.whole(code, local.slot)) {
+                at = new Enter();
+            } else if (declared !== null && changes === 1) {
                 const row = rowAt(tree.statements, declared.position);
                 if (is<Declare<Child>>(row.kind) && row.kind.initial !== null && row.kind.binding.position === i) {
                     at = view.point(row.kind.complete);
                 }
             }
         }
-        appendRow<Point | null>(answer, at);
+        appendRow<Enter | Point | null>(answer, at);
     }
     return move(answer);
 }
@@ -616,6 +682,7 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
     }
     let entries = createList<Entry>();
     let arrivals = createList<boolean>();
+    let active = new Activations(code);
     let regions = createList<Region | null>();
     let locals = createList<Local>();
     let steps = createList<List<Step>>();
@@ -635,6 +702,9 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
         const request = new Request(exits, installs, id);
         for (let j: uint32 = first; j <= count; j += 1) {
             const part = segment(exits, id, j);
+            if (j > 0) {
+                active.cross(code, id, j - 1);
+            }
             if (rowCount(entries) !== part.key.position) {
                 return null;
             }
@@ -676,5 +746,5 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
         appendRow(entries, new Entry(route, createList<Guard>(), createList<Change>(), null, null));
     }
     const all = new Cleanup(view.owner, move(entries), move(regions), plans(steps));
-    return new CleanupPlan(move(all), acquisitions(view, bindingCount));
+    return new CleanupPlan(move(all), acquisitions(view, bindingCount, active));
 }
