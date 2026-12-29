@@ -496,6 +496,21 @@ test("transferable callables prove captures and cannot regain erased guarantees"
     contract(shape + job + `export function f():Job {const b=new Local();return () => b.area();}`, "SEND01");
 });
 
+test("a written signature selects the operator declaration without lending its facts to a namesake", () => {
+    const facts =
+        'native({ thread: "any", requires: "nothing", fails: false, reenters: false, receiver: { escapes: "no" } })';
+    const source = `attr(native({ category: "owner", release: "platform" }), { "clone()": ${facts} });
+        export declare class Counter implements Clone { [operators.clone](this: Counter): Counter; }`;
+    contract(source);
+    contract(source.replace('"clone()"', "clone"), "ATTR02");
+    contract(source.replace('"clone()"', '"clone(int32)"'), "ATTR02");
+    const both = source.replace("[operators.clone]", "clone(this: Counter): Counter; [operators.clone]");
+    contract(both, "ATTR02");
+    contract(both.replace('"clone()"', "clone"), "EXTERNAL01");
+    const distinct = source.replace("[operators.clone]", "clone(this: Counter, x: int32): Counter; [operators.clone]");
+    contract(distinct.replace('"clone()":', `clone: ${facts}, "clone()":`));
+});
+
 test("native evidence uses the directive, marker, member and parameter identities", () => {
     const select = `import { attr as mark, native as rules } from "lang:attributes";
         mark(rules({ category: "owner", release: "platform" }), {
