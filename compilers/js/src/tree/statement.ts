@@ -1,6 +1,7 @@
 import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Binding, Label } from "./binding.js";
+import type { Run } from "./run.js";
 import type { Block } from "./block.js";
 import type { Expression } from "./expression.js";
 
@@ -18,6 +19,18 @@ export class Constant implements ImplicitlyCopyable {
 
     constructor(binding: Id<Binding>, value: Id<Expression>) {
         this.binding = binding;
+        this.value = value;
+    }
+}
+
+export class ArrayPattern implements ImplicitlyCopyable {
+    readonly bindings: Run<Binding>;
+    readonly rest: boolean;
+    readonly value: Id<Expression>;
+
+    constructor(bindings: Run<Binding>, rest: boolean, value: Id<Expression>) {
+        this.bindings = bindings;
+        this.rest = rest;
         this.value = value;
     }
 }
@@ -206,6 +219,7 @@ export class Tail implements ImplicitlyCopyable {
 export type Statement =
     | Evaluate
     | Constant
+    | ArrayPattern
     | Variable
     | Return
     | Raise

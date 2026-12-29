@@ -5,7 +5,7 @@ import type { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
 import type { Binding, Label } from "./binding.js";
 import { Block } from "./block.js";
-import type { Expression, FieldValue } from "./expression.js";
+import type { Anonymous, Arrow, Expression, FieldValue } from "./expression.js";
 import { type Mark, RowMarks } from "./mark.js";
 import type { Method, ModuleItem } from "./module.js";
 import { Rows } from "./rows.js";
@@ -83,6 +83,14 @@ export class Tree {
     markAt(number: uint32): Mark | null {
         return number === 0 ? null : this.marks.at(new Id<Mark>(number - 1));
     }
+    reserveFunction(this: mut<Tree>): Id<Expression> {
+        return this.expressions.reserve();
+    }
+
+    completeFunction(this: mut<Tree>, id: Id<Expression>, value: Arrow | Anonymous): void {
+        this.expressions.complete(id, value);
+    }
+
     ofExpression(id: Id<Expression>): uint32 {
         return this.ofExpressions.at(id.position, this.current);
     }

@@ -41,6 +41,7 @@ import type { Run } from "../tree/run.js";
 import {
     Break,
     Caught,
+    ArrayPattern,
     Constant,
     Continue,
     DoWhile,
@@ -521,6 +522,10 @@ export class Code {
             const row = this.tree.statement(block, position);
             if (is<Constant>(row)) {
                 this.declare(row.binding);
+            } else if (is<ArrayPattern>(row)) {
+                for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
+                    this.declare(this.tree.bindings.item(row.bindings, i));
+                }
             } else if (is<Variable>(row)) {
                 this.declare(row.binding);
             }
@@ -541,6 +546,9 @@ export class Code {
         }
         if (is<Constant>(row)) {
             return this.constant(row.binding, row.value);
+        }
+        if (is<ArrayPattern>(row)) {
+            return this.arrayPattern(row);
         }
         if (is<Variable>(row)) {
             return this.variable(row);
@@ -624,6 +632,18 @@ export class Code {
         this.name(binding);
         this.out.text(" = ");
         this.expression(value, assignmentStrength);
+        this.out.text(";");
+    }
+
+    private arrayPattern(this: mut<Code>, row: ArrayPattern): void {
+        this.out.text("const [");
+        for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
+            if (i !== 0) this.out.text(", ");
+            if (row.rest && i + 1 === row.bindings.count) this.out.text("...");
+            this.name(this.tree.bindings.item(row.bindings, i));
+        }
+        this.out.text("] = ");
+        this.expression(row.value, assignmentStrength);
         this.out.text(";");
     }
 
