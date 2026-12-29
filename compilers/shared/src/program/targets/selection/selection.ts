@@ -105,7 +105,6 @@ function selectedDriver(roots: Driver, index: DemandIndex, executor: Reached): D
     return new Driver(
         index.driver,
         executor.any() ? roots.executor : null,
-        selectedExternal(index, roots.uncaught),
         selectedExternal(index, roots.host),
         selectedExternal(index, roots.claim),
     );

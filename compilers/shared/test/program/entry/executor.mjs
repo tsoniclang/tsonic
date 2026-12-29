@@ -40,8 +40,6 @@ export function withDriver(api, project, name) {
         `
         attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
         declare function open(): Executor;
-        attr(native({ runtime: "task.uncaught", thread: "program", requires: "nothing", reenters: true, fails: false }), { error: native({ keeps: true }) });
-        export declare function uncaught(error: owned<Error>): void;
         export function drive(job: owned<once<() => void>>): void { const e = open(); e.enter(move(job)); }
         export function drive(job: owned<once<() => Task<void>>>): void {
             const e = open();
@@ -49,7 +47,6 @@ export function withDriver(api, project, name) {
         }`;
     api.addModule(project, "driver", "executor.ts", Buffer.from(text));
     api.addDriver(project, "executor", "driver", "executor.ts", "Executor");
-    api.addDriver(project, "uncaught", "driver", "executor.ts", "uncaught");
     api.addDriver(project, "launch", "driver", "executor.ts", "drive");
     addFrame(api, project);
     const checked = api.checkSource(project);

@@ -470,8 +470,7 @@ export class Invocations {
             }
             const node = this.nodes.external(id);
             const external = program.external(id);
-            const driver = program.driverRoots;
-            if (external.rules.effects.needsExecutor || (driver.uncaught !== null && driver.uncaught.same(id))) {
+            if (external.rules.effects.needsExecutor) {
                 this.executor.replace(node, 1);
             }
             const signature = external.signature;

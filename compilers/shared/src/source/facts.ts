@@ -388,9 +388,6 @@ class RuntimeRole implements ImplicitlyCopyable {
         if (key === roleTaskSuspend.key) {
             return roleTaskSuspend;
         }
-        if (key === roleTaskUncaught.key) {
-            return roleTaskUncaught;
-        }
         if (key === roleFailureHost.key) {
             return roleFailureHost;
         }
@@ -448,7 +445,6 @@ export const roleSimdPacked = new RuntimeRole("simd.Packed", true);
 export const roleGpuLaunch = new RuntimeRole("gpu.launch", false);
 export const roleTargetLinux = new RuntimeRole("target.linux", false);
 export const roleTaskSuspend = new RuntimeRole("task.suspend", false);
-export const roleTaskUncaught = new RuntimeRole("task.uncaught", false);
 export const roleFailureHost = new RuntimeRole("failure.host", false);
 export const roleFailureClaim = new RuntimeRole("failure.claim", false);
 export const roleMemoryList = new RuntimeRole("memory.list", false);
