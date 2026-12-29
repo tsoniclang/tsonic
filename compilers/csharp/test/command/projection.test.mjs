@@ -38,7 +38,6 @@ function run(cwd, caller) {
         join(cwd, "Probe.cs"),
         `using System;
 using Api = ${owner};
-${manifest.host ? "using CallerHost = " + manifest.host + ";" : ""}
 ${typeof caller === "function" ? caller(manifest) : caller}`,
     );
     const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {
@@ -259,14 +258,14 @@ export declare function mark():void;`,
     run(
         cwd,
         `class Probe {
-    static void Main() => CallerHost.Run(async () => {
+    static async System.Threading.Tasks.Task Main() {
         var x = await Api.open(17);
         if (Api.read(x) != 17) throw new Exception("lost owner");
         if (probe.Counter.Calls != 0) throw new Exception("early cleanup");
         x.Dispose();
         x.Dispose();
         if (probe.Counter.Calls != 1) throw new Exception("cleanup count");
-    });
+    }
 }`,
     );
 });
@@ -291,7 +290,7 @@ export async function* words(): AsyncSequence<string> { yield "alpha"; yield "be
     run(
         cwd,
         `class Probe {
-    static void Main() => CallerHost.Run(async () => {
+    static async System.Threading.Tasks.Task Main() {
         var values = Api.numbers();
         using (var e = values.GetEnumerator()) {
             if (!e.MoveNext() || e.Current != 2) throw new Exception("first");
@@ -303,7 +302,7 @@ export async function* words(): AsyncSequence<string> { yield "alpha"; yield "be
         if (text != "alphabeta") throw new Exception("all");
         await using var early = Api.words().GetAsyncEnumerator();
         if (!await early.MoveNextAsync() || early.Current != "alpha") throw new Exception("early");
-    });
+    }
 }`,
     );
 });
@@ -546,7 +545,7 @@ export function run(n:int32):int32 {
     );
     execFileSync("dotnet", ["restore", "Example.csproj"], { cwd, timeout: 30000 });
     run(cwd, manifest => {
-        assert.equal(manifest.host, null);
+        assert.equal(manifest.exports[0].executor, null);
         return `class Probe { static void Main() { if(Api.run(17)!=3) throw new Exception(); } }`;
     });
 });

@@ -636,7 +636,7 @@ class Probe : IDisposable {
     public void Dispose() { ++count; }
     int Take() => 9;
     int Add(int x) => x + 4;
-    static void Main() => ${manifest.host}.Run(async () => {
+    static async System.Threading.Tasks.Task Main() {
         var p = new Probe();
         int x = 0;
         var ready = ${owner}.set(ref x);
@@ -647,7 +647,7 @@ class Probe : IDisposable {
         if (${owner}.read(new() { @é = 5 }) != 5) throw new Exception("name");
         if (${owner}.apply(p.Add) != 5 || p.count != 0) throw new Exception("lent");
         if (${owner}.run(p.Take) != 9 || p.count != 1) throw new Exception("owned");
-    });
+    }
 }`,
     );
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
