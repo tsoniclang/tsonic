@@ -2,7 +2,7 @@ export class Bytes {
     readonly data: uint8[];
     readonly size: uint32;
     constructor(data: owned<uint8[]>) {
-        this.size = data.count;
+        this.size = data.len();
         this.data = move(data);
     }
     check(at: uint32, length: uint32): void {
@@ -24,13 +24,13 @@ export class Bytes {
         let bytes: uint8[] = [];
         for (let i = at; i < end; i += 1) {
             if (this.byte(i) === 0) {
-                const result = string.fromBytes(bytes);
+                const result = fromBytes(bytes);
                 if (result === null) {
                     throw new Error("Invalid UTF-8 in metadata");
                 }
                 return result;
             }
-            bytes.add(this.data[i]);
+            bytes.push(this.data[i]);
         }
         throw new Error("Unterminated metadata string");
     }

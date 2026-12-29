@@ -187,7 +187,7 @@ export function protects(plan: Plan, scope: ScopeId, region: Region, routine: Ro
 export function handler(frame: Frame, scope: ScopeId, region: Region, routine: mut<Routine>): void {
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
         const item = rowAt(region.cases, i);
-        if (!routine.selectedCases.has(`${scope.position}/${item.number}`)) {
+        if (!routine.selectedCases.contains(`${scope.position}/${item.number}`)) {
             continue;
         }
         const start = item.starts.at(0);

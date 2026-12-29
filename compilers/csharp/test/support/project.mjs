@@ -8,6 +8,10 @@ import { join, resolve } from "node:path";
 
 export function application(cwd) {
     installExecutor(cwd);
+    sdkProject(cwd);
+}
+
+export function sdkProject(cwd) {
     writeFileSync(
         join(cwd, "Example.csproj"),
         `<Project Sdk="Microsoft.NET.Sdk">

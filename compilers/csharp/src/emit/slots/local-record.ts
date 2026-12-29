@@ -21,7 +21,7 @@ import { Assign } from "../../tree/statement.js";
 // One closed record has a single representation. A reference field
 // cannot occur in an object, another aggregate or a generic container.
 function candidate(program: Program, item: Struct): boolean {
-    if (item.type.storage() || item.tags.count !== 0 || item.type.separate) {
+    if (item.type.storage() || item.tags.len() !== 0 || item.type.separate) {
         return false;
     }
     if (identity(program, new Id<TypeRow>(item.id))) {
@@ -47,11 +47,11 @@ function nested(program: Program, types: Struct[], names: mut<Set<string>>): voi
             continue;
         }
         for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
-            enclosed.add(program.types.argument(type, j).position);
+            enclosed.insert(program.types.argument(type, j).position);
         }
     }
     for (const item of types) {
-        if (enclosed.has(item.id)) {
+        if (enclosed.contains(item.id)) {
             names.remove(item.type.keyword);
         }
         for (const field of item.fields) {
@@ -79,12 +79,12 @@ function leaves(row: Routine, value: Expression, name: string): boolean {
         return is<Reference>(value.source) && ownedBy(row, value.source, name);
     }
     if (is<Invoke>(value)) {
-        for (let i: uint32 = 0; i < value.arguments.count; i += 1) {
+        for (let i: uint32 = 0; i < value.arguments.len(); i += 1) {
             const arg: borrow<Operand> = value.arguments[i];
             if (!is<Reference>(arg) || !ownedBy(row, arg, name)) {
                 continue;
             }
-            if (i !== 0 || !value.direct || value.native || arg.fields.count !== 0) {
+            if (i !== 0 || !value.direct || value.native || arg.fields.len() !== 0) {
                 return true;
             }
         }
@@ -120,10 +120,10 @@ function local(row: Routine, name: string): boolean {
         if (target === null || !target.address || !ownedBy(row, target, name)) {
             continue;
         }
-        if (!row.constructs || row.receiver === null || row.receiver !== target.slot || target.fields.count !== 1) {
+        if (!row.constructs || row.receiver === null || row.receiver !== target.slot || target.fields.len() !== 1) {
             return false;
         }
-        if (!is<Reference>(item.value) || item.value.constant || item.value.fields.count !== 0) {
+        if (!is<Reference>(item.value) || item.value.constant || item.value.fields.len() !== 0) {
             return false;
         }
         if (row.slots[item.value.slot].mode !== "ref ") {
@@ -138,7 +138,7 @@ function check(tree: Tree, names: mut<Set<string>>): void {
         let seen = new Set<string>();
         for (const slot of row.slots) {
             const name = slot.type.keyword;
-            if (!names.has(name) || !seen.add(name)) {
+            if (!names.contains(name) || !seen.insert(name)) {
                 continue;
             }
             if (!local(row, name)) {
@@ -167,13 +167,13 @@ export function recordCandidates(program: Program, tree: Tree, types: Struct[]):
     let names = new Set<string>();
     for (const item of types) {
         if (candidate(program, item)) {
-            names.add(item.type.keyword);
+            names.insert(item.type.keyword);
         }
     }
-    if (names.count !== 0) {
+    if (names.len() !== 0) {
         nested(program, types, names);
     }
-    if (names.count !== 0) {
+    if (names.len() !== 0) {
         check(tree, names);
     }
     return move(names);
@@ -188,14 +188,14 @@ export function connectRecords(
     edges: mut<Graph>,
 ): Map<string, uint32> {
     let products = new Map<string, uint32>();
-    if (names.count === 0) {
+    if (names.len() === 0) {
         return move(products);
     }
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         const row: borrow<Routine> = tree.methods[i];
-        for (let j: uint32 = 0; j < row.slots.count; j += 1) {
+        for (let j: uint32 = 0; j < row.slots.len(); j += 1) {
             const name = row.slots[j].type.keyword;
-            if (!names.has(name)) {
+            if (!names.contains(name)) {
                 continue;
             }
             const first = products.get(name);
@@ -216,18 +216,18 @@ export function localRecords(
     products: Map<string, uint32>,
     held: Uint32Vector,
 ): void {
-    if (products.count === 0) {
+    if (products.len() === 0) {
         return;
     }
-    for (let i: uint32 = 0; i < types.count; i += 1) {
+    for (let i: uint32 = 0; i < types.len(); i += 1) {
         const first = products.get(types[i].type.keyword);
         if (first !== null && held.at(first) === 0) {
             types[i].stack = true;
         }
     }
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         let row: mut<Routine> = tree.methods[i];
-        for (let j: uint32 = 0; j < row.slots.count; j += 1) {
+        for (let j: uint32 = 0; j < row.slots.len(); j += 1) {
             const first = products.get(row.slots[j].type.keyword);
             if (first !== null && held.at(first) === 0) {
                 row.slots[j].type.stackOnly = true;

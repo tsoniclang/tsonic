@@ -17,7 +17,7 @@ export function known(value: Expression): boolean | null {
     if (is<Literal>(value) && value.type.keyword === "bool") {
         return value.bits.word3 !== 0;
     }
-    if (is<ArmTest>(value) && value.tags.count === 0) {
+    if (is<ArmTest>(value) && value.tags.len() === 0) {
         return false;
     }
     return null;
@@ -46,7 +46,7 @@ export function condition(plan: Plan, id: OperationId): Header | null {
     }
     for (let i: uint32 = 0; i + 1 < scope.body.count; i += 1) {
         const op = plan.code.body.operation(scope.body, i);
-        if (!plan.placement.inside.has(op.position) && !plan.nesting.spares(op)) {
+        if (!plan.placement.inside.contains(op.position) && !plan.nesting.spares(op)) {
             return null;
         }
     }

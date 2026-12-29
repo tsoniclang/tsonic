@@ -137,11 +137,19 @@ Part 9 §5 proves support and exclusion. Never grant a crossing here.
 
 ## 5. Continuations of a thread
 
-Pass the selected caller executor through waits and cleanup. Keep the
-owner and its registration with the pending frame. Publish the waiting
-state before enabling a completion. Recheck a racing signal in the same
-transition. Give each registration a distinct identity or generation.
-Ignore a late signal without touching a later operation.
+Pass the selected caller executor through waits and cleanup. Call the
+selected [frame](../../../shared/design/hld/writers.md#pending-frames)
+once per independent root. Launch holds the main claim. Background has
+no independent claim. A task or asynchronous sequence delivered to a
+library caller has its own root. Keep child awaiters and continuations
+on that root. Publish the waiting state before enabling a notification.
+
+A leaf publishes its result before signalling the root. Only the Send
+wake right may cross threads. On the owner, poll the ready chain
+iteratively. Return true at completion, false on a local wait and null
+on a foreign producer. Recompute this on each poll. Invalidate the
+leaf before close, discard late results and let the package retire
+the root before its single end. Stop during poll takes effect on return.
 
 A CLR notification from another thread can only indicate readiness.
 Delivery resumes on the owning executor. A chain of ready results must
@@ -393,9 +401,12 @@ start exactly once when selected. With no start, an application enters
 its synchronous main directly. A library accepts the caller executor
 where required. A managed wrapper must preserve the same closed type,
 ownership and entry effects. Never install a second executor.
-Return Environment.ExitCode on success and report an unhandled error
-as in the checked program. Send a failure with no caller to the selected
-uncaught entry. Retain its original site and single claim.
+Return Environment.ExitCode on success. If a Fault escapes main or start,
+including a replacement during shutdown, write one `Error: <text>` line
+to standard error and return 1. Route a detached task failure to the
+selected uncaught entry on its executor. Preserve its original site and
+never repeat a rejected claim.
+Neither entry creates a second event loop.
 
 ## 12. Tests
 
@@ -403,9 +414,10 @@ uncaught entry. Retain its original site and single claim.
 
 ## 13. Suspension and background transfer
 
-Both `task.suspend` signatures use their own selected external ids and
-caller executor. Move the registration into its subscription. Install its
-idempotent stop on the current frame. The first resume reserves one
+Both `task.suspend` signatures call the one selected `driver.install` body.
+Forward the executor when demanded, register, detach, question or null,
+and delivery. The package owns the subscription. The waiting frame
+retains the continuation, result and returned stop action. The first resume reserves one
 delivery. It cannot run the continuation inside registration. Registration
 failure invalidates any staged result. Release the callbacks without
 requesting detach or invoking a question in that case.

@@ -1,3 +1,4 @@
+import { rolePointer } from "@source/facts";
 // LLD 6 §21. Only the exact scalar or pointer declared by the native
 // method can cross this boundary. The exposed address has no CLR pointer type.
 import type { Program } from "@program/rows/program";
@@ -34,7 +35,7 @@ function part(program: Program, layout: mut<Layout>, id: TypeId, form: string): 
         return null;
     }
     const head = program.classLayout(id);
-    if (head === null || (head.form.runtime ?? "") !== "pointer.Pointer") {
+    if (head === null || !rolePointer.same(head.form.runtime)) {
         return null;
     }
     const scalar = transport(program, program.types.argument(id, 0));
@@ -63,9 +64,9 @@ export function rawAdapter(
         link.instance ||
         link.access !== "method" ||
         link.omitted !== 0 ||
-        link.fixed.count !== 0 ||
-        link.outputs.count !== 0 ||
-        sig.inputs.count !== link.forms.count
+        link.fixed.len() !== 0 ||
+        link.outputs.len() !== 0 ||
+        sig.inputs.count !== link.forms.len()
     ) {
         return null;
     }
@@ -99,15 +100,15 @@ export function rawAdapter(
         if (slot === null || input.content.mutable()) {
             return null;
         }
-        if (slot.conversion === "Pointer" && result.conversion === "Pointer" && !adapter.pointerOrigin.isEmpty) {
+        if (slot.conversion === "Pointer" && result.conversion === "Pointer" && !adapter.pointerOrigin.isEmpty()) {
             return null;
         }
         let value = slot;
         if (input.content.read()) {
             value.mode = "in ";
         }
-        types.add(value.native);
-        adapter.inputs.add(value);
+        types.push(value.native);
+        adapter.inputs.push(value);
     }
     if (signature !== "0/0(" + types.join(",") + "):" + result.native) {
         return null;

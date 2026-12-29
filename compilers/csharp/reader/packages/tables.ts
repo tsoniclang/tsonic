@@ -50,7 +50,7 @@ function schema(id: uint32): string {
         "method b",
         "42 type",
     ];
-    if (id >= rows.count) {
+    if (id >= rows.len()) {
         throw new Error("Unknown metadata table");
     }
     return rows[id];
@@ -128,22 +128,22 @@ export class Tables {
             if (i >= 45 && present) {
                 throw new Error("Unsupported metadata table");
             }
-            this.counts.add(count);
+            this.counts.push(count);
         }
         for (let i: uint32 = 0; i < 45; i += 1) {
-            this.starts.add(at);
+            this.starts.push(at);
             let width: uint32 = 0;
             for (const field of schema(i).split(" ")) {
                 const size = this.size(field, b.byte(start + 6));
-                this.columns.add(width);
-                this.sizes.add(size);
+                this.columns.push(width);
+                this.sizes.push(size);
                 width += size;
             }
-            while (this.columns.count % 10 !== 0) {
-                this.columns.add(0);
-                this.sizes.add(0);
+            while (this.columns.len() % 10 !== 0) {
+                this.columns.push(0);
+                this.sizes.push(0);
             }
-            this.widths.add(width);
+            this.widths.push(width);
             if (at > this.end || this.counts[i] > (this.end - at) / width) {
                 throw new Error("Invalid table extent");
             }
@@ -167,9 +167,9 @@ export class Tables {
             return (flags & 4) === 0 ? 2 : 4;
         }
         const parts = coded(field).split(" ");
-        const tags = uint32.parse(parts[0]) ?? 1;
-        for (let i: uint32 = 1; i < parts.count; i += 1) {
-            if (this.counts[uint32.parse(parts[i]) ?? 0] >= 65536 / tags) {
+        const tags = parseUint32(parts[0]) ?? 1;
+        for (let i: uint32 = 1; i < parts.len(); i += 1) {
+            if (this.counts[parseUint32(parts[i]) ?? 0] >= 65536 / tags) {
                 return 4;
             }
         }

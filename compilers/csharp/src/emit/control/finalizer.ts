@@ -37,7 +37,7 @@ export function depart(code: Verified, route: RouteId, leaving: boolean, routine
             }
             const passage = binding(code, current, arrival.closing);
             if (abrupt) {
-                routine.finishes.add(passage.guard);
+                routine.finishes.insert(passage.guard);
                 routine.add(passage);
             } else {
                 routine.add(new BindWaiting(passage));

@@ -3,7 +3,7 @@ import { Call, externalOfTarget } from "@core/operations/call";
 import type { Verified } from "@core/bodies/verified";
 import type { InstanceKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
-import { argument, buildAt } from "@program/rows/function-source";
+import { buildAt } from "@program/rows/function-source";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Selection } from "@program/targets/selection/selection";
@@ -43,7 +43,7 @@ export function workerTargets(
             if (!is<Call>(call)) {
                 continue;
             }
-            const target = externalOfTarget(call.target);
+            const target = externalOfTarget(selected.index.target(method.method, point, call));
             if (target === null) {
                 continue;
             }
@@ -55,7 +55,7 @@ export function workerTargets(
             if (bound === null || !bound.same(boundReceiver)) {
                 continue;
             }
-            const job = argument(code.body.rows, call, 1);
+            const job = code.body.taken(code.body.at(call.inputs, 1));
             const origins = suppliers.resolve(program, selected, method.method, job);
             if (origins === null || rowCount(origins) === 0) {
                 return new Refusal(

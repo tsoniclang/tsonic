@@ -3,18 +3,16 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { kindVoid, kindTask } from "@types/domains/domains";
+import { kindVoid } from "@types/domains/domains";
 import type { CSharpOptions } from "./options.js";
 import { selectExports } from "./exports.js";
 
 export class CSharpSelection {
     readonly main: uint32 | null;
-    readonly waits: boolean;
     readonly selected: Selection;
 
-    constructor(main: uint32 | null, waits: boolean, selected: owned<Selection>) {
+    constructor(main: uint32 | null, selected: owned<Selection>) {
         this.main = main;
-        this.waits = waits;
         this.selected = move(selected);
     }
 }
@@ -29,26 +27,20 @@ export function selectProgram(program: Program, options: CSharpOptions): CSharpS
         return unavailable;
     }
     if (program.main === null) {
-        return new CSharpSelection(null, false, move(selected));
+        return new CSharpSelection(null, move(selected));
     }
-    const start = selected.driver.start;
-    const main = start ?? rowAt(selected.entries, 0).instance;
+    const main = selected.driver.start ?? program.main;
+    const body = selected.bodies.instance(main);
     const instance = program.instance(main);
-    const result = instance.signature.result;
-    const waits = program.types.kind(result).same(kindTask);
-    if (start !== null && (waits || selected.needsExecutor(selected.bodies.instance(start)))) {
-        return internal(
-            "driver start must be synchronous and establish its own executor",
-            siteOf(program, instance.origin),
-        );
-    }
     if (
-        !program.types.kind(waits ? program.types.argument(result, 0) : result).same(kindVoid) ||
+        !selected.index.body(body) ||
+        selected.needsExecutor(body) ||
+        !program.types.kind(instance.signature.result).same(kindVoid) ||
         instance.signature.inputs.count !== 0
     ) {
-        return internal("entry other than main(): void or Task<void>", siteOf(program, instance.origin));
+        return internal("expected a selected synchronous zero-input entry", siteOf(program, instance.origin));
     }
-    return new CSharpSelection(main.position, waits, move(selected));
+    return new CSharpSelection(body, move(selected));
 }
 
 // Device work is located by the checked demand, including launches hidden by a provider.

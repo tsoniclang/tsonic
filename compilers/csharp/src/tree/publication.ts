@@ -14,6 +14,7 @@ export class Publication {
     readonly root: PublicRoot;
     readonly method: string;
     native: string;
+    executor: string;
     readonly owner: string;
     readonly id: uint32;
     readonly result: Transport;
@@ -30,6 +31,7 @@ export class Publication {
         this.root = root;
         this.method = method;
         this.native = method;
+        this.executor = "";
         this.owner = owner;
         this.id = id;
         this.result = result;
@@ -97,10 +99,10 @@ export class PublicType {
         row.instance = this.instance;
         row.start = this.start;
         for (const part of this.parts) {
-            row.parts.add(part);
+            row.parts.push(part);
         }
         for (const alias of this.aliases) {
-            row.aliases.add(alias);
+            row.aliases.push(alias);
         }
         return move(row);
     }

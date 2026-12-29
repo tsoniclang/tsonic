@@ -1,15 +1,7 @@
-import { ProviderIssue } from "@program/targets/selection/cycles";
-import { checkRequests, providerProblem, requests } from "./runtime/executor.js";
 import { appendRow } from "@platform/list";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
-import {
-    ByName,
-    selectWithProviders,
-    SelectionIssue,
-    type Selection,
-    type Choice,
-} from "@program/targets/selection/selection";
+import { ByName, select, SelectionIssue, type Selection, type Choice } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import type { CSharpOptions } from "./options.js";
@@ -34,17 +26,8 @@ export function selectName(
 }
 
 export function selectExports(program: Program, options: CSharpOptions): Selection | Refusal {
-    let adapters = new Map<uint32, uint32>();
-    const providers = requests(program, options.broker, options.reports, adapters, options.events);
-    const result = selectWithProviders(program, options.entries, providers);
-    if (is<ProviderIssue>(result)) {
-        return providerProblem(program, result);
-    }
+    const result = select(program, options.entries);
     if (!is<SelectionIssue>(result)) {
-        const problem = checkRequests(program, result, adapters, options.reports);
-        if (problem !== null) {
-            return problem;
-        }
         return move(result);
     }
     const position = result.position;

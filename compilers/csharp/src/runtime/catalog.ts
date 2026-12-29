@@ -1,4 +1,4 @@
-import { requireMachine } from "../selection/machine.js";
+import type { MachineMethod } from "../tree/operator.js";
 import type { Transport } from "../tree/binding.js";
 import {
     MachineUnit,
@@ -38,8 +38,6 @@ export class Runtime {
     bounded: boolean;
     boundary: boolean;
     tasks: boolean;
-    endpoints: boolean;
-    alarms: boolean;
     sequences: boolean;
     pending: boolean;
     records: boolean;
@@ -73,8 +71,6 @@ export class Runtime {
         this.bounded = false;
         this.boundary = false;
         this.tasks = false;
-        this.endpoints = false;
-        this.alarms = false;
         this.sequences = false;
         this.pending = false;
         this.records = false;
@@ -93,6 +89,15 @@ export class Runtime {
     }
 
     private type(this: mut<Runtime>, type: Type): void {
+        if (type.keyword.startsWith("global::Tsonic.Runtime.Block<")) {
+            this.blocks = true;
+        }
+        if (type.keyword.startsWith("global::Tsonic.Runtime.Interior<")) {
+            this.interiors = true;
+        }
+        if (type.keyword.startsWith("global::Tsonic.Runtime.Word<")) {
+            this.words = true;
+        }
         if (type.keyword === "global::Tsonic.Runtime.ErrorValue") {
             this.message = true;
         }
@@ -152,8 +157,10 @@ export class Runtime {
 
     private expression(this: mut<Runtime>, value: Expression): void {
         if (is<MachineUnit>(value)) {
-            requireMachine(this, value.target, false);
-            this.operand(value.value);
+            requireMachine(this, value.method);
+            for (const arg of value.arguments) {
+                this.operand(arg);
+            }
             return;
         }
         this.operands(value);
@@ -177,9 +184,6 @@ export class Runtime {
         if (is<TextLiteral>(value)) {
             this.operand(value);
         }
-        if (is<TextCall>(value) && value.owner === "Place") {
-            this.place = true;
-        }
         if (is<TextCall>(value) && value.owner === "global::Tsonic.Runtime.ErrorValue") {
             this.message = true;
         }
@@ -202,9 +206,6 @@ export class Runtime {
             if (value.pointerIdentity) {
                 this.pointerIdentity = true;
             }
-            if (value.exact) {
-                this.numbers = true;
-            }
             this.operand(value.left);
             this.operand(value.right);
         }
@@ -212,7 +213,7 @@ export class Runtime {
             if (value.via === "global::System.Int128" || value.via === "global::System.UInt128") {
                 this.small = true;
             }
-            if (value.exact) {
+            if (value.truncating) {
                 this.numbers = true;
             }
             this.operand(value.value);
@@ -240,8 +241,8 @@ export class Runtime {
         if (this.boundary) {
             this.text = true;
         }
-        this.pending = tree.steps.count !== 0;
-        this.policies = tree.policies.count !== 0;
+        this.pending = tree.steps.len() !== 0;
+        this.policies = tree.policies.len() !== 0;
         for (const item of tree.policies) {
             this.type(item.result);
         }
@@ -251,7 +252,7 @@ export class Runtime {
             this.operand(data.value);
         }
         for (const type of types) {
-            if (type.tags.count !== 0) {
+            if (type.tags.len() !== 0) {
                 this.addresses = true;
             }
             if (type.type.retained) {
@@ -262,7 +263,7 @@ export class Runtime {
             }
         }
         for (const method of tree.methods) {
-            if (method.kept.count !== 0) {
+            if (method.kept.len() !== 0) {
                 this.addresses = true;
             }
             if (method.fallible) {
@@ -317,24 +318,12 @@ export class Runtime {
                     this.boundary = true;
                 }
             }
-            if (row.access === "runtime") {
-                if (row.name.startsWith("io.")) {
-                    this.endpoints = true;
-                    this.managed = true;
-                    this.addresses = true;
-                }
-                if (row.name.startsWith("loop.") || row.name.startsWith("task.") || row.name === "timer.start") {
+            if (!row.operation.isEmpty()) {
+                if (row.operation === "Suspend" || row.operation === "Report") {
                     this.tasks = true;
                 }
-                if (row.name === "timer.start") {
-                    this.alarms = true;
-                }
-                if (row.name === "task.spawn") {
-                    this.imports = true;
-                }
-                if (row.name === "task.spawn" || row.name.startsWith("thread.")) {
-                    this.tasks = true;
-                    this.workers = true;
+                if (row.operation === "HostFault" || row.operation === "ClaimFault") {
+                    this.message = true;
                 }
             } else if (row.result.type.runner !== "" && row.result.type.item === "") {
                 this.imports = true;
@@ -387,5 +376,26 @@ export class Runtime {
                 }
             }
         }
+    }
+}
+
+export function requireMachine(used: mut<Runtime>, method: MachineMethod): void {
+    if (method.owner === "Place") {
+        used.place = true;
+    } else if (method.owner === "Block") {
+        used.blocks = true;
+    } else if (method.owner === "Interior") {
+        used.interiors = true;
+        if (method.name === "Open") {
+            used.place = true;
+        }
+    } else if (method.owner === "Word") {
+        used.words = true;
+    } else if (method.owner === "Scalar") {
+        if (method.name !== "CharCode") {
+            used.scalarUnits = true;
+        }
+    } else if (method.owner === "ErrorValue") {
+        used.message = true;
     }
 }

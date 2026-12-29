@@ -1,4 +1,5 @@
 import type { Shapes } from "../../layout/size.js";
+import { indexedMethod } from "../../selection/machine.js";
 import { loan } from "../../layout/loan.js";
 import { optionalTags } from "../values/union.js";
 import { Id } from "@base/identity/id";
@@ -11,12 +12,12 @@ import type { Program } from "@program/rows/program";
 import {
     ListAction,
     type SliceAction,
-    Append,
-    AppendOwned,
-    Pop,
-    Push,
-    Insert,
-    Remove,
+    listAppend,
+    listAppendOwned,
+    listPop,
+    listPush,
+    listInsert,
+    listRemove,
     Resize,
 } from "@core/operations/machine";
 import { sequenceType, storage, movableOnly } from "../../layout/shape.js";
@@ -43,12 +44,12 @@ export function listCall(shapes: Shapes, rows: Body, row: Call, op: ListAction |
     }
     if (
         type.policy !== null &&
-        is<Resize | Append>(action) &&
+        ((is<Resize>(action) && action.clone === null) || (action !== null && listAppend.same(action))) &&
         movableOnly(shapes, program.types.argument(rows.slot(source).type, 0))
     ) {
         return null;
     }
-    if (is<Pop>(action)) {
+    if (action !== null && listPop.same(action)) {
         const slot = row.result;
         if (slot === null) {
             return new Assign(null, new CollectionCall(source.position, "", "DiscardLast"));
@@ -65,30 +66,38 @@ export function listCall(shapes: Shapes, rows: Body, row: Call, op: ListAction |
         return move(pop);
     }
     const result = row.result;
-    const discarded = result === null && is<Remove>(action);
+    const discarded = result === null && action !== null && listRemove.same(action);
     const seed = is<Resize>(action) ? rows.taken(rows.at(row.inputs, 2)) : null;
     const borrowed =
         seed !== null && is<Id<Slot>>(seed) && loan(program, rows.slot(seed).type, rows.slot(seed).content.read());
-    let call = new CollectionCall(source.position, "", borrowed ? "ResizeOwned" : discarded ? "DiscardAt" : "");
-    if (!borrowed && !discarded) {
-        call.indexed = op;
+    const clone = is<Resize>(action) ? action.clone : null;
+    const temporary = borrowed && clone === null;
+    let call = new CollectionCall(source.position, "", temporary ? "ResizeOwned" : discarded ? "DiscardAt" : "");
+    if (!temporary && !discarded) {
+        call.indexed = indexedMethod(op);
+    }
+    if (clone !== null) {
+        call.cloneInput = type.viewItem;
     }
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
         let value = whole(shapes, rows.taken(rows.at(row.inputs, i)));
         if (value === null) {
             return null;
         }
-        if (borrowed && i === 2 && is<Reference>(value)) {
+        if (temporary && i === 2 && is<Reference>(value)) {
             value.materialize = program.types.argument(rows.slot(source).type, 0).position;
         }
-        const takes = type.ownsElements() && ((i === 1 && is<Push>(action)) || (i === 2 && is<Insert>(action)));
-        if ((takes || (i === 2 && is<AppendOwned>(action))) && is<Reference>(value)) {
+        const takes =
+            type.ownsElements() &&
+            ((i === 1 && action !== null && listPush.same(action)) ||
+                (i === 2 && action !== null && listInsert.same(action)));
+        if ((takes || (i === 2 && action !== null && listAppendOwned.same(action))) && is<Reference>(value)) {
             value.take = true;
         }
-        call.arguments.add(move(value));
+        call.arguments.push(move(value));
     }
     let assign = new Assign(result === null ? null : result.position, move(call));
-    assign.install = !discarded && type.ownsElements() && is<Remove>(action);
+    assign.install = !discarded && type.ownsElements() && action !== null && listRemove.same(action);
     return move(assign);
 }
 
@@ -99,8 +108,8 @@ export function bound(shapes: Shapes, rows: Body, row: Bound): Assign | null {
         return null;
     }
     let check = new CollectionCall(null, "Bounds", row.comparison.same(through) ? "Through" : "Below");
-    check.arguments.add(move(index));
-    check.arguments.add(move(size));
+    check.arguments.push(move(index));
+    check.arguments.push(move(size));
     return new Assign(null, move(check));
 }
 
@@ -111,10 +120,10 @@ export function split(plan: Plan, id: OperationId, row: Split, routine: mut<Rout
         return false;
     }
     let first = new CollectionCall(row.source.position, "", row.fails ? "Part" : "Window");
-    first.arguments.add(localLiteral(new Type("uint"), 0, 0));
-    first.arguments.add(move(left));
+    first.arguments.push(localLiteral(new Type("uint"), 0, 0));
+    first.arguments.push(move(left));
     let second = new CollectionCall(row.source.position, "", "Window");
-    second.arguments.add(move(right));
+    second.arguments.push(move(right));
     emitValue(plan, id, routine, new Assign(row.first.position, move(first)));
     routine.add(new Assign(row.second.position, move(second)));
     return true;

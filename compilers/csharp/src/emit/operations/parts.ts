@@ -20,13 +20,13 @@ export function unpack(program: Program, rows: Body, operation: Unpack, routine:
         let value = new Reference(operation.value.position);
         const owner = rows.slot(operation.value).type;
         if (identity(program, owner)) {
-            value.fields.add(new Member("object", owner.position));
+            value.fields.push(new Member("object", owner.position));
         }
-        value.fields.add(fieldMember(owner.position, i));
+        value.fields.push(fieldMember(owner.position, i));
         const output = routine.slots[slot.position];
         const loan = output.mode !== "";
         if (loan) {
-            value.fields.add(new Member("Value", null));
+            value.fields.push(new Member("Value", null));
         }
         const install = !loan && output.type.storage();
         value.take = install;
@@ -42,9 +42,9 @@ function range(destination: uint32, source: uint32, start: uint32, end: uint32, 
         return;
     }
     let append = new CollectionCall(destination, "", "Range");
-    append.arguments.add(new Reference(source));
-    append.arguments.add(localLiteral(new Type("uint"), 0, start));
-    append.arguments.add(localLiteral(new Type("uint"), 0, end));
+    append.arguments.push(new Reference(source));
+    append.arguments.push(localLiteral(new Type("uint"), 0, start));
+    append.arguments.push(localLiteral(new Type("uint"), 0, end));
     routine.add(new Assign(null, move(append)));
 }
 
@@ -92,7 +92,7 @@ export function unpackList(
         const target = named.slot.position;
         if (count === null && rows.slot(named.slot).type.same(element)) {
             let at = new CollectionCall(slot, "", "TakeAt");
-            at.arguments.add(localLiteral(new Type("uint"), 0, named.position));
+            at.arguments.push(localLiteral(new Type("uint"), 0, named.position));
             let take = new Assign(target, move(at));
             take.install = form.ownsElements();
             routine.add(move(take));
@@ -113,8 +113,8 @@ export function unpackList(
                 continue;
             }
             let call = new CollectionCall(slot, "", "EndRange");
-            call.arguments.add(localLiteral(new Type("uint"), 0, part.first));
-            call.arguments.add(localLiteral(new Type("uint"), 0, after));
+            call.arguments.push(localLiteral(new Type("uint"), 0, part.first));
+            call.arguments.push(localLiteral(new Type("uint"), 0, after));
             routine.add(new Assign(null, move(call)));
         }
     }
