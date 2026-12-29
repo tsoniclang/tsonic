@@ -287,7 +287,16 @@ function caller(declaration, types, aliases, callee) {
         } else {
             wrapper = null;
         }
-        const given = value(type, aliases, i);
+        // A mutable optional place can start empty, including for a callee
+        // that never returns when the place has already been filled.
+        while (ts.isParenthesizedTypeNode(type)) {
+            type = type.type;
+        }
+        const empty =
+            wrapper === "mut" &&
+            ts.isUnionTypeNode(type) &&
+            type.types.some(arm => ts.isLiteralTypeNode(arm) && arm.literal.kind === ts.SyntaxKind.NullKeyword);
+        const given = empty ? "null" : value(type, aliases, i);
         if (given === null) {
             return null;
         }
