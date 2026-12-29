@@ -278,6 +278,11 @@ export class Invocation {
      * This includes a call requiring the executor with no proof of immediate
      * completion. A forwarding return or background handoff also needs no
      * separate admission at the call. Its own operation determines delivery.
+     * If admission after a successful invocation is refused, finish the
+     * refused registration's cleanup once and store the final error as
+     * the task's failed result. Continue the caller normally. This is
+     * independent of Invocation.fails. A forwarder preserves that result
+     * without retrying admission. The observing wait receives ErrorDelivery.
      */
     readonly retainsTask: boolean;
     /** [lld]

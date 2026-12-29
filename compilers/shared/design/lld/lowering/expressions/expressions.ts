@@ -15,8 +15,11 @@
  * comparison of its retained subject. Retain the predicate as well.
  * A bare coalescing choice uses Coalesce with one left operand and a
  * fallback. Its implicit present arm delivers the verified payload without
- * adding another child. When a projection follows or the positive arm
- * computes a conversion such as an interface view, use Conditional. Save
+ * adding another child. For (A | null) ?? A the present value is A.
+ * Restoring the same optional type also preserves the payload. For
+ * (A | null) ?? (A | B | null) widen A to the closed result A | B | null.
+ * When a projection follows or the positive arm computes a conversion
+ * such as a union widening or an interface view, use Conditional. Save
  * and test the original subject once. Lower the positive operand as an
  * explicit read of the saved place, with its checked payload projection
  * before any conversion. Keep each conversion in its own arm. A normal
