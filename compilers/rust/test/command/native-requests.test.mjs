@@ -1,14 +1,14 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { executable, supplyRuntime } from "./cli.mjs";
 import { runtime } from "../support/build.mjs";
 
 test("two packages select one native module with a locally used forwarded result", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rust selected names "));
+    const dir = temporaryDirectory("rust selected names ");
     const packages = join(dir, "node_modules");
     const peer = join(packages, "peer");
     const write = (name, content) => writeFileSync(join(dir, name), content);
@@ -65,7 +65,7 @@ libc="0.2"
 });
 
 test("the public runtime forward binds the platform handle and its selected Clone method", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rust forwarded owner "));
+    const dir = temporaryDirectory("rust forwarded owner ");
     const write = (name, text) => writeFileSync(join(dir, name), text);
     const run = (tool, ...args) => execFileSync(tool, args, { cwd: dir, timeout: 180000, encoding: "utf8" });
     mkdirSync(join(dir, "src"));

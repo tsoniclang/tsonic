@@ -1,7 +1,7 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { commandSources } from "../../build/command-package.mjs";
 import { bootstrap } from "../../build/bootstrap.mjs";
@@ -79,7 +79,7 @@ pub unsafe fn checked(_x: i32) {}
 #[cfg(feature = "extra")] #[path = "extra.rs"] pub mod extra;
 `;
 function fixture(enabled = false) {
-    const folder = mkdtempSync(join(tmpdir(), "reader test "));
+    const folder = temporaryDirectory("reader test ");
     mkdirSync(join(folder, "src"));
     mkdirSync(join(folder, "math/src"), { recursive: true });
     writeFileSync(join(folder, "src/main.rs"), "fn main() {}");
@@ -133,7 +133,7 @@ test("select a renamed dependency by package path and preserve the selected feat
 });
 
 test("the invoking workspace member supplies Cargo configuration to each signature read", () => {
-    const root = mkdtempSync(join(tmpdir(), "reader workspace "));
+    const root = temporaryDirectory("reader workspace ");
     const app = join(root, "app");
     writeFileSync(join(root, "Cargo.toml"), '[workspace]\nmembers=["app","dep"]\nresolver="3"\n');
     for (const name of ["app", "dep"]) {
@@ -559,7 +559,7 @@ test("one Cargo command covers the missing features of the reached modules", () 
 
 test("a linked project keeps the same Cargo identity and repair paths", () => {
     const folder = fixture();
-    const link = join(mkdtempSync(join(tmpdir(), "linked project ")), "app");
+    const link = join(temporaryDirectory("linked project "), "app");
     symlinkSync(folder, link, "dir");
     const direct = documentation(folder, "calc");
     assert.equal(direct[0], "");
@@ -579,7 +579,7 @@ test("a linked project keeps the same Cargo identity and repair paths", () => {
 });
 
 test("standard imports require matching sources and target libraries", () => {
-    const folder = mkdtempSync(join(tmpdir(), "rust toolchains "));
+    const folder = temporaryDirectory("rust toolchains ");
     const bare = join(folder, "bare");
     const installed = join(folder, "toolchains/stable-test-host");
     const bin = join(bare, "bin");
