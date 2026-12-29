@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { test } from "node:test";
 import { command, run, sandbox, write } from "../../support/project.mjs";
@@ -35,6 +36,15 @@ export function print(text) {
 `,
     );
     run(cwd, [command, "build"]);
+    // A private driver can carry the registration label without being an input file.
+    const out = join(cwd, "out/js");
+    for (const file of readdirSync(out).filter(name => name.endsWith(".mjs.map"))) {
+        const map = join(out, file);
+        const { sources } = JSON.parse(readFileSync(map, "utf8"));
+        for (const source of sources) {
+            assert.ok(statSync(new URL(source, pathToFileURL(map))).isFile(), file + " references " + source);
+        }
+    }
     const child = spawnSync(process.execPath, ["out/js/start.mjs", ...inputs], {
         cwd,
         timeout: 15000,

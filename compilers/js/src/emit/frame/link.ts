@@ -184,7 +184,9 @@ export class Link {
     from(this: mut<Link>, program: Program, origin: Origin): void {
         const site = program.site(origin);
         const module = site.module.same(this.id) ? this.module : program.module(site.module);
-        if (module.language()) {
+        // The language and the private driver have no source file.
+        // A driver can still have a diagnostic path naming its registration.
+        if (module.name === "") {
             return this.tree.from(0);
         }
         const position = program.position(site.module, site.start);
