@@ -157,7 +157,10 @@ export class UpdatePoints implements ImplicitlyCopyable {
     /** [lld] Commit the new value to the prepared destination. */
     readonly install: Point;
 
-    constructor(compute: Point, replace: Point, install: Point) {
+    /** [lld] Optional home for the old observation when publishing the update. */
+    readonly saved: BindingRef | null;
+
+    constructor(compute: Point, replace: Point, install: Point, saved: BindingRef | null) {
         design();
     }
 }
@@ -169,7 +172,9 @@ export class Update<U> {
     /** [lld] Observation of the old value. */
     readonly old: Point;
     /** [lld]
-     * Binding for the value read at old, before right starts. Require a
+     * Publication selects the binding for the value read at old, before
+     * right starts. Lowering supplies the observation and its proof copy.
+     * Retain and relocate any supplied binding with its update. Require a
      * saved value whenever right can change the destination or suspend.
      * Preserve it in every applicable live set. Null only if compute can
      * consume the original observation directly without rereading the place.
@@ -186,14 +191,7 @@ export class Update<U> {
     /** [lld] Write of the computed value. */
     readonly install: Point;
 
-    constructor(
-        place: owned<U>,
-        old: Point,
-        right: owned<U>,
-        operation: NumericOperation,
-        points: UpdatePoints,
-        saved: BindingRef | null,
-    ) {
+    constructor(place: owned<U>, old: Point, right: owned<U>, operation: NumericOperation, points: UpdatePoints) {
         design();
     }
 }

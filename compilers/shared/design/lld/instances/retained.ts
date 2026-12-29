@@ -19,6 +19,7 @@
  * surviving work, including the predicate scope even on an absent arm. Keep the loop predicate at
  * its iteration point. An initially false test excludes both the body scope and step. A post-test
  * cannot exclude its preceding body. Keep the saved count and skipped storage of a live pattern.
+ * Retain the optional home of the old value for a live numeric update.
  * No dependence on the order in which a lowering visitor allocated its child rows.
  */
 
