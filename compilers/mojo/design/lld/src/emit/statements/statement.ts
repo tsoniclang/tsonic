@@ -5,7 +5,7 @@
 
 import type { ExpressionId } from "../frame/expression.js";
 import type { FinalRoute, ReturnSlot, Frame } from "../frame/frame.js";
-import type { StatementRef } from "@core/bodies/structure";
+import type { Point, StatementRef } from "@core/bodies/structure";
 import type { Block } from "../../tree/block.js";
 import type {
     Handler,
@@ -161,8 +161,8 @@ function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route:
     design();
 }
 
-/** [lld] Deliver the false outcome to the selected loop leave. A direct native break suffices when there is no checked transfer. */
-function testLoop(reading: Reading, frame: mut<Frame>, test: Use, id: StatementRef): void {
+/** [lld] Deliver the false outcome to the selected loop leave. A direct native break suffices when there is no checked transfer. Read Loop.exhausted for pre-test, post-test and stepped loops. Only a tested loop has this point. Read its event and current left outcome directly. Follow a Path through its departure, account for Impossible, and use a native break for a local false exit. Never search neighboring phases for that exit. */
+function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhausted: Point | null): void {
     design();
 }
 
