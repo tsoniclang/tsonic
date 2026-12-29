@@ -2,7 +2,7 @@ import { emitInstalled, generated, buildInstalled } from "../command/installed.m
 import { limited } from "../support/build.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { turnSupport } from "../support/join.mjs";
+import { runAll } from "../support/adapter.mjs";
 import { projectsOf } from "../support/emission.mjs";
 import { runOutput } from "../support/output.mjs";
 
@@ -43,7 +43,19 @@ export function main(): void {
     });
 }
 
-test("a direct loan across a pending turn keeps its owner and the evaluated position", () => {
+// An exported task must be driven to completion. The joined executor owns the
+// frame table, including the turn that wakes the task and any finalizer.
+function suspended(source, boundary) {
+    return projectsOf({ source, boundary, turn: true, library: true, accepted: ["main"] }).projects[0];
+}
+
+async function runSuspended({ files, manifest }, name) {
+    const output = { files, exports: manifest.exports };
+    const [results] = await runAll([{ name, output, calls: [{ call: "main" }] }]);
+    assert.deepEqual(results, [{}]);
+}
+
+test("a direct loan across a pending turn keeps its owner and the evaluated position", async () => {
     const source = `
 import { later as tick } from "./turn";
 class Pair { value: int32; constructor(n: int32) { this.value = n; } }
@@ -71,15 +83,15 @@ export async function main(): Task<void> {
     throw new Error("missing bound");
 }
 `;
-    const { files } = projectsOf({ source, turn: true }).projects[0];
-    const code = files.map(f => f.text).join("\n");
+    const project = suspended(source, false);
+    const code = project.files.map(f => f.text).join("\n");
     assert.doesNotMatch(code, /Keep\[(?:Mutable)?Pointer\[Pair/);
     assert.match(code, /frame\.row\.at\(\)\.pair\.value/);
     assert.match(code, /frame\.rows\.at\(\)\[Int\(frame\.\w+\.at\(\)\)\]\.value/);
-    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "frame-place"), "");
+    await runSuspended(project, "frame-place");
 });
 
-test("a returned loan carries the selected position through a pending turn", () => {
+test("a returned loan carries the selected position through a pending turn", async () => {
     const source = `
 import { later as tick } from "./turn";
 import { record as note, notes } from "./boundary";
@@ -113,18 +125,18 @@ export async function main(): Task<void> {
     if (tags.len() !== 4 || tags[0] !== 2 || tags[1] !== 1 || tags[2] !== 2 || tags[3] !== 1) throw new Error("evaluation");
 }
 `;
-    const { files } = projectsOf({ source, boundary: true, turn: true }).projects[0];
-    const code = files.map(f => f.text).join("\n");
+    const project = suspended(source, true);
+    const code = project.files.map(f => f.text).join("\n");
     assert.match(code, /def choose_position\(.*\) raises Failure -> UInt32:/);
     assert.match(code, /def choose\(.*\) raises Failure -> Pointer\[Sample/);
     assert.match(code, /var item: Optional\[UInt32\]/);
     assert.match(code, /frame\.item = Optional\(choose_position\(/);
     assert.match(code, /frame\.rows\.at\(\)\[Int\(frame\.item\.value\(\)\)\]\.value/);
     assert.doesNotMatch(code, /(?:Keep|Optional)\[Pointer\[Sample/);
-    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "returned-place"), "");
+    await runSuspended(project, "returned-place");
 });
 
-test("a returned loan crosses two forwarding calls that reorder inputs", () => {
+test("a returned loan crosses two forwarding calls that reorder inputs", async () => {
     const source = `
 import { later as tick } from "./turn";
 class Pair { value: int32; constructor(x: int32) { this.value = x; } }
@@ -148,17 +160,17 @@ export async function main(): Task<void> {
     throw new Error("missing bound");
 }
 `;
-    const { files } = projectsOf({ source, turn: true }).projects[0];
-    const code = files.map(f => f.text).join("\n");
+    const project = suspended(source, false);
+    const code = project.files.map(f => f.text).join("\n");
     for (const name of ["relay", "forward", "pick"]) {
         assert.match(code, new RegExp(`def ${name}_position\\(.*\\) raises Failure -> UInt32:`));
     }
     assert.match(code, /frame\.item = Optional\(relay_position\(/);
     assert.doesNotMatch(code, /(?:Keep|Optional)\[Pointer\[Pair/);
-    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "forwarded-place"), "");
+    await runSuspended(project, "forwarded-place");
 });
 
-test("a later failing cleanup discards the returned owner once", () => {
+test("a later failing cleanup discards the returned owner once", async () => {
     const source = `import { drop } from "lang:classes";
 
 import { record as note, notes } from "./boundary";
@@ -199,8 +211,8 @@ export function main(): void {
     if (!caught || failed.len() !== 3 || failed[0] !== 1 || failed[1] !== 2 || failed[2] !== 3) throw new Error("failure");
 }
 `;
-    const { files } = projectsOf({ source, boundary: true, turn: true }).projects[0];
-    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "lose-late"), "");
+    const project = suspended(source, true);
+    await runSuspended(project, "lose-late");
 });
 
 test("indirect mutable elements restore the list before result and failure", () => {

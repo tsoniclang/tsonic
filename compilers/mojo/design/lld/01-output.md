@@ -348,7 +348,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         frames.mojo           case driver tickets and owner callbacks
         natives.mjs           the functions of the native files in `programs`
         handbook.mjs          builds and runs handbook projects for the shared checker
-        immediate.mjs         completed tasks in the nine release contexts
+        immediate.mjs         completed task in the package-free release context
         program.mjs           compiles the sources of a folder and writes the output
         signatures.mjs        small libraries with each kind of type in each place of a signature
 
