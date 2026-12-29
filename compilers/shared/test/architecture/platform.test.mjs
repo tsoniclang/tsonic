@@ -223,7 +223,7 @@ async function checkHost(files) {
         [],
     );
     assert.deepEqual([checked.issue, checked.limit], [null, null]);
-    assert.ok(checked.program);
+    assert.ok(checked.assembly?.program);
 }
 
 test("the ordinary host sources execute for each indexing convention", async () => {

@@ -51,7 +51,7 @@ function selectedRoutes(api, body) {
                 return [];
             }
             assert.equal(api.variantOutcome(outcome), "Path");
-            return [outcome.value.transfer.entry];
+            return [outcome.value.transfer];
         });
     }
     const root = statement(body.root);
@@ -153,17 +153,28 @@ function selectedRoutes(api, body) {
     };
     return (which, failures) => {
         const store = stores.get(which);
-        const keys = store ? [store.key] : routes[which];
-        assert.ok(keys.length, "no selected " + which);
-        return keys.map(key => {
+        const departures = store ? [{ entry: store.key }] : routes[which];
+        assert.ok(departures.length, "no selected " + which);
+        return departures.map(transfer => {
             const run = trial(which, failures);
+            let key = transfer.entry;
+            let incoming = null;
+            if (!store && api.variantReason(transfer.pending.reason) === "Raise") {
+                assert.ok(transfer.pending.payload);
+                assert.equal(api.variantArrival(transfer.arrival), "Finish");
+                const decision = cleanup.entries[key.position].failure;
+                assert.equal(api.variantFailure(decision), "EnterCleanup");
+                key = decision.value.entry;
+                assert.deepEqual(cleanup.entries[key.position].scope, decision.value.scope);
+                incoming = which;
+            }
             const end = work => {
                 assert.equal(api.variantRoot(work.value.root), "BindingRef");
                 assert.equal(work.value.path.length, 0);
                 return run.release(name(work.value.root.value));
             };
             const pending = store && { ...store, write: destination => run.install(name(destination)) };
-            const result = followCleanup(api, cleanup, key, null, end, pending);
+            const result = followCleanup(api, cleanup, key, incoming, end, pending);
             return run.result(result);
         });
     };
@@ -264,8 +275,13 @@ function proofRoutes(code, names) {
         return routes[which].map(({ answer, store }) => {
             const run = trial(which, failures);
             const visited = new Set();
-            let id = at(answer).first;
+            const route = at(answer);
+            let id = route.first;
             let result = null;
+            if (route.reason.value.error) {
+                assert.deepEqual(route.to.value.error, route.reason.value.error);
+                result = which;
+            }
             while (id !== null) {
                 assert.ok(!visited.has(id.position), "cycle in proof cleanup");
                 visited.add(id.position);
@@ -302,8 +318,8 @@ export function compareBrokerExits(api, assembly, body) {
     );
     const selected = selectedRoutes(api, body);
     const outer = ["end notifications old", "end pending old"];
-    function compare(which, events, failures = []) {
-        const expected = { events, error: failures.at(-1) ?? null };
+    function compare(which, events, failures = [], error = null) {
+        const expected = { events, error };
         const left = proof(which, failures);
         const right = selected(which, failures);
         for (const trace of left) {
@@ -324,23 +340,29 @@ export function compareBrokerExits(api, assembly, body) {
             assert.deepEqual(left, right, "all " + which + " contexts");
         }
     }
-    compare("lock", outer);
+    // Each failure is named by its source. Either end may replace an
+    // incoming error. The last end wins regardless of fault input order.
+    function outerEnds(which, events, incoming) {
+        const [notifications, pending] = events;
+        compare(which, events, [], incoming);
+        compare(which, events, [notifications], notifications);
+        compare(which, events, [pending], pending);
+        compare(which, events, [pending, notifications], pending);
+    }
+    outerEnds("lock", outer, "lock");
     compare("unlocked", ["unlock"]);
     compare("pending", ["end pending old", "install pending"]);
     compare("notifications", ["end notifications old", "install notifications"]);
-    compare(
-        "pending",
-        ["end pending old", "install pending", "unlock", "end notifications old", "end pending new"],
-        ["end pending old"],
-    );
-    compare(
-        "notifications",
-        ["end notifications old", "install notifications", "unlock", "end notifications new", "end pending new"],
-        ["end notifications old"],
-    );
-    const after = ["end notifications new", "end pending new"];
-    for (const way of ["posts", "callback", "finish"]) {
-        compare(way, after);
-        compare(way, after, after);
+    for (const which of ["pending", "notifications"]) {
+        const old = "end " + which + " old";
+        const notifications = which === "pending" ? "end notifications old" : "end notifications new";
+        const events = [old, "install " + which, "unlock", notifications, "end pending new"];
+        compare(which, events, [old], old);
+        compare(which, events, [old, notifications], notifications);
+        compare(which, events, [old, notifications, "end pending new"], "end pending new");
     }
+    const after = ["end notifications new", "end pending new"];
+    outerEnds("posts", after, "posts");
+    outerEnds("callback", after, "callback");
+    outerEnds("finish", after, null);
 }

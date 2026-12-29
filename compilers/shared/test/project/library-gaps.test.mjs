@@ -9,7 +9,8 @@ function check(text, expected = null) {
     api.limitEvaluation(p, 1000000, 128, 8000000);
     api.addModule(p, "pkg", "case.ts", Buffer.from(text));
     api.addRoot(p, "pkg", "case.ts");
-    const { issue, limit, diagnostics, program } = api.checkSource(p);
+    const { issue, limit, diagnostics, assembly } = api.checkSource(p);
+    const program = assembly?.program ?? null;
     const details = JSON.stringify([issue, limit, diagnostics.slice(0, 5)]);
     assert.equal(program !== null, expected === null, details);
     if (expected !== null) {

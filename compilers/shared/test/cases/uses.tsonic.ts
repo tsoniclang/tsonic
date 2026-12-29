@@ -1,3 +1,4 @@
+import { selectedFacts } from "../program/selected-facts.tsonic.js";
 // Uses in the closed bodies of the client. The identity is the source declaration,
 // so a different imported name or a second generic instance makes no difference.
 import { Id } from "../../src/base/identity/id.js";
@@ -24,7 +25,7 @@ import { Borrow, Copy, Move, Write } from "../../src/core/operations/transfer.js
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../src/platform/list.js";
 import { written } from "../../src/program/rows/order.js";
-import { type Choice, select, SelectionIssue } from "../../src/program/targets/selection/selection.js";
+import { type Choice, SelectionIssue } from "../../src/program/targets/selection/facts.js";
 import type { Program } from "../../src/program/rows/program.js";
 import type { TypeId } from "../../src/types/rows/type-rows.js";
 
@@ -157,7 +158,7 @@ export function clientUses(program: Program, client: string): List<Use> {
     if (program.main === null) {
         return move(result);
     }
-    const selection = select(program, createList<Choice>());
+    const selection = selectedFacts(program, createList<Choice>());
     if (is<SelectionIssue>(selection)) {
         throw new Error("Expected the application entry");
     }

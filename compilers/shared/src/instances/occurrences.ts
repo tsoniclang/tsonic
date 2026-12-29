@@ -362,10 +362,19 @@ export class Occurrences {
         const change: borrow<Specialization | Renumbering> = this.change;
         const test = value.decision;
         const folded = test !== null && is<Renumbering>(change) && change.retained().choice(test) !== null;
+        let take = value.take;
+        if (
+            test !== null &&
+            folded &&
+            this.plan.numbered.at(this.columns.slot(this.source.owner, take)) === 0 &&
+            is<Install>(rowAt(siteOf(this.source, take.node).phases, take.phase))
+        ) {
+            take = test;
+        }
         return new Child(
             this.expression(value.expression),
             value.mode,
-            this.point(value.take),
+            this.point(take),
             test === null || folded ? null : this.point(test),
         );
     }

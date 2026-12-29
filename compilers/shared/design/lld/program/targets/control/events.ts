@@ -368,7 +368,11 @@ export class Context {
 export class Guard implements ImplicitlyCopyable {
     /** [lld] Region owning the flag. */
     readonly scope: ScopeRef;
-    /** [lld] Index in the region's initial flag list. */
+    /** [lld]
+     * Stable key within this scope. Exactly one InitialFlag in the projected
+     * region matches each surviving guard. Projection preserves the key
+     * even when it removes earlier flags from the list.
+     */
     readonly position: uint32;
 
     constructor(scope: ScopeRef, position: uint32) {
@@ -418,9 +422,10 @@ export class Transfer implements ImplicitlyCopyable {
 /** [lld] Preserve an exit even when it crosses no physical work. */
 export class Departure {
     /** [lld]
-     * First entry for this checked start in every projection. Resolve it
-     * even for a transfer that crosses no scope. Only the projection knows
-     * which guard writes survive the native storage choice.
+     * Stable key for this checked start in every projection. Resolve it
+     * with Cleanup.first even for a transfer that crosses no scope. Keep
+     * the original key for its incoming failure decision. Only the
+     * projection knows which guard writes survive the native storage choice.
      */
     readonly entry: EntryKey;
     /** [lld] Waiting and closing state at transfer. */
@@ -480,7 +485,14 @@ export class Completion {
     failed: Outcome | null;
     /** [lld] Supply `Outcomes.left` at construction. */
     left: Outcome | null;
-    constructor(completed: owned<Outcome | null>, failed: owned<Outcome | null>, left: owned<Outcome | null>) {
+    /** [lld] Supply `Outcomes.completesReceiver` for this context. */
+    completesReceiver: boolean;
+    constructor(
+        completed: owned<Outcome | null>,
+        failed: owned<Outcome | null>,
+        left: owned<Outcome | null>,
+        completesReceiver: boolean,
+    ) {
         design();
     }
 }
@@ -533,6 +545,14 @@ export class Outcomes {
     readonly closed: Outcome | null;
     /** [lld] At a store or update's replace point, enter this work before completing the store. */
     readonly replacement: EntryKey | null;
+    /** [lld]
+     * The constructor receiver becomes definitely whole at this point in
+     * this context. At root entry for an empty receiver or immediately after
+     * installation, assemble the receiver on any still split incoming path.
+     * Keep an already assembled receiver on other paths through the same
+     * point. A false value makes no change to the receiver's representation.
+     */
+    readonly completesReceiver: boolean;
     /** [lld]
      * Payload type actually deliverable from this return, successful provider task
      * call, wait or offer in this context. Null if none can reach the recipient,
@@ -743,7 +763,12 @@ export class PausePoints implements ImplicitlyCopyable {
 export class Suspension {
     /** [lld] Event owning the applicable outcomes, including closed. */
     readonly point: Point;
-    /** [lld] Selected immediate producer when proved. The target owns native delivery order. */
+    /** [lld]
+     * Selected immediate delivery proof, when available. Null leaves
+     * readiness unproved. It says nothing about task admission. A directly awaited call
+     * with Invocation.retainsTask false still awaits its native future
+     * directly. Preserve both ready and pending paths and native order.
+     */
     readonly immediate: ImmediateProducer | null;
     /** [lld]
      * Whether this operation may be closed while pending. Keep its close

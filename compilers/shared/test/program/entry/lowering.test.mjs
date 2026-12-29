@@ -9,7 +9,7 @@ before(async () => {
     api = await compileClient("test/program/entry/native.tsonic.ts", { roots: ["src/index.ts"] });
 });
 
-function compile(text, external = null) {
+function compile(text, external = null, driver = null) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
@@ -21,13 +21,14 @@ function compile(text, external = null) {
         api.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(external.text, external.named)));
     }
     api.addRoot(project, "app", "entry.ts");
+    driver?.(api, project);
     const result = api.checkSource(project);
     assert.deepEqual(
         [...result.diagnostics].map(row => [row.code, row.site.line, row.site.column, row.reason]),
         [],
     );
-    assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
-    return result.program;
+    assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.limit]));
+    return result.assembly?.program;
 }
 
 function body(program, name) {
@@ -78,7 +79,8 @@ test("read views share a parameter without joining independent lists", () => {
 });
 
 test("owners enter task and sequence frames in the same storage group as their callers", () => {
-    const program = compile(`
+    const program = compile(
+        `
         async function waitFor(xs: owned<int32[]>): Task<uint32> {
             let held = move(xs);
             held.reserve(4);
@@ -96,7 +98,13 @@ test("owners enter task and sequence frames in the same storage group as their c
             let size = await waitFor(move(first));
             for (const n of steps(move(second))) size += n;
             return size;
-        }`);
+        }`,
+        null,
+        (client, project) => {
+            addExecutor(client, project);
+            addFrame(client, project);
+        },
+    );
     const at = storageOf(program);
     for (const [caller, producer, need] of [
         ["first", "waitFor", "capacity"],
@@ -217,22 +225,25 @@ function registeredDriver(main, options = {}) {
 test("the private launch pair resolves through an alias and stays out of synchronous entry demand", () => {
     const source = "function recurse(): void { recurse(); } export function main(): void { recurse(); }";
     const result = registeredDriver(source);
-    assert.ok(result.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
-    assert.deepEqual(api.programEntries(result.program), []);
-    assert.equal(api.driverState(result.program), "unused");
-    assert.equal(api.driverState(registeredDriver(source, { absent: true }).program), "absent");
+    assert.ok(result.assembly?.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    assert.deepEqual(api.programEntries(result.assembly?.program), []);
+    assert.equal(api.driverState(result.assembly?.program), "unused");
+    assert.equal(api.driverState(registeredDriver(source, { absent: true }).assembly?.program), "absent");
     for (const options of [{ repeat: true }, { name: "missing" }, { name: "a,b" }]) {
-        assert.equal(registeredDriver(source, options).program, null);
+        assert.equal(registeredDriver(source, options).assembly, null);
     }
 });
 
 test("task entry requires the synchronous launcher and ordinary recursion does not form a driver cycle", () => {
     const source = "export async function main(): Task<void> {}";
     const result = registeredDriver(source);
-    assert.ok(result.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
-    assert.equal(api.driverState(result.program), "selected");
-    assert.equal(api.driverState(registeredDriver(source, { noFrame: true }).program), "Missing driver frame");
-    assert.equal(api.driverState(registeredDriver(source, { absent: true }).program), "Missing driver start");
+    assert.ok(result.assembly?.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    assert.equal(api.driverState(result.assembly?.program), "selected");
+    assert.equal(
+        api.driverState(registeredDriver(source, { noFrame: true }).assembly?.program),
+        "Missing driver frame",
+    );
+    assert.equal(api.driverState(registeredDriver(source, { absent: true }).assembly?.program), "Missing driver start");
 });
 
 test("the case launcher enters both kinds of main without requiring an incoming executor", () => {
@@ -249,8 +260,8 @@ test("the case launcher enters both kinds of main without requiring an incoming 
         addExecutor(api, project);
         addFrame(api, project);
         const checked = api.checkSource(project);
-        assert.ok(checked.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
-        assert.equal(api.driverState(checked.program), "selected");
+        assert.ok(checked.assembly?.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+        assert.equal(api.driverState(checked.assembly?.program), "selected");
     }
 });
 
@@ -720,15 +731,18 @@ function withInstallation(options = {}) {
 
 test("only a selected suspension reaches its registered package body, also through a function value", () => {
     const normal = withInstallation({ normal: true });
-    assert.ok(normal.program, JSON.stringify(normal.diagnostics));
-    assert.equal(api.installation(normal.program, 0), "unused");
+    assert.ok(normal.assembly?.program, JSON.stringify(normal.diagnostics));
+    assert.equal(api.installation(normal.assembly?.program, 0), "unused");
     for (const live of [false, true]) {
         for (const indirect of [false, true]) {
             for (const missing of [false, true]) {
                 const result = withInstallation({ live, indirect, missing });
-                assert.ok(result.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
-                assert.equal(api.installation(result.program, 0), "unused");
-                assert.equal(api.installation(result.program, 1), missing ? "Missing driver install" : "attach");
+                assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
+                assert.equal(api.installation(result.assembly?.program, 0), "unused");
+                assert.equal(
+                    api.installation(result.assembly?.program, 1),
+                    missing ? "Missing driver install" : "attach",
+                );
             }
         }
     }
@@ -792,8 +806,8 @@ function frameProgram(source, registration = frameSource, normal = false, report
 
 function selectedFrame(source, registration, normal = false) {
     const result = frameProgram(source, registration, normal);
-    assert.ok(result.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
-    return api.rootFrame(result.program, 0);
+    assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
+    return api.rootFrame(result.assembly?.program, 0);
 }
 
 test("one root entry for exposed work, none for a child's private wait or ordinary call", () => {
@@ -826,8 +840,8 @@ test("one root entry for exposed work, none for a child's private wait or ordina
 test("a kept task owns a root while the following direct await stays on the current chain", () => {
     function marks(source) {
         const result = frameProgram(source);
-        assert.ok(result.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
-        return api.retainedCalls(result.program, 0);
+        assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
+        return api.retainedCalls(result.assembly?.program, 0);
     }
     const callbacks = "first: () => Task<void>, second: () => Task<void>";
     assert.equal(
@@ -863,8 +877,8 @@ test("ending a list of tasks in a producer uses the selected task executor for t
         [source.replace("await child();", ""), "----"],
     ]) {
         const checked = frameProgram(input, "package");
-        assert.ok(checked.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
-        const program = checked.program;
+        assert.ok(checked.assembly?.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+        const program = checked.assembly?.program;
         assert.equal(api.taskCleanup(program, body(program, "start"), body(program, "items")), expected);
     }
 });
@@ -884,8 +898,8 @@ test("advancing and closing use the executor of just the selected sequence produ
     `;
     function check(text, entry, producer, expected) {
         const checked = frameProgram(text, "package");
-        assert.ok(checked.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
-        const program = checked.program;
+        assert.ok(checked.assembly?.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+        const program = checked.assembly?.program;
         assert.equal(api.producerExecutor(program, entry, body(program, producer), body(program, "consume")), expected);
     }
     check(source, 0, "items", "PEC");
@@ -903,9 +917,9 @@ test("the owner reaches a pending root through both package calls to poll and en
     `;
     function check(source, expected) {
         const checked = frameProgram(source, "package");
-        assert.ok(checked.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
-        assert.equal(api.frameExecutor(checked.program, 0), expected);
-        return checked.program;
+        assert.ok(checked.assembly?.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+        assert.equal(api.frameExecutor(checked.assembly?.program, 0), expected);
+        return checked.assembly?.program;
     }
     assert.equal(api.retainedCalls(check(pending, "V-V-RF"), 0), "R");
     check("export function g(child: () => Task<int32>): void { const t = child(); }", "V-V-RF");
@@ -946,13 +960,16 @@ test("a background call hands off once and a reached handoff value selects the s
     }`;
     const value = prefix + `export function run(): void { const transfer = hand; }`;
     for (const source of [direct, saved, value]) {
-        assert.equal(api.backgroundReport(frameProgram(source, frameSource, false, null).program, 0), "unused");
-        assert.equal(api.frameExecutor(frameProgram(source, "package").program, 0), "V-V-RF");
+        assert.equal(
+            api.backgroundReport(frameProgram(source, frameSource, false, null).assembly?.program, 0),
+            "unused",
+        );
+        assert.equal(api.frameExecutor(frameProgram(source, "package").assembly?.program, 0), "V-V-RF");
         assert.equal(selectedFrame(source, null), "Missing driver frame");
         assert.equal(selectedFrame(source, frameSource), "accept");
     }
-    assert.equal(api.retainedCalls(frameProgram(direct).program, 0), "---");
-    assert.equal(api.retainedCalls(frameProgram(saved).program, 0), "R--");
+    assert.equal(api.retainedCalls(frameProgram(direct).assembly?.program, 0), "---");
+    assert.equal(api.retainedCalls(frameProgram(saved).assembly?.program, 0), "R--");
     assert.equal(selectedFrame(prefix + "export function run(): void {}", null), "unused");
 });
 
@@ -965,10 +982,10 @@ test("a reached background statement selects both the frame and the private admi
     assert.equal(selectedFrame(entry, null), "Missing driver frame");
     assert.equal(selectedFrame(entry, frameSource), "accept");
     assert.equal(selectedFrame(entry, "package"), "frame");
-    assert.equal(api.backgroundReport(frameProgram(entry).program, 0), "notify");
-    assert.equal(api.backgroundReport(frameProgram(entry, "package").program, 0), "reportUncaught");
+    assert.equal(api.backgroundReport(frameProgram(entry).assembly?.program, 0), "notify");
+    assert.equal(api.backgroundReport(frameProgram(entry, "package").assembly?.program, 0), "reportUncaught");
     assert.equal(
-        api.backgroundReport(frameProgram(entry, frameSource, false, null).program, 0),
+        api.backgroundReport(frameProgram(entry, frameSource, false, null).assembly?.program, 0),
         "Missing driver report",
     );
 });
@@ -979,14 +996,17 @@ test("no implicit report call for a retained task, an unreached statement or an 
         "function hidden(first: () => Task<void>): void { first(); } export function run(): void {}",
         "export async function run(): Task<void> {}",
     ]) {
-        assert.equal(api.backgroundReport(frameProgram(source, frameSource, false, null).program, 0), "unused");
-        assert.equal(api.backgroundReport(frameProgram(source).program, 0), "unused");
+        assert.equal(
+            api.backgroundReport(frameProgram(source, frameSource, false, null).assembly?.program, 0),
+            "unused",
+        );
+        assert.equal(api.backgroundReport(frameProgram(source).assembly?.program, 0), "unused");
     }
     const ordinary =
         'import { notify } from "other:report"; export function run(error: owned<Error>): void { notify(move(error), true); }';
     const direct = frameProgram(ordinary, frameSource, true);
-    assert.ok(direct.program, JSON.stringify([direct.issue, direct.limit, direct.diagnostics]));
-    assert.equal(api.backgroundReport(direct.program, 0), "unused");
+    assert.ok(direct.assembly?.program, JSON.stringify([direct.issue, direct.limit, direct.diagnostics]));
+    assert.equal(api.backgroundReport(direct.assembly?.program, 0), "unused");
 });
 
 test("the driver rejects malformed reporters before selection", () => {

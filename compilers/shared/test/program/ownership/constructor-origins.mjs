@@ -50,7 +50,7 @@ export function checkConstructorOrigins(check, accepted) {
             }
         `;
         const result = check({ "entry.ts": text });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
             [["LOAN02", "ref.item.x"]],
@@ -62,7 +62,7 @@ export function checkConstructorOrigins(check, accepted) {
         if (!code) {
             return accepted(result);
         }
-        assert.equal(result.program, null, text);
+        assert.equal(result.assembly, null, text);
         assert.deepEqual(
             result.diagnostics.map(d => d.code),
             [code],

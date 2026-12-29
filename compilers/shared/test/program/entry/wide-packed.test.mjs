@@ -18,12 +18,12 @@ function check(text, code = null) {
     const actual = [...result.diagnostics].map(row => row.code);
     if (code !== null) {
         assert.ok(actual.includes(code), JSON.stringify(actual));
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         return;
     }
     assert.deepEqual(actual, []);
-    assert.ok(result.program, result.limit?.dimension ?? result.issue);
-    return result.program;
+    assert.ok(result.assembly?.program, result.limit?.dimension ?? result.issue);
+    return result.assembly?.program;
 }
 
 test("integer limits, sign, unsigned reduction, division by zero and direct floating rounding", () => {

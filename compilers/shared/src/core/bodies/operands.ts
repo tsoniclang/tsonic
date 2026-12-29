@@ -1,9 +1,11 @@
+import type { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type borrow, is, move, type uint32 } from "../../platform/core.js";
-import { rowAt, rowCount } from "../../platform/list.js";
+import { type List, rowAt, rowCount } from "../../platform/list.js";
 import { Widen } from "../operations/build.js";
 import { Not, Test as Presence } from "../operations/compute.js";
+import { Choose } from "../operations/control.js";
 import type { Target } from "../operations/call.js";
 import type { OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
@@ -12,6 +14,7 @@ import type { Constant } from "../storage/constant.js";
 import type { Place, PlaceId, Taken } from "../storage/place.js";
 import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
 import {
+    type Call,
     Coalesce,
     Conditional,
     type ExpressionKind,
@@ -23,7 +26,7 @@ import {
 } from "./expressions.js";
 import { behind, filled, type Fillers, wholeSlot } from "./fillers.js";
 import { partSlots } from "./inputs.js";
-import type { Child, OpenQuotation, OpenScalar, Pause } from "./links.js";
+import type { Child, OpenQuotation, OpenScalar, Pause, Site } from "./links.js";
 import {
     Acquire,
     BindingRef,
@@ -31,6 +34,7 @@ import {
     Convert as ConvertPhase,
     ExpressionRef,
     Handoff,
+    Invoke,
     Install,
     Observe,
     type Occurrence,
@@ -107,6 +111,79 @@ function matchesRead(code: Verified, read: Read, id: PlaceId): boolean {
 
 // Fillers identifies a unique operation. At a join the supplier is instead
 // the expression that installed every incoming value of the whole slot.
+// The proof consumes inputs at Invoke. Validate their typed transfer
+// first so that mapping to Invoke cannot silently repair a damaged take.
+export function callHandoff(
+    node: ExpressionRef,
+    site: Site,
+    call: Call<Child, Target>,
+    children: List<Child>,
+): boolean {
+    const take = call.handoff;
+    const invoke = call.invoke;
+    if (
+        !sameNode(take.node, node) ||
+        !sameNode(invoke.node, node) ||
+        take.phase >= invoke.phase ||
+        invoke.phase >= rowCount(site.phases) ||
+        !is<Handoff>(rowAt(site.phases, take.phase)) ||
+        !is<Invoke>(rowAt(site.phases, invoke.phase))
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(children); i += 1) {
+        const point = rowAt(children, i).take;
+        if (!sameNode(point.node, node) || point.phase !== take.phase) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// A statement that keeps the boolean across a scope accepts it at
+// the unique write to that temporary. The later choice just reads it.
+export function testHandoff(
+    code: Verified,
+    makers: Fillers,
+    parent: StatementRef,
+    edge: Child,
+    operations: IdList<OperationRow>,
+): boolean {
+    const test = edge.decision;
+    if (test === null) {
+        return false;
+    }
+    const direct = sameNode(test.node, edge.take.node) && test.phase === edge.take.phase;
+    for (let i: uint32 = 0; i < operations.count(); i += 1) {
+        const id = operations.at(i);
+        const op = code.body.row(id).operation;
+        if (!is<Choose>(op) || !code.reached(id)) {
+            continue;
+        }
+        const value = op.test;
+        const slot = is<Id<Place>>(value) ? wholeSlot(code.body, value) : null;
+        if (slot === null || !isTemporary(code.body.slot(slot)) || !code.body.slot(slot).content.owned()) {
+            return direct;
+        }
+        const source = makers.source(slot);
+        if (source === null || !code.reached(source)) {
+            return direct;
+        }
+        const tree = code.body.structure();
+        const point = tree.link(source).point;
+        if (!sameNode(point.node, parent) || !is<Write>(code.body.row(source).operation)) {
+            return direct;
+        }
+        const row = rowAt(tree.statements, parent.position);
+        return (
+            sameNode(edge.take.node, parent) &&
+            point.phase === edge.take.phase &&
+            is<Install>(rowAt(row.site.phases, point.phase))
+        );
+    }
+    return true;
+}
+
 export class OperandSources {
     readonly makers: borrow<Fillers, makers>;
     private readonly joined: Uint32Vector;
@@ -152,34 +229,6 @@ export class OperandSources {
             joined.replace(slot.position, conflict);
         }
         this.joined = move(joined);
-    }
-
-    // A statement may keep the truth value beyond the expression's scope.
-    // Its installation is separate from the observation that produced it.
-    private condition(code: Verified, edge: Child, parent: Occurrence | null, slot: SlotId): SlotId | null {
-        const test = edge.decision;
-        if (
-            test === null ||
-            !is<StatementRef>(parent) ||
-            !sameNode(test.node, edge.take.node) ||
-            test.phase !== edge.take.phase ||
-            !isTemporary(code.body.slot(slot)) ||
-            !code.body.slot(slot).content.owned()
-        ) {
-            return null;
-        }
-        const id = this.makers.source(slot);
-        if (id === null || !code.reached(id)) {
-            return null;
-        }
-        const tree = code.body.structure();
-        const point = tree.link(id).point;
-        const row = rowAt(tree.statements, parent.position);
-        if (!sameNode(point.node, parent) || !is<Install>(rowAt(row.site.phases, point.phase))) {
-            return null;
-        }
-        const op = code.body.row(id).operation;
-        return is<Write>(op) && is<Id<Slot>>(op.value) ? op.value : null;
     }
 
     // The question asked by ?? belongs to the coalescence, while its
@@ -423,8 +472,7 @@ export class OperandSources {
             if (slot === null) {
                 return false;
             }
-            const saved = this.condition(code, edge, parent, slot);
-            return this.supplies(code, edge, saved ?? slot, false);
+            return this.supplies(code, edge, slot, false);
         }
         if (!use.action.same(useTake) || edge.mode.same(use.access)) {
             return true;
