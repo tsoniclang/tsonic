@@ -199,8 +199,31 @@ test("two generic applications keep their own substitution and one declaration",
     const [a, b] = found;
     assert.equal(a.target.declaration, b.target.declaration);
     assert.notEqual(a.target.signature, b.target.signature);
+    assert.ok(a.target.instance);
+    assert.ok(b.target.instance);
+    assert.notEqual(a.target.instance, b.target.instance);
     assert.notEqual(a.context, b.context);
     assert.equal(c.expressionType(v, a.node, b.context).kind, "InvalidQuery");
+    const identifier = nodes(v, modules(v)[0]).find(node => {
+        const site = read(c.nodeInfo(v, node)).site;
+        return text(v, site) === "x" && read(c.contexts(v, node)).length > 0;
+    });
+    assert.ok(identifier);
+    const definitions = read(c.contexts(v, identifier));
+    const uses = definitions.map(ctx => read(c.contextInfo(v, ctx)));
+    assert.deepEqual(
+        uses.map(info => info.specialized),
+        [false, true, true],
+    );
+    assert.equal(uses[0].instance, null);
+    assert.equal(uses[0].actuals.length, 0);
+    assert.ok(uses.every(info => info.declaration === a.target.declaration));
+    for (const { target } of found) {
+        const index = uses.findIndex(info => info.instance === target.instance);
+        assert.ok(index > 0);
+        assert.equal(uses[index].actuals[0], target.actuals[0]);
+        assert.equal(read(c.expressionType(v, identifier, definitions[index])), target.actuals[0]);
+    }
     for (const { target, node, context } of found) {
         const type = read(c.expressionType(v, node, context));
         assert.equal(target.actuals[0], type);
@@ -332,4 +355,50 @@ test("a loan keeps the input origin on the selected signature", () => {
     assert.equal(signature.resultAccess, "borrow");
     assert.equal(signature.origins[0].input, 0);
     assert.equal(signature.inputs[0].name, "value");
+});
+
+test("closed contexts follow forwarded type and comptime arguments in order", () => {
+    const v = checked(`
+        function id<T extends Copy, N extends comptime<uint32>>(x:T):T{return x;}
+        function via<T extends Copy, N extends comptime<uint32>>(x:T):T{return id<T, N>(x);}
+        export function a():int32{return via<int32, 3>(42);}
+        export function b():boolean{return via<boolean, 5>(true);}
+    `);
+    const sites = calls(v, modules(v)[0]);
+    const named = name => sites.filter(site => read(c.declarationInfo(v, site.target.declaration)).name === name);
+    const outer = named("via");
+    assert.equal(outer.length, 2);
+    const inner = named("id");
+    assert.equal(inner.length, 3);
+    assert.equal(inner[0].target.instance, null);
+    for (const { target } of outer) {
+        const selected = inner.find(site => read(c.contextInfo(v, site.context)).instance === target.instance);
+        assert.ok(selected);
+        const info = read(c.contextInfo(v, selected.context));
+        assert.equal(info.specialized, true);
+        assert.equal(info.receiver, null);
+        assert.deepEqual([...info.actuals], [...target.actuals]);
+        assert.deepEqual([...selected.target.actuals], [...target.actuals]);
+        assert.equal(read(c.typeInfo(v, info.actuals[1])).kind, "static");
+        assert.equal(
+            read(c.printType(v, info.actuals[1])),
+            read(c.printType(v, info.actuals[0])) === "int32" ? "3" : "5",
+        );
+        assert.ok(selected.target.instance);
+        assert.notEqual(selected.target.instance, target.instance);
+        assert.equal(read(c.signatureInfo(v, selected.target.signature)).result, target.actuals[0]);
+    }
+});
+
+test("a proof of an uncalled generic definition does not publish a concrete instance", () => {
+    const v = checked("export function id<T extends Copy>(x:T):T {return x;}");
+    const file = modules(v)[0];
+    const typed = nodes(v, file).flatMap(node => [...read(c.contexts(v, node))]);
+    assert.ok(typed.length > 0);
+    for (const context of typed) {
+        const info = read(c.contextInfo(v, context));
+        assert.equal(info.specialized, false);
+        assert.equal(info.instance, null);
+        assert.equal(info.actuals.length, 0);
+    }
 });

@@ -46,6 +46,14 @@ for (const name of ["@tsonic/javascript", "@tsonic/csharp", "@tsonic/rust", "@ts
         assert.equal(read(c.declarationInfo(view, binding.declaration)).name, "id");
         assert.equal(read(c.printType(view, type)), "int32");
         assert.equal(read(c.signatureInfo(view, binding.signature)).result, type);
+        assert.ok(binding.instance);
+        const inside = nodes.find(node => read(c.contexts(view, node)).length === 2);
+        assert.ok(inside);
+        const closed = read(c.contexts(view, inside))[1];
+        const description = read(c.contextInfo(view, closed));
+        assert.equal(description.instance, binding.instance);
+        assert.equal(description.actuals[0], type);
+        assert.equal(read(c.expressionType(view, inside, closed)), type);
         const rejected = inspect(c, "export function f(n: int32): string { return n; }");
         assert.equal(c.outcome(rejected).kind, "Rejected");
         assert.equal(c.fileInfo(rejected, file).kind, "InvalidQuery");

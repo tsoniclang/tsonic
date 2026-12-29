@@ -563,10 +563,11 @@ export class Expansion {
         output: mut<Arena<Constant>>,
         reports: mut<Reports>,
     ): Projected | null {
-        let map = this.reach(headers, key, demand, reports);
-        if (map === null) {
+        const reached = this.reach(headers, key, demand, reports);
+        if (reached === null) {
             return null;
         }
+        let map: Relocation = move(reached);
         const filling = new Filling(this.part(), this.shared, this.site);
         const quotes = key.quotes;
         if (quotes !== null) {
@@ -577,6 +578,12 @@ export class Expansion {
             return null;
         }
         filling.supply(headers, new Application(key, this.template.range.conversions), demand, map, output);
-        return filling.bodies(headers, demand, map, reports);
+        let projected = filling.bodies(headers, demand, map, reports);
+        if (reports.inspecting && projected !== null) {
+            const empty = new PairIndex();
+            projected.relocation = move(map.types);
+            map.types = move(empty);
+        }
+        return move(projected);
     }
 }
