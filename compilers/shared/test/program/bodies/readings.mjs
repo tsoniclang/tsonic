@@ -32,7 +32,7 @@ function checked(api, content) {
     return result.assembly;
 }
 
-function selection(api, content, entry) {
+export function selection(api, content, entry) {
     return api.textSelection(checked(api, content), entry);
 }
 
@@ -746,159 +746,6 @@ export async function compareTexts(readings, folder) {
     }
 }
 
-// Read only selected statement events. A completion must name entry or installation
-// in its own context, never a replacement, its operands or a later method call.
-function installationMarks(api, body) {
-    const marks = [];
-    function visit(id) {
-        const { kind, events } = api.textStatement(body, id);
-        const tag = api.variantStatement(kind);
-        const row = kind.value;
-        const install = tag === "Store" || tag === "Update" ? row.install : null;
-        const entry = id.position === body.root.position ? row.enter : null;
-        for (const event of events) {
-            const value = event.outcomes.value;
-            const paths = Array.isArray(value) ? value : [value];
-            const answers = paths.map(path => path.completesReceiver);
-            assert.ok(answers.every(answer => typeof answer === "boolean"));
-            if (event.point.phase === install?.phase || event.point.phase === entry?.phase) {
-                assert.deepEqual(event.point, install ?? entry);
-                marks.push(answers.sort());
-            } else {
-                assert.ok(answers.every(answer => !answer));
-            }
-        }
-        if (tag === "Sequence") {
-            row.children.forEach(visit);
-        } else if (tag === "Branch") {
-            visit(row.yes);
-            if (row.no !== null) {
-                visit(row.no);
-            }
-        } else if (tag === "Loop") {
-            visit(row.body);
-        } else if (tag === "Protected") {
-            visit(row.body);
-            if (row.handler !== null) {
-                visit(row.handler.body);
-            }
-            if (row.finalizer !== null) {
-                visit(row.finalizer);
-            }
-        }
-    }
-    visit(body.root);
-    return marks;
-}
-
-export async function receiverCompletion(api) {
-    const clone = await readFile(
-        "test/cases/corpus/closures/callbacks/persistent/function-keeps-view-only-run.ts",
-        "utf8",
-    );
-    const returned = selection(api, { library: true, source: clone }, "run");
-    assert.deepEqual(installationMarks(api, api.textMethod(returned, "constructor", null)), [[false], [true]]);
-    assert.deepEqual(installationMarks(api, api.textBody(returned, "s", null)), [[false]]);
-    const both = await readFile(
-        "test/cases/corpus/classes/constructor-access/changing-method-on-both-paths.ts",
-        "utf8",
-    );
-    const selected = selection(api, { library: true, source: both }, "f");
-    assert.deepEqual(installationMarks(api, api.textMethod(selected, "constructor", null)), [
-        [false],
-        [false],
-        [true],
-        [true],
-    ]);
-    assert.deepEqual(installationMarks(api, api.textMethod(selected, "add", null)), [[false], [false]]);
-    assert.deepEqual(installationMarks(api, api.textBody(selected, "f", null)), [[false]]);
-
-    function check(fields, writes, expected) {
-        const source = `
-            class A { ${fields} constructor(b: boolean) { ${writes} } }
-            export function f(b: boolean): A { return new A(b); }
-        `;
-        const program = selection(api, { library: true, source }, "f");
-        const constructor = api.textMethod(program, "constructor", null);
-        assert.deepEqual(installationMarks(api, constructor), expected, writes);
-    }
-    check("", "", [[true]]);
-    const fields = "n: int32; m: int32;";
-    check(fields, "this.m = 0; if (b) { this.n = 1; } this.n = 2; this.m = 3;", [
-        [false],
-        [false],
-        [true],
-        [true],
-        [false],
-    ]);
-    check(fields, "this.n = 0; if (b) { this.m = 1; } else { this.m = 2; } this.n += 3;", [
-        [false],
-        [false],
-        [true],
-        [true],
-        [false],
-    ]);
-    check(fields, "this.n = 0; while (b) { this.m = 1; if (this.m > 1) { break; } } this.m = 2;", [
-        [false],
-        [false],
-        [true],
-        [true],
-    ]);
-    check(fields, `this.n = 0; try { if (b) { this.m = 1; throw new Error("stop"); } } finally { this.m = 2; }`, [
-        [false],
-        [false],
-        [true],
-        [false, true],
-    ]);
-    check(fields, `this.n = 0; try { if (b) { throw new Error("stop"); } this.m = 1; } catch (e) { this.m = 2; }`, [
-        [false],
-        [false],
-        [true],
-        [true],
-    ]);
-}
-
-export function receiverReplacement(api) {
-    const generic = `
-        class Box<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }
-        export function f(): Box<int32> { return new Box<int32>(1); }
-    `;
-    const box = selection(api, { library: true, source: generic }, "f");
-    assert.deepEqual(installationMarks(api, api.textMethod(box, "constructor", null)), [[false], [true]]);
-
-    const source = `import { started } from "./boundary";
-        function* pending(fail: owned<boolean>): Sequence<int32> {
-            try { yield 1; } finally { if (fail) { throw new Error("old"); } }
-        }
-        class A {
-            n: int32; d: Sequence<int32>;
-            constructor(b: boolean) {
-                this.n = 0;
-                if (b) { this.d = started(pending(b)); }
-                this.d = started(pending(false));
-            }
-        }
-        export function f(b: boolean): A { return new A(b); }
-    `;
-    const program = selection(api, { library: true, boundary: true, source }, "f");
-    const body = api.textMethod(program, "constructor", null);
-    assert.deepEqual(installationMarks(api, body), [[false], [false], [true], [true]]);
-    const children = api.textStatement(body, body.root).kind.value.children;
-    const last = api.textStatement(body, children.at(-1));
-    const replacement = last.events.find(event => event.point.phase === last.kind.value.replace.phase);
-    const key = replacement.outcomes.value.replacement;
-    const plan = api.textFullCleanup(body);
-    assert.deepEqual(plan.entries[key.position].install.at, last.kind.value.install);
-    // Success and failure of the old end share the same completing installation.
-    const writes = plan.generals
-        .flatMap(group => group.steps)
-        .filter(step => {
-            const work = step.value.work;
-            return work && api.variantWork(work) === "Install" && work.value.entry.position === key.position;
-        });
-    assert.equal(writes.length, 2);
-}
-
 export async function acquiredReads(api) {
     const source = await readFile(
         "test/cases/corpus/ownership/finish/when-leaving/fallthrough-return-loop-releases.ts",
@@ -954,5 +801,96 @@ export async function acquiredReads(api) {
         assert.equal(api.variantAccess(result.access), "CopyValue");
         assert.equal(element.acquire, null);
         assert.ok(element.part.value.bounds.phase < result.observe.phase);
+    }
+}
+
+export async function traversalStorage(api) {
+    function statements(body, tag) {
+        return body.rows.statements.filter(row => api.variantStatement(row.kind) === tag).map(row => row.kind.value);
+    }
+
+    const program = `
+        function* steps(): Sequence<int32> {
+            try { yield 1; yield 2; } finally { throw new Error("close"); }
+        }
+        export function run(): void { for (const x of steps()) { break; } }
+    `;
+    const selected = selection(api, { library: true, source: program }, "run");
+    const caller = api.textBody(selected, "run", null);
+    const [loop] = statements(caller, "Traversal");
+    assert.ok(loop.source.save);
+    assert.notDeepEqual(loop.source.save, loop.item);
+    assert.equal(loop.close, null);
+    const cleanup = api.textFullCleanup(caller);
+    const steps = cleanup.generals.flatMap(plan => plan.steps);
+    const actions = steps.filter(step => api.variantStep(step) === "Action").map(step => step.value);
+    const ordered = cleanup.regions.flatMap(region =>
+        region && api.variantRegion(region.form) === "Ordered" ? region.form.value.ends : [],
+    );
+    const ends = [...actions, ...ordered].filter(end => api.variantWork(end.work) === "EndValue");
+    assert.deepEqual(
+        ends.map(end => end.work.value.value.root.value),
+        [loop.source.save],
+    );
+
+    for (const [name, protocol] of [
+        ["the-source-after-the-loop", "Elements"],
+        ["a-text", "Scalars"],
+        ["the-result-of-a-call", "Elements"],
+    ]) {
+        const source = await readFile("test/cases/corpus/concurrency/waiting/loops/" + name + ".ts", "utf8");
+        const body = api.textBody(selection(api, { library: true, source }, "run"), "g", null);
+        const [traversal] = statements(body, "Traversal");
+        assert.equal(api.variantProtocol(traversal.protocol), protocol);
+        const { index } = traversal.protocol.value;
+        const saved = traversal.source.save;
+        assert.ok(index && saved);
+        assert.equal(new Set([index.position, saved.position, traversal.item.position]).size, 3);
+        assert.equal(body.bindings[saved.position].storage.suspended, true);
+        const position = body.bindings[index.position];
+        assert.equal(position.storage.suspended, true);
+        assert.equal(position.mutable, true);
+        assert.notDeepEqual(position.type, body.bindings[traversal.item.position].type);
+        const offers = statements(body, "Offer");
+        assert.equal(offers.length, 2);
+        for (const [i, offer] of offers.entries()) {
+            const inside = i === 0 || name !== "the-source-after-the-loop";
+            assert.ok(offer.waiting.cases.length > 0);
+            for (const { live } of offer.waiting.cases) {
+                for (const ref of [saved, index]) {
+                    assert.deepEqual(
+                        live.filter(item => item.position === ref.position),
+                        inside ? [ref] : [],
+                    );
+                }
+            }
+        }
+    }
+
+    const nestedSource = `
+        function* g(items: owned<int32[]>, text: owned<string>): Sequence<int32> {
+            for (const n of items) {
+                for (const c of text) { yield n; }
+                yield n;
+            }
+        }
+        export function run(): void { for (const n of g([4, 5], "ab")) { break; } }
+    `;
+    const nestedBody = api.textBody(selection(api, { library: true, source: nestedSource }, "run"), "g", null);
+    const [outer, inner] = statements(nestedBody, "Traversal");
+    const held = [outer, inner].flatMap(row => [row.source.save.position, row.protocol.value.index.position]);
+    assert.equal(new Set(held).size, 4);
+    const [both, onlyOuter] = statements(nestedBody, "Offer");
+    for (const [offer, expected] of [
+        [both, held],
+        [onlyOuter, held.slice(0, 2)],
+    ]) {
+        assert.ok(offer.waiting.cases.length > 0);
+        for (const { live } of offer.waiting.cases) {
+            assert.deepEqual(
+                held.filter(id => live.some(item => item.position === id)),
+                expected,
+            );
+        }
     }
 }

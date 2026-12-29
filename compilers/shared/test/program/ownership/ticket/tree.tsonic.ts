@@ -172,7 +172,7 @@ export class TicketTree {
         let phases = createList<Phase>();
         appendRow<Phase>(phases, new Enter());
         appendRow<Phase>(phases, new Complete());
-        const kind = new Protected(body, null, last, new Point(id, 1));
+        const kind = new Protected(body, null, last, false, new Point(id, 1));
         appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), kind));
         return id;
     }

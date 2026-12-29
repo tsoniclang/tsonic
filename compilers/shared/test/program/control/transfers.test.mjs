@@ -29,6 +29,8 @@ function enteredAt(body, arrival) {
     assert.ok(Number.isInteger(destination.context) && destination.context < rows.length);
     const active = rows[destination.context].context;
     assert.ok(active.waiting.length);
+    assert.equal(active.waiting[0].entry, destination.context);
+    assert.equal(api.eventIndex(body.event(sequence.enter), active), destination.context);
     return active;
 }
 
@@ -159,9 +161,16 @@ test("only a finalizer that resumes without work can end directly", () => {
                             .transfer.arrival,
                 );
             assert.equal(new Set(arrivals.map(item => item.value.context)).size, 2);
-            assert.deepEqual(enteredAt(body, arrivals[0]), enteredAt(body, arrivals[1]));
-            // The two returns use the same result slot. Their verified
-            // entries remain separate even when the visible contexts agree.
+            const [first, second] = arrivals.map(arrival => enteredAt(body, arrival));
+            // Both returns share the result slot and every other field.
+            // Only their finalizer entries distinguish the active transfers.
+            assert.deepEqual(second, {
+                ...first,
+                waiting: [{ ...first.waiting[0], entry: arrivals[1].value.context }],
+            });
+            for (const active of [first, second]) {
+                assert.deepEqual(api.eventAt(event, api.eventIndex(event, active)).context, active);
+            }
             assert.equal(new Set(outcomes.map(row => row.completed.value.transfer.entry.position)).size, 2);
             for (const row of outcomes) {
                 assert.equal(api.variantReason(row.context.waiting[0].pending.reason), "ReturnResult");

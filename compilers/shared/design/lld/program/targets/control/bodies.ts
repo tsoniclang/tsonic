@@ -407,12 +407,15 @@ export class Sharing implements ImplicitlyCopyable {
     readonly changedAfterCapture: boolean;
     /** [lld] Supply the selected mutable input's Storage.replacesInput. */
     readonly replacesInput: boolean;
+    /** [lld] Supply the selected input's Storage.storedLoan. */
+    readonly storedLoan: boolean;
     constructor(
         addressRequired: boolean,
         sharedCell: boolean,
         captured: boolean,
         changedAfterCapture: boolean,
         replacesInput: boolean,
+        storedLoan: boolean,
     ) {
         design();
     }
@@ -443,7 +446,13 @@ export class Storage {
      * exit, a later replacement through a returned or retained loan, and
      * a call whose possible effects do not exclude replacement. Carry the
      * requirement along the entire forwarding path. A closed contents-only
-     * use needs no address even when it retains the loan.
+     * use establishes no whole replacement.
+     *
+     * Also require the original location for a scalar whose loan is
+     * stored in a keyed field, including the whole actual lent through
+     * a temporary or a forwarding input. A copy of the scalar cannot
+     * supply that location. This does not make replacesInput true.
+     * Copying a scalar value into an owned field requires no such address.
      * Preserve loan identity, lifetime and backing independently
      * for comparisons, reborrows and retained references. An immediate
      * read, suspension or a loan of a projected element alone does not require
@@ -460,6 +469,16 @@ export class Storage {
      * other bindings. Binding.mutable describes permission, not this effect.
      */
     readonly replacesInput: boolean;
+    /** [lld]
+     * True when this receiver or parameter supplies a loan stored in a
+     * field or closure environment during this activation, directly or
+     * through a selected callee. The holder may die before this body
+     * returns. Preserve the loan's identity for its entire stored life.
+     * This neither requires whole replacement nor implies an escape
+     * from this activation or capture of the input binding itself.
+     * False for other bindings.
+     */
+    readonly storedLoan: boolean;
     /** [lld] Aliases must observe the same mutable cell. Capturing a value alone does not require one. */
     readonly sharedCell: boolean;
     /** [lld] A selected closure captures this binding. */

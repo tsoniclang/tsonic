@@ -57,10 +57,11 @@ test("cleanup resolution rejects a foreign body, missing entry or empty cycle", 
 });
 
 test("event selection compares all stamped wait, continuation and closing fields", () => {
-    for (let variant = 1; variant <= 13; ++variant) {
+    for (let variant = 1; variant <= 14; ++variant) {
         assert.equal(client.selectContext(variant, variant, false, false), 1, String(variant));
         assert.equal(client.selectContext(variant, 0, false, false), 0, String(variant));
     }
+    assert.throws(() => client.selectContext(12, 15, false, false), /Missing event context/);
     assert.equal(client.selectContext(0, 12, true, false), 0);
     assert.equal(client.selectContext(12, 1, false, true), 2);
     assert.equal(client.selectContext(0, 1, false, true), 1);

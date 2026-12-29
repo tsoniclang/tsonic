@@ -1048,3 +1048,43 @@ test("a lexical capture of an integer needs no visible end", () => {
     }
     assert.ok(cleanup.regions.every(region => region === null || region.form.value.ends.length === 0));
 });
+
+test("a nonfailure exit marks only the finalizers it leaves while they are running", () => {
+    const select = compile(`
+        export function pending(): int32 { try { return 1; } finally {} }
+        export function overrides(on: boolean): int32 {
+            try { return 1; } finally { if (on) return 2; }
+        }
+        export function nested(): int32 {
+            try { return 1; } finally { try {} finally { return 2; } }
+        }
+        export function local(n: int32): void {
+            try {} finally { while (n > 0) { break; } }
+        }
+        export function outerBreak(n: int32): void {
+            while (n > 0) { try {} finally { break; } }
+        }
+        export function outerContinue(n: int32): void {
+            let i = n;
+            while (i > 0) { i -= 1; try {} finally { continue; } }
+        }
+        export function innerBreak(n: int32): void {
+            try {} finally { while (n > 0) { try {} finally { break; } } }
+        }
+        export function excluded(): void { try {} finally { if (false) return; } }
+        export function fails(): void { try {} finally { throw new Error("end"); } }
+        export function rescued(): void { try { throw new Error("body"); } catch { return; } }
+    `);
+    const marks = name =>
+        select(name)
+            .named("protected")
+            .map(row => row.value.leavesFinalizer);
+    for (const name of ["pending", "local", "excluded", "fails", "rescued"]) {
+        assert.deepEqual(marks(name), [false], name);
+    }
+    for (const name of ["overrides", "outerBreak", "outerContinue"]) {
+        assert.deepEqual(marks(name), [true], name);
+    }
+    assert.deepEqual(marks("nested"), [true, true]);
+    assert.deepEqual(marks("innerBreak"), [false, true]);
+});

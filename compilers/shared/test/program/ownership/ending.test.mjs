@@ -21,3 +21,14 @@ test("a target client and the shared fixture use one compiler package", async ()
     assert.equal(client.sizeOfEntry(client.ticketProgram()), client.sizeOfEntry(client.failingTicketProgram()));
     assert.ok(client.sizeOfEntry(client.ticketProgram()) > 0);
 });
+
+test("Ticket selection keeps the final call on its proof point across all resumptions", async () => {
+    const api = await compileClient("test/program/client.tsonic.ts", {
+        roots: ["test/program/ownership/ticket.tsonic.ts", "test/program/ownership/ending.tsonic.ts"],
+    });
+    const ordinary = api.sample(api.ticketAssembly(), "run");
+    const failing = api.sample(api.failingTicketAssembly(), "run");
+    assert.ok(ordinary.statements > 0);
+    assert.equal(failing.statements, ordinary.statements);
+    assert.equal(failing.expressions, ordinary.expressions);
+});

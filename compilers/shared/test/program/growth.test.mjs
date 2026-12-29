@@ -9,4 +9,5 @@ test("growth keeps proof authority and refuses damaged spread, store and duplica
     assert.throws(() => api.growthLink(2), /destination installation/);
     assert.equal(api.growthLink(3), true);
     assert.throws(() => api.growthLink(4), /Duplicate list prefix step/);
+    assert.equal(api.growthLink(5), true, "an unreached installation cannot publish growth");
 });
