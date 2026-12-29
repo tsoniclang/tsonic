@@ -41,6 +41,7 @@ import {
     type Selection,
     SelectionIssue,
 } from "../../../src/program/targets/control/select.js";
+import { AccessProof } from "./access.tsonic.js";
 import { checkKernelBody, checkLaunches, proofNumber } from "./kernels.tsonic.js";
 import { phaseName } from "./phase.tsonic.js";
 import { Projections } from "./projection.tsonic.js";
@@ -65,7 +66,7 @@ function events(site: Site, expected: Occurrence, rows: List<Event>): void {
             throw new Error("Changed phase during publication");
         }
         if (!is<Outcomes>(event.outcomes) && rowCount(event.outcomes) < 2) {
-            throw new Error("Event needs a single outcome or multiple contexts");
+            throw new Error("Event needs a single outcome or multiple entries");
         }
         const point = event.point;
         if (!sameOccurrence(point.node, expected) || point.phase !== i) {
@@ -144,6 +145,7 @@ class Reading {
     readonly device: boolean;
     readonly stamp: uint32;
     readonly scopes: uint32;
+    readonly proof: AccessProof;
     readonly projections: Projections;
 
     constructor(program: Program, selected: Selection, number: uint32, domain: Domain) {
@@ -158,8 +160,10 @@ class Reading {
         if (selected.body(number, domain).owner.serial !== body.owner.serial) {
             throw new Error("Repeated body read changed its stamp");
         }
-        const code: borrow<Body> = list.code(program, source).body;
+        const verified: borrow<Verified> = list.code(program, source);
+        const code: borrow<Body> = verified.body;
         compare(code, body);
+        this.proof = new AccessProof(program, verified, selected.facts, body);
         checkKernelBody(program, selected.facts, code, body);
         this.number = number;
         this.device = is<Device>(domain);
@@ -175,7 +179,7 @@ export function libraryEntries(assembly: Assembly): uint32 | null {
 
 // Select each library entry by identity. Equal exported names in different
 // modules and overloads cannot hide an entry or cause a repeated name issue.
-export function readings(assembly: mut<Assembly>, root: uint32 | null): List<Reading> {
+export function readingSelection(assembly: mut<Assembly>, root: uint32 | null): Selection {
     let choices = createList<Choice>();
     if (root !== null) {
         appendRow<Choice>(choices, new ById(new Id<Entry>(root)));
@@ -193,6 +197,15 @@ export function readings(assembly: mut<Assembly>, root: uint32 | null): List<Rea
     if (wanted === null || !instance.same(wanted) || !facts.index.body(facts.bodies.instance(instance))) {
         throw new Error("Selection omitted the requested entry body");
     }
+    return move(selected);
+}
+
+export function readingBody(selected: Selection, number: uint32, device: boolean): borrow<SelectedBody, selected> {
+    return device ? selected.body(number, new Device()) : selected.body(number, new Host());
+}
+
+export function readings(assembly: Assembly, selected: Selection): List<Reading> {
+    const facts: borrow<Facts> = selected.facts;
     let result = createList<Reading>();
     for (let i: uint32 = 0; i < facts.bodies.count; i += 1) {
         if (facts.index.body(i)) {
