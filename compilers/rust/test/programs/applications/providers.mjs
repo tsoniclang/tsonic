@@ -108,7 +108,8 @@ export function standard(project, options, request) {
         );
         effects(project, "hint#black_box", false);
         api.stateFact(project, "hint#black_box", "type", 0, "takes", "any");
-        api.stateFact(project, "hint#black_box", "input", 0, "keeps", "yes");
+        api.stateFact(project, "hint#black_box", "input", 0, "keeps", "no");
+        api.stateFact(project, "hint#black_box", "input", 0, "escapes", "result");
         api.linkFunction(options, "hint#black_box", "std::hint::black_box");
         api.linkValue(options, "direct");
         api.linkValue(options, "direct");

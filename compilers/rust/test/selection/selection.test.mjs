@@ -1,5 +1,5 @@
 import { caseApi } from "../support/adapter.mjs";
-import { emitClient } from "../support/boundary/frame.mjs";
+import { emitClient, emitUniform } from "../support/boundary/frame.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
@@ -44,17 +44,17 @@ function example(extra = {}) {
 
 test("the native link uses the declaration identity and guards the synchronous call", () => {
     const { program, options, use } = example();
-    const [site] = api.externals(program);
+    const site = api.externals(program).find(row => row.id === "edge#tick");
     assert.equal(site.id, "edge#tick");
     assert.equal(site.result.type, "i32");
-    const missing = emitClient(program, options);
+    const missing = emitUniform(program, options);
     assert.equal(missing.project, null);
     assert.equal(missing.diagnostic.code, "RUST_LINK");
     assert.deepEqual(missing.diagnostic.site, use);
     api.linkFunction(options, site.id, "native::tick");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = emitClient(program, options);
+    const { project, diagnostic } = emitUniform(program, options);
     assert.equal(diagnostic, null);
     assert.match(
         project.files.find(row => row.path === "lib.rs").text,
@@ -74,10 +74,10 @@ test("a missing conversion blames the use and a wrong path or effect blames the 
             api.linkValue(options, "direct");
         }
         api.linkNeeds(options, error, null, null, "safe");
-        const { diagnostic, project } = emitClient(program, options);
+        const { diagnostic, project } = emitUniform(program, options);
         assert.equal(project, null);
         assert.equal(diagnostic.code, "RUST_LINK");
-        const [site] = api.externals(program);
+        const site = api.externals(program).find(row => row.id === "edge#tick");
         const declaration = { instance: site.instance, source: site.source, start: site.start };
         assert.deepEqual(diagnostic.site, count ? declaration : use);
     }
@@ -99,7 +99,7 @@ test("a Rust string conversion keeps ordinary errors at the external boundary", 
     api.linkValue(options, "str");
     api.linkValue(options, "string");
     api.linkNeeds(options, "display", null, null, "safe");
-    const { project, diagnostic } = emitClient(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /std::fs::read_to_string\(.*\.as_str\(\)/);
@@ -118,7 +118,7 @@ test("duplicate and unfinished links fail only for selected declarations", () =>
             api.linkValue(options, "direct");
             api.linkNeeds(options, "none", null, null, "safe");
         }
-        const result = emitClient(program, options);
+        const result = emitUniform(program, options);
         assert.equal(result.project, null);
         assert.equal(result.diagnostic.code, "RUST_LINK");
         assert.deepEqual(result.diagnostic.site, use);
@@ -143,7 +143,7 @@ function nativeExample(declaration, entryText, name, conversions, future) {
         api.linkValue(options, conversion);
     }
     api.linkNeeds(options, "none", future && !future.iterator ? "none" : null, future?.close ?? null, "safe");
-    const { project, diagnostic } = emitClient(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     return project.files.find(row => row.path === "lib.rs").text;
 }
@@ -203,7 +203,7 @@ test("native task delivery and explicit close need their own failure edges", () 
         api.linkFunction(options, "edge#later", "native::later");
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", completion, close, "safe");
-        return emitClient(checked.program, options);
+        return emitUniform(checked.program, options);
     }
     for (const [result, phase] of [
         [emitTask(false, true, "failure", null), "completion"],
@@ -234,7 +234,7 @@ test("a reached native class has exactly one Rust type path", () => {
     const options = api.createOptions();
     api.selectEntry(options, 0);
     function missingClass() {
-        const { project, diagnostic } = emitClient(checked.program, options);
+        const { project, diagnostic } = emitUniform(checked.program, options);
         assert.equal(project, null);
         assert.equal(diagnostic.code, "RUST_LINK");
         assert.deepEqual(diagnostic.site, { instance: "app", source: "entry", start: entry.text.indexOf("run(") });
@@ -242,16 +242,16 @@ test("a reached native class has exactly one Rust type path", () => {
     missingClass();
     api.linkClass(options, "edge#Pair", "native::Pair");
     assert.equal(
-        emitClient(checked.program, options).diagnostic.message,
+        emitUniform(checked.program, options).diagnostic.message,
         "Pair requires Rust PartialEq for native identity",
     );
     api.linkTrait(options, "edge#Pair", "core::cmp::PartialEq");
     assert.equal(
-        emitClient(checked.program, options).diagnostic.message,
+        emitUniform(checked.program, options).diagnostic.message,
         "Pair requires Rust Clone for its copy contract",
     );
     api.linkTrait(options, "edge#Pair", "core::clone::Clone");
-    const { project, diagnostic } = emitClient(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     assert.match(project.files.find(row => row.path === "tsonic_types.rs").text, /pub type \w+ = native::Pair;/);
     api.linkClass(options, "edge#Pair", "native::Other");
@@ -309,7 +309,7 @@ test("a native callback with a propagation contract returns its failure unchange
     api.linkCallback(options, 0, "FnMut");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "failure", null, null, "safe");
-    const { project, diagnostic } = emitClient(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(row => row.path === "lib.rs").text;
     assert.match(root, /move \|\| -> Result<_, tsonic_runtime::Failure>/);
@@ -354,7 +354,7 @@ test("a native callback converts an owned vector on both sides of the call", () 
     api.linkValue(options, "FnOnce(vec(string),vec(string))");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "failure", null, null, "safe");
-    const { project, diagnostic } = emitClient(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(row => row.path === "lib.rs").text;
     assert.match(root, /into_iter\(\)\.map.*Text::from.*\?\)\.into_iter\(\)\.map.*to_owned/);
@@ -374,7 +374,7 @@ test("qualified trait paths allow exactly one member and no expression", () => {
         api.linkFunction(options, "edge#tick", name);
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", null, null, "safe");
-        const { project, diagnostic } = emitClient(program, options);
+        const { project, diagnostic } = emitUniform(program, options);
         if (name === path) {
             assert.equal(diagnostic, null);
             assert.ok(project.files.some(row => row.text.includes(path + "()")));
@@ -400,13 +400,14 @@ test("one provider keeps conversions per closed application regardless of bindin
     const project = withProvider(entry, edge);
     const { program, diagnostics } = api.checkSource(build(caseApi, project));
     assert.ok(program, JSON.stringify(diagnostics));
-    const sites = api.externals(program);
+    const all = api.externals(program);
+    const sites = all.filter(site => site.instance !== "driver");
     assert.deepEqual(
         sites.map(site => site.id),
         ["edge#same", "edge#same"],
     );
     const bind = (options, i) => {
-        api.linkApplication(options, program, i, "native::same");
+        api.linkApplication(options, program, all.indexOf(sites[i]), "native::same");
         const conversion = sites[i].result.type === "i32" ? "direct" : "string";
         api.linkValue(options, conversion);
         api.linkValue(options, conversion);
@@ -415,7 +416,10 @@ test("one provider keeps conversions per closed application regardless of bindin
     for (const first of [0, 1]) {
         const options = api.createOptions();
         api.selectEntry(options, 0);
-        assert.throws(() => bind(options, 2), /Invalid external position/);
+        assert.throws(
+            () => api.linkApplication(options, program, all.length, "native::same"),
+            /Invalid external position/,
+        );
         bind(options, first);
         assert.equal(emitClient(program, options).diagnostic.code, "RUST_LINK");
         bind(options, 1 - first);
@@ -431,7 +435,7 @@ test("the selected closed external site owns its native bound", () => {
         api.linkParameter(options, 0, 0, [], bound);
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", null, null, "safe");
-        const { diagnostic, project } = emitClient(program, options);
+        const { diagnostic, project } = emitUniform(program, options);
         if (bound === "core::clone::Clone") {
             assert.equal(diagnostic, null);
             assert.ok(project.files.some(row => row.text.includes("native::tick()")));
@@ -453,7 +457,7 @@ test("the same provider cannot be registered twice", () => {
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", null, null, "safe");
     }
-    assert.equal(emitClient(program, options).diagnostic.code, "RUST_LINK");
+    assert.equal(emitUniform(program, options).diagnostic.code, "RUST_LINK");
 });
 
 test("the same native declaration receives distinct explicit type arguments", () => {
@@ -474,11 +478,11 @@ test("the same native declaration receives distinct explicit type arguments", ()
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
-    assert.equal(api.externals(checked.program).length, 2);
+    assert.equal(api.externals(checked.program).filter(site => site.id === "edge#size").length, 2);
     api.linkFunction(options, "edge#size", "native::size");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = emitClient(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /native::size::<i32>\(\)/);
@@ -531,7 +535,7 @@ test("a closed record of integers meets a native static bound", () => {
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
     api.linkActual(options, 0, 0, "'static");
-    assert.equal(emitClient(checked.program, options).diagnostic, null);
+    assert.equal(emitUniform(checked.program, options).diagnostic, null);
 });
 
 test("native value fields keep their Rust spelling through projection", () => {
@@ -553,11 +557,11 @@ test("native value fields keep their Rust spelling through projection", () => {
     api.linkClass(options, "edge#Pair", "native::Pair");
     api.linkTrait(options, "edge#Pair", "core::marker::Copy");
     api.linkField(options, "edge#Pair", "type_", "type", "direct");
-    const { project, diagnostic } = emitClient(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     assert.ok(project.files.some(file => file.text.includes(".r#type")));
     api.linkField(options, "edge#Pair", "type_", "other", "direct");
-    assert.equal(emitClient(checked.program, options).diagnostic.code, "RUST_LINK");
+    assert.equal(emitUniform(checked.program, options).diagnostic.code, "RUST_LINK");
 });
 
 test("a callback returning a callback transfers the inner function to Held", () => {
@@ -590,7 +594,7 @@ export function run(): int32 { return twice(provide); }`,
     api.linkValue(options, "FnOnce(FnOnce(direct))");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "failure", null, null, "safe");
-    const { project, diagnostic } = emitClient(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     const text = project.files.find(row => row.path === "lib.rs").text;
     assert.match(text, /move \|\| -> Result<[\s\S]*?Held::new\([\s\S]*?move \|\| -> Result</);
@@ -601,7 +605,7 @@ test("a plain native call does not acquire an ambient executor", () => {
     api.linkFunction(options, "edge#tick", "native::tick");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = emitClient(program, options);
+    const { project, diagnostic } = emitUniform(program, options);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /native::tick\(\)/);
@@ -634,7 +638,7 @@ test("a callback lends converted String and Option<String> until the call return
     api.linkValue(options, "FnMut(string,option(string),direct)");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "failure", null, null, "safe");
-    const { project, diagnostic } = emitClient(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(row => row.path === "lib.rs").text;
     assert.match(root, /&tsonic_runtime::Text::from/);
@@ -646,7 +650,7 @@ test("device-capable scalar operations retain their CPU link", () => {
     api.linkFunction(options, "edge#tick", "native::tick");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = emitClient(program, options);
+    const { project, diagnostic } = emitUniform(program, options);
     assert.equal(diagnostic, null);
     assert.ok(project.files.some(row => row.text.includes("native::tick()")));
 });
@@ -670,7 +674,7 @@ test("native field mappings cannot collapse two source fields", () => {
     api.linkClass(options, "edge#Pair", "native::Pair");
     api.linkTrait(options, "edge#Pair", "core::marker::Copy");
     api.linkField(options, "edge#Pair", "a", "b", "direct");
-    assert.equal(emitClient(checked.program, options).diagnostic.code, "RUST_LINK");
+    assert.equal(emitUniform(checked.program, options).diagnostic.code, "RUST_LINK");
 });
 
 test("native conversion mismatches report the declaration site", () => {
@@ -679,7 +683,7 @@ test("native conversion mismatches report the declaration site", () => {
     const entry = input("entry", 'import { echo } from "edge"; export function run(): int32 { return echo(1); }');
     const checked = api.checkSource(build(caseApi, withProvider(entry, edge)));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
-    const [site] = api.externals(checked.program);
+    const site = api.externals(checked.program).find(row => row.instance !== "driver");
     for (const [first, last, reason] of [
         ["str", "direct", /Input conversion/],
         ["direct", "string", /Result conversion/],
@@ -690,7 +694,7 @@ test("native conversion mismatches report the declaration site", () => {
         api.linkValue(options, first);
         api.linkValue(options, last);
         api.linkNeeds(options, "none", null, null, "safe");
-        const { project, diagnostic } = emitClient(checked.program, options);
+        const { project, diagnostic } = emitUniform(checked.program, options);
         assert.equal(project, null);
         assert.equal(diagnostic.code, "RUST_LINK");
         assert.equal(diagnostic.site.source, site.source);
@@ -714,7 +718,7 @@ test("Rust paths use XID identifiers and advance over complete scalars", () => {
         api.linkFunction(options, "edge#tick", path);
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", null, null, "safe");
-        const { diagnostic, project } = emitClient(program, options);
+        const { diagnostic, project } = emitUniform(program, options);
         if (valid) {
             assert.equal(diagnostic, null);
             assert.ok(project.files.some(row => row.text.includes(path + "()")));
@@ -730,7 +734,7 @@ test("only a linked unsafe declaration needs an isolated acknowledged invocation
         api.linkFunction(options, "edge#tick", "native::tick");
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", null, null, safety);
-        const { project, diagnostic } = emitClient(program, options);
+        const { project, diagnostic } = emitUniform(program, options);
         assert.equal(diagnostic, null);
         const code = project.files.map(file => file.text).join("\n");
         assert.match(code, /native::tick\(\)/);
@@ -748,7 +752,7 @@ test("missing native safety or an unacknowledged unsafe declaration fails at the
         api.linkFunction(options, "edge#tick", "native::tick");
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", null, null, safety);
-        const { diagnostic } = emitClient(program, options);
+        const { diagnostic } = emitUniform(program, options);
         assert.equal(diagnostic.code, "RUST_LINK");
         assert.ok(diagnostic.site);
     }
@@ -780,7 +784,7 @@ test("selection keeps dense marks distinct from their program positions", () => 
                 entries.findIndex(entry => entry.name === name),
             );
         }
-        return emitClient(checked.program, options);
+        return emitUniform(checked.program, options);
     };
     const { project, diagnostic } = choose("selected");
     assert.equal(diagnostic, null);
@@ -809,7 +813,7 @@ test("named requests preserve missing, repeated and invalid choices for shared s
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.selectNamedEntry(options, 0, "a");
-    assert.equal(emitClient(checked.program, options).diagnostic.message, "Repeated at choice 1");
+    assert.equal(emitUniform(checked.program, options).diagnostic.message, "Repeated at choice 1");
 });
 
 test("a native iterator delivers directly and binds only its specified close", () => {

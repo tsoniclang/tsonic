@@ -165,8 +165,12 @@ function member(tree: mut<Tree>, forms: Forms, value: Id<Expression>, type: Type
     return tree.expressions.add(new Adapt(field, link.storage));
 }
 
+export function throughReference(tree: mut<Tree>, value: Id<Expression>): Id<Expression> {
+    return tree.expressions.add(new Load(value, true));
+}
+
 function unbox(tree: mut<Tree>, frame: Frame, type: TypeId, value: Id<Expression>): Id<Expression> {
-    const object = tree.expressions.add(new Load(value, true));
+    const object = throughReference(tree, value);
     if (!frame.layout.sliced(type)) {
         return object;
     }

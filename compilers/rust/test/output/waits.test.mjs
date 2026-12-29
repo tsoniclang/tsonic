@@ -12,7 +12,7 @@ export function plain(): int32 { return 2; }`);
     const flags = project.manifest.exports.map(e => [e.symbol, e.fails, e.waits, e.task]);
     assert.deepEqual(flags, [
         ["work", true, true, false],
-        ["later", true, false, true],
+        ["later", false, false, true],
         ["plain", false, false, false],
     ]);
     runClient(
@@ -48,10 +48,10 @@ fn main() {
         assert!(matches!(pending.wait().await, Delivered(9)));
         Ok(())
     }).unwrap();
-    library::later().unwrap().release().unwrap();
+    library::later().release().unwrap();
     library::case_driver::finish(async {
         assert!(matches!(library::work()?.wait().await, Delivered(4)));
-        let task = unsafe { library::later()?.transfer() };
+        let task = unsafe { library::later().transfer() };
         assert!(matches!(task.wait().await, Delivered(4)));
         Ok(())
     }).unwrap();
@@ -95,7 +95,7 @@ fn main() {
             Ok(())
         });
         let input = started(wait, |_| Ok(()))?;
-        let parent = library::run(Owned::new(input, TryRelease::try_release), &library::case_driver::Executor)?;
+        let parent = library::run(Owned::new(input, TryRelease::try_release), &library::case_driver::Executor)${arrow ? "" : "?"};
         let error = parent.${arrow ? "release" : "close"}().unwrap_err();
         assert_eq!(calls.get(), 1);
         assert_eq!(error.message().as_str(), "closed");
@@ -104,7 +104,7 @@ fn main() {
             let child = started(async move {
                 if fail { Failed(tsonic_runtime::fault::bounds("child")) } else { Delivered(5) }
             }, |_| Ok(()))?;
-            let parent = library::run(Owned::new(child, TryRelease::try_release), &library::case_driver::Executor)?;
+            let parent = library::run(Owned::new(child, TryRelease::try_release), &library::case_driver::Executor)${arrow ? "" : "?"};
             let task = ${arrow ? "unsafe { parent.transfer() }" : "parent"};
             let answer = task.wait().await;
             assert!(matches!(answer, Delivered(n) if n == (if fail { 3 } else { 7 })));
@@ -129,9 +129,9 @@ export function run(): Task<int32> {
         project,
         `
 fn main() {
-    library::run().unwrap().release().unwrap();
+    library::run().release().unwrap();
     library::case_driver::finish(async {
-        let task = unsafe { library::run()?.transfer() };
+        let task = unsafe { library::run().transfer() };
         let failure = task.wait().await;
         assert!(matches!(failure, tsonic_runtime::task::Delivery::Failed(e) if e.message().as_str() == "inside"));
         Ok(())

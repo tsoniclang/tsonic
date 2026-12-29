@@ -182,6 +182,14 @@ loan, raw address, result and field. In reader/shapes.ts enumerate
 choices once. In reader/overloads.ts carry the conversion and its
 effects. A direct pointer input never claims to replace its own slot.
 
+A native file offers a single binding for the Rust function. Keep its
+offered address forms with that binding, including through a public
+forward. In command/links.ts select the row for the closed inputs.
+Use the checked Pointer role for an address and the slice type for a
+range. Require the same element and preserve the native direction and
+safety premise. Refuse an unavailable combination at the declaration.
+An ordinary import keeps the row already selected by overload resolution.
+
 In command/target.ts request common:pointers and in command/describe.ts
 introduce its runtime role only for modules which use that form. Carry
 the field conversion through the same class link as its Rust name. Use
@@ -280,7 +288,10 @@ the native operation permits it under the given conditions. Preserve
 the safety premise, counts and other obligations for each alternative.
 
 Use one choice per raw input row in reader/addresses.ts and enumerate
-the combinations in reader/shapes.ts. The suffix for absence is
+the combinations in reader/shapes.ts. For an explicit binding, a
+two-arm union with exactly one absent arm and a checked Pointer payload
+selects the nullable input. An output slot retains its own conversion.
+The suffix for absence is
 #nullable. followed by the position. In reader/forms.ts use the
 optional address representation of a field of the same type. In
 reader/overloads.ts publish the same read of the address without
