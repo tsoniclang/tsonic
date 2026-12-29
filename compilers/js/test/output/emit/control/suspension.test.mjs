@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { run } from "../../../support/source.mjs";
 import { test } from "node:test";
 import { foreign, lent } from "../../../support/foreign.mjs";
 import { exercise } from "../../../support/project.mjs";
@@ -405,4 +407,23 @@ test("a native callback transfers a rejected promise before the callback waits o
         },
     );
     exercise(output, `await assert.rejects(api.run(), { message: "first" });`);
+});
+
+test("task returns and offered items carry the union arm through forwarding", async () => {
+    const { api } = await run(`
+        class First { code: int32 = 1; }
+        class Second { code: int32 = 2; }
+        async function make(): Task<First | Second> { return new First(); }
+        async function forward(): Task<First | Second> { return await make(); }
+        function* items(): Sequence<First | Second> { yield new Second(); }
+        export async function read(): Task<int32> {
+            const item = await forward();
+            if (!is<First>(item)) return 0;
+            for (const other of items()) {
+                if (is<Second>(other)) return item.code + other.code;
+            }
+            return -1;
+        }
+    `);
+    assert.equal(await api.read(), 3);
 });

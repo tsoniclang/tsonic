@@ -533,7 +533,9 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         return;
     }
     const raw = transferUse(frame, source, value);
-    const result = writeAs(frame, source, value, source.body.signature.result.type, raw);
+    const contract = source.body.signature.result.type;
+    const outputType = is<Task>(source.body.form) ? source.program.types.argument(contract, 0) : contract;
+    const result = writeAs(frame, source, value, outputType, raw);
     const key = result.key;
     const output = frame.outputKey;
     if (key !== null && output !== null) {
@@ -569,7 +571,10 @@ export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementR
 }
 
 export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
-    const value = writeUse(frame, source, node.value);
+    const item = writeUse(frame, source, node.value);
+    const value = node.delegated
+        ? item
+        : writeAs(frame, source, node.value, source.program.types.argument(source.body.signature.result.type, 0), item);
     const waiting: borrow<Suspension> = node.waiting;
     if (is<AsyncSequence>(source.body.form)) {
         const event = eventAt(source.body, waiting.point);
