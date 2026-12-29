@@ -6,7 +6,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Slot } from "../../core/storage/slot.js";
-import { Acquire, Observe, type Point } from "../../core/bodies/structure.js";
+import { ProofOnly, Observe, type Point } from "../../core/bodies/structure.js";
 import type { Block } from "../../core/storage/block.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
@@ -221,7 +221,7 @@ export class CopiedInput implements ImplicitlyCopyable {
         const source = rows.expressions.at(this.input);
         const converted = widen(frame, source, source.type, this.to, value);
         if (converted === null || is<Id<Slot>>(converted) || !frame.targets.kind(source.type).same(kindAbsence)) {
-            return deliver(frame, source.node, converted, readPassing, new Acquire());
+            return deliver(frame, source.node, converted, readPassing, new ProofOnly());
         }
         return stored(frame, source.node, source.type, converted, readPassing);
     }

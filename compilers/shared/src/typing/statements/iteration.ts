@@ -1,3 +1,4 @@
+import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import { issueLOOP03 } from "../../diagnostics/codes.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -181,5 +182,7 @@ export function relayed(
     ) {
         return null;
     }
-    return new Relaying(id, element);
+    const site = context.bindings.syntax().span(value.node);
+    const copy = supportsCopy(context.headers.types(), element, implicitCopy, reports, site);
+    return reports.stopped() ? null : new Relaying(id, element, copy);
 }

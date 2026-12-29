@@ -3,7 +3,7 @@
  * Excludes: Selection of a grant
  */
 
-import type { Acquire, Observe, Point } from "../../core/bodies/structure.js";
+import type { Acquire, Observe, Point, ProofOnly } from "../../core/bodies/structure.js";
 import { design } from "../../design.js";
 import { Origin } from "../../core/storage/origin.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
@@ -15,9 +15,17 @@ import type { Frame } from "../frame/frame.js";
 
 /** [lld]
  * Associate the access with its own observation and preserved place.
+ * A named access borrows at Acquire. A loan used only to implement
+ * another operation stays at ProofOnly, with no independent work.
  * An implicit copy call has its own handoff after any required loan.
  */
-export function read(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: PassingMode): SlotId {
+export function read(
+    frame: mut<Frame>,
+    node: NodeId,
+    place: PlaceId,
+    mode: PassingMode,
+    loan: Acquire | ProofOnly,
+): SlotId {
     design();
 }
 
@@ -55,8 +63,8 @@ export function transfer(frame: mut<Frame>, origin: Origin, place: PlaceId, resu
 
 /** [lld]
  * A loan of a newly produced value belongs to its observation after
- * production and before the consumer. An operand prepared later by
- * its parent has its own point in that parent. Never issue a transfer
+ * production and before the consumer. An auxiliary loan prepared by
+ * the parent stays at ProofOnly before handoff. Never issue a transfer
  * just to return a value that already has the requested access.
  */
 export function deliver(
@@ -64,7 +72,7 @@ export function deliver(
     node: NodeId,
     value: Taken | null,
     mode: PassingMode | null,
-    loan: Observe | Acquire,
+    loan: Observe | ProofOnly,
 ): Taken | null {
     design();
 }
@@ -74,7 +82,7 @@ export function deliverSlot(
     node: NodeId,
     value: SlotId,
     mode: PassingMode,
-    loan: Observe | Acquire,
+    loan: Observe | ProofOnly,
 ): SlotId {
     design();
 }

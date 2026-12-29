@@ -11,12 +11,10 @@ import {
     Leave as LeavePhase,
     ProofOnly as ProofOnlyPhase,
     Resume,
-    Close,
 } from "../../core/bodies/structure.js";
 import { type Child, type Pause } from "../../core/bodies/links.js";
 import {
     LoopControl,
-    TraversalBounds,
     Arm,
     Branch as If,
     BreakLoop,
@@ -34,7 +32,6 @@ import {
     ReturnValue,
     Scalars,
     Sequence as BlockSequence,
-    Traversal,
 } from "../../core/bodies/statements.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 
@@ -449,24 +446,7 @@ function visited(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Itera
     if (frame.stopped()) {
         return;
     }
-    const body = frame.occurrences.branch();
-    const onContinue = frame.builder.point(new Resume());
-    walk.close(frame);
-    const onBreak = frame.builder.point(new Close());
-    const traversal = new Traversal<Child, Pause, Point>(
-        walk.acquired,
-        move(protocol),
-        walk.waiting,
-        new TraversalBounds<Point>(
-            walk.request,
-            item,
-            deliver,
-            walk.exhausted,
-            new LoopControl(body, onContinue, onBreak),
-        ),
-        null,
-    );
-    frame.occurrences.endStatement(frame.builder, move(traversal));
+    walk.close(frame, move(protocol), item, deliver);
 }
 
 // A part of a protected region is one scope.
@@ -699,7 +679,7 @@ function step(frame: mut<Frame>, rows: TypedRows, id: StatementId, names: mut<Pa
         const child = frame.occurrences.child(transfer);
         const waiting = give(frame, rows, row.node, action, value);
         frame.endExpression(new Origin(row.node, roleWritten));
-        frame.occurrences.endStatement(frame.builder, new Offer<Child, Pause>(child, false, transfer, waiting));
+        frame.occurrences.endStatement(frame.builder, new Offer<Child, Pause>(child, transfer, waiting));
     } else if (is<Protect>(action)) {
         guarded(frame, rows, row.node, action);
     } else if (is<Break>(action)) {

@@ -45,7 +45,7 @@ test("foreign owners and invalid phase positions cannot be carried into an appli
     assert.throws(() => client.invalid(3), /No such output/);
 });
 
-test("failed pattern acquisitions, traversal and delegated offer points, and generated fields survive compaction", () => {
+test("failed pattern acquisitions, traversal and nested offer points, and generated fields survive compaction", () => {
     assert.equal(client.transfer(), true);
 });
 test("repeated compaction preserves the selected conditional result and the effects at its original use", () => {

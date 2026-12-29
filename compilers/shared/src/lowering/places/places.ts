@@ -255,6 +255,11 @@ export function pathKind(
         return new BindingRead(frame.builder.binding(slot), frame.builder.acquisition(null));
     }
     const part = row.meaning;
+    const payload = (is<View>(part) && part.payload) || (is<Present>(part) && part.payload);
+    if (!is<Projection | Element>(part) && !payload) {
+        const take = frame.builder.acquisition(null) ?? frame.builder.point(new SelectPlace());
+        return new Cast<Child>(frame.occurrences.child(take), null, null);
+    }
     const base = frame.occurrences.child(frame.builder.point(new SelectPlace()));
     if (is<Projection>(part)) {
         const shared = part.shared;
@@ -277,8 +282,5 @@ export function pathKind(
         const index = frame.occurrences.child(bounds);
         return new Access<Child>(base, new AtIndex<Child>(index, bounds), frame.builder.acquisition(bounds));
     }
-    if ((is<View>(part) && part.payload) || (is<Present>(part) && part.payload)) {
-        return new Access<Child>(base, new ArmValue(row.type), frame.builder.acquisition(null));
-    }
-    return new Cast<Child>(base, null, null);
+    return new Access<Child>(base, new ArmValue(row.type), frame.builder.acquisition(null));
 }
