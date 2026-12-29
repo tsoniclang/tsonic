@@ -1,0 +1,105 @@
+# 5a. Executor boundary
+
+Use the closed [writer contract](../../../../tsonic/spec/current/lld/program/writers.md#entry-and-executor).
+A checked callback can have both an executor convention and a bounded
+region. Each convention has its own field and lifetime.
+
+## 1. Closed calls
+
+Use the type in `selection.driver.executor`. Reserve a hidden parameter
+only under the following decision. Keep the receiver and every written
+argument at its original source position. Do not shift a declaration
+index or user argument name. Use one convention at both ends of each
+binding, including calls with no source inputs.
+
+| Position | Shared decision |
+| --- | --- |
+| Instance or closure body | `selection.needsExecutor(body)` with its BodyList position |
+| Indirect or forwarded callable | `selection.needsExecutorValue(type)` |
+| Interface slot | `selection.needsExecutorRequirement(id)` |
+| Release, including a failed end | `selection.needsExecutorRelease(type)` |
+| External operation | `program.external(id).rules.effects.needsExecutor` |
+
+Preserve the executor through adapters, callbacks, returns, suspension and
+cleanup. An adapter for a body with less demand can ignore an unneeded
+hidden input. Thread affinity and starting a task are separate facts.
+Selection has closed all suppliers and ends. Never recompute their demand.
+
+## 2. Callback entry
+
+Use `rules.input(i).executor` for an actual input including the receiver
+and `rules.parameter(i)` for a declaration parameter. For ordinary entry
+retain the caller executor when required. For receiver entry the actual
+receiver is the executor of the once-only callback. Capture it once.
+
+At a fresh input without `launch`, `Targets.job` gives null. Pass the
+job itself. With `launch` emit the selected ordinary call at the point of
+argument preparation. Read `selection.index.target(body, operation, call)`.
+The selected plain body returns the transferred job. The fresh body
+returns a once-only closure that moves it into launch. Selection used
+the original suppliers, including calls and ends. Never demand the
+other body for this site. Do not run the job or capture the submitting
+executor while preparing a fresh callback.
+
+Keep the returned owner unchanged. Failure in a later input and submission
+rejection retire it once on their respective routes. On acceptance the
+receiver owns completion. A worker gets its own executor only through
+launch. A callback with no such work can run without one.
+
+## 3. Slots
+
+An ordinary selected package call supplies a slot. Preserve each closed
+source identity even when two types share a CLR representation. Aliases
+of one type refer to the same process root. Keep the root live across
+application return. An initialization failure must leave it available
+for retry. End every passed factory once. Check same-thread recursion,
+two aliases, unrelated types and a failed creator with competing callers.
+Verify thread and executor slots separately, with reverse retirement at
+the end of the respective lifetime and no retirement of a process root.
+
+## 4. Failure delivery
+
+Use the reached host and claim identities of [part 11](11-machine.md#4-driver-and-reader).
+Offer a native failure once. Preserve its payload on transfer and rethrow.
+Report an uncaught task failure on its executor. The selected package
+chooses a listener, accepts or rejects the report and controls further
+admission. Exercise accepted, unhandled and replacement failures, a
+reentrant listener, a pending question and a sibling task admitted after
+acceptance. Verify final status and stderr.
+
+## Consuming worker entry
+
+Use one owned binding for the callable and its evaluated captures.
+A taking call consumes it even when the worker body fails. A failed
+submission follows the transfer acceptance recorded on the call.
+Preserve the one claim across wrapper creation and dispatch. At a
+bounded join the borrowed locations remain live until all workers
+finish on every path. Check two failed workers and a failed scope body.
+Observe all joins and the first failed worker in registration order.
+
+## Bounded native inputs
+
+Use [part 0](../../../../tsonic/spec/current/lld/program/checked-program.md#bounded-inputs).
+Read `rules.input(i).bound` on actual inputs and `rules.parameter(i).bound`
+at declaration parameters. A Fresh bound introduces one region for this
+invocation. A Receiver bound hands the owned job to the receiver of this
+region. The managed callback types in `runtime/sharing/Bounded.cs` hold
+the immediate claim. Never store a byref in a heap delegate or extend a
+loan to static lifetime. Keep the original backing and coordinates in
+the managed environment until join. A bounded adapter requires the exact
+method and owner, including the resolved instance receiver.
+
+### Forwarded jobs
+
+For selected code with a bounded worker, use one shared Suppliers table.
+At each reached Receiver call, resolve the actual input in its caller's
+body. Resolve a named function by its instance and a closure build in
+the supplier's own body. An incomplete set cannot establish the worker
+boundary. Report CSHARP_LINK at the call before emission.
+
+Include every supplied target in the dispatch for the checked input
+type. Exclude its closure from stack-only specialization, including
+when the worker is forwarded by a parameter, a capture or a widening.
+The ordinary binding already carries the evaluated environment and
+selects the actual target at invocation. Do not synthesize a closure,
+replay its captures or add a second dispatch at the forwarding site.

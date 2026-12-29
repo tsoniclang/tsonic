@@ -1,0 +1,122 @@
+import test from "node:test";
+import { run } from "./probe.mjs";
+
+const probe = String.raw`#nullable enable
+using System;
+using System.Runtime.CompilerServices;
+namespace Tsonic.Runtime;
+
+sealed class Mutable : Exception
+{
+    public string Current = "a\ud800b\udc00c🌙";
+    public int Reads;
+    public override string Message { get { Reads++; return Current; } }
+}
+
+sealed class Missing(int kind) : Exception
+{
+    public int Reads;
+    public override string Message
+    {
+        get
+        {
+            ++Reads;
+            if (kind == 1) throw new InvalidOperationException();
+            return kind == 0 ? null! : "";
+        }
+    }
+}
+
+class Probe
+{
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static Text Observe(Text message)
+    {
+        var value = ErrorValue.Create(message);
+        var e = value.Exception;
+        var a = ErrorValue.Read(value);
+        var copy = value;
+        var b = ErrorValue.Read(copy);
+        if (!ReferenceEquals(e, copy.Raise())) throw new Exception("lost error");
+        if (!Text.Equal(a, message) || !Text.Equal(b, a)) throw new Exception("copied message");
+        if (e.Message != Text.Export(message) || !ReferenceEquals(e, Text.Snapshot(e))) throw new Exception("rethrow");
+        return b;
+    }
+
+    static void Errors()
+    {
+        var original = Text.Import(new string('x', 1048575) + "🌙!");
+        var saved = Observe(original);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        if (!Text.Export(saved).EndsWith("🌙!")) throw new Exception("message lifetime");
+        for (int i = 0; i < 3; ++i)
+        {
+            var missing = new Missing(i);
+            try { throw missing; }
+            catch (Exception error) when (Fault.Capture(error, out var snapshot))
+            {
+                string expected = i == 2 ? "" : nameof(Missing);
+                if (snapshot.Message != expected || snapshot.InnerException != missing ||
+                    !ReferenceEquals(snapshot, Text.Snapshot(snapshot)) || missing.Reads != 1)
+                    throw new Exception("unavailable foreign message");
+            }
+        }
+        var cause = new Mutable();
+        try
+        {
+            try { throw cause; }
+            finally { cause.Current = "later"; }
+        }
+        catch (Exception error) when (Fault.Capture(error, out var fault))
+        {
+            if (fault.Message != "a�b�c🌙" || cause.Reads != 1 || fault.InnerException != cause)
+                throw new Exception("foreign snapshot");
+        }
+        var site = new Fault.Site(1, 7, "source.ts", 11, 14);
+        var raised = Fault.At(7, "bounds");
+        var stored = ErrorValue.Hold(raised);
+        var moved = stored;
+        if (moved.Export().Message != "bounds" || moved.Raise().Origin != site)
+            throw new Exception("lost source origin");
+    }
+
+    static void Main() { Errors(); }
+}`;
+
+test("error retains its message and source origin", () => {
+    run(["Fault.cs", "text/Message.cs", "storage/Managed.cs",
+        "collections/Items.cs", "numbers/SmallFloat.cs"], probe);
+});
+
+test("128-bit integer boundaries survive conversion and interpolation", () => {
+    run(["Fault.cs", "text/Message.cs", "storage/Managed.cs", "collections/Items.cs",
+        "numbers/SmallFloat.cs", "numbers/Number.cs", "text/Format.cs", "numbers/NumberText.cs"],
+    `using System;
+namespace Tsonic.Runtime;
+static class Messages { internal const string ZeroDivisor = "zero", Overflow = "overflow", ShiftRange = "shift"; }
+static class Probe {
+    static int Main() {
+        const string lo = "-170141183460469231731687303715884105728";
+        const string hi = "340282366920938463463374607431768211455";
+        var low = Int128.MinValue;
+        var high = UInt128.MaxValue;
+        var mixed = Text.Concat([Text.Part.Of(low), Text.Part.Of(Text.Import("/")), Text.Part.Of(high)]);
+        if (Text.Export(mixed) != lo + "/" + hi || Text.Export(Text.Integer([], high, [])) != hi) return 3;
+        var top = UInt128.One << 100;
+        var midpoint = top + (UInt128.One << 76);
+        if (SmallFloat.ToSingle(midpoint) != MathF.ScaleB(1, 100) ||
+            SmallFloat.ToSingle(midpoint + 1) != MathF.BitIncrement(MathF.ScaleB(1, 100))) return 5;
+        if (SmallFloat.ToDouble(top + (UInt128.One << 47) + 1) != Math.BitIncrement(Math.ScaleB(1, 100)) ||
+            SmallFloat.ToDouble(low) != -Math.ScaleB(1, 127)) return 6;
+        if (SmallFloat.ToBFloat(top + (UInt128.One << 92) + 1).Bits != 0x7181 ||
+            !Half.IsNegativeInfinity(SmallFloat.ToHalf(low))) return 7;
+        if (Number.Divide(low, (Int128)(-1), false, false, 7) != low ||
+            Number.Divide(low, (Int128)(-1), true, true, 7) != 0) return 8;
+        try { Number.Divide(low, (Int128)(-1), true, false, 7); return 9; } catch (Fault) {}
+        if (Number.Right(low, 127, true, 7) != 1 || Number.Left(UInt128.One, 127, true, 7) != high / 2 + 1) return 10;
+        try { Number.Left(low, 128, false, 7); return 11; } catch (Fault) {}
+        return 0;
+    }
+}`);
+});

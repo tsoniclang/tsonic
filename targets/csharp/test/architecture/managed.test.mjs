@@ -1,0 +1,106 @@
+import test from "node:test";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { host, root } from "../../scripts/command-package.mjs";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { decisions, verifyDecisions, pending, shrink, inspectManaged, inspectOutput, remaining } from "./managed.mjs";
+
+test("the ordinary printer and runtime have no native access sites", () => {
+    assert.deepEqual(remaining(), []);
+});
+
+test("only the checked lease may access a borrowed descriptor", () => {
+    const file = "runtime/storage/Endpoint.cs";
+    const source = readFileSync(new URL("../../src/" + file, import.meta.url), "utf8");
+    inspectOutput(file, source);
+    assert.throws(() => inspectOutput("generated/Endpoint.cs", source), /forbidden/);
+    for (const name of ["DangerousAddRef", "DangerousGetHandle", "DangerousRelease"]) {
+        const call = "handle." + name + "();";
+        assert.throws(() => inspectManaged("M0.cs", call), /forbidden/);
+        assert.throws(() => inspectOutput(file, source + call), /altered/);
+        assert.throws(() => inspectOutput(file, source.replace(name, "Other")), /altered/);
+    }
+});
+
+test("ordinary output rejects raw C# and library access even when the compiler allows it", () => {
+    const reject = [
+        "unsafe { }", "fixed (int* p = &n) {}", "delegate *<int> f;",
+        "Unsafe.As<int, byte>(ref n)", "System.Runtime.InteropServices.NativeMemory.Free(p)",
+        "using static System.Runtime.InteropServices.MemoryMarshal;",
+        "using Alias = System.Runtime.InteropServices.CollectionsMarshal;",
+        "using X = global::System.Runtime.InteropServices.Marshal;",
+        "var h=GCHandle.Alloc(a);", "NativeLibrary.Load(name);", "[UnscopedRef]",
+        "[LibraryImportAttribute(name)]", "[DllImport(name)]", "[UnmanagedCallersOnly]",
+        "using Alias = System.Runtime.CompilerServices.\\u0055nsafe;",
+        'var s = $"{Marshal.SizeOf(x)}";', "Unsafe /*...*/ .AsRef(x)"
+    ];
+    for (const input of reject) {
+        assert.throws(() => inspectManaged("M0.cs", input), /forbidden/, input);
+    }
+    inspectManaged("M0.cs", '// unsafe\n/* Marshal */ const string text = "NativeMemory";');
+    inspectManaged("M0.cs", 'int @unsafe = 1; var x = @"Unsafe.As"; M0.@fixed(ref n);');
+    inspectManaged("M0.cs", "ref int n = ref a[0]; n = checked(n+1);");
+});
+
+test("only an isolated Cdecl scalar bridge may carry the fixed entry name", () => {
+    const stub = [
+        '    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = "twice_i32",',
+        '        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]',
+        '    public static int Symbol3(int v0) => F3(v0);'
+    ].join("\n");
+    const file = "generated/NativeSymbols.cs";
+    inspectOutput(file, stub);
+    assert.throws(() => inspectOutput("generated/M0.cs", stub), /forbidden/);
+    for (const code of [stub.replace("Cdecl","Stdcall"), stub.replace("int v0","nint v0"),
+        stub.replace("F3","F4"), stub + "\nunsafe { }", stub.replace("v0);","Unsafe.Read(v0));")]) {
+        assert.throws(() => inspectOutput(file, code), /forbidden/);
+    }
+});
+
+test("the signed C# import decisions confer no additional ordinary sites", () => {
+    verifyDecisions();
+    verifyDecisions(null);
+    const text = decisions.toReversed().join("\n");
+    verifyDecisions(text);
+    assert.throws(() => verifyDecisions(text + "\n| C# | other | any |"), /site proofs/);
+    assert.throws(() => verifyDecisions(decisions.slice(1).join("\n")), /site proofs/);
+    assert.throws(() => verifyDecisions(text.replace(decisions[0], decisions[1])), /site proofs/);
+    assert.throws(() => verifyDecisions(text.replace("proven spans", "all spans")), /site proofs/);
+});
+
+test("the outstanding package list can only shrink", () => {
+    for (const [name, handles] of [["pending.json",false], ["pending-handles.json",true]]) {
+        const prior = readFileSync(new URL(name,import.meta.url), "utf8");
+        const next = shrink(JSON.parse(prior),pending(handles));
+        assert.ok(next === prior, "Remove obsolete rows from test/architecture/" + name);
+    }
+    assert.throws(() => shrink({"a":["unsafe"]},{"a":["unsafe","unsafe"]}), /unapproved/);
+    assert.throws(() => shrink({"a":["unsafe"]},{"b":["unsafe"]}), /unapproved/);
+});
+
+test("native files require core approval or an unchanged replacement entry", async () => {
+    const source = pathToFileURL(join(host, "test/architecture/native-files.mjs"));
+    const { checkNativeFiles } = await import(source);
+    const inputs = JSON.parse(readFileSync(new URL("./native.json", import.meta.url), "utf8"));
+    checkNativeFiles(root, inputs.approved, inputs.remaining);
+});
+
+test("only the selected package image may declare an exact foreign call", () => {
+    const library = "libts_" + "b".repeat(64) + ".so";
+    const source = [
+        "namespace Tsonic.Generated;", "internal static partial class M0", "{",
+        "    [global::System.Runtime.InteropServices.DefaultDllImportSearchPaths(global::System.Runtime.InteropServices.DllImportSearchPath.AssemblyDirectory)]",
+        `    [global::System.Runtime.InteropServices.DllImport("${library}", EntryPoint = "read_bytes", ExactSpelling = true, CallingConvention = global::System.Runtime.InteropServices.CallingConvention.Winapi)]`,
+        "    private static extern uint Foreign9(in byte a0, ulong a1, ref byte a2);",
+        "}", ""
+    ].join("\n");
+    const file = "generated/ForeignCalls.cs";
+    inspectOutput(file, source);
+    inspectOutput(file, source.replace(".so", ".dylib"));
+    assert.throws(() => inspectOutput("generated/M0.cs", source), /forbidden/);
+    for (const [from,to] of [[library,"libc"], ["Winapi","Cdecl"], ["read_bytes","a.b"], ["ref byte","ref int"],
+        ["uint","nint"], ["a2","a3"], ["true","false"], ["AssemblyDirectory","System32"], ["}", "void More() {}\n}"]]) {
+        assert.throws(() => inspectOutput(file, source.replace(from, to)), /forbidden/);
+    }
+});

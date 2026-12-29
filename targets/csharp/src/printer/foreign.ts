@@ -1,0 +1,59 @@
+import type { Adapter, Transport } from "../tree/binding.js";
+import { typeName } from "./types.js";
+
+function mode(input: Transport): string {
+    return input.conversion === "Span" ? "ref " : "in ";
+}
+
+function declaration(lines: mut<string[]>, row: Adapter): void {
+    let parameters: string[] = [];
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const input = row.inputs[i];
+        const type = input.extent === null ? typeName(input.type) : mode(input) + "byte";
+        parameters.add(`${type} a${i}`);
+    }
+    lines.add("    [global::System.Runtime.InteropServices.DefaultDllImportSearchPaths(global::System.Runtime.InteropServices.DllImportSearchPath.AssemblyDirectory)]");
+    lines.add(`    [global::System.Runtime.InteropServices.DllImport("${row.image}", EntryPoint = "${row.name}", ExactSpelling = true, CallingConvention = global::System.Runtime.InteropServices.CallingConvention.Winapi)]`);
+    lines.add(`    private static extern ${typeName(row.result.type)} Foreign${row.id}(${parameters.join(", ")});`);
+}
+
+export function foreignCalls(rows: Adapter[]): string {
+    let lines: string[] = [];
+    for (const row of rows) if (row.access === "foreign") declaration(lines, row);
+    if (lines.count === 0) return "";
+    return "namespace Tsonic.Generated;\ninternal static partial class M0\n{\n" + lines.join("\n") + "\n}\n";
+}
+
+function validate(lines: mut<string[]>, row: Adapter, position: uint32, count: uint32): void {
+    const name = `a${position}`;
+    lines.add(`        if (a${count} != ${name}.Count()) global::System.Environment.FailFast("Foreign byte count disagrees with the slice");`);
+    for (let j: uint32 = 0; j < position; j += 1) {
+        const previous = row.inputs[j];
+        if (previous.extent === null) continue;
+        if (previous.conversion !== "Span" && row.inputs[position].conversion !== "Span") continue;
+        const overlaps = `global::System.MemoryExtensions.Overlaps<byte>(a${j}.ReadOnlySpan(), ${name}.ReadOnlySpan())`;
+        lines.add(`        if (${overlaps}) global::System.Environment.FailFast("Overlapping exclusive foreign buffers");`);
+    }
+    lines.add(`        byte empty${position} = 0;`);
+    lines.add(`        ref byte first${position} = ref (a${count} == 0 ? ref empty${position} : ref ${name}.Element(0));`);
+}
+
+export function printForeign(lines: mut<string[]>, row: Adapter): void {
+    let parameters: string[] = [];
+    let actual: string[] = [];
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const input = row.inputs[i];
+        parameters.add(`${input.mode}${typeName(input.type)} a${i}`);
+        actual.add(input.extent === null ? `a${i}` : `${mode(input)}first${i}`);
+    }
+    const result = typeName(row.result.type);
+    lines.add(`    private static ${result} N${row.id}(${parameters.join(", ")})`);
+    lines.add("    {");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const count = row.inputs[i].extent;
+        if (count !== null) validate(lines, row, i, count);
+    }
+    const keyword = result === "void" ? "" : "return ";
+    lines.add(`        ${keyword}Foreign${row.id}(${actual.join(", ")});`);
+    lines.add("    }");
+}
