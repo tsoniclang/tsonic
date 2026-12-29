@@ -64,7 +64,7 @@ const transfer = `function give<T extends Send>(input: owned<T>): T { return mov
 // A direct use of a loan here would demand the capability of the referent. Keep the loan in a field instead.
 const forbidden = {
     borrowing: "const item = new Item(1); const held = (): int32 => item.n;",
-    owning: "const item = new Item(1); const held = move((): int32 => item.n);",
+    owning: "const item = new Item(1); const held = move((): int32 => item.read());",
     loan: "const item = new Item(1); const held = new View(item);",
     interface: "const held: Seen = new Item(1);",
     guard: "let gate: int32 = 1; let held = new Guard<int32>(gate);",
@@ -293,5 +293,5 @@ const fragments = {
     borrowing: keep("const item = new Item(ID); const held = (): int32 => item.n;", "held()"),
     guard: keep("let held = new Guard<int32>(gate); held.value = ID;", "held.value"),
     interface: keep("const held: Seen = new Item(ID);", "held.read()"),
-    owning: keep("const item = new Item(ID); const held = move((): int32 => item.n);", "held()"),
+    owning: keep("const item = new Item(ID); const held = move((): int32 => item.read());", "held()"),
 };

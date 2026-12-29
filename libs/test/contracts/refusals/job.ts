@@ -2,9 +2,8 @@ import { Arc } from "common:arc";
 import { Atomic } from "common:atomic";
 import { scope } from "common:threads";
 import { Send } from "lang:capabilities";
-import { once } from "lang:ownership";
 
-type Job = once<() => void> & Send;
+type Job = (() => void) & Send;
 
 function make(done: owned<Arc<Atomic<uint32>>>): Job {
     return move(() => {

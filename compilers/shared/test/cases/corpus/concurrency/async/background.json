@@ -33,7 +33,10 @@
       {
         "name": "refused-release", "library": true, "turn": true, "boundary": true, "refuseStart": true,
         "accepted": ["run", "events"],
-        "calls": [{"call": "run", "throws": "release failed", "evaluation": "CONST03"}, {"call": "events", "gives": [1, 2], "evaluation": "CONST03"}]
+        "calls": [
+          {"call": "run", "throws": "release failed", "js": {"throws": "start refused"}, "evaluation": "CONST03"},
+          {"call": "events", "gives": [1, 2], "js": {"gives": [1]}, "evaluation": "CONST03"}
+        ]
       }
     ]
   }]
