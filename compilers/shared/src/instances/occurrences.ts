@@ -12,6 +12,7 @@ import {
     Convert,
     ExpressionRef,
     Handoff,
+    Leave,
     Install,
     Invoke,
     Observe,
@@ -261,7 +262,10 @@ class Plan {
                 is<Handoff>(phase) &&
                 is<ExpressionRef>(id) &&
                 is<Start<Child>>(rowAt(source.expressions, id.position).kind);
-            if (this.counts.at(slot) === 0 || is<Test>(phase) || delivery) {
+            // The lexical exit or payload take survives a nonreturning
+            // operation even when no transfer can leave that point.
+            const transfer = is<StatementRef>(id) && is<Leave>(phase);
+            if (this.counts.at(slot) === 0 || is<Test>(phase) || delivery || transfer) {
                 const folded =
                     is<Test>(phase) && is<Renumbering>(change) && change.retained().choice(new Point(id, i)) !== null;
                 let planned = editRow(this.layout, destination);
