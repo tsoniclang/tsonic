@@ -1,6 +1,6 @@
 import { Error, is, move } from "../../../platform/core.js";
 import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
-import { type List, rowAt, rowCount } from "../../../platform/list.js";
+import { createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { PassingMode, TypeId } from "../../../types/rows/type-rows.js";
 import type { ResultBindingId } from "../../../types/rows/origins.js";
 import {
@@ -140,11 +140,32 @@ export class Callable implements ImplicitlyCopyable {
 
 export type Target = BodyId | ExternalId | MachineTarget | DispatchSlot | Callable;
 
-export class CallEffects implements ImplicitlyCopyable {
+export class CallbackSupplier implements ImplicitlyCopyable {
+    readonly invocation: uint32;
+    readonly callExecutor: boolean;
+    readonly endExecutor: boolean;
+    constructor(invocation: uint32, callExecutor: boolean, endExecutor: boolean) {
+        this.invocation = invocation;
+        this.callExecutor = callExecutor;
+        this.endExecutor = endExecutor;
+    }
+}
+
+export class CallEffects {
     readonly fails: boolean;
     readonly requiresExecutor: boolean;
     readonly acknowledged: boolean;
-    constructor(fails: boolean, requiresExecutor: boolean, acknowledged: boolean) {
+    readonly retainsTask: boolean;
+    suppliers: List<List<CallbackSupplier> | null>;
+    constructor(
+        fails: boolean,
+        requiresExecutor: boolean,
+        acknowledged: boolean,
+        retainsTask: boolean,
+        suppliers: owned<List<List<CallbackSupplier> | null>>,
+    ) {
+        this.retainsTask = retainsTask;
+        this.suppliers = move(suppliers);
         this.fails = fails;
         this.requiresExecutor = requiresExecutor;
         this.acknowledged = acknowledged;
@@ -160,8 +181,10 @@ export class Invocation {
     readonly requiresExecutor: boolean;
     readonly acknowledged: boolean;
 
+    readonly retainsTask: boolean;
+    readonly suppliers: List<List<CallbackSupplier> | null>;
     constructor(
-        effects: CallEffects,
+        effects: owned<CallEffects>,
         target: owned<Target>,
         domain: Domain,
         signature: CallSignature | TypeId,
@@ -174,6 +197,9 @@ export class Invocation {
         this.fails = effects.fails;
         this.requiresExecutor = effects.requiresExecutor;
         this.acknowledged = effects.acknowledged;
+        this.retainsTask = effects.retainsTask;
+        this.suppliers = move(effects.suppliers);
+        effects.suppliers = createList<List<CallbackSupplier> | null>();
     }
 }
 
@@ -303,7 +329,7 @@ export class Binding {
 export class SelectedRows {
     readonly statements: List<Statement>;
     readonly expressions: List<Expression>;
-    readonly bindings: List<Binding>;
+    bindings: List<Binding>;
     readonly cleanup: CleanupPlan;
 
     constructor(
@@ -324,7 +350,9 @@ export class BodyIdentity implements ImplicitlyCopyable {
     readonly id: BodyId;
     readonly domain: Domain;
     readonly number: uint32;
-    constructor(owner: BodyStamp, id: BodyId, domain: Domain, number: uint32) {
+    readonly root: StatementRef;
+    constructor(owner: BodyStamp, id: BodyId, domain: Domain, number: uint32, root: StatementRef) {
+        this.root = root;
         this.number = number;
         this.owner = owner;
         this.id = id;
@@ -332,15 +360,32 @@ export class BodyIdentity implements ImplicitlyCopyable {
     }
 }
 
+export class TaskLoss implements ImplicitlyCopyable {
+    readonly site: SourceSite;
+    readonly field: string | null;
+    readonly related: SourceSite | null;
+    constructor(site: SourceSite, field: string | null, related: SourceSite | null) {
+        this.site = site;
+        this.field = field;
+        this.related = related;
+    }
+}
+
 export class Execution {
     readonly form: Form;
-    readonly root: StatementRef;
     readonly canSuspend: boolean;
     initial: Suspension | null;
     readonly cost: uint32;
-    constructor(form: Form, root: StatementRef, canSuspend: boolean, initial: owned<Suspension | null>, cost: uint32) {
+    readonly taskLoss: TaskLoss | null;
+    constructor(
+        form: Form,
+        canSuspend: boolean,
+        initial: owned<Suspension | null>,
+        cost: uint32,
+        taskLoss: TaskLoss | null,
+    ) {
         this.form = form;
-        this.root = root;
+        this.taskLoss = taskLoss;
         this.canSuspend = canSuspend;
         this.initial = move(initial);
         this.cost = cost;
@@ -361,6 +406,8 @@ export class SelectedBody {
     readonly initial: Suspension | null;
     readonly cost: uint32;
 
+    readonly taskLoss: TaskLoss | null;
+    readonly bindings: List<Binding>;
     constructor(
         identity: BodyIdentity,
         execution: owned<Execution>,
@@ -375,11 +422,14 @@ export class SelectedBody {
         this.definition = move(definition);
         this.form = execution.form;
         this.signature = move(signature);
-        this.root = execution.root;
+        this.root = identity.root;
         this.canSuspend = execution.canSuspend;
         this.initial = move(execution.initial);
         execution.initial = null;
         this.cost = execution.cost;
+        this.taskLoss = execution.taskLoss;
+        this.bindings = move(rows.bindings);
+        rows.bindings = createList<Binding>();
         this.rows = move(rows);
     }
 
@@ -406,14 +456,10 @@ export class SelectedBody {
     }
 
     binding(id: BindingRef): borrow<Binding, this> {
-        if (
-            !is<BindingRef>(id) ||
-            id.owner.serial !== this.owner.serial ||
-            id.position >= rowCount(this.rows.bindings)
-        ) {
+        if (!is<BindingRef>(id) || id.owner.serial !== this.owner.serial || id.position >= rowCount(this.bindings)) {
             throw new Error("Binding reference outside this selected body");
         }
-        return rowAt(this.rows.bindings, id.position);
+        return rowAt(this.bindings, id.position);
     }
 
     cleanup(retained: List<BindingRef>): Cleanup {

@@ -427,12 +427,14 @@ export class Outcomes {
     readonly exhausted: Outcome | null;
     readonly closed: Outcome | null;
     readonly replacement: EntryKey | null;
+    readonly delivered: TypeId | null;
 
     constructor(
         completion: owned<Completion>,
         alternatives: owned<Alternatives>,
         context: owned<Context>,
         replacement: EntryKey | null,
+        delivered: TypeId | null,
     ) {
         this.context = move(context);
         this.completed = move(completion.completed);
@@ -450,6 +452,7 @@ export class Outcomes {
         this.closed = move(alternatives.closed);
         alternatives.closed = null;
         this.replacement = replacement;
+        this.delivered = delivered;
     }
 }
 
@@ -501,12 +504,14 @@ export class Event {
     readonly check: Fault | BoundCheck | null;
     readonly changes: List<Change>;
     readonly outcomes: Outcomes | List<Outcomes>;
+    readonly giveTo: StatementRef | null;
 
     constructor(
         source: EventSite,
         check: owned<Fault | BoundCheck | null>,
         changes: owned<List<Change>>,
         outcomes: owned<Outcomes | List<Outcomes>>,
+        giveTo: StatementRef | null,
     ) {
         this.point = source.point;
         this.phase = source.phase;
@@ -515,6 +520,7 @@ export class Event {
         this.check = move(check);
         this.changes = move(changes);
         this.outcomes = move(outcomes);
+        this.giveTo = giveTo;
     }
 }
 
