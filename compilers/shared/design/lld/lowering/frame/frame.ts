@@ -179,8 +179,13 @@ export class Frame {
         design();
     }
 
-    /** [lld] End the substitution before opening the body of the arm. */
-    release(this: mut<Frame>): void {
+    /** [lld] Record the constant of the equality whose left input is the retained subject. */
+    label(this: mut<Frame>, value: ConstantId): void {
+        design();
+    }
+
+    /** [lld] Return the checked label, if any, and end the substitution before the body. */
+    release(this: mut<Frame>): ConstantId | null {
         design();
     }
 
