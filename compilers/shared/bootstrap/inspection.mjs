@@ -1,20 +1,20 @@
 // Package binding. The compiler owns all language facts. A client only sees
-// immutable projections and identities interned within its revision.
+// detached projections and identities interned within its revision.
 import * as engine from "./engine.js";
 
 const owners = new WeakMap();
-const invalid = Object.freeze({ kind: "InvalidQuery" });
-const unavailable = stage => Object.freeze({ kind: "Unavailable", stage });
-const value = item => Object.freeze({ kind: "Value", value: item });
+const invalid = () => ({ kind: "InvalidQuery" });
+const unavailable = stage => ({ kind: "Unavailable", stage });
+const value = item => ({ kind: "Value", value: item });
 const position = n => Number.isInteger(n) && n >= 0 && n <= 0xffff_ffff;
-const identity = () => Object.freeze(Object.create(null));
+const identity = () => ({});
 
 function rows(items) {
     Object.defineProperties(items, {
         count: { value: () => items.length },
-        at: { value: index => (position(index) && index < items.length ? value(items[index]) : invalid) },
+        at: { value: index => (position(index) && index < items.length ? value(items[index]) : invalid()) },
     });
-    return Object.freeze(items);
+    return items;
 }
 
 function detached(item) {
@@ -22,9 +22,9 @@ function detached(item) {
         return item;
     }
     if (Array.isArray(item)) {
-        return Object.freeze(item.map(detached));
+        return item.map(detached);
     }
-    return Object.freeze(Object.fromEntries(Object.entries(item).map(([key, entry]) => [key, detached(entry)])));
+    return Object.fromEntries(Object.entries(item).map(([key, entry]) => [key, detached(entry)]));
 }
 
 class Revision {
@@ -33,28 +33,29 @@ class Revision {
         this.ids = new WeakMap();
         this.handles = new Map();
         this.files = engine.inspectionFiles(raw);
-        this.findings = rows(
-            (raw.check?.diagnostics ?? []).map(diagnostic =>
-                Object.freeze({
-                    ...detached(diagnostic),
-                    site: this.site(diagnostic.site),
-                    message: engine.inspectionMessage(diagnostic.code),
-                    related: rows(diagnostic.related.map(place => this.site(place))),
-                }),
-            ),
+    }
+    findings() {
+        return rows(
+            (this.raw.check?.diagnostics ?? []).map(({ site, related, ...diagnostic }) => ({
+                ...detached(diagnostic),
+                site: this.site(site),
+                message: engine.inspectionMessage(diagnostic.code),
+                related: rows(related.map(place => this.site(place))),
+            })),
         );
-        const check = raw.check;
-        this.result =
-            check === null
-                ? { kind: "Parsed" }
-                : check.issue
-                  ? { kind: "InputIssue", issue: detached(check.issue) }
-                  : check.limit
-                    ? { kind: "Limit", limit: detached(check.limit) }
-                    : check.program
-                      ? { kind: "Checked" }
-                      : { kind: "Rejected" };
-        Object.freeze(this.result);
+    }
+    outcome() {
+        const check = this.raw.check;
+        if (check === null) {
+            return { kind: "Parsed" };
+        }
+        if (check.issue) {
+            return { kind: "InputIssue", issue: detached(check.issue) };
+        }
+        if (check.limit) {
+            return { kind: "Limit", limit: detached(check.limit) };
+        }
+        return { kind: check.program ? "Checked" : "Rejected" };
     }
     handle(kind, index) {
         if (index === null) {
@@ -83,7 +84,7 @@ class Revision {
     }
     site(site, file) {
         const index = file ?? this.files.findIndex(f => f.instance === site.instance && f.module === site.module);
-        return Object.freeze({ ...detached(site), file: index < 0 ? null : this.handle("file", index) });
+        return { ...detached(site), file: index < 0 ? null : this.handle("file", index) };
     }
     names() {
         if (this.bound !== undefined) {
@@ -133,31 +134,31 @@ export function inspectProject(project) {
     return wrap(engine.inspectProject(project));
 }
 export function outcome(view) {
-    return owners.get(view)?.result ?? invalid;
+    return owners.get(view)?.outcome() ?? invalid();
 }
 export function findings(view) {
-    return owners.get(view)?.findings ?? invalid;
+    return owners.get(view)?.findings() ?? invalid();
 }
 export function files(view) {
     const v = owners.get(view);
-    return v ? rows(v.files.map((_, i) => v.handle("file", i))) : invalid;
+    return v ? rows(v.files.map((_, i) => v.handle("file", i))) : invalid();
 }
 
 function read(kind, use) {
     return (view, handle, ...args) => {
         const v = owners.get(view);
         const id = v?.ids.get(handle);
-        return id?.kind === kind ? use(v, kind === "signature" ? id : id.index, ...args) : invalid;
+        return id?.kind === kind ? use(v, kind === "signature" ? id : id.index, ...args) : invalid();
     };
 }
 
 export const fileInfo = read("file", (v, file) => {
     const { root, end, category, ...info } = v.files[file];
-    return value(Object.freeze({ ...info, kind: category }));
+    return value({ ...info, kind: category });
 });
 export const sourceText = read("file", (v, file, start, end) => {
     if (!position(start) || !position(end) || start > end || end > v.files[file].length) {
-        return invalid;
+        return invalid();
     }
     return value(engine.inspectionText(v.raw, file).slice(start, end));
 });
@@ -166,9 +167,7 @@ export const tokens = read("file", (v, file) => {
     if (found === null) {
         return unavailable("scan");
     }
-    return value(
-        rows(found.map(t => Object.freeze({ kind: t.terminal, lineBefore: t.lineBefore, site: v.site(t.site, file) }))),
-    );
+    return value(rows(found.map(t => ({ kind: t.terminal, lineBefore: t.lineBefore, site: v.site(t.site, file) }))));
 });
 export const rootNode = read("file", (v, file) => value(v.handle("node", v.files[file].root)));
 
@@ -177,12 +176,13 @@ function nodeDetails(v, node) {
     if (!row) {
         return null;
     }
-    return Object.freeze({
+    return {
         kind: row.grammar.production,
+        value: row.grammar.value,
         flags: rows([...row.grammar.flags]),
         site: v.site(row.site, row.file),
         complete: v.files[row.file].complete,
-    });
+    };
 }
 export const nodeInfo = read("node", (v, node) => value(nodeDetails(v, node)));
 export const children = read("node", (v, node) => {
@@ -191,13 +191,11 @@ export const children = read("node", (v, node) => {
         rows(
             row.grammar.children
                 .toSorted((a, b) => a.node - b.node)
-                .map(c =>
-                    Object.freeze({
-                        role: c.role,
-                        ordinal: c.ordinal,
-                        node: v.handle("node", c.node),
-                    }),
-                ),
+                .map(c => ({
+                    role: c.role,
+                    ordinal: c.ordinal,
+                    node: v.handle("node", c.node),
+                })),
         ),
     );
 });
@@ -211,9 +209,7 @@ export const names = read("node", (v, node) => {
 });
 export const nameInfo = read("name", (v, node) => {
     const { spelling, role, space } = v.names().byNode.get(node);
-    return value(
-        Object.freeze({ spelling, role, space, node: v.handle("node", node), site: nodeDetails(v, node).site }),
-    );
+    return value({ spelling, role, space, node: v.handle("node", node), site: nodeDetails(v, node).site });
 });
 export const declaration = read("name", (v, node) =>
     value(v.handle("declaration", v.names().byNode.get(node).declaration)),
@@ -225,18 +221,16 @@ export const declarationInfo = read("declaration", (v, id) => {
         return unavailable("binding");
     }
     const info = nodeDetails(v, d.node);
-    return value(
-        Object.freeze({
-            kind: info.kind,
-            name: bound.byNode.get(d.name)?.spelling ?? null,
-            site: info.site,
-            node: v.handle("node", d.node),
-            parent: v.handle("declaration", d.parent),
-            type: v.handle("type", d.type ?? null),
-            access: d.restricted ? "private" : "public",
-            signatures: rows(d.signature == null ? [] : [v.signature(d.signature, id)]),
-        }),
-    );
+    return value({
+        kind: info.kind,
+        name: bound.byNode.get(d.name)?.spelling ?? null,
+        site: info.site,
+        node: v.handle("node", d.node),
+        parent: v.handle("declaration", d.parent),
+        type: v.handle("type", d.type ?? null),
+        access: d.restricted ? "private" : "public",
+        signatures: rows(d.signature == null ? [] : [v.signature(d.signature, id)]),
+    });
 });
 export const references = read("declaration", (v, id) => value(rows([...(v.names().uses.get(id) ?? [])])));
 
@@ -249,15 +243,7 @@ export const contexts = read("node", (v, node) => {
     for (const row of answers) {
         const handle = v.handle("context", row.index);
         const context = v.ids.get(handle);
-        if (!context.description) {
-            context.description = Object.freeze({
-                declaration: v.handle("declaration", row.owner),
-                specialized: row.specialized,
-                instance: v.handle("instance", row.instance),
-                receiver: v.handle("type", row.receiver),
-                actuals: rows(row.actuals.map(n => v.handle("type", n))),
-            });
-        }
+        context.description ??= row;
         if (!context.nodes) {
             context.nodes = new Map();
         }
@@ -270,8 +256,14 @@ export const contexts = read("node", (v, node) => {
     return value(rows(result));
 });
 export const contextInfo = read("context", (v, index) => {
-    const info = v.ids.get(v.handle("context", index));
-    return value(info.description);
+    const row = v.ids.get(v.handle("context", index)).description;
+    return value({
+        declaration: v.handle("declaration", row.owner),
+        specialized: row.specialized,
+        instance: v.handle("instance", row.instance),
+        receiver: v.handle("type", row.receiver),
+        actuals: rows(row.actuals.map(n => v.handle("type", n))),
+    });
 });
 function expression(v, node, handle) {
     const context = v.ids.get(handle);
@@ -288,27 +280,25 @@ function expression(v, node, handle) {
 }
 export const expressionType = read("node", (v, node, context) => {
     const row = expression(v, node, context);
-    return row ? value(v.handle("type", row.type)) : invalid;
+    return row ? value(v.handle("type", row.type)) : invalid();
 });
 export const callInfo = read("node", (v, node, context) => {
     const row = expression(v, node, context);
     if (!row) {
-        return invalid;
+        return invalid();
     }
     const call = row.call;
     if (call === null) {
         return value(null);
     }
-    return value(
-        Object.freeze({
-            dispatch: call.dispatch,
-            instance: v.handle("instance", call.instance),
-            declaration: v.handle("declaration", call.declaration),
-            signature: v.signature(call.signature, call.declaration),
-            receiver: v.handle("type", call.receiver),
-            actuals: rows(call.actuals.map(n => v.handle("type", n))),
-        }),
-    );
+    return value({
+        dispatch: call.dispatch,
+        instance: v.handle("instance", call.instance),
+        declaration: v.handle("declaration", call.declaration),
+        signature: v.signature(call.signature, call.declaration),
+        receiver: v.handle("type", call.receiver),
+        actuals: rows(call.actuals.map(n => v.handle("type", n))),
+    });
 });
 
 export const typeInfo = read("type", (v, id) => {
@@ -316,15 +306,13 @@ export const typeInfo = read("type", (v, id) => {
     if (!t) {
         return unavailable("typing");
     }
-    return value(
-        Object.freeze({
-            kind: t.form,
-            head: v.handle("type", t.head),
-            declaration: v.handle("declaration", t.declaration),
-            parts: rows(t.parts.map(n => v.handle("type", n))),
-            signature: t.form === "signature" ? v.signature(id) : null,
-        }),
-    );
+    return value({
+        kind: t.form,
+        head: v.handle("type", t.head),
+        declaration: v.handle("declaration", t.declaration),
+        parts: rows(t.parts.map(n => v.handle("type", n))),
+        signature: t.form === "signature" ? v.signature(id) : null,
+    });
 });
 export const members = read("type", (v, id) => {
     const t = engine.inspectionType(v.raw, id);
@@ -335,7 +323,7 @@ export const members = read("type", (v, id) => {
         rows(
             t.members.map(m => {
                 const declaration = m.declaration === null ? null : v.names().byName.get(m.declaration);
-                return Object.freeze({
+                return {
                     name: m.name,
                     kind: declaration ? nodeDetails(v, declaration.node).kind : "Field",
                     declaration: v.handle("declaration", m.declaration),
@@ -344,7 +332,7 @@ export const members = read("type", (v, id) => {
                     signatures: rows(
                         declaration?.signature == null ? [] : [v.signature(declaration.signature, m.declaration)],
                     ),
-                });
+                };
             }),
         ),
     );
@@ -366,30 +354,28 @@ export const signatureInfo = read("signature", (v, signature) => {
     const inputs = t.parts.map((n, i) => {
         const node = declaration?.inputs?.[i];
         const written = node == null ? { node: null, name: null } : parameter(v, node);
-        return Object.freeze({
+        return {
             ...written,
             type: v.handle("type", n),
             mode: t.modes[i],
             rest: declaration?.rest === i,
-        });
+        };
     });
     const parameters = (declaration?.parameters ?? []).map(node => {
         const fields = engine.inspectionNode(v.raw, node).grammar.children;
         const bounds = fields.filter(c => c.role === "bounds").map(c => v.handle("node", c.node));
-        return Object.freeze({ ...parameter(v, node), bounds: rows(bounds) });
+        return { ...parameter(v, node), bounds: rows(bounds) };
     });
-    const origins = t.origins.map(origin => Object.freeze({ ...origin, path: rows([...origin.path]) }));
-    return value(
-        Object.freeze({
-            declaration: v.handle("declaration", signature.declaration),
-            receiver: declaration?.receiver ?? null,
-            parameters: rows(parameters),
-            inputs: rows(inputs),
-            result: v.handle("type", t.result),
-            resultAccess: t.resultAccess,
-            origins: rows(origins),
-        }),
-    );
+    const origins = t.origins.map(origin => ({ ...origin, path: rows([...origin.path]) }));
+    return value({
+        declaration: v.handle("declaration", signature.declaration),
+        receiver: declaration?.receiver ?? null,
+        parameters: rows(parameters),
+        inputs: rows(inputs),
+        result: v.handle("type", t.result),
+        resultAccess: t.resultAccess,
+        origins: rows(origins),
+    });
 });
 function print(v, id) {
     const t = engine.inspectionType(v.raw, id);

@@ -66,6 +66,25 @@ of the library's Map. A misspelled type or a bad key still fails.
 A function returning `int32` can call the supplied never-returning stub.
 Returning `"zero"` instead fails. Report invalid inputs and exhausted limits too.
 
+Use the [public inspection interface](../../../compilers/shared/design/hld/interface.md)
+of the built compiler. Use the package's build export to obtain the platform
+declarations as ordinary source inputs. The checker owns its project limits.
+Do not import compiler test helpers or load a seed compiler in the tool.
+Use each finding's module and UTF-16 start to identify the enclosing declaration
+and excerpt. Lines in the report are one-based. Preserve a finding's code,
+reason and message. A check that failed before producing a tree still fails
+the comparison.
+
+Read line and block comments from the inspecting scanner in source order.
+Use exact slices at its boundaries, including comments before the first or
+after the last declaration. An apparent comment inside a literal or regular
+expression is data. Keep the marker and ordering rules below. Hold the parsed
+file only while reading it. Cache only detached comments and module paths
+for an unchanged source file. Use the same parsed file for its import and re-export
+requests. Read the decoded value of the ModulePath child. Do not treat a
+string inside an example or comment as a request. Do not decode a path
+a second time. Keep the original spelling and line for a missing edge.
+
 ## 2. Files correspond
 
 The LLD is a skeleton. Reject Markdown anywhere under its root, including
