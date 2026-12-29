@@ -825,17 +825,21 @@ class Deliveries {
         tree: Structure,
         count: SlotId | null,
         position: uint32,
-        target: BindingRef,
+        part: BindingRef,
         slot: SlotId,
+        statement: uint32,
     ): boolean {
-        if (acquired(tree, target, slot)) {
-            return true;
-        }
-        if (count === null) {
+        if (!acquired(tree, part, slot)) {
             return false;
         }
+        if (count === null) {
+            return true;
+        }
         const at = this.checks.lookup(count.position, position);
-        if (at === null || this.matched.insert(count.position, position, at) !== null) {
+        if (at === null) {
+            return true;
+        }
+        if (this.matched.insert(count.position, position, at) !== null) {
             return false;
         }
         const row = rowAt(tree.statements, at);
@@ -843,14 +847,28 @@ class Deliveries {
             return false;
         }
         const delivery = row.kind.delivery;
+        if (
+            delivery === null ||
+            delivery.staged.position !== part.position ||
+            delivery.binding.position === part.position
+        ) {
+            return false;
+        }
+        const declaration = rowAt(tree.bindings, delivery.binding.position).declaration;
         this.remaining -= 1;
         return (
-            delivery !== null && acquired(tree, delivery.staged, slot) && delivery.binding.position === target.position
+            declaration !== null && declaration.owner.serial === tree.owner.serial && declaration.position === statement
         );
     }
 }
 
-function pattern(code: Verified, points: PointUses, kind: Destructure<Child>, deliveries: mut<Deliveries>): boolean {
+function pattern(
+    code: Verified,
+    points: PointUses,
+    kind: Destructure<Child>,
+    deliveries: mut<Deliveries>,
+    statement: uint32,
+): boolean {
     const tree = code.body.structure();
     const take = kind.source.take;
     if (points.count(take) !== 1) {
@@ -902,7 +920,10 @@ function pattern(code: Verified, points: PointUses, kind: Destructure<Child>, de
                 return false;
             }
             const element = code.body.element(code.body.at(op.named, next));
-            if (element.position !== i || !deliveries.accepts(tree, op.count, i, part.binding, element.slot)) {
+            if (
+                element.position !== i ||
+                !deliveries.accepts(tree, op.count, i, part.binding, element.slot, statement)
+            ) {
                 return false;
             }
             next += 1;
@@ -995,7 +1016,7 @@ function checks(code: Verified, points: PointUses, writing: mut<Uint32Vector>): 
             if (!cursorStorage(code, points, kind.source, kind.protocol.advance)) {
                 return false;
             }
-        } else if (is<Destructure<Child>>(kind) && !pattern(code, points, kind, deliveries)) {
+        } else if (is<Destructure<Child>>(kind) && !pattern(code, points, kind, deliveries, i)) {
             return false;
         } else if (
             is<Store<Child>>(kind) &&

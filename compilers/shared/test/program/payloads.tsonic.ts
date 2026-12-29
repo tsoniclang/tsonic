@@ -1,5 +1,6 @@
 import { Cursor, Destructure, PatternCheck, Declare, Traversal } from "../../src/core/bodies/statements.js";
 import { Id } from "../../src/base/identity/id.js";
+import { PairIndex } from "../../src/base/identity/pair-index.js";
 import {
     AppendRange,
     Call,
@@ -421,6 +422,17 @@ export function patternNames(program: Program, owner: BodyStamp): string {
     const facts = select(program);
     const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
     const tree = view.code.body.structure();
+    // Report names in pattern order, following the successful delivery of each stage.
+    let destinations = new PairIndex();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const row = rowAt(tree.statements, i);
+        if (is<PatternCheck<Child>>(row.kind) && row.kind.delivery !== null) {
+            const delivery = row.kind.delivery;
+            if (destinations.insert(delivery.staged.position, 0, delivery.binding.position) !== null) {
+                return "repeated delivery";
+            }
+        }
+    }
     let trace = createText();
     for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
         const row = rowAt(tree.statements, i);
@@ -435,7 +447,8 @@ export function patternNames(program: Program, owner: BodyStamp): string {
                     appendText(trace, "hole ");
                     continue;
                 }
-                const local = rowAt(tree.bindings, binding.position);
+                const target = destinations.lookup(binding.position, 0);
+                const local = rowAt(tree.bindings, target ?? binding.position);
                 const at = local.declaration;
                 if (local.name !== null && (at === null || at.position !== i)) {
                     return "wrong declaration";
