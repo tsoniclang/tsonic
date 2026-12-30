@@ -9,7 +9,7 @@
 
 import { design } from "../../design.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { type TypeId, type PassingMode, ParameterList, type TypeList } from "../../types/rows/type-rows.js";
+import { type TypeId, type PassingMode, type Input, ParameterList, type TypeList } from "../../types/rows/type-rows.js";
 import { LoanPositions } from "./origins.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
@@ -61,6 +61,11 @@ export class Annotations {
         design();
     }
 
+    /** [lld] Replace the exact open annotation just reduced in its lexical scope. */
+    refine(this: mut<Annotations>, node: NodeId, prior: TypeId, reduced: TypeId): void {
+        design();
+    }
+
     inputDomain(types: mut<Types>, input: StaticInput): TypeId | null {
         design();
     }
@@ -97,6 +102,11 @@ export class CallableSite implements ImplicitlyCopyable {
     constructor(node: NodeId, owner: DeclarationId | null) {
         design();
     }
+}
+
+/** [lld] Require a rest input that ordinary argument collection can supply. */
+export function checkRest(syntax: Syntax, definition: NodeId, types: Types, input: Input, reports: mut<Reports>): void {
+    design();
 }
 
 export function parameterList(bindings: Bindings, node: NodeId, annotations: Annotations): ParameterList | null {

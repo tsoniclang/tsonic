@@ -15,7 +15,7 @@ import { design } from "../../design.js";
 import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Requests, type BodyAnnotation } from "./requests.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
-import { type ParameterList, type TypeId, type TypeList } from "../../types/rows/type-rows.js";
+import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
 import { type Reports } from "../../diagnostics/reports.js";
@@ -321,13 +321,14 @@ export class SignatureFormation {
         design();
     }
 
-    openInputs(
+    /** [lld] Read all written parts once, including the inputs of an inferred routine. */
+    written(
         this: mut<SignatureFormation>,
         bindings: Bindings,
         id: DeclarationId,
         types: mut<Types>,
         reports: mut<Reports>,
-    ): ParameterList | null {
+    ): boolean {
         design();
     }
 }

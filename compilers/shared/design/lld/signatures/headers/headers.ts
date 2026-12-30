@@ -14,6 +14,11 @@
  * child. Restore the parent at the false arm, before checking its first use.
  * Check each argument using the evidence at that occurrence, even in an
  * unchosen result. Reduce demanded argument types before asking for evidence.
+ * Read the written parameters and result once. Reduce their open applications
+ * in the declaration scope before deriving origins, checking the result layout
+ * or making the signature available for inference. Retain a still undecided
+ * application for substitution. Use the same input annotations for an inferred
+ * result and a written one.
  * Data and work: `Headers` construction, declaration order and pass boundaries
  * Excludes: checking a function body
  * Reserve heads and all four kinds of input. Form scopes, default obligations, equations and
