@@ -77,6 +77,7 @@ Use the source name subject to part 1 §6. Keep an unnamed native value inline o
 | Operand | Written form |
 | --- | --- |
 | A loan of a whole owned local, of an input or of an unnamed loan | the name that exists already. The loan forbids a replacement of its source, so the name stays valid as long as the loan. |
+| The place of `replace(x, value)` when `x` is a local without a cell | none. The place is the variable itself, and a name for it would be a copy that takes the store. The loan keeps the later inputs from changing `x`. |
 | A literal, or a constant name | itself |
 | A copied or moved value whose type has no observable end, at a consumer that takes the operand whole | the expression in the place of the operand. Consumers are a declaration, a store, a field of a construction, an operand of a scalar or comparison, a part of an interpolation and an input of a call. A consumer that writes a statement before its use names the operand first. |
 | A new value that is lent to a call, if the result of the call holds no loan, the type has no observable end and the callee takes no location | the expression in the place of the input. The loan ends with the call. |
