@@ -49,3 +49,27 @@ export function match(
 ): TypeRange | Apart | Blocked | null {
     design();
 }
+
+// [lld] An ordered key and its associated answers from one claim. The
+// signature layer alone selects key and output positions.
+export class Mapping implements ImplicitlyCopyable {
+    readonly inputs: TypeRange;
+    readonly outputs: TypeRange;
+
+    constructor(inputs: TypeRange, outputs: TypeRange) {
+        design();
+    }
+}
+
+// [lld] Unify corresponding keys in one private trial. Disjoint keys agree
+// vacuously. Otherwise their answers must already be equal under exactly
+// those equations. Never bind an additional variable for an answer.
+export function consistent(
+    types: mut<Types>,
+    left: Mapping,
+    right: Mapping,
+    site: Span,
+    reports: mut<Reports>,
+): boolean | null {
+    design();
+}
