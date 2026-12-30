@@ -170,8 +170,12 @@ Lock.enter returns a Grant borrowing that exact Lock. The grant alone
 holds the standard mutex guard. The lock has no stored grant. Move the
 guard into the condition wait and restore it before returning, including
 poison recovery. Keep the holder marker clear while unlocked. A failed
-identity check retains the guard. Grant.leave releases once, and dropping
-a live grant must also relinquish its acquisition on the same thread.
+identity check retains the guard. Before taking the guard, resolve the
+lock identity under its grant. Reuse an installed number even when the
+process sequence has reached its last value. If no new number remains,
+return a failure without changing the grant or enrolling the waiter.
+Grant.leave releases once, and dropping a live grant must also relinquish
+its acquisition on the same thread.
 
 For the scalar credential queries call the matching libc getuid,
 geteuid, getgid or getegid from a safe Tsonic function. Each accepts
