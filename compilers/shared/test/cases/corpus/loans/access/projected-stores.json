@@ -211,6 +211,32 @@
               "gives": 7
             }
           ]
+        },
+        {
+          "name": "bounds",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "before-key",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
         }
       ]
     },

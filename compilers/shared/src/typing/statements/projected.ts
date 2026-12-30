@@ -8,7 +8,6 @@ import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeRow } from "../../types/rows/type-rows.js";
 import { join } from "../branches/joining.js";
 import type { Context } from "../context/context.js";
-import { requiredHeader } from "../inference/interfaces.js";
 import { Callee } from "../inputs/callee.js";
 import { rights } from "../places/places.js";
 import type { TypedRows } from "../rows/body.js";
@@ -41,7 +40,7 @@ import {
     type TypedStatement,
     Update,
 } from "../rows/statements.js";
-import { Requirement, type Selected } from "../rows/targets.js";
+import type { Selected } from "../rows/targets.js";
 import { absenceTest } from "../values/patterns.js";
 
 // Apply the partner proved at declaration time in the same binder environment.
@@ -54,16 +53,7 @@ function reading(context: mut<Context>, node: NodeId, target: Selected, reports:
     if (!is<CallableHeader>(row)) {
         throw new Error("Expected a projection method");
     }
-    let header: CallableHeader = row;
-    const head = target.bound;
-    if (head !== null) {
-        const signature = context.headers.requirement(head, method);
-        if (signature === null) {
-            throw new Error("Missing projection requirement");
-        }
-        header = requiredHeader(context, new Requirement(head, method, signature), row);
-    }
-    const callee = new Callee(method, target.owner, header, head, null);
+    const callee = new Callee(method, target.owner, row, null, null);
     let argumentsList = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < target.actuals.count; i += 1) {
         argumentsList.append(context.headers.types().argument(target.actuals, i));
@@ -198,12 +188,18 @@ export function projectedWrite(
     let parts = new IdList<TypedExpression>();
     let current = target;
     let projected = false;
+    // Parts are collected leaf first. A store only needs the read path up to
+    // its last built-in bounds check. An update needs the whole path.
+    let readThrough: uint32 | null = is<Store>(action) ? null : 0;
     while (true) {
         const part = rows.expressions.at(current).meaning;
         if (is<Projection>(part)) {
             parts.append(current);
             current = part.base;
         } else if (is<Element>(part)) {
+            if (readThrough === null) {
+                readThrough = parts.count();
+            }
             parts.append(current);
             current = part.base;
         } else if (is<View>(part)) {
@@ -230,7 +226,7 @@ export function projectedWrite(
     let stable = true;
     let old = current;
     let write = current;
-    const needsRead = !is<Store>(action);
+    let pending = false;
     for (let i = parts.count(); i > 0; i -= 1) {
         const id = parts.at(i - 1);
         const row: TypedExpression = rows.expressions.at(id);
@@ -240,6 +236,12 @@ export function projectedWrite(
             : is<DirectCall>(part) && part.count === 2
               ? rows.argument(part.first, 1)
               : null;
+        const needsRead = readThrough !== null && i > readThrough;
+        if (index !== null && pending) {
+            // Finish the earlier access before the next key can run.
+            old = save(rows, steps, old, readPassing, reserve, false);
+            pending = false;
+        }
         const saved = index === null ? null : key(context, rows, steps, index, reserve, reports);
         if (reports.stopped()) {
             return null;
@@ -253,6 +255,7 @@ export function projectedWrite(
                     return null;
                 }
                 old = path(rows, id, old, saved, method);
+                pending = true;
             }
         } else {
             if (is<Element>(part)) {
@@ -263,6 +266,14 @@ export function projectedWrite(
             }
             if (needsRead) {
                 old = path(rows, id, old, saved, null);
+                if (is<Element>(part)) {
+                    pending = true;
+                    if (is<Store>(action) && i - 1 === readThrough) {
+                        // Check without copying or consuming the element.
+                        save(rows, steps, old, readPassing, reserve, false);
+                        pending = false;
+                    }
+                }
             }
         }
     }
