@@ -1,5 +1,5 @@
 import { ConstructorHead } from "../types/named-types.js";
-import type { Subject } from "../../types/formation/bounds.js";
+import { subjectOf, subjectScope, subjectType, type Subject } from "../../types/formation/bounds.js";
 import type { OperatorUse, OperatorEvidence } from "./contracts.js";
 import { ScalarCalls } from "./scalar-calls.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -259,6 +259,14 @@ export class Headers {
     editScalarCalls(this: mut<Headers>): mut<ScalarCalls> {
         return this.members.scalarCalls;
     }
+    subjectAt(bindings: Bindings, site: NodeId, subject: Subject): Subject {
+        if (subjectScope(subject) !== null) {
+            return subject;
+        }
+        const scope = this.formation.scope(bindings, bindings.ownerOf(site));
+        return subjectOf(scope, subjectType(subject));
+    }
+
     types(): borrow<Types> {
         return this.table;
     }

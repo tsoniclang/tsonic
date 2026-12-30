@@ -54,7 +54,7 @@ class Input {
 
 function readSource(bytes: owned<InputBytes>): Input {
     let project = new SourceProject(false);
-    project.input.limit().source = new SourceLimits(1, 0xffff_ffff, 1000000, 1000);
+    project.input.limit().source = new SourceLimits(16, 0xffff_ffff, 1000000, 1000);
     project.input.limit().analysis = new AnalysisLimits(128, 100000000, 1000);
     project.input.limit().evaluation = new EvaluationLimits(10000, 128, 100000);
     project.input.module(new ModuleKey("app", "entry.ts", 0), move(bytes), false);
@@ -72,6 +72,12 @@ function bindInput(progress: owned<Progress>): Input {
     if (reports === null) {
         throw new Error("Admission failed");
     }
+    const problems = move(progress.problems);
+    progress.problems = null;
+    if (problems === null || problems.stopped()) {
+        throw new Error("Admission reports");
+    }
+    reports.continueBytes(move(problems).takeBytes());
     let closure = new Closure();
     const items = progress.collection.admitted.take();
     const syntax = progress.collection.discovery.close(
@@ -289,8 +295,48 @@ function fieldCase(source: mut<Input>, mode: uint32): boolean {
     );
 }
 
+function declared(input: mut<Input>, mode: uint32): boolean {
+    const bindings: borrow<Bindings> = input.bindings;
+    let types = new Types();
+    let rows = new Declarations(bindings.count());
+    let formation = new SignatureFormation(bindings.syntax().count());
+    const owner = bindings.declarationAt(0);
+    const definition = bindings.definition(owner);
+    if (input.reports.hasErrors()) {
+        throw new Error("Names rejected the declaration");
+    }
+    formation.binders(bindings.syntax(), definition, owner, types);
+    if (!formation.declareKinds(bindings, owner, types, input.reports) || input.reports.hasErrors()) {
+        throw new Error("Rejected binder kinds");
+    }
+    if (!formation.declareConditions(bindings, owner, types, input.reports) || input.reports.hasErrors()) {
+        throw new Error("Rejected binder premises");
+    }
+    if (!formation.sealConditions(bindings, types, input.reports) || input.reports.hasErrors()) {
+        throw new Error("Failed to seal binder premises");
+    }
+    const u = types.parameter(owner, 0);
+    const role = new CoreCatalog().lookup("Send");
+    if (role === null) {
+        return false;
+    }
+    const predicate = types.predicate(new Capability(role));
+    const site = bindings.nameNode(mode === 15 ? bindings.declarationAt(1) : owner);
+    let members = new Members();
+    let claims = createList<ThreadClaim>();
+    let headers = new Headers(types, rows, formation, members, claims);
+    const result = prove(bindings, headers, new Question(u, predicate, noArguments, site), input.reports);
+    if (input.reports.hasErrors() || is<Invalid>(result)) {
+        throw new Error("Invalid proof on formed premises");
+    }
+    return mode === 14 ? is<Proven>(result) : is<Undecided>(result);
+}
+
 export function exercise(bytes: owned<InputBytes>, mode: uint32): boolean {
     let input = readSource(move(bytes));
+    if (mode >= 14) {
+        return declared(input, mode);
+    }
     if (mode === 10 || mode === 11) {
         return fieldCase(input, mode);
     }

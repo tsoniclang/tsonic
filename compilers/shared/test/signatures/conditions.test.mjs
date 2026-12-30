@@ -22,9 +22,22 @@ const cases = [
     "a nullability mismatch prevents all three field projections",
     "a later member can use evidence completed after a circular dependency",
     "work refusal while expanding a premise records the limit and invalidates the question",
+    "a written equality supplies Send to the other formal inside the declaration",
+    "a sibling gets no reverse premise even for the identical subject",
+    "an equation on just one alternative cannot grant Send unconditionally",
 ];
 for (const [index, name] of cases.entries()) {
     test(name, () => {
+        if (index >= 14) {
+            const condition = index === 16 ? "(U | int32) & Send" : "U & Send";
+            const source =
+                'import {Send} from "lang:capabilities"; ' +
+                "function relay<U, T extends " +
+                condition +
+                ">(x: U): void {} function outside(): void {}";
+            assert.equal(client.exercise(Buffer.from(source), index), true);
+            return;
+        }
         const text = index < 10 || index >= 12 ? "class Box<X, Y> {}" : "class Row { n: string; } class Box<X, Y> {}";
         assert.equal(client.exercise(Buffer.from(text), index), true);
     });

@@ -183,10 +183,10 @@ class Proof {
         reports: mut<Reports>,
     ) {
         this.bindings = bindings;
-        this.headers = headers;
         this.site = bindings.syntax().span(request.site);
         this.reports = reports;
-        this.scope = subjectScope(request.subject);
+        this.scope = subjectScope(headers.subjectAt(bindings, request.site, request.subject));
+        this.headers = headers;
         this.member = member;
         this.captures = request.captures;
         this.work = createList<Work>();
