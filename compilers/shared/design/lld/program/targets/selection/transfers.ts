@@ -22,6 +22,10 @@ import type { Program } from "../../rows/program.js";
  * empty blocks, back edges, both arms, handlers, finalizers and their resumes,
  * failed ends, suspension, resume and close. An installation cuts off demand
  * only for the installed place and its descendants on its successful path.
+ * Writing a strict part requires the enclosing occupant at the write.
+ * When an index, dereference or other step leaves overlap possible without
+ * proving a complete installation, require the occupant as well. Different
+ * fields at the first differing step are independent.
  * Reaching the acquisition again through a back edge counts as a later use.
  *
  * Require the old occupant at reads, takes, observable ends and through the
