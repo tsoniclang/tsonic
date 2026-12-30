@@ -4,7 +4,7 @@ Paths are relative to `compilers/js/src`. Append `.ts` to each basename. The [de
 
 ## Destination tree
 
-Stay means the source file can stay unchanged. Change includes callers whose signatures can stay but whose implementation must use the new contracts. Create and relocate name new paths. The second column counts only direct files in the destination folder.
+Stay means the source file is unchanged from the original tree. Change includes callers whose signatures stay but whose implementation uses the new contracts. Create and relocate name new paths. The second column counts only direct files in the destination folder.
 
 | Folder | Units | Stay | Change | Create | Relocate here |
 | --- | ---: | --- | --- | --- | --- |
@@ -16,20 +16,21 @@ Stay means the source file can stay unchanged. Change includes callers whose sig
 | `emit/frame` | 9 | `closed` | `expression`, `frame`, `link`, `source` | `address`, `bindings`, `declarations`, `events` | — |
 | `emit/statements` | 5 | — | — | `choices`, `exits`, `iteration`, `statement`, `stores` | — |
 | `emit/suspension` | 2 | — | — | `close`, `resume` | — |
-| `emit/values` | 10 | `array`, `word` | `constant`, `number`, `place`, `slice`, `text`, `union`, `view` | `copy` | — |
+| `emit/values` | 10 | `word` | `array`, `constant`, `number`, `place`, `slice`, `text`, `union`, `view` | `copy` | — |
 | `layout` | 3 | — | `classes`, `fixed`, `layout` | — | — |
 | `layout/loans` | 2 | — | `forms`, `place` | — | — |
-| `layout/model` | 4 | `shape`, `union` | `place`, `view` | — | — |
-| `printer` | 9 | `mapping`, `names`, `numbers`, `repeats`, `strength`, `words`, `writer` | `code`, `module` | — | — |
+| `layout/model` | 4 | `union` | `place`, `shape`, `view` | — | — |
+| `printer` | 8 | `mapping`, `names`, `numbers`, `strength`, `words` | `code`, `module`, `writer` | — | — |
 | `project` | 6 | `files`, `start` | `declarations`, `emission`, `manifest`, `types` | — | — |
-| `runtime` | 2 | `catalog`, `files` | — | — | — |
-| `selection` | 13 | `conversion`, `exports`, `native`, `options` | `async`, `diagnostic`, `entries`, `failure`, `library`, `links`, `modules`, `owners`, `request` | — | — |
+| `runtime` | 2 | `files` | `catalog` | — | — |
+| `selection` | 13 | `conversion`, `exports`, `options` | `async`, `diagnostic`, `entries`, `failure`, `library`, `links`, `modules`, `native`, `owners`, `request` | — | — |
 | `tree` | 14 | `binding`, `block`, `intrinsic`, `literal`, `mark`, `operator`, `precedence`, `routine`, `run` | `expression`, `module`, `rows`, `statement`, `tree` | — | — |
 
 ## Old paths
 
 | Former folder | Remove | What replaces the work |
 | --- | --- | --- |
+| `printer` | `repeats` | The selected cleanup join emits its common continuation once. Every statement occurrence carries its own mapping. |
 | `emit/control` | `closing`, `control`, `depth`, `part`, `scope`, `step`, `suspend` | Named control children, destinations and suspension cases. Check depth on entry. |
 | `emit/frame` | `next`, `storage` | Use saves and the selected binding list replace successor and slot tables. |
 | `emit/operations` | `build`, `call`, `closure`, `compute`, `growth`, `machine-call`, `parts`, `transfer` | Typed expression and statement functions, including closure capture and authorized growth. |
@@ -49,14 +50,14 @@ The old folders `control`, `operations`, `slots` and `releases` under `emit` dis
 
 ## Source size
 
-Count physical LF lines of the 112 TypeScript files in `compilers/js/src` at `f8a182b2b6`. Include blank lines. Exclude command, build, tests, design and runtime assets outside that directory. The new tree has 104 files. Count each original file once. Relocated files remain in the adaptation budget, regardless of rename detection.
+Count physical LF lines of the 112 TypeScript files in `compilers/js/src` at `f8a182b2b6`. Include blank lines. Exclude command, build, tests, design and runtime assets outside that directory. The new tree has 103 files. Count each original file once. Relocated files remain in the adaptation budget, regardless of rename detection.
 
 | Disposition | Files | Current lines and share |
 | --- | ---: | ---: |
-| Stay | 29 | 2,849 (13.8%) |
-| Change | 46 | 10,787 (52.4%) |
+| Stay | 23 | 1,702 (8.3%) |
+| Change | 51 | 11,847 (57.5%) |
 | Relocate | 4 | 988 (4.8%) |
-| Retire | 33 | 5,969 (29.0%) |
+| Retire | 34 | 6,056 (29.4%) |
 | Total | 112 | 20,593 (100.0%) |
 
 The changed files include the table writer, view names, plain object builders, copier and corresponding tree and printer files. Tree and Rows accept one reserved expression per nested function, completed before printing. Ordinary data tables remove prototype initialization and prototype-copy syntax.

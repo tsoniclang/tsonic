@@ -187,15 +187,6 @@ export class Group implements ImplicitlyCopyable {
     }
 }
 
-export class Tail implements ImplicitlyCopyable {
-    readonly statement: Id<Statement>;
-    readonly rest: Id<Statement>;
-
-    constructor(statement: Id<Statement>, rest: Id<Statement>) {
-        design();
-    }
-}
-
 export type Statement =
     | Evaluate
     | Constant
@@ -211,5 +202,4 @@ export type Statement =
     | Break
     | Continue
     | Protect
-    | Group
-    | Tail;
+    | Group;

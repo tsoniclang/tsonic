@@ -209,7 +209,6 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 | `Break`, `Continue` | label or null |
 | `Protect` | body, exit: `Caught { binding or null, handler, finalizer or null }` or `Finalized { finalizer }` |
 | `Group` | label or null, body |
-| `Tail` | statement, rest: a statement and the one after it, which can be a `Tail` again. The ends of several blocks can be the same row. Neither of them declares a binding. |
 
 The exits of `Protect` are types of their own, so an empty one cannot be expressed.
 
@@ -226,14 +225,13 @@ The only code that produces JavaScript text.
 | writer.ts | the growing text, line breaks and indentation. Text is appended once; no string is built and then indented again. |
 | names.ts | the final name of each binding |
 | words.ts | reserved words, valid identifiers, quoting |
-| repeats.ts | for each unmarked `Tail` the depth at which it was printed last, and a text for it and some statements after it if it was printed twice at this depth |
 | numbers.ts | text of numeric literals |
 | strength.ts | where parentheses are needed |
 | code.ts | expressions, statements and functions. They contain each other, so they are one class; everything that does not recurse is in the files above. |
 | mapping.ts | the mappings of a module, from the marks of the tree ([part 9](09-source-maps.md)) |
 | module.ts | imports, items, exports |
 
-**Shared statements.** Share a `Tail` only as permitted by [part 3](03-loans-and-releases.md#7-releases). Reuse printed bytes only for an unmarked run with the same bindings and indentation. A tail declares nothing. On its second use at the same depth keep its text and up to 63 following eligible statements. On a hit, end any mapped range before appending that text. Print marked rows normally at every occurrence. This avoids a second mapping replay algorithm. The emitted text itself can still grow quadratically when many exits each do many ends.
+**Statement order.** Emit a common cleanup continuation at its selected join. Print the statements of each block in order at their actual depth. Start or end the mapped range for each occurrence at its generated position.
 
 **Parentheses.** Printed only where they are needed. Special cases of the JavaScript grammar: a statement that begins with `{` or `function`, an arrow body that begins with `{`, `??` beside `&&` or `||`, a negative left operand of `**`, a number before a dot, `yield` and assignment as operands.
 
@@ -514,7 +512,7 @@ The tests of the output keep the observations that require JavaScript here. [Par
 1. **Printer, by structure.** Printed text is parsed by an independent parser and compared with the tree. The trees are generated, with every expression in every operand position.
 2. **Printer, by value.** Generated arithmetic is evaluated by Node and by the test.
 3. **Names.** Reserved words, invalid identifiers, roots of intrinsics, two blocks in a row, nested blocks, wanted names that look like generated ones or temporaries, an arrow that refers to a later binding of an enclosing block.
-   **Shared statements.** Blocks at several depths that end with random `Tail` rows, compared with the same blocks with copies of the statements.
+   **Statement order.** Check the order and indentation of assignments and guards in randomly nested blocks, including repeated runs at several depths. Check the boundary from a marked call to unmapped text at every occurrence.
 4. **Runtime.** Exercise each selected module in Node. Test local words and two workers acting on the same typed storage.
 5. **Catalog.** Equal to the exports of the files. The texts and names of the failures are equal to those of the frontend.
 6. **Project.** Checked examples for each message, unused imports, hook-only dependencies and ordering of roots.

@@ -139,6 +139,8 @@ For a lent literal the JavaScript activation or the object itself keeps the valu
 
 ### Native identities
 
+Represent each block by its ordered statement run. Emit common cleanup once at the selected join. The printer visits each occurrence with its actual source mark, including zero for generated code. Keep row, UTF-16 column and indentation in Writer. Check assignment order and indentation against an independent rendering of nested guards and check repeated mapped and unmapped ranges with both readers.
+
 Homes retains the original JS binding of every declared local or parameter and the key binding of each two-input location. Declaration writers request these identities by BindingRef. Captures and receiver expressions require no new declaration.
 
 Tree records name, repeatability and native effect information while allocating each expression. A fixed binding is settled before creating references to it. A mutable name is inert as a standalone read but cannot be repeated across other work. Literals are repeatable. A reserved function identity is inert but never repeatable. Other expressions stay observable. In particular a discarded comparison still evaluates its call operands exactly once. Numeric checks follow the shared check site. Neither arithmetic, slice operations nor call preparation reads back native expression rows. The printer reads them only when emission is complete.
