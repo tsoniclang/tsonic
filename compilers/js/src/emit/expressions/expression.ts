@@ -13,7 +13,6 @@ import {
 } from "./result.js";
 import {
     signalCompleted as completed,
-    signalReplacement as replacement,
     signalFailed as failed,
     signalClosed as closed,
 } from "@program/targets/control/bodies";
@@ -30,7 +29,6 @@ import {
     type Location,
     type Suspension,
     Use,
-    BoundCheck,
 } from "@program/targets/control/events";
 import { declare } from "../frame/declarations.js";
 import { MachineTarget, Storage, ListAction, SliceAction } from "@core/operations/machine";
@@ -38,7 +36,6 @@ import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { kindNever, kindString, kindTask, kindVoid } from "@types/domains/domains";
 import { TruthLiteral, keywordEmpty } from "../../tree/literal.js";
-import type { Fault } from "@types/domains/operators";
 import {
     type ExpressionKind,
     type ThroughLoan,
@@ -85,7 +82,7 @@ import { content, held, fieldAddress, fieldRow, emptyObject } from "../values/pl
 import { type Frame, FaultSite } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
-import { type List, replaceRow, appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
+import { appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
 import { UnionShape, ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { runtimeBackground, runtimeObserved, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -110,9 +107,8 @@ import { arithmetic, convert, relation, single } from "../values/number.js";
 import { formatted, joined } from "../values/text.js";
 import { active, present, untagged } from "../values/union.js";
 import { buildView } from "../values/view.js";
-import { checkBound } from "./bounds.js";
-import { directSlot, invoke } from "./calls.js";
-import { directMachine } from "./machine.js";
+import { bounds } from "./bounds.js";
+import { holdInputs, handoff, invoke } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, directList, installField } from "./construction.js";
 import { establish, observe, represented, save, wholeBinding } from "./places.js";
@@ -492,6 +488,25 @@ function initializer(frame: mut<Frame>, source: Source, type: TypeId, part: Init
     return writeAs(frame, source, part.value, target, input);
 }
 
+export function installGroup(
+    frame: mut<Frame>,
+    source: Source,
+    type: TypeId,
+    receiver: ExpressionId,
+    part: FieldGroup<Use>,
+): void {
+    const value = writeUse(frame, source, part.source);
+    const saved = part.source.save;
+    if (saved === null || saved.position !== part.binding.position) {
+        declare(frame, source, part.binding, value);
+    }
+    for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
+        const field = rowAt(part.fields, j);
+        const input = initializer(frame, source, type, field);
+        installField(frame, source, receiver, field, input);
+    }
+}
+
 export function writeConstruct(frame: mut<Frame>, source: Source, use: Use, node: Construct<Use>): Stored {
     const type = source.body.expression(use.expression).type;
     const shape = source.layout.shapes.at(type);
@@ -520,16 +535,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, use: Use, node
             const spread = writeUse(frame, source, part.source);
             appendRange(frame, source, receiver, part, spread);
         } else if (is<FieldGroup<Use>>(part)) {
-            const value = writeUse(frame, source, part.source);
-            const saved = part.source.save;
-            if (saved === null || saved.position !== part.binding.position) {
-                declare(frame, source, part.binding, value);
-            }
-            for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
-                const field = rowAt(part.fields, j);
-                const input = initializer(frame, source, type, field);
-                installField(frame, source, receiver, field, input);
-            }
+            installGroup(frame, source, type, receiver, part);
         } else {
             const input = initializer(frame, source, type, part);
             installField(frame, source, receiver, part, input);
@@ -595,18 +601,6 @@ export function writeFunctionValue(
     return new Stored(closure(frame, source, node, captures, forward), null);
 }
 
-// Retain the part of the JS argument list still awaiting evaluation. The
-// cursor moves only forwards, even with one prefix per argument.
-function holdInputs(frame: mut<Frame>, inputs: mut<List<Stored>>, first: uint32): uint32 {
-    const limit = rowCount(inputs);
-    for (let i = first; i < limit; i += 1) {
-        const original = rowAt(inputs, i);
-        const value = held(frame, original);
-        replaceRow(inputs, i, value);
-    }
-    return limit;
-}
-
 export function writeCall(
     frame: mut<Frame>,
     source: Source,
@@ -641,28 +635,8 @@ export function writeCall(
         }
         appendRow(args, item);
     }
+    handoff(frame, source, node, args, first);
     const event = eventAt(source.body, node.invoke);
-    const target: borrow<Target> = node.target.target;
-    const constraint = node.bounds;
-    let barrier =
-        constraint !== null ||
-        !quiet(frame, source, node.handoff) ||
-        (is<DispatchSlot>(target) && directSlot(source, node) === null) ||
-        (is<MachineTarget>(target) && !directMachine(source, target, source.body.expression(id).type)) ||
-        is<Submissions>(kernel) ||
-        (callee !== null && is<Forward>(kernel));
-    if (!barrier && event.reachable) {
-        barrier = explicitWork(frame, source, event, replacement) || explicitWork(frame, source, event, failed);
-    }
-    if (barrier) {
-        holdInputs(frame, args, first);
-    }
-    if (constraint !== null) {
-        const base = load(frame, rowAt(args, 0));
-        bounds(frame, source, constraint, base);
-        complete(frame, source, constraint);
-    }
-    complete(frame, source, node.handoff);
     const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
     frame.enter();
     const value = invoke(frame, source, node, args, kernel);
@@ -810,14 +784,6 @@ function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boo
         return writeWait(frame, source, id, kind);
     }
     throw new Error("Unknown selected expression");
-}
-
-export function bounds(frame: mut<Frame>, source: Source, point: Point, base: ExpressionId | null): void {
-    const event = eventAt(source.body, point);
-    const check: borrow<Fault | BoundCheck | null> = event.check;
-    if (event.reachable && is<BoundCheck>(check)) {
-        checkBound(frame, source, check, event, base);
-    }
 }
 
 function pair(frame: mut<Frame>, source: Source, left: ExpressionId, right: Use): IdList<Expression> {

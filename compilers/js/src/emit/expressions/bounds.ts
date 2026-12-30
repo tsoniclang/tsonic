@@ -1,3 +1,6 @@
+import type { Point } from "@core/bodies/structure";
+import type { Fault } from "@types/domains/operators";
+import { eventAt } from "../frame/events.js";
 import { declare } from "../frame/declarations.js";
 import { nativeStep } from "../cleanup/groups.js";
 import { signalFailed } from "@program/targets/control/bodies";
@@ -5,8 +8,8 @@ import { protectedWork, complete } from "../cleanup/entries.js";
 import { countOf } from "../values/slice.js";
 import { type ExpressionId, binary } from "../frame/expression.js";
 import { Stored } from "../frame/address.js";
-import { Error, is, type mut } from "@platform/core";
-import { type BoundCheck, type Event, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
+import { Error, type borrow, is, type mut } from "@platform/core";
+import { BoundCheck, type Event, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
 import { runtimeBounds } from "../../runtime/catalog.js";
 import { operatorGreater, operatorGreaterEqual } from "../../tree/operator.js";
 import { FaultSite, type Frame } from "../frame/frame.js";
@@ -44,4 +47,12 @@ export function checkBound(
     const checkItems = frame.leave();
     const body = frame.link.tree.block(checkItems);
     protectedWork(frame, source, body, event, null);
+}
+
+export function bounds(frame: mut<Frame>, source: Source, point: Point, base: ExpressionId | null): void {
+    const event = eventAt(source.body, point);
+    const check: borrow<Fault | BoundCheck | null> = event.check;
+    if (event.reachable && is<BoundCheck>(check)) {
+        checkBound(frame, source, check, event, base);
+    }
 }

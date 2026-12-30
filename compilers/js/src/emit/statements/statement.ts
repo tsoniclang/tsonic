@@ -34,10 +34,7 @@ import {
     ContinueLoop,
     CloseBody,
     Offer,
-    type Protocol,
     Cursor,
-    Elements,
-    Scalars,
 } from "@core/bodies/statements";
 import { StatementRef, Observe } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
@@ -50,13 +47,13 @@ import { PairIndex } from "@base/identity/pair-index";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { ConstantId } from "@core/storage/constant";
 import { constantValue } from "../values/constant.js";
-import { ArrayShape, ListShape, type Shape, SliceShape } from "../../layout/model/shape.js";
+import { ArrayShape, ListShape, type Shape } from "../../layout/model/shape.js";
 import { cell } from "../../layout/loans/forms.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Assign, Choice, Element, type Expression, YieldValue } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
-import { operatorLess, operatorNot, operatorAdd } from "../../tree/operator.js";
+import { operatorLess, operatorNot } from "../../tree/operator.js";
 import {
     DoWhile,
     ArrayPattern,
@@ -74,7 +71,8 @@ import {
     Variable,
     ForOf,
 } from "../../tree/statement.js";
-import { bounds, transferUse, writeAs, writeUse, writeValue } from "../expressions/expression.js";
+import { bounds } from "../expressions/bounds.js";
+import { transferUse, writeAs, writeUse, writeValue } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
 import { binding } from "../frame/bindings.js";
 import { declare } from "../frame/declarations.js";
@@ -99,19 +97,7 @@ import { countOf, Whole } from "../values/slice.js";
 import { present } from "../values/union.js";
 import { arrive, depart, jump, usedLabel } from "./exits.js";
 import { replace } from "./stores.js";
-import {
-    type Walk,
-    loopTest,
-    nativeElements,
-    nativeRequest,
-    controlledRequest,
-    exhaustionWork,
-    advance,
-    advanceCursor,
-    deliver,
-    exhaust,
-    close,
-} from "./iteration.js";
+import { loopTest, request, exhaustionWork, exhaust, close } from "./iteration.js";
 
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
     const row = source.body.statement(id);
@@ -493,7 +479,44 @@ export function writeTraversal(
     node: Traversal<Use, Suspension, ItemDelivery>,
 ): void {
     const input = writeUse(frame, source, node.source);
-    request(frame, source, node, input);
+    const explicit = node.close !== null && is<Cursor<Use>>(node.protocol);
+    if (explicit) {
+        frame.enter();
+    }
+    const heading = request(frame, source, node, input);
+    loopBody(frame, source, id, node.body);
+    complete(frame, source, node.onContinue);
+    const body = frame.leave();
+    const block = frame.link.tree.block(body);
+    const exit = usedLabel(frame, id, false);
+    const separate = !heading.controlled && exit !== null && exhaustionWork(frame, source, node);
+    if (separate) {
+        frame.enter();
+    }
+    const name = separate ? null : exit;
+    if (heading.iterator !== null) {
+        frame.statement(new ForOf(name, heading.iterator, heading.sequence, block, node.waiting !== null));
+    } else {
+        frame.statement(new Repeat(name, heading.test, null, block, heading.index));
+    }
+    if (!heading.controlled) {
+        exhaust(frame, source, node);
+    }
+    if (separate) {
+        const normal = frame.leave();
+        const region = frame.link.tree.block(normal);
+        frame.statement(new Group(exit, region));
+    }
+    if (explicit) {
+        const statements = frame.leave();
+        const main = frame.link.tree.block(statements);
+        frame.enter();
+        close(frame, source, node);
+        const ends = frame.leave();
+        const finalizer = frame.link.tree.block(ends);
+        frame.statement(new Protect(main, new Finalized(finalizer)));
+    }
+    complete(frame, source, node.onBreak);
 }
 
 function finalizerBlock(frame: mut<Frame>, source: Source, id: StatementRef): Block {
@@ -824,100 +847,4 @@ function skippedItems(
     args.append(value);
     args.append(list(frame.link.tree, positions));
     return frame.link.invoke(rest ? runtimeGaps : runtimeLeaveOut, args);
-}
-
-export function request(frame: mut<Frame>, source: Source, loop: Walk, collection: Stored): void {
-    const target = loop.request.node;
-    if (!is<StatementRef>(target)) {
-        throw new Error("Traversal request outside its statement");
-    }
-    const protocol: borrow<Protocol<Use>> = loop.protocol;
-    const type = source.body.expression(loop.source.expression).type;
-    const shape = source.layout.shapes.at(type);
-    const direct = nativeElements(frame, source, loop, shape);
-    const sequence = direct || is<Cursor<Use>>(protocol) ? collection.value : frame.keep(collection.value, "items");
-    const explicit = loop.close !== null && is<Cursor<Use>>(protocol);
-    if (explicit) {
-        frame.enter();
-    }
-    frame.enter();
-    const controlled = controlledRequest(frame, source, loop);
-    if (!controlled) {
-        nativeRequest(frame, source, loop);
-    }
-    let index: Id<Binding> | null = null;
-    let iterator: Id<Binding> | null = null;
-    let test: ExpressionId | null = null;
-    if (is<Cursor<Use>>(protocol)) {
-        advanceCursor(frame, source, loop, protocol);
-    } else if (controlled) {
-        advance(frame, source, loop, sequence);
-    } else if (direct) {
-        iterator = frame.homes.name(loop.item);
-        complete(frame, source, loop.deliver.point);
-    } else if (is<Elements>(protocol)) {
-        const native = protocol.index;
-        const binding = native === null ? frame.link.tree.bindings.add(new Binding("index")) : frame.homes.name(native);
-        index = binding;
-        const i = reference(frame.link.tree, binding);
-        const count = countOf(frame, source, type, sequence);
-        test = binary(frame.link.tree, operatorLess, i, count);
-        let base = sequence;
-        let at = i;
-        if (is<SliceShape>(shape) || (is<ListShape>(shape) && shape.packed)) {
-            base = member(frame.link.tree, sequence, "data");
-        }
-        if (is<SliceShape>(shape)) {
-            const start = member(frame.link.tree, sequence, "start");
-            at = binary(frame.link.tree, operatorAdd, start, i);
-        }
-        if (frame.homes.key(loop.item) !== null) {
-            deliver(frame, source, loop, new Stored(base, at));
-        } else {
-            const item = frame.link.tree.addExpression(new Element(base, at));
-            deliver(frame, source, loop, new Stored(item, null));
-        }
-    } else {
-        iterator = frame.link.tree.bindings.add(new Binding("item"));
-        let value = reference(frame.link.tree, iterator);
-        if (is<Scalars>(protocol)) {
-            let args = new IdList<Expression>();
-            args.append(integer(frame.link.tree, 0));
-            value = invokeMember(frame.link.tree, value, "codePointAt", args);
-        }
-        deliver(frame, source, loop, new Stored(value, null));
-    }
-    loopBody(frame, source, target, loop.body);
-    complete(frame, source, loop.onContinue);
-    const body = frame.leave();
-    const block = frame.link.tree.block(body);
-    const exit = usedLabel(frame, target, false);
-    const separate = !controlled && exit !== null && exhaustionWork(frame, source, loop);
-    if (separate) {
-        frame.enter();
-    }
-    const name = separate ? null : exit;
-    if (iterator !== null) {
-        frame.statement(new ForOf(name, iterator, sequence, block, loop.waiting !== null));
-    } else {
-        frame.statement(new Repeat(name, test, null, block, index));
-    }
-    if (!controlled) {
-        exhaust(frame, source, loop);
-    }
-    if (separate) {
-        const normal = frame.leave();
-        const region = frame.link.tree.block(normal);
-        frame.statement(new Group(exit, region));
-    }
-    if (explicit) {
-        const statements = frame.leave();
-        const main = frame.link.tree.block(statements);
-        frame.enter();
-        close(frame, source, loop);
-        const ends = frame.leave();
-        const finalizer = frame.link.tree.block(ends);
-        frame.statement(new Protect(main, new Finalized(finalizer)));
-    }
-    complete(frame, source, loop.onBreak);
 }

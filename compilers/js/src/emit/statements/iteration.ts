@@ -1,4 +1,7 @@
-import { ArrayShape, ListShape, type Shape } from "../../layout/model/shape.js";
+import type { Id } from "@base/identity/id";
+import { Binding } from "../../tree/binding.js";
+import { countOf } from "../values/slice.js";
+import { SliceShape, ArrayShape, ListShape, type Shape } from "../../layout/model/shape.js";
 import { cell } from "../../layout/loans/forms.js";
 import { nativeStep, explicitWork } from "../cleanup/groups.js";
 import {
@@ -13,18 +16,27 @@ import {
 
 import { quiet, writeSignal, complete } from "../cleanup/entries.js";
 import { IdList } from "@base/identity/list";
-import { type Loop, Cursor, Elements, Producer, type Protocol, type Traversal } from "@core/bodies/statements";
-import { type uint32, Error, type borrow, is, type mut } from "@platform/core";
+import { type Loop, Cursor, Elements, Scalars, Producer, type Protocol, type Traversal } from "@core/bodies/statements";
+import { type uint32, type ImplicitlyCopyable, Error, type borrow, is, type mut } from "@platform/core";
 import { CopyValue, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
-import { type Expression } from "../../tree/expression.js";
-import { operatorNot, operatorEqual, operatorAwait } from "../../tree/operator.js";
+import { Element, type Expression } from "../../tree/expression.js";
+import { operatorLess, operatorAdd, operatorNot, operatorEqual, operatorAwait } from "../../tree/operator.js";
 import { Break, If } from "../../tree/statement.js";
 import { copied, same } from "../values/copy.js";
 import { suspend, resume } from "../suspension/resume.js";
 import { decision, protectedOperation } from "../expressions/result.js";
 import { writeUse } from "../expressions/expression.js";
 import { eventAt } from "../frame/events.js";
-import { binary, nothing, unary, type ExpressionId, invokeMember, member } from "../frame/expression.js";
+import {
+    binary,
+    reference,
+    integer,
+    nothing,
+    unary,
+    type ExpressionId,
+    invokeMember,
+    member,
+} from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Stored } from "../frame/address.js";
@@ -210,4 +222,82 @@ export function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): Ex
         complete(frame, source, finish);
     }
     return null;
+}
+
+export class Header implements ImplicitlyCopyable {
+    readonly sequence: ExpressionId;
+    readonly iterator: Id<Binding> | null;
+    readonly index: Id<Binding> | null;
+    readonly test: ExpressionId | null;
+    readonly controlled: boolean;
+
+    constructor(
+        sequence: ExpressionId,
+        iterator: Id<Binding> | null,
+        index: Id<Binding> | null,
+        test: ExpressionId | null,
+        controlled: boolean,
+    ) {
+        this.sequence = sequence;
+        this.iterator = iterator;
+        this.index = index;
+        this.test = test;
+        this.controlled = controlled;
+    }
+}
+
+export function request(frame: mut<Frame>, source: Source, loop: Walk, collection: Stored): Header {
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    const type = source.body.expression(loop.source.expression).type;
+    const shape = source.layout.shapes.at(type);
+    const direct = nativeElements(frame, source, loop, shape);
+    const sequence = direct || is<Cursor<Use>>(protocol) ? collection.value : frame.keep(collection.value, "items");
+    frame.enter();
+    const controlled = controlledRequest(frame, source, loop);
+    if (!controlled) {
+        nativeRequest(frame, source, loop);
+    }
+    let index: Id<Binding> | null = null;
+    let iterator: Id<Binding> | null = null;
+    let test: ExpressionId | null = null;
+    if (is<Cursor<Use>>(protocol)) {
+        advanceCursor(frame, source, loop, protocol);
+    } else if (controlled) {
+        advance(frame, source, loop, sequence);
+    } else if (direct) {
+        iterator = frame.homes.name(loop.item);
+        complete(frame, source, loop.deliver.point);
+    } else if (is<Elements>(protocol)) {
+        const native = protocol.index;
+        const binding = native === null ? frame.link.tree.bindings.add(new Binding("index")) : frame.homes.name(native);
+        index = binding;
+        const i = reference(frame.link.tree, binding);
+        const count = countOf(frame, source, type, sequence);
+        test = binary(frame.link.tree, operatorLess, i, count);
+        let base = sequence;
+        let at = i;
+        if (is<SliceShape>(shape) || (is<ListShape>(shape) && shape.packed)) {
+            base = member(frame.link.tree, sequence, "data");
+        }
+        if (is<SliceShape>(shape)) {
+            const start = member(frame.link.tree, sequence, "start");
+            at = binary(frame.link.tree, operatorAdd, start, i);
+        }
+        if (frame.homes.key(loop.item) !== null) {
+            deliver(frame, source, loop, new Stored(base, at));
+        } else {
+            const item = frame.link.tree.addExpression(new Element(base, at));
+            deliver(frame, source, loop, new Stored(item, null));
+        }
+    } else {
+        iterator = frame.link.tree.bindings.add(new Binding("item"));
+        let value = reference(frame.link.tree, iterator);
+        if (is<Scalars>(protocol)) {
+            let args = new IdList<Expression>();
+            args.append(integer(frame.link.tree, 0));
+            value = invokeMember(frame.link.tree, value, "codePointAt", args);
+        }
+        deliver(frame, source, loop, new Stored(value, null));
+    }
+    return new Header(sequence, iterator, index, test, controlled);
 }

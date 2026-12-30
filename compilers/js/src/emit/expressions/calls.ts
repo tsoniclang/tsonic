@@ -1,3 +1,9 @@
+import { ExpressionRef } from "@core/bodies/structure";
+import { complete, quiet } from "../cleanup/entries.js";
+import { explicitWork } from "../cleanup/groups.js";
+import { held } from "../values/place.js";
+import { bounds } from "./bounds.js";
+import { load } from "./result.js";
 import { releaser } from "../cleanup/release.js";
 import type { Types } from "@types/formation/formation";
 import { Id } from "@base/identity/id";
@@ -7,8 +13,10 @@ import { MachineTarget } from "@core/operations/machine";
 import type { ClosureKey, ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { CallSignature } from "@core/storage/signature";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
-import { type List, rowAt, rowCount } from "@platform/list";
+import { type List, replaceRow, rowAt, rowCount } from "@platform/list";
 import {
+    signalFailed as failed,
+    signalReplacement as replacement,
     type Target,
     Callable,
     DispatchSlot,
@@ -28,7 +36,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Stored } from "../frame/address.js";
 import { receiver } from "../values/view.js";
-import { emitMachine } from "./machine.js";
+import { directMachine, emitMachine } from "./machine.js";
 
 function resultKey(source: Source, target: Invocation): boolean {
     const signature = target.signature;
@@ -175,4 +183,52 @@ export function invoke(
     const base = frame.keep(value, "base");
     const key = frame.returnedKey();
     return new Stored(base, frame.keep(key, "key"));
+}
+
+// Retain the part of the JS argument list still awaiting evaluation. The
+// cursor moves only forwards, even with one prefix per argument.
+export function holdInputs(frame: mut<Frame>, inputs: mut<List<Stored>>, first: uint32): uint32 {
+    const limit = rowCount(inputs);
+    for (let i = first; i < limit; i += 1) {
+        const original = rowAt(inputs, i);
+        const value = held(frame, original);
+        replaceRow(inputs, i, value);
+    }
+    return limit;
+}
+
+export function handoff(
+    frame: mut<Frame>,
+    source: Source,
+    node: Call<Use, Invocation>,
+    inputs: mut<List<Stored>>,
+    first: uint32,
+): void {
+    const id = node.invoke.node;
+    if (!is<ExpressionRef>(id)) {
+        throw new Error("Invocation outside its call expression");
+    }
+    const row = source.body.expression(id);
+    const event = eventAt(source.body, node.invoke);
+    const target: borrow<Target> = node.target.target;
+    const constraint = node.bounds;
+    let barrier =
+        constraint !== null ||
+        !quiet(frame, source, node.handoff) ||
+        (is<DispatchSlot>(target) && directSlot(source, node) === null) ||
+        (is<MachineTarget>(target) && !directMachine(source, target, row.type)) ||
+        is<Submissions>(row.kernel) ||
+        (node.callee !== null && is<Forward>(row.kernel));
+    if (!barrier && event.reachable) {
+        barrier = explicitWork(frame, source, event, replacement) || explicitWork(frame, source, event, failed);
+    }
+    if (barrier) {
+        holdInputs(frame, inputs, first);
+    }
+    if (constraint !== null) {
+        const base = load(frame, rowAt(inputs, 0));
+        bounds(frame, source, constraint, base);
+        complete(frame, source, constraint);
+    }
+    complete(frame, source, node.handoff);
 }
