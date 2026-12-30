@@ -399,12 +399,32 @@ function caseEnd(out: mut<Writer>, item: ClosureCase): void {
     out.text(" }");
 }
 
+// Whether an arm of a recursive function value ends its content by the name `value`.
+function endsArm(tree: Tree, row: Arrow): boolean {
+    if (row.form.mixed || row.form.bound) {
+        return true;
+    }
+    for (let i = row.firstCase; i < row.afterCases; i += 1) {
+        if (tree.closures.row(i).entry.form.recursive) {
+            return true;
+        }
+    }
+    for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
+        if (!tree.suppliers.at(tree.suppliers.item(row.suppliers, i)).form.pointer) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const executor = row.form.executor;
     const owner = row.form.borrowed ? concat(row.name, "<'_>") : row.name;
     if (row.form.recursive) {
         header(out, new StepOwner(owner, 0, false), true, executor, row.form.group);
-        out.text("let value = self; ");
+        if (endsArm(tree, row)) {
+            out.text("let value = self; ");
+        }
     } else {
         releaseHeader(out, owner, true, executor, false);
     }
