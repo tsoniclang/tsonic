@@ -26,6 +26,12 @@ test("entering and opening a nested binder shifts only free references", () => {
 test("one term supplied at two depths has distinct images in a single projection", () => {
     assert.equal(client.twoDepths(), true);
 });
+test("a closed Pair<_, int32> template still requires opening", () => {
+    assert.equal(client.closedTemplate(), true);
+});
+test("a char contains one Unicode scalar regardless of its code unit width", () => {
+    assert.equal(client.characters(), true);
+});
 test("conditions retain their role when equality substitutes an interface", () => {
     assert.equal(client.equality(), true);
 });

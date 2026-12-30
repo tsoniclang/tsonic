@@ -1,27 +1,32 @@
-import { type TypeId, Variable } from "../../types/rows/type-rows.js";
-import { is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { GroupedType, TypeSequence, UnionType } from "../../syntax/nodes/type-syntax.js";
+import type { Annotations } from "./type-syntax.js";
 import {
-    Primitive,
-    primitiveSelfType,
-    type StaticAtom,
-    staticIntegerArgument,
-    typeHeadName,
-    typeNameRole,
-} from "../../syntax/tokens/leaves.js";
+    StaticInput as StaticDomain,
+    ConditionInput,
+    ConstructorInput,
+    ValueInput,
+    type Domain,
+} from "../../types/formation/bounds.js";
+import { type TypeId, type TypeRow, Variable } from "../../types/rows/type-rows.js";
+import { IdList } from "../../base/identity/list.js";
+import { is, Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Entry, GroupedType, TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
+import { type StaticAtom, staticIntegerArgument, typeNameRole } from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
-import { contractInterface, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
-import { Contract as Aggregate, TypeAlias } from "../../syntax/nodes/declaration.js";
-import { boundAt, boundCount, entriesOf, requiredOf, writtenCount } from "../../names/bindings/arguments.js";
+import {
+    boundAt,
+    boundCount,
+    entriesOf,
+    nextBinder,
+    requiredOf,
+    writtenCount,
+} from "../../names/bindings/arguments.js";
 import { typeParameters, headOf } from "../../names/bindings/inputs.js";
-import { typeSource, StaticInput, TypeBinder } from "../../names/declarations/symbol.js";
-import { issueBIND01, issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
+import { StaticInput } from "../../names/declarations/symbol.js";
+import { issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
 import { Id } from "../../base/identity/id.js";
-import { chargeLiteral } from "../../diagnostics/dimensions.js";
+import { chargeHeaders, chargeLiteral } from "../../diagnostics/dimensions.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { kindVariable } from "../../types/domains/domains.js";
-import { grantsTransfer } from "../../types/relations/relations.js";
-import { type TransferCapability } from "../../names/declarations/standard.js";
 import { appendRow, createList, type List } from "../../platform/list.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { type NodeId, type Node } from "../../syntax/nodes/node.js";
@@ -39,7 +44,7 @@ function readArity(bindings: Bindings, bound: NodeId, reports: mut<Reports>): ui
     if (binding === null) {
         return 0;
     }
-    if (binding.isConstructorBound() && syntax.childCount(bound) === 2) {
+    if (binding.isConstructorBound() && syntax.childCount(bound) >= 2) {
         const argument = syntax.child(bound, 1);
         const literal = syntax.production(argument);
         if (is<StaticAtom>(literal) && literal.same(staticIntegerArgument)) {
@@ -60,36 +65,27 @@ function readArity(bindings: Bindings, bound: NodeId, reports: mut<Reports>): ui
     return 0;
 }
 
-// Whether an entry names no type parameter and no `this`. False if no finding is taken any more.
-function closedEntry(bindings: Bindings, entry: NodeId, reports: mut<Reports>): boolean {
-    const syntax = bindings.syntax();
-    for (let position = entry.position; position < syntax.subtreeEnd(entry); position += 1) {
-        const node = new Id<Node>(position);
-        const data = syntax.production(node);
-        const self = is<Primitive>(data) && data.same(primitiveSelfType);
-        const named = is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName));
-        if (!self && (!named || !is<TypeBinder>(bindings.sourceType(node)))) {
-            continue;
-        }
-        if (!reports.report(Finding.plain(issueKIND01, syntax.span(node), null))) {
-            return false;
-        }
+// Each explicit binder has already received a parameter before its domain
+// is read. A labelled entry's tuple ordinal is not its declaration position.
+function reserved(annotations: Annotations, binder: NodeId): TypeId {
+    const parameter = annotations.get(binder);
+    if (parameter === null) {
+        throw new Error("Missing reserved type parameter");
     }
-    return true;
+    return parameter;
 }
 
-// A type parameter, an entry of `typefn<[A, B]>`, or the list of its entries with the position of the first one.
-class BoundPlace implements ImplicitlyCopyable {
+class DeclarationInputs {
+    readonly bindings: borrow<Bindings, bindings>;
+    readonly annotations: borrow<Annotations, annotations>;
     readonly owner: DeclarationId;
-    readonly position: uint32;
-    readonly binder: NodeId;
-    readonly entry: boolean;
+    next: uint32;
 
-    constructor(owner: DeclarationId, position: uint32, binder: NodeId, entry: boolean) {
+    constructor(bindings: Bindings, annotations: Annotations, owner: DeclarationId, next: uint32) {
+        this.bindings = bindings;
+        this.annotations = annotations;
         this.owner = owner;
-        this.position = position;
-        this.binder = binder;
-        this.entry = entry;
+        this.next = next;
     }
 }
 
@@ -133,8 +129,6 @@ export class Application implements ImplicitlyCopyable {
 
 export class Kinds {
     applications: List<Application | ConstructorUse>;
-    private constrained: PairIndex;
-    private first: PairIndex;
     private arguments: PairIndex;
     private shapes: PairIndex;
     private declarations: PairIndex;
@@ -144,8 +138,6 @@ export class Kinds {
 
     constructor() {
         this.applications = createList<Application | ConstructorUse>();
-        this.constrained = new PairIndex();
-        this.first = new PairIndex();
         this.arguments = new PairIndex();
         this.shapes = new PairIndex();
         this.declarations = new PairIndex();
@@ -154,140 +146,113 @@ export class Kinds {
         this.statics = new PairIndex();
     }
 
-    private extend(this: mut<Kinds>, shape: uint32, arity: uint32, domain: TypeId | null): uint32 {
+    // The overload key contains the full tree of input kinds, without local names
+    // or particular constraints. Identical entry shapes share the same prefix.
+    private extend(this: mut<Kinds>, shape: uint32, tag: uint32, value: uint32): uint32 {
         const next = this.arguments.count();
-        const input = this.arguments.insert(arity, domain === null ? 0 : domain.position + 1, next) ?? next;
+        const input = this.arguments.insert(tag, value, next) ?? next;
         const step = this.shapes.count() + 1;
         return this.shapes.insert(shape, input, step) ?? step;
     }
 
-    // A bound that is no name of the language: a record type, a union, the name of an alias or that of an interface. False if no finding is
-    // taken any more.
-    private declared(
-        this: mut<Kinds>,
-        bindings: Bindings,
-        owner: DeclarationId,
+    private signature(this: mut<Kinds>, types: Types, prefix: uint32, input: Domain): uint32 {
+        if (is<StaticDomain>(input)) {
+            return this.extend(prefix, 2, input.domain.position);
+        }
+        if (is<ConstructorInput>(input)) {
+            let tuple: uint32 = 0;
+            for (let i: uint32 = 0; i < input.entries.count; i += 1) {
+                const variable = types.variable(types.argument(input.entries, i));
+                const entry = this.domain(types, variable);
+                tuple = this.signature(types, tuple, entry);
+            }
+            return this.extend(prefix, is<ConditionInput>(input.result) ? 4 : 3, tuple);
+        }
+        return this.extend(prefix, is<ConditionInput>(input) ? 1 : 0, 0);
+    }
+
+    private constructorDomain(
+        types: mut<Types>,
+        inputs: mut<DeclarationInputs>,
+        binder: NodeId,
         bound: NodeId,
         reports: mut<Reports>,
-    ): boolean {
-        const syntax = bindings.syntax();
-        const form = syntax.production(bound);
-        const source = bindings.sourceType(headOf(syntax, bound));
-        const declaration = source === null ? null : syntax.production(typeSource(source).site);
-        // Only the formed type says whether an alias is a record, and whether a union consists of scalars.
-        if (
-            is<UnionType>(form) ||
-            (is<TypeSequence>(form) && form.role.same(sequenceRecord)) ||
-            is<TypeAlias>(declaration) ||
-            (is<Aggregate>(declaration) && declaration.role.same(contractInterface))
-        ) {
-            this.constrained.insert(owner.position, 0, 0);
-        } else if (is<Primitive>(form) || declaration !== null) {
-            return reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
+    ): ConstructorInput | null {
+        const syntax = inputs.bindings.syntax();
+        const count = syntax.childCount(bound);
+        if (count !== 2 && count !== 3) {
+            reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
+            return null;
         }
-        return true;
+        const list = entriesOf(syntax, binder);
+        let entries = new IdList<TypeRow>();
+        if (list === null) {
+            const arity = readArity(inputs.bindings, bound, reports);
+            if (arity === 0 || !reports.admitWork(chargeHeaders, arity, syntax.span(bound))) {
+                return null;
+            }
+            for (let i: uint32 = 0; i < arity; i += 1) {
+                entries.append(types.parameter(inputs.owner, inputs.next));
+                inputs.next += 1;
+            }
+        } else {
+            let specified = false;
+            for (let i: uint32 = 0; i < syntax.childCount(list); i += 1) {
+                const entry = syntax.child(list, i);
+                const data = syntax.production(entry);
+                if (!is<Entry>(data)) {
+                    throw new Error("Missing constructor entry");
+                }
+                if (data.label !== null || !inputs.bindings.hole(data.domain.of(entry))) {
+                    specified = true;
+                }
+                entries.append(reserved(inputs.annotations, entry));
+            }
+            if (!specified) {
+                reports.report(Finding.plain(issueKIND01, syntax.span(list), null));
+                return null;
+            }
+        }
+        const role = count === 3 ? inputs.bindings.coreType(syntax.child(bound, 2)) : null;
+        const result: ConditionInput | ValueInput =
+            role !== null && role.isCondition() ? new ConditionInput() : new ValueInput();
+        return new ConstructorInput(types.list(entries), result, null);
     }
 
-    // The bounds of one parameter, or those of an entry.
-    private bounded(
-        this: mut<Kinds>,
-        bindings: Bindings,
+    private register(
         types: mut<Types>,
-        place: BoundPlace,
+        inputs: mut<DeclarationInputs>,
+        binder: NodeId,
         reports: mut<Reports>,
     ): boolean {
-        const syntax = bindings.syntax();
-        const owner = place.owner;
-        const bounds = boundCount(syntax, place.binder);
-        const alone = bounds === 1 && !place.entry;
-        let transfer: TransferCapability | null = null;
-        for (let index: uint32 = 0; index < bounds; index += 1) {
-            const bound = boundAt(syntax, place.binder, index);
+        const syntax = inputs.bindings.syntax();
+        const count = boundCount(syntax, binder);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const bound = boundAt(syntax, binder, i);
             const head = headOf(syntax, bound);
-            const role = bindings.coreType(head);
-            if (role === null) {
-                if (this.declared(bindings, owner, bound, reports)) {
-                    continue;
+            const role = inputs.bindings.coreType(head);
+            if (role === null || (!role.isCondition() && !role.isConstructorBound() && !role.isComptimeOperation())) {
+                continue;
+            }
+            if (count !== 1 || (role.isCondition() && !head.same(bound))) {
+                return reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
+            }
+            // Static domains were formed in dependency order by SignatureFormation.
+            if (role.isComptimeOperation()) {
+                continue;
+            }
+            const slot = types.variable(reserved(inputs.annotations, binder)).position;
+            if (role.isCondition()) {
+                types.bounds.declareDomain(inputs.owner, slot, new ConditionInput());
+            } else {
+                const input = this.constructorDomain(types, inputs, binder, bound, reports);
+                if (input !== null) {
+                    types.bounds.declareDomain(inputs.owner, slot, input);
                 }
-                return false;
             }
-            // `readArity` and the static domains have them.
-            if (alone && (role.isComptimeOperation() || role.isConstructorBound())) {
-                continue;
-            }
-            if (role.operatorRequirement() !== null) {
-                // Contracts form both argument types together once all binders are known.
-                continue;
-            }
-            if (!role.isCapability() || head.position !== bound.position) {
-                if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) {
-                    return false;
-                }
-                continue;
-            }
-            const previous = this.first.insert(place.binder.position, role.id.position, head.position);
-            if (
-                previous !== null &&
-                !reports.report(Finding.plain(issueBIND01, syntax.span(head), syntax.span(new Id<Node>(previous))))
-            ) {
-                return false;
-            }
-            if (role.isNonNull()) {
-                this.constrained.insert(owner.position, 0, 0);
-                types.bounds.declareNonNull(owner, place.position);
-                continue;
-            }
-            if (role.isPlain()) {
-                this.constrained.insert(owner.position, 0, 0);
-                types.bounds.declarePlain(owner, place.position);
-                continue;
-            }
-            const thread = role.threadRequirement();
-            if (thread !== null) {
-                this.constrained.insert(owner.position, 0, 0);
-                types.bounds.declareThread(owner, place.position, thread);
-                continue;
-            }
-            const requirement = role.transferRequirement();
-            if (requirement !== null && !grantsTransfer(transfer, requirement)) {
-                transfer = requirement;
-            }
+            return !reports.stopped();
         }
-        if (transfer !== null) {
-            this.constrained.insert(owner.position, 0, 0);
-            types.bounds.declareTransfer(owner, place.position, transfer);
-        }
-        return true;
-    }
-
-    // The entries of `typefn<[A, B]>`, whose hidden parameters start at this position. Gives their number, and zero after a finding.
-    private entries(
-        this: mut<Kinds>,
-        bindings: Bindings,
-        types: mut<Types>,
-        place: BoundPlace,
-        reports: mut<Reports>,
-    ): uint32 {
-        const syntax = bindings.syntax();
-        const count = syntax.childCount(place.binder);
-        const before = reports.findingCount();
-        let some = false;
-        for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const entry = syntax.child(place.binder, slot);
-            if (boundCount(syntax, entry) !== 0) {
-                some = true;
-            }
-            if (
-                !closedEntry(bindings, entry, reports) ||
-                !this.bounded(bindings, types, new BoundPlace(place.owner, place.position + slot, entry, true), reports)
-            ) {
-                return 0;
-            }
-        }
-        if (!some) {
-            reports.report(Finding.plain(issueKIND01, syntax.span(place.binder), null));
-        }
-        return reports.findingCount() === before ? count : 0;
+        return !reports.stopped();
     }
 
     declare(
@@ -295,6 +260,7 @@ export class Kinds {
         bindings: Bindings,
         types: mut<Types>,
         owner: DeclarationId,
+        annotations: Annotations,
         reports: mut<Reports>,
     ): boolean {
         const syntax = bindings.syntax();
@@ -302,46 +268,35 @@ export class Kinds {
         if (parameters === null) {
             return true;
         }
-        let shape: uint32 = 0;
-        let hidden = syntax.childCount(parameters);
-        for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
-            const binder = syntax.child(parameters, position);
-            let arity: uint32 = 0;
-            const list = entriesOf(syntax, binder);
-            if (boundCount(syntax, binder) !== 0) {
+        // All named entries have been assigned positions. Anonymous entries
+        // start outside that range, including nested typefn<N> occurrences.
+        const end = syntax.subtreeEnd(parameters);
+        let inputs = new DeclarationInputs(bindings, annotations, owner, end - parameters.position);
+        let next = parameters.position;
+        while (next < end) {
+            const binder = nextBinder(syntax, parameters, next);
+            if (binder === null) {
+                break;
+            }
+            next = binder.position + 1;
+            if (is<TypeParameter>(syntax.production(binder)) && boundCount(syntax, binder) !== 0) {
                 this.restricted.insert(owner.position, 0, 0);
-                if (!this.bounded(bindings, types, new BoundPlace(owner, position, binder, false), reports)) {
-                    return false;
-                }
-                const bound = boundAt(syntax, binder, 0);
-                const role = boundCount(syntax, binder) === 1 ? bindings.coreType(headOf(syntax, bound)) : null;
-                if (role !== null && (role.isComptimeOperation() || role.isConstructorBound())) {
-                    types.bounds.declareNonType(owner);
-                }
-                if (role !== null && role.isConstructorBound()) {
-                    arity =
-                        list === null
-                            ? readArity(bindings, bound, reports)
-                            : this.entries(bindings, types, new BoundPlace(owner, hidden, list, true), reports);
-                    if (reports.stopped()) {
-                        return false;
-                    }
-                }
-                if (arity > 0) {
-                    this.constrained.insert(owner.position, 0, 0);
-                    types.bounds.declareKind(owner, position, arity);
-                    if (list !== null) {
-                        types.bounds.declareEntries(owner, position, hidden);
-                    }
-                }
             }
-            if (list !== null) {
-                hidden += syntax.childCount(list);
+            if (!this.register(types, inputs, binder, reports)) {
+                return false;
             }
-            shape = this.extend(shape, arity, types.bounds.binderDomain(owner, position));
+        }
+        let shape: uint32 = 0;
+        for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
+            const input = types.bounds.domain(owner, position);
+            shape = this.signature(types, shape, input);
         }
         this.declarations.insert(owner.position, 0, shape);
         return true;
+    }
+
+    domain(types: Types, parameter: Variable): Domain {
+        return types.bounds.domain(parameter.declaration, parameter.position);
     }
 
     shape(owner: DeclarationId): uint32 {
@@ -367,45 +322,59 @@ export class Kinds {
         if (count > syntax.childCount(parameters) || count < requiredOf(syntax, parameters)) {
             return true;
         }
-        if (this.constrained.lookup(owner.position, 0) !== null) {
-            appendRow<Application | ConstructorUse>(this.applications, new Application(owner, target, null));
-        }
+        appendRow<Application | ConstructorUse>(this.applications, new Application(owner, target, null));
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (types.bounds.binderDomain(owner, slot) !== null) {
-                this.statics.insert(
-                    syntax.child(target, slot + 1).position,
-                    0,
-                    syntax.child(parameters, slot).position,
-                );
-                continue;
-            }
-            const arity = types.bounds.binderArity(owner, slot);
-            if (arity === 0) {
-                continue;
-            }
+            const input = types.bounds.domain(owner, slot);
+            const site = syntax.child(target, slot + 1);
             const binder = syntax.child(parameters, slot);
-            let site = syntax.child(target, slot + 1);
-            while (is<GroupedType>(syntax.production(site))) {
-                site = syntax.child(site, 0);
-            }
-            const name = syntax.production(site);
-            if (is<Identifier>(name) && name.role.same(typeNameRole)) {
-                this.requests.insert(site.position, 0, binder.position);
-            } else if (
-                !reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), arity, 0))
-            ) {
+            if (!this.require(syntax, input, site, binder, reports)) {
                 return false;
             }
         }
         return true;
     }
 
-    // The default of a parameter stands where an argument for it can stand.
-    expectDefault(this: mut<Kinds>, bindings: Bindings, binder: NodeId, application: Application): void {
-        if (bindings.staticBound(binder) !== null) {
-            this.statics.insert(application.target.position, 0, binder.position);
+    private require(
+        this: mut<Kinds>,
+        syntax: Syntax,
+        input: Domain,
+        written: NodeId,
+        binder: NodeId,
+        reports: mut<Reports>,
+    ): boolean {
+        let site = written;
+        while (is<GroupedType>(syntax.production(site))) {
+            site = syntax.child(site, 0);
         }
-        if (this.constrained.lookup(application.owner.position, 0) !== null) {
+        if (is<StaticDomain>(input)) {
+            this.statics.insert(site.position, 0, binder.position);
+        } else if (is<ConstructorInput>(input)) {
+            const form = syntax.production(site);
+            if (is<TypeApplication>(form) || (is<Identifier>(form) && form.role.same(typeNameRole))) {
+                this.requests.insert(site.position, 0, binder.position);
+            } else {
+                return reports.report(
+                    Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), input.entries.count, 0),
+                );
+            }
+        }
+        return true;
+    }
+
+    // The default of a parameter stands where an argument for it can stand.
+    expectDefault(this: mut<Kinds>, bindings: Bindings, types: Types, binder: NodeId, application: Application): void {
+        const syntax = bindings.syntax();
+        const input = types.bounds.domain(application.owner, application.first());
+        let site = application.target;
+        while (is<GroupedType>(syntax.production(site))) {
+            site = syntax.child(site, 0);
+        }
+        if (is<StaticDomain>(input)) {
+            this.statics.insert(site.position, 0, binder.position);
+        } else if (is<ConstructorInput>(input)) {
+            this.requests.insert(site.position, 0, binder.position);
+        }
+        if (this.restricted.lookup(application.owner.position, 0) !== null) {
             appendRow<Application | ConstructorUse>(this.applications, application);
         }
     }
@@ -435,8 +404,23 @@ export class Kinds {
                 this.expect(syntax, types, use.target, types.constructorInfo(constructor).declaration, reports)
             );
         }
-        if (types.bounds.hasEntries(use.parameter.declaration, use.parameter.position)) {
-            appendRow<Application | ConstructorUse>(this.applications, use);
+        const input = this.domain(types, use.parameter);
+        if (!is<ConstructorInput>(input)) {
+            return true;
+        }
+        appendRow<Application | ConstructorUse>(this.applications, use);
+        const list = entriesOf(syntax, use.binder);
+        if (list === null || writtenCount(syntax, use.target) !== input.entries.count) {
+            return true;
+        }
+        for (let slot: uint32 = 0; slot < input.entries.count; slot += 1) {
+            const variable = types.variable(types.argument(input.entries, slot));
+            const domain = this.domain(types, variable);
+            const site = syntax.child(use.target, slot + 1);
+            const binder = syntax.child(list, slot);
+            if (!this.require(syntax, domain, site, binder, reports)) {
+                return false;
+            }
         }
         return true;
     }

@@ -1,8 +1,6 @@
 import { IdList } from "../../base/identity/list.js";
 import { builtCharacter } from "../../types/builtins/operations.js";
-import { scalarAt, unitLength } from "../../platform/strings.js";
-import { unitWidth } from "../../platform/text.js";
-import { Scalar, scalarValue } from "../../types/domains/value.js";
+import { oneCharacter, Scalar, scalarValue } from "../../types/domains/value.js";
 import { TextLiteral } from "../../syntax/nodes/production.js";
 import { issueCALL03, issueTEXT01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -74,11 +72,6 @@ export class ScalarCall implements ImplicitlyCopyable {
         const selected = conversion(rows, convertingTo(from, this.target), operand);
         return rows.expression(this.site, result, selected);
     }
-}
-
-function oneCharacter(value: string): Scalar | null {
-    const scalar = scalarAt(value, 0);
-    return scalar !== null && unitLength(value) === unitWidth(scalar) ? Scalar.character(scalar) : null;
 }
 
 export class CharacterCall implements ImplicitlyCopyable {

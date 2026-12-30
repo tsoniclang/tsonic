@@ -161,7 +161,7 @@ export class WrittenArguments implements ImplicitlyCopyable {
         const constructor =
             context.headers.types().bounds.binderArity(this.declaration, index) === 0
                 ? null
-                : context.headers.constructorNamed(context.bindings, site);
+                : context.headers.constructorNamed(context.bindings, site, reports);
         const actual = constructor ?? writtenType(context, site, binder, domain, reports);
         if (actual === null) {
             return null;

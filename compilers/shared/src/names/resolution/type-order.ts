@@ -13,7 +13,7 @@ import type { NodeId, Node } from "../../syntax/nodes/node.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { ConditionalType, GroupedType, TypeApplication } from "../../syntax/nodes/type-syntax.js";
-import { boundCount, defaultOf, writtenCount } from "../bindings/arguments.js";
+import { boundCount, defaultOf, nextBinder, writtenCount } from "../bindings/arguments.js";
 import type { DeclarationId } from "../declarations/declaration.js";
 import { headOf, typeParameters } from "../bindings/inputs.js";
 import type { Bindings } from "./scopes.js";
@@ -108,7 +108,7 @@ class Dependencies {
         this.step = step;
         this.parameters = typeParameters(syntax, definition);
         this.alias = is<TypeAlias>(data) && !step.defaults ? data.target.of(definition) : null;
-        this.parameter = 0;
+        this.parameter = this.parameters === null ? 0 : this.parameters.position;
         this.position = 0;
         this.end = 0;
         this.results = null;
@@ -117,9 +117,12 @@ class Dependencies {
     private annotation(this: mut<Dependencies>, bindings: Bindings): NodeId | null {
         const syntax = bindings.syntax();
         const list = this.parameters;
-        while (list !== null && this.parameter < syntax.childCount(list)) {
-            const binder = syntax.child(list, this.parameter);
-            this.parameter += 1;
+        while (list !== null) {
+            const binder = nextBinder(syntax, list, this.parameter);
+            if (binder === null) {
+                break;
+            }
+            this.parameter = binder.position + 1;
             if (this.step.defaults) {
                 const written = defaultOf(syntax, binder);
                 if (written !== null) {

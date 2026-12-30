@@ -1,3 +1,4 @@
+import type { Request } from "../../types/rows/environments.js";
 import { TypeParameter } from "../../syntax/nodes/type-syntax.js";
 import { typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
 import { Call } from "../../syntax/nodes/expression.js";
@@ -5,7 +6,7 @@ import { Identifier } from "../../syntax/nodes/production.js";
 import { TypeAlias, ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { evaluated } from "../../names/declarations/destructuring.js";
 import { bodyOf } from "../../names/bindings/locals.js";
-import { defaultOf } from "../../names/bindings/arguments.js";
+import { defaultOf, nextBinder } from "../../names/bindings/arguments.js";
 import { parameters, typeParameters } from "../../names/bindings/inputs.js";
 import { is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type ConstantValue, type Family, type TypeBinder, typeSource } from "../../names/declarations/symbol.js";
@@ -72,7 +73,17 @@ export class NeedHeader implements ImplicitlyCopyable {
     }
 }
 
-export type Prerequisite = NeedConstant | NeedHeader;
+export class NeedCalculation implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly request: Request;
+
+    constructor(site: NodeId, request: Request) {
+        this.site = site;
+        this.request = request;
+    }
+}
+
+export type Prerequisite = NeedConstant | NeedHeader | NeedCalculation;
 
 export class Pending implements ImplicitlyCopyable {
     readonly task: HeaderId;
@@ -88,6 +99,9 @@ export class Pending implements ImplicitlyCopyable {
     site(): NodeId {
         const input = this.input;
         if (is<NeedConstant>(input)) {
+            return input.site;
+        }
+        if (is<NeedCalculation>(input)) {
             return input.site;
         }
         return input.site;
@@ -230,6 +244,15 @@ export class HeaderInputs {
         const supplied = request.input;
         if (is<NeedHeader>(expected)) {
             if (!is<NeedHeader>(supplied) || !expected.header.same(supplied.header)) {
+                throw new Error("Stale header answer");
+            }
+        } else if (is<NeedCalculation>(expected)) {
+            if (
+                !is<NeedCalculation>(supplied) ||
+                !expected.request.term.same(supplied.request.term) ||
+                expected.request.environment.scope !== supplied.request.environment.scope ||
+                !expected.request.node.same(supplied.request.node)
+            ) {
                 throw new Error("Stale header answer");
             }
         } else if (!is<NeedConstant>(supplied) || !expected.constant.same(supplied.constant)) {
@@ -434,8 +457,14 @@ export class HeaderInputs {
         if (list === null) {
             return true;
         }
-        for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
-            const bound = bindings.staticBound(syntax.child(list, slot));
+        let next = list.position;
+        while (next < syntax.subtreeEnd(list)) {
+            const binder = nextBinder(syntax, list, next);
+            if (binder === null) {
+                break;
+            }
+            next = binder.position + 1;
+            const bound = bindings.staticBound(binder);
             if (bound === null || syntax.childCount(bound) !== 2) {
                 continue;
             }

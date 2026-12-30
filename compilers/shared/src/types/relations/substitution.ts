@@ -458,37 +458,59 @@ export class Substitutions {
         for (let index: uint32 = 0; index < types.argumentCount(type); index += 1) {
             argumentsList.append(mapped(this.cache, context.scope, types.argument(type, index)));
         }
-        if (is<Lift>(context.action) || types.kind(head).same(kindVariable) || is<BoundEntry>(types.at(head).shape)) {
-            const application = types.application(head, argumentsList);
-            this.cache.insert(context.scope, type.position, application.position);
+        if (is<Lift>(context.action)) {
+            const lifted = types.application(head, argumentsList);
+            this.cache.insert(context.scope, type.position, lifted.position);
             return true;
+        }
+        const source = this.open(types, head, argumentsList, reports, site);
+        if (source === null) {
+            return false;
+        }
+        if (is<Visit>(source)) {
+            appendRow<Step>(pending, new Resume(visit, source));
+            appendRow<Step>(pending, source);
+        } else {
+            this.cache.insert(context.scope, type.position, source.position);
+        }
+        return true;
+    }
+
+    private open(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        head: TypeId,
+        actuals: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): Visit | TypeId | null {
+        if (types.kind(head).same(kindVariable) || is<BoundEntry>(types.at(head).shape)) {
+            return types.application(head, actuals);
         }
         if (types.kind(head).same(kindWildcard)) {
             reports.report(Finding.plain(issueSIG10, site, null));
-            return false;
+            return null;
         }
         const target = types.constructorInfo(head);
-        if (types.equations.at(target.declaration, 0) !== null) {
-            const application = types.application(head, argumentsList);
-            this.cache.insert(context.scope, type.position, application.position);
-            return true;
+        if (actuals.count() !== target.entries.count) {
+            throw new Error("Unexpected constructor arity");
         }
         if (!reports.admitWork(chargeSubstitution, target.entries.count, site)) {
-            return false;
+            return null;
         }
         // The declaration owns the domains. Only the binder owns the holes.
         for (let i: uint32 = 0; i < target.entries.count; i += 1) {
             const entry = types.variable(types.argument(target.entries, i));
-            const argument = argumentsList.at(i);
+            const argument = actuals.at(i);
             if (!is<BoundEntry>(types.at(argument).shape) && !this.accepts(types, entry, argument, reports, site)) {
-                return false;
+                return null;
             }
         }
-        const actuals = types.list(argumentsList);
-        const source = new Visit(this.walk(actuals, 0), target.template);
-        appendRow<Step>(pending, new Resume(visit, source));
-        appendRow<Step>(pending, source);
-        return true;
+        if (types.equations.at(target.declaration, 0) !== null) {
+            return types.application(head, actuals);
+        }
+        const range = types.list(actuals);
+        return new Visit(this.walk(range, 0), target.template);
     }
 
     private rebuild(
@@ -627,6 +649,22 @@ export class Substitutions {
         return true;
     }
 
+    // Open a concrete constructor directly using the same work list as an indirect application.
+    apply(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        constructor: TypeId,
+        actuals: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        const source = this.open(types, constructor, actuals, reports, site);
+        if (is<Visit>(source)) {
+            return this.perform(types, source, reports, site);
+        }
+        return source;
+    }
+
     project(
         this: mut<Substitutions>,
         types: mut<Types>,
@@ -635,18 +673,29 @@ export class Substitutions {
         reports: mut<Reports>,
         site: Span,
     ): TypeId | null {
+        const source = new Visit(this.walk(environment, 0), template);
+        return this.perform(types, source, reports, site);
+    }
+
+    private perform(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        source: Visit,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
         if (!reports.admitWork(chargeSubstitution, 1, site)) {
             return null;
         }
-        const context = this.walk(environment, 0);
-        const key = context.scope;
+        const template = source.type;
+        const key = source.context.scope;
         const previous = this.cache.lookup(key, template.position);
         if (previous !== null) {
             return new Id<TypeRow>(previous);
         }
         let keep: uint32 | null = null;
         let pending = createList<Step>();
-        appendRow<Step>(pending, new Visit(context, template));
+        appendRow<Step>(pending, source);
         while (rowCount(pending) !== 0) {
             const step = popRow(pending);
             if (is<Visit>(step)) {

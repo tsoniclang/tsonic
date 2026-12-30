@@ -5,7 +5,7 @@ import { Requests, WrittenRange, type BodyAnnotation } from "./requests.js";
 import { isStaticLiteral } from "../inputs/static.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { beside, type Declaration, type DeclarationId } from "../../names/declarations/declaration.js";
-import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
+import { Entry, TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { type Primitive, primitiveSelfType } from "../../syntax/tokens/leaves.js";
 import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import {
@@ -16,11 +16,12 @@ import {
     Routine,
     Field,
 } from "../../syntax/nodes/declaration.js";
-import { defaultOf, requiredCount } from "../../names/bindings/arguments.js";
+import { defaultOf, nextBinder, requiredCount } from "../../names/bindings/arguments.js";
 import { headOf, typeNames, typeParameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import { type ParameterList, type TypeId, type TypeRow, type TypeList } from "../../types/rows/type-rows.js";
 import { typeSource } from "../../names/declarations/symbol.js";
-import { atomicDomain, kindInterface, kindNominal } from "../../types/domains/domains.js";
+import { StaticInput } from "../../types/formation/bounds.js";
+import { staticKind, kindInterface, kindNominal } from "../../types/domains/domains.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { chargeHeaders, chargePublication } from "../../diagnostics/dimensions.js";
@@ -284,6 +285,24 @@ export class SignatureFormation {
             this.annotations.assign(binder, parameter);
             this.annotations.assign(syntax.child(binder, 0), parameter);
         }
+        let hidden = syntax.childCount(list);
+        let next = list.position;
+        while (next < syntax.subtreeEnd(list)) {
+            const entry = nextBinder(syntax, list, next);
+            if (entry === null) {
+                break;
+            }
+            next = entry.position + 1;
+            const data = syntax.production(entry);
+            if (is<Entry>(data)) {
+                const parameter = types.parameter(id, hidden);
+                hidden += 1;
+                this.annotations.assign(entry, parameter);
+                if (data.label !== null) {
+                    this.annotations.assign(data.label.of(entry), parameter);
+                }
+            }
+        }
     }
 
     declareKinds(
@@ -298,8 +317,14 @@ export class SignatureFormation {
         if (list === null) {
             return true;
         }
-        for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
-            const bound = bindings.staticBound(syntax.child(list, slot));
+        let next = list.position;
+        while (next < syntax.subtreeEnd(list)) {
+            const binder = nextBinder(syntax, list, next);
+            if (binder === null) {
+                break;
+            }
+            next = binder.position + 1;
+            const bound = bindings.staticBound(binder);
             if (bound === null) {
                 continue;
             }
@@ -319,8 +344,10 @@ export class SignatureFormation {
                 const domain = this.annotations.get(argument);
                 if (domain !== null) {
                     const kind = types.kind(domain);
-                    if (atomicDomain(kind)) {
-                        types.bounds.declareStatic(id, slot, domain);
+                    const formal = this.annotations.get(binder);
+                    if (formal !== null && staticKind(kind)) {
+                        const slot = types.variable(formal).position;
+                        types.bounds.declareDomain(id, slot, new StaticInput(domain));
                         continue;
                     }
                 }
@@ -329,7 +356,10 @@ export class SignatureFormation {
                 return false;
             }
         }
-        return this.editWork().kinds.declare(bindings, types, id, reports);
+        if (this.pending === null) {
+            throw new Error("Missing annotation work");
+        }
+        return this.pending.kinds.declare(bindings, types, id, this.annotations, reports);
     }
 
     // Forms the default of one type parameter. `own` has the parameters before it, which are open there. False after a finding.
@@ -350,10 +380,10 @@ export class SignatureFormation {
         const owner = types.variable(parameter).declaration;
         const slot = own.count();
         // The domain already has its finding. Its default has no type to be read against.
-        if (bindings.staticBound(binder) !== null && types.bounds.binderDomain(owner, slot) === null) {
+        if (bindings.staticBound(binder) !== null && types.staticDomain(parameter) === null) {
             return false;
         }
-        this.editWork().kinds.expectDefault(bindings, binder, new Application(owner, written, slot));
+        this.editWork().kinds.expectDefault(bindings, types, binder, new Application(owner, written, slot));
         let reader = this.reader();
         if (
             !reader.resolveRange(

@@ -2,7 +2,7 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import type { HiddenStorage } from "../../source/facts.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../../platform/list.js";
+import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import {
     sendable,
     shareable,
@@ -144,7 +144,6 @@ export class TypeBounds {
     private readonly absent: null;
     private storageSlots: PairIndex;
     private storageFacts: List<HiddenStorage>;
-    private nonTypes: PairIndex;
     private exclusions: PairIndex;
     private confined: PairIndex;
     private stated: PairIndex;
@@ -167,7 +166,6 @@ export class TypeBounds {
         this.absent = null;
         this.storageSlots = new PairIndex();
         this.storageFacts = createList<HiddenStorage>();
-        this.nonTypes = new PairIndex();
         this.exclusions = new PairIndex();
         this.confined = new PairIndex();
         this.stated = new PairIndex();
@@ -258,6 +256,22 @@ export class TypeBounds {
         appendRow(this.domains, domain);
     }
 
+    // Install the normalized result promise once the entire tuple has domains.
+    declarePromise(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, predicate: TypeId): void {
+        const index = this.binders.lookup(owner.position, position);
+        const input = this.domain(owner, position);
+        if (
+            index === null ||
+            !is<ConstructorInput>(input) ||
+            input.promise !== null ||
+            is<ConditionInput>(input.result)
+        ) {
+            throw new Error("Invalid constructor result promise");
+        }
+        const completed = new ConstructorInput(input.entries, input.result, predicate);
+        replaceRow<Domain>(this.domains, index, completed);
+    }
+
     domain(owner: DeclarationId, position: uint32): Domain {
         const index = this.binders.lookup(owner.position, position);
         return index === null ? valueInput : rowAt(this.domains, index);
@@ -295,15 +309,6 @@ export class TypeBounds {
         const a = this.storage(left, slot);
         const b = this.storage(right, slot);
         return a === null || b === null ? a === null && b === null : a.same(b);
-    }
-
-    // A static or constructor parameter prevents use as a constructor of ordinary types.
-    declareNonType(this: mut<TypeBounds>, owner: DeclarationId): void {
-        this.nonTypes.insert(owner.position, 0, 0);
-    }
-
-    takesTypes(owner: DeclarationId): boolean {
-        return this.nonTypes.lookup(owner.position, 0) === null;
     }
 
     // A default is written. Its type comes later, and never if it has a finding.

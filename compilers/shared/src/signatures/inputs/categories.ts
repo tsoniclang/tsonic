@@ -1,4 +1,7 @@
 // What a class of a library is: its category, and whether its values can be compared or go to other threads.
+import { StaticInput } from "../../types/formation/bounds.js";
+import { scalarChoices } from "../../types/formation/scalar-choices.js";
+import { supportsPlain } from "../../types/relations/relations.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { issueEXTERNAL01, issueEXTERNAL02 } from "../../diagnostics/codes.js";
@@ -242,13 +245,17 @@ export function checkClass(
     if (category === null) {
         fits = false;
     } else {
-        if (types.bounds.plainBound(owner, null)) {
+        if (types.bounds.plainClass(owner)) {
             const reader = syntax.fileOf(node).parsed.unit().described();
             if (!category.same(categoryValue) || (!facts.device && !reader) || facts.encoded) {
                 fits = false;
             }
             for (let slot: uint32 = 0; slot < count; slot += 1) {
-                if (types.bounds.binderDomain(owner, slot) === null && !types.bounds.plainBound(owner, slot)) {
+                const parameter = types.parameterAt(owner, slot);
+                if (
+                    parameter === null ||
+                    (types.staticDomain(parameter) === null && !supportsPlain(types, parameter, reports, site))
+                ) {
                     fits = false;
                 }
             }
@@ -279,23 +286,27 @@ export function checkClass(
                 count !== 1 ||
                 !handle ||
                 !facts.identity ||
-                !types.bounds.plainBound(owner, 0) ||
+                !supportsPlain(types, types.argument(type, 0), reports, site) ||
                 bindings.fieldCount(owner) !== 0 ||
                 facts.device
             ) {
                 fits = false;
             }
         } else if (roleSimdPacked.same(key)) {
-            const extent = types.bounds.binderDomain(owner, 1);
+            const input = types.bounds.domain(owner, 1);
+            const extent = is<StaticInput>(input) ? input.domain : null;
+            const element = types.parameterAt(owner, 0);
+            const choices = element === null ? null : scalarChoices(types, element);
             if (
                 count !== 2 ||
                 !category.same(categoryValue) ||
-                !types.bounds.plainBound(owner, null) ||
+                !types.bounds.plainClass(owner) ||
                 !facts.device ||
                 facts.encoded ||
                 bindings.fieldCount(owner) !== 0 ||
                 facts.equality ||
-                types.bounds.numbers(owner, 0) === null ||
+                choices === null ||
+                !choices.numeric() ||
                 extent === null ||
                 !types.kind(extent).same(kindUInt32)
             ) {
@@ -416,7 +427,7 @@ function copiedField(types: Types, type: TypeId): boolean {
         return false;
     }
     const grant = types.nominalCapability(type);
-    return grant !== null && grant.implicit() && types.bounds.plainBound(types.nominalOwner(type), null);
+    return grant !== null && grant.implicit() && types.bounds.plainClass(types.nominalOwner(type));
 }
 
 function storage(bindings: Bindings, types: mut<Types>, owner: DeclarationId, found: PairIndex): boolean {
@@ -434,7 +445,7 @@ function storage(bindings: Bindings, types: mut<Types>, owner: DeclarationId, fo
             continue;
         }
         const slot = row.position;
-        if (slot >= count || types.bounds.binderDomain(owner, slot) !== null || found.lookup(slot, 0) !== null) {
+        if (slot >= count || is<StaticInput>(types.bounds.domain(owner, slot)) || found.lookup(slot, 0) !== null) {
             return false;
         }
         if (!types.bounds.declareStorage(owner, slot, row.fact)) {
@@ -442,7 +453,7 @@ function storage(bindings: Bindings, types: mut<Types>, owner: DeclarationId, fo
         }
     }
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        if (types.bounds.binderDomain(owner, slot) !== null || found.lookup(slot, 0) !== null) {
+        if (is<StaticInput>(types.bounds.domain(owner, slot)) || found.lookup(slot, 0) !== null) {
             continue;
         }
         if (types.bounds.storage(owner, slot) === null) {

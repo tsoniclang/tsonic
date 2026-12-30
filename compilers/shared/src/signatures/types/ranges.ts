@@ -170,6 +170,10 @@ export class Ranges {
             if (bindings.originTerm(node) || partOnly(kind)) {
                 continue;
             }
+            if (bindings.hole(node)) {
+                this.annotations.assign(node, types.wildcard());
+                continue;
+            }
             const input = bindings.extentArgument(node)
                 ? extentInput
                 : (this.kinds.staticBinder(node) ?? bindings.staticInput(node));

@@ -275,7 +275,7 @@ export class Resolver {
     private typeName(this: mut<Resolver>, owner: DeclarationId, site: NodeId, data: Identifier): boolean {
         const name = this.names.syntax.nameId(site, data);
         const label = this.names.syntax.spelling(site, data);
-        if (label === "_" && site.position >= this.patternEnd && this.scopes.hole(site)) {
+        if (label === "_" && site.position >= this.patternEnd && this.names.rows.inputs.hole(site)) {
             return true;
         }
         const bound = this.scopes.binding(owner, name, site);
@@ -701,7 +701,7 @@ export class Resolver {
         const data = this.names.syntax.production(site);
         if (
             is<TypeApplication | Inferred | Identifier | ConditionalType>(data) &&
-            !this.scopes.enter(this.names.syntax, site, this.names.reports)
+            !this.scopes.enter(this.names.syntax, site, this.names.rows.inputs, this.names.reports)
         ) {
             return false;
         }

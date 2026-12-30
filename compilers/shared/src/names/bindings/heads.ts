@@ -1,3 +1,4 @@
+import type { Inputs } from "./inputs.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { issueKIND01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -185,17 +186,22 @@ export class TypeScopes {
     private rows: List<LocalType>;
     private names: PairIndex;
     private declared: PairIndex;
-    private holes: PairIndex;
 
     constructor() {
         this.stack = createList<Scope>();
         this.rows = createList<LocalType>();
         this.names = new PairIndex();
         this.declared = new PairIndex();
-        this.holes = new PairIndex();
     }
 
-    private domain(this: mut<TypeScopes>, syntax: Syntax, site: NodeId, list: NodeId, reports: mut<Reports>): boolean {
+    private domain(
+        this: mut<TypeScopes>,
+        syntax: Syntax,
+        site: NodeId,
+        list: NodeId,
+        inputs: mut<Inputs>,
+        reports: mut<Reports>,
+    ): boolean {
         appendRow(this.stack, new Scope(site.position, syntax.subtreeEnd(site), null));
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const term = syntax.child(list, slot);
@@ -206,7 +212,7 @@ export class TypeScopes {
             const domain = data.domain.of(term);
             const head = syntax.production(domain);
             if (is<Identifier>(head) && syntax.spelling(domain, head) === "_") {
-                this.holes.insert(domain.position, 0, 0);
+                inputs.markHole(domain);
             }
             const label = data.label;
             if (label === null) {
@@ -248,7 +254,7 @@ export class TypeScopes {
         }
     }
 
-    enter(this: mut<TypeScopes>, syntax: Syntax, site: NodeId, reports: mut<Reports>): boolean {
+    enter(this: mut<TypeScopes>, syntax: Syntax, site: NodeId, inputs: mut<Inputs>, reports: mut<Reports>): boolean {
         while (rowCount(this.stack) !== 0 && rowAt(this.stack, rowCount(this.stack) - 1).end <= site.position) {
             popRow(this.stack);
         }
@@ -265,10 +271,10 @@ export class TypeScopes {
                 const term = syntax.child(site, data.inputs.first + slot);
                 const input = syntax.production(term);
                 if (slot === 0 && is<TypeSequence>(input) && input.role.same(sequenceEntries)) {
-                    return this.domain(syntax, site, term, reports);
+                    return this.domain(syntax, site, term, inputs, reports);
                 }
                 if (is<Identifier>(input) && syntax.spelling(term, input) === "_") {
-                    this.holes.insert(term.position, 0, 0);
+                    inputs.markHole(term);
                 }
             }
         }
@@ -291,9 +297,5 @@ export class TypeScopes {
 
     known(name: NameId): boolean {
         return this.declared.lookup(name.position, 0) !== null;
-    }
-
-    hole(site: NodeId): boolean {
-        return this.holes.lookup(site.position, 0) !== null;
     }
 }

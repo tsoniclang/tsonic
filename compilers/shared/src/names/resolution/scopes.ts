@@ -468,6 +468,10 @@ export class Bindings {
     ownerOf(node: NodeId): DeclarationId | null {
         return this.rows.owners.at(node);
     }
+    hole(site: NodeId): boolean {
+        return this.rows.inputs.hole(site);
+    }
+
     wildcardOwner(site: NodeId): NodeId | null {
         return this.rows.inputs.wildcard(site);
     }

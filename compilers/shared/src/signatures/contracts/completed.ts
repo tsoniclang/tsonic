@@ -1,3 +1,4 @@
+import { ConstructorHead } from "../types/named-types.js";
 import { OperatorBound } from "../../types/formation/bounds.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import { requiredOperator, type OperatorUse, type OperatorEvidence } from "./contracts.js";
@@ -218,7 +219,7 @@ export class Headers {
     }
 
     // The type constructor that a name stands for. Null for everything else.
-    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId): TypeId | null {
+    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId, reports: mut<Reports>): TypeId | null {
         const syntax = bindings.syntax();
         let name = written;
         while (is<GroupedType>(syntax.production(name))) {
@@ -230,10 +231,11 @@ export class Headers {
         }
         const count = typeParameterCount(syntax, target.site);
         const template = this.typeAt(target.site);
-        if (count === 0 || template === null || !this.table.bounds.takesTypes(target.owner)) {
+        if (count === 0 || template === null) {
             return null;
         }
-        return this.table.constructorType(target.owner, count, template);
+        const head = new ConstructorHead(syntax, target, template);
+        return head.abstract(this.table, this.formation.substitutions, null, reports, syntax.span(written));
     }
 
     answers(

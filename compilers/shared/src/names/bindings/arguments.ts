@@ -1,9 +1,23 @@
 import { is, type uint32 } from "../../platform/core.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import { Id } from "../../base/identity/id.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { sequenceEntries } from "../../syntax/tokens/declaration-roles.js";
 import { Entry, TypeApplication, TypeParameter, TypeSequence } from "../../syntax/nodes/type-syntax.js";
 import { typeParameters } from "./inputs.js";
+
+// Iterate declared parameters and nested entries in source order. Start at
+// the parameter list and resume one node after the binder just returned.
+export function nextBinder(syntax: Syntax, list: NodeId, start: uint32): NodeId | null {
+    const end = syntax.subtreeEnd(list);
+    for (let index = start; index < end; index += 1) {
+        const node = new Id<Node>(index);
+        if (is<TypeParameter | Entry>(syntax.production(node))) {
+            return node;
+        }
+    }
+    return null;
+}
 
 // The bounds of a type parameter are the children behind its name. A constructor entry has a domain after its optional label.
 export function boundCount(syntax: Syntax, binder: NodeId): uint32 {

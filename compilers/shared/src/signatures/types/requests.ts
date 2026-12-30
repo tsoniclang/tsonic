@@ -19,6 +19,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type DeclaredType, TypeBinder } from "../../names/declarations/symbol.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Types } from "../../types/formation/formation.js";
+import { kindVariable } from "../../types/domains/domains.js";
 import { ConstructorUse, type Kinds } from "../inputs/kinds.js";
 import { isStaticLiteral } from "../inputs/static.js";
 import type { AnnotationUse } from "../../platform/vocabulary.js";
@@ -228,7 +229,9 @@ export class Preparation {
                 if (!is<TypeBinder>(family) || constructor === null) {
                     continue;
                 }
-                const parameter = new Variable(family.declaration.owner, family.position, false);
+                const parameter = types.kind(constructor).same(kindVariable)
+                    ? types.variable(constructor)
+                    : new Variable(family.declaration.owner, family.position, false);
                 const use = new ConstructorUse(input, family.declaration.site, parameter);
                 if (!this.kinds.apply(syntax, types, use, constructor, reports)) {
                     return false;

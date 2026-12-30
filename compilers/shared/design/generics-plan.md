@@ -15,16 +15,16 @@ The table excludes tests, writer changes, the handbook, and common.
 | Area | Files | Source before | Source budget | LLD before | LLD after |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | syntax | 9 | 3075 | 3212 | 680 | 747 |
-| names | 8 | 3027 | 3275 | 748 | 791 |
-| types | 15 | 4217 | 5102 | 1969 | 2200 |
-| signatures | 28 | 11880 | 13000 | 2641 | 2786 |
+| names | 9 | 3799 | 4084 | 1190 | 1249 |
+| types | 16 | 4263 | 5218 | 2020 | 2270 |
+| signatures | 29 | 11936 | 13000 | 2667 | 2840 |
 | typing | 28 | 8442 | 9400 | 2552 | 2618 |
 | core | 2 | 403 | 430 | 255 | 261 |
 | lowering | 3 | 1761 | 1780 | 294 | 303 |
 | instances | 8 | 2797 | 2850 | 721 | 730 |
 | program | 16 | 6903 | 7350 | 1950 | 1998 |
 | public | 1 | 644 | 680 | 9 | 12 |
-| Total | 118 | 43149 | 47079 | 11819 | 12446 |
+| Total | 121 | 44023 | 48004 | 12338 | 13028 |
 
 | Responsibility | Source before | LLD before | LLD after | Disposition |
 | --- | ---: | ---: | ---: | --- |

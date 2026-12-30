@@ -23,7 +23,7 @@ import {
     kindString,
     kindUInt8,
 } from "../../src/types/domains/domains.js";
-import { Scalar } from "../../src/types/domains/value.js";
+import { oneCharacter, Scalar } from "../../src/types/domains/value.js";
 import { modeExact, convertingTo, NumericConversion } from "../../src/types/domains/operators.js";
 import { Request } from "../../src/types/rows/environments.js";
 import {
@@ -221,7 +221,10 @@ export function sameOwner(fixedFirst: boolean): boolean {
     const expectedSecond = types.nominal(owner, pair(integer, fixedFirst ? text : integer), kindNominal);
     const u = work.project(types, left, first, errors, site);
     const v = work.project(types, right, second, errors, site);
-    return u !== null && v !== null && u.same(expectedFirst) && v.same(expectedSecond);
+    const direct = work.apply(types, x, one(text), errors, site);
+    return (
+        u !== null && v !== null && direct !== null && direct.same(u) && u.same(expectedFirst) && v.same(expectedSecond)
+    );
 }
 
 export function shifted(): boolean {
@@ -289,6 +292,33 @@ export function twoDepths(): boolean {
     const raised = types.nominal(owner, one(enclosing), kindNominal);
     const nestedExpected = types.nominal(other, pair(raised, hole), kindNominal);
     return remaining.template.same(nestedExpected);
+}
+
+export function closedTemplate(): boolean {
+    let types = new Types();
+    const formal = types.parameter(owner, 0);
+    const entry = types.boundEntry(0, 0);
+    const integer = types.primitive(kindInt32);
+    const text = types.primitive(kindString);
+    const body = types.nominal(owner, pair(entry, integer), kindNominal);
+    const entries = types.list(one(formal));
+    const head = types.constructorType(owner, entries, body);
+    let work = new Substitutions(null);
+    let errors = reports();
+    const opened = work.apply(types, head, one(text), errors, site);
+    const expected = types.nominal(owner, pair(text, integer), kindNominal);
+    return !types.open(body) && !types.open(head) && opened !== null && opened.same(expected);
+}
+
+export function characters(): boolean {
+    const scalar = oneCharacter("🌊");
+    return (
+        scalar !== null &&
+        scalar.bits.word3 === 0x1f30a &&
+        oneCharacter("") === null &&
+        oneCharacter("e\u0301") === null &&
+        oneCharacter("🌊a") === null
+    );
 }
 
 export function terms(): boolean {

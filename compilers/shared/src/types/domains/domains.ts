@@ -249,6 +249,14 @@ export function libraryKind(declaration: CoreDeclaration): Kind {
     return new Kind(value);
 }
 
+// Static arguments include every fixed-width integer, boolean, char and string.
+export function staticKind(kind: Kind): boolean {
+    const domain = numeric(kind);
+    return (
+        kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString) || (domain !== null && !floating(domain))
+    );
+}
+
 export function atomicDomain(kind: Kind): boolean {
     const value = numeric(kind);
     return (
