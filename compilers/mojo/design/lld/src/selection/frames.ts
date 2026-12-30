@@ -54,6 +54,7 @@ export class FrameNames {
         design();
     }
 
+    /** [lld] Every task and every asynchronous sequence has a driver number. A producer with no executor still answers asks and close by that number. Synchronous sequences with their own direct entry stay outside dispatch. */
     dispatched(program: Program, layout: Layout, position: uint32): boolean {
         design();
     }

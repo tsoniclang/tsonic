@@ -37,8 +37,8 @@ export function offer(reading: Reading, frame: mut<Frame>, wait: Suspension, ite
     design();
 }
 
-/** [lld] Complete the active native task or traversal step once. A terminal departure owns its return. Pass an owned result to Base.completed. Void completion and close return the empty terminal signal. Share the return after any conditional registration that has the same continuation on both edges. */
-export function finishStep(frame: mut<Frame>, item: ExpressionId | null): void {
+/** [lld] Complete the active native task or traversal step once. A terminal departure owns its return. Pass an owned result to Base.completed. A successful void task publishes None in Base[NoneType] so received can take its answer. Only a close or an exhausted producer returns the empty terminal signal. Share the return after any conditional registration that has the same continuation on both edges. */
+export function finishStep(frame: mut<Frame>, item: ExpressionId | null, closing: boolean): void {
     design();
 }
 
@@ -78,5 +78,10 @@ export function childBlock(frame: mut<Frame>, before: uint32, body: Block): void
 
 /** [lld] A branch without a suspension in its arms uses an ordinary if. Otherwise seal the prefix including the test, and enter the branch on fresh execution or a resume label in either arm. Select the yes arm by its label interval or the fresh decision. A no label continues directly in the other arm. Seal the selected child as a whole so later labels bypass it. */
 export function branch(frame: mut<Frame>, first: uint32, middle: uint32, arms: If): void {
+    design();
+}
+
+/** [lld] At the head of a stepped or post-test loop, run the step on a fresh subsequent iteration or on resumption inside that step. The post-test belongs to this block. Skip it on entry and on resumption in a pre-test or the body. Seal it independently so a later wait cannot conceal its pending delivery. */
+export function advanceStep(frame: mut<Frame>, before: uint32, first: ExpressionId, next: Block): void {
     design();
 }

@@ -58,12 +58,12 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
     design();
 }
 
-/** [lld] Evaluate the subject once and take the indicated fields in order. Bind a supplied count with counted so the native length uses the language width. Preserve selectors, rest, holes, acquisition events and completion. Use tailof for the owned suffix from an array or list view. A split through a loan keeps its span. A rest owner is a separate list. For a moved list with a skipped home, move optional prefix items and remaining ranges into their selected homes with splitOwner. Omit the ordinary indexed read for those positions. */
+/** [lld] Evaluate the subject once and take the indicated fields in order through bindParts. Bind a supplied count with counted so the native length uses the language width. Preserve selectors, rest, holes, acquisition events and completion. Use tailof for the owned suffix from an array or list view. A split through a loan keeps its span. A rest owner is a separate list. For a moved list with a skipped home, move optional prefix items and remaining ranges into their selected homes with splitOwner. Omit the ordinary indexed read for those positions. */
 function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Destructure<Use>): void {
     design();
 }
 
-/** [lld] Evaluate the stored limit at this point between defaults and acquisitions. Check the fixed zero-based index at check before any following part. When delivery is present, transfer delivery.staged to delivery.binding only after a successful check. Apply delivery.acquire after initialization. A failed check leaves the authored binding vacant. Route a failing bounds check through checkedOperation before acquiring the delivery. */
+/** [lld] A staged nullable element with the same delivery type already has the right representation. Preserve a present null. Only project an actual narrower type. Evaluate the stored limit at this point between defaults and acquisitions. Check the fixed zero-based index at check before any following part. When delivery is present, transfer delivery.staged to delivery.binding only after a successful check. Apply delivery.acquire after initialization. A failed check leaves the authored binding vacant. Route a failing bounds check through checkedOperation before acquiring the delivery. */
 function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef, node: PatternCheck<Use>): void {
     design();
 }
@@ -78,7 +78,7 @@ function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     design();
 }
 
-/** [lld] Evaluate source then boundary once. Issue both typed spans with the given mode, access interval and disjoint extent. Save a slice descriptor by value. Only a collection place takes a native ref. */
+/** [lld] Evaluate source then boundary once. Pass both to checkSplit before constructing either half. Issue both typed spans with the given mode, access interval and disjoint extent. Save a slice descriptor by value. Only a collection place takes a native ref. */
 function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Split<Use>): void {
     design();
 }
@@ -93,7 +93,7 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     design();
 }
 
-/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. A resumed do or stepped for is already inside its first native iteration. Set the first flag from the entry test and include frame-resident initialization in the preceding segment. Leave a lexical declaration in the scope of its loop. No initialization, test or increment of a retained counter repeats on resume. A resumed protected child skips the step and test prefix. A fresh iteration still takes the checked continue path. Seal the entire loop and its jump boundary as one child of the surrounding native block. Evaluate a one-time initializer before that child. For a step-local initializer enclosing a suspended test, step or body, reserve the empty local before its one-time initialization. Resume guards can then see it even when a step overwrites the value after waiting. On the false guard use the loop statement’s own Leave before the native break. A missing live leave needs no extra departure. */
+/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. A resumed do or stepped for is already inside its first native iteration. Set the first flag from the entry test and include frame-resident initialization in the preceding segment. Leave a lexical declaration in the scope of its loop. No initialization, test or increment of a retained counter repeats on resume. A resumed protected child skips the step and test prefix. Use advanceStep for the step and any post-test. Seal a pre-test before writing a body that can itself wait. A fresh iteration still takes the checked continue path. Seal the entire loop and its jump boundary as one child of the surrounding native block. Evaluate a one-time initializer before that child. For a step-local initializer enclosing a suspended test, step or body, reserve the empty local before its one-time initialization. Resume guards can then see it even when a step overwrites the value after waiting. On the false guard use the loop statement’s own Leave before the native break. A missing live leave needs no extra departure. */
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
     design();
 }
