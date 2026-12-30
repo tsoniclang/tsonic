@@ -182,7 +182,8 @@ export class WrittenArguments implements ImplicitlyCopyable {
             return move(actuals);
         }
         const site = context.bindings.syntax().span(this.supplied);
-        if (!context.headers.complete(omissions(syntax, this.declaration), actuals, reports, site)) {
+        const inputs = omissions(context.bindings.syntax(), this.declaration);
+        if (!context.headers.complete(inputs, actuals, reports, site)) {
             return null;
         }
         const scope = context.headers.bind(this.declaration, actuals, reports, site);
