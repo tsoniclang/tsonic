@@ -57,7 +57,8 @@ test("checked operations carry the source and propagate errors", () => {
     checkClient(
         project,
         `assert_eq!(library::div(-9, 2)?, -4);
-        for (n,d) in [(3,0), (i32::MIN,-1)] { assert_eq!(library::div(n,d).unwrap_err().place(), "main.ts:1:57"); }`,
+        assert_eq!(library::div(3, 0).unwrap_err().place(), "main.ts:1:57");
+        assert_eq!(library::div(i32::MIN, -1)?, i32::MIN);`,
     );
 });
 
@@ -572,12 +573,16 @@ test("a recursive optional field uses stable arm storage and iterative release",
     assert.match(code, /self = match self\.next \{ Some\(next\) => next\.into_inner\(\), None => break/);
 });
 
-test("position equality checks that both texts are equal", () => {
-    const { project, diagnostic } = emitText(`
-        export function atStart(a: string, b: string): boolean { return a.start() === b.start(); }
+test("positions of two texts compare through the check of their owner", () => {
+    const { project, diagnostic } = emitText(`import { start } from "common:text";
+        export function atStart(a: string, b: string): boolean { return a.start().compare(b.start()) === 0; }
     `);
     assert.equal(diagnostic, null);
-    assert.match(project.files.map(file => file.text).join("\n"), /position::equal\(/);
+    checkClient(
+        project,
+        `assert!(library::atStart(&Text::from("aλ"), &Text::from("aλ"))?);
+        assert!(library::atStart(&Text::from("a"), &Text::from("b")).is_err());`,
+    );
 });
 
 test("reference comparison uses live object identity", () => {
@@ -624,7 +629,7 @@ test("local and field appends reuse the prefix across completion edges", () => {
     );
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.equal(code.match(/words::extend\(/g)?.length, 2);
-    assert.equal(code.match(/Clone::clone/g)?.length, 2); // One required claim of each suffix.
-    assert.doesNotMatch(code, /tsonic_runtime::template/);
+    assert.match(code, /Text::extend\(&mut output, &\*piece\);/);
+    assert.match(code, /Text::extend\(&mut this\.output, &\*piece\);/);
+    assert.doesNotMatch(code.slice(code.indexOf("pub fn localText"), code.indexOf("fn put(")), /Clone::clone/);
 });

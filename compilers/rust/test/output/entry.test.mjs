@@ -444,7 +444,10 @@ export function pick(k: int32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path.endsWith("m0.rs")).text;
-    assert.match(body, /'(choice\d+): \{[\s\S]*?break '\1;[\s\S]*?break '\1;/);
+    assert.match(
+        body,
+        /if k == 0i32 \{\s*value = 99i32;\s*\} else \{\s*if crate::\w+::later\(k\)\? \{\s*value = 42i32;/,
+    );
     runClient(
         project,
         `

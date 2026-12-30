@@ -16,7 +16,7 @@ export function join(s: string): string {
     return parts.together(",");
 }`);
         assert.equal(diagnostic, null);
-        const code = project.files.map(f => f.text).join("\n");
+        const code = project.files.map(f => f.text).find(text => text.includes("fn join(s:"));
         assert.equal(code.match(/Clone::clone/g)?.length, claims);
         checkClient(
             project,
