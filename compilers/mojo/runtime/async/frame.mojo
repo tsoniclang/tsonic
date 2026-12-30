@@ -6,11 +6,18 @@ from std.os import abort
 
 from .block import Address, Block, addressof, placeat
 from .fault import Failure
-from .place import Around, Space, forget
+from .place import Around, Space
 from .task import Held
 
 # Keep the caller's possible stack alias visible at call boundaries. Only stored links use Address.
 comptime FrameRef = Pointer[NoneType, MutUnsafeAnyOrigin]
+
+
+trait Leaving(Movable):
+    """A union with a planned release. The plan ends an arm that needs it, so what is left has nothing to end."""
+
+    def leave(deinit self):
+        ...
 
 
 struct Keep[T: Movable](Movable):
@@ -34,12 +41,15 @@ struct Keep[T: Movable](Movable):
 
     @always_inline
     def empty(mut self):
-        if self.value:
-            comptime if conforms_to(Self.T, Movable & Deinitable):
+        comptime if conforms_to(Self.T, Movable & Deinitable):
+            if self.value:
                 _ = self.value.take().open()
-            else:
-                # The plan has ended what needs an end. An absent arm is left.
-                forget(self.value.take().open())
+        elif conforms_to(Self.T, Leaving):
+            if self.value:
+                self.value.take().open().leave()
+        else:
+            self.value^.deinit_assert_empty()
+            self.value = None
 
     @always_inline
     def at(ref self) -> ref[origin_of(self.value.value().value)] Self.T:
@@ -54,6 +64,44 @@ struct Keep[T: Movable](Movable):
     @always_inline
     def take(mut self) -> Self.T:
         return self.value.take().open()
+
+
+struct KeepMaybe[T: Movable](Movable):
+    """The storage of a variable of `T | null` whose release is planned. Its own absence says that nothing is in it."""
+
+    var value: Optional[Self.T]
+
+    @always_inline
+    def __init__(out self):
+        self.value = None
+
+    @always_inline
+    def __deinit__(deinit self):
+        self.value^.deinit_assert_empty()
+
+    @always_inline
+    def there(self) -> Bool:
+        return Bool(self.value)
+
+    @always_inline
+    def empty(mut self):
+        self.value^.deinit_assert_empty()
+        self.value = None
+
+    @always_inline
+    def at(ref self) -> ref[self.value] Optional[Self.T]:
+        return self.value
+
+    @always_inline
+    def fill(mut self, var value: Optional[Self.T]):
+        self.value^.deinit_assert_empty()
+        self.value = value^
+
+    @always_inline
+    def take(mut self) -> Optional[Self.T]:
+        var given = self.value^
+        self.value = None
+        return given^
 
 
 @fieldwise_init

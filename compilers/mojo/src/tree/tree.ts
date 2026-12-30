@@ -41,6 +41,8 @@ export class Tree {
     expressions: Rows<Expression>;
     private forms: Arena<NativeForm>;
     private texts: PairIndex;
+    // The Keep behind an expression that shows its content.
+    private keeps: PairIndex;
     parameters: Rows<Parameter>;
     fields: Rows<StructField>;
     methods: Rows<Method>;
@@ -58,6 +60,7 @@ export class Tree {
         this.expressions = new Rows<Expression>();
         this.forms = new Arena<NativeForm>();
         this.texts = new PairIndex();
+        this.keeps = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.fields = new Rows<StructField>();
         this.methods = new Rows<Method>();
@@ -70,6 +73,13 @@ export class Tree {
 
     markText(this: mut<Tree>, binding: Id<Binding>): void {
         this.texts.insert(binding.position, 0, 1);
+    }
+    markKept(this: mut<Tree>, content: Id<Expression>, home: Id<Expression>): void {
+        this.keeps.insert(content.position, 0, home.position);
+    }
+    keptIn(content: Id<Expression>): Id<Expression> | null {
+        const home = this.keeps.lookup(content.position, 0);
+        return home === null ? null : new Id<Expression>(home);
     }
     form(id: Id<Expression>): NativeForm {
         return this.forms.at(new Id<NativeForm>(id.position));

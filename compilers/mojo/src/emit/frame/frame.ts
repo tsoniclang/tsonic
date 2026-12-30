@@ -269,10 +269,8 @@ export class Frame {
         const row = this.body.binding(id);
         let value = raw;
         if (this.kept(id)) {
-            value = method0(this.link.tree, value, "at");
-        }
-        if (row.storage.sharedCell) {
-            value = method0(this.link.tree, value, "at");
+            value = method0(this.link.tree, raw, "at");
+            this.link.tree.markKept(value, raw);
         }
         if (this.aliases.at(id.position) !== 0) {
             return value;

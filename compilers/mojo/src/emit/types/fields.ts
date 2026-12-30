@@ -54,21 +54,27 @@ function method(link: mut<Link>, name: string, consume: boolean, result: Id<Type
     return new Method(name, consume ? conventionEnd : conventionRead, null, routine);
 }
 
+// Each arm that needs an end is empty, except the one that is taken.
+function closeArms(link: mut<Link>, type: TypeId, taken: TypeId | null, body: mut<IdList<Statement>>): void {
+    const self = link.tree.addExpression(receiver);
+    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
+        const other = link.program.types.member(type, i);
+        if ((taken !== null && other.same(taken)) || !link.layout.releasing.requiresPlan(other)) {
+            continue;
+        }
+        const field = member(link.tree, self, itemName(other));
+        const owner = take(link.tree, field);
+        const empty = method0(link.tree, owner, "deinit_assert_empty");
+        body.append(link.tree.addStatement(new Evaluate(empty, true)));
+    }
+}
+
 // §30.2. Close the inactive explicit fields before giving the selected owner to its caller.
 function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
     const self = link.tree.addExpression(receiver);
     let body = new IdList<Statement>();
     if (link.layout.releasing.requiresPlan(type)) {
-        for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
-            const other = link.program.types.member(type, i);
-            if (other.same(arm) || !link.layout.releasing.requiresPlan(other)) {
-                continue;
-            }
-            const field = member(link.tree, self, itemName(other));
-            const owner = take(link.tree, field);
-            const empty = method0(link.tree, owner, "deinit_assert_empty");
-            body.append(link.tree.addStatement(new Evaluate(empty, true)));
-        }
+        closeArms(link, type, arm, body);
     }
     const none = absence(link.program, arm);
     const result = none ? link.plain(intrinsicNoneType) : valueType(link, arm);
@@ -124,6 +130,16 @@ function releaseFields(link: mut<Link>, type: TypeId): Method {
     const block = link.tree.block(body);
     const routine = new Routine(parameters, new Outcome(null, error), block, false, null);
     return new Method("release", conventionEnd, null, routine);
+}
+
+// def leave(deinit self): the plan has ended every arm that needs an end.
+function leaveFields(link: mut<Link>, type: TypeId): Method {
+    let body = new IdList<Statement>();
+    closeArms(link, type, null, body);
+    const parameters = link.tree.parameters.run(new IdList<Parameter>());
+    const block = link.tree.block(body);
+    const routine = new Routine(parameters, new Outcome(null, null), block, false, null);
+    return new Method("leave", conventionEnd, null, routine);
 }
 
 // Copying a loan is legal only on the copyable alternatives of the checked view.
@@ -241,6 +257,10 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     ) {
         const release = releaseFields(link, type);
         methods.append(link.tree.methods.add(release));
+    }
+    if (!read && !native && link.layout.releasing.requiresPlan(type)) {
+        const leave = leaveFields(link, type);
+        methods.append(link.tree.methods.add(leave));
     }
     if (!read && count === 0) {
         const from = link.plain(readOrigin(0));

@@ -39,6 +39,11 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
     } else {
         text.name(is<ElementTrait>(trait) ? trait.name : trait);
     }
+    const leaves = end === null ? null : end.leaves;
+    if (leaves !== null) {
+        text.out.text(", ");
+        text.name(leaves);
+    }
     const copies = form.copies.trait;
     if (copies !== null) {
         text.out.text(", ");

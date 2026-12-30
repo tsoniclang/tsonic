@@ -158,7 +158,7 @@ function replaceAt(
             const root = target.kind.root;
             if (is<BindingRef>(root) && frame.kept(root)) {
                 const binding = reading.body.binding(root);
-                if (binding.mode.owned() && !binding.storage.sharedCell) {
+                if (binding.mode.owned()) {
                     const home = frame.home(root);
                     const fill = method1(frame.link.tree, home, "fill", value);
                     frame.statement(new Evaluate(fill, true));
@@ -203,8 +203,7 @@ export function install(
         is<BindingRef>(root) &&
         rowCount(work.destination.path) === 0 &&
         frame.kept(root) &&
-        reading.body.binding(root).mode.owned() &&
-        !reading.body.binding(root).storage.sharedCell
+        reading.body.binding(root).mode.owned()
     ) {
         const home = frame.home(root);
         const fill = method1(frame.link.tree, home, "fill", given);

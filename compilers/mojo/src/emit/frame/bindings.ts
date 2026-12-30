@@ -17,8 +17,7 @@ import { scalar } from "../../layout/union.js";
 import type { Storage, Binding, SelectedBody } from "@program/targets/control/bodies";
 import { createList, appendRow, replaceRow, rowAt, rowCount, type List } from "@platform/list";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
-import { runtimeBox, runtimeKeep } from "../../runtime/catalog.js";
-import { contentType } from "../types/typing.js";
+import { contentType, keepType, storeType } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
 import { BindingRef } from "@core/bodies/structure";
 import type { Type } from "../../tree/type.js";
@@ -58,14 +57,12 @@ export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
         const release = row.mode.owned() && link.layout.releasing.has(row.type);
         const capturedLoan = field !== null && !row.mode.owned() && captureIndex(body.signature, position) !== null;
         // An absent arm has nothing to end, and Mojo asks for the end of every value that it follows.
-        const absentArm = release && captureIndex(body.signature, position) === null && union(link, row.type);
+        const absentArm =
+            release && row.name !== null && captureIndex(body.signature, position) === null && union(link, row.type);
         const guarded =
             !capturedLoan &&
             (field !== null || rights.conditional || absentArm) &&
-            (release ||
-                (!row.mode.owned() && !register) ||
-                rights.sharedCell ||
-                !scalar(link.program.types.kind(row.type)));
+            (release || (!row.mode.owned() && !register) || !scalar(link.program.types.kind(row.type)));
         const form = storageType(link, row, guarded);
         appendRow(result, new Home(form, field, release, guarded));
     }
@@ -154,14 +151,9 @@ export function retained(body: SelectedBody, storage: List<Home>): List<BindingR
 }
 
 export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id<Type> {
-    let form = contentType(link, row.type, row.mode);
-    if (row.storage.sharedCell) {
-        const box = link.runtime(runtimeBox);
-        form = link.typeOf1(box, form);
+    const form = contentType(link, row.type, row.mode);
+    if (!guarded) {
+        return form;
     }
-    if (guarded) {
-        const keep = link.runtime(runtimeKeep);
-        form = link.typeOf1(keep, form);
-    }
-    return form;
+    return row.mode.owned() ? keepType(link, row.type, form) : storeType(link, form, true);
 }

@@ -39,8 +39,6 @@ import { fieldName, fieldAt } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { scalar } from "../../layout/union.js";
 import { Reference, Subscript } from "../../tree/expression.js";
-import { runtimeBox, runtimeKeep } from "../../runtime/catalog.js";
-import { contentType } from "../types/typing.js";
 import { constantOperand } from "../values/constant.js";
 import { movedOut, onward } from "../slots/moved.js";
 import {
@@ -52,10 +50,10 @@ import {
     method1,
     typeValue,
     invoke0,
-    invoke1,
     type ExpressionId,
 } from "../frame/expression.js";
 import { BindingRef } from "@core/bodies/structure";
+import { storageType } from "../frame/bindings.js";
 
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
     const root = place.root;
@@ -149,14 +147,7 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
         return value;
     }
     const held = heldAs(frame.link, binding.type, binding.mode);
-    let given = holding(frame.link, value, held);
-    if (binding.storage.sharedCell) {
-        const raw = contentType(frame.link, binding.type, binding.mode);
-        const box = frame.link.runtime(runtimeBox);
-        const container = frame.link.typeOf1(box, raw);
-        const make = typeValue(frame.link.tree, container);
-        given = invoke1(frame.link.tree, make, given);
-    }
+    const given = holding(frame.link, value, held);
     const field = form.field;
     if (
         field === null &&
@@ -174,7 +165,7 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
         frame.statement(new Assign(place, given));
     } else {
         const name = frame.name(id);
-        if (!held.same(heldValue) && !binding.storage.sharedCell) {
+        if (!held.same(heldValue)) {
             frame.statement(new Inferred(name, given, false));
         } else {
             frame.statement(new Variable(name, type, given));
@@ -347,8 +338,8 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     }
     let container = type;
     if (!guarded) {
-        const keep = frame.link.runtime(runtimeKeep);
-        container = frame.link.typeOf1(keep, type);
+        const binding = frame.body.binding(root);
+        container = storageType(frame.link, binding, true);
     }
     const name = frame.name(root);
     const make = typeValue(frame.link.tree, container);

@@ -157,7 +157,7 @@ export function writeEnvironment(link: mut<Link>, id: ClosureId): void {
         lends(link, id, false),
         lends(link, id, true),
         copyNever,
-        planned ? new StructEnd(null, null) : null,
+        planned ? new StructEnd(null, null, null) : null,
         null,
     );
     const fields = link.tree.fields.run(rows);
