@@ -23,6 +23,12 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
     design();
 }
 
+/** [lld] Whether this end takes the fields of a separated holder one by one and two or more of them can fail. A common
+ * installation then has no single Result of the old value. */
+export function endsInParts(frame: Frame, page: Source, end: EndValue): boolean {
+    design();
+}
+
 /** [lld] Sample each unless guard before the corresponding writes, then execute just the enabled writes in order. Never resample an entry condition after a write. */
 export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
     design();

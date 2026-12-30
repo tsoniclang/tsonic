@@ -556,6 +556,10 @@ For input loans use the ordinary published representation. Use.wholeBacking supp
 | `Origin.Omitted` | `const cb: (x: int32) => int32 = () => 1` | Missing arguments | `\|_\| 1` |
 | `Origin.Suspension` | `function* rows() { yield x; }` | Pause site | `items.give(x,end).await` |
 
+### Fields of a record spread
+
+The expression of a taken field has the type of the destination, and the source holds the type of its own field. When the two differ, as `string` into `string | null`, installGroup's caller delivers the field from the source type to the type of the destination field with convertUnion.
+
 ### Stores in finalizer routes
 
 The write count belongs to the emitted place. Count each distinct store

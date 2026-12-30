@@ -322,6 +322,10 @@ FILE05 before description. This request creates no driver, entry or application 
 In `describe`, `question.sourceType(key)` gives `instance`, `module` and `exported` for the requested binding.
 Pass those fields to `answer.referSource(local, instance, module, exported)` in the native module's description.
 The frontend resolves the export, including re-exports. Duplicate or unknown request keys are target defects.
+The command includes these modules in the first round that asks for a native module, before `describe` answers it, and
+goes through one more round for their own imports. A program without a native import never loads them. The wrappers of the
+driver are included before the first round, because the driver is part of every program.
+
 For example, a reader describing `Get(int*)` can use the wrapper's Pointer even if the application has no
 such import or its dependency resolves to a different installation. Searching for a class or role is ambiguous.
 
