@@ -21,12 +21,22 @@ export function unaryNumber(frame: mut<Frame>, source: Source, node: Negate<Use>
     design();
 }
 
-/** [lld] Use the selected numeric conversion and its original range or finite check. */
+/** [lld] Use the selected numeric conversion and its original range or finite check.
+ * The IntegerModulo cast needs modular syntax. Keep ordinary arithmetic in its input
+ * outside that scope. */
 export function conversion(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32): uint32 {
     design();
 }
 
-/** [lld] Choose one scalar operator for expressions and updating stores. */
+/** [lld] Choose one scalar operator for expressions and updating stores.
+ * Target leaves the C# overflow context unchanged, including on a required narrowing.
+ * Mark explicit wrapping sums, differences, products and negations modular. For unsigned
+ * negation use typed zero minus the single operand where necessary. Keep integer division,
+ * remainder and shifts on their existing checked paths. Choose Power for a Target integer,
+ * WrappingPower for a wrapping integer and Pow for floating operands. Capture any nested
+ * ordinary arithmetic outside a modular scope at its evaluation point. Preserve the old
+ * observation of an update, earlier operands and failure exits. Never widen the scope to
+ * save a temporary. */
 export function operation(frame: mut<Frame>, row: NumericOperation, left: uint32, right: uint32 | null): uint32 {
     design();
 }

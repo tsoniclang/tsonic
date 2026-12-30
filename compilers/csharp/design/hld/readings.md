@@ -68,7 +68,7 @@ static int sum(ReadOnlySpan<int> xs)
     foreach (int x in xs)
     {
         if (x > 0)
-            total = unchecked(total + x);
+            total += x;
     }
     return total;
 }
@@ -227,7 +227,7 @@ static void retire(Broker broker, Fault? error, bool ending, Executor exec)
                         At(pending, 0, s324).resume(Fresh(message, e324), exec);
                     else
                         At(pending, 0, s326).resume(Take(ref error), exec);
-                    for (uint i = 1; i < pending.Length; i = unchecked(i + 1))
+                    for (uint i = 1; i < pending.Length; i++)
                         At(pending, i, s329).resume(Fresh(message, e329), exec);
                 }
             }
@@ -266,7 +266,7 @@ static int accumulate()
     int total = 0;
     void add(int amount)
     {
-        total = unchecked(total + amount);
+        total += amount;
     }
     add(7);
     add(8);
@@ -363,10 +363,10 @@ static Job<int, PlainItems<int>> sumReadings(uint count)
     async Task<int> run()
     {
         int total = 0;
-        for (uint i = 0; i < count; i = unchecked(i + 1))
+        for (uint i = 0; i < count; i++)
         {
             int value = await readAt(i).Wait(flow);
-            total = unchecked(total + value);
+            total += value;
         }
         return total;
     }
@@ -545,7 +545,7 @@ static Job<int, PlainItems<int>> f()
     {
         using var file = await open().Wait(flow);
         int n = await read(in file).Wait(flow);
-        return unchecked(n + 1);
+        return n + 1;
     }
 }
 ```

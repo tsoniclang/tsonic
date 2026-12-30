@@ -88,11 +88,13 @@ export class Binary {
     readonly operator: string;
     right: Operand;
     readonly cast: Type | null;
+    /** [lld] This C# expression requires an unchecked scope, including its result cast. */
+    readonly modular: boolean;
     pointerIdentity: boolean;
     floating: boolean;
     text: boolean;
 
-    constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null) {
+    constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null, modular: boolean) {
         design();
     }
 }
@@ -223,9 +225,11 @@ export class Cast {
     readonly symbol: string;
     value: Operand;
     readonly truncating: boolean;
+    /** [lld] The selected unary operation or conversion requires unchecked syntax. */
+    readonly modular: boolean;
     via: string;
 
-    constructor(type: Type, symbol: string, value: owned<Operand>, truncating: boolean) {
+    constructor(type: Type, symbol: string, value: owned<Operand>, truncating: boolean, modular: boolean) {
         design();
     }
 }
