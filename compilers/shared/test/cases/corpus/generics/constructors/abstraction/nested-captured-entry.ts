@@ -4,8 +4,8 @@ class Pair<A, B> {}
 class Store<T, H extends typefn<1>> {}
 type Nested<A> = Store<A, Pair<A, _>>;
 
-function make<F extends typefn<[A: _]>, A>(x: F<A>): F<A> {
-    return x;
+function make<F extends typefn<[A: _]>, A>(x: owned<F<A>>): F<A> {
+    return move(x);
 }
 function first(x: Store<int32, Pair<int32, _>>): int32 {
     return 3;

@@ -1,13 +1,13 @@
 import { typefn } from "lang:comptime";
 
 class Use<F extends typefn<1>> {
-    apply<T>(x: F<T>): F<T> {
-        return x;
+    apply<T>(x: owned<F<T>>): origins<F<T>, x> {
+        return move(x);
     }
 }
 class Pair<A, B> {
-    swap<C>(x: Use<Pair<_, A>>, value: Pair<C, A>): Pair<C, A> {
-        return x.apply<C>(value);
+    swap<C>(x: Use<Pair<_, A>>, value: owned<Pair<C, A>>): Pair<C, A> {
+        return x.apply<C>(move(value));
     }
 }
 function one(x: Pair<string, int32>): int32 { return 3; }

@@ -219,6 +219,56 @@
               "gives": 7
             }
           ]
+        },
+        {
+          "name": "open-read-needs-transfer",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "value",
+              "start": 110,
+              "end": 115,
+              "related": [
+                {
+                  "at": "value: F<T>",
+                  "start": 78,
+                  "end": 89
+                }
+              ],
+              "expected": "Copy",
+              "actual": "Application",
+              "actualSource": "F<T>",
+              "reason": "It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value."
+            }
+          ]
+        },
+        {
+          "name": "method-needs-origin",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "F<T>",
+              "start": 108,
+              "end": 112,
+              "related": [],
+              "reason": "It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from."
+            }
+          ]
+        },
+        {
+          "name": "generic-requirement-as-value",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG05",
+              "at": "Mappable<F>",
+              "start": 179,
+              "end": 190,
+              "related": []
+            }
+          ]
         }
       ]
     }

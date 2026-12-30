@@ -15,7 +15,7 @@
           "refused": [{ "code": "KIND01", "at": "comptime<FloatDomain>", "start": 193, "end": 214 }]
         },
         {
-          "name": "static-domains-cannot-be-made-2", "accepted": ["main"]
+          "name": "static-domains-cannot-be-made-2", "library": true, "accepted": ["main"]
         },
         {
           "name": "static-domains-cannot-be-made-3",
