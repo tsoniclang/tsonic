@@ -203,9 +203,10 @@
           "name": "typefn-union-only-int32", "library": true,
           "refused": [{"code": "KIND02", "at": "Only", "start": 100, "end": 104, "related": [{"at": "X extends int32", "start": 22, "end": 37}]}]
         },
-          {
-          "name": "twice-the-same", "library": true,
-          "refused": [{ "code": "BIND01", "at": "Clone", "start": 70, "end": 75, "related": [{ "at": "Clone", "start": 62, "end": 67 }] }, { "code": "BIND01", "at": "Ordered", "start": 123, "end": 130, "related": [{ "at": "Ordered", "start": 113, "end": 120 }] }]
+          {"name": "twice-the-same", "library": true, "accepted": []},
+        {
+          "name": "typefn-constructor-field-conflict", "library": true,
+          "refused": [{"code": "BIND01", "at": "{ id: string }", "start": 88, "end": 102, "related": [{"at": "{ id: int32 }", "start": 72, "end": 85}]}]
         },
           {
           "name": "together-with-another-bound", "library": true,

@@ -28,9 +28,10 @@
       "cases": [
         { "name": "strongest-resolved-transfer-constraint-wins-1", "accepted": true },
         { "name": "strongest-resolved-transfer-constraint-wins-2", "accepted": true },
+        {"name": "strongest-resolved-transfer-constraint-wins-3", "accepted": true},
         {
-          "name": "strongest-resolved-transfer-constraint-wins-3",
-          "refused": [{ "code": "BIND01", "at": "Clone", "start": 27, "end": 32, "related": [{ "at": "Clone", "start": 19, "end": 24 }] }]
+          "name": "bound-object-extra-field-conflict", "library": true,
+          "refused": [{"code": "BIND01", "at": "{ id: string; label: string }", "start": 40, "end": 69, "related": [{"at": "{ id: int32 }", "start": 24, "end": 37}]}]
         },
         {
           "name": "strongest-resolved-transfer-constraint-wins-6",

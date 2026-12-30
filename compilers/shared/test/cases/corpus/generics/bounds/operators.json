@@ -170,23 +170,12 @@
           ]
         },
         {
-          "name": "conflict",
-          "library": true,
-          "refused": [
-            {
-              "code": "BIND01",
-              "at": "Add<T,int32>",
-              "start": 32,
-              "end": 44,
-              "related": [
-                {
-                  "at": "Add<T,T>",
-                  "start": 21,
-                  "end": 29
-                }
-              ]
-            }
-          ]
+          "name": "conflict", "library": true,
+          "refused": [{"code": "BIND01", "at": "Add<T,int32>", "start": 32, "end": 44, "related": [{"at": "Add<T,T>", "start": 21, "end": 29}]}]
+        },
+        {
+          "name": "capability-add-bound-conflict", "library": true,
+          "refused": [{"code": "BIND01", "at": "Add<T, string>", "start": 82, "end": 96, "related": [{"at": "Add<T, int32>", "start": 66, "end": 79}]}]
         },
         {
           "name": "named-method",

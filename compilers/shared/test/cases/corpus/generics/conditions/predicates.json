@@ -234,7 +234,13 @@
               "at": "Flag",
               "start": 159,
               "end": 163,
-              "related": []
+              "related": [
+                {
+                  "at": "Check",
+                  "start": 80,
+                  "end": 85
+                }
+              ]
             }
           ]
         }
