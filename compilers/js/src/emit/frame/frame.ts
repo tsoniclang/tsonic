@@ -25,6 +25,7 @@ import type { StatementRef } from "@core/bodies/structure";
 import type { Emission } from "@program/targets/control/bodies";
 import type { SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
+import type { TypeId } from "@types/rows/type-rows";
 
 export class FaultSite implements ImplicitlyCopyable {
     readonly operation: string;
@@ -55,6 +56,7 @@ export class Frame {
     active: StatementRef | null;
     storing: StatementRef | null;
     prefix: Id<Binding> | null;
+    prefixType: TypeId | null;
     handlers: Uint32Vector;
     finalizerDepth: PairIndex;
     bypasses: PairIndex;
@@ -84,6 +86,7 @@ export class Frame {
         this.active = null;
         this.storing = null;
         this.prefix = null;
+        this.prefixType = null;
         this.handlers = new Uint32Vector(0xffff_ffff);
         this.finalizerDepth = new PairIndex();
         this.bypasses = new PairIndex();

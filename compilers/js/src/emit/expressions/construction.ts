@@ -1,3 +1,4 @@
+import { Store } from "@core/bodies/statements";
 import { rowAt, rowCount } from "@platform/list";
 import type { Invocation } from "@program/targets/control/bodies";
 import { eventAt } from "../frame/events.js";
@@ -12,7 +13,7 @@ import {
     Literal,
     Read,
 } from "@core/bodies/expressions";
-import { ExpressionRef, type Point, sameNode } from "@core/bodies/structure";
+import { ExpressionRef, type Point, sameNode, type StatementRef } from "@core/bodies/structure";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { MoveValue, type Suspension, type Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
@@ -79,6 +80,15 @@ export function installField(
     complete(frame, source, part.install);
 }
 
+// A tagged union holds the list below its tag. The store then makes a new pair, and the list is copied for it.
+function storesTagged(source: Source, id: StatementRef): boolean {
+    const row = source.body.statement(id);
+    if (!is<Store<Use>>(row.kind)) {
+        throw new Error("A list prefix needs its selected store");
+    }
+    return source.layout.shapes.tagged(source.body.expression(row.kind.place.expression).type);
+}
+
 export function appendRange(
     frame: mut<Frame>,
     source: Source,
@@ -103,13 +113,15 @@ export function appendRange(
         is<ListShape>(shape) &&
         from.same(owner(source, part.install)) &&
         same(source.layout, element) &&
-        !source.layout.releasing.has(from)
+        !source.layout.releasing.has(from) &&
+        !storesTagged(source, store)
     ) {
         // The old list remains unchanged while the suffix is constructed.
         let prefix = frame.prefix;
         if (prefix === null) {
             prefix = frame.link.tree.bindings.add(new Binding("prefix"));
             frame.prefix = prefix;
+            frame.prefixType = from;
         }
         const target = reference(frame.link.tree, prefix);
         set(frame, target, value.value);

@@ -51,14 +51,10 @@ function installedValue(frame: mut<Frame>, source: Source, value: ExpressionId):
     if (binding === null || store === null) {
         return value;
     }
-    const row = source.body.statement(store);
-    if (!is<Store<Use>>(row.kind)) {
-        throw new Error("A list prefix needs its selected store");
-    }
-    const type = source.body.expression(row.kind.place.expression).type;
-    const shape = source.layout.shapes.at(type);
-    if (!is<ListShape>(shape)) {
-        throw new Error("A list prefix needs a list destination");
+    const type = frame.prefixType;
+    const shape = type === null ? null : source.layout.shapes.at(type);
+    if (type === null || !is<ListShape>(shape)) {
+        throw new Error("A list prefix needs its list type");
     }
     const prefix = reference(frame.link.tree, binding);
     const empty = frame.link.tree.addExpression(keywordEmpty);

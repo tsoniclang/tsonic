@@ -5,7 +5,15 @@ import type { Binding } from "../../tree/binding.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { type Departure, type EntryKey, type Guard, EntryKey as NextEntry } from "@program/targets/control/events";
 import { type List, rowAt, rowCount } from "@platform/list";
-import { type Cleanup, Ordered, OrderedStart, type Region, StepRef } from "@program/targets/control/cleanup";
+import {
+    type Cleanup,
+    Ordered,
+    OrderedStart,
+    type Region,
+    StepRef,
+    Action,
+    Install,
+} from "@program/targets/control/cleanup";
 import { Assign, Declare, Hold } from "../../tree/statement.js";
 import { Parameter, Type } from "../../tree/type.js";
 import { Truth } from "../../tree/expression.js";
@@ -39,6 +47,17 @@ export class RangeCall implements ImplicitlyCopyable {
         this.at = at;
         this.value = value;
     }
+}
+
+// The store replaces its place and has nothing else to do before or after.
+export function onlyInstalls(page: Source, entry: EntryKey): boolean {
+    const plan = rowAt(page.cleanup.entries, entry.position);
+    const start = plan.start;
+    if (!is<StepRef>(start) || rowCount(plan.sample) !== 0 || rowCount(plan.changes) !== 0) {
+        return false;
+    }
+    const step = rowAt(rowAt(page.cleanup.generals, start.plan.position).steps, start.position);
+    return is<Action>(step) && is<Install>(step.work) && rowCount(step.before) === 0;
 }
 
 export type CleanupInput = Prepared | RangeCall | BindingRef | null;

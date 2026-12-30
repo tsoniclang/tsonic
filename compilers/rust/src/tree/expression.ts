@@ -376,6 +376,7 @@ export type Expression =
     | TailValue
     | Absurd
     | Excluded
+    | Grown
     | Truth
     | Instruction
     | ByteStep
@@ -758,6 +759,15 @@ export class Part implements ImplicitlyCopyable {
 }
 
 export class Excluded implements ImplicitlyCopyable {}
+
+// The place of the store already holds the first part of this value. The calls append the rest, and stand where the store would.
+export class Grown implements ImplicitlyCopyable {
+    readonly calls: Run<Expression>;
+
+    constructor(calls: Run<Expression>) {
+        this.calls = calls;
+    }
+}
 
 export class Absurd implements ImplicitlyCopyable {
     readonly value: Id<Expression>;

@@ -41,6 +41,7 @@ import {
     Optional,
     TailValue,
     Truth,
+    Grown,
 } from "../../tree/expression.js";
 import { split } from "../operations/list.js";
 import { deliverUnion } from "../values/union.js";
@@ -134,13 +135,14 @@ import { assembleReceiver } from "../expressions/construction.js";
 import { enterRegion } from "../cleanup/entries.js";
 import { suspend, terminalAwait } from "../suspension/resume.js";
 import { bindValue, ownerValue, save, moduleConstant } from "../expressions/places.js";
-import { replace } from "./stores.js";
+import { extendPlace, replace } from "./stores.js";
 import { TraversalInput, close, deliver, loopTest, request } from "./iteration.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
 import { finalizerExit, residual, throughFinalizer } from "./finalizers.js";
 import { readStored } from "../values/storage.js";
+import { Growing } from "../frame/frame.js";
 
 export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef): void {
     if (!page.body.statement(id).reachable) {
@@ -396,7 +398,7 @@ function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Sto
     const place = operand(frame, page, node.place);
     const condition = node.condition;
     if (condition === null) {
-        testStore(frame, page, node, place);
+        testStore(frame, page, id, node, place);
         return;
     }
     point(frame, page, condition.old);
@@ -404,7 +406,7 @@ function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Sto
     const old = condition.presence ? frame.expression(new Method(place, "is_some")) : place;
     const test = condition.when ? old : frame.expression(new Negated(old));
     frame.begin();
-    testStore(frame, page, node, place);
+    testStore(frame, page, id, node, place);
     const yes = frame.end();
     const no = empty(frame);
     frame.statement(new If(test, yes, no));
@@ -913,7 +915,7 @@ function empty(frame: mut<Frame>): Block {
     frame.begin();
     return frame.end();
 }
-function testStore(frame: mut<Frame>, page: Source, node: Store<Use>, place: ExpressionId): void {
+function testStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Store<Use>, place: ExpressionId): void {
     const previous = node.previous;
     if (previous !== null) {
         point(frame, page, previous.old);
@@ -925,7 +927,14 @@ function testStore(frame: mut<Frame>, page: Source, node: Store<Use>, place: Exp
               : frame.expression(new Cloned(place));
         save(frame, page, previous.saved, observed);
     }
+    frame.growing = new Growing(id, place);
     const value = operand(frame, page, node.value);
+    frame.growing = null;
+    const grown = frame.tree.expressions.at(value);
+    if (is<Grown>(grown)) {
+        extendPlace(frame, page, node, place, grown);
+        return;
+    }
     if (
         !eventAt(page.body, node.replace).reachable ||
         page.program.types.kind(page.body.expression(node.value.expression).type).same(kindNever)

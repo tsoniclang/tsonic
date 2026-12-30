@@ -3,17 +3,17 @@ import { signalReplacement, writtenSignal } from "@program/targets/control/bodie
 import { proceed, splitSignal } from "./exits.js";
 import type { Location, Use } from "@program/targets/control/events";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
-import { Optional, Part, Variable } from "../../tree/expression.js";
-import { Prepared, entryBlock } from "../cleanup/entries.js";
-import { rowAt, rowCount } from "@platform/list";
-import { Action, Install, type InstallValue, StepRef } from "@program/targets/control/cleanup";
+import { Optional, Part, Variable, type Grown } from "../../tree/expression.js";
+import { Prepared, entryBlock, onlyInstalls } from "../cleanup/entries.js";
+import { rowCount } from "@platform/list";
+import { type InstallValue } from "@program/targets/control/cleanup";
 import type { Source } from "../frame/source.js";
 import type { Store as WrittenStore, Update as WrittenUpdate } from "@core/bodies/statements";
 import { BindingRef } from "@core/bodies/structure";
 import { location, markPlace } from "../expressions/places.js";
 import { Forms } from "../types/typing.js";
 import { constant } from "../values/constant.js";
-import { Hold, Store } from "../../tree/statement.js";
+import { Evaluate, Hold, Store } from "../../tree/statement.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { writeStored } from "../values/storage.js";
 
@@ -78,15 +78,8 @@ export function replace(
         proceed(frame, page, installation);
         return;
     }
-    const plan = rowAt(page.cleanup.entries, entry.position);
-    const start = plan.start;
-    let direct = false;
-    if (is<StepRef>(start) && rowCount(plan.sample) === 0 && rowCount(plan.changes) === 0) {
-        const step = rowAt(rowAt(page.cleanup.generals, start.plan.position).steps, start.position);
-        direct = is<Action>(step) && is<Install>(step.work) && rowCount(step.before) === 0;
-    }
     let staged = installed;
-    if (!direct && !unchanged) {
+    if (!onlyInstalls(page, entry) && !unchanged) {
         const saved = frame.fresh();
         frame.statement(new Hold(saved, installed));
         staged = frame.tree.read(saved);
@@ -96,6 +89,34 @@ export function replace(
     if (splitSignal(frame, page, event, signalReplacement, input)) {
         return;
     }
+    entryBlock(frame, page, entry, input);
+    handled(frame, page, event, signalReplacement, writtenSignal);
+}
+
+// The place keeps its content, and the calls append the rest of the value.
+export function extendPlace(
+    frame: mut<Frame>,
+    page: Source,
+    node: WrittenStore<Use>,
+    place: ExpressionId,
+    value: Grown,
+): void {
+    const selected: borrow<Location | null> = node.place.place;
+    if (selected !== null) {
+        markPlace(frame, page, selected, true);
+    }
+    const event = eventAt(page.body, node.replace);
+    for (let i: uint32 = 0; i < value.calls.count; i += 1) {
+        const call = frame.tree.expressions.item(value.calls, i);
+        frame.statement(new Evaluate(call));
+    }
+    const entry = outcomesAt(page.body, event, frame.context).replacement;
+    if (entry === null) {
+        proceed(frame, page, node.install);
+        return;
+    }
+    let input = new Prepared(place, place, 0, null);
+    input.installed = true;
     entryBlock(frame, page, entry, input);
     handled(frame, page, event, signalReplacement, writtenSignal);
 }

@@ -5,10 +5,10 @@ import { ConstructorBody } from "@program/targets/control/bodies";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { array } from "../values/array.js";
 import { IdList } from "@base/identity/list";
-import { kindArray, kindList } from "@types/domains/domains";
+import { kindArray, kindList, kindNever } from "@types/domains/domains";
 import { rowAt, rowCount } from "@platform/list";
 import { type Expression, Field, Initializer as Named, ObjectValue, Variable } from "../../tree/expression.js";
-import { Assign, Declare, Grow, Hold, PushItem } from "../../tree/statement.js";
+import { Assign, Declare, Grow, Hold, PushItem, ReserveList } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 import { Forms, contentType } from "../types/typing.js";
 import { fieldPath } from "../../layout/packed.js";
@@ -16,8 +16,9 @@ import { identity } from "../../layout/class.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { BindingRef } from "@core/bodies/structure";
-import type { AppendRange, FieldGroup, Initializer } from "@core/bodies/expressions";
+import type { AppendRange, FieldGroup, Initializer, Construct, ConstructionPart } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
+import { Initializer as FieldInput } from "@core/bodies/expressions";
 
 export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
     const type = page.body.binding(receiver).type;
@@ -116,6 +117,29 @@ export function installField(
     proceed(frame, page, field.install);
 }
 
+// The leading range gives the list its capacity. The items before it are saved values. Returns the source of the range.
+export function openList(
+    frame: mut<Frame>,
+    receiver: BindingRef,
+    range: AppendRange<Use>,
+    value: ExpressionId,
+    items: IdList<Expression>,
+): ExpressionId {
+    let source = value;
+    if (!(range.whole && range.source.place !== null) && !is<Variable>(frame.tree.expressions.at(value))) {
+        const saved = frame.fresh();
+        frame.statement(new Hold(saved, value));
+        source = frame.tree.read(saved);
+    }
+    const name = frame.name(receiver);
+    frame.statement(new ReserveList(name, source, items.count() + range.remaining));
+    const target = frame.local(receiver);
+    for (let i: uint32 = 0; i < items.count(); i += 1) {
+        frame.statement(new PushItem(target, items.at(i)));
+    }
+    return source;
+}
+
 export function appendRange(
     frame: mut<Frame>,
     page: Source,
@@ -175,4 +199,26 @@ export function declareReceiver(frame: mut<Frame>, page: Source, receiver: Bindi
         const slot = frame.part(receiver, i);
         frame.statement(new Declare(new Parameter(slot, type)));
     }
+}
+
+export function arrives(page: Source, use: Use): boolean {
+    const source = page.body.expression(use.expression);
+    return source.reachable && !page.program.types.kind(source.type).same(kindNever);
+}
+
+function builds(page: Source, part: ConstructionPart<Use>): boolean {
+    if (is<FieldInput<Use>>(part)) {
+        return arrives(page, part.value);
+    }
+    return is<AppendRange<Use>>(part) ? arrives(page, part.source) : arrives(page, part.source);
+}
+
+// Whether every part of the construction arrives.
+export function buildsAll(page: Source, node: Construct<Use>): boolean {
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        if (!builds(page, rowAt(node.parts, i))) {
+            return false;
+        }
+    }
+    return true;
 }

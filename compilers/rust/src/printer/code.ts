@@ -47,6 +47,7 @@ import {
     RuntimeOperation,
     TailValue,
     Template,
+    Grown,
     TextValue,
     Truth,
     Tuple,
@@ -60,7 +61,7 @@ import { beginTask, closeCall, functionItem, jobEnd, openCall, taskResult } from
 import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
 import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
-import { is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import { ArmPrinter, fieldPattern, groupElements, groupedElement } from "./access.js";
 import { Character, Literal } from "../tree/literal.js";
@@ -84,6 +85,9 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     if (is<Excluded>(row)) {
         out.text("unreachable!()");
         return;
+    }
+    if (is<Grown>(row)) {
+        throw new Error("Only a store consumes a grown value");
     }
     if (is<Truth>(row)) {
         out.text(row.value ? "true" : "false");

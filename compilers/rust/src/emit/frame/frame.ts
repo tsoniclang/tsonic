@@ -41,7 +41,7 @@ import type { Block } from "../../tree/block.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
-import { Address, type Expression, Variable } from "../../tree/expression.js";
+import { type Expression, Variable } from "../../tree/expression.js";
 import { ArmAccess, HeldArms, armPrefix, armRows, writesArm } from "./arms.js";
 import type { PassingMode } from "@types/rows/type-rows";
 
@@ -60,7 +60,19 @@ export class FinalizerRoute implements ImplicitlyCopyable {
     }
 }
 
+// The store whose value is being written, and its place.
+export class Growing implements ImplicitlyCopyable {
+    readonly store: StatementRef;
+    readonly place: ExpressionId;
+
+    constructor(store: StatementRef, place: ExpressionId) {
+        this.store = store;
+        this.place = place;
+    }
+}
+
 export class Frame {
+    growing: Growing | null;
     emission: Emission;
     tree: mut<Tree, tree>;
     readonly owner: uint32;
@@ -188,6 +200,7 @@ export class Frame {
         this.exits = new Uint32Vector(0xffff_ffff);
         this.continues = new Uint32Vector(0xffff_ffff);
         this.arms = new HeldArms();
+        this.growing = null;
         this.environment = null;
         this.blocks.append(0);
         this.arms.open(0);

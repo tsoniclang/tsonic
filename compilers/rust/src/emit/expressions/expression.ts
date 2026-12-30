@@ -43,6 +43,7 @@ import {
     Variable,
     VariantPath,
     Vector,
+    Grown,
 } from "../../tree/expression.js";
 import { type Source, callerLoan } from "../frame/source.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
@@ -56,7 +57,6 @@ import {
     Compare,
     Conditional,
     Construct,
-    type ConstructionPart,
     type ExpressionKind,
     Initializer as FieldInput,
     Fill,
@@ -88,7 +88,7 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
-import { Evaluate, Hold, PushItem, ReserveList } from "../../tree/statement.js";
+import { Evaluate, Hold } from "../../tree/statement.js";
 import { convertUnion, deliverUnion, readMember, storedView, test, widen } from "../values/union.js";
 import { view } from "../values/view.js";
 import { zeroArray } from "../values/array.js";
@@ -113,7 +113,15 @@ import { bound } from "../values/text.js";
 import { bound as checkBound } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { rawCall, taskBody } from "./calls.js";
-import { appendRange, completeReceiver, installField, installGroup } from "./construction.js";
+import {
+    appendRange,
+    completeReceiver,
+    installField,
+    installGroup,
+    arrives,
+    openList,
+    buildsAll,
+} from "./construction.js";
 import {
     bindValue,
     borrowPlace,
@@ -130,6 +138,7 @@ import {
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { afterValue, checkedValue } from "./results.js";
 import { fieldPlace } from "../values/storage.js";
+import { growPlace, growsAt, growsNot, rangeCall, spreadList, growFrom, rangeStands } from "./growth.js";
 
 export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
     const value = writeUse(frame, page, use, null);
@@ -215,7 +224,7 @@ function finishUse(
         if (saveOwner) {
             frame.saveOwner(page, temporary, actual);
             delivered = ownerValue(frame, temporary, false, use.mode.mutable());
-        } else if (stableScalar(page, use, temporary)) {
+        } else if (stableScalar(page, use, temporary) || is<Grown>(frame.tree.expressions.at(actual))) {
             const name = frame.name(temporary);
             frame.tree.substitute(name, actual);
         } else {
@@ -690,27 +699,6 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     return afterValue(frame, page, result, at);
 }
 
-function arrives(page: Source, use: Use): boolean {
-    const source = page.body.expression(use.expression);
-    return source.reachable && !page.program.types.kind(source.type).same(kindNever);
-}
-
-function builds(page: Source, part: ConstructionPart<Use>): boolean {
-    if (is<FieldInput<Use>>(part)) {
-        return arrives(page, part.value);
-    }
-    return is<AppendRange<Use>>(part) ? arrives(page, part.source) : arrives(page, part.source);
-}
-
-function completes(page: Source, node: Construct<Use>): boolean {
-    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
-        if (!builds(page, rowAt(node.parts, i))) {
-            return false;
-        }
-    }
-    return true;
-}
-
 // The parts after one that never arrives have no value and no statement.
 function neverBuilt(frame: mut<Frame>, value: ExpressionId): ExpressionId {
     frame.statement(new Evaluate(value));
@@ -721,9 +709,9 @@ function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node
     const type = page.body.expression(id).type;
     const kind = page.program.types.kind(type);
     if (kind.same(kindList)) {
-        return listLiteral(frame, page, node);
+        return listLiteral(frame, page, id, node);
     }
-    const complete = completes(page, node);
+    const complete = buildsAll(page, node);
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<FieldInput<Use>>(part)) {
@@ -982,10 +970,12 @@ function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null, r
     return block.count === 0 ? value : frame.expression(new TailValue(block, value));
 }
 
-function listLiteral(frame: mut<Frame>, page: Source, node: Construct<Use>): ExpressionId {
+function listLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Construct<Use>): ExpressionId {
+    const grows = growsAt(frame, page, id, node);
+    let tail: ExpressionId | null = null;
+    let spread = spreadList;
     let prefix = new IdList<Expression>();
     let open = false;
-    const receiver = frame.name(node.receiver);
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<FieldInput<Use>>(part)) {
@@ -1007,18 +997,26 @@ function listLiteral(frame: mut<Frame>, page: Source, node: Construct<Use>): Exp
             }
         } else if (is<AppendRange<Use>>(part)) {
             const value = operand(frame, page, part.source);
+            if (grows !== growsNot && i === 0) {
+                growFrom(frame, value);
+                proceed(frame, page, part.install);
+                continue;
+            }
+            if (grows !== growsNot && !open && i + 1 === rowCount(node.parts) && rangeStands(frame, page, part)) {
+                tail = value;
+                spread = rangeCall(page, part);
+                proceed(frame, page, part.install);
+                continue;
+            }
             let source = value;
             if (!open) {
-                if (!(part.whole && part.source.place !== null) && !is<Variable>(frame.tree.expressions.at(value))) {
-                    const saved = frame.fresh();
-                    frame.statement(new Hold(saved, value));
-                    source = frame.tree.read(saved);
-                }
-                frame.statement(new ReserveList(receiver, source, prefix.count() + part.remaining));
-                const target = frame.local(node.receiver);
-                for (let j: uint32 = 0; j < prefix.count(); j += 1) {
-                    frame.statement(new PushItem(target, prefix.at(j)));
-                }
+                source = openList(
+                    frame,
+                    node.receiver,
+                    part,
+                    value,
+                    grows === growsNot ? prefix : new IdList<Expression>(),
+                );
                 open = true;
             }
             appendRange(frame, page, node.receiver, part, source);
@@ -1027,6 +1025,10 @@ function listLiteral(frame: mut<Frame>, page: Source, node: Construct<Use>): Exp
         }
     }
     proceed(frame, page, node.complete);
+    if (grows !== growsNot) {
+        const values = open ? frame.local(node.receiver) : tail;
+        return growPlace(frame, grows, prefix, values, spread);
+    }
     if (open) {
         return frame.local(node.receiver);
     }
