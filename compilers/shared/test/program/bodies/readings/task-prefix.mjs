@@ -4,6 +4,33 @@ import { build } from "../../../cases/current.mjs";
 import { projectOf } from "../../../cases/read.mjs";
 import { checked, selection } from "../readings.mjs";
 
+export function frameCircles(api) {
+    const source = `
+        async function down(n: int32): Task<int32> {
+            if (n === 0) return 0;
+            return (await down(n - 1)) + 1;
+        }
+        async function left(n: owned<int32>): Task<int32> {
+            let result = 0;
+            for (let i = 0; i < n; i += 1) {
+                result = await right(i);
+            }
+            return result;
+        }
+        async function right(n: int32): Task<int32> { return await left(n); }
+        export async function read(n: owned<int32>): Task<int32> {
+            return (await down(n)) + (await right(n));
+        }
+    `;
+    const selected = selection(api, { library: true, source }, "read");
+    const circle = name => api.selectedCircle(selected, api.textBody(selected, name, null).number);
+    assert.notEqual(circle("down"), null);
+    assert.notEqual(circle("left"), null);
+    assert.equal(circle("left"), circle("right"));
+    assert.notEqual(circle("down"), circle("right"));
+    assert.equal(circle("read"), null);
+}
+
 function boundary(api, body) {
     assert.equal(api.variantForm(body.form), "Task");
     return body.form.value.prefix;

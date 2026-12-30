@@ -58,7 +58,7 @@ import {
 } from "./readings.mjs";
 import { include, measure, summary, totals } from "./readings/counts.mjs";
 import { inputTransfers, readInputs } from "./readings/read-inputs.mjs";
-import { taskPrefixes, prefixCases, frameStores } from "./readings/task-prefix.mjs";
+import { taskPrefixes, prefixCases, frameStores, frameCircles } from "./readings/task-prefix.mjs";
 import { failureHomes } from "./readings/homes.mjs";
 import { joinedText, waitingOperands, waitingRanges } from "./readings/grouped.mjs";
 import { missingDeparture } from "./readings/outcomes.mjs";
@@ -249,6 +249,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("mark reached offers in each protected child", () => protectedOffers(api));
     await context.test("compare whole-owner presence across finalizer entries", () => finalizerStorage(api));
     await context.test("report conditional occupancy even without a replacement", () => conditionalStorage(api));
+    await context.test("direct waits in loops and self calls share only their own circle", () => frameCircles(api));
     await context.test("frame replacement samples prior occupancy only on request", () => frameStores(api));
     await context.test("split eager tasks after input loans and before suspension", () => taskPrefixes(api));
     await context.test("locate the first suspension of the borrowed prefix cases", () => prefixCases(api));

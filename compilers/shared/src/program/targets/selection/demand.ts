@@ -578,7 +578,7 @@ export class Discovery {
             this.subject(row.origin);
             const op = row.operation;
             if (retained !== null && retained.at(id.position) !== 0 && is<Call>(op)) {
-                const callee = frameBody(context.program, context.bodies, op);
+                const callee = frameBody(context.program, context.bodies, op.target);
                 if (callee !== null && this.ready === null) {
                     this.ready = new ReadyTasks(context.program, context.bodies);
                 }

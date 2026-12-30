@@ -90,6 +90,10 @@ function readSelection(assembly: mut<Assembly>, root: string | null, explicit: b
     return move(selection);
 }
 
+export function selectedCircle(selection: Selection, body: uint32): uint32 | null {
+    return selection.frameCircle(body);
+}
+
 export function constantLoanEscapes(selection: Selection, id: ModuleConstantId): boolean {
     return selection.constantLoanEscapes(id);
 }

@@ -6,7 +6,11 @@ import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { frameBody, makerOf } from "../selection/ready.js";
-import { Call } from "../../../core/operations/call.js";
+import { Call, type Target } from "../../../core/operations/call.js";
+import { Call as InvocationNode, Wait } from "../../../core/bodies/expressions.js";
+import type { Child, Pause } from "../../../core/bodies/links.js";
+import { ExpressionRef } from "../../../core/bodies/structure.js";
+import { rowAt } from "../../../platform/list.js";
 import { Fillers } from "../../../core/bodies/fillers.js";
 import { ExternalKey } from "../../../core/storage/key.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
@@ -193,7 +197,7 @@ function place(
             continue;
         }
         if (
-            frameBody(program, bodies, operation) !== null ||
+            frameBody(program, bodies, operation.target) !== null ||
             program.types.kind(rows.slot(operation.result).type).same(kindSequence)
         ) {
             calls.append(id.position);
@@ -216,7 +220,7 @@ function place(
         if (!is<Call>(call) || call.result === null) {
             continue;
         }
-        const callee = frameBody(program, bodies, call);
+        const callee = frameBody(program, bodies, call.target);
         const result = rows.slot(call.result);
         const external =
             is<Id<ExternalKey>>(call.target) &&
@@ -244,6 +248,37 @@ function place(
     return move(native);
 }
 
+// A direct wait embeds the callee even when no holder qualifies for local storage.
+// Only the task child counts. A call in an argument or in a different arm does not.
+function directWaits(program: Program, bodies: BodyList, body: uint32, graph: mut<Graph>): void {
+    if (!bodies.form(program, body).waits) {
+        return;
+    }
+    const code = bodies.code(program, body);
+    const tree = code.body.structure();
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        if (!is<Await>(code.body.row(id).operation)) {
+            continue;
+        }
+        const node = tree.link(id).point.node;
+        if (!is<ExpressionRef>(node)) {
+            continue;
+        }
+        const wait = rowAt(tree.expressions, node.position).kind;
+        if (!is<Wait<Child, Pause>>(wait)) {
+            continue;
+        }
+        const task = rowAt(tree.expressions, wait.task.expression.position).kind;
+        if (!is<InvocationNode<Child, Target>>(task)) {
+            continue;
+        }
+        const callee = frameBody(program, bodies, task.target);
+        if (callee !== null && !bodies.form(program, callee).yields) {
+            graph.connect(body, callee);
+        }
+    }
+}
+
 // Which calls of an async function or a generator can have the frame of what they call in that of the caller.
 export class Frames {
     // Where the operations of each body begin among those of all bodies.
@@ -259,6 +294,7 @@ export class Frames {
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             const start = placements.inner.count();
             starts.append(start);
+            directWaits(program, bodies, body, graph);
             place(program, bodies, body, placements, false);
             for (let position = start; position < placements.inner.count(); position += 1) {
                 const callee = placements.inner.at(position);
