@@ -87,7 +87,7 @@ export class Source {
         design();
     }
 
-    scalar(): Scalar | null {
+    scalar(): Scalar | string | null {
         design();
     }
 

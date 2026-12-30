@@ -92,6 +92,18 @@ export class Calculations {
         design();
     }
 
+    /** [lld] Index only accepted open uses, in demand order for their enclosing declaration.
+     * A use identifies the checked term to project. Its answer remains keyed solely by the closed term. */
+    defer(this: mut<Calculations>, use: Request): void {
+        design();
+    }
+    deferred(owner: DeclarationId, position: uint32): Request | null {
+        design();
+    }
+    hasDeferred(): boolean {
+        design();
+    }
+
     waiting(): boolean {
         design();
     }
