@@ -68,15 +68,7 @@ import {
 } from "@core/bodies/expressions";
 import { BindingRef, type ExpressionRef, type Point, samePoint } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
-import {
-    Host,
-    Task,
-    type Target,
-    DispatchSlot,
-    Forward,
-    type Invocation,
-    Submissions,
-} from "@program/targets/control/bodies";
+import { Host, Task, type Target, DispatchSlot, Forward, type Invocation } from "@program/targets/control/bodies";
 import { Address, Stored } from "../frame/address.js";
 import { content, held, fieldAddress, fieldRow, emptyObject } from "../values/place.js";
 import { type Frame, FaultSite } from "../frame/frame.js";
@@ -607,13 +599,7 @@ export function writeFunctionValue(
     return new Stored(closure(frame, source, node, captures, forward), null);
 }
 
-export function writeCall(
-    frame: mut<Frame>,
-    source: Source,
-    id: ExpressionRef,
-    node: Call<Use, Invocation>,
-    kernel: Forward | Submissions | null,
-): Stored {
+export function writeCall(frame: mut<Frame>, source: Source, use: Use, node: Call<Use, Invocation>): Stored {
     let args = createList<Stored>();
     let first: uint32 = 0;
     const callee: borrow<Use | null> = node.callee;
@@ -643,9 +629,9 @@ export function writeCall(
     }
     handoff(frame, source, node, args, first);
     const event = eventAt(source.body, node.invoke);
-    const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
+    const effect = source.program.types.kind(source.body.expression(use.expression).type).same(kindVoid);
     frame.enter();
-    const value = invoke(frame, source, node, args, kernel);
+    const value = invoke(frame, source, node, args, use);
     return protectedOperation(frame, source, event, value, effect);
 }
 
@@ -781,7 +767,7 @@ function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boo
         return writeFunctionValue(frame, source, id, kind, is<Forward>(row.kernel) ? row.kernel : null);
     }
     if (is<Call<Use, Invocation>>(kind)) {
-        return writeCall(frame, source, id, kind, row.kernel);
+        return writeCall(frame, source, use, kind);
     }
     if (is<Start<Use>>(kind)) {
         return writeStart(frame, source, id, kind);

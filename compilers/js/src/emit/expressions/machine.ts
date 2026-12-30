@@ -3,6 +3,7 @@ import { type ExpressionKind, Call } from "@core/bodies/expressions";
 import { ExpressionRef } from "@core/bodies/structure";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Suspension, Event, Use } from "@program/targets/control/events";
+import { eventAt } from "../frame/events.js";
 import { Closed } from "../frame/closed.js";
 import { IdList } from "@base/identity/list";
 import {
@@ -316,8 +317,14 @@ export function emitMachine(
     source: Source,
     target: MachineTarget,
     inputs: List<Stored>,
-    event: Event,
+    use: Use,
 ): Stored {
+    const row = source.body.expression(use.expression);
+    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    if (!is<Call<Use, Invocation>>(call)) {
+        throw new Error("Machine invocation outside a call");
+    }
+    const event = eventAt(source.body, call.invoke);
     if (is<ReplaceValue>(target.operation)) {
         // Both inputs have been evaluated before handoff. Exchange the
         // occupant without running a replacement end on the returned owner.
@@ -345,7 +352,8 @@ export function emitMachine(
             }
             const args = values(frame, inputs);
             const site = new FaultSite("Remove", event.site);
-            return new Stored(remove(frame, site, shape.packed, args, true), null);
+            const used = !use.discarded || use.save !== null || source.layout.releasing.has(row.type);
+            return new Stored(remove(frame, site, shape.packed, args, used), null);
         }
         const output = list(frame, source, event, inputs, target);
         return new Stored(output === null ? nothing(frame.link.tree) : output, null);

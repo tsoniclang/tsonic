@@ -111,13 +111,13 @@ export function invoke(
     source: Source,
     call: Call<Use, Invocation>,
     inputs: List<Stored>,
-    kernel: Forward | Submissions | null,
+    use: Use,
 ): Stored {
     const target: borrow<Target> = call.target.target;
-    const event = eventAt(source.body, call.invoke);
     if (is<MachineTarget>(target)) {
-        return emitMachine(frame, source, target, inputs, event);
+        return emitMachine(frame, source, target, inputs, use);
     }
+    const kernel: borrow<Forward | Submissions | null> = source.body.expression(use.expression).kernel;
     const callee = nativeTarget(frame, source, call, inputs, is<Forward>(kernel) ? kernel : null);
     const first: uint32 = call.callee === null ? 0 : 1;
     let args = new IdList<Expression>();

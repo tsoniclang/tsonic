@@ -9,12 +9,13 @@ import { type End, EndOffer, EndRange, EndValue } from "@program/targets/control
 import { type Change, type Guard } from "@program/targets/control/events";
 import { Binding } from "../../tree/binding.js";
 import { Assign, type Expression } from "../../tree/expression.js";
-import { TruthLiteral } from "../../tree/literal.js";
-import { operatorNot } from "../../tree/operator.js";
+import { runtimeReturnIterator } from "../../runtime/catalog.js";
+import { keywordEmpty, TruthLiteral } from "../../tree/literal.js";
+import { operatorAwait, operatorNotEqual, operatorNot } from "../../tree/operator.js";
 import { Constant, If, Variable } from "../../tree/statement.js";
 
 import { Closed } from "../frame/closed.js";
-import { type ExpressionId, reference, unary } from "../frame/expression.js";
+import { type ExpressionId, binary, reference, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { content, placeAddress } from "../values/place.js";
@@ -120,6 +121,22 @@ export function nativeEnd(source: Source, work: End): boolean {
     return work.hook !== null || source.layout.releasing.has(work.type);
 }
 
+function endSequence(frame: mut<Frame>, value: ExpressionId): void {
+    let inputs = new IdList<Expression>();
+    inputs.append(value);
+    inputs.append(frame.link.tree.addExpression(new TruthLiteral(true)));
+    const call = frame.link.invoke(runtimeReturnIterator, inputs);
+    const pending = frame.keep(call, "closing");
+    const missing = frame.link.tree.addExpression(keywordEmpty);
+    const present = binary(frame.link.tree, operatorNotEqual, pending, missing);
+    frame.enter();
+    const awaited = unary(frame.link.tree, operatorAwait, pending);
+    frame.effect(awaited);
+    const rows = frame.leave();
+    const yes = frame.link.tree.block(rows);
+    frame.statement(new If(present, yes, null));
+}
+
 export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: SourceSite): void {
     const mark = frame.link.tree.current;
     frame.link.from(source.program, site);
@@ -128,6 +145,11 @@ export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: Sou
     if (is<EndValue>(work)) {
         const address = placeAddress(frame, source, work.value);
         const value = content(frame.link.tree, address);
+        if (work.mayWait) {
+            endSequence(frame, value);
+            frame.link.tree.from(mark);
+            return;
+        }
         result = released(frame.link, types, work.type, value);
     } else if (is<EndRange>(work)) {
         throw new Error("Range end outside its invocation");
