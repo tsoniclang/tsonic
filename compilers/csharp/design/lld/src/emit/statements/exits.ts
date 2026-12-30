@@ -94,7 +94,7 @@ export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolea
     design();
 }
 
-/** [lld] On resumesWaiting complete only local cleanup and carry selectors to later finalizers. Otherwise send each native group to its completed destination or implicit exit. Emit an implicit terminal return or yield break only at the root. */
+/** [lld] On resumesWaiting complete only local cleanup and carry selectors to later finalizers. Otherwise send each native group to its completed destination or implicit exit. Emit an implicit terminal return or yield break only at the root. A root end without any signal has nothing to release, but a task still returns its empty result there. */
 export function writeFallthrough(frame: mut<Frame>, source: Source, id: StatementRef, event: Event): void {
     design();
 }

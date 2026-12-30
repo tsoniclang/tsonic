@@ -15,6 +15,8 @@ import { storedInput } from "../../layout/loan.js";
 import { armType } from "../../layout/shape.js";
 import { eventAt } from "../frame/events.js";
 import type { Fault } from "@types/domains/operators";
+import { kindCallable, kindInterface } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
 import { BoundCheck, type Change, type Guard, Location, MeasuredLength } from "@program/targets/control/events";
 import { Type } from "../../tree/type.js";
 import type { ConstantId } from "@core/storage/constant";
@@ -91,8 +93,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         if (owner.union && !owner.storage()) {
             return;
         }
-        const call = frame.add(new Syntax(["", ".End()"], [value]));
-        frame.emit(new Evaluate(call));
+        frame.emit(new Evaluate(endOwner(frame, source, end.type, value, ".End()")));
         return;
     }
     if (is<EndRange>(end)) {
@@ -123,11 +124,24 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         return;
     }
     const index = frame.homes.local(owner);
-    const carrier = source.program.types.carrier(source.body.binding(owner).type);
+    const type = source.body.binding(owner).type;
+    const carrier = source.program.types.carrier(type);
     const release = carrier !== null && carrierBlock.same(carrier.kind) ? ".Free()" : ".End()";
     const reference = frame.add(new Reference(index));
-    const call = frame.add(new Syntax(["", release], [reference]));
-    frame.emit(new Evaluate(call));
+    frame.emit(new Evaluate(endOwner(frame, source, type, reference, release)));
+}
+
+// What a function or an implementation holds can need the executor of the caller for its own end.
+function endOwner(frame: mut<Frame>, source: Source, type: TypeId, value: uint32, release: string): uint32 {
+    const kind = source.program.types.kind(type);
+    if (
+        (kind.same(kindCallable) || kind.same(kindInterface)) &&
+        source.layout.shapes.selected.facts.needsExecutorRelease(type)
+    ) {
+        const run = "global::Tsonic.Runtime.Work<global::Tsonic.Runtime.Binding>.Run(__executor, ref ";
+        return frame.add(new Syntax([run, ")"], [value]));
+    }
+    return frame.add(new Syntax(["", release], [value]));
 }
 
 export function applyChanges(frame: mut<Frame>, source: Source, changes: List<Change>): void {

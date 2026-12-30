@@ -40,6 +40,11 @@ plain stack and the same Step signature. Generic owners take the release
 policy by value for the operation. Its readonly struct carries the selected
 executor or is empty. Moving a value never moves a caller executor with it.
 
+A function value or an implementation that ends as a single local, a saved
+callee or an outstanding offer runs its demanded release as work with the
+executor of the current body. Its own end operation has no executor and
+serves only the types without that demand.
+
 ### Library entry
 
 AdmitRoot takes the executor if the frame body or its stop action needs
