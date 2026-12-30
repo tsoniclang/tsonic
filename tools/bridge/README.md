@@ -1,6 +1,6 @@
 # Building a library for C# and Mojo
 
-The [author module](index.mjs) and its [types](index.d.mts) are available on the work branch. See the [handbook draft](docs/handbook/libraries/sharing-a-rust-build.md) for a complete example. The public command name and settings file remain open. Pin the writer, host and author tool together. Use a clean directory for each build. A consumer installs the resulting package and the compiler for its target. All Cargo work belongs to the producer.
+The [author module](index.mjs) and its [types](index.d.mts) are in this folder. See the [handbook draft](docs/handbook/libraries/sharing-a-rust-build.md) for a complete example. The public command name and settings file remain open. Pin the writer, host and author tool together. Use a clean directory for each build. A consumer installs the resulting package and the compiler for its target. All Cargo work belongs to the producer.
 
 ## Outside example
 
@@ -45,7 +45,7 @@ A selected unsupported type, ambiguous public projection, missing failure plan o
 
 ## Focused checks
 
-Only the conformance tests need a combined build. Run `node scripts/build.mjs /path/to/tsonic-rust` with the same pinned writer, then `node test/checked.mjs` against a freshly built reader for checked and detached plan equivalence. Run `node test/author.mjs /path/to/staged/runtime` with Node 26.13.1 and a matching local Cargo cache in a resource-limited environment to exercise the private build and the Linux foreign calls. The Node test uses the experimental FFI module. Native tests do not cover the target compiler’s own import lowering.
+Only the conformance tests need a combined build. Run `node scripts/build.mjs ../../compilers/rust` with the same pinned writer, then `node test/checked.mjs` against a freshly built reader for checked and detached plan equivalence. Run `node test/author.mjs /path/to/staged/runtime` with Node 26.13.1 and a matching local Cargo cache in a resource-limited environment to exercise the private build and the Linux foreign calls. The Node test uses the experimental FFI module. Native tests do not cover the target compiler’s own import lowering.
 
 ## Two installed libraries
 
@@ -53,7 +53,7 @@ Use the [pair test](../../libs/test/contracts/platform/together.mjs) with a plat
 `clock.now` and all six `descriptor` operations and the outside package produced above. From this directory run
 
 ```sh
-TSONIC_TEST_GRAPH="$producer/out/rust/host-graph.json" node ../test/contracts/platform/together.mjs "$service" "$fresh/package" "$pair"
+TSONIC_TEST_GRAPH="$producer/out/rust/host-graph.json" node ../../libs/test/contracts/platform/together.mjs "$service" "$fresh/package" "$pair"
 ```
 
 Set `pair` to a fresh directory for the link. The test links both static archives, checks

@@ -51,7 +51,7 @@ classify over/underflow against the requested format or report a resource error.
   an operator. This includes signs and parentheses. Nested choices resolve
   from the inside out. Two literal arms keep their usual defaults. Both
   arms must fit, even when the test is known.
-- Integer width W is 8, 16, 32, 64 or [128](#from-token-to-number). Signed range is −2^(W−1) through
+- Integer width W is 8, 16, 32, 64 or 128. Signed range is −2^(W−1) through
   2^(W−1)−1, unsigned 0 through 2^W−1. Widths are fixed, never platform
   pointer widths. Exact integer magnitudes never take a binary64 detour.
 - `float16` is IEEE binary16 with five exponent bits and ten fraction bits.
@@ -185,7 +185,7 @@ default. No conversions between boolean, string, identity and numbers.
 
 | Established source | Destination | Rule |
 | --- | --- | --- |
-| Integer | Integer | Preserve value if representable; otherwise modulo destination width or checked fault. Widening is also explicit. |
+| Integer | Integer | Preserve the value if representable. Otherwise keep the low bits of the destination width and interpret them with its signedness. For an error use a function such as `toInt8` from `common:checked`. Widening is also explicit. |
 | Integer | Float | Round **once** from the exact integer. |
 | Float | Integer | Truncate toward zero; fault if nonfinite or the truncated result is outside range. No saturation. |
 | Float | Float | Round in the requested format, preserving sign of zero and IEEE exceptional classes. Finite overflow in a conversion can produce infinity. |

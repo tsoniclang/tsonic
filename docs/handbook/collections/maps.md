@@ -20,7 +20,7 @@ export function prices(): string {
 
 A key can be a string, a whole number or a boolean. Floating-point numbers and user-defined types cannot be keys. The map needs one rule for deciding when two keys are equal.
 
-```ts {file="weight.ts" refused="MAP01"}
+```ts {file="weight.ts" refused="BOUND01"}
 export function sizes(): uint32 {
     const prices = new Map<float64, int32>();
     return prices.len();
@@ -29,7 +29,7 @@ export function sizes(): uint32 {
 
 ```errors
 const prices = new Map<float64, int32>();
-                       ^ MAP01 A key is a string, a boolean or an integer.
+                       ^ BOUND01 The supplied type does not meet its declared bound.
 ```
 
 ## Look for a key that might be absent
@@ -104,7 +104,7 @@ export function status(drink: string): string {
 
 ## Read a value with one owner
 
-For a number or another value that [copies implicitly](../ownership/copying.md), `get` returns a copy. For a list it gives a [borrow](../ownership/ownership.md) for reading. The map cannot change while the result is in use, even at another key. In a generic function the bounds on the value type determine whether the result is a copy.
+`get` gives a [borrow](../ownership/returns.md) of the value for reading. The map cannot change while the result is in use, even at another key. To keep a number or another value that [copies implicitly](../ownership/copying.md), write its type on the variable, as in `const old: int32 | null = prices.get("Tea");`. The variable then holds a copy.
 
 ```ts {file="orders.ts" call="table()" gives='"Tea, Water"'}
 export function table(): string {
@@ -120,7 +120,7 @@ A map itself cannot be copied or compared with `===`. Use `move` to hand it over
 
 ## Count orders in the order they arrived
 
-A loop visits the keys in the order they were first added. A replacement keeps the position. Removing a key and adding it again puts it last. Access each key and value through `entry.key` and `entry.value`. The pair itself cannot be stored or passed to another function. Leave the map unchanged until the loop has finished.
+A loop visits the keys in the order they were first added. A replacement keeps the position. Removing a key and adding it again puts it last. Access each key and value through `entry.key` and `entry.value`. Both are borrows from the map. Leave the map unchanged until the loop has finished.
 
 The call to `reserve` requests room for that many additional entries. Use `clear` when all entries should go.
 

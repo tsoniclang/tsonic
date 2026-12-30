@@ -406,7 +406,9 @@ function and a method have none, because a call finds their types.
 
 ## Operator declaration
 
-Only binary `+ - * / %` have slots. A declaration is a public static method
+The binary operations `+ - * / %` have static slots. The
+[access operators](#access-operators) below are methods of an instance.
+No other operation has a slot. A static declaration is a public static method
 keyed by the corresponding canonical `operators` member. It takes two
 ordinary read parameters in source order. At least one parameter's outer
 nominal declaration is its enclosing class. No orphan declarations, runtime
@@ -439,6 +441,48 @@ not instance type variables. For `Matrix<2,3> * Matrix<3,4>`, left binds
 M=2 and K=3, right checks K=3 and binds N=4. The result is `Matrix<2,4>`.
 For right `Matrix<4,5>` there is a conflict on K, not a runtime bounds error.
 Two operand types independently defining equally good slots cause ambiguity.
+
+### Access operators
+
+A class can define what brackets, `.value`, `clone()` and a loop do with it.
+Each is a public instance method whose name is a member of `operators`.
+
+| Method | Receiver | Input | Result | Used by |
+| --- | --- | --- | --- | --- |
+| `[operators.index]` | read | one key, read | `borrow<E, this>` | `x[key]` as a read |
+| `[operators.indexMut]` | `mut<this>` | the same key | `mut<E, this>` | `x[key]` as a place to change |
+| `[operators.deref]` | read | none | `borrow<E, this>` | `x.value` as a read |
+| `[operators.derefMut]` | `mut<this>` | none | `mut<E, this>` | `x.value` as a place to change |
+| `[operators.clone]` | read | none | the class | [`x.clone()`](OWNERSHIP.md) |
+| `[operators.iterate]`, `[operators.next]` | read, `mut<this>` | none | a cursor, an item or `null` | [`for (const e of x)`](LANGUAGE.md#execution) |
+
+- The first four lend a part of the receiver. The result has `this` as its
+  only origin. Its type is neither `void` nor a union with `null`.
+- `indexMut` needs an `index` with the same key and element types, and
+  `derefMut` a `deref` with the same content type (OP02). With only the
+  reading method, a write is refused: INDEX02 for a key, FIELD04 for `.value`.
+- A class with `deref` has no other member called `value` (OP02).
+- The use decides which method is called. A read calls the reading one. An
+  assignment, a compound assignment and a loan for change call the other one
+  once and need permission to change the receiver (ACCESS01).
+- `.value` selects the content only where it is written. The members of the
+  content do not become members of the class: write `shared.value.size`.
+
+```ts
+import { operators } from "lang:arithmetic";
+
+class Held<T> {
+    private content: T;
+    constructor(content: owned<T>) { this.content = move(content); }
+    [operators.deref](this: Held<T>): borrow<T, this> { return this.content; }
+    [operators.derefMut](this: mut<Held<T>>): mut<T, this> { return this.content; }
+}
+
+function add(total: mut<Held<int32>>): int32 {
+    total.value += 5;
+    return total.value;
+}
+```
 
 ## Constant expressions
 
@@ -626,4 +670,4 @@ A checked constant may be shared physically only where unobservable.
 
 A cyclic value dependency, actual fault, unmaterializable result or exhausted
 budget is a diagnostic at the request with the dependency chain. Never
-silently emit runtime code. The low-level design has the [order of evaluation and its limits](#mandatory-evaluation).
+silently emit runtime code.

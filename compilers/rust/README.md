@@ -1,6 +1,6 @@
-# tsonic-rust
+# Tsonic Rust target
 
-The backend of Tsonic for Rust. It emits Rust modules for a Cargo project you create. Your `Cargo.toml`
+This backend emits Rust modules for a Cargo project you create. Your `Cargo.toml`
 names the generated entry. Run `cargo build` separately to build the crate.
 
 Use Rust 1.98.1 or later and edition 2024. The private npm package in this repository stages the compiler sources. Host packages distribute the command binary. Rust is one of the [four targets in Tsonic 0.3.0](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use).
@@ -19,12 +19,15 @@ name = "app"
 path = "out/rust/main.rs"
 ```
 
-Install the command and add the runtime crate from the installed backend.
+Install the command and add the runtime and platform crates from the installed packages.
 
 ```sh
 npm install --save-dev tsonic @tsonic/rust
 npx tsonic new rust
+npm install @tsonic/common
 cargo add --path node_modules/@tsonic/rust/runtime
+cargo add --path node_modules/@tsonic/platform-rust
+cargo add libc@0.2
 cargo fetch
 npx tsonic check rust
 npx tsonic build rust
@@ -33,7 +36,7 @@ cargo run --release --bin app
 
 The default Cargo panic strategy works. Imported crates require Cargo
 and `rustdoc`. For standard library imports install `rust-src` or matching
-`rust-docs-json` for your toolchain. See [native dependencies](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/rust/libraries.md).
+`rust-docs-json` for your toolchain. See [libraries and crates](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/rust/libraries.md).
 
 ## Import a Rust value
 
@@ -67,7 +70,9 @@ import { spawn } from "common:threads";
 export function main(): void {
     const value: int32 = 41;
     const thread = spawn<int32>(() => value + 1);
-    if (move(thread).join() !== 42) throw new Error("wrong result");
+    if (move(thread).join() !== 42) {
+        throw new Error("wrong result");
+    }
 }
 ```
 
@@ -78,5 +83,4 @@ export function main(): void {
 - [Shared specification coverage](design/coverage.md)
 - [Decisions](docs/decisions.md)
 - [Work](docs/work.md)
-- [Libraries](docs/libraries.md)
 - [Measurements](design/measurements.md)

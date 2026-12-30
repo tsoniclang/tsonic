@@ -109,7 +109,7 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `IMPL01` | Provide the missing public instance method. |
 | `IMPL02` | Match the interface method's parameter, receiver and result contracts. |
 | `OP01` | Name an available [operator](../types/operators.md) in square brackets. |
-| `OP02` | Check that the operator is public and static. |
+| `OP02` | Make an arithmetic operator public and static. Give an [access method](../types/operators.md#give-access-to-the-content-with-value) the receiver, inputs and result that it needs. |
 | `OP03` | Match the operands and result of the declared operator. |
 
 ## Functions and calls
@@ -175,7 +175,7 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `ATTR03` | Use constant arguments that select one signature and a unique name for each C symbol. |
 | `CONST01` | State a type so that inferring it no longer depends on itself. |
 | `CONST02` | Break the dependency between unfinished constant values. |
-| `CONST03` | Use a calculation and result the compiler can [evaluate](../compile-time/comptime.md). |
+| `CONST03` | Use a calculation and result the compiler can [evaluate](../compile-time/comptime.md). For an integer result outside its type, choose a larger type or [wrapping](../basics/arithmetic.md#overflow-in-constants). |
 | `CONST04` | Check the reported failure in the required calculation. |
 | `AST01` | Inspect the type or expression during compilation. |
 | `AST02` | Choose a type supported by [type inspection](../compile-time/ast.md). |
@@ -272,7 +272,6 @@ command and compiler version in the report.
 | --- | --- |
 | `JS_ASYNC01` | Await the task, hand it to another owner or start background work. |
 | `JS_ASYNC02` | Put a value that a promise would unwrap into a record before returning or yielding it. |
-| `JS_ASYNC03` | Start the async sequence or transfer it to an owner that will. |
 | `JS_ATTR` | Move a native symbol or imported attribute to a file for a target that supports it. |
 | `JS_EXPORT` | Choose distinct export names and union members a JavaScript caller can distinguish. |
 | `JS_PROVIDER` | Check the native module path and the names it exports. |

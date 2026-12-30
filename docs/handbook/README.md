@@ -83,6 +83,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Maps](collections/maps.md)
 - [Sets](collections/sets.md)
 - [Collections of your own](collections/indexed.md)
+- [A loop over a class of your own](collections/cursors.md)
 - [Blocks and cells](collections/blocks.md)
 - [Walk a tree](collections/trees.md)
 
@@ -138,6 +139,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Producing a sequence](concurrency/sequences.md)
 - [Waiting for a sequence](concurrency/async-sequences.md)
 - [Threads and data races](concurrency/threads.md)
+- [Channels and scoped threads](concurrency/channels.md)
 - [Reading and writing an atomic value](concurrency/atomic.md)
 - [Mutex guards and condition variables](concurrency/locks.md)
 - [Sharing ownership](concurrency/shared.md)
@@ -166,6 +168,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Writing a source library](modules/writing-libraries.md)
 - [Binding a platform operation](modules/platform-bindings.md)
 - [Declaring an outside function](modules/external.md)
+- [Choosing a native form](modules/native-forms.md)
 - [Writing a native file](modules/native-files.md)
 - [Classes from outside the program](modules/external-classes.md)
 - [Checking a condition before an unsafe call](modules/unsafe.md)
@@ -257,3 +260,4 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Compiler errors](reference/errors.md)
 - [Limits on programs and compilation](reference/limits.md)
 - [Compilation targets](reference/targets.md)
+- [Parameters and borrows in the generated code](reference/generated-code.md)

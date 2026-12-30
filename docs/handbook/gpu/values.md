@@ -57,7 +57,8 @@ The input here holds `bfloat16` values. Use a `float32` scale and a separate `bf
 The next example multiplies four pairs at each index. Each thread sums its vector. One lane per [wave](groups.md#work-within-a-wave) adds the wave's sum to the same zeroed element. Use devices with `waves` and `atomicFloat`. Supply buffers of equal length for `a` and `b`.
 
 ```ts {file="dot.ts" result="compiles"}
-import { type Buffer, type Gpu, type Vector } from "gpu:core";
+import { type Buffer, type Gpu } from "gpu:core";
+import { type Vector } from "@tsonic/simd";
 
 // Dot product: four numbers at once, one sum for each wave, one atomic
 // addition for each wave.

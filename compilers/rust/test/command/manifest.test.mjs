@@ -128,6 +128,11 @@ tsonic_runtime.workspace=true`;
     assert.match(manifest(folder)[0], /workspace.package.edition/);
 });
 
+// The entries of the common library in new settings. These projects do not install it.
+const common = {
+    autoImport: ["lang:defaults", "common:prelude"],
+    slash: { module: "common:pattern", export: "literal" },
+};
 const withoutTools = { ...process.env, PATH: "" };
 
 function setupText(lines) {
@@ -154,6 +159,7 @@ test("version, help and package creation need neither a Cargo project nor tools"
         assert.deepEqual(JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8")), {
             main: "src/main.ts",
             targets: ["rust"],
+            ...common,
         });
         assert.match(readFileSync(join(root, "src/main.ts"), "utf8"), /export function main/);
         const config = JSON.parse(readFileSync(join(root, "tsconfig.json"), "utf8"));
@@ -435,7 +441,9 @@ test("a source library needs the Rust tools but only needs a manifest for a crat
         assert.deepEqual(JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8")), {
             name: "tools",
             targets: ["rust"],
+            ...common,
         });
+        writeFileSync(join(root, "tsonic.json"), JSON.stringify({ name: "tools", targets: ["rust"] }));
         const source = join(root, "src/index.ts");
         assert.equal(readFileSync(source, "utf8"), "");
         writeFileSync(source, "export function two(): int32 { return 2; }");
@@ -460,6 +468,7 @@ test("both kinds of output validate Cargo even with no native imports", async ()
     for (const cmd of await commandsForInputs()) {
         const root = temporaryDirectory("rust output ");
         commandResult(cmd, root, "new", 0, withoutTools);
+        writeFileSync(join(root, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
         supplyRuntime(root);
         missingCargo(cmd, root);
         const exports = { "src/main.ts": ["main"] };

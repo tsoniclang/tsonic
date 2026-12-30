@@ -37,7 +37,9 @@ export async function main(): Task<void> {
     const thread = spawn<int32>(() => 21);
     const first = move(thread).join();
     const sum = await pooled<int32>(() => first + 21);
-    if (sum !== 42) throw new Error("thread result");
+    if (sum !== 42) {
+        throw new Error("thread result");
+    }
 }
 ```
 

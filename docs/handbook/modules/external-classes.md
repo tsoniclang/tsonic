@@ -10,12 +10,6 @@ spec: ["BOUNDARIES.md"]
 | --- | --- |
 | `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
 
-For the C# or Rust version of each project, use the [C#](../csharp/native-files.md)
-or [Rust](../rust/native-files.md) setup. Choose just that target in
-`tsonic.json`. Keep the annotated Tsonic declarations and the caller.
-Use the implementation for that target and the corresponding
-[platform run command](../command-line/build.md).
-
 An external class describes operations supplied by another language. It cannot set a static constant in its declaration.
 
 ```ts {file="printer.ts" refused="SYN06"}
@@ -40,9 +34,15 @@ export function fits(columns: int32): boolean { return columns <= width; }
 
 A handle lets the program call methods on an object the library owns. Here a label printer keeps its last ticket number in a JavaScript object or in a counter shared by the Mojo handles. The Tsonic declaration gives callers the constructor and two methods. It exposes no field.
 
-```ts {file="printer.ts" project="tickets"}
+```ts {file="printer.js.ts" project="tickets" target="js"}
+import { Printer as Host } from "./native/printer.js";
+import { attr, native } from "lang:attributes";
 import { Copy } from "lang:capabilities";
-
+attr(native({ binds: Host, category: "handle", identity: true }), {
+    constructor: native({ thread: "program", requires: "nothing" }),
+    issue: native({ thread: "program", requires: "nothing" }),
+    count: native({ thread: "program", requires: "nothing" })
+});
 export declare class Printer implements Copy {
     constructor(prefix: string);
     issue(): string;
@@ -54,15 +54,15 @@ export declare class Printer implements Copy {
 
 ## Describe the class and its members
 
-The first argument describes the class. The second maps `constructor` and method names to their contracts. Each member follows the rules for an [external function](external.md).
+The first argument describes the class. `binds` names the imported class. The second argument maps `constructor` and method names to their contracts. Each member follows the rules for an [external function](external.md).
 
 This printer works on the program thread. Giving the class identity allows `===` to compare two handles. It does not make the object safe to send to another thread.
 
 ## Implement the visible methods
 
-The [native file](native-files.md) exports the class under the declared name. The object stores its own number. The Tsonic caller reads it by calling `count` each time it needs the current value.
+The [native file](native-files.md) exports the class. Its methods have the declared names. The object stores its own number. The Tsonic caller reads it by calling `count` each time it needs the current value.
 
-```js {file="src/printer.mjs" project="tickets" target="js"}
+```js {file="src/native/printer.js" project="tickets" target="js"}
 export class Printer {
     constructor(prefix) {
         this.prefix = prefix;
@@ -83,7 +83,23 @@ export class Printer {
 }
 ```
 
-For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+The other targets repeat the declaration with their own import.
+
+```ts {file="printer.mojo.ts" project="tickets" target="mojo"}
+import { Printer as Host } from "./printer.mojo";
+import { attr, native } from "lang:attributes";
+import { Copy } from "lang:capabilities";
+attr(native({ binds: Host, category: "handle", identity: true }), {
+    constructor: native({ thread: "program", requires: "nothing" }),
+    issue: native({ thread: "program", requires: "nothing" }),
+    count: native({ thread: "program", requires: "nothing" })
+});
+export declare class Printer implements Copy {
+    constructor(prefix: string);
+    issue(): string;
+    count(): int32;
+}
+```
 
 ```mojo {file="src/__init__.mojo" project="tickets" target="mojo"}
 # Native files of the application.
@@ -120,33 +136,58 @@ In C# the printer is a reference type. In Rust, cloning a printer
 shares its counter. The equality check compares the identity of that
 counter, so two printers with the same prefix remain distinct.
 
-C# file `src/printer.cs`
+```ts {file="printer.csharp.ts" project="tickets" target="csharp"}
+import { Printer as Host } from "./printer.cs";
+import { attr, native } from "lang:attributes";
+import { Copy } from "lang:capabilities";
+attr(native({ binds: Host, category: "handle", identity: true }), {
+    constructor: native({ thread: "program", requires: "nothing" }),
+    issue: native({ thread: "program", requires: "nothing" }),
+    count: native({ thread: "program", requires: "nothing" })
+});
+export declare class Printer implements Copy {
+    constructor(prefix: string);
+    issue(): string;
+    count(): int32;
+}
+```
 
 ```csharp {file="src/printer.cs" project="tickets" target="csharp"}
 using System.Globalization;
 
-public static class printer
+public sealed class Printer(string prefix)
 {
-    public sealed class Printer(string prefix)
+    private int last;
+
+    public string issue()
     {
-        private int last;
-
-        public string issue()
+        if (last == int.MaxValue)
         {
-            if (last == int.MaxValue)
-            {
-                throw new Exception("No tickets left");
-            }
-            last++;
-            return prefix + last.ToString(CultureInfo.InvariantCulture);
+            throw new Exception("No tickets left");
         }
-
-        public int count() => last;
+        last++;
+        return prefix + last.ToString(CultureInfo.InvariantCulture);
     }
+
+    public int count() => last;
 }
 ```
 
-Rust file `src/printer.rs`
+```ts {file="printer.rust.ts" project="tickets" target="rust"}
+import { Printer as Host } from "./printer.rs";
+import { attr, native } from "lang:attributes";
+import { Copy } from "lang:capabilities";
+attr(native({ binds: Host, category: "handle", identity: true }), {
+    constructor: native({ thread: "program", requires: "nothing" }),
+    issue: native({ thread: "program", requires: "nothing" }),
+    count: native({ thread: "program", requires: "nothing" })
+});
+export declare class Printer implements Copy {
+    constructor(prefix: string);
+    issue(): string;
+    count(): int32;
+}
+```
 
 ```rust {file="src/printer.rs" project="tickets" target="rust"}
 use std::cell::Cell;
@@ -249,17 +290,10 @@ An external owner describes anything it keeps from the program with private fiel
 
 ## Copy a value independently
 
-A value with public fields must remain usable when a copy holds only the fields. See [native values in JavaScript](../javascript/libraries.md#native-values-and-owners). Mojo calls an instance method on a struct containing the two fields.
+A value with public fields must remain usable when a copy holds only the fields. See [native values in JavaScript](../javascript/libraries.md#native-values-and-owners). On JavaScript the method is a static function that receives the value.
 
-```ts {file="point.ts" project="point" call="sample()" gives="9"}
-import { Copy } from "lang:capabilities";
-
-export declare class Point implements Copy {
-    x: int32;
-    y: int32;
-    constructor(x: int32, y: int32);
-    sum(): int32;
-}
+```ts {file="sample.ts" project="point" call="sample()" gives="9"}
+import { Point } from "./point.ts";
 
 export function sample(): int32 {
     const original = new Point(4, 5);
@@ -269,14 +303,52 @@ export function sample(): int32 {
 }
 ```
 
-```js {file="src/point.mjs" project="point" target="js"}
+```ts {file="point.js.ts" project="point" target="js"}
+import { Point as Host } from "./native/point.js";
+import { attr, native } from "lang:attributes";
+import { Copy } from "lang:capabilities";
+attr(native({ binds: Host, category: "value" }), {
+    constructor: native({ thread: "any", requires: "nothing" }),
+    sum: native({
+        thread: "any", requires: "nothing",
+        receiver: { escapes: "no" }
+    })
+});
+export declare class Point implements Copy {
+    x: int32;
+    y: int32;
+    constructor(x: int32, y: int32);
+    sum(): int32;
+}
+```
+
+```js {file="src/native/point.js" project="point" target="js"}
 export class Point {
     constructor(x, y) { this.x = x; this.y = y; }
     static sum(point) { return (point.x + point.y) | 0; }
 }
 ```
 
-For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+Mojo calls an instance method on a struct containing the two fields.
+
+```ts {file="point.mojo.ts" project="point" target="mojo"}
+import { Point as Host } from "./point.mojo";
+import { attr, native } from "lang:attributes";
+import { Copy } from "lang:capabilities";
+attr(native({ binds: Host, category: "value" }), {
+    constructor: native({ thread: "any", requires: "nothing" }),
+    sum: native({
+        thread: "any", requires: "nothing",
+        receiver: { escapes: "no" }
+    })
+});
+export declare class Point implements Copy {
+    x: int32;
+    y: int32;
+    constructor(x: int32, y: int32);
+    sum(): int32;
+}
+```
 
 ```mojo {file="src/__init__.mojo" project="point" target="mojo"}
 # Native files of the application.
@@ -298,22 +370,53 @@ struct Point(ImplicitlyCopyable):
 The C# structure and the Rust value both store two independent
 coordinates. Copying either value copies both numbers.
 
-C# file `src/point.cs`
-
-```csharp {file="src/point.cs" project="point" target="csharp"}
-public static class point
-{
-    public struct Point(int a, int b)
-    {
-        public int x = a;
-        public int y = b;
-
-        public readonly int sum() => x + y;
-    }
+```ts {file="point.csharp.ts" project="point" target="csharp"}
+import { Point as Host } from "./point.cs";
+import { attr, native } from "lang:attributes";
+import { Copy } from "lang:capabilities";
+attr(native({ binds: Host, category: "value" }), {
+    constructor: native({ thread: "any", requires: "nothing" }),
+    sum: native({
+        thread: "any", requires: "nothing",
+        receiver: { escapes: "no" }
+    })
+});
+export declare class Point implements Copy {
+    x: int32;
+    y: int32;
+    constructor(x: int32, y: int32);
+    sum(): int32;
 }
 ```
 
-Rust file `src/point.rs`
+```csharp {file="src/point.cs" project="point" target="csharp"}
+public struct Point(int a, int b)
+{
+    public int x = a;
+    public int y = b;
+
+    public readonly int sum() => x + y;
+}
+```
+
+```ts {file="point.rust.ts" project="point" target="rust"}
+import { Point as Host } from "./point.rs";
+import { attr, native } from "lang:attributes";
+import { Copy } from "lang:capabilities";
+attr(native({ binds: Host, category: "value" }), {
+    constructor: native({ thread: "any", requires: "nothing" }),
+    sum: native({
+        thread: "any", requires: "nothing",
+        receiver: { escapes: "no" }
+    })
+});
+export declare class Point implements Copy {
+    x: int32;
+    y: int32;
+    constructor(x: int32, y: int32);
+    sum(): int32;
+}
+```
 
 ```rust {file="src/point.rs" project="point" target="rust"}
 #[derive(Clone, Copy)]

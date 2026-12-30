@@ -51,10 +51,10 @@ Set `current` to the absolute path of `compilers/shared` and `release`
 to the absolute path of the second pair's frontend directory. The current JavaScript compiler is in `compilers/js`.
 
 1. The [historical frontend](https://github.com/tsoniclang/tsonic/tree/6d8543d7278b5901400040101dc6cdf2eec25a52)
-   and [historical target](https://github.com/tsoniclang/tsonic/tree/main/compilers/js) at its original revision `ef5b8df65345deaf6440e1c672035b8addc502e4`
+   and [historical target](https://github.com/tsoniclang/tsonic/tree/ef5b8df65345deaf6440e1c672035b8addc502e4)
    build the original compiler with TypeScript and their original npm locks.
 2. The [release frontend](https://github.com/tsoniclang/tsonic/tree/e516cbedfe41079f86e44dccb8473f5392f4ded5)
-   and [release target](https://github.com/tsoniclang/tsonic/tree/main/compilers/js) at its original revision `2d2cfb5fad10942e4f2091e89132cffcbf380807`
+   and [release target](https://github.com/tsoniclang/tsonic/tree/2d2cfb5fad10942e4f2091e89132cffcbf380807)
    use that compiler to produce the 0.2.0 files. This pair also contains
    the historical archive writer.
 
@@ -148,7 +148,6 @@ program in `dist/compiler`, which `dist/start.mjs` starts. The command can build
 [guide of the backend](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/docs/rebuild.md#the-command) has the commands.
 
 The [exporter](../../compilers/shared/scripts/frontend-project.mjs) writes the sources of the frontend and the declarations of its external
-functions. Use new folders for each run. The backend has a [list of the files](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/docs/rebuild.md#without-a-checkout)
-for a rebuild without the repositories and without any installed package.
+functions. Use new folders for each run.
 
 To build without a network, set `TSONIC_BOOTSTRAP` as described above for both builds.

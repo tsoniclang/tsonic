@@ -10,12 +10,12 @@ Install `@tsonic/simd` with npm for all four targets. A vector has a
 fixed number of elements. A single operation in Tsonic can take several machine
 instructions.
 
-| Target | Platform setup and execution |
+| Target | How the operations run |
 | --- | --- |
 | [JavaScript](../javascript/build.md) | Node runs the operations one element at a time. Use an ordinary loop when speed matters. |
 | [Mojo](../mojo/build.md) | The CPU implementation uses Mojo SIMD types. It needs no GPU. |
-| [C#](../csharp/libraries.md) | Run `dotnet add reference node_modules/@tsonic/simd/simd.csproj`, then `dotnet restore`. Hardware acceleration depends on the processor, operation and element type. |
-| [Rust](../rust/libraries.md) | Run `cargo add --path node_modules/@tsonic/simd`, then `cargo fetch`. The crate uses fixed arrays. The optimizer can combine operations on adjacent elements in a release build. |
+| [C#](../csharp/libraries.md) | The operations use `System.Runtime.Intrinsics` where a vector type fits. Hardware acceleration depends on the processor, operation and element type. |
+| [Rust](../rust/libraries.md) | The vectors are fixed arrays. The optimizer can combine operations on adjacent elements in a release build. |
 
 To compare a loop and a vector operation, check their answers on the
 same input first. Measure the calculation separately from reading the

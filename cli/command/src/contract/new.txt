@@ -1,4 +1,12 @@
 == new makes an application that can be built
+-- installed
+common@1 ext/common
+-- ext/common/tsonic.json
+{ "name": "common:", "targets": ["x"] }
+-- ext/common/src/prelude.ts
+export const unit: int32 = 1;
+-- ext/common/src/pattern.ts
+export function literal(source: string, flags: string): string { return source + flags; }
 $ new
 > Wrote tsonic.json
 > Wrote src/main.ts
@@ -7,11 +15,14 @@ $ new
 > example init
 > In tsonic.json use "targets": ["x"]
 > https://tsonic.org/handbook/example/build/
+> Run npm install @tsonic/common
 = 0
 + tsonic.json
 {
     "main": "src/main.ts",
-    "targets": ["x"]
+    "targets": ["x"],
+    "autoImport": ["lang:defaults", "common:prelude"],
+    "slash": { "module": "common:pattern", "export": "literal" }
 }
 + tsconfig.json
 {
@@ -41,6 +52,14 @@ $ build
 = 0
 
 == new rejects invalid names without writing and then makes a library
+-- installed
+common@1 ext/common
+-- ext/common/tsonic.json
+{ "name": "common:", "targets": ["x"] }
+-- ext/common/src/prelude.ts
+export const unit: int32 = 1;
+-- ext/common/src/pattern.ts
+export function literal(source: string, flags: string): string { return source + flags; }
 $ new --library tsonic:demo
 ! Names that begin with tsonic belong to no library.
 = 2
@@ -61,11 +80,14 @@ $ new --library node:
 > example init
 > In tsonic.json use "targets": ["x"]
 > https://tsonic.org/handbook/example/build/
+> Run npm install @tsonic/common
 = 0
 + tsonic.json
 {
     "name": "node:",
-    "targets": ["x"]
+    "targets": ["x"],
+    "autoImport": ["lang:defaults", "common:prelude"],
+    "slash": { "module": "common:pattern", "export": "literal" }
 }
 + tsconfig.json
 {
@@ -93,6 +115,21 @@ $ check
 > Checked 1 modules
 = 0
 
+== new names the common library only if package.json does not
+-- package.json
+{ "devDependencies": { "@tsonic/common": "0.3.0" } }
+$ new
+> Wrote tsonic.json
+> Wrote src/main.ts
+> Wrote tsconfig.json
+> Set up the platform project yourself.
+> example init
+> In tsonic.json use "targets": ["x"]
+> https://tsonic.org/handbook/example/build/
+= 0
++ package.json
+{ "devDependencies": { "@tsonic/common": "0.3.0" } }
+
 == new writes nothing if its source is there
 -- src/main.ts
 mine
@@ -115,6 +152,7 @@ $ new
 > example init
 > In tsonic.json use "targets": ["x"]
 > https://tsonic.org/handbook/example/build/
+> Run npm install @tsonic/common
 = 0
 + tsconfig.json
 mine

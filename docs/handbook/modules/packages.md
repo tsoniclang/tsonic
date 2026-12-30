@@ -20,26 +20,13 @@ For JavaScript, add the source library for Node in the folder containing your ap
 npm install @tsonic/node-js
 ```
 
-For Mojo, run `npm install @tsonic/node-native` in the [project folder](../mojo/build.md#setup).
-
-For C#, install the package and reference its project.
+For Mojo, C# and Rust, install the native package instead.
 
 ```sh
 npm install @tsonic/node-native
-dotnet add reference node_modules/@tsonic/node-native/node-native.csproj
-dotnet restore
 ```
 
-For Rust, install the package and add its crate.
-
-```sh
-npm install @tsonic/node-native
-cargo add --path node_modules/@tsonic/node-native
-cargo fetch
-```
-
-The example uses `node:path`. Other modules can need additional
-[Cargo features](../rust/libraries.md#enable-the-features-you-use).
+Both packages are Tsonic source. The platform project needs no entry for them. For packages with native files see [C#](../csharp/libraries.md) and [Rust](../rust/libraries.md).
 
 Import one function in `src/main.ts`. The program checks that `basename` keeps just the file name.
 
@@ -65,7 +52,7 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
-Use `dotnet run -c Release` on C# or `cargo run --release` on Rust.
+On C# run the `dotnet build` line that Tsonic printed and then `dotnet run -c Release --no-build`. On Rust run `cargo run --release`.
 
 This test finishes without output. To print the result, install the globals package and use the [console](../libraries/process.md).
 
@@ -88,8 +75,7 @@ together on JavaScript.
 npm install @tsonic/globals-js @tsonic/json
 ```
 
-Choose the globals package from your target’s row. Follow the linked
-instructions to add SDK or Cargo dependencies for both packages.
+Choose the globals package from your target’s row.
 
 A name ending in `:` supplies the modules that start with it. A library with an ordinary name supplies that name and paths below it. Importing the name alone chooses its `index.ts`.
 

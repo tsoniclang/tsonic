@@ -66,8 +66,10 @@ Driver.Run(async () =>
 
 ## Check the result
 
+Run the `dotnet build` line that Tsonic printed, then start the program.
+
 ```sh
-dotnet run -c Release
+dotnet run -c Release --no-build
 ```
 
 The parcel weighs 31 grams. Four boxes cost 325 cents. The last count

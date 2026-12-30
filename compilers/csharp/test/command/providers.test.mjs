@@ -64,7 +64,7 @@ test("same module and member names in two provider packages stay distinct", () =
     invoke(cwd, "new", 0);
     application(cwd, { restore: false });
     const project = join(cwd, "Example.csproj");
-    const dependencies = {};
+    const dependencies = { "@tsonic/common": "*" };
     const references = [];
     for (const [prefix, name, value] of [
         ["one", "one-lib", 1],

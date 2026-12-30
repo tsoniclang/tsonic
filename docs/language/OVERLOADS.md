@@ -177,8 +177,8 @@ from it as a call chooses from the functions with one name.
 class Lines {
     private items: string[];
     constructor() { this.items = []; }
-    add(this: mut<Lines>, text: string): void { this.items.add(text); }
-    add(this: mut<Lines>, number: int32): void { this.items.add(`${number}`); }
+    add(this: mut<Lines>, text: string): void { this.items.push(text); }
+    add(this: mut<Lines>, number: int32): void { this.items.push(`${number}`); }
 }
 ```
 

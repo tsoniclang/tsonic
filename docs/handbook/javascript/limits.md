@@ -34,16 +34,42 @@ JavaScript manages the storage for ordinary lists, maps and sets. Calling `reser
 
 JavaScript supplies a `Uint8Array` for a byte array. For a writable number, pass the object and the key of the place to change. The [library manifest](embedding.md) lists the inputs and results for each selected function.
 
-```ts {file="packet.ts" call="first(new Uint8Array([42, 17]))" gives="42" target="js"}
-export function first(bytes: uint8[2]): uint8 {
-    return bytes[0];
+```json {file="tsonic.json" project="packet" target="js"}
+{
+    "targets": {
+        "js": { "exports": { "src/packet.ts": ["first", "count"] } }
+    }
 }
 ```
 
-```ts {file="packet.ts" call="(() => { const cell = [10]; count(cell, 0); return cell[0]; })()" gives="11" target="js"}
+```ts {file="packet.ts" project="packet" target="js"}
+export function first(bytes: uint8[2]): uint8 {
+    return bytes[0];
+}
+
 export function count(value: mut<int32>): void {
     value += 1;
 }
+```
+
+```js {file="use.mjs" project="packet" target="js"}
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const { exports } = JSON.parse(
+    readFileSync("out/js/manifest.json", "utf8")
+);
+const packet = await import("./out/js/" + exports[0].module);
+assert.equal(packet.first(new Uint8Array([42, 17])), 42);
+
+const cell = [10];
+packet.count(cell, 0);
+assert.equal(cell[0], 11);
+```
+
+```sh {project="packet" target="js"}
+npx tsonic build
+node use.mjs
 ```
 
 A library build includes [TypeScript declarations](first-library.md#use-the-library-from-typescript) for selected exports.
@@ -88,10 +114,10 @@ A pending request can delay the return of an async iterator indefinitely. If an 
 At the closing brace of `main`, the program still owns `pending`. The compiler refuses this exit.
 
 ```ts {file="backup.ts" target="js" entry="main" refused="JS_ASYNC01"}
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 export function main(): void {
-    const pending = schedulerWait(100);
+    const pending = wait(100);
 }
 ```
 
@@ -112,7 +138,6 @@ A program can pass the language checks and still have an interface that JavaScri
 | --- | --- |
 | `JS_ASYNC01` | Await the task, pass it on or start [background work](../concurrency/tasks.md#run-work-in-the-background). |
 | `JS_ASYNC02` | Promise resolution would unwrap this value. Put it in a record before returning or yielding it. A separate class method called `then` is safe. |
-| `JS_ASYNC03` | Start the async sequence with a loop or pass it on to an owner that will. |
 | `JS_ATTR` | Keep `cname` and imported native attributes in a file for a target that supports them. |
 | `JS_EXPORT` | Select an application entry or concrete library functions. Give each export a distinct name. Avoid `then` because a dynamic import uses promises. JavaScript must be able to distinguish the members of each union in the signature. |
 | `JS_PROVIDER` | Check the [native file](../modules/native-files.md) and the operations it exports. |

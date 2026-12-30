@@ -6,36 +6,41 @@ spec: ["BOUNDARIES.md", "LANGUAGE.md"]
 
 ## Give a program a native function
 
-In the [application project](build.md), put this declaration in `src/render.ts`.
+In the [application project](build.md), put the implementation in
+`src/render.cs`. Use a public static method on a public static class.
+Choose any class name and namespace.
+
+```csharp
+public static class Render
+{
+    public static int Half(int n) => n / 2;
+}
+```
+
+Put the declaration in `src/render.csharp.ts`. Import the class from the
+file and name the method in `binds`.
 
 ```ts sketch
+import { Render } from "./render.cs";
 import { attr, native } from "lang:attributes";
-attr(native({ thread: "any", requires: "nothing", fails: false }), {
+attr(native({
+    binds: Render.Half, thread: "any",
+    requires: "nothing", fails: false
+}), {
     n: native({ keeps: false, escapes: "no" })
 });
 export declare function half(n: int32): int32;
-```
-
-Put its implementation in `src/render.cs`.
-Use a public static method on a public static class in the global
-namespace. For a file in a subfolder, join the path components below
-`src` with underscores, as in `text_render` for `src/text/render.cs`.
-
-```csharp
-public static class render
-{
-    public static int half(int n) => n / 2;
-}
 ```
 
 The attribute on `half` states which threads may call the operation
 and what it requires, retains and returns. This operation keeps
 nothing, has no precondition and cannot fail.
 
-Replace `src/main.ts` with this caller.
+Replace `src/main.ts` with this caller. The import leaves out the suffix
+of the target.
 
 ```ts sketch
-import { half } from "./render";
+import { half } from "./render.ts";
 
 export function main(): void {
     if (half(42) !== 21) {
@@ -47,7 +52,11 @@ export function main(): void {
 ```sh
 npx tsonic check
 npx tsonic build
-dotnet build -c Release
+```
+
+Run the `dotnet build` line that Tsonic printed, then start the program.
+
+```sh
 dotnet run -c Release --no-build
 ```
 
@@ -55,10 +64,25 @@ The application exits silently. The [rules](../modules/external.md)
 describe the contract with the caller. Keep the declaration, the
 implementation and the rules together when you change it.
 
-A program uses the global namespace. A package supplies a namespace of
-its own. The SDK can warn with `CS8981` about the lowercase class names
-`render` and `index` in these examples. The class name follows the file
-path. Rename both together when choosing a different name.
+## Name the parts of a C# file
+
+| C# source | Name to import |
+| --- | --- |
+| `public static class Render` | `Render`, in any namespace |
+| `public struct Point` | `Point` |
+| `class Printer` inside `class Shop` | `Shop_Printer` |
+| `Box<T>` beside `Box` | `Box_1` |
+
+Import a public class to call its methods directly, without a declaration.
+The compiler reads the C# signatures. It cannot read promises about threads
+and safety there, so such a call needs [`unsafe`](../modules/unsafe.md).
+
+## Use unsafe C# in a native file
+
+A native file may contain `unsafe` blocks. The build compiles such a file
+apart from your project, so the project does not need `AllowUnsafeBlocks`.
+The declaration has to state the condition of each such method in
+`requires`. The author of the file is responsible for the code in the block.
 
 ## Pass a nested value
 
@@ -90,7 +114,7 @@ the platform needs after installation.
 {
     "name": "@parcel/box-count",
     "version": "1.0.0",
-    "files": ["src", "tsonic.json", "BoxCount.csproj"]
+    "files": ["src", "tsonic.json"]
 }
 ```
 
@@ -103,78 +127,53 @@ Create `tsonic.json` with the same package name.
 }
 ```
 
-The package entry is `src/index.ts`.
+Put the implementation in `src/boxes.cs`. A package gives its classes a
+namespace, so that two packages can use the same class name.
+
+```csharp
+namespace Parcel.BoxCount;
+
+public static class Boxes
+{
+    public static uint Count(uint items) => items / 12;
+}
+```
+
+The package entry is `src/index.ts`. This package has only the C# target,
+so the file needs no suffix.
 
 ```ts sketch
+import { Boxes } from "./boxes.cs";
 import { attr, native } from "lang:attributes";
-attr(native({ thread: "any", requires: "nothing", fails: false }), {
+attr(native({
+    binds: Boxes.Count, thread: "any",
+    requires: "nothing", fails: false
+}), {
     items: native({ escapes: "no", keeps: false })
 });
 export declare function count(items: uint32): uint32;
 ```
 
-The divisor is always
-twelve. A nonnegative input in range always produces a result in range.
+The divisor is always twelve. A nonnegative input in range always
+produces a result in range. The application compiles the C# file together
+with the generated code.
 
-### Derive the package namespace
-
-Put the implementation in `src/index.cs`. Each native file of this
-package uses the same file-scoped namespace.
-
-```csharp
-namespace parcel.box_count;
-
-public static class index
-{
-    public static uint count(uint items) => items / 12;
-}
-```
-
-The npm name determines the namespace. Remove the initial `@`, split
-on `/` and join the parts with dots. In each part replace characters
-that cannot occur in a C# name with `_`. Prefix a leading digit with
-`_` and escape a C# keyword with `@`. Thus `@parcel/box-count` becomes
-`parcel.box_count`. The file path gives the static class name, just as
-it does in a program.
-
-These rules apply when building a package at its own root and when
-using it as a dependency. Two packages can both supply an `index` class
-in different namespaces. Names like `box-count` and `box_count` in the
-same npm scope collide. A missing or wrong namespace or a collision
-gives `CSHARP_LINK`. Keep a type private to the package that defines it.
-Copying its source into another namespace creates a different CLR type.
-
-Create `BoxCount.csproj`. Only the native sources belong in this
-provider project.
-
-```xml
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
-    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-  </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="src/**/*.cs" />
-  </ItemGroup>
-</Project>
-```
+If the C# code needs packages from NuGet, add a `.csproj` at the package
+root and list it in `files`. The application then adds a reference to that
+project with `dotnet add reference`.
 
 ## Pack and test the installed files
 
-From `box-count`, build the native project and make a local npm archive.
+From `box-count`, make a local npm archive.
 
 ```sh
-dotnet build -c Release
 npm pack
 ```
 
-Back at the application root, install that archive. Use the
-installed copy for the platform dependency too.
+Back at the application root, install that archive.
 
 ```sh
 npm install ../box-count/parcel-box-count-1.0.0.tgz
-dotnet add reference node_modules/@parcel/box-count/BoxCount.csproj
-dotnet restore
 ```
 
 Replace `src/main.ts` in the application with this program.
@@ -192,8 +191,13 @@ export function main(): void {
 ```sh
 npx tsonic check
 npx tsonic build
-dotnet run -c Release
 ```
 
-The application exits without printing anything. After changing the package, rebuild it,
+Run the `dotnet build` line that Tsonic printed, then start the program.
+
+```sh
+dotnet run -c Release --no-build
+```
+
+The application exits without printing anything. After changing the package,
 pack and install the new version and run the application again.

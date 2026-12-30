@@ -113,13 +113,16 @@ Then set up Tsonic and emit source.
 With several backends installed use `npx tsonic new csharp`. The user
 then compiles and runs the application separately.
 
-    dotnet build -c Release
+    dotnet build -c Release -p:CustomAfterMicrosoftCommonTargets=out/csharp/Tsonic.targets
     dotnet run -c Release --no-build
+
+The first line is the one that `build` prints. It names `Tsonic.targets`
+only if this file was written, otherwise it is `dotnet build -c Release`.
 
 For a native executable use `dotnet publish -c Release -o publish` and
 run `./publish/app`. For C# callers use `dotnet new classlib -n app -o . -f net11.0`,
 remove Class1.cs, use the same properties and exclusion, select exports
-and run `dotnet build -c Release`. No Main is emitted for that case.
+and run the printed `dotnet build` line. No Main is emitted for that case.
 
 Install @tsonic/node-native for node: and @tsonic/globals-native for js:.
 Both supply Tsonic source. Resolve common, platform-csharp and the generated
@@ -181,8 +184,11 @@ a caller to accommodate generated storage or a library dependency.
    output intact. The entire folder belongs to Tsonic. Keep hand-written inputs elsewhere.
    A later successful build replaces even `bin`, `obj` and
    `publish` inside it. Move a binary to be kept elsewhere.
-5. Print `dotnet build -c Release` as text. Use the SDK only for evaluation
-   and declaration inspection. No project, targets or props file is written.
+5. Print the `dotnet build` line as text. Use the SDK only for evaluation
+   and declaration inspection. Write no project and no props file. If the
+   output needs the isolated raw storage unit described below, write
+   `Tsonic.targets` into the output folder and add
+   `-p:CustomAfterMicrosoftCommonTargets=<output>/Tsonic.targets` to the line.
 
 ### Existing inputs and SDK evaluation
 

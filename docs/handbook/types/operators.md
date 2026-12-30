@@ -151,3 +151,59 @@ export function pieces(): int32 {
 ```
 
 If one argument used `Length<Seconds>` the two choices for `U` would conflict. The [generic inference rules](../generics/inference.md) apply to these functions too.
+
+## Give access to the content with `.value`
+
+A class that holds one value can lend it through `.value`. `Rc`, `Arc` and
+the guard of a mutex do this. Define `[operators.deref]` to lend the content
+for reading. Add `[operators.derefMut]` if a user may change it.
+
+```ts {file="till.ts" call="takings()" gives="27"}
+import { operators } from "lang:arithmetic";
+
+class Till {
+    private cents: int32;
+    constructor(cents: int32) { this.cents = cents; }
+    [operators.deref](this: Till): borrow<int32, this> {
+        return this.cents;
+    }
+    [operators.derefMut](this: mut<Till>): mut<int32, this> {
+        return this.cents;
+    }
+}
+
+export function takings(): int32 {
+    let till = new Till(20);
+    till.value += 7;
+    return till.value;
+}
+```
+
+The assignment calls `derefMut` once. The `return` calls `deref`. A method
+has no other input and lends a part of its own object. `.value` cannot lend
+a result that may be `null`.
+
+Without `derefMut` the content is read-only. An assignment finds no
+member to write to.
+
+```ts {file="label.ts" refused="FIELD04"}
+import { operators } from "lang:arithmetic";
+
+class Label {
+    private words: string;
+    constructor(words: string) { this.words = words; }
+    [operators.deref](this: Label): borrow<string, this> {
+        return this.words;
+    }
+}
+
+export function rename(): void {
+    let label = new Label("Sale");
+    label.value = "Sold";
+}
+```
+
+Write `.value` each time. For example, `order.value.price` reads a field of
+the content, and `order.price` looks for a member of the class itself. The
+class cannot have another member called `value`. For access with a key, see
+[collections of your own](../collections/indexed.md).

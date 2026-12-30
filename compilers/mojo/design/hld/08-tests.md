@@ -22,7 +22,6 @@ The tests run after a piece of work is written, not after each change.
 | `support/program` | compiles the sources of a folder and writes the output | `mojo build` |
 | `support/natives` | hand-written facts and links for the native files of test programs | the package reader |
 | `support/client` | installation, build and execution of a library client, section 8 | clients and expectations |
-| `support/handbook` | assembling and running handbook projects, section 9 | reading pages |
 | `support/command` | the command, built once, and packages that it builds | |
 | `support/environment` | installed npm sources and native Pixi packages in a project | running installers |
 | `support/emission` | outputs, missing entries and emission failures for accepted cases | building Mojo |
@@ -276,13 +275,9 @@ requirements.
 
 ## 9. Handbook examples
 
-The shared compiler owns the handbook, fences and outcomes in [the handbook tests](../../../../tests/handbook). Its checker with `--target=mojo` calls `test/support/handbook.mjs` in this checkout. Use the client environment, command and printed build line of section 8. The shared checker supplies the Tsonic caller for a page, with each project's files unchanged in a separate folder. It checks each value of a list of calls separately, takes a task at each `await` and compares an error by its message. Run a program that prints, a project with its own commands or a check of acceptance or refusal in its own folder. The checker compares the exit status, output and diagnostic codes. The driver runs the printed build with `-j 1 -O1`. It implements the supported Pixi command sequences in the prepared environment. The real npm and Pixi trial is separate ([part 7](07-command.md#release-archives)).
+[Handbook examples](../../../../tests/TESTING.md#handbook-examples) describes the check. Set `TSONIC_MOJO_COMMAND` to the command compiled for Node. The client environment is that of section 8, from `support/environment`. Run the printed `mojo build` line with `-O1`. The Pixi commands of a page run in the prepared environment. The real npm and Pixi trial is separate ([part 7](07-command.md#release-archives)).
 
-Use the GPU package's `test/support/install.mjs` with the Mojo target
-for examples importing `gpu:`. It installs `@tsonic/gpu` and its dependency
-`@tsonic/simd` and
-prepares the native dependencies for the Mojo target. Other packages follow the
-ordinary client path. In the test environment, link
+In the test environment, link
 `std.mojoc` from the selected compiler and `max.mojoc` from the same
 folder when present. A compiler installation without MAX can still run
 the ordinary handbook projects. The GPU examples use the installation

@@ -11,12 +11,6 @@ spec: ["LANGUAGE.md", "RESOURCES.md", "OWNERSHIP.md"]
 | `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
 
 [Install the Node package](../modules/packages.md) for your backend.
-For Rust enable the [HTTP feature](../rust/libraries.md#enable-the-features-you-use).
-
-```sh
-cargo add --path node_modules/@tsonic/node-native --features http
-cargo fetch
-```
 
 The [Node library](../modules/packages.md) supplies both ends of an HTTP exchange. An HTTP server listens at an address and a port number. The address `127.0.0.1` accepts connections from this machine only. Request port `0` to let the system choose a free port. The result of `listen` gives the actual number.
 
@@ -72,7 +66,7 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
-For C# run `dotnet run -c Release`. For Rust run `cargo run --release`.
+For C# run the `dotnet build` line that Tsonic printed, then `dotnet run -c Release --no-build`. For Rust run `cargo run --release`.
 
 Run the following command in another terminal. Each call prints `Welcome`. Press Ctrl+C in the first terminal to stop serving.
 
@@ -143,13 +137,13 @@ If the task stops at an `await` inside `try`, closing the task runs `finally` to
 
 ```ts {file="close.ts" refused="CLOSE01"}
 import { createServer } from "node:http";
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 export async function listen(): Task<void> {
     const server = createServer();
     await server.listen(0, "127.0.0.1");
     try {
-        await schedulerWait(1);
+        await wait(1);
     } finally {
         await server.close();
     }

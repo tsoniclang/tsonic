@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { compilerIndex, loadCompiler } from "../../build/load-compiler.mjs";
 import { startText } from "../../build/first-command.mjs";
 import { unicodeError, unicodeSource } from "../support/mappings.mjs";
-import { command as program, installCommand, preludeModules } from "../support/project.mjs";
+import { command as program, installCommand, newModules, preludeModules } from "../support/project.mjs";
 
 const shared = path => import(new URL("../../../cli/command/test/" + path, import.meta.resolve("@tsonic/host/build")));
 const { casesOf, exercise, launch } = await shared("cases.mjs");
@@ -29,12 +29,12 @@ const { version } = JSON.parse(await readFile("package.json", "utf8"));
 const { checkPackages } = await shared("packages.mjs");
 checkPackages(folder, {
     name: "js",
-    preludeModules,
+    newModules,
     version,
     command,
     handbook: "javascript",
     next: "node out/js/start.mjs",
-    prepare: cwd => writeFile(join(cwd, "package.json"), '{"type":"module"}'),
+    prepare: cwd => writeFile(join(cwd, "package.json"), '{"type":"module","dependencies":{"@tsonic/common":"*"}}'),
     start: cwd => execute("out/js/start.mjs", [], cwd),
 });
 

@@ -185,7 +185,7 @@ When `factor` sees an opening parenthesis, it calls `expression` again. This [re
 Use `main.ts` as the entry file. Each call starts a fresh parser. A mistake in one expression leaves the next one available to calculate. Positions start at one and count [characters](../basics/characters.md), including spaces. A missing final token points one past the last character. A division by zero points to the slash, even if a calculation produced the zero.
 
 ```ts {file="main.ts" project="calculate" prints="14\n20\n5\n3\nCharacter 4: Division by zero\nCharacter 4: Expected a number\nCharacter 7: Expected )\nCharacter 4: Extra input\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 import { calculate } from "./calculator.ts";
 
 function show(input: string): void {

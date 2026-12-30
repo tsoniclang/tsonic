@@ -103,23 +103,21 @@ export function price(): int32 {
 }
 ```
 
-A map of numbers copies the number out of the map. A function cannot return a borrow of that temporary result.
+A map of numbers lends its values in the same way. The map cannot change while the borrow is in use. To keep a number across a change, return `int32 | null` by value. The number is then copied.
 
-```ts {file="copy.ts" refused="LOAN01"}
-function find(
-    prices: Map<string, int32>,
-    key: string
-): borrow<int32 | null, prices> {
+```ts {file="copy.ts" call="before()" gives="75"}
+function find(prices: Map<string, int32>, key: string): int32 | null {
     return prices.get(key);
 }
-```
 
-```errors
-return prices.get(key);
-       ^ LOAN01 This cannot be lent here, or the loan does not allow what is done with it. The value is made here, and only a place that exists longer can be lent. Give the value itself.
+export function before(): int32 | null {
+    let prices = new Map<string, int32>();
+    prices.set("tea", 75);
+    const old = find(prices, "tea");
+    prices.set("tea", 80);
+    return old;
+}
 ```
-
-Return `int32 | null` by value for those prices.
 
 ## Return a value that can outlive the call
 

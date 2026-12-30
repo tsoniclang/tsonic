@@ -20,6 +20,7 @@ npm init -y
 
 ```sh
 npm install --save-dev tsonic @tsonic/javascript
+npm install @tsonic/common
 npx tsonic new js
 npx tsonic build
 ```

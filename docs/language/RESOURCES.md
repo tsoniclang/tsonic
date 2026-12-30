@@ -111,7 +111,7 @@ maps release what they own.
 | `list.resize(count, value)` with a smaller count | the elements from the last one down to position `count`. The others are not touched. |
 | `list[i] = value`, `map.set(key, value)` for a key that is there | the old element or value, before the new one is installed. The place in the order stays. |
 | `list.pop()`, `list.remove(i)`, `map.remove(key)` | nothing. The caller owns the value that comes out. The later elements of a list move down by one place and keep their order. |
-| `list.add(value)`, `list.insert(i, value)`, `list.reserve(count)`, growing with `resize` | nothing. Existing elements can get another address. That is not an end of their life and runs no hook. |
+| `list.push(value)`, `list.insert(i, value)`, `list.reserve(count)`, growing with `resize` | nothing. Existing elements can get another address. That is not an end of their life and runs no hook. |
 
 The order of a map is the order of insertion. A key that is removed and
 inserted again comes last. For an entry the value is released before the key.
@@ -243,7 +243,7 @@ initialized only after evaluation and installation succeed. Before the last
 required field is installed, allow only direct initialization and operations
 on already initialized parts. No use, capture, publication or cleanup hook
 of incomplete `this`. On failure, release **only** installed fields in
-reverse [order of arrival](#construction-and-holes), using the field rule for replacement. Construction with no fields starts
+reverse order of arrival, using the field rule for replacement. Construction with no fields starts
 complete. From the instant the last field is installed the normal whole-value
 release rule applies, even if a later validation fails. A successful exit
 requires a complete receiver. Code relying on additional invariants in a
@@ -332,9 +332,11 @@ is unavailable and cannot be spent again. No automatic shared, heap,
 closure or task retention without an actual end-of-life policy. Disallow
 construction of a closed container that could never discharge a mandatory
 payload (e.g. an opaque array without a consuming traversal). A generic
-template may forward an unconstrained owned T; it cannot simply abandon
-it. Check actual storage requirements at substitution, never assume that
-an unknown T is automatically disposable. Formation of a container whose
+template may forward or release an unconstrained owned T. Check the duty
+of the actual type at each application. For example,
+`discard<T>(item: owned<T>)` with an empty body is valid by itself, and a
+call with a T that must be finished is refused (`FINISH02`). Never assume
+that an unknown T is automatically disposable. Formation of a container whose
 shape is parametrically valid may impose this finite storage obligation
 on its concrete construction; this is not permission to defer a missing
 generic operation or undeclared method requirement.

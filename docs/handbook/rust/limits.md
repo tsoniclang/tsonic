@@ -63,10 +63,9 @@ Leaving a sequence early closes its producer.
 
 ## Use native storage and attributes
 
-Supply each installed [native crate](libraries.md#install-dependencies)
-through Cargo. For example, add `node_modules/@tsonic/pointers` by path
-to use [raw pointers](pointers.md). A raw pointer carries no Rust
-lifetime proving its owner is still live.
+Install the [library](libraries.md#install-dependencies) that supplies the
+operation, for example `@tsonic/pointers` for [raw pointers](pointers.md).
+A raw pointer carries no Rust lifetime proving its owner is still live.
 
 The Rust target can express [attributes](../compile-time/attributes.md)
 such as `inline` on a function and `align` on a represented type.
@@ -116,7 +115,7 @@ Tsonic owner.
 | --- | --- |
 | `RUST_VERSION` | Check the compiler, edition, runtime and the documentation format that the reader supports. |
 | `RUST_EXPORT` | Select at least one concrete function without repeating a public name in a module. |
-| `RUST_LINK` | Check the provider path, locked dependencies, enabled features, trait bounds and native signature. |
+| `RUST_LINK` | Check the provider path, locked dependencies, trait bounds and native signature. |
 | `RUST_ATTRIBUTE` | Check the marker, declaration and location named by the diagnostic. |
 | `RUST_INTERNAL` | Report a compiler failure with the source, command, version and any reported offset. |
 | `LINK10` | Expose a smaller interface for an imported declaration with no Tsonic form. |

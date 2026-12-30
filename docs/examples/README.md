@@ -12,8 +12,10 @@ This example checks a program of two files and prints what the frontend found ou
 
 ## Read a checked program
 
+From the root of the repository, build the shared compiler and run the program.
+
 ```sh
-npm run build
+npm --prefix compilers/shared run build
 node docs/examples/inspect.mjs
 ```
 

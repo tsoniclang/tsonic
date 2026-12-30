@@ -136,18 +136,17 @@ checked conversion or the shared rules for interpolation.
 | `date` | `date/{calendar,iso,local}` for explicit Gregorian rules and offsets. `TimeZoneInfo` for applicable local conversions. Preserve years 0–99, reject nonexistent dates, interpret date alone as UTC and reject an unzoned time. No implicit normalization. |
 | `events`, `abort` | `events/{target,wake}`, `abort/handles` for delivery order, removal during dispatch, one-shot reasons and immediate observers of an already aborted action. |
 | `timers`, `performance` | `timers/handles` and `performance/{clock,entries,observer}` for delay, cancellation, repeated work, monotonic measurements and observer delivery. Native callbacks enqueue only. |
-| `crypto` | `crypto/{handles,model,operations,validation}` and .NET cryptographic services with the OpenSSL exceptions below for the specified random, key and operation contracts. Check usage, errors, ownership, algorithm availability and key disposal. |
+| `crypto` | Random bytes, UUIDs and digests, from the same common sources as `node:crypto`. |
 | `url` | `url/{host,parser,params}` for the portable syntax, Unicode domains, escaping, ordered duplicates and mutation. Use the common parser where `System.Uri` normalizes differently. |
-| `intl` | `intl/{locale,tags,collator,dates,numbers,plurals,lists,relative,segmenter,display,parts,duration}`. Use `System.Globalization` and verified ICU bindings for required data and operations missing there. Record the data version. No silently invariant fallback. |
 | `streams` | `streams/{reader,writer,controller,transform,compression}` for single-reader ownership, pressure, cancellation, error propagation and compression. Use native streams inside these ownership rules. |
-| `fetch` | `fetch/{request,response,body,headers,formdata,blob,pool}`. Use the shared Tsonic HTTP/1 engine over `Socket` and `SslStream` with explicit redirect, decompression, header and body policy. Enforce one consumption and timely disposal on abort. |
-| `websocket` | `websocket/{frames,lifetime}`. Use the shared Tsonic WebSocket engine over `Socket` and `SslStream`. Preserve framing, text validation, close codes and failure ordering. |
+| `fetch` | `fetch/{request,response,body,headers,formdata,blob,pool}`. Use the shared Tsonic HTTP/1 engine over `Socket` with explicit redirect, decompression, header and body policy. Enforce one consumption and timely disposal on abort. |
+| `websocket` | `websocket/{frames,lifetime}`. Use the shared Tsonic WebSocket engine over `Socket`. Preserve framing, text validation, close codes and failure ordering. |
 
 The [excluded globals](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/design/HLD.md)
 stay excluded. Language types, tasks, atomics and collections have
 their own owners. Dynamic JavaScript evaluation, object reflection,
 collector-observable APIs, DOM-only classes, typed-array and BigInt APIs,
-browser storage, WebAssembly, Temporal, URLPattern, encoder streams and
+browser storage, WebAssembly, Temporal, URLPattern, Intl, encoder streams and
 reader-supplied byte streams are outside the contract. Node facilities
 and JSON have their own packages.
 
@@ -168,18 +167,19 @@ and JSON have their own packages.
 | `child_process` | `child_process/{options,launch,pump}` over `Process` with explicit arguments, environment, working directory, pipe drainage, exit and signal mapping. A child stream left untouched by the client still closes on exit. |
 | `readline` | `readline/{platform,edit}` for terminal state, line delimiters split across chunks, cancellation and cleanup of subscriptions. |
 | `stream`, `stream/consumers` | `stream/{native,descriptor,pipeline}` for readable, writable and transform coordination, backpressure, ordered failure and destruction on early exit. |
-| `dns` | `dns/{native,records}` for host resolution with `Dns` and c-ares for record-specific queries. Keep system lookup distinct from explicit DNS requests. |
+| `dns` | `dns/{native,records}` for host resolution with `Dns`. Queries for single records use the common resolver in `common:network/dns`, which writes and reads the messages itself. Keep system lookup distinct from explicit DNS requests. |
 | `net`, `dgram` | `net/options`, `dgram/state` over `Socket`. Respect half-close, cancellation, address families, listener teardown, message boundaries and peer information. |
-| `tls` | `tls/{handles,peer}` over `SslStream` with explicit certificate validation, protocol, server name and close behavior. Record platform-dependent provider limits. |
-| `http`, `https` | `http/{client,server,pool,headers,body}` over the selected transport. Preserve request and response streams, trailers, reuse, abort and server events. Use the shared Tsonic HTTP/1 engine over `Socket` and `SslStream`. |
-| `http2` | `http2/{engine,frames,session}`. Use nghttp2 ABI 14, version 1.69 or later, through `LibraryImport` for session and stream control. |
-| `crypto` | `crypto/{native,state,handles,transform}` for the named operations via platform cryptography, streaming state and disposal. Test actual provider availability on both hosts. |
-| `zlib` | `zlib/{native,codec,brotli,zstd}` for framed and raw streams, flush/end states, dictionaries and byte counts. Use `System.IO.Compression` or the native codec when exact options require it. |
+| `http` | `http/{client,server,pool,headers,body}` over `Socket`. Preserve request and response streams, trailers, reuse, abort and server events. Use the shared Tsonic HTTP/1 engine. |
+| `http2` | The cleartext client and server over the common engine in `common:http2`, which owns frames, header compression, streams and flow control. |
+| `crypto` | Random bytes, digests, HMAC, HKDF and PBKDF2 from `common:hash`, with the `digest`, `mac`, `equal` and `derive` files for C# over .NET cryptography. No keys, signatures, ciphers or key agreement. |
+| `zlib` | Framed and raw streams, flush and end states, dictionaries and byte counts over the common codecs in `common:compression` for deflate, gzip, Brotli and Zstandard. |
 | `worker_threads` | `worker_threads/{native,options,frames}` for workers, ports, broadcasts, messages and terminal events. Launch the selected executable for a file entry. Use isolated state and typed messages. No unmanaged sharing of caller locals or implicit execution of script text. |
 
-Use .NET cryptography first. Select OpenSSL 3 only for algorithms or options the .NET API cannot express. These include Ed25519, Ed448, X25519, X448, named digest and cipher enumeration, extra digest and key types, scrypt, AES-CTR, variable GCM nonce or tag sizes, labeled OAEP, nondefault RSA generation and signature parameters and incremental cipher operations with mutable padding or authentication controls. Select the provider before the call. A failed operation never retries under another provider. Use the system library on Linux and ship it beside the program on macOS. SslStream owns TLS. DNS records use c-ares and HTTP/2 uses nghttp2. Both come with the package for Linux x64 and Apple silicon. See part 06 for versioning, loading and release rules.
-
-
+No module of these packages needs a native library outside of .NET.
+TLS is not part of the library. `node:tls` and `node:https` do not exist,
+and `https:` and `wss:` addresses fail with `ERR_TLS_UNAVAILABLE` before a
+connection. [The common library design](../../../libs/common/design/HLD.md)
+owns this decision and the exact contract.
 
 Preserve the [Node scope exclusions](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/design/HLD.md).
 These include private names, `sqlite`, `test` and its reporters, `vm`,

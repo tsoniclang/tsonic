@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { casesOf, exercise } from "./cases.mjs";
 
-// The backend supplies the files of its package, what it prints for the next step, and how to run that step.
+// `newModules` counts the modules of the entries that `new` writes, with those of the driver. The backend supplies the files of its package, what it prints for the next step, and how to run that step.
 export function checkPackages(folder, target) {
     const { command, start } = target;
     const cases = casesOf(scenarios(target));
@@ -45,7 +45,7 @@ function help(name, handbook) {
 > https://tsonic.org/handbook/${handbook}/build/`;
 }
 
-function runningScenarios(name, version, next, setup, preludeModules) {
+function runningScenarios(name, version, next, setup, newModules) {
     return `== the name of the program
 $ --version
 > tsonic-${name} ${version}
@@ -68,10 +68,12 @@ ${setup}
 + tsonic.json
 {
     "main": "src/main.ts",
-    "targets": ["${name}"]
+    "targets": ["${name}"],
+    "autoImport": ["lang:defaults", "common:prelude"],
+    "slash": { "module": "common:pattern", "export": "literal" }
 }
 $ check
-> Checked ${preludeModules + 1} modules
+> Checked ${newModules + 1} modules
 = 0
 $ build
 > Wrote out/${name}
@@ -100,7 +102,7 @@ $ build
 `;
 }
 
-function libraryAndFailureScenarios(name, next, setup, preludeModules) {
+function libraryAndFailureScenarios(name, next, setup, newModules) {
     return `
 == a new library is checked
 $ new --library acme
@@ -110,7 +112,7 @@ $ new --library acme
 ${setup}
 = 0
 $ check
-> Checked ${preludeModules + 1} modules
+> Checked ${newModules + 1} modules
 = 0
 $ build
 ! This package is a library. It is installed with its sources, so there is nothing to build. Use check.
@@ -131,6 +133,6 @@ $ @run
 `;
 }
 
-const scenarios = ({ name, version, handbook, next, preludeModules }, setup = help(name, handbook)) =>
-    runningScenarios(name, version, next, setup, preludeModules) +
-    libraryAndFailureScenarios(name, next, setup, preludeModules);
+const scenarios = ({ name, version, handbook, next, newModules }, setup = help(name, handbook)) =>
+    runningScenarios(name, version, next, setup, newModules) +
+    libraryAndFailureScenarios(name, next, setup, newModules);

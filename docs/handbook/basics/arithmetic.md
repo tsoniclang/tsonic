@@ -116,6 +116,56 @@ export function next(n: int8): int8 { return add(n, 1); }
 export function opposite(n: int8): int8 { return n / -1; }
 ```
 
+| Function in `common:wrapping` | Mathematical operation |
+| --- | --- |
+| `add(a, b)` | `a + b` |
+| `subtract(a, b)` | `a - b` |
+| `multiply(a, b)` | `a * b` |
+| `negate(a)` | `-a` |
+| `power(a, n)` | `a ** n` with an exponent of type `uint32` |
+
+Each function keeps the low bits that fit the integer type of its arguments. An argument that is itself a calculation follows the ordinary rule. In `add(a, b * c)` only the addition wraps. For a wrapping product use `add(a, multiply(b, c))`.
+
+```ts {file="mix.ts" call="mix(200, 3, 100)" gives="244"}
+import { add, multiply } from "common:wrapping";
+
+export function mix(a: uint8, b: uint8, c: uint8): uint8 {
+    return add(a, multiply(b, c));
+}
+```
+
+The product 300 keeps 44 in eight bits. The sum is 244.
+
+### Use wrapping values with operators
+
+`Wrapping<T>` holds one integer in the read-only field `value`. Its `+`, `-` and `*` always wrap. Use it when many operations in a row must wrap, or to choose wrapping for a [generic function](../generics/capabilities.md#require-an-arithmetic-operation) that needs `Add`, `Subtract` or `Multiply`.
+
+```ts {file="checksum.ts" call='checksum("Tea")' gives="83952"}
+import { Wrapping } from "common:wrapping";
+
+export function checksum(text: string): uint32 {
+    let sum = new Wrapping<uint32>(0);
+    const factor = new Wrapping<uint32>(31);
+    for (const c of text) {
+        sum = sum * factor + new Wrapping<uint32>(c.code);
+    }
+    return sum.value;
+}
+```
+
+### Overflow in constants
+
+The compiler knows the result when all operands are constants. It refuses a result outside the type.
+
+```ts {file="limit.ts" refused="CONST03"}
+export function limit(full: boolean): int8 {
+    const top: int8 = 127;
+    return full ? top + 1 : 0;
+}
+```
+
+The refusal does not depend on `full`. Use `add` from `common:wrapping` to get −128 here.
+
 ## Stop on overflow
 
 Import `add` from `common:checked` to report overflow. Use the function at each operation whose result must fit.
