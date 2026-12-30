@@ -63,6 +63,7 @@ export class Mojo implements Target {
         }
         const wrapper = "@tsonic/mojo";
         plan.driver(wrapper, "launch", "common:executor/driver", "launch");
+        plan.driver(wrapper, "worker", "common:executor/driver", "worker");
         plan.driver(wrapper, "install", "common:tasks/install", "install");
         plan.driver(wrapper, "frame", "common:tasks/frame", "frame");
         plan.driver(wrapper, "report", "common:executor/loop", "reportUncaught");

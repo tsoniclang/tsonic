@@ -51,6 +51,9 @@ export function changesLoans(link: Link, type: TypeId): boolean {
     design();
 }
 
+/** [lld] Append NativeOrigins after the native class arguments. Use the enclosing
+ * origin in a field and the ordinary origin for a local value.
+ */
 export function valueType(link: mut<Link>, type: TypeId): Id<Type> {
     design();
 }

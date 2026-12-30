@@ -968,6 +968,14 @@ common:executor/loop to generated Future or coroutine adapters.
   listener to call, and the ending returns the chosen status. Registration, removal, warnings, signals
   and explicit exit share that registry and the same status slot.
   Install no second hook. Hold no guard over a call into the registry.
+  On a native program launch, drain once inside Executor.enter after
+  starting either kind of main. Preserve the final status returned by
+  run outside the executor slots. Close the executor on every path.
+  Only after successful close, pass a nonzero status to the existing
+  platform finishProgram once. Return normally for status zero. A failure
+  of main, drain or close reaches the ordinary failing entry and takes
+  precedence over a requested status. A job on a worker never applies
+  process status. Node already owns its host exit status.
 * Offer the original failure once, including one before the first turn.
   Main, task and end failures try task then ordinary listeners. Listener
   and microtask failures use only ordinary listeners. Mark before calling.
@@ -1891,7 +1899,13 @@ spelling and a privileged version of a public operation play no role.
   timers/wait.ts. The executor files broker.ts,
   deadlines.ts, loop.ts, posts.ts, timer.ts, turns.ts and wait.ts use local
   ownership for executor data and atomic ownership only across threads.
-  executor/driver.ts supplies synchronous and task launch overloads.
+  executor/driver.ts supplies synchronous and task launch overloads
+  and a separate worker export. Only the program launcher applies an exit
+  status. The worker consumes its job inside a private executor entry,
+  drains the loop and closes on both paths. It cannot finish the process.
+  Both use start in executor/drive. On native hosts a local shared cell
+  keeps the result across the owning callback. On Node the watch owns
+  completion. Keep the common enter and close in private executor/entry.
   The project entry calls launch with the selected main. Construct one
   platform:loop Executor. Its enter callback receives this executor as
   the implicit receiver-bound argument. Invoke main once and drain the
@@ -1941,7 +1955,7 @@ fields and closures for a family crossing a thread or living in process
 storage. Bind a guard with let. Keep its end before suspension or a call
 which needs the same lock. Commit the new size before running all ends.
 An ordinary finally preserves the last escaping failure, including in
-executor/driver.ts. Keep slot keys distinct by scope at the native boundary
+executor/entry.ts. Keep slot keys distinct by scope at the native boundary
 through reserveProcess, reserveThread and reserveExecutor. Allocation
 stores both inputs. A reservation holds both pending publication. Retire
 the old contract and the calls it described together. Use the new

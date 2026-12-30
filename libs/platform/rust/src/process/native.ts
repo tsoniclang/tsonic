@@ -136,14 +136,12 @@ export class TerminalState implements Unsafe<Send>, Unsafe<Sync> {
     }
 
     update(enabled: boolean | null): boolean {
-        if (!this.lock.enter()) {
-            throw new Error("Recursive terminal mode change");
-        }
+        let grant = this.lock.enter();
         try {
             // No reference to the attributes survives the held grant.
             return unsafe(() => access(this.attributes)).update(enabled);
         } finally {
-            unsafe(() => this.lock.leave());
+            grant.leave();
         }
     }
 }

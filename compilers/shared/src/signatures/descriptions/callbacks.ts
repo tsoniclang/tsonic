@@ -371,7 +371,17 @@ class Search {
         for (let i: uint32 = 0; i < result.count(); i += 1) {
             const input = result.at(i).parameter;
             if (input !== null) {
-                this.add(0, types.parameterType(header.signature, input), new Way(true, false));
+                const source = types.parameterType(header.signature, input);
+                // Forwarding an owned T transfers the loans in T, without lending its place.
+                if (
+                    result.access.value() &&
+                    types.parameterAccess(header.signature, input).owned() &&
+                    types.kind(source).same(kindVariable) &&
+                    source.same(types.resultType(header.signature))
+                ) {
+                    continue;
+                }
+                this.add(0, source, new Way(true, false));
             } else if (owner !== null) {
                 this.record(owner);
             } else {

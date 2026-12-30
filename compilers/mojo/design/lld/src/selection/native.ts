@@ -1,3 +1,4 @@
+import { NativeOrigins } from "../layout/loan.js";
 import { design } from "../../design.js";
 import { ClassLayout } from "@core/storage/layout";
 import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
@@ -33,6 +34,7 @@ export class ExternalSite {
     readonly fails: boolean;
     inputs: List<ExternalInput>;
     readonly result: ExternalInput;
+    /** [lld] Include providers of loans stored in a native result, even for a value return. */
     readonly providers: List<uint32>;
     readonly rawSpan: boolean;
 
@@ -66,6 +68,8 @@ export class ExternalType {
     readonly source: string;
     readonly start: uint32;
     readonly name: string;
+    /** [lld] After the source arguments spell the required origin modes as @ImmOrigin then @MutOrigin in the expected signature. */
+    readonly origins: NativeOrigins;
     readonly parameters: uint32;
     readonly identity: boolean;
     readonly receiver: string;

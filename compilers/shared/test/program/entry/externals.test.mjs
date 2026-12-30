@@ -41,6 +41,7 @@ function compile(
         publicNative = false,
         executor = false,
         launch = false,
+        worker = true,
     },
 ) {
     const project = api.createProject(false);
@@ -52,9 +53,9 @@ function compile(
     api.addModule(project, "app", "entry.ts", Buffer.from(entry));
     api.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(native, named)));
     if (executor) {
-        addExecutor(api, project);
+        addExecutor(api, project, worker);
     } else if (launch) {
-        addLaunch(api, project);
+        addLaunch(api, project, worker);
     }
     api.addRoot(project, "app", "entry.ts");
     if (publicNative) {

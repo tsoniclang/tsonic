@@ -16,7 +16,7 @@ import {
 } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { ownStruct, rawPointer } from "../../layout/class.js";
-import { loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
+import { NativeOrigins, loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
 import { onlyArm } from "../../layout/union.js";
@@ -211,6 +211,13 @@ function made(link: mut<Link>, type: TypeId): Id<Type> {
             const argument = link.program.types.argument(type, position);
             const size = nativeCount(link.program, argument);
             inputs.append(size === null ? valueType(link, argument) : link.plain(new CountName(size)));
+        }
+        const origins = new NativeOrigins(link.program, type);
+        if (origins.reads) {
+            inputs.append(origin(link, false));
+        }
+        if (origins.changes) {
+            inputs.append(origin(link, true));
         }
         const run = link.tree.types.run(inputs);
         return link.tree.types.add(new Type(binding, run));

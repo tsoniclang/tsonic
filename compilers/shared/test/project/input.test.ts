@@ -1001,10 +1001,11 @@ test("a root is found at the first, a middle and the last place, and one that is
     invalid(projectOf([first, second, first], rows), "IN07", "root", first);
 });
 
-test("only the seven private driver slots can be registered and none can be repeated", () => {
+test("only the eight private driver slots can be registered and none can be repeated", () => {
     const key = root();
     for (const names of [
-        ["install", "host", "claim", "executor", "launch", "frame", "report"],
+        ["install", "host", "claim", "executor", "launch", "worker", "frame", "report"],
+        ["worker", "worker"],
         ["uncaught"],
         ["frame", "frame"],
         ["report", "report"],
@@ -1014,7 +1015,7 @@ test("only the seven private driver slots can be registered and none can be repe
         for (const name of names) {
             addDriver(project, name, key.instance, key.module, name);
         }
-        if (names.length !== 7) {
+        if (names.length !== 8) {
             invalid(project, "IN03", "driver");
         } else {
             assert.equal(accept(project).count(), 2);
