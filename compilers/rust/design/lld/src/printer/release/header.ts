@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../../design.js";
-import { type mut, type uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Writer } from "../writer.js";
 
 export function endCall(fails: boolean, executor: boolean): string {
@@ -29,9 +29,22 @@ export function queueName(group: uint32 | null): string {
     design();
 }
 
+/** [lld]
+ * What implements the step of a group. In a tied group a value on the work stack holds a loan. Then the queue has one lifetime, and
+ * the owner names the same: `impl<'a> Step<EndGroup0<'a>> for Left<'a>`.
+ */
+export class StepOwner implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly lifetime: boolean;
+    readonly tied: boolean;
+    constructor(name: string, lifetime: boolean, tied: boolean) {
+        design();
+    }
+}
+
 export function header(
     out: mut<Writer>,
-    name: string,
+    owner: StepOwner,
     fails: boolean,
     executor: string | null,
     group: uint32 | null,
