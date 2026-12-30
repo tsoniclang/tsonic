@@ -14,7 +14,16 @@ import {
     type Invocation,
 } from "@program/targets/control/bodies";
 import type { Call, ExpressionKind } from "@core/bodies/expressions";
-import { type Activation, Immediate, MoveValue, type Use, type Suspension } from "@program/targets/control/events";
+import {
+    type Activation,
+    Immediate,
+    MoveValue,
+    type Use,
+    type Suspension,
+    CopyValue,
+    type Location,
+    SavedIndex,
+} from "@program/targets/control/events";
 import { foreignCall } from "../adapters/foreign.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey, ClosureId } from "@core/storage/key";
@@ -23,11 +32,11 @@ import { rowCount, rowAt } from "@platform/list";
 import { prepareLibrary } from "../adapters/library.js";
 import { deviceCall } from "../adapters/device.js";
 import { machineCall } from "../operations/machine.js";
-import { cellInput, valueType } from "../types/typing.js";
+import { cellInput, valueType, contentType } from "../types/typing.js";
 import { callResult, complete } from "../statements/exits.js";
 import { viewCall } from "../values/view.js";
 import { adoptArrow } from "../frame/bindings.js";
-import { heldRead, holding, type Frame, heldChange } from "../frame/frame.js";
+import { heldRead, holding, type Frame, heldChange, exposed, heldAs, heldValue } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 import { CallSignature } from "@core/storage/signature";
@@ -35,6 +44,7 @@ import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { BindingRef } from "@core/bodies/structure";
 import { Literal, Read } from "@core/bodies/expressions";
 import { TextConstant } from "@core/storage/constant";
+import { Variable } from "../../tree/statement.js";
 
 export class PreparedCall implements ImplicitlyCopyable {
     readonly target: ExpressionId | null;
@@ -116,6 +126,59 @@ export function directCaptures(
         adoptArrow(frame.link, arrow, frame.storage, callee.save.position);
     }
     return null;
+}
+
+function indexed(use: Use): BindingRef | null {
+    const place: borrow<Location | null> = use.place;
+    if (place === null || is<CopyValue>(use.access) || is<MoveValue>(use.access)) {
+        return null;
+    }
+    const root = place.root;
+    if (!is<BindingRef>(root)) {
+        return null;
+    }
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+        if (is<SavedIndex>(rowAt(place.path, i))) {
+            return root;
+        }
+    }
+    return null;
+}
+
+// Mojo sees no difference between two elements of one list. All but the last are lent before the call without a tracked origin.
+export function separateElements(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    args: mut<IdList<Expression>>,
+): void {
+    const offset: uint32 = call.receiver === null ? 0 : 1;
+    for (let i: uint32 = 0; i < rowCount(call.inputs) && !frame.link.inDevice(); i += 1) {
+        const input = rowAt(call.inputs, i);
+        const root = indexed(input);
+        if (root === null || i + offset >= args.count()) {
+            continue;
+        }
+        const given = args.at(i + offset);
+        let shared = false;
+        for (let j = i + 1; j < rowCount(call.inputs) && !shared; j += 1) {
+            const other = indexed(rowAt(call.inputs, j));
+            shared =
+                other !== null &&
+                other.position === root.position &&
+                (input.mode.mutable() || rowAt(call.inputs, j).mode.mutable());
+        }
+        const type = reading.body.expression(input.expression).type;
+        const held = heldAs(frame.link, type, input.mode);
+        if (shared && frame.link.tree.form(given).projection === null && !held.same(heldValue)) {
+            const form = contentType(frame.link, type, input.mode);
+            const pointer = holding(frame.link, given, held);
+            const name = frame.link.tree.bindings.add(new Binding(null));
+            frame.statement(new Variable(name, form, pointer));
+            const lent = reference(frame.link.tree, name);
+            args.replace(i + offset, exposed(frame.link, lent, held));
+        }
+    }
 }
 
 export function prepareCall(

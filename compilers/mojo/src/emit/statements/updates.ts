@@ -7,9 +7,10 @@ import { movedOut } from "../slots/moved.js";
 import { kindSlice } from "@types/domains/domains";
 import { runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
 import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
-import { method0, integer, binary, negated } from "../frame/expression.js";
+import { method0, integer, binary, negated, type ExpressionId } from "../frame/expression.js";
 import { Destructure, PatternCheck, Store, Update, Split } from "@core/bodies/statements";
 import { Impossible, type Outcome, type Suspension, type Use } from "@program/targets/control/events";
+import { Growing, growsNot, growsOld, writeGrown } from "../expressions/growth.js";
 import { save, settle } from "../expressions/places.js";
 import { If } from "../../tree/statement.js";
 import { type Frame } from "../frame/frame.js";
@@ -78,6 +79,25 @@ export function writePatternCheck(
     }
 }
 
+// The calls of a place that grows stand instead of the store.
+function storeValue(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Store<Use>,
+    place: ExpressionId,
+    observed: ExpressionId,
+): void {
+    frame.growing = null;
+    if (writeGrown(frame)) {
+        complete(reading, frame, node.install);
+        return;
+    }
+    const value = storeInput(reading, frame, node, observed);
+    if (!replace(reading, frame, node, place, value)) {
+        complete(reading, frame, node.install);
+    }
+}
+
 export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
     let place = required(reading, frame, node.place);
     const loan = frame.link.tree.form(place).projection;
@@ -87,14 +107,18 @@ export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef
     }
     const previous = node.previous;
     const packed = frame.packed(place) !== null;
+    frame.growing = packed || !node.value.mode.owned() ? null : new Growing(id, place);
     if (previous !== null) {
         if (!packed) {
             place = frame.temporary(place, true);
+            frame.growing = node.value.mode.owned() ? new Growing(id, place) : null;
         }
-        const row = reading.body.binding(previous.saved);
-        const copy = row.mode.owned() && !plainType(reading.program, row.type);
-        const old = copy ? method0(frame.link.tree, place, "copy") : place;
-        settle(reading, frame, previous.saved, old);
+        if (growsOld(reading, frame, node) === growsNot) {
+            const row = reading.body.binding(previous.saved);
+            const copy = row.mode.owned() && !plainType(reading.program, row.type);
+            const old = copy ? method0(frame.link.tree, place, "copy") : place;
+            settle(reading, frame, previous.saved, old);
+        }
         complete(reading, frame, previous.old);
     }
     const condition = node.condition;
@@ -103,13 +127,11 @@ export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef
         if (observed === null) {
             return;
         }
-        const value = storeInput(reading, frame, node, observed);
-        if (!replace(reading, frame, node, place, value)) {
-            complete(reading, frame, node.install);
-        }
+        storeValue(reading, frame, node, place, observed);
         return;
     }
     const old = frame.temporary(place, !packed);
+    frame.growing = null;
     complete(reading, frame, condition.old);
     let test = old;
     if (condition.presence) {
@@ -123,10 +145,7 @@ export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef
     frame.begin();
     const observed = writeUse(reading, frame, node.value);
     if (observed !== null) {
-        const value = storeInput(reading, frame, node, observed);
-        if (!replace(reading, frame, node, packed ? place : old, value)) {
-            complete(reading, frame, node.install);
-        }
+        storeValue(reading, frame, node, packed ? place : old, observed);
     }
     const body = frame.end();
     frame.statement(new If(test, body, null));

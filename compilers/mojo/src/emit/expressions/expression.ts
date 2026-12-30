@@ -8,21 +8,17 @@ import {
     reserveBackings,
     readInput,
     observe,
-    save,
     projectField,
     backingOwner,
-    settle,
     called,
-    partName,
 } from "./places.js";
 import { checkedOperation, complete, checkAt } from "../statements/exits.js";
 import { decide } from "../frame/signals.js";
-import { kindUnion, kindString, floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
+import { kindUnion, kindString, floating, kindArray, kindList } from "@types/domains/domains";
 import { tagged, absence, onlyArm, scalar } from "../../layout/union.js";
 import { operatorNotEqual, operatorIsNot } from "../../tree/operator.js";
 import {
     integer,
-    list,
     take,
     binary,
     reference,
@@ -37,12 +33,11 @@ import { Error, type borrow, is, move, type uint32, type mut } from "@platform/c
 import { constantLoan, kept, inMemory, textPlace, constantOperand } from "../values/constant.js";
 import { homeKept, homeStatic } from "../../layout/constant.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
-import { insideArray, fieldInput } from "../values/packed.js";
+import { insideArray } from "../values/packed.js";
 import { UnionBase, armPlace, sharedPlace } from "../values/unions.js";
-import type { TypeId } from "@types/rows/type-rows";
 import { typedInput, test, widen } from "../values/union.js";
 import { typedAs, single, convert, arithmetic, relation, operands } from "../values/number.js";
-import { valueType, contentType } from "../types/typing.js";
+import { valueType } from "../types/typing.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import {
     MoveValue,
@@ -67,11 +62,12 @@ import {
     formalInput,
     directCallee,
     directCaptures,
+    separateElements,
     deviceText,
 } from "./calls.js";
-import { Device, type Target, type Submissions, Forward, type Invocation } from "@program/targets/control/bodies";
+import { type Submissions, Forward, type Invocation } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
-import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
+import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import type { Reading } from "../frame/source.js";
 import {
     type ThroughLoan,
@@ -80,8 +76,6 @@ import {
     SharedField,
     Element,
     ArmValue,
-    Initializer,
-    AppendRange,
     Literal,
     Read,
     Projection,
@@ -107,22 +101,22 @@ import { opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned 
 import { IdList } from "@base/identity/list";
 import { NumericDomain } from "@names/declarations/standard";
 import { fieldAt, identity } from "../../layout/class.js";
-import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { type Expression, Subscript } from "../../tree/expression.js";
 import { absent, AbsentLiteral } from "../../tree/literal.js";
-import { Assign, If, Evaluate, Variable } from "../../tree/statement.js";
-import { newObject, runtimeCall2 } from "../adapters/apply.js";
+import { Assign, If, Evaluate } from "../../tree/statement.js";
+import { runtimeCall2 } from "../adapters/apply.js";
 import { nativeCallee } from "../adapters/foreign.js";
 import { handoff as startTask, retained } from "../adapters/roots.js";
 import { settleCaptures, captureCount, captureSlot } from "../types/environment.js";
 import { plainFunction, valueOf } from "../types/receiver.js";
 import { armOut, copiedArm } from "../values/arm.js";
 import { filled } from "../values/array.js";
-import { showPart, join } from "../values/text.js";
+import { readParts, showPart, join } from "../values/text.js";
 import { view } from "../values/view.js";
 import { Join, afterEmpty, joinAccess, joinPlace, joined } from "./joins.js";
-import { installField, appendRange, installGroup } from "./construction.js";
+import { writeConstruct } from "./construction.js";
+import { Growing, grown, growsInside, growsNot, growsText, growTarget, heldPart } from "./growth.js";
 import { plainType } from "../../layout/shape.js";
 import { relationEqual } from "@types/domains/operators";
 import { runtimeSameobject } from "../../runtime/catalog.js";
@@ -711,93 +705,23 @@ function writeCoalesce(
     return result === null ? null : exposed(frame.link, result, mode);
 }
 
-function writeConstruct(
-    reading: Reading,
-    frame: mut<Frame>,
-    id: ExpressionRef,
-    node: Construct<Use>,
-): ExpressionId | null {
-    const type = reading.body.expression(id).type;
-    const kind = frame.link.program.types.kind(type);
-    if (kind.same(kindArray) && rowCount(node.parts) !== 0 && !reading.body.binding(node.receiver).storage.partial) {
-        let direct = true;
-        for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
-            if (!is<Initializer<Use>>(rowAt(node.parts, i))) {
-                direct = false;
-                break;
-            }
-        }
-        if (direct) {
-            return arrayLiteral(reading, frame, node, type);
-        }
-    }
-    const collection = kind.same(kindArray) || kind.same(kindList);
-    let fields = new IdList<Expression>();
-    const before = frame.unfinishedParts();
-    if (collection) {
-        const value = filled(frame, type);
-        settle(reading, frame, node.receiver, value);
-    } else {
-        frame.link.initializers.append(type);
-    }
-    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
-        const part = rowAt(node.parts, i);
-        if (is<Initializer<Use>>(part)) {
-            const value = writeUse(reading, frame, part.value);
-            if (value === null) {
-                return null;
-            }
-            if (collection) {
-                installField(reading, frame, node.receiver, part, value);
-            } else {
-                const last = i + 1 === rowCount(node.parts);
-                const item = last ? value : partName(reading, frame, node.receiver, part.position, value);
-                recordField(frame, type, part, item, fields);
-                complete(reading, frame, part.install);
-            }
-        } else if (is<AppendRange<Use>>(part)) {
-            const value = writeUse(reading, frame, part.source);
-            if (value === null) {
-                return null;
-            }
-            appendRange(reading, frame, node.receiver, part, value);
-        } else {
-            const value = writeUse(reading, frame, part.source);
-            if (value === null) {
-                return null;
-            }
-            installGroup(reading, frame, part, value);
-            for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
-                const field = rowAt(part.fields, j);
-                const saved = field.value.save;
-                let item: ExpressionId | null = null;
-                if (saved !== null && rowCount(part.parts) !== 0) {
-                    const source = frame.local(saved);
-                    const type = reading.body.binding(saved).type;
-                    item = is<MoveValue>(field.value.access) ? movedOut(frame.link, type, source) : source;
-                    complete(reading, frame, field.value.observe);
-                } else {
-                    item = writeUse(reading, frame, field.value);
-                }
-                if (item === null) {
-                    return null;
-                }
-                const named = partName(reading, frame, node.receiver, field.position, item);
-                recordField(frame, type, field, named, fields);
-                complete(reading, frame, field.install);
-            }
-        }
-    }
-    complete(reading, frame, node.complete);
-    if (collection) {
-        return frame.local(node.receiver);
-    }
-    frame.finishParts(before);
-    return newObject(frame.link, type, move(fields));
-}
-
 function writeFill(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Fill): ExpressionId | null {
     return filled(frame, reading.body.expression(id).type);
+}
+
+// The first part is the content that grows, so it is not copied. Where the place holds a union, it is one arm of it.
+export function growFrom(reading: Reading, frame: mut<Frame>, id: ExpressionRef, first: Use): void {
+    const growing = frame.growing;
+    if (growing !== null && growsInside(reading, frame, id)) {
+        const inside = writeExpression(reading, frame, first.expression, first);
+        if (inside !== null) {
+            frame.growing = new Growing(growing.store, inside);
+        }
+    }
+    complete(reading, frame, first.observe);
+    if (first.convert !== null) {
+        complete(reading, frame, first.convert);
+    }
 }
 
 function writeInterpolate(
@@ -806,12 +730,28 @@ function writeInterpolate(
     id: ExpressionRef,
     node: Interpolate<Use>,
 ): ExpressionId | null {
+    const way = growsText(reading, frame, id, node);
     let items = new IdList<Expression>();
-    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+    if (way !== growsNot) {
+        growFrom(reading, frame, id, rowAt(node.parts, 0));
+    }
+    for (let i: uint32 = way === growsNot ? 0 : 1; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         const type = reading.body.expression(part.expression).type;
         const value = inspected(reading, frame, part);
-        items.append(showPart(frame, type, value));
+        const shown = showPart(frame, type, value);
+        items.append(way === growsNot ? shown : heldPart(frame, shown));
+    }
+    if (way !== growsNot) {
+        const type = reading.body.expression(id).type;
+        const target = growTarget(frame, way, type);
+        const parts = readParts(frame, items);
+        const write = member(frame.link.tree, target, "write");
+        let calls = new IdList<Expression>();
+        if (parts.count() !== 0) {
+            calls.append(invoke(frame.link.tree, write, parts));
+        }
+        return grown(frame, way, type, target, calls);
     }
     return join(frame, items);
 }
@@ -908,6 +848,7 @@ function writeCall(
     if (node.bounds !== null) {
         checkAt(reading, frame, node.bounds, args.at(0));
     }
+    separateElements(reading, frame, node, args);
     handoff(reading, frame, node, args);
     const value = invoke(reading, frame, node, prepared, args);
     const result = value !== null && node.target.retainsTask ? retained(frame, node.target, expr.type, value) : value;
@@ -960,19 +901,6 @@ export function required(reading: Reading, frame: mut<Frame>, use: Use): Express
     }
     return result;
 }
-function recordField(
-    frame: mut<Frame>,
-    type: TypeId,
-    field: Initializer<Use>,
-    value: ExpressionId,
-    fields: mut<IdList<Expression>>,
-): void {
-    const row = fieldAt(frame.link.program, type, field.position);
-    const held = heldAs(frame.link, row.type, row.content);
-    const given = holding(frame.link, value, held);
-    fields.append(fieldInput(frame.link, type, field.position, given));
-}
-
 function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, installation: Point | null): Block {
     frame.begin();
     const value = writeUse(reading, frame, use);
@@ -1014,31 +942,4 @@ export function writeKeys(reading: Reading, frame: mut<Frame>, keys: List<Use>, 
     if (key.decision !== null) {
         complete(reading, frame, key.decision);
     }
-}
-
-function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>, type: TypeId): ExpressionId | null {
-    const element = reading.program.types.argument(type, 0);
-    const form = valueType(frame.link, element);
-    let items = new IdList<Expression>();
-    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
-        const part = rowAt(node.parts, i);
-        if (!is<Initializer<Use>>(part)) {
-            throw new Error("Only individual initializers form a fixed array literal");
-        }
-        const value = writeUse(reading, frame, part.value);
-        if (value === null) {
-            return null;
-        }
-        const source = deliveredType(reading, part.value);
-        const item = typedInput(frame, source, element, true, value);
-        const name = frame.link.tree.bindings.add(new Binding(null));
-        frame.statement(new Variable(name, form, item));
-        const place = reference(frame.link.tree, name);
-        items.append(movedOut(frame.link, element, place));
-        complete(reading, frame, part.install);
-    }
-    const array = list(frame.link.tree, items);
-    const result = save(reading, frame, node.receiver, array);
-    complete(reading, frame, node.complete);
-    return result;
 }

@@ -214,7 +214,9 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
             frame.link.tree.markLent(name);
             frame.statement(new Inferred(name, value, true));
         } else if (!held.same(heldValue)) {
-            frame.statement(new Inferred(name, given, false));
+            // A second element of the same list can be lent to the same call. Mojo refuses that for a tracked origin.
+            const plain = binding.mode.mutable() && !frame.link.inDevice();
+            frame.statement(plain ? new Variable(name, type, given) : new Inferred(name, given, false));
         } else {
             frame.statement(new Variable(name, type, given));
         }

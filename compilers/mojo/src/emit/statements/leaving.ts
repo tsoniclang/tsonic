@@ -15,7 +15,17 @@ import {
 } from "@core/bodies/statements";
 import { type Outcome, Path, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { readInput, deliveredType } from "../expressions/places.js";
-import { Evaluate as Discard, If, Raise, Return, Variable, jumpBreak } from "../../tree/statement.js";
+import type { Block } from "../../tree/block.js";
+import {
+    Evaluate as Discard,
+    If,
+    Jump,
+    Raise,
+    Return,
+    type Statement,
+    Variable,
+    jumpBreak,
+} from "../../tree/statement.js";
 import { ReturnSlot, holding, heldAs, type Frame } from "../frame/frame.js";
 import { finishStep } from "../suspension/resume.js";
 import { typedInput } from "../values/union.js";
@@ -28,16 +38,23 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Reading } from "../frame/source.js";
 import { needsFrame } from "../../selection/frames.js";
 
-export function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhausted: Point | null): void {
+// The test of a loop with its exit. With `condition` a test that needs no statement is given back for `while test:`.
+export function testLoop(
+    reading: Reading,
+    frame: mut<Frame>,
+    test: Use,
+    exhausted: Point | null,
+    condition: boolean,
+): ExpressionId | null {
     if (!reading.body.expression(test.expression).reachable) {
-        return;
+        return null;
     }
+    const start = frame.written();
     const value = required(reading, frame, test);
     if (exhausted === null) {
         throw new Error("Missing exit for a tested loop");
     }
     decide(reading, frame, test.decision);
-    const stop = negated(frame.link.tree, value);
     const event = eventAt(reading.body, exhausted);
     frame.begin();
     if (event.reachable) {
@@ -53,10 +70,23 @@ export function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhaust
         frame.statement(jumpBreak);
     }
     const leave = frame.end();
-    frame.statement(new If(stop, leave, null));
+    const native = condition && frame.written() === start && onlyBreaks(frame, leave);
+    if (!native) {
+        const stop = negated(frame.link.tree, value);
+        frame.statement(new If(stop, leave, null));
+    }
     if (test.decision !== null) {
         complete(reading, frame, test.decision);
     }
+    return native ? value : null;
+}
+
+function onlyBreaks(frame: Frame, block: Block): boolean {
+    if (block.count !== 1) {
+        return false;
+    }
+    const row: borrow<Statement> = frame.link.tree.statement(block, 0);
+    return is<Jump>(row) && row.same(jumpBreak);
 }
 
 // Mojo 1.3 can crash lowering a return through a throwing finally, and it refuses the use of

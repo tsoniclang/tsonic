@@ -116,6 +116,7 @@ import { movedOut } from "../slots/moved.js";
 import { splitRecords } from "../slots/split.js";
 import { declareArrow } from "./arrows.js";
 import { guardTest } from "../frame/bindings.js";
+import type { Order } from "../../selection/order.js";
 import { absent } from "../../tree/literal.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 
@@ -440,6 +441,11 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at
     }
 }
 
+function continued(frame: Frame, loop: StatementRef): boolean {
+    const order: borrow<Order | null> = frame.order;
+    return order === null || order.continued(loop);
+}
+
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
     const initial = node.initial;
     if (initial !== null) {
@@ -467,16 +473,23 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
     openLoop(frame, id);
     const step = node.step;
     const post = node.testAfterBody;
-    if (step === null && !post) {
+    // A continue has to come to the step and to a later test, and so has a body that waits.
+    const again = frame.body.canSuspend || continued(frame, id);
+    if ((step === null && !post) || !again) {
         frame.begin();
-        if (test !== null) {
-            testLoop(reading, frame, test, node.exhausted);
-        }
+        const condition =
+            test === null || post ? null : testLoop(reading, frame, test, node.exhausted, !frame.body.canSuspend);
         freshPrefix(frame);
         writeStatement(reading, frame, node.body);
         complete(reading, frame, node.onContinue);
+        if (step !== null) {
+            writeStatement(reading, frame, step);
+        }
+        if (post && test !== null) {
+            testLoop(reading, frame, test, node.exhausted, false);
+        }
         const body = frame.end();
-        frame.statement(new While(null, body));
+        frame.statement(new While(condition, body));
     } else {
         const start = frame.body.canSuspend ? atEntry(frame) : truth(frame.link.tree, true);
         const first = frame.temporary(start, false);
@@ -488,12 +501,12 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
             writeStatement(reading, frame, step);
         }
         if (post && test !== null) {
-            testLoop(reading, frame, test, node.exhausted);
+            testLoop(reading, frame, test, node.exhausted, false);
         }
         const next = frame.end();
         advanceStep(frame, advance, first, next);
         if (!post && test !== null) {
-            testLoop(reading, frame, test, node.exhausted);
+            testLoop(reading, frame, test, node.exhausted, false);
             freshPrefix(frame);
         }
         writeStatement(reading, frame, node.body);

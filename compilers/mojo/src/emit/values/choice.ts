@@ -136,11 +136,17 @@ export function takeChoice(link: mut<Link>, union: TypeId, arm: TypeId, value: E
     if (plainType(link.program, arm)) {
         return readChoice(link, union, value, arm);
     }
-    const inside = take(link.tree, payload(link, value));
+    const whole = payload(link, value);
+    const inside = take(link.tree, whole);
     const unwrap = member(link.tree, inside, "unwrap");
-    const callee = link.tree.addExpression(new Subscript(unwrap, selector(link, union, arm)));
+    const type = selector(link, union, arm);
+    const callee = link.tree.addExpression(new Subscript(unwrap, type));
     const item = invoke0(link.tree, callee);
-    return wrappedArm(link.program, union, arm) ? take(link.tree, member(link.tree, item, "value")) : item;
+    if (!wrappedArm(link.program, union, arm)) {
+        return item;
+    }
+    const inner = member(link.tree, item, "value");
+    return take(link.tree, inner);
 }
 
 export function readChoice(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
