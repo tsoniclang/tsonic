@@ -107,7 +107,6 @@ export class Negated {
 }
 
 export class View implements ImplicitlyCopyable {
-    local: uint32 | null;
     readonly armIndex: uint32;
     /** [lld] Actual source home. A borrow uses the prepared managed descriptor or range. */
     readonly source: uint32;
@@ -310,10 +309,9 @@ export class TextCall {
 
 export class Environment {
     readonly method: uint32;
-    readonly local: uint32 | null;
     /** [lld] Prepared slot in capture order. Borrowed fields use an actual managed descriptor. */
     captures: uint32[];
-    constructor(method: uint32, local: uint32 | null) {
+    constructor(method: uint32) {
         design();
     }
 }

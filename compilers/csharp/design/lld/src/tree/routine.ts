@@ -109,6 +109,11 @@ export class Routine {
         design();
     }
 
+    /** [lld] Whether the last statement of the block leaves it on every way, by the rules of C#: a transfer, or a nested block, choice or try whose parts all leave. */
+    departs(block: uint32): boolean {
+        design();
+    }
+
     leave(this: mut<Routine>): void {
         design();
     }

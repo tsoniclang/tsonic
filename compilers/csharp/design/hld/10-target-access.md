@@ -103,7 +103,8 @@ Select the five SIMD operations by checked runtime role. The common
 library owns the arithmetic, masks and bounds proof. Use the closed
 element and extent for storage. The Packed value is an inline scalar
 row within the part 2 budget and immutable ReadOnlyMemory over a fresh
-array above it. It has no explicit release. Packing and returning lanes
+array above it. As a part of an element in raw memory it is an inline row
+of any size, because the element lies in its bytes. It has no explicit release. Packing and returning lanes
 each make an independent snapshot. A copy of a wide pack shares only
 immutable data.
 
