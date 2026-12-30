@@ -7,7 +7,7 @@ import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import { armType } from "../../layout/shape.js";
-import { discard } from "../frame/frame.js";
+import { discard, loaded } from "../frame/frame.js";
 import { absence, armTag } from "../../layout/union.js";
 import { Reference, Syntax, FieldAccess, Conditional } from "../../tree/expression.js";
 import { constantOperand } from "./constant.js";
@@ -22,17 +22,18 @@ export function projection(
     receiver: uint32,
     owner: TypeId,
 ): uint32 {
+    const base = is<FieldPath | SharedField | ArmPath | SavedIndex>(part) ? loaded(frame, receiver) : receiver;
     if (is<FieldPath>(part)) {
         const field = part.index;
         const target = fieldStorage(source.layout, fieldAt(source.program, owner, field));
         frame.type = target;
-        return fieldOf(frame, receiver, field);
+        return fieldOf(frame, base, field);
     }
     if (is<SharedField>(part)) {
-        return sharedField(frame, source, receiver, part);
+        return sharedField(frame, source, base, part);
     }
     if (is<ArmPath>(part)) {
-        return armOf(frame, source, receiver, part.type);
+        return armOf(frame, source, base, part.type);
     }
     if (is<SavedIndex>(part)) {
         const key = part.index;
@@ -44,13 +45,13 @@ export function projection(
         }
         const index = frame.add(move(item));
         frame.type = armType(source.layout.shapes, part.type);
-        return elementOf(frame, receiver, index, false, true);
+        return elementOf(frame, base, index, false, true);
     }
-    if (frame.routine.expressionTypes[receiver].address) {
+    if (frame.routine.expressionTypes[base].address) {
         frame.type = armType(source.layout.shapes, part.type);
-        return frame.add(new Syntax(["", ".Value"], [receiver]));
+        return frame.add(new Syntax(["", ".Value"], [base]));
     }
-    return receiver;
+    return base;
 }
 
 export function fieldOf(frame: mut<Frame>, receiver: uint32, position: uint32): uint32 {

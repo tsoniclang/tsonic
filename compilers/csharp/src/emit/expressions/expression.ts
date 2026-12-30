@@ -101,6 +101,7 @@ import { If, Declare, Assign, Evaluate, Try, Raise } from "../../tree/statement.
 import { addressable, storedLocation } from "./places.js";
 import { installField, appendRange, stageGroup, groupValue } from "./construction.js";
 import { joinText } from "../values/text.js";
+import { growsList, growsText, growText } from "../values/growth.js";
 import { suspend } from "../suspension/resume.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { MachineTarget, ReplaceValue } from "@core/operations/machine";
@@ -235,14 +236,7 @@ export function writeProjection(
 ): uint32 {
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
     const base = writeReceiver(frame, source, node.base, writable || node.base.mode.mutable(), is<ThroughLoan>(part));
-    let receiver = base;
-    if (frame.routine.expressionTypes[base].address && is<Field | SharedField | ArmValue | Element<Use>>(part)) {
-        const outer = frame.type;
-        frame.type = frame.routine.expressionTypes[base];
-        frame.type.address = false;
-        receiver = frame.add(new Syntax(["", ".Value"], [base]));
-        frame.type = outer;
-    }
+    const receiver = is<Field | SharedField | ArmValue | Element<Use>>(part) ? loaded(frame, base) : base;
     if (is<Field>(part)) {
         const owner = source.body.expression(node.base.expression).type;
         if (!node.base.mode.owned()) {
@@ -481,6 +475,9 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             }
         }
     }
+    const first = rowCount(node.parts) === 0 ? null : rowAt(node.parts, 0);
+    const grows = is<AppendRange<Use>>(first) && growsList(frame, source, id, node, first);
+    incremental = incremental || grows;
     if (incremental) {
         const empty = beginAggregate(frame, source, node);
         frame.emit(new Declare(slot, empty, false));
@@ -503,7 +500,9 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             if (!eventAt(source.body, part.source.observe).reachable) {
                 return value;
             }
-            if (incremental) {
+            if (grows && i === 0) {
+                completeAt(frame, source, part.install);
+            } else if (incremental) {
                 appendRange(frame, source, part, value, slot);
             } else {
                 values.push(value);
@@ -518,6 +517,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
     }
     const result = incremental ? receiver : array(frame, source, node, values);
     completeAt(frame, source, node.complete);
+    frame.grown = grows;
     return result;
 }
 
@@ -553,7 +553,9 @@ export function writeInterpolate(frame: mut<Frame>, source: Source, id: Expressi
         }
         values.push(piece);
     }
-    return joinText(frame, source, node, values);
+    return growsText(frame, source, node)
+        ? growText(frame, source, node, values)
+        : joinText(frame, source, node, values, 0);
 }
 
 export function writeFunctionValue(
@@ -913,21 +915,28 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
         finishNever(frame, right);
     } else {
         right = finishValue(frame, source, node.installs.no, right, "");
+        if (outputType.keyword === "void") {
+            discard(frame, right);
+        }
     }
     frame.routine.leave();
     frame.routine.enter(present);
     if (acquire !== null) {
         completeAt(frame, source, acquire);
     }
-    if (stopped && outputType.keyword === "void") {
+    if (outputType.keyword === "void") {
         const done = frame.add(new DefaultValue());
         const install = node.installs.yes;
         if (install !== null) {
             completeAt(frame, source, install);
         }
         frame.routine.leave();
-        frame.emit(new If(condition, empty, null));
-        frame.routine.appendPrefix(present);
+        if (stopped) {
+            frame.emit(new If(condition, empty, null));
+            frame.routine.appendPrefix(present);
+        } else {
+            frame.emit(new If(condition, empty, frame.routine.blocks[present].nodes.len() === 0 ? null : present));
+        }
         frame.performed = done;
         return done;
     }
@@ -950,7 +959,16 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
         return live;
     }
     if (frame.routine.blocks[empty].nodes.len() === 0 && frame.routine.blocks[present].nodes.len() === 0) {
-        return frame.add(new NativeConditional(condition, right, live));
+        let choice = new NativeConditional(condition, right, live);
+        choice.byRef =
+            left.mode.read() &&
+            addressable(source, left) &&
+            addressable(source, fallback) &&
+            !target.scalar &&
+            !target.view &&
+            !target.borrowed &&
+            !descriptors;
+        return frame.add(move(choice));
     }
     const slot = frame.temporary(target, "choice");
     frame.emit(new Declare(slot, null, false));
@@ -1022,6 +1040,6 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
 }
 
 export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
-    const operand = writeUse(frame, source, use);
+    const operand = writeReceiver(frame, source, use, use.mode.mutable(), true);
     return unionRead(frame, source, use, operand);
 }

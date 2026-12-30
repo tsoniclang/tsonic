@@ -305,6 +305,8 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
     if (receiver === null) {
         return;
     }
+    // The header of a constructor declares its receiver.
+    row.variables[receiver].conditional = false;
     const type = row.variables[receiver].type;
     const key = memberKey(row, receiver);
     row.explicitReceiver =

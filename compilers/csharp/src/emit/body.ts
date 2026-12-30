@@ -1,4 +1,4 @@
-import { Declare } from "../tree/statement.js";
+import { Declare, Yield } from "../tree/statement.js";
 import { Syntax, Reference } from "../tree/expression.js";
 import { rowAt, rowCount } from "@platform/list";
 import { replace } from "lang:storage";
@@ -14,7 +14,8 @@ import { className } from "../layout/platform.js";
 import { selectedResult } from "../layout/loan.js";
 import { Type } from "../tree/type.js";
 import { Homes, reserveMember } from "./frame/bindings.js";
-import { Frame } from "./frame/frame.js";
+import { Frame, loaded } from "./frame/frame.js";
+import { deliverValue } from "./values/union.js";
 import { selectedBody, Source } from "./frame/source.js";
 import { projectCleanup, reserveGuards, freshGuards } from "./cleanup/entries.js";
 import { writeStatement } from "./statements/statement.js";
@@ -109,12 +110,15 @@ export function writeBody(
     const source = new Source(program, body, layout, move(cleanup));
     let frame = new Frame(move(routine), move(homes), move(requests), site, body.emission(source.cleanup));
     reserveGuards(frame, source);
-    initializeInputs(frame, signature);
+    initializeInputs(frame, source, signature);
     const initial: borrow<Suspension | null> = body.initial;
     if (initial !== null) {
         closeUnopened(frame, source, initial);
     }
     writeStatement(frame, source, body.root);
+    if (is<SequenceBody | AsyncSequence>(body.form) && !yields(frame.routine)) {
+        frame.emit(new Yield(null));
+    }
     freshGuards(frame, source);
     const form = execution(source, frame.routine);
     if (is<AsyncTask>(form) && frame.routine.receiver === null && frame.routine.captures.len() === 0) {
@@ -135,15 +139,28 @@ export function writeBody(
     return move(frame).finish(layout, program);
 }
 
-function initializeInputs(frame: mut<Frame>, signature: Signature): void {
+// C# takes a body for an iterator only when it contains a yield.
+function yields(routine: Routine): boolean {
+    for (const statement of routine.statements) {
+        if (is<Yield>(statement)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function initializeInputs(frame: mut<Frame>, source: Source, signature: Signature): void {
     const previous = frame.type;
     for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
         const pair = rowAt(signature.homes, i);
         const input = frame.homes.local(pair.input);
         const home = frame.homes.local(pair.home);
         const type = frame.routine.variables[home].type;
+        frame.type = frame.routine.variables[input].type;
+        const place = frame.add(new Reference(input));
+        const id = source.body.binding(pair.home).type;
+        const value = type.union ? deliverValue(frame, source, id, id, place) : loaded(frame, place);
         frame.type = type;
-        const value = frame.add(new Reference(input));
         const initial = type.storage() && type.copyMethod() ? frame.add(new Syntax(["", ".Copy()"], [value])) : value;
         frame.emit(new Declare(home, initial, false));
     }

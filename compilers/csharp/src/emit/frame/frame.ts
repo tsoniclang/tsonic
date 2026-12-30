@@ -26,7 +26,25 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import { FinalizeAt } from "@program/targets/control/events";
 
+// The store that is written now, and what already belongs to its place.
+export class Growing implements ImplicitlyCopyable {
+    readonly store: StatementRef;
+    // The binding of a compound store that holds the old text, if the store may extend it.
+    readonly old: BindingRef | null;
+    // The replacement ends nothing, so it can add to the old list.
+    readonly plain: boolean;
+
+    constructor(store: StatementRef, old: BindingRef | null, plain: boolean) {
+        this.store = store;
+        this.old = old;
+        this.plain = plain;
+    }
+}
+
 export class Frame {
+    growing: Growing | null;
+    // The value of the store is only what comes after the old list.
+    grown: boolean;
     variants: TypeId[];
     requests: Requirements;
     site: SourceSite;
@@ -89,6 +107,8 @@ export class Frame {
         this.type = new Type("void");
         this.line = new Line("", 1, 1, true);
         this.variants = [];
+        this.growing = null;
+        this.grown = false;
         this.loops = [];
         this.loopBlocks = [];
         this.guards = new Map<string, uint32>();
@@ -242,6 +262,20 @@ export function discard(frame: mut<Frame>, value: uint32): void {
         const ignored = frame.add(new Syntax(["_ = ", ""], [value]));
         frame.emit(new Evaluate(ignored));
     }
+}
+
+// The value behind a stored loan. A performed call has no value to read any more.
+export function loaded(frame: mut<Frame>, value: uint32): uint32 {
+    const type = frame.routine.expressionTypes[value];
+    if (!type.address || !type.refReturn.isEmpty() || frame.performed === value) {
+        return value;
+    }
+    const outer = frame.type;
+    frame.type = type;
+    frame.type.address = false;
+    const result = frame.add(new Syntax(["", ".Value"], [value]));
+    frame.type = outer;
+    return result;
 }
 
 export function stableHome(frame: mut<Frame>, slot: uint32): void {

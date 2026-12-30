@@ -125,7 +125,10 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
             stableHome(frame, slot);
         }
         const item: borrow<Expression> = frame.routine.expressions[value];
-        if (is<Reference>(item) && (item.constant || !frame.routine.variables[item.slot].backing.isEmpty())) {
+        if (native.address) {
+            const prefix = whole ? "From(" : `Of(${tag}U, `;
+            result = frame.add(new Syntax(["global::Tsonic.Runtime.UnionLoan." + prefix, ")"], [value]));
+        } else if (is<Reference>(item) && (item.constant || !frame.routine.variables[item.slot].backing.isEmpty())) {
             let descriptor = new Reference(item.slot);
             descriptor.constant = item.constant;
             if (whole) {

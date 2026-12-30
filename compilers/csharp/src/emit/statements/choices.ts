@@ -84,8 +84,12 @@ export function testArm(frame: mut<Frame>, source: Source, arm: Arm<Use>, last: 
     const guard: borrow<Use | null> = arm.guard;
     for (let j: uint32 = 0; j < 2; j += 1) {
         const joint = arm.decision;
-        if (j === 0 && joint === null && last && rowCount(arm.keys) !== 0) {
+        const keys = rowCount(arm.keys);
+        if (j === 0 && joint === null && (keys > 1 || (last && keys !== 0))) {
             writeKeys(frame, source, arm, 0, null);
+            if (!source.body.statement(arm.body).reachable) {
+                frame.emit(new Goto(next));
+            }
             continue;
         }
         const point =

@@ -303,7 +303,12 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return operand(symbols, row, value);
     }
     if (is<TextCall>(value)) {
-        return runtimeExpression(symbols, row, value, value.method === "Concat" ? "" : site);
+        return runtimeExpression(
+            symbols,
+            row,
+            value,
+            value.method === "Concat" || value.method === "Extend" ? "" : site,
+        );
     }
     if (is<OptionalElement>(value)) {
         return optionalElement(symbols, value);
@@ -443,7 +448,7 @@ function runtimeExpression(symbols: Symbols, row: Routine, call: TextCall, site:
             const input = format === "Brain" ? `(${text}).Bits` : text;
             parts.push(`${symbols.support("Text")}.Part.${format}(${input})`);
         } else {
-            parts.push(text);
+            parts.push(call.method === "Extend" && i === 0 ? `ref ${text}` : text);
         }
     }
     if (!site.isEmpty()) {

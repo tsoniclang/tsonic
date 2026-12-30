@@ -538,7 +538,7 @@ class Forms {
                     this.issue = this.error(program, field.type, "Export an owned field or a scalar read.");
                     return false;
                 }
-                if (!part.type.scalar) {
+                if (!part.type.view && !part.type.borrowed) {
                     part.mode = "loan";
                 }
                 slotCopy.exportOnly = true;

@@ -85,7 +85,10 @@ export class ForEach {
     readonly collection: uint32;
     readonly body: uint32;
     readonly asynchronous: boolean;
+    // The item is a place of the collection.
+    byRef: boolean;
     constructor(variable: uint32, collection: uint32, body: uint32, asynchronous: boolean) {
+        this.byRef = false;
         this.variable = variable;
         this.collection = collection;
         this.body = body;

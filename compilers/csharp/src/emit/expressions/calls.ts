@@ -1,4 +1,4 @@
-import { type Frame, mark } from "../frame/frame.js";
+import { type Frame, loaded, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Call, type ExpressionKind, Read, Construct } from "@core/bodies/expressions";
 import {
@@ -39,7 +39,7 @@ import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
 import { mode } from "../frame/bindings.js";
 import { rowCount, rowAt } from "@platform/list";
 import { CallSignature } from "@core/storage/signature";
-import { selectedResult, resultType } from "../../layout/loan.js";
+import { retainedLoan, selectedResult, resultType } from "../../layout/loan.js";
 import { Arrive } from "@program/targets/control/cleanup";
 import { ContentCall } from "../cleanup/general.js";
 import { Evaluate, Raise, Declare, Assign, Try, If } from "../../tree/statement.js";
@@ -170,12 +170,7 @@ export function invoke(
     }
     const result = protectedValue(frame, source, event, value, reference);
     const ready = finishValue(frame, source, call.invoke, result, reference);
-    if (type.address && !frame.storedResult) {
-        frame.type = type;
-        frame.type.address = false;
-        return frame.add(new Syntax(["", ".Value"], [ready]));
-    }
-    return ready;
+    return frame.storedResult ? ready : loaded(frame, ready);
 }
 
 export function protectedValue(
@@ -315,17 +310,12 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     const outer = frame.type;
     frame.type = frame.routine.expressionTypes[value];
     const place: borrow<Location | null> = use.place;
-    let operand = value;
-    if (
-        frame.type.address &&
-        !stored &&
-        place !== null &&
-        rowCount(place.path) !== 0 &&
-        is<Deref>(rowAt(place.path, rowCount(place.path) - 1))
-    ) {
-        frame.type.address = false;
-        operand = frame.add(new Syntax(["", ".Value"], [value]));
-    }
+    const through =
+        place !== null && rowCount(place.path) !== 0 && is<Deref>(rowAt(place.path, rowCount(place.path) - 1));
+    const held = saved !== null && retainedLoan(source.body.binding(saved).storage);
+    // A selected place can be the loan itself, so that a store gives it another location.
+    const loads = !stored && (through || (!held && !is<SelectOnly>(use.access)));
+    let operand = loads ? loaded(frame, value) : value;
     if (is<SelectOnly>(use.access) && use.save === null) {
         const child: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
         if (is<Construct<Use>>(child)) {
@@ -352,16 +342,17 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     if (use.discarded && saved !== null) {
         frame.performed = result;
     }
+    const whole = !stored && !is<SelectOnly>(use.access) ? loaded(frame, result) : result;
     const completes = !atCall && completedAt(source, use.observe);
-    let observedValue = result;
+    let observedValue = whole;
     if (completes) {
         const prefix = frame.routine.child();
         frame.routine.enter(prefix);
         completeAt(frame, source, use.observe);
         frame.routine.leave();
         if (frame.routine.blocks[prefix].nodes.len() !== 0) {
-            if (use.save === null && use.mode.owned() && frame.routine.expressionTypes[result].keyword !== "void") {
-                observedValue = frame.keep(result);
+            if (use.save === null && use.mode.owned() && frame.routine.expressionTypes[whole].keyword !== "void") {
+                observedValue = frame.keep(whole);
             }
             frame.routine.appendPrefix(prefix);
         }

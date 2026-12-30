@@ -186,7 +186,7 @@ export class Runtime {
         }
         if (is<TextCall>(value) && value.owner === "global::Tsonic.Runtime.Text") {
             this.text = true;
-            if (value.method === "Concat") {
+            if (value.method === "Concat" || value.method === "Extend") {
                 this.format = true;
             }
         }

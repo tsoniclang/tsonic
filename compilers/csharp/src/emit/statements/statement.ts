@@ -87,6 +87,7 @@ import {
 import { operation } from "../values/number.js";
 import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
 import { retainedLoan } from "../../layout/loan.js";
+import { growing } from "../values/growth.js";
 import { bindParts, storePlace, replace as replaceValue } from "./stores.js";
 import type { Fault } from "@types/domains/operators";
 import { checkBound, protectedValue, finishValue } from "../expressions/calls.js";
@@ -181,7 +182,9 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     }
     completeAt(frame, source, node.enter);
     const starts: (Enter | StatementRef)[] =
-        region !== null && is<Ordered>(region.form) ? protectedStarts(region.form) : [];
+        region !== null && is<Ordered>(region.form) && !failureEnds(frame, source, node.scope)
+            ? protectedStarts(region.form)
+            : [];
     let blocks: uint32[] = [];
     let limits: uint32[] = [];
     let remaining = starts.len();
@@ -359,11 +362,14 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
         frame.routine.enter(block);
     }
     const native = frame.routine.expressionTypes[target];
+    const outer = frame.growing;
+    frame.growing = growing(source, id, node);
     const value = native.address
         ? writeStoredLoan(frame, source, node.value)
         : native.keyword === "global::Tsonic.Runtime.UnionLoan"
           ? writeUnionLoan(frame, source, node.value)
           : writeInto(frame, source, node.value, source.body.expression(node.place.expression).type);
+    frame.growing = outer;
     if (eventAt(source.body, node.replace).reachable) {
         replaceValue(frame, source, node, target, value);
     } else {
@@ -614,7 +620,9 @@ export function writeTraversal(
             : is<Producer>(protocol) && node.waiting !== null
               ? frame.add(new AsyncReader(collection))
               : collection;
-        frame.emit(new ForEach(item, iterable, body, node.waiting !== null));
+        let loop = new ForEach(item, iterable, body, node.waiting !== null);
+        loop.byRef = is<Elements>(protocol) && span && frame.routine.variables[item].mode === "in ";
+        frame.emit(move(loop));
     } else if (is<Elements>(protocol)) {
         const supplied = protocol.index;
         const cursor = supplied === null ? frame.temporary(new Type("uint"), "index") : frame.homes.local(supplied);

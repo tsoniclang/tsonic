@@ -107,12 +107,30 @@ export function operation(frame: mut<Frame>, row: NumericOperation, left: uint32
         }
         return frame.add(new Binary(new Child(left), op, new Child(right), type, false));
     }
+    if ((row.operator.same(opDivide) || row.operator.same(opRemainder)) && plainDivisor(frame, row, right)) {
+        const sign = row.operator.same(opDivide) ? "/" : "%";
+        return frame.add(new Binary(new Child(left), sign, new Child(right), type, false));
+    }
     const method = numericMethod(row);
     if (method === null) {
         throw new Error("Unknown binary numeric operation");
     }
     return frame.add(new NumericCall(method, type, new Child(left), new Child(right)));
 }
+
+// Only zero and the least value by minus one can fail. The test takes a few more literals for minus one.
+function plainDivisor(frame: Frame, row: NumericOperation, right: uint32): boolean {
+    const value: borrow<Expression> = frame.routine.expressions[right];
+    if (!is<Literal>(value)) {
+        return false;
+    }
+    const bits = value.bits;
+    if (!signedInteger(row.domain)) {
+        return bits.word0 !== 0 || bits.word1 !== 0 || bits.word2 !== 0 || bits.word3 !== 0;
+    }
+    return bits.word3 !== 0 && bits.word3 !== 255 && bits.word3 !== 65535 && bits.word3 !== 4294967295;
+}
+
 function arithmetic(row: NumericOperation): string | null {
     const op = row.operator;
     if (op.same(opAdd)) {

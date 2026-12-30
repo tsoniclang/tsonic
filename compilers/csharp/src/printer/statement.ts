@@ -97,7 +97,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
     if (is<ForEach>(value)) {
         const collection = childCode(symbols, row, value.collection);
         const prefix = value.asynchronous ? "await " : "";
-        return `${prefix}foreach (var ${symbols.slots[value.variable]} in ${collection})`;
+        return `${prefix}foreach (${value.byRef ? "ref readonly " : ""}var ${symbols.slots[value.variable]} in ${collection})`;
     }
     if (is<Switch>(value)) {
         return `switch (${childCode(symbols, row, value.subject)})`;

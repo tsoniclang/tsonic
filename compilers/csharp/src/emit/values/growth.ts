@@ -1,0 +1,89 @@
+import { type AppendRange, type Construct, type Interpolate, Read } from "@core/bodies/expressions";
+import type { ExpressionKind } from "@core/bodies/expressions";
+import { BindingRef, type ExpressionRef, type StatementRef } from "@core/bodies/structure";
+import { Store } from "@core/bodies/statements";
+import type { Suspension, Use } from "@program/targets/control/events";
+import type { Invocation } from "@program/targets/control/bodies";
+import { kindString } from "@types/domains/domains";
+import { rowAt, rowCount } from "@platform/list";
+import { Child, Syntax, TextCall } from "../../tree/expression.js";
+import { Evaluate } from "../../tree/statement.js";
+import { eventAt } from "../frame/events.js";
+import { type Frame, Growing } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { joinText } from "./text.js";
+
+// What this store may extend. Shared names the store where the old content is read.
+export function growing(source: Source, id: StatementRef, node: Store<Use>): Growing {
+    const previous = node.previous;
+    const old = previous !== null && eventAt(source.body, previous.old).giveTo !== null ? previous.saved : null;
+    const at = eventAt(source.body, node.replace);
+    const groups = source.cleanup.nativeGroups(at);
+    let plain = at.reachable;
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        plain = plain && at.at(rowAt(groups, i).representative).replacement === null;
+    }
+    return new Growing(id, old, plain);
+}
+
+// A text value never changes. Extending a copy of its range uses the free tail of the same buffer.
+export function growsText(frame: Frame, source: Source, node: Interpolate<Use>): boolean {
+    if (rowCount(node.parts) < 2) {
+        return false;
+    }
+    const first: borrow<Use> = rowAt(node.parts, 0);
+    if (eventAt(source.body, first.observe).giveTo !== null) {
+        return true;
+    }
+    const store = frame.growing;
+    const old = store === null ? null : store.old;
+    const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(first.expression).kind;
+    return old !== null && is<Read>(read) && is<BindingRef>(read.root) && read.root.position === old.position;
+}
+
+export function growText(frame: mut<Frame>, source: Source, node: Interpolate<Use>, values: uint32[]): uint32 {
+    const text = frame.keep(values[0]);
+    const last = source.body.expression(rowAt(node.parts, 1).expression).type;
+    const single = values.len() === 2 && source.program.types.kind(last).same(kindString);
+    const suffix = single ? values[1] : joinText(frame, source, node, values, 1);
+    let call = new TextCall("Extend");
+    call.arguments.push(new Child(text));
+    call.arguments.push(new Child(suffix));
+    const extended = frame.add(move(call));
+    frame.emit(new Evaluate(extended));
+    return text;
+}
+
+// Whether the store of this list can add the items after the leading spread to the list that is already in its place.
+export function growsList(
+    frame: Frame,
+    source: Source,
+    id: ExpressionRef,
+    node: Construct<Use>,
+    first: AppendRange<Use>,
+): boolean {
+    const store = frame.growing;
+    const grant = eventAt(source.body, first.install).giveTo;
+    if (store === null || grant === null || !first.whole || !store.plain || grant.position !== store.store.position) {
+        return false;
+    }
+    const row = source.body.statement(store.store).kind;
+    const list = source.body.binding(node.receiver).type;
+    return (
+        is<Store<Use>>(row) &&
+        row.value.expression.position === id.position &&
+        frame.type.listForm !== "array" &&
+        frame.type.listForm !== "slice" &&
+        source.body.expression(row.place.expression).type.same(list) &&
+        source.body.expression(first.source.expression).type.same(list) &&
+        !source.layout.shapes.selected.facts.hasDuty(list)
+    );
+}
+
+// The items after the leading spread are complete here, so the old list grows without a failure.
+export function growList(frame: mut<Frame>, place: uint32, items: uint32): void {
+    const managed = frame.routine.expressionTypes[place].listForm === "list";
+    const parts = managed ? ["ListOps.AppendOwned(", ", 0U, ", ")"] : ["", ".AppendOwned(0U, ", ")"];
+    const append = frame.add(new Syntax(move(parts), [place, items]));
+    frame.emit(new Evaluate(append));
+}

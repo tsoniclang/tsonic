@@ -120,7 +120,8 @@ export function beginAggregate(frame: mut<Frame>, source: Source, node: Construc
         }
         return frame.add(new Syntax([type.listForm === "list" ? "[]" : type.keyword + ".Create(0U)"], []));
     }
-    return frame.add(new DefaultValue());
+    // A value whose fields stand in an object of its own needs that object before its first field.
+    return frame.add(type.separate ? new Syntax([`new ${type.keyword}()`], []) : new DefaultValue());
 }
 
 export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {

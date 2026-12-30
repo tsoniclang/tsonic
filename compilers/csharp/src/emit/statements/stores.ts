@@ -13,6 +13,7 @@ import { writeUse } from "../expressions/expression.js";
 import { type Expression, Reference, Syntax, FieldAccess } from "../../tree/expression.js";
 import { extentOf, elementOf } from "../values/array.js";
 import { collectTail, appendTail } from "./iteration.js";
+import { growList } from "../values/growth.js";
 import { deliverValue } from "../values/union.js";
 
 export function replace(
@@ -82,10 +83,15 @@ export function replace(
         frame.routine.leave();
         emitGroup(frame, at, group, count, arm);
     }
+    frame.grown = false;
 }
 
 export function install(frame: mut<Frame>, source: Source, at: Point, location: uint32, value: uint32): uint32 {
-    frame.emit(new Assign(location, value, "="));
+    if (frame.grown) {
+        growList(frame, location, value);
+    } else {
+        frame.emit(new Assign(location, value, "="));
+    }
     completeAt(frame, source, at);
     return location;
 }

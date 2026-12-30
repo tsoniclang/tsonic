@@ -1,4 +1,4 @@
-import { type Frame, discard, stableHome, retainLocal } from "../frame/frame.js";
+import { type Frame, discard, loaded, stableHome, retainLocal } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import {
     type Location,
@@ -13,10 +13,11 @@ import { BindingRef } from "@core/bodies/structure";
 import { rowCount, rowAt } from "@platform/list";
 import { projection, armOf } from "../values/place.js";
 import { armType } from "../../layout/shape.js";
-import { Syntax, type Expression, Reference } from "../../tree/expression.js";
+import { Conditional as NativeConditional, Syntax, type Expression, Reference } from "../../tree/expression.js";
 import {
     type ExpressionKind,
     Call,
+    Coalesce,
     Read,
     Projection,
     Conditional,
@@ -46,29 +47,27 @@ export function selectPlace(frame: mut<Frame>, source: Source, place: Location, 
 }
 
 export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
-    if (is<SelectOnly>(use.access)) {
+    if (is<SelectOnly | Lend>(use.access)) {
         return value;
     }
-    const type = frame.routine.expressionTypes[value];
-    if (is<Lend>(use.access)) {
-        return value;
-    }
+    const item = loaded(frame, value);
+    const type = frame.routine.expressionTypes[item];
     if (type.keyword === "global::Tsonic.Runtime.UnionLoan" && is<CopyValue>(use.access)) {
         const supplied = source.body.expression(use.expression).type;
         const owner = armType(source.layout.shapes, supplied);
         if (!owner.union) {
-            return armOf(frame, source, value, supplied);
+            return armOf(frame, source, item, supplied);
         }
         frame.type = owner;
-        return frame.add(new Syntax([owner.keyword + ".Read(", ")"], [value]));
+        return frame.add(new Syntax([owner.keyword + ".Read(", ")"], [item]));
     }
     if (type.storage() && is<CopyValue>(use.access) && type.copyMethod()) {
-        return frame.add(new Syntax(["", ".Copy()"], [value]));
+        return frame.add(new Syntax(["", ".Copy()"], [item]));
     }
     if (type.storage() && is<MoveValue>(use.access) && use.place !== null) {
-        return frame.add(new Syntax(["", ".Take()"], [value]));
+        return frame.add(new Syntax(["", ".Take()"], [item]));
     }
-    return value;
+    return item;
 }
 
 export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
@@ -204,6 +203,20 @@ export function outsideHolder(frame: mut<Frame>, source: Source, place: Location
     return left ? result : value;
 }
 
+// A lambda cannot name an input that is a reference, or the receiver of a struct.
+function unnamedHolder(frame: Frame, place: Location): boolean {
+    const root = place.root;
+    if (!is<BindingRef>(root)) {
+        return false;
+    }
+    const index = frame.homes.local(root);
+    const holder = frame.routine.variables[index];
+    const member = frame.routine.receiver !== null && frame.routine.receiver === index && holder.type.storage();
+    return (
+        !holder.type.address && !holder.localStorage && holder.backing.isEmpty() && (holder.mode === "in " || member)
+    );
+}
+
 export function location(frame: mut<Frame>, source: Source, place: Location): uint32 {
     const root = place.root;
     if (is<BindingRef>(root)) {
@@ -269,7 +282,9 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         const input = frame.routine.variables[row.slot];
         independent = !input.localStorage && input.mode.isEmpty() && input.backing.isEmpty();
     }
-    if (independent || is<CopyValue>(use.access) || (whole === null && !named && temporary)) {
+    const choice = is<Coalesce<Use>>(kind) && !named && !(is<NativeConditional>(row) && row.byRef);
+    const constant = is<Reference>(row) && row.constant && use.mode.read();
+    if (independent || constant || is<CopyValue>(use.access) || (whole === null && !named && (temporary || choice))) {
         const initial = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]));
         frame.type = outer;
         return initial;
@@ -321,12 +336,16 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
             return loan;
         }
     }
-    if (whole !== null) {
-        selected = outsideHolder(frame, source, whole, selected);
-    } else if (place !== null) {
-        selected = outsideHolder(frame, source, place, selected);
+    const base: borrow<Location | null> = whole !== null ? whole : place;
+    let fixed = false;
+    if (base !== null) {
+        const outside = outsideHolder(frame, source, base, selected);
+        fixed = outside === selected && use.mode.read() && unnamedHolder(frame, base);
+        selected = outside;
     }
-    const result = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [selected]));
+    // Nothing can write behind this read loan while it lives, so a copy of the value is the same loan.
+    const form = fixed ? "Snapshot(" : "Of(() => ref ";
+    const result = frame.add(new Syntax(["global::Tsonic.Runtime.Loan." + form, ")"], [selected]));
     frame.type = outer;
     return result;
 }
