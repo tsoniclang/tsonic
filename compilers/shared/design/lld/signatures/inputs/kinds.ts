@@ -21,7 +21,7 @@
 
 import type { Omitted } from "../../types/relations/substitution.js";
 import type { Annotations } from "./type-syntax.js";
-import type { Domain } from "../../types/formation/bounds.js";
+import type { Assumption, Domain } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { type TypeId, Variable } from "../../types/rows/type-rows.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
@@ -33,6 +33,19 @@ import { type NodeId } from "../../syntax/nodes/node.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
+
+// [lld] Register the unconditional premises of a binder, including a constructor entry.
+// [lld] Decompose conjunctions only. Keep each written site, or the alias use for
+// [lld] predicates exposed by expansion. Report a repeated declaration at both sites.
+export function declareBound(
+    syntax: Syntax,
+    types: mut<Types>,
+    formal: TypeId,
+    fact: Assumption,
+    reports: mut<Reports>,
+): boolean {
+    design();
+}
 
 export function omissions(syntax: Syntax, owner: DeclarationId): Omitted {
     design();

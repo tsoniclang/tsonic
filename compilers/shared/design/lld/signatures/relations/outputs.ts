@@ -7,6 +7,10 @@
  * tuple to agree in every remaining case. Include re-exports and right-hand slots.
  * Equal outputs do not choose between two applicable suppliers. Reject a conflict
  * at the later claim, citing both, even if the owner is never instantiated.
+ * Apply the same key and output comparison to unconditional claims made together
+ * on a formal, including nested entries. A written conjunction must also give
+ * one exact type to each field name. Report BIND01 at the later incompatible
+ * requirement and relate the earlier site. Alternatives are independent.
  * Excludes: variance, method selection or storing another copy of the claims
  */
 

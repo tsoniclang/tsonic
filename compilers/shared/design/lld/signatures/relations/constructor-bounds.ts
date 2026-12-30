@@ -108,6 +108,8 @@ export function checkArgument(
     design();
 }
 
+// [lld] A rejected argument cannot supply premises for the remaining positions.
+// [lld] Continue checking independent applications after the failed one.
 // [lld] Check a written application once after completing its omitted arguments.
 // [lld] Use the actual argument site, or the application for an omitted argument.
 export function checkApplications(
