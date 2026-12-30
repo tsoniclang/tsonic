@@ -1031,7 +1031,7 @@ function fieldsAt(view: Observations, at: Point): List<Location> {
         const cut = code.cut(i);
         if (samePoint(code.body.structure().link(cut.boundary).point, at)) {
             let path = createList<Component>();
-            appendRow(path, new FieldPath(cut.field.position, cut.field.type));
+            appendRow<Component>(path, new FieldPath(cut.field.position, cut.field.type));
             appendRow(rows, new Location(view.binding(cut.root), move(path)));
         }
     }

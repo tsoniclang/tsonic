@@ -23,15 +23,18 @@ import { type Journal, Misuse } from "./journal.js";
 // Only an owned aggregate can give up a field at a boundary of this body.
 function heldField(ledger: Ledger, cell: RegionId): uint32 | null {
     const regions: borrow<Regions> = ledger.storage.regions;
-    let part = regions.at(cell);
-    while (part.parent !== null) {
-        const parent = regions.at(part.parent);
-        if (parent.parent === null) {
+    let id = cell;
+    while (true) {
+        const part = regions.at(id);
+        const parent = part.parent;
+        if (parent === null) {
+            return null;
+        }
+        if (regions.at(parent).parent === null) {
             return part.field() ? part.label : null;
         }
-        part = parent;
+        id = parent;
     }
-    return null;
 }
 
 class Access implements ImplicitlyCopyable {
