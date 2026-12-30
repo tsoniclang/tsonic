@@ -213,7 +213,8 @@ export class Solution {
                     continue;
                 }
                 const wanted = solution.input(i);
-                if (silent(context, wanted, context.observed(rows, operand), node, reports)) {
+                const subject = context.observed(rows, operand);
+                if (silent(context, wanted, subject, node, reports)) {
                     continue;
                 }
                 given = value.type;

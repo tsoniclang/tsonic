@@ -140,10 +140,8 @@ class Question {
             return true;
         }
         const site = context.bindings.syntax().span(node);
-        return (
-            accepts(types, wanted, type, reports, site) ||
-            converts(context, wanted, context.declared(type), node, reports)
-        );
+        const subject = context.declared(type);
+        return accepts(types, wanted, type, reports, site) || converts(context, wanted, subject, node, reports);
     }
 
     // Whether some arm of the argument fits. Only an argument without such an arm rules the input out.

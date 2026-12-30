@@ -262,13 +262,14 @@ export class Brackets {
             }
             const level: Level = rowAt(this.levels, depth);
             const type = level.type;
-            if (
-                !defaults &&
-                type !== null &&
-                !silent(context, pattern, context.declared(type), node, reports) &&
-                !solution.match(context, pattern, type, node, reports)
-            ) {
-                return false;
+            if (!defaults && type !== null) {
+                const subject = context.declared(type);
+                if (
+                    !silent(context, pattern, subject, node, reports) &&
+                    !solution.match(context, pattern, type, node, reports)
+                ) {
+                    return false;
+                }
             }
             const array = asked(context.headers.types(), pattern);
             const literal = level.literal;
