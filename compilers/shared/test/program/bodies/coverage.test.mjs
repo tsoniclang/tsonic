@@ -64,6 +64,7 @@ import { joinedText, waitingOperands, waitingRanges } from "./readings/grouped.m
 import { missingDeparture } from "./readings/outcomes.mjs";
 import {
     directOperands,
+    separatedFields,
     earlierOperand,
     lentOperand,
     preservedOperand,
@@ -161,6 +162,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     );
     await context.test("earlier operands name the saved value live at the next wait", () => waitingOperands(api));
     await context.test("a range retains the installed list instead of its earlier elements", () => waitingRanges(api));
+    await context.test("separate independent fields at the common boundary", () => separatedFields(api));
     await context.test("save each earlier operand before a later write to its place", () => earlierOperand(api));
     await context.test("use direct operands at immediate stores and strict sibling calls", () => directOperands(api));
     await context.test("keep the fresh owner when a call borrows its input", () => lentOperand(api));

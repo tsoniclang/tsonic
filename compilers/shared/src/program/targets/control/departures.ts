@@ -49,6 +49,7 @@ import {
     type Occurrence,
     type Phase,
     Point,
+    samePoint,
     ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
@@ -107,7 +108,9 @@ import {
     Finish,
     ImmediateProducer,
     Impossible,
-    type Location,
+    Location,
+    type Component,
+    FieldPath,
     Normal,
     type Outcome,
     Outcomes,
@@ -885,7 +888,16 @@ export class Departures {
             const phase = rowAt(here.phases, i);
             const proof = new EventProof(reachable, resumes, reachable && priorWrite(view, at, phase));
             const source = new EventSite(view.point(at), phase, origin, proof);
-            appendRow(rows, new Event(source, checkAt(view, at), this.cases(at, origin, phases), this.growth.at(at)));
+            appendRow(
+                rows,
+                new Event(
+                    source,
+                    checkAt(view, at),
+                    this.cases(at, origin, phases),
+                    fieldsAt(view, at),
+                    this.growth.at(at),
+                ),
+            );
         }
         return move(rows);
     }
@@ -1010,4 +1022,18 @@ export class Departures {
         }
         return true;
     }
+}
+
+function fieldsAt(view: Observations, at: Point): List<Location> {
+    let rows = createList<Location>();
+    const code = view.code;
+    for (let i: uint32 = 0; i < code.cutCount(); i += 1) {
+        const cut = code.cut(i);
+        if (samePoint(code.body.structure().link(cut.boundary).point, at)) {
+            let path = createList<Component>();
+            appendRow(path, new FieldPath(cut.field.position, cut.field.type));
+            appendRow(rows, new Location(view.binding(cut.root), move(path)));
+        }
+    }
+    return move(rows);
 }

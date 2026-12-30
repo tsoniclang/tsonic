@@ -88,6 +88,7 @@ import {
     Deref,
     ErrorDelivery,
     ExhaustedDelivery,
+    Separation,
     FieldPath,
     Immediate,
     ItemDelivery,
@@ -114,6 +115,7 @@ import {
     jointActivation,
     modeOf,
     unchangedSource,
+    separated,
     wholeBacking,
 } from "./storage.js";
 
@@ -981,10 +983,12 @@ export class Observations {
         if (is<MoveValue>(action) && place !== null && mode.owned() && rowCount(support) === 0) {
             last = true;
         }
+        const cut = separated(this.code, this.points, ref);
         const locations = new Backing(
             this.place(ref),
             this.selectors(place),
             move(support),
+            cut === null ? null : new Separation(this.point(cut.point), cut.index),
             backing === null ? null : this.location(backing),
         );
         const input = new Operand(this.local(ref), action, mode, last, discarded);

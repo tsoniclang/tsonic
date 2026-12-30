@@ -27,6 +27,9 @@ import type { Region, RegionId } from "../../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { Ledger } from "../places/access.js";
+import { Arena } from "../../base/identity/arena.js";
+import type { FieldCut } from "../../core/bodies/verified.js";
+import { separateFields } from "../places/holders.js";
 import { Blame, declared, filledAt, spanOf } from "../obligations/blame.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { type Course, inputOf } from "../effects/course.js";
@@ -799,6 +802,10 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const cells = this.ledger.storage.ofSlot(slot);
         this.ledger.work += cells.count();
         this.ledger.clear(held, cells);
+    }
+
+    separations(this: mut<Loans>, reports: mut<Reports>): Arena<FieldCut> | null {
+        return separateFields(this.ledger, this.blame.journal, reports);
     }
 
     finish(this: owned<Loans>): void {

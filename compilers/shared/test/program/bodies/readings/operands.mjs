@@ -157,3 +157,51 @@ export function preservedOperand(api) {
     assert.equal(api.textExpression(body, other.expression).kind.value.target.fails, true);
     assert.ok(owner.save, "failure of the next argument must end the first");
 }
+
+export async function separatedFields(api) {
+    const cases = await readCases(["loans/access/changed-fields", "ownership/transfers/backing"]);
+    const wanted = new Map([
+        ["tag-after-arms", [1]],
+        ["tag-after-loop", [1]],
+        ["rule-40a-l14", [0]],
+        ["keyed-view-written-key-names-list", [1, 2]],
+        ["keyed-view-out-of-order-fields", [1, 2]],
+    ]);
+    for (const { name, content } of cases) {
+        const id = name.split(":")[1];
+        if (!wanted.has(id)) continue;
+        const body = api.textBody(selection(api, content, "run"), "run", null);
+        const sequence = api.textStatement(body, body.root).kind.value;
+        const result = api.textStatement(body, sequence.children.at(-1)).kind.value.value;
+        const kind = api.textExpression(body, result.expression).kind;
+        const uses = id.startsWith("tag-")
+            ? [kind.value.left]
+            : id.startsWith("keyed-")
+              ? kind.value.parts.slice(-2)
+              : [result];
+        const fields = wanted.get(id);
+        assert.equal(uses.length, fields.length, name);
+        for (const [n, child] of uses.entries()) {
+            const cut = child.separated;
+            assert.ok(cut, name);
+            assert.equal(cut.index, n, name);
+            assert.deepEqual(cut.point, uses[0].separated.point, name);
+            const node = cut.point.node;
+            const row =
+                api.variantOccurrence(node) === "StatementRef"
+                    ? api.textStatement(body, node.value)
+                    : api.textExpression(body, node.value);
+            const event = row.events[cut.point.phase];
+            assert.deepEqual(event.point, cut.point, name);
+            assert.ok(event.reachable, name);
+            assert.equal(event.separations.length, fields.length, name);
+            const path = event.separations[cut.index];
+            assert.equal(path.path.length, 1, name);
+            assert.equal(api.variantComponent(path.path[0]), "FieldPath", name);
+            assert.equal(path.path[0].value.index, fields[n], name);
+            assert.notDeepEqual(child.observe, cut.point, name);
+        }
+        wanted.delete(id);
+    }
+    assert.equal(wanted.size, 0);
+}

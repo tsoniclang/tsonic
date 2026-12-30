@@ -8,7 +8,7 @@ import { type ImplicitlyCopyable, is, move, Error, type mut, type owned, type ui
 import type { Body } from "./body.js";
 import { wholeSlot } from "./fillers.js";
 import type { ClosureId, ClosureKey } from "../storage/key.js";
-import type { Place, PlaceId } from "../storage/place.js";
+import type { FieldStep, Place, PlaceId } from "../storage/place.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { ConstantId } from "../storage/constant.js";
 import type { Block } from "../storage/block.js";
@@ -235,6 +235,20 @@ export class OperationFacts implements ImplicitlyCopyable {
     }
 }
 
+export class FieldCut {
+    readonly boundary: OperationId;
+    readonly root: SlotId;
+    readonly field: FieldStep;
+    readonly reads: IdList<OperationRow>;
+
+    constructor(boundary: OperationId, root: SlotId, field: FieldStep, reads: owned<IdList<OperationRow>>) {
+        this.boundary = boundary;
+        this.root = root;
+        this.field = field;
+        this.reads = move(reads);
+    }
+}
+
 // The last installation at a read of storage that can change. A null write
 // denotes the original value. A field store itself reads the other fields.
 export class ReachingWrite implements ImplicitlyCopyable {
@@ -316,6 +330,7 @@ export class Facts {
     readonly fails: boolean;
     pool: Pool<VerifiedPool>;
     ends: FunctionEnds;
+    cuts: Arena<FieldCut>;
     writes: Arena<ReachingWrite>;
     blocks: Arena<Block>;
     starts: Arena<Start>;
@@ -361,6 +376,7 @@ export class Facts {
         this.fails = !effect.same(neverFails);
         this.pool = new Pool<VerifiedPool>();
         this.ends = new FunctionEnds();
+        this.cuts = new Arena<FieldCut>();
         this.writes = new Arena<ReachingWrite>();
         this.blocks = new Arena<Block>();
         this.starts = new Arena<Start>();
@@ -667,6 +683,14 @@ export class Verified {
             }
         }
         return null;
+    }
+
+    cutCount(): uint32 {
+        return this.facts.cuts.count();
+    }
+
+    cut(position: uint32): FieldCut {
+        return this.facts.cuts.at(new Id<FieldCut>(position));
     }
 
     writeCount(): uint32 {

@@ -19,6 +19,7 @@ import {
     SelectPlace,
     StatementRef,
     sameNode,
+    samePoint,
 } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
@@ -39,7 +40,7 @@ import {
 import { Call, type Target } from "../../../core/operations/call.js";
 import { Arithmetic, Compare, Convert, Not, Test, Unary } from "../../../core/operations/compute.js";
 import { Choose as Branch, Loop, Protect, Scope } from "../../../core/operations/control.js";
-import type { Operation, OperationId } from "../../../core/operations/operation.js";
+import type { Operation, OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import { Value } from "../../../core/bodies/ways.js";
 import type { Block } from "../../../core/storage/block.js";
@@ -54,7 +55,7 @@ import { suspends } from "../../../core/bodies/walk.js";
 import { type Outline, Spot } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
-import { type Access, CopyValue, Lend, MoveValue, SelectOnly } from "./events.js";
+import { type Access, Separation, CopyValue, Lend, MoveValue, SelectOnly } from "./events.js";
 
 // A widened loan retains its backing. Compare storage with the type actually
 // delivered, never with the narrowed view at the original borrow.
@@ -688,4 +689,39 @@ export function requiresSave(
     // Strict ordering fixes when a child runs. A read still needs its old
     // value if a later argument can change the place through a loan.
     return crossed && is<Copy>(code.body.row(maker).operation) && !stableRead(code, outline, maker, site);
+}
+
+// The operation that observes the place can belong to the child's own
+// phases or to the operation that takes the child directly.
+export function separated(code: Verified, points: PointUses, ref: ExpressionRef): Separation | null {
+    if (code.cutCount() === 0) {
+        return null;
+    }
+    const tree = code.body.structure();
+    const place = points.place(ref);
+    const keys = points.takes(ref);
+    for (let i: uint32 = 0; i < code.cutCount(); i += 1) {
+        const cut = code.cut(i);
+        for (let j: uint32 = 0; j < cut.reads.count(); j += 1) {
+            const read = cut.reads.at(j);
+            let refers = sameNode(tree.link(read).point.node, ref);
+            for (let k: uint32 = 0; !refers && place !== null && k < keys.count(); k += 1) {
+                const use = code.use(keys.at(k));
+                const subject = use.subject;
+                const site = use.site;
+                refers = is<Id<OperationRow>>(site) && site.same(read) && is<Id<Place>>(subject) && subject.same(place);
+            }
+            if (refers) {
+                const at = tree.link(cut.boundary).point;
+                let index: uint32 = 0;
+                for (let prior: uint32 = 0; prior < i; prior += 1) {
+                    if (samePoint(tree.link(code.cut(prior).boundary).point, at)) {
+                        index += 1;
+                    }
+                }
+                return new Separation(at, index);
+            }
+        }
+    }
+    return null;
 }

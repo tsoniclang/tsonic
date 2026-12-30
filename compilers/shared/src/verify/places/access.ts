@@ -53,6 +53,7 @@ export class Ledger {
     readonly comparisons: borrow<Comparisons, records>;
     point: uint32 | null;
     observing: uint32 | null;
+    brokenFields: PairIndex;
     uses: UseEvidence;
     readonly suppliers: borrow<Suppliers, suppliers>;
     storage: origins<Storage, course>;
@@ -97,6 +98,7 @@ export class Ledger {
         this.comparisons = records.comparisons;
         this.point = null;
         this.observing = null;
+        this.brokenFields = new PairIndex();
         this.uses = new UseEvidence();
         this.suppliers = suppliers;
         this.storage = new Storage(body, evidence);

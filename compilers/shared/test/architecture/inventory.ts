@@ -675,6 +675,7 @@ export const portable = [
     "verify/obligations/installing.ts",
     "verify/places/conditions.ts",
     "verify/state/inside.ts",
+    "verify/places/holders.ts",
     "verify/places/journal.ts",
     "verify/obligations/known.ts",
     "verify/places/lists.ts",
