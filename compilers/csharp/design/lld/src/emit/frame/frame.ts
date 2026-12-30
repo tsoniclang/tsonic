@@ -183,6 +183,11 @@ export function discard(frame: mut<Frame>, value: uint32): void {
     design();
 }
 
+/** [lld] Complete a never-typed use for C# control flow after its required evaluation. No language failure or result is created. */
+export function finishNever(frame: mut<Frame>, value: uint32): void {
+    design();
+}
+
 /** [lld] Give an owned local used as a long-lived address one stable managed home. Reuse a prior one. Parameters and caller loans keep their existing representation. An owned parameter can also require a stable local. Method and activation signatures keep the original name. The first executable block initializes its cell exactly once. */
 export function stableHome(frame: mut<Frame>, slot: uint32): void {
     design();

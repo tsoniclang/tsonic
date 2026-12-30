@@ -81,6 +81,22 @@ descriptor itself: an input, field, result or capture that stores the
 loan, the dereference step of a path, and a store that gives a loan field
 another location. A path from a stored input starts at its `Value`.
 
+A stored loan of a part names its owner once and projects without a
+capture. The projection is a static lambda, so it costs one object:
+
+| The place starts at | Form |
+|---|---|
+| another stored loan or a local with managed backing | `Loan.Field(base, static place => ref place.Value.part)` |
+| a handle of an object or a managed array | `Loan.From(owner, static place => ref place.Data<C>().part)` |
+| an arm of a held union | the loan of the arm, `value.Place<A>()`, as the base of the first form |
+| either of these with one index that is not a constant | `Loan.Index(owner, index, static (place, at) => ref place.Element(at).part)` |
+
+The whole place of a stored loan is that loan itself. The owner and the
+index are evaluated once, when the loan is made. `Loan.Of(() => ref
+place)` captures variables of the method, which costs an environment and
+a delegate beside the location. It stands only where a path needs more
+than one owner or index, such as a choice between two places.
+
 `Loan.Of(() => ref place)` needs a place that a CLR lambda can name. An
 `in` input, the receiver of a struct member, a module constant and the
 result of a choice between values have none. For a read loan of these

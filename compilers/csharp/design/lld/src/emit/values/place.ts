@@ -30,3 +30,8 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
 export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32, part: SharedField): uint32 {
     design();
 }
+
+/** [lld] The stored loan of a place without a captured variable (HLD 03, "The place of a loan"). Follow the fields, arms and elements of the expression to its owner. Return the owner's own loan for its whole place, Loan.Field for a part of a loan, Loan.From for a part behind a handle and Loan.Index where one index is not a constant. Return null for a choice, a second index or an owner that is a plain value. */
+export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
+    design();
+}

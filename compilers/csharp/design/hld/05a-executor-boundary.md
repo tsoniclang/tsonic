@@ -74,6 +74,13 @@ the original suppliers, including calls and ends. Never demand the
 other body for this site. Do not run the job or capture the submitting
 executor while preparing a fresh callback.
 
+A fresh job runs once, on another thread, and its body takes the
+callable. Print it as a class of its own that holds the callable and has
+one method: `Job7(Binding value) { void Invoke() => D7(value); }`. The
+owner of an ordinary callback checks the thread that created it, counts
+its calls and ends its callable when the provider removes it. None of
+these exists for a job.
+
 Keep the returned owner unchanged. Failure in a later input and submission
 rejection retire it once on their respective routes. On acceptance the
 receiver owns completion. A worker gets its own executor only through

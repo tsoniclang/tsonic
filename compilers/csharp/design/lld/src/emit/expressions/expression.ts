@@ -39,6 +39,17 @@ export function writeUse(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }
 
+/** [lld] The place of a use without a demand for a CLR location. A store assigns the whole value, so a property serves it as well as a field (HLD 10 §2). `writable` and `stored` have the meaning of the other uses. */
+export function writeTarget(
+    frame: mut<Frame>,
+    source: Source,
+    use: Use,
+    writable: boolean,
+    stored: boolean,
+): uint32 {
+    design();
+}
+
 /** [lld] Preserve the closed type, source spelling where applicable, exact integer and floating bits and absence. Finish Literal.install when a constant is materialized. A direct constant has no installation. */
 export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): uint32 {
     design();
@@ -180,11 +191,6 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
 
 /** [lld] Evaluate a loan once. Forward its typed descriptor or capture its selected managed backing. A newly produced call value with no selected place and an owned result can initialize its own cell. Never return a byref to a temporary expression. A copied input gets a snapshot of its actual value even when shared names a synthetic wholeBacking. Reuse an existing descriptor, including through a projected borrowed field. A plain ref local is never closed over. A location getter needs an actual retained projection. Captured bindings, stored loan fields, an escaping aggregate loan and activation storage select retention. Forward a prepared descriptor, whole cell or specialized index directly. Keep ordinary in and ref calls free of delegates. An immutable scalar already passed by value has no caller address. Give that value a stable snapshot if a nested call needs a retained read. Never return a reference to a value parameter from a getter. Pass the evaluated location to storedLocation. */
 export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
-    design();
-}
-
-/** [lld] Complete a never-typed use for C# control flow after its required evaluation. No language failure or result is created. */
-export function finishNever(frame: mut<Frame>, value: uint32): void {
     design();
 }
 
