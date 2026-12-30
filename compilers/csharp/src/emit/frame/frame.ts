@@ -12,7 +12,6 @@ import {
     type Expression,
     Invoke,
     Reference,
-    Invoke,
     Await,
     TextCall,
     MachineUnit,
@@ -276,7 +275,8 @@ export function callOnly(frame: mut<Frame>, value: uint32): void {
 // The value behind a stored loan. A performed call has no value to read any more.
 export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     const type = frame.routine.expressionTypes[value];
-    if (!type.address || !type.refReturn.isEmpty() || frame.performed === value) {
+    const performed = frame.performed;
+    if (!type.address || !type.refReturn.isEmpty() || (performed !== null && performed === value)) {
         return value;
     }
     const outer = frame.type;

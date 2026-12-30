@@ -485,8 +485,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             }
         }
     }
-    const first = rowCount(node.parts) === 0 ? null : rowAt(node.parts, 0);
-    const grows = is<AppendRange<Use>>(first) && growsList(frame, source, id, node, first);
+    const grows = growsList(frame, source, id, node);
     incremental = incremental || grows;
     if (incremental) {
         const empty = beginAggregate(frame, source, node);

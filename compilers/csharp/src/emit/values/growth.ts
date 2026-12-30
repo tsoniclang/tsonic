@@ -1,8 +1,8 @@
-import { type AppendRange, type Construct, type Interpolate, Read } from "@core/bodies/expressions";
+import { AppendRange, type Construct, type Interpolate, Read } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef, type ExpressionRef, type StatementRef } from "@core/bodies/structure";
-import { Store } from "@core/bodies/statements";
-import type { Suspension, Use } from "@program/targets/control/events";
+import { Store, type StatementKind } from "@core/bodies/statements";
+import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Invocation } from "@program/targets/control/bodies";
 import { kindString } from "@types/domains/domains";
 import { rowAt, rowCount } from "@platform/list";
@@ -55,19 +55,20 @@ export function growText(frame: mut<Frame>, source: Source, node: Interpolate<Us
 }
 
 // Whether the store of this list can add the items after the leading spread to the list that is already in its place.
-export function growsList(
-    frame: Frame,
-    source: Source,
-    id: ExpressionRef,
-    node: Construct<Use>,
-    first: AppendRange<Use>,
-): boolean {
+export function growsList(frame: Frame, source: Source, id: ExpressionRef, node: Construct<Use>): boolean {
+    if (rowCount(node.parts) === 0) {
+        return false;
+    }
+    const first = rowAt(node.parts, 0);
+    if (!is<AppendRange<Use>>(first)) {
+        return false;
+    }
     const store = frame.growing;
     const grant = eventAt(source.body, first.install).giveTo;
     if (store === null || grant === null || !first.whole || !store.plain || grant.position !== store.store.position) {
         return false;
     }
-    const row = source.body.statement(store.store).kind;
+    const row: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(store.store).kind;
     const list = source.body.binding(node.receiver).type;
     return (
         is<Store<Use>>(row) &&
@@ -83,7 +84,10 @@ export function growsList(
 // The items after the leading spread are complete here, so the old list grows without a failure.
 export function growList(frame: mut<Frame>, place: uint32, items: uint32): void {
     const managed = frame.routine.expressionTypes[place].listForm === "list";
-    const parts = managed ? ["ListOps.AppendOwned(", ", 0U, ", ")"] : ["", ".AppendOwned(0U, ", ")"];
-    const append = frame.add(new Syntax(move(parts), [place, items]));
+    const append = frame.add(
+        managed
+            ? new Syntax(["ListOps.AppendOwned(", ", 0U, ", ")"], [place, items])
+            : new Syntax(["", ".AppendOwned(0U, ", ")"], [place, items]),
+    );
     frame.emit(new Evaluate(append));
 }
