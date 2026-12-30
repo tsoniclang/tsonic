@@ -252,7 +252,7 @@ The shared cases cover type rules, captures and calls on every backend. Verify d
 
 ## Handbook examples
 
-`node tests/handbook/handbook.mjs --target=js` checks the examples of the whole handbook for one target. The targets are `js`, `mojo`, `csharp` and `rust`. A page or folder as the last argument limits the run to it. `--extract` writes the folder tree and stops. `--write` replaces the printed diagnostics of the pages, on JavaScript only, because all targets share them.
+`node tests/handbook/handbook.mjs --target=js` checks the examples of the whole handbook for one target. The targets are `js`, `mojo`, `csharp` and `rust`. Pages or folders after the options limit the run to them. `--extract` writes the folder tree and stops. `--write` replaces the printed diagnostics of the pages, on JavaScript only, because all targets share them.
 
 The run reads all pages first and writes every example into a new folder `.temp/handbook-<target>-XXXXXX`. All targets have the same layout.
 
@@ -291,6 +291,7 @@ The command under test is a `start.mjs` compiled for Node: `TSONIC_JS`, `TSONIC_
 | `projects.mjs` | the separate projects |
 | `process.mjs` | child processes with a limit of time and output |
 | `coverage.json` | the page of each form, name and diagnostic |
+| `sample.md` | one example for each kind of block, to check the tool itself |
 
 The tests beside these files check the width and braces of the examples, the editor declarations, the attributes, the generated callers and the way back to a page. They start no compiler.
 
