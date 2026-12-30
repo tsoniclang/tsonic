@@ -36,8 +36,27 @@ export class Transfers {
         design();
     }
 
+    /** [lld]
+     * Lend an implicit acquisition whose single temporary consumer reads it
+     * for a comparison, text construction or a reading input. Prove stability
+     * through the consumer and retain this demand in the transfer analysis.
+     */
+    lends(id: OperationId): boolean {
+        design();
+    }
+
     /** [lld] True only for an implicit acquisition selected as a transfer. */
     moves(id: OperationId): boolean {
         design();
     }
+}
+
+/** [lld]
+ * Permit the original input through handoff only for an implicit copy whose
+ * checked backing, selectors and loans remain stable. Include changes made
+ * by simultaneous arguments and their parent rights. An explicit clone,
+ * a crossing suspension or uncertain protection requires a saved value.
+ */
+export function stableRead(code: Verified, outline: Outline, source: OperationId, handoff: OperationId): boolean {
+    design();
 }

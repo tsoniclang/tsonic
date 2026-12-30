@@ -74,16 +74,6 @@ export function borrowedCopy(
     design();
 }
 
-/** [lld]
- * Permit the original input through handoff only for an implicit copy whose
- * checked backing, selectors and loans remain stable. Include changes made
- * by simultaneous arguments and their parent rights. An explicit clone,
- * a crossing suspension or uncertain protection requires a saved value.
- */
-export function stableRead(code: Verified, outline: Outline, source: OperationId, handoff: OperationId): boolean {
-    design();
-}
-
 export function wholeBacking(code: Verified, use: Use): PlaceId | null {
     design();
 }
