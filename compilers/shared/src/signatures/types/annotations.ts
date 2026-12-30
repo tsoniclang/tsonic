@@ -1,4 +1,5 @@
-import { fit } from "../../types/formation/static.js";
+import type { Span } from "../../source/span.js";
+import { fit, FitSite } from "../../types/formation/static.js";
 import { Ranges } from "./ranges.js";
 import { is, move, Error, type borrow, type origins, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Requests, WrittenRange, type BodyAnnotation } from "./requests.js";
@@ -374,7 +375,10 @@ export class SignatureFormation {
                 throw new Error("Missing static input");
             }
             const domain = this.annotations.inputDomain(types, input);
-            const value = fit(types, terms.at(i), domain, bindings.syntax().span(site), reports);
+            const at = bindings.syntax().span(site);
+            const source: Span | FitSite =
+                input.binder === null ? at : new FitSite(at, bindings.syntax().span(input.binder));
+            const value = fit(types, terms.at(i), domain, source, reports);
             if (value === null) {
                 return false;
             }

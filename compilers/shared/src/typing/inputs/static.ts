@@ -585,6 +585,21 @@ function value(context: mut<Context>, site: NodeId, binder: NodeId | null, repor
             );
             return null;
         }
+        if (is<Local>(data) && data.annotation !== null && binder !== null) {
+            const declared = context.headers.typeAt(data.annotation.of(source.site));
+            const formal = context.headers.typeAt(binder);
+            const types = context.headers.types();
+            const domain = formal === null ? null : types.staticDomain(formal);
+            if (
+                declared !== null &&
+                domain !== null &&
+                !types.open(declared) &&
+                !compatibleDomain(types, declared, domain)
+            ) {
+                reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
+                return null;
+            }
+        }
         if (context.asked && context.headers.learned(source.site) === null) {
             return null;
         }
@@ -665,22 +680,6 @@ export function writtenType(
     reports: mut<Reports>,
 ): TypeId | null {
     if (domain !== null && context.bindings.inputSource(site) !== null && context.bindings.staticInput(site) === null) {
-        const source = context.bindings.inputSource(site);
-        const syntax = context.bindings.syntax();
-        if (is<LocalValue>(source)) {
-            const local = syntax.production(source.site);
-            if (is<Local>(local) && local.annotation !== null && local.role.same(localConst)) {
-                const declared = context.headers.typeAt(local.annotation.of(source.site));
-                if (
-                    declared !== null &&
-                    !context.headers.types().open(declared) &&
-                    !compatibleDomain(context.headers.types(), declared, domain)
-                ) {
-                    reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
-                    return null;
-                }
-            }
-        }
         const term = value(context, site, binder, reports);
         if (term === null) {
             return null;

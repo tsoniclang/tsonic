@@ -456,7 +456,7 @@ export class Kinds {
         if (count > syntax.childCount(parameters)) {
             return true;
         }
-        appendRow<Application | ConstructorUse>(this.applications, new Application(owner, target, null));
+        const before = reports.findingCount();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const input = types.bounds.domain(owner, slot);
             const site = syntax.child(target, slot + 1);
@@ -464,6 +464,9 @@ export class Kinds {
             if (!this.require(syntax, input, site, binder, reports)) {
                 return false;
             }
+        }
+        if (before === reports.findingCount()) {
+            appendRow<Application | ConstructorUse>(this.applications, new Application(owner, target, null));
         }
         return true;
     }
@@ -574,9 +577,10 @@ export class Kinds {
         if (!is<ConstructorInput>(input)) {
             return true;
         }
-        appendRow<Application | ConstructorUse>(this.applications, use);
+        const before = reports.findingCount();
         const list = entriesOf(syntax, use.binder);
         if (list === null || writtenCount(syntax, use.target) !== input.entries.count) {
+            appendRow<Application | ConstructorUse>(this.applications, use);
             return true;
         }
         for (let slot: uint32 = 0; slot < input.entries.count; slot += 1) {
@@ -587,6 +591,9 @@ export class Kinds {
             if (!this.require(syntax, domain, site, binder, reports)) {
                 return false;
             }
+        }
+        if (before === reports.findingCount()) {
+            appendRow<Application | ConstructorUse>(this.applications, use);
         }
         return true;
     }

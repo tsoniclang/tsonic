@@ -230,14 +230,24 @@ export class HeaderInputs {
     }
 
     afterLayouts(position: uint32): HeaderId | null {
-        return rowAt(this.tasks, position).state === null ? new Id<HeaderTask>(position) : null;
+        const task = rowAt(this.tasks, position);
+        if (is<Finished | Failed>(task.state)) {
+            return null;
+        }
+        for (let i: uint32 = 0; i < rowCount(task.inputs); i += 1) {
+            const input: Prerequisite = rowAt(task.inputs, i);
+            if (!is<NeedHeader>(input) || !is<Finished>(rowAt(this.tasks, input.header.position).state)) {
+                return null;
+            }
+        }
+        return new Id<HeaderTask>(position);
     }
 
     formed(this: mut<HeaderInputs>, id: HeaderId): void {
-        let task = editRow(this.tasks, id.position);
-        if (task.state !== null || rowCount(task.inputs) !== 0) {
+        if (this.afterLayouts(id.position) === null) {
             throw new Error("Outstanding header prerequisite");
         }
+        let task = editRow(this.tasks, id.position);
         task.state = new Finished(task.subject);
     }
 
@@ -356,6 +366,9 @@ export class HeaderInputs {
     }
 
     private add(this: mut<HeaderInputs>, subject: Subject, input: Prerequisite): void {
+        if (is<NeedHeader>(input) && is<Finished>(rowAt(this.tasks, input.header.position).state)) {
+            return;
+        }
         const index = this.reserve(subject);
         let task = editRow(this.tasks, index);
         if (task.state === null) {
