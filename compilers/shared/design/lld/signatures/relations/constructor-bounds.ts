@@ -1,4 +1,6 @@
 /** [lld]
+ * Distinguish an unsatisfied entry bound from an incompatible entry
+ * kind or result promise. Relate the restriction that ruled out a tuple.
  * Normalize an argument when a written application demands evidence for it.
  * Preserve the lexical scope of that use through reduction. An unresolved
  * application remains open, including at an unselected alias result.

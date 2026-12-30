@@ -1,4 +1,7 @@
 /** [lld]
+ * An explicit call argument uses condition syntax when every callable
+ * with that argument position asks for a condition. Do not select an
+ * overload or reinterpret ordinary value type arguments during this pass.
  * Reject a void receiver marker on a class method at its receiver name with SIG07.
  * Data and work: Form one prepared annotation in its written context, before publication or on a delayed body request
  * Use one bottom-up traversal for all requested kinds. A condition position changes

@@ -1,4 +1,8 @@
 /** [lld]
+ * Preserve the declaration site of failed obligations. For a single
+ * structural, capability or equality bound relate the parameter declaration.
+ * For explicit defaults, nested entry restrictions, individual conjuncts
+ * and interface claims point to the relevant written bound.
  * Owns: satisfaction, the only proof entry for a normalized subject and predicate.
  * Start with TypeBounds.conditions(subject). Consult declarations and structural
  * derivations as needed. Equality matches whole types, claim uses the checked
