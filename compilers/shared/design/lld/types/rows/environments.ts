@@ -1,11 +1,16 @@
 /** [lld]
  * Data and work: Substitution environments keyed by owner, self and ordered actuals
  * Excludes: lexical scopes
+ * Queue uses of a calculation separately from the answer for a normalized
+ * closed term. Retain each environment and span, including requests that share
+ * an answer. An active key is a dependency cycle. A failed trial publishes
+ * no request. Replace RequiredSize, site keys, projected sizes and conversions
+ * with this one dependency queue for expressions, member constants and types.
  */
 
+import type { NodeId } from "../../syntax/nodes/node.js";
 import { design } from "../../design.js";
 import type { Span } from "../../source/span.js";
-import { PairIndex } from "../../base/identity/pair-index.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 import type { TypeId, TypeRange } from "./type-rows.js";
@@ -61,50 +66,75 @@ export class Environments {
     }
 }
 
-export class RequiredSize implements ImplicitlyCopyable {
-    readonly site: uint32;
-    readonly actuals: TypeRange;
-    readonly use: Span;
+export class Request implements ImplicitlyCopyable {
+    readonly term: TypeId;
+    readonly environment: Environment;
+    readonly node: NodeId;
+    readonly site: Span;
 
-    constructor(site: uint32, actuals: TypeRange, use: Span) {
+    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span) {
+        design();
+    }
+}
+
+export class CalculationMark implements ImplicitlyCopyable {
+    readonly requests: uint32;
+    readonly fits: uint32;
+
+    constructor(requests: uint32, fits: uint32) {
         design();
     }
 }
 
 export class Calculations {
-    computations: PairIndex;
-    bySite: PairIndex;
-    conversions: PairIndex;
-    pending: RequiredSize | null;
-
     constructor() {
         design();
     }
 
-    operand(this: mut<Calculations>, site: uint32): void {
+    // [lld] An associated template has an initializer locator independent of
+    // [lld] the requesting occurrence. Carry it through partial projection.
+    locate(this: mut<Calculations>, term: TypeId, node: NodeId): void {
         design();
     }
-    required(site: uint32): boolean {
-        design();
-    }
-
-    input(site: uint32): Span | null {
-        design();
-    }
-
-    declaration(site: uint32): DeclarationId | null {
+    origin(term: TypeId): NodeId | null {
         design();
     }
 
-    demand(this: mut<Calculations>, owner: DeclarationId, site: uint32, member: DeclarationId, location: Span): void {
+    // [lld] While forming prerequisites a closed read can block its enclosing
+    // [lld] check. Only that dependency survives rollback. The driver consumes
+    // [lld] it on the ordinary work stack and retries the check with its answer.
+    resolving: boolean;
+    blocked: Request | null;
+
+    request(this: mut<Calculations>, use: Request): void {
         design();
     }
 
-    require(this: mut<Calculations>, owner: DeclarationId, actuals: TypeRange, use: Span): void {
+    // [lld] Read the checked input of a pending use before fitting it to a
+    // [lld] candidate. A site locates its request and never keys an answer.
+    input(node: NodeId): TypeId | null {
         design();
     }
 
-    defer(this: mut<Calculations>): boolean {
+    // [lld] Index open uses when the enclosing check commits. A prerequisite
+    // [lld] can need a generic function before the driver's next queue drain.
+    // [lld] A discarded trial leaves no owner index or demand.
+    at(index: uint32): Request {
+        design();
+    }
+    defer(this: mut<Calculations>, index: uint32): void {
+        design();
+    }
+    deferred(owner: DeclarationId, position: uint32): Request | null {
+        design();
+    }
+    // [lld] An inferred signature can expose a local computation before
+    // [lld] instance discovery. Index the checked definition by template
+    // [lld] and binder owner on commit. Never use it as a result key.
+    definition(term: TypeId, owner: DeclarationId): NodeId | null {
+        design();
+    }
+    hasDeferred(): boolean {
         design();
     }
 
@@ -112,30 +142,35 @@ export class Calculations {
         design();
     }
 
-    next(this: mut<Calculations>): RequiredSize | null {
+    // [lld] Fit locations are diagnostic metadata outside the term identity.
+    // [lld] Retain the location through partial projection. Withdraw entries
+    // [lld] from a rejected trial with the requests. If distinct sites share
+    // [lld] an open term, an unqualified projection cannot name either one.
+    recordFit(this: mut<Calculations>, term: TypeId, site: Span): void {
         design();
     }
 
-    member(this: mut<Calculations>, site: uint32, scalar: boolean): void {
-        design();
-    }
-    associated(site: uint32): boolean {
+    fitSite(term: TypeId): Span | null {
         design();
     }
 
-    receiver(type: TypeId): TypeId | null {
+    mark(): CalculationMark {
         design();
     }
 
-    project(this: mut<Calculations>, term: TypeId, receiver: TypeId, next: uint32): TypeId | null {
+    rewind(this: mut<Calculations>, mark: CalculationMark): void {
         design();
     }
 
-    calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
+    next(this: mut<Calculations>): Request | null {
         design();
     }
 
-    supply(this: mut<Calculations>, site: uint32, owner: TypeId | null, domain: uint32, term: TypeId): void {
+    answer(term: TypeId): TypeId | null {
+        design();
+    }
+
+    supply(this: mut<Calculations>, term: TypeId, value: TypeId): void {
         design();
     }
 }

@@ -13,7 +13,15 @@ import { type Assignment, Local as Binding, type Uninitialized } from "../../syn
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId } from "../rows/expressions.js";
-import { type Combine, Declaration, type Sequence, Store, type Extend, type Update } from "../rows/statements.js";
+import {
+    type Combine,
+    Declaration,
+    type Sequence,
+    type Settling,
+    Store,
+    type Extend,
+    type Update,
+} from "../rows/statements.js";
 
 export function declare(
     context: mut<Context>,
@@ -55,14 +63,23 @@ export class Destined implements ImplicitlyCopyable {
     }
 }
 
-export function assign(
-    context: mut<Context>,
-    rows: mut<TypedRows>,
-    node: NodeId,
-    data: Assignment,
-    reports: mut<Reports>,
-): Store | Update | Extend | Combine | null {
-    design();
+// [lld] The written assignment and its possible unsafe wrapper. Complete ordinary and conditional writes
+// [lld] at this boundary. Record acknowledgement before expanding a user projection into its ordered stores.
+export class WriteSite implements ImplicitlyCopyable {
+    readonly node: NodeId;
+
+    constructor(source: NodeId, acknowledged: NodeId | null) {
+        design();
+    }
+
+    check(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        data: Assignment | Settling,
+        reports: mut<Reports>,
+    ): Store | Settling | Update | Extend | Combine | Sequence | null {
+        design();
+    }
 }
 
 export function store(

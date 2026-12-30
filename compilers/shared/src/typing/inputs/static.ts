@@ -1,9 +1,14 @@
-import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
+import { Request as CalculationRequest } from "../../types/rows/environments.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { appendRow, createList } from "../../platform/list.js";
+import { appendText, createText, finishText } from "../../platform/unicode.js";
+import { appendRow, createList, popRow, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
-import { fit } from "../../types/formation/static.js";
+import { reduce } from "../../signatures/relations/reduction.js";
+import { compatibleDomain, fit, FitSite } from "../../types/formation/static.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueCONST03, issueKIND03, issueLOCAL01 } from "../../diagnostics/codes.js";
@@ -15,20 +20,53 @@ import { isStaticLiteral, staticLiteral } from "../../signatures/inputs/static.j
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { localConst } from "../../syntax/tokens/operation-roles.js";
 import { Local } from "../../syntax/nodes/statement.js";
-import { kindBoolean, kindUnion } from "../../types/domains/domains.js";
+import { kindBoolean, kindRecord, kindUnion, staticKind } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
+import {
+    StaticCalculation,
+    StaticValue,
+    ScalarForm,
+    SelectedCall,
+    type CalculationOp,
+    type TypeId,
+    type TypeRange,
+    type TypeRow,
+} from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
-import { type ExpressionId, Required, StaticRead } from "../rows/expressions.js";
+import { subjectType } from "../../types/formation/bounds.js";
+import {
+    type ExpressionId,
+    type TypedExpression,
+    Calculation,
+    Choice,
+    Comparison,
+    Joining,
+    Negation,
+    Projection,
+    RecordSource,
+    RecordValue,
+    ShortCircuit,
+    Conversion,
+    DirectCall,
+    Read,
+    Required,
+    StaticRead,
+    UnaryCalculation,
+    Transfer,
+} from "../rows/expressions.js";
 import type { LocalId } from "../rows/locals.js";
 import type { Context } from "../context/context.js";
 
 // Whether a value of the type can be a static argument.
 function scalar(types: Types, type: TypeId): boolean {
-    return types.kind(type).numeric() || types.kind(type).same(kindBoolean);
+    return staticKind(types.kind(type));
 }
 
 // Whether a constant of the type can get a value that decides something in the bodies that read it.
+export function argumentStart(syntax: Syntax, list: NodeId): uint32 {
+    return is<TypeApplication>(syntax.production(list)) ? 1 : 0;
+}
+
 export function decisive(types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
     return kind.numeric() || kind.same(kindBoolean) || kind.same(kindUnion);
@@ -47,6 +85,297 @@ export function refuseLocal(context: mut<Context>, rows: mut<TypedRows>, node: N
     }
 }
 
+// A read names the checked initializer in this body. Captured facts
+// have no such link. The flow state can invalidate a previous definition.
+function definition(context: Context, rows: TypedRows, read: Read): ExpressionId | null {
+    const local = rows.locals.at(read.local);
+    if (local.mutable) {
+        return null;
+    }
+    const fact = context.flow.staticFact(local.site);
+    return fact !== null && fact.term === null ? null : rows.known.initializer(read.local);
+}
+
+// Follow a projection through the checked record construction. A spread
+// maps the selected position back to the corresponding source position.
+// Evaluation still executes the complete initializer in source order.
+function selection(
+    context: Context,
+    rows: TypedRows,
+    root: ExpressionId,
+    operands: mut<IdList<TypedExpression>>,
+): ScalarForm | null {
+    let fields = new Uint32Vector(rows.expressions.count());
+    let current = root;
+    let path = createList<string>();
+    while (true) {
+        const meaning = rows.expressions.at(current).meaning;
+        if (is<Projection>(meaning)) {
+            const type = rows.expressions.at(meaning.base).type;
+            if (!context.headers.types().kind(type).same(kindRecord)) {
+                return null;
+            }
+            appendRow(path, context.headers.types().fieldName(type, meaning.position));
+            fields.append(meaning.position);
+            current = meaning.base;
+        } else if (is<Read>(meaning)) {
+            const value = definition(context, rows, meaning);
+            if (value === null) {
+                return null;
+            }
+            current = value;
+        } else if (is<Transfer>(meaning)) {
+            current = meaning.operand;
+        } else if (is<Required>(meaning)) {
+            current = meaning.operand;
+        } else if (is<RecordValue>(meaning)) {
+            const position = fields.pop();
+            const value = selectedPart(rows, meaning, position, fields);
+            if (value === null) {
+                return null;
+            }
+            current = value;
+            if (fields.count() === 0) {
+                operands.append(current);
+                let text = createText();
+                while (rowCount(path) !== 0) {
+                    appendText(text, ".");
+                    appendText(text, popRow(path));
+                }
+                return new ScalarForm(finishText(text));
+            }
+        } else {
+            return null;
+        }
+    }
+}
+
+function selectedPart(
+    rows: TypedRows,
+    record: RecordValue,
+    position: uint32,
+    fields: mut<Uint32Vector>,
+): ExpressionId | null {
+    for (let i: uint32 = 0; i < record.count; i += 1) {
+        const part = rows.part(record, i);
+        if (part.place !== null && part.place === position) {
+            return part.value;
+        }
+        const spread = rows.expressions.at(part.value).meaning;
+        if (is<RecordSource>(spread)) {
+            for (let j: uint32 = 0; j < spread.count; j += 1) {
+                const to = rows.sourceField(spread, j).place;
+                if (to !== null && to === position) {
+                    fields.append(j);
+                    return spread.value;
+                }
+            }
+        }
+    }
+    return null;
+}
+
+// The expression arena is in evaluation order. Walk just the dependencies
+// of this request, remembering a shared operand once. An immutable read
+// stands for its definition, never for a fresh operation at this use.
+class CalculationTerms {
+    private values: PairIndex;
+    private pending: IdList<TypedExpression>;
+
+    constructor() {
+        this.values = new PairIndex();
+        this.pending = new IdList<TypedExpression>();
+    }
+
+    private leaf(context: mut<Context>, rows: TypedRows, id: ExpressionId): TypeId | null {
+        const row = rows.expressions.at(id);
+        const meaning = row.meaning;
+        if (is<StaticRead>(meaning)) {
+            return meaning.term;
+        }
+        if (is<Read>(meaning)) {
+            const local = rows.locals.at(meaning.local);
+            if (local.mutable) {
+                return null;
+            }
+            const fact = context.flow.staticFact(local.site);
+            if (fact !== null && fact.term !== null) {
+                const term = subjectType(context.headers.types().bounds.subject(fact.term));
+                if (context.headers.types().staticDomain(term) !== null) {
+                    return term;
+                }
+            }
+        }
+        const known = context.headers.learned(row.node);
+        if (known !== null) {
+            return known;
+        }
+        const value = rows.known.constant(rows.expressions, id);
+        return value === null ? null : context.headers.editTypes().constant(value);
+    }
+
+    private inputs(
+        context: Context,
+        rows: TypedRows,
+        id: ExpressionId,
+        operands: mut<IdList<TypedExpression>>,
+    ): CalculationOp | null {
+        const meaning = rows.expressions.at(id).meaning;
+        if (is<Calculation>(meaning)) {
+            operands.append(meaning.left);
+            operands.append(meaning.right);
+            return meaning.operation;
+        }
+        if (is<Conversion>(meaning)) {
+            operands.append(meaning.operand);
+            return meaning.operation;
+        }
+        if (is<UnaryCalculation>(meaning)) {
+            operands.append(meaning.operand);
+            return meaning.operation;
+        }
+        if (is<DirectCall>(meaning)) {
+            const call = meaning.target;
+            for (let i: uint32 = 0; i < meaning.count; i += 1) {
+                operands.append(rows.argument(meaning.first, i));
+            }
+            return new SelectedCall(call.declaration, call.owner, call.actuals, null);
+        }
+        if (is<Comparison>(meaning)) {
+            operands.append(meaning.left);
+            operands.append(meaning.right);
+            return new ScalarForm(meaning.relation.label);
+        }
+        if (is<Negation>(meaning)) {
+            operands.append(meaning.operand);
+            return new ScalarForm("!");
+        }
+        if (is<ShortCircuit>(meaning)) {
+            operands.append(meaning.left);
+            const test = rows.known.test(rows.expressions, meaning.left);
+            if (test === null || test !== meaning.decisive) {
+                operands.append(meaning.right);
+                return new ScalarForm(meaning.decisive ? "||" : "&&");
+            }
+        } else if (is<Joining>(meaning)) {
+            for (let i: uint32 = 0; i < meaning.count; i += 1) {
+                operands.append(rows.argument(meaning.first, i));
+            }
+            return new ScalarForm("join");
+        } else if (is<Projection>(meaning)) {
+            return selection(context, rows, id, operands);
+        } else if (is<Read>(meaning)) {
+            const value = definition(context, rows, meaning);
+            if (value !== null) {
+                operands.append(value);
+            }
+        } else if (is<Required>(meaning)) {
+            operands.append(meaning.operand);
+        } else if (is<Transfer>(meaning)) {
+            operands.append(meaning.operand);
+        } else if (is<Choice>(meaning)) {
+            const take = rows.known.test(rows.expressions, meaning.test);
+            if (take !== null) {
+                operands.append(take ? meaning.yes : meaning.no);
+            } else {
+                operands.append(meaning.test);
+                operands.append(meaning.yes);
+                operands.append(meaning.no);
+                return new ScalarForm("?:");
+            }
+        }
+        return null;
+    }
+
+    run(this: mut<CalculationTerms>, context: mut<Context>, rows: TypedRows, root: ExpressionId): TypeId | null {
+        this.pending.append(root);
+        while (this.pending.count() !== 0) {
+            const id = this.pending.pop();
+            if (this.values.lookup(id.position, 0) !== null) {
+                continue;
+            }
+            let source = new IdList<TypedExpression>();
+            const op = this.inputs(context, rows, id, source);
+            let argumentsList = new IdList<TypeRow>();
+            let waiting = false;
+            for (let i: uint32 = 0; i < source.count(); i += 1) {
+                const operand = source.at(i);
+                const index = this.values.lookup(operand.position, 0);
+                if (index === null) {
+                    this.pending.append(id);
+                    for (let end = source.count(); end > i; end -= 1) {
+                        this.pending.append(source.at(end - 1));
+                    }
+                    waiting = true;
+                    break;
+                }
+                argumentsList.append(new Id<TypeRow>(index));
+            }
+            if (waiting) {
+                continue;
+            }
+            let term: TypeId | null = null;
+            if (op !== null) {
+                const domain = rows.expressions.at(id).type;
+                const operands = context.headers.editTypes().list(argumentsList);
+                term = context.headers.editTypes().computation(new StaticCalculation(op, operands, domain));
+            } else {
+                term = source.count() === 0 ? this.leaf(context, rows, id) : argumentsList.at(0);
+            }
+            if (term === null || id.same(root)) {
+                return term;
+            }
+            this.values.insert(id.position, 0, term.position);
+        }
+        return null;
+    }
+}
+
+// Queue the use even when another site has already named this term.
+// The evaluation driver decides whether a closed answer can be shared.
+export function demand(context: mut<Context>, node: NodeId, term: TypeId): void {
+    const application = context.application;
+    const site = context.bindings.syntax().span(node);
+    const declaration = context.declaration;
+    let types = context.headers.editTypes();
+    let argumentsList = new IdList<TypeRow>();
+    if (application === null) {
+        for (let i: uint32 = 0; ; i += 1) {
+            const formal = types.parameterAt(declaration, i);
+            if (formal === null) {
+                break;
+            }
+            argumentsList.append(formal);
+        }
+    }
+    const environment = application ?? types.environment(declaration, argumentsList, null);
+    types.calculations.request(new CalculationRequest(term, environment, node, site));
+}
+
+// Both argument and expression reads use the projected identity.
+export function associated(context: mut<Context>, node: NodeId, term: TypeId, reports: mut<Reports>): TypeId | null {
+    const environment = context.application;
+    const site = context.bindings.memberSite(node) ?? node;
+    context.headers.editTypes().calculations.locate(term, site);
+    const projected =
+        environment === null
+            ? term
+            : context.headers.project(environment, term, reports, context.bindings.syntax().span(node));
+    if (projected === null) {
+        return null;
+    }
+    const known = context.headers.types().calculations.answer(projected) ?? projected;
+    if (!is<StaticValue>(context.headers.types().at(known).shape)) {
+        demand(context, node, projected);
+    }
+    return known;
+}
+
+export function checkedTerm(context: mut<Context>, rows: TypedRows, root: ExpressionId): TypeId | null {
+    let terms = new CalculationTerms();
+    return terms.run(context, rows, root);
+}
+
 // The answer that the driver has for this declaration or request.
 export function recall(context: Context, rows: mut<TypedRows>, node: NodeId, id: ExpressionId): void {
     const term = context.tried ? null : context.headers.learned(node);
@@ -55,7 +384,8 @@ export function recall(context: Context, rows: mut<TypedRows>, node: NodeId, id:
     }
     const domain = context.headers.types().staticDomain(term);
     if (domain !== null && domain.same(rows.expressions.at(id).type)) {
-        rows.known.learn(id, context.headers.types().staticValue(term));
+        const value = context.headers.types().staticValue(term);
+        rows.known.learn(id, value);
     }
 }
 
@@ -72,12 +402,16 @@ export function remember(
     }
     const type = rows.locals.at(local).type;
     const term = termOf(context, rows, type, node, id);
+    if (term !== null && is<Required>(rows.expressions.at(id).meaning) && context.bindings.inputLocal(node)) {
+        demand(context, rows.expressions.at(id).node, term);
+    }
     if (term === null && !rows.known.settled(id)) {
         return;
     }
     const region = rows.places.regions.root(local.position + 1);
     context.flow.inputs.insert(node.position, 0, region.position);
-    context.flow.facts.set(region, term ?? type);
+    const state = context.headers.editTypes().bounds.identify(term ?? type);
+    context.flow.facts.set(region, state);
 }
 
 function termOf(context: mut<Context>, rows: TypedRows, type: TypeId, node: NodeId, id: ExpressionId): TypeId | null {
@@ -97,7 +431,7 @@ function termOf(context: mut<Context>, rows: TypedRows, type: TypeId, node: Node
     if (!is<Required>(meaning) || context.asked || !context.bindings.inputLocal(node)) {
         return null;
     }
-    return context.headers.editTypes().computation(context.declaration, row.node.position, type);
+    return checkedTerm(context, rows, id);
 }
 
 // Whether a move or a join has ended the value of the local that is read here.
@@ -141,6 +475,9 @@ function unavailable(context: Context, site: NodeId, root: NodeId, reports: mut<
                 continue;
             }
             const read = context.bindings.value(item);
+            if (read === null) {
+                return true;
+            }
             if (is<LocalValue>(read)) {
                 if (read.site.position >= node.position || context.headers.learned(read.site) !== null) {
                     continue;
@@ -183,16 +520,16 @@ function originalTerm(context: Context, site: NodeId): TypeId | null {
         if (answer !== null) {
             return answer;
         }
-        const index = context.extents.lookup(site.position, 0);
-        return index === null ? null : new Id<TypeRow>(index);
+        return context.headers.types().calculations.input(site);
     }
     const source = context.bindings.inputSource(site);
     if (is<ConstantValue>(source)) {
-        return context.constant(source.owner);
+        return context.headers.term(source.owner);
     }
     if (is<LocalValue>(source)) {
         const fact = context.flow.staticFact(source.site);
-        const known = fact === null ? null : fact.term;
+        const known =
+            fact === null || fact.term === null ? null : subjectType(context.headers.types().bounds.subject(fact.term));
         if (known !== null && context.headers.types().staticDomain(known) !== null) {
             return known;
         }
@@ -203,10 +540,11 @@ function originalTerm(context: Context, site: NodeId): TypeId | null {
 
 export function staticGrades(context: Context, list: NodeId, actuals: TypeRange, grades: mut<Uint32Vector>): void {
     const syntax = context.bindings.syntax();
-    const count = syntax.childCount(list);
+    const first = argumentStart(syntax, list);
+    const count = syntax.childCount(list) - first;
     const types = context.headers.types();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const site = syntax.child(list, i);
+        const site = syntax.child(list, i + first);
         const original = originalTerm(context, site);
         const domain = original === null ? null : types.staticDomain(original);
         const target = i < actuals.count ? types.staticDomain(types.argument(actuals, i)) : null;
@@ -214,19 +552,54 @@ export function staticGrades(context: Context, list: NodeId, actuals: TypeRange,
     }
 }
 
-function value(context: Context, site: NodeId, binder: NodeId | null, reports: mut<Reports>): TypeId | null {
+function value(context: mut<Context>, site: NodeId, binder: NodeId | null, reports: mut<Reports>): TypeId | null {
     const syntax = context.bindings.syntax();
     if (context.bindings.computedExtent(site)) {
         if (context.headers.learned(site) === null && unavailable(context, site, site, reports)) {
             return null;
         }
-        return originalTerm(context, site);
+        const term = originalTerm(context, site);
+        if (term === null && !context.headers.unanswered(site)) {
+            reports.report(Finding.plain(issueCONST03, syntax.span(site), null));
+        }
+        return term;
     }
     const source = context.bindings.inputSource(site);
     if (is<ConstantValue>(source)) {
-        return originalTerm(context, site);
+        const term = originalTerm(context, site);
+        if (term === null || context.bindings.associated(source.owner) === null) {
+            return term;
+        }
+        return associated(context, site, term, reports);
     }
     if (is<LocalValue>(source)) {
+        const data = syntax.production(source.site);
+        if (is<Local>(data) && !data.role.same(localConst)) {
+            reports.report(
+                Finding.hinted(
+                    issueCONST03,
+                    syntax.span(site),
+                    syntax.span(source.site),
+                    "A mutable local has no compile-time value.",
+                ),
+            );
+            return null;
+        }
+        if (is<Local>(data) && data.annotation !== null && binder !== null) {
+            const declared = context.headers.typeAt(data.annotation.of(source.site));
+            const formal = context.headers.typeAt(binder);
+            const types = context.headers.types();
+            const domain = formal === null ? null : types.staticDomain(formal);
+            if (
+                declared !== null &&
+                domain !== null &&
+                !types.open(declared) &&
+                !compatibleDomain(types, declared, domain)
+            ) {
+                reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
+                return null;
+            }
+        }
         if (context.asked && context.headers.learned(source.site) === null) {
             return null;
         }
@@ -245,18 +618,6 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
             return null;
         }
         if (context.flow.refused.lookup(source.site.position, 0) !== null) {
-            return null;
-        }
-        const data = syntax.production(source.site);
-        if (is<Local>(data) && !data.role.same(localConst)) {
-            reports.report(
-                Finding.hinted(
-                    issueCONST03,
-                    syntax.span(site),
-                    syntax.span(source.site),
-                    "A mutable local has no compile-time value.",
-                ),
-            );
             return null;
         }
     }
@@ -289,6 +650,27 @@ export function resolve(context: mut<Context>, site: NodeId, reports: mut<Report
     return context.headers.resolve(context.bindings, site, terms, reports);
 }
 
+// Candidates can have different static arguments and proof scopes.
+// The declaration keeps its template through all these reads.
+export function resolvedType(context: mut<Context>, site: NodeId, reports: mut<Reports>): TypeId | null {
+    return resolve(context, site, reports) ? normalize(context, site, reports) : null;
+}
+
+function normalize(context: mut<Context>, site: NodeId, reports: mut<Reports>): TypeId | null {
+    const template = context.headers.typeAt(site);
+    if (template === null || !context.headers.types().open(template)) {
+        return template;
+    }
+    const span = context.bindings.syntax().span(site);
+    const application = context.application;
+    const projected = application === null ? template : context.headers.project(application, template, reports, span);
+    if (projected === null || context.headers.types().equations.count() === 0) {
+        return projected;
+    }
+    const subject = context.headers.subjectAt(context.bindings, site, projected);
+    return reduce(context.bindings, context.headers, subject, span, reports);
+}
+
 // The same literal can fit one declaration and be outside the domain of another.
 export function writtenType(
     context: mut<Context>,
@@ -299,22 +681,20 @@ export function writtenType(
 ): TypeId | null {
     if (domain !== null && context.bindings.inputSource(site) !== null && context.bindings.staticInput(site) === null) {
         const term = value(context, site, binder, reports);
-        return term === null
-            ? null
-            : fit(context.headers.editTypes(), term, domain, context.bindings.syntax().span(site), reports);
+        if (term === null) {
+            return null;
+        }
+        const use = new FitSite(context.bindings.syntax().span(site), context.bindings.syntax().span(binder));
+        return fit(context.headers.editTypes(), term, domain, use, reports);
     }
     if (!resolve(context, site, reports)) {
         return null;
     }
-    let written = context.headers.typeAt(site);
-    const application = context.application;
-    if (application !== null && written !== null && context.headers.types().open(written)) {
-        written = context.headers.project(application, written, reports, context.bindings.syntax().span(site));
+    if (context.headers.typeAt(site) !== null) {
+        const written = normalize(context, site, reports);
         if (written === null) {
             return null;
         }
-    }
-    if (written !== null) {
         if (domain === null || context.headers.types().staticDomain(written) === null) {
             return written;
         }

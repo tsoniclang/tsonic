@@ -13,12 +13,12 @@ import { Family } from "../../names/declarations/symbol.js";
 import { Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { CallableHeader, ClassHeader } from "../../signatures/types/publication.js";
 import { Application } from "../../signatures/headers/specialize.js";
-import { type Child, Siblings } from "../../syntax/nodes/children.js";
+import { Siblings } from "../../syntax/nodes/children.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
 import { Call, Construct, Member, Spread } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { ArrayType } from "../../syntax/nodes/type-syntax.js";
+import { TypeApplication, ArrayType } from "../../syntax/nodes/type-syntax.js";
 import { scalarDomain } from "../../types/domains/domains.js";
 import type { TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
 import { type Collection, zeros } from "../collections/arrays.js";
@@ -93,7 +93,7 @@ export class DeclaredCall implements ImplicitlyCopyable {
         const written = data.parameters.receiver;
         const site = written === null ? definition : written.of(definition);
         const value = rows.expressions.at(receiver);
-        return Grant.argument(mode, value.type, site).accepts(context, rows, value, reports);
+        return Grant.argument(mode, value.type, site).accepts(context, rows, receiver, reports);
     }
 }
 
@@ -144,7 +144,7 @@ export class Invocation implements ImplicitlyCopyable {
     // The call itself. It differs only inside of an `unsafe(…)`.
     readonly call: NodeId;
     readonly inputs: Siblings;
-    readonly supplied: Child | null;
+    readonly supplied: NodeId | null;
     readonly expected: TypeId | null;
     private readonly like: DeclarationId | null;
     readonly quoted: uint32;
@@ -154,7 +154,7 @@ export class Invocation implements ImplicitlyCopyable {
     constructor(
         node: NodeId,
         call: NodeId,
-        data: Call | Construct | Siblings | CallArguments | OperatorUse,
+        data: Call | TypeApplication | Construct | Siblings | CallArguments | OperatorUse,
         expected: TypeId | null,
     ) {
         this.expected = expected;
@@ -172,10 +172,18 @@ export class Invocation implements ImplicitlyCopyable {
             this.inputs = data.inputs;
         } else if (is<Call>(data)) {
             this.inputs = data.inputs;
+        } else if (is<TypeApplication>(data)) {
+            this.inputs = new Siblings(0, 0);
         } else {
             this.inputs = data.inputs;
         }
-        this.supplied = is<CallArguments>(data) ? data.supplied : is<Call>(data) ? data.typeArguments : null;
+        this.supplied = is<CallArguments>(data)
+            ? data.supplied
+            : is<TypeApplication>(data)
+              ? call
+              : is<Call>(data) && data.typeArguments !== null
+                ? data.typeArguments.of(call)
+                : null;
     }
 
     acknowledged(): boolean {
@@ -319,16 +327,16 @@ export class Invocation implements ImplicitlyCopyable {
         if (!this.runtimeArity(syntax, site, count, reports)) {
             return false;
         }
-        const list = this.supplied === null ? null : this.supplied.of(this.call);
+        const list = this.supplied;
         return typeCount(syntax, site, list, parameters, reports);
     }
 
     typeArgument(syntax: Syntax): NodeId | null {
-        return this.supplied === null ? null : syntax.child(this.supplied.of(this.call), 0);
+        return this.supplied === null ? null : syntax.child(this.supplied, 0);
     }
 
     private noTypeArguments(syntax: Syntax, site: NodeId, reports: mut<Reports>): boolean {
-        const list = this.supplied === null ? null : this.supplied.of(this.call);
+        const list = this.supplied;
         return typeCount(syntax, site, list, 0, reports);
     }
 
@@ -362,12 +370,12 @@ export class Invocation implements ImplicitlyCopyable {
         const owner =
             receiver === null ? (constructed ?? declaredOwner(context.bindings, context.headers, id)) : receiver.type;
         const bound = receiver === null ? null : receiver.requirement;
-        const supplied = this.supplied === null ? null : this.supplied.of(this.call);
+        const supplied = this.supplied;
         const callee =
             bound === null
                 ? new Callee(id, owner, header, null, supplied)
                 : new Callee(id, owner, requiredHeader(context, bound, header), bound.head, supplied);
-        const input = receiver === null ? null : receiver.id;
+        const input = receiver === null || (bound !== null && header.receiver === null) ? null : receiver.id;
         const selected = callee.select(context, this.call, input, reports);
         if (selected === null || is<PartialCall>(selected)) {
             return selected;
@@ -406,8 +414,8 @@ export class Invocation implements ImplicitlyCopyable {
         if (!this.counts(context.bindings, id, reports)) {
             return null;
         }
-        const supplied = this.supplied === null ? null : this.supplied.of(this.call);
-        if (supplied !== null && !new WrittenArguments(id, supplied, 0).admitted(context, reports)) {
+        const supplied = this.supplied;
+        if (supplied !== null && !new WrittenArguments(id, supplied, false).admitted(context, reports)) {
             return null;
         }
         if (typeParameterCount(syntax, definition) !== 0) {
@@ -573,13 +581,7 @@ export class Invocation implements ImplicitlyCopyable {
                     return null;
                 }
                 const list = this.supplied;
-                return Pattern.select(
-                    context,
-                    callee,
-                    list === null ? null : list.of(this.call),
-                    value.isShapeOperation(),
-                    reports,
-                );
+                return Pattern.select(context, callee, list, value.isShapeOperation(), reports);
             }
             if (value.isMoveOperation()) {
                 if (!this.arity(syntax, callee, 1, reports)) {

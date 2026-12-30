@@ -1,6 +1,9 @@
 /** [lld]
  * Data and work: Commit complete items in preorder, intern spellings, record child offsets
  * Excludes: guessing a production from its children
+ * Build the ordered test, result and fallback children and the labelled domain entries. Copy the
+ * output modifier to the binder. A label and a capture name are declarations, never evaluated
+ * expressions.
  */
 
 import { design } from "../../design.js";

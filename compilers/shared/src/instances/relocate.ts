@@ -1,5 +1,4 @@
 import { IdList } from "../base/identity/list.js";
-import type { OperatorBound } from "../types/formation/bounds.js";
 import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
 import {
     Atomic,
@@ -61,8 +60,6 @@ const ofModule: uint32 = 1;
 export class Relocation {
     types: PairIndex;
     copies: PairIndex;
-    private operatorIndex: PairIndex;
-    private operators: List<Target>;
     targets: PairIndex;
     witnesses: Witnesses;
     externals: PairIndex;
@@ -87,8 +84,6 @@ export class Relocation {
         this.closures = new PairIndex();
         this.types = new PairIndex();
         this.copies = new PairIndex();
-        this.operatorIndex = new PairIndex();
-        this.operators = createList<Target>();
         this.targets = new PairIndex();
         this.witnesses = new Witnesses();
         this.externals = new PairIndex();
@@ -269,21 +264,11 @@ export class Relocation {
         if (is<MemoryOrder>(value)) {
             return value;
         }
-        return new MemoryOrder(types.staticValue(this.type(value)).bits.word3);
-    }
-
-    supplyOperator(this: mut<Relocation>, bound: OperatorBound, target: Target): void {
-        if (this.operatorIndex.insert(bound.requirement.site.position, 0, rowCount(this.operators)) === null) {
-            appendRow(this.operators, target);
+        const constant = types.staticValue(this.type(value));
+        if (is<string>(constant)) {
+            throw new Error("Memory order is not an integer");
         }
-    }
-
-    operator(bound: OperatorBound): Target {
-        const index = this.operatorIndex.lookup(bound.requirement.site.position, 0);
-        if (index === null) {
-            throw new Error("Missing implementation of operator requirement");
-        }
-        return rowAt(this.operators, index);
+        return new MemoryOrder(constant.bits.word3);
     }
 
     copy(type: TypeId): InstanceId | null {
@@ -345,7 +330,7 @@ export class Relocation {
             );
         }
         if (is<RequirementTarget>(target)) {
-            return this.witnesses.at(target);
+            throw new Error("A requirement needs its prepared operands");
         }
         if (is<EvaluationTarget>(target)) {
             throw new Error("Unresolved open call");
@@ -369,7 +354,8 @@ export class Relocation {
             if (domain === null || !domain.same(type) || types.open(term)) {
                 throw new Error("Unresolved static operand");
             }
-            return new ScalarConstant(type, types.staticValue(term));
+            const value = types.staticValue(term);
+            return is<string>(value) ? new TextConstant(value) : new ScalarConstant(type, value);
         }
         if (is<OpenNumber>(row)) {
             const type = this.type(row.type);

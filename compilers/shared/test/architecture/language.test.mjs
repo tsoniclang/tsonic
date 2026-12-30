@@ -71,6 +71,18 @@ function catalog() {
     return rows;
 }
 
+test("arithmetic requirements are ordinary library interfaces", () => {
+    const language = read("src/names/declarations/language.ts");
+    const names = ["Add", "Subtract", "Multiply", "Divide", "Remainder"];
+    const builtins = new Set(catalog().map(([name]) => name));
+    assert.equal(builtins.size, 86);
+    assert.ok(builtins.has("condition"));
+    for (const name of names) {
+        assert.ok(!builtins.has(name), name);
+        assert.equal(language.split("export interface " + name + "<").length, 2, name);
+    }
+});
+
 test("the language and compiler agree on every spelling and home module in both directions", () => {
     const expected = languageNames(),
         declared = catalog();

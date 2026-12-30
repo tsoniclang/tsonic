@@ -1,3 +1,5 @@
+import type { Reports } from "../../diagnostics/reports.js";
+import type { ExpressionId } from "../rows/expressions.js";
 /** [lld]
  * Owns: The candidate declarations of a call. For an operator these are the families of the classes of both operands,
  *   with a shared family once
@@ -12,7 +14,7 @@ import { design } from "../../design.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Family } from "../../names/declarations/symbol.js";
-import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type uint32, type mut } from "../../platform/core.js";
 import { type NumericOperator } from "../../syntax/tokens/operators.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
@@ -28,6 +30,9 @@ export class Candidate implements ImplicitlyCopyable {
         design();
     }
 
+    // [lld] Only after both applications succeed, count the same requirement declaration
+    // [lld] on the same receiver with one projected signature once. The proving heads
+    // [lld] can differ. Keep distinct declarations and distinct signatures separate.
     equivalent(other: Candidate): boolean {
         design();
     }
@@ -77,6 +82,18 @@ export function leftOutMember(bindings: Bindings, owner: DeclarationId, name: st
 }
 
 export function leftOut(bindings: Bindings, declaration: DeclarationId): uint32 | null {
+    design();
+}
+
+// [lld] Resolve an open computed slot through the same family of
+// [lld] projected requirements for ordinary and compound calls.
+export function requiredOperation(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    left: ExpressionId,
+    operator: NumericOperator | null,
+    reports: mut<Reports>,
+): Overloads | null {
     design();
 }
 

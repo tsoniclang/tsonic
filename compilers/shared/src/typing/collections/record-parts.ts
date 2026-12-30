@@ -138,7 +138,7 @@ export class SourcePart {
             }
             return false;
         }
-        if (lent && !supportsCopy(types, field.type, implicitCopy, reports, site)) {
+        if (lent && !supportsCopy(types, context.declared(field.type), implicitCopy, reports, site)) {
             const detail = new Advice(issueBODY04.diagnostic, "Copy", term(context, field.type), ownerNeeded(name));
             if (!reports.stopped()) {
                 reports.report(Finding.advised(detail, site, null));
@@ -164,7 +164,9 @@ export class SourcePart {
             }
             return stored(context, rows, Destination.value(row.type, null), this.source, reports);
         }
-        return Grant.argument(readPassing, row.type, null).accepts(context, rows, row, reports) ? this.source : null;
+        return Grant.argument(readPassing, row.type, null).accepts(context, rows, this.source, reports)
+            ? this.source
+            : null;
     }
 
     finish(

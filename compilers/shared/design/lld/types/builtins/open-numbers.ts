@@ -2,6 +2,9 @@
  * Data and work: `ScalarSet` orders the numeric, text and boolean domains of a bound. `OpenNumber` keeps the
  *   bits for each numeric member. `OpenOperation` records an operation on a type parameter and its closed form.
  * Excludes: Forming the set from a declaration and the rules of typing
+ * ScalarSet is a transient operation domain. It has no parameter identity and does not check a bound.
+ * Keep exact members including boolean and string, applying numeric restrictions only at a numeric
+ * operation.
  */
 
 import { design } from "../../design.js";

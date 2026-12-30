@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Assemble a call from its written prefix, structural evidence and numeric defaults
+ * Refresh all patterns with direct evidence before the first round of claim
+ * projection and again when new answers make another round possible.
  * Project results again when literal defaults or arrow results have determined an operand.
  * Excludes: Enumerating candidates
  */

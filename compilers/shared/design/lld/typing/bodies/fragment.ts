@@ -1,6 +1,13 @@
 /** [lld]
+ * Preserve an open static application as its selected call with typed inputs.
+ * When the inputs close, use its specialization for the ordinary question body.
  * Responsibility: Check an initializer with its declared expectation or infer a result, then check its transfer to a
  *   result slot
+ * Check a closed static result against its declared domain. Preserve char and exact string values in
+ * verified fragments alongside the existing boolean and integer results.
+ * A static binder is available inside a question only through its closed
+ * application. Read by binder identity, including after following locals.
+ * A runtime formal cannot be used to finish a signature.
  */
 
 import { design } from "../../design.js";

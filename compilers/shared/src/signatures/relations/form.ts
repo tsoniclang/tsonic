@@ -20,7 +20,7 @@ import {
     type TypeTarget,
     type ValueBinding,
 } from "../../names/declarations/symbol.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { Span } from "../../source/span.js";
 import { Constructor, Field, ModuleConstant, OperatorKey, Parameter, Routine } from "../../syntax/nodes/declaration.js";
 import type { SyntaxFile } from "../../syntax/events/file.js";
@@ -28,9 +28,14 @@ import type { NameId, NodeId } from "../../syntax/nodes/node.js";
 import { externalClass } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Environment } from "../../types/rows/environments.js";
-import type { TypeBounds } from "../../types/formation/bounds.js";
+import { ConstructorInput, StaticInput, ValueInput, ConditionInput } from "../../types/formation/bounds.js";
+import { rowCount, rowAt, appendRow, createList, popRow, type List } from "../../platform/list.js";
+import { nextBinder } from "../../names/bindings/arguments.js";
+import { fieldOn } from "./shape-bounds.js";
+import { chargeRelation } from "../../diagnostics/dimensions.js";
+import { prove, Question, Proven } from "./conditions.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId, Variable } from "../../types/rows/type-rows.js";
+import { Fields, noArguments, type TypeRow, type TypeId, type Variable } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 import { Comparison, Sides } from "./counterpart.js";
 import {
@@ -64,14 +69,49 @@ export function publicMember(bindings: Bindings, id: DeclarationId): boolean {
     return is<Routine>(data) && !data.modifiers.restricted;
 }
 
+class Demand implements ImplicitlyCopyable {
+    readonly formal: TypeId;
+    readonly target: DeclarationId;
+    readonly predicate: TypeId;
+    readonly width: uint32;
+
+    constructor(formal: TypeId, target: DeclarationId, predicate: TypeId, width: uint32) {
+        this.formal = formal;
+        this.target = target;
+        this.predicate = predicate;
+        this.width = width;
+    }
+}
+
+function width(syntax: Syntax, list: NodeId): uint32 {
+    let count: uint32 = 0;
+    let next = list.position;
+    while (next < syntax.subtreeEnd(list)) {
+        const input = nextBinder(syntax, list, next);
+        if (input === null) {
+            break;
+        }
+        next = input.position + 1;
+        count += 1;
+    }
+    return count;
+}
+
+function mismatch(syntax: Syntax, site: NodeId, related: NodeId | null): Finding {
+    const other = related === null ? null : syntax.span(related);
+    return Finding.named(issueLINK08, syntax.span(site), spelling(syntax, site), other);
+}
+
 export class Forms {
     private comparison: Comparison;
     private reports: mut<Reports, reports>;
+    private demands: List<Demand>;
     private finished: PairIndex;
 
     constructor(reports: mut<Reports>) {
         this.comparison = new Comparison();
         this.reports = reports;
+        this.demands = createList<Demand>();
         this.finished = new PairIndex();
     }
 
@@ -80,15 +120,7 @@ export class Forms {
     }
 
     private differs(this: mut<Forms>, sides: Sides, site: NodeId, related: NodeId | null): void {
-        const other = related === null ? null : sides.bindings.syntax().span(related);
-        this.reports.report(
-            Finding.named(
-                issueLINK08,
-                sides.bindings.syntax().span(site),
-                spelling(sides.bindings.syntax(), site),
-                other,
-            ),
-        );
+        this.reports.report(mismatch(sides.bindings.syntax(), site, related));
     }
 
     private same(this: mut<Forms>, sides: Sides, left: TypeId, right: TypeId, site: NodeId): boolean {
@@ -129,139 +161,149 @@ export class Forms {
         return true;
     }
 
-    // The entries of two parameters for type constructors with the same number of arguments.
-    private entries(this: mut<Forms>, sides: Sides, left: Variable, right: Variable, site: NodeId): boolean {
-        const types: borrow<Types> = sides.headers.types();
-        const listed = types.bounds.hasEntries(left.declaration, left.position);
-        if (listed !== types.bounds.hasEntries(right.declaration, right.position)) {
+    // Entries have dense positions following the written inputs. The
+    // traversal checks their domains too, without recursing on the type.
+    private parameter(this: mut<Forms>, sides: Sides, left: Variable, right: Variable, site: NodeId): boolean {
+        const headers: borrow<Headers> = sides.headers;
+        const types = headers.types();
+        const owner = left.declaration;
+        const other = right.declaration;
+        const slot = left.position;
+        const own = types.bounds.domain(owner, slot);
+        const next = types.bounds.domain(other, slot);
+        if (
+            !types.bounds.sameStorage(owner, other, slot) ||
+            (headers.valueRequirement(owner, slot) === null) !== (headers.valueRequirement(other, slot) === null)
+        ) {
             return false;
         }
-        const count: uint32 = listed ? types.bounds.binderArity(left.declaration, left.position) : 0;
-        for (let argument: uint32 = 0; argument < count; argument += 1) {
-            const own = types.parameterAt(
-                left.declaration,
-                types.bounds.entry(left.declaration, left.position, argument),
-            );
-            const other = types.parameterAt(
-                right.declaration,
-                types.bounds.entry(right.declaration, right.position, argument),
-            );
-            if (own === null || other === null) {
-                throw new Error("Missing entry");
+        const a = types.bounds.defaultType(owner, slot);
+        const b = types.bounds.defaultType(other, slot);
+        if (a === null ? b !== null : b === null || !this.same(sides, a, b, site)) {
+            return false;
+        }
+        if (is<ValueInput>(own)) {
+            return is<ValueInput>(next);
+        }
+        if (is<ConditionInput>(own)) {
+            return is<ConditionInput>(next);
+        }
+        if (is<StaticInput>(own)) {
+            return is<StaticInput>(next) && this.same(sides, own.domain, next.domain, site);
+        }
+        if (
+            !is<ConstructorInput>(next) ||
+            own.entries.count !== next.entries.count ||
+            is<ConditionInput>(own.result) !== is<ConditionInput>(next.result)
+        ) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < own.entries.count; i += 1) {
+            if (!this.same(sides, types.argument(own.entries, i), types.argument(next.entries, i), site)) {
+                return false;
             }
-            if (
-                !this.parameter(sides, types.variable(own), types.variable(other), site) ||
-                !this.claims(sides, own, other, site)
-            ) {
+        }
+        const promised = own.promise;
+        const needed = next.promise;
+        return needed === null || (promised !== null && this.same(sides, promised, needed, site));
+    }
+
+    private statedFields(this: mut<Forms>, sides: Sides, subject: TypeId, record: TypeId, site: NodeId): boolean {
+        const types = sides.headers.types();
+        const count = types.recordNames(record).count;
+        if (!this.reports.admitWork(chargeRelation, count, sides.bindings.syntax().span(site))) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const field = fieldOn(sides.bindings, sides.headers, subject, types.fieldName(record, i));
+            if (field === null || !this.same(sides, field.type, types.argument(record, i), site)) {
                 return false;
             }
         }
         return true;
     }
 
-    private parameter(this: mut<Forms>, sides: Sides, left: Variable, right: Variable, site: NodeId): boolean {
-        const headers: borrow<Headers> = sides.headers;
-        const bounds: borrow<TypeBounds> = headers.types().bounds;
-        const owner = left.declaration;
-        const other = right.declaration;
-        const slot = left.position;
-        if (bounds.binderArity(owner, slot) !== bounds.binderArity(other, slot)) {
-            return false;
-        }
-        if (!this.entries(sides, left, right, site)) {
-            return false;
-        }
-        const domain = bounds.binderDomain(owner, slot);
-        const domains = bounds.binderDomain(other, slot);
-        if (domain === null || domains === null) {
-            if (domain !== null || domains !== null) {
-                return false;
+    private obligations(this: mut<Forms>, sides: Sides, left: TypeId, right: TypeId, count: uint32): void {
+        const types = sides.headers.types();
+        const target = types.variable(right).declaration;
+        const site = sides.bindings.nameNode(target);
+        const facts = types.bounds.conditions(left);
+        const needs = types.bounds.conditions(right);
+        for (let i: uint32 = 0; i < rowCount(needs); i += 1) {
+            const demand: TypeId = rowAt(needs, i).predicate;
+            const shape = types.at(demand).shape;
+            let stated = is<Fields>(shape) && this.statedFields(sides, left, shape.record, site);
+            for (let j: uint32 = 0; !stated && j < rowCount(facts); j += 1) {
+                stated = this.same(sides, rowAt(facts, j).predicate, demand, site);
             }
-        } else if (!this.same(sides, domain, domains, site)) {
-            return false;
-        }
-        if (bounds.nonNullBound(owner, slot) !== bounds.nonNullBound(other, slot)) {
-            return false;
-        }
-        if (bounds.plainBound(owner, slot) !== bounds.plainBound(other, slot)) {
-            return false;
-        }
-        const transfer = bounds.transferBound(owner, slot);
-        const transfers = bounds.transferBound(other, slot);
-        if (transfer === null || transfers === null) {
-            if (transfer !== null || transfers !== null) {
-                return false;
+            if (!stated) {
+                appendRow(this.demands, new Demand(left, target, demand, count));
             }
-        } else if (!transfer.same(transfers)) {
-            return false;
         }
-        const set = bounds.numbers(owner, slot);
-        const sets = bounds.numbers(other, slot);
-        if (set === null || sets === null) {
-            if (set !== null || sets !== null) {
-                return false;
-            }
-        } else if (!set.same(sets)) {
-            return false;
-        }
-        const shape = bounds.shape(owner, slot);
-        const shapes = bounds.shape(other, slot);
-        if (shape === null || shapes === null) {
-            if (shape !== null || shapes !== null) {
-                return false;
-            }
-        } else if (!this.same(sides, shape, shapes, site)) {
-            return false;
-        }
-        if (bounds.hasDefault(owner, slot) !== bounds.hasDefault(other, slot)) {
-            return false;
-        }
-        const own = bounds.defaultType(owner, slot);
-        const others = bounds.defaultType(other, slot);
-        if (own !== null && others !== null && !this.same(sides, own, others, site)) {
-            return false;
-        }
-        return (
-            bounds.threadBound(owner, slot, sendable) === bounds.threadBound(other, slot, sendable) &&
-            bounds.threadBound(owner, slot, shareable) === bounds.threadBound(other, slot, shareable) &&
-            (headers.valueRequirement(owner, slot) === null) === (headers.valueRequirement(other, slot) === null)
-        );
     }
 
     parameters(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
         const bindings: borrow<Bindings> = sides.bindings;
-        const headers: borrow<Headers> = sides.headers;
-        const syntax: borrow<Syntax> = sides.bindings.syntax();
+        const types = sides.headers.types();
+        const syntax = bindings.syntax();
         const first = bindings.definition(left);
         const second = bindings.definition(right);
-        const count = typeParameterCount(syntax, first);
-        if (count !== typeParameterCount(syntax, second)) {
+        if (typeParameterCount(syntax, first) !== typeParameterCount(syntax, second)) {
             return false;
         }
         const list = typeParameters(syntax, first);
         const others = typeParameters(syntax, second);
         if (list === null || others === null) {
-            return true;
+            return list === null && others === null;
+        }
+        const count = width(syntax, list);
+        if (count !== width(syntax, others)) {
+            return false;
         }
         const site = bindings.nameNode(right);
+        const mark = rowCount(this.demands);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (!headers.types().bounds.sameStorage(left, right, slot)) {
-                return false;
-            }
-            const own = headers.typeAt(syntax.child(list, slot));
-            const other = headers.typeAt(syntax.child(others, slot));
+            const own = types.parameterAt(left, slot);
+            const other = types.parameterAt(right, slot);
             if (own === null || other === null) {
                 throw new Error("Missing type parameter");
             }
-            const variable = headers.types().variable(own);
-            if (
-                !this.parameter(sides, variable, headers.types().variable(other), site) ||
-                !this.claims(sides, own, other, site)
-            ) {
+            if (!this.parameter(sides, types.variable(own), types.variable(other), site)) {
+                while (rowCount(this.demands) > mark) {
+                    popRow(this.demands);
+                }
                 return false;
             }
+            this.obligations(sides, own, other, count);
         }
         return true;
+    }
+
+    // Release the read view of the two signatures before forming the projections.
+    // Locate the first excluded input at the implementation and relate the common declaration.
+    excluded(this: mut<Forms>, bindings: Bindings, headers: mut<Headers>): Finding | null {
+        const mark = headers.claimMark();
+        for (let i: uint32 = 0; i < rowCount(this.demands); i += 1) {
+            const demand: Demand = rowAt(this.demands, i);
+            const owner = headers.types().variable(demand.formal).declaration;
+            const site = bindings.nameNode(owner);
+            let parameters = new IdList<TypeRow>();
+            for (let j: uint32 = 0; j < demand.width; j += 1) {
+                parameters.append(headers.editTypes().parameter(owner, j));
+            }
+            const scope = headers.editTypes().environment(demand.target, parameters, null);
+            const test = headers.project(scope, demand.predicate, this.reports, bindings.syntax().span(site));
+            if (
+                test === null ||
+                !is<Proven>(
+                    prove(bindings, headers, new Question(demand.formal, test, noArguments, site), this.reports),
+                )
+            ) {
+                headers.rewindClaims(mark);
+                return mismatch(bindings.syntax(), bindings.nameNode(demand.target), site);
+            }
+        }
+        return null;
     }
 
     // A device implementation has the receiver as its first ordinary input.
@@ -353,8 +395,8 @@ export class Forms {
         }
         this.comparison.within(left, right);
         const result =
-            this.parameters(sides, left, right) &&
-            this.same(sides, first.signature, second.signature, bindings.nameNode(right));
+            this.same(sides, first.signature, second.signature, bindings.nameNode(right)) &&
+            this.parameters(sides, left, right);
         this.comparison.within(null, null);
         return result;
     }
@@ -877,7 +919,7 @@ function implementation(
     method: DeclarationId,
     name: string,
     place: boolean,
-    reports: mut<Reports>,
+    forms: mut<Forms>,
 ): DeclarationId | null {
     const bindings: borrow<Bindings> = sides.bindings;
     const key = bindings.syntax().fileOf(bindings.definition(method)).findName(name);
@@ -886,7 +928,6 @@ function implementation(
         return null;
     }
     const body = bindings.overload(family, 0);
-    let forms = new Forms(reports);
     return forms.device(sides, method, body, place) ? body : null;
 }
 
@@ -901,8 +942,9 @@ export function bindDeviceBodies(bindings: Bindings, headers: mut<Headers>, repo
         if (device === null || device.body === null) {
             continue;
         }
-        const body = implementation(new Sides(bindings, headers), method, device.body, device.place, reports);
-        if (body !== null) {
+        let forms = new Forms(reports);
+        const body = implementation(new Sides(bindings, headers), method, device.body, device.place, forms);
+        if (body !== null && forms.excluded(bindings, headers) === null) {
             headers.bindDevice(method, body);
         } else if (
             !reports.report(Finding.plain(issueEXTERNAL02, bindings.syntax().span(bindings.nameNode(method)), null))
@@ -914,7 +956,7 @@ export function bindDeviceBodies(bindings: Bindings, headers: mut<Headers>, repo
 }
 
 // False if the project is stopped. The headers of all files are without a finding.
-export function compareForms(bindings: Bindings, headers: Headers, reports: mut<Reports>): boolean {
+export function compareForms(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     const sides = new Sides(bindings, headers);
     let forms = new Forms(reports);
@@ -922,5 +964,9 @@ export function compareForms(bindings: Bindings, headers: Headers, reports: mut<
         forms.file(sides, form);
     }
     forms.mentioned(sides);
+    const failed = forms.excluded(bindings, headers);
+    if (failed !== null && !reports.stopped()) {
+        return reports.report(move(failed));
+    }
     return !reports.stopped();
 }

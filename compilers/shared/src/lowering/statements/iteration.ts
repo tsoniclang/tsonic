@@ -346,7 +346,7 @@ export function relay(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: 
     const value = action.copy ? copied(frame, node, place).slot : explicit(frame, node, place, true);
     const use = new Read(binding, frame.builder.acquisition(null));
     frame.occurrences.endExpression(frame.builder, use, ownedPassing, null);
-    const result = offer(frame, origin, value);
+    const result = offer(frame, origin, origin, value);
     frame.occurrences.endStatement(frame.builder, move(result));
     walk.close(frame, new Producer(), binding, deliver);
 }

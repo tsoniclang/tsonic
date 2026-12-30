@@ -437,6 +437,20 @@ export class DescribedOrder {
     private values(this: mut<DescribedOrder>, types: Types, step: Pairing): Verdict {
         const left = types.staticValue(step.left);
         const right = types.staticValue(step.right);
+        if (is<string>(left)) {
+            return new Verdict(is<string>(right) ? compareScalars(left, right) : 1);
+        }
+        if (is<string>(right)) {
+            return new Verdict(-1);
+        }
+        if (!left.kind.same(right.kind)) {
+            const a = basicRank(left.kind);
+            const b = basicRank(right.kind);
+            if (a === null || b === null) {
+                throw new Error("Invalid static domain");
+            }
+            return new Verdict(direction(a, b));
+        }
         const domain = numeric(left.kind);
         if (domain === null) {
             return new Verdict(direction(left.bits.word3, right.bits.word3));

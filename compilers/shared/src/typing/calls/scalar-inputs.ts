@@ -1,3 +1,4 @@
+import { scalarChoices } from "../../types/formation/scalar-choices.js";
 import { typeParameterCount } from "../../names/bindings/inputs.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { is, type uint32 } from "../../platform/core.js";
@@ -18,7 +19,7 @@ export function scalarInput(context: Context, declaration: DeclarationId, positi
     const type = types.parameterType(header.signature, position);
     for (let i: uint32 = 0; i < types.memberCount(type); i += 1) {
         const member = types.member(type, i);
-        if (!types.open(member) && types.scalars(member) !== null) {
+        if (!types.open(member) && scalarChoices(types, context.declared(member)) !== null) {
             return true;
         }
     }
@@ -28,7 +29,8 @@ export function scalarInput(context: Context, declaration: DeclarationId, positi
 function finite(context: Context, declaration: DeclarationId): boolean {
     const count = typeParameterCount(context.bindings.syntax(), context.bindings.definition(declaration));
     for (let i: uint32 = 0; i < count; i += 1) {
-        if (context.headers.types().bounds.numbers(declaration, i) !== null) {
+        const parameter = context.headers.types().parameterAt(declaration, i);
+        if (parameter !== null && context.finite(parameter, false)) {
             return true;
         }
     }

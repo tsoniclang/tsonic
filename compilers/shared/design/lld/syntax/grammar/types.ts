@@ -1,6 +1,10 @@
 /** [lld]
  * Data and work: Type grammar, constraints, record types, which are also the maps of origins, and static arguments
  * Excludes: deciding whether a type is permitted
+ * Parse conditional types right associatively below unions, and intersections before unions.
+ * Recognize infer and its optional constraint only in a pattern. Keep a list of labelled or
+ * unlabelled entries in a type argument without assigning meaning to its head. Parse out contextually
+ * in a parameter list. Preserve angle bracket nesting and the existing array extent grammar.
  */
 
 import { design } from "../../design.js";

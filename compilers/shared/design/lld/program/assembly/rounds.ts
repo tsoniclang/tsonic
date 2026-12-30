@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: which applications are waiting, the rounds, their order and their end
  * Must not: decide a type or an effect
+ * Before final instance formation, drain required calculations and resume dependent applications. On
+ * no progress report the actual dependency chain. Do not mark an unfinished type or bound as complete
+ * to permit layout.
  */
 
 import { design } from "../../design.js";

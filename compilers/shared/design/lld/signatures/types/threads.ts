@@ -3,8 +3,12 @@
  * Provide the same immediate premises to signature checking and to publication of closed evidence.
  * A null count leaves the nominal field schema, variable or terminal case to the caller.
  * Excludes: a second closed-type transfer algorithm
+ * Keep the scope of each ThreadClaim. Derive structural requirements and trusted grants as before.
+ * Look up Send and Share assumptions on the subject through conditions. Keep delayed obligations with
+ * the application and restore the trial cursor on failure.
  */
 
+import type { Subject } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type ThreadCapability } from "../../names/declarations/standard.js";
@@ -20,10 +24,10 @@ import type { Annotations } from "../inputs/type-syntax.js";
 
 export class ThreadClaim implements ImplicitlyCopyable {
     readonly site: Span;
-    readonly type: TypeId;
+    readonly subject: Subject;
     readonly capability: ThreadCapability;
 
-    constructor(site: Span, type: TypeId, capability: ThreadCapability) {
+    constructor(site: Span, subject: Subject, capability: ThreadCapability) {
         design();
     }
 }

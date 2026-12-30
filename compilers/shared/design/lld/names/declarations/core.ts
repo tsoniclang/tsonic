@@ -1,6 +1,8 @@
 /** [lld]
  * Data and work: Index the names of the language by spelling with their home module, type and value roles
  * Excludes: inferring a standard operation from a user name
+ * Register condition in lang:comptime. Remove the five numeric operator entries
+ * as privileged bounds. Keep WrappingOperator and the canonical operator keys.
  */
 
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -95,20 +97,10 @@ type Meaning =
     | PlainCapability
     | ThreadCapability
     | Operation
-    | NumericOperator
     | Qualifier
     | Decoration
     | CoreMarker;
 export type CoreId = Id<CoreDeclaration>;
-
-export class OperatorRequirement implements ImplicitlyCopyable {
-    readonly site: NodeId;
-    readonly operator: NumericOperator;
-
-    constructor(site: NodeId, operator: NumericOperator) {
-        design();
-    }
-}
 
 export class CoreDeclaration implements ImplicitlyCopyable {
     readonly id: CoreId;
@@ -132,10 +124,6 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isPlain(): boolean {
         design();
     }
-    operatorRequirement(): NumericOperator | null {
-        design();
-    }
-
     isCapability(): boolean {
         design();
     }
@@ -172,6 +160,10 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     }
     /** [lld] Read only the bound declaration, including an alias or re-export of it. */
     wrapping(): WrappingOperator | null {
+        design();
+    }
+
+    isCondition(): boolean {
         design();
     }
 

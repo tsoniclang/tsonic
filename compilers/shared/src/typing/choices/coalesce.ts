@@ -111,7 +111,7 @@ export function coalesce(
     const payload = known === null && !kind.same(kindUnion);
     const access = rights(context, rows, source);
     const temporary = access.content.owned() && !is<Read | Building | Element | Projection | View>(form);
-    const expected = types.numbers(matched) !== null ? matched : request.expected;
+    const expected = context.finite(matched, true) ? matched : request.expected;
     const node = source.node;
     const present = rows.expression(node, matched, new Present(id, payload, access, temporary));
     return new Coalesce(answer.test, present, request.arm(request.node, expected));

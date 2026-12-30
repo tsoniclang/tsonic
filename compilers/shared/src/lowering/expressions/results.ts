@@ -1,5 +1,5 @@
 import { Complete as Completed } from "../../core/operations/build.js";
-import { invocation, type Invoked, unary as invokeUnary } from "../frame/invocation.js";
+import { type Invoked, unary as invokeUnary } from "../frame/invocation.js";
 import { Write } from "../../core/operations/transfer.js";
 import { Handoff as HandoffPhase, type Point, Acquire, Complete, Observe } from "../../core/bodies/structure.js";
 import { Child, OpenQuotation, OpenScalar, type Pause } from "../../core/bodies/links.js";
@@ -25,7 +25,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { Background } from "../../core/operations/control.js";
 import { Origin, roleTransfer, roleWritten } from "../../core/storage/origin.js";
 import type { Slot } from "../../core/storage/slot.js";
-import { Call, EvaluationTarget } from "../../core/operations/call.js";
+import { EvaluationTarget } from "../../core/operations/call.js";
 import {
     AbsentConstant,
     CallableConstant,
@@ -63,7 +63,6 @@ import {
     QuotedRead,
     ResourceCall,
     Tested,
-    BoundCalculation,
     Calculation,
     Comparison,
     Conversion,
@@ -90,7 +89,7 @@ import { emptyObject, quotedInput } from "../frame/construction.js";
 import { Segment } from "../places/places.js";
 import { buildRecord, type Spread, takeFields } from "./records.js";
 import { deliver, read } from "../places/transfers.js";
-import { argumentsOf, invoke, invokeValue, required } from "../calls/calls.js";
+import { invoke, invokeValue, required } from "../calls/calls.js";
 import { createError } from "../frame/errors.js";
 import type { ArmResult, Fork } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
@@ -334,7 +333,7 @@ export class Results {
         frame: mut<Frame>,
         rows: TypedRows,
         visit: Visit,
-        op: DirectCall | BoundCalculation | ValueCall | ResourceCall | ErrorValue | CloneInput,
+        op: DirectCall | ValueCall | ResourceCall | ErrorValue | CloneInput,
     ): void {
         const row = rows.expressions.at(visit.id);
         let answer: Invoked;
@@ -344,16 +343,6 @@ export class Results {
             answer = invoke(frame, row, op, this.values);
             count = op.count;
             receiver = op.target.header.receiver !== null;
-        } else if (is<BoundCalculation>(op)) {
-            const run = argumentsOf(frame, 2, this.values);
-            const output = run === null ? null : resultOfExpression(frame, row.type, ownedPassing);
-            answer = invocation(
-                frame,
-                new Origin(row.node, roleWritten),
-                run === null ? op.bound : new Call(output, op.bound, run),
-                null,
-            );
-            count = 2;
         } else if (is<ValueCall>(op)) {
             answer = invokeValue(frame, row, rows.expressions.at(op.callee).type, op, this.values);
             count = op.count;
@@ -414,7 +403,7 @@ export class Results {
         const op = row.meaning;
         let value: Taken | null = null;
         let prepared: Point | null = null;
-        if (is<DirectCall | BoundCalculation | ValueCall | ResourceCall | ErrorValue>(op)) {
+        if (is<DirectCall | ValueCall | ResourceCall | ErrorValue>(op)) {
             this.call(frame, rows, visit, op);
             return;
         } else if (is<ArrayValue>(op)) {

@@ -1,10 +1,12 @@
 /** [lld]
  * Owns: Translate operand and target ids between a template and its instance
  * Excludes: Forming types
+ * Map selected targets through the same requirement list, retaining specialization and operand order.
+ * Materialize a string as a TextConstant and a numeric, boolean or character value as a
+ * ScalarConstant. Never reinterpret a payload according to its printed text.
  */
 
 import { IdList } from "../base/identity/list.js";
-import type { OperatorBound } from "../types/formation/bounds.js";
 import { design } from "../design.js";
 import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
 import { PairIndex } from "../base/identity/pair-index.js";
@@ -132,14 +134,6 @@ export class Relocation {
     }
 
     projectOrder(types: Types, value: OrderArgument): MemoryOrder {
-        design();
-    }
-
-    supplyOperator(this: mut<Relocation>, bound: OperatorBound, target: Target): void {
-        design();
-    }
-
-    operator(bound: OperatorBound): Target {
         design();
     }
 

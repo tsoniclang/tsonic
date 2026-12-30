@@ -3,7 +3,10 @@ import { compareScalars } from "../../base/text/text-order.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../platform/list.js";
-import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
+import { scalarAt } from "../../platform/strings.js";
+import { unitWidth } from "../../platform/text.js";
+import { NumericConversion, NumericOperation } from "../domains/operators.js";
+import { appendScalar, appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
 import {
     kindChar,
     kindAbsence,
@@ -26,7 +29,17 @@ import { whole } from "../domains/integers.js";
 import { typeName } from "../rows/type-names.js";
 import {
     Application,
+    Equal,
+    Claim,
+    Capability,
+    Fields,
+    Either,
+    Together,
+    ScalarForm,
+    SelectedCall,
+    type TypeRange,
     StaticCalculation,
+    BoundEntry,
     ConstructorType,
     type PassingMode,
     type TypeId,
@@ -65,7 +78,42 @@ export class TypeWriter<S extends TypeSource> {
         return finishText(this.output);
     }
 
-    private value(this: mut<TypeWriter<S>>, value: Scalar): void {
+    private hex(this: mut<TypeWriter<S>>, digit: uint32): void {
+        appendScalar(this.output, digit < 10 ? digit + 48 : digit + 87);
+    }
+
+    private escaped(this: mut<TypeWriter<S>>, scalar: uint32, quote: uint32): void {
+        if (scalar < 32 || scalar === 127) {
+            this.text("\\u00");
+            this.hex(scalar >> 4);
+            this.hex(scalar & 15);
+            return;
+        }
+        if (scalar === quote || scalar === 92) {
+            appendScalar(this.output, 92);
+        }
+        appendScalar(this.output, scalar);
+    }
+
+    private value(this: mut<TypeWriter<S>>, value: Scalar | string): void {
+        if (is<string>(value)) {
+            this.text('"');
+            let offset: uint32 = 0;
+            let scalar = scalarAt(value, offset);
+            while (scalar !== null) {
+                this.escaped(scalar, 34);
+                offset += unitWidth(scalar);
+                scalar = scalarAt(value, offset);
+            }
+            this.text('"');
+            return;
+        }
+        if (value.kind.same(kindChar)) {
+            this.text("'");
+            this.escaped(value.bits.word3, 39);
+            this.text("'");
+            return;
+        }
         const logical = value.booleanValue();
         const domain = value.kind.domain();
         if (logical !== null) {
@@ -198,15 +246,62 @@ export class TypeWriter<S extends TypeSource> {
         this.text(" }");
     }
 
-    private argumentsOf(this: mut<TypeWriter<S>>, source: S, type: TypeId): void {
-        const count = source.types().argumentCount(type);
-        for (let slot: uint32 = 0; slot < count; slot += 1) {
-            this.text(slot === 0 ? "<" : ", ");
-            this.type(source, source.types().argument(type, slot));
+    private terms(this: mut<TypeWriter<S>>, source: S, range: TypeRange, separator: string): void {
+        for (let slot: uint32 = 0; slot < range.count; slot += 1) {
+            if (slot !== 0) {
+                this.text(separator);
+            }
+            this.type(source, source.types().argument(range, slot));
         }
-        if (count !== 0) {
+    }
+
+    private argumentsOf(this: mut<TypeWriter<S>>, source: S, type: TypeId): void {
+        const range = source.types().actuals(type);
+        if (range.count !== 0) {
+            this.text("<");
+            this.terms(source, range, ", ");
             this.text(">");
         }
+    }
+
+    private expression(this: mut<TypeWriter<S>>, source: S, shape: StaticCalculation): void {
+        const op = shape.operation;
+        if (is<SelectedCall>(op)) {
+            if (op.self !== null) {
+                this.type(source, op.self);
+                this.text(".");
+            }
+            this.text(source.nameOf(op.target));
+            if (op.selection !== null) {
+                this.text(op.selection);
+                return;
+            }
+            if (op.actuals.count !== 0) {
+                this.text("<");
+                this.terms(source, op.actuals, ", ");
+                this.text(">");
+            }
+        } else if (is<ScalarForm>(op)) {
+            this.text(op.label);
+        } else if (is<NumericOperation>(op)) {
+            this.text(op.operator.label);
+        } else if (is<NumericConversion>(op)) {
+            this.text(op.to.name());
+        } else {
+            this.text("comptime");
+        }
+        this.text("(");
+        this.terms(source, shape.operands, ", ");
+        this.text(")");
+    }
+
+    private abstraction(this: mut<TypeWriter<S>>, source: S, head: ConstructorType): void {
+        this.text(source.nameOf(head.declaration));
+        const types = source.types();
+        if (!types.applied(head.template)) {
+            return;
+        }
+        this.argumentsOf(source, head.template);
     }
 
     // `int32[2][]` is an array of two lists. The outer brackets come first.
@@ -265,8 +360,12 @@ export class TypeWriter<S extends TypeSource> {
             return;
         }
         const shape = source.types().at(type).shape;
+        if (is<BoundEntry>(shape)) {
+            this.text("_");
+            return;
+        }
         if (is<ConstructorType>(shape)) {
-            this.text(source.nameOf(shape.declaration));
+            this.abstraction(source, shape);
             return;
         }
         const kind = source.types().kind(type);
@@ -291,14 +390,23 @@ export class TypeWriter<S extends TypeSource> {
         } else if (kind.same(kindCallable)) {
             this.callable(source, type);
         } else if (is<StaticCalculation>(shape)) {
-            const member = source.types().calculations.declaration(shape.site);
-            if (member === null || shape.parameter !== null) {
-                this.text("local constant");
+            this.expression(source, shape);
+        } else if (is<Equal>(shape)) {
+            this.type(source, shape.expected);
+        } else if (is<Claim>(shape)) {
+            this.type(source, shape.contract);
+        } else if (is<Fields>(shape)) {
+            this.type(source, shape.record);
+        } else if (is<Capability>(shape)) {
+            this.text(shape.declaration.name);
+        } else if (is<Together | Either>(shape)) {
+            this.text("(");
+            if (is<Either>(shape)) {
+                this.terms(source, shape.terms, " | ");
             } else {
-                this.text(source.nameOf(shape.declaration));
-                this.text(".");
-                this.text(source.nameOf(member));
+                this.terms(source, shape.terms, " & ");
             }
+            this.text(")");
         } else if (kind.same(kindStaticValue)) {
             this.value(source.types().staticValue(type));
         } else if (kind.same(kindBoolean)) {

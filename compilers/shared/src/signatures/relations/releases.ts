@@ -20,7 +20,8 @@ import {
     fallibleEnd,
 } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import { implicitCopy, offersCopy } from "../../types/relations/relations.js";
+import { plainStorage } from "../../names/declarations/standard.js";
+import { assumes, implicitCopy, offersCopy } from "../../types/relations/relations.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 import { CallableHeader, FieldHeader } from "../types/publication.js";
@@ -156,7 +157,7 @@ class Search {
 
     private variable(this: mut<Search>, types: Types, part: Part): void {
         const variable = types.variable(part.type);
-        if (types.bounds.plainBound(variable.declaration, variable.position)) {
+        if (assumes(types, part.type, plainStorage)) {
             return;
         }
         let owner = editRow(this.owners, part.owner);

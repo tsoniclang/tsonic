@@ -21,7 +21,7 @@ import type { Invocation } from "../calls/calls.js";
 import type { Context } from "../context/context.js";
 import { ArrowValue, type ExpressionId, Required, type TypedExpression } from "../rows/expressions.js";
 import { Destination, faulty } from "../places/findings.js";
-import { resolve } from "../inputs/static.js";
+import { resolvedType } from "../inputs/static.js";
 import { MadeForm, type Require } from "./tasks.js";
 import { Call } from "../../syntax/nodes/expression.js";
 
@@ -63,11 +63,11 @@ function written(context: mut<Context>, callee: NodeId, supplied: NodeId | null,
         return refuse(syntax, supplied ?? callee, wantedForm, reports);
     }
     const site = syntax.child(supplied, 0);
-    if (!resolve(context, site, reports)) {
+    const type = resolvedType(context, site, reports);
+    if (type === null) {
         return null;
     }
-    const type = context.headers.typeAt(site);
-    if (type !== null && context.headers.types().kind(type).same(kindCallable)) {
+    if (context.headers.types().kind(type).same(kindCallable)) {
         return type;
     }
     return refuse(context.bindings.syntax(), site, wantedForm, reports);
@@ -85,7 +85,7 @@ export function madeForm(
     callee: NodeId,
     reports: mut<Reports>,
 ): MadeForm | null {
-    const supplied = invocation.supplied === null ? null : invocation.supplied.of(invocation.call);
+    const supplied = invocation.supplied;
     const form = written(context, callee, supplied, reports);
     if (form === null) {
         return null;

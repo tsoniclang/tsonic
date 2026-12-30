@@ -1,7 +1,15 @@
+import { scalarAt, unitLength } from "../../platform/strings.js";
+import { unitWidth } from "../../platform/text.js";
 import { Kind, kindAbsence, kindBoolean, kindChar } from "./domains.js";
 import { domainUInt32, type NumericDomain } from "../../names/declarations/standard.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { NumericBits } from "../../platform/bits.js";
+
+// A literal in a char position must contain exactly one Unicode scalar.
+export function oneCharacter(value: string): Scalar | null {
+    const scalar = scalarAt(value, 0);
+    return scalar !== null && unitLength(value) === unitWidth(scalar) ? Scalar.character(scalar) : null;
+}
 
 export function scalarValue(code: uint32): boolean {
     return code < 0xd800 || (code > 0xdfff && code <= 0x10ffff);

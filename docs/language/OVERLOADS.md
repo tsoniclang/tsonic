@@ -24,9 +24,10 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    For `T` alone it is the fixed array that it is without a place. An operand
    of a declared operator does not wait: it is a fixed array.
    No inference from the desired result alone,
-   inversion of arbitrary static computations or guessing a type constructor.
+   inversion of arbitrary static computations or guessing a partial application.
+   Fill uniquely determined omissions by [equality](GENERICS.md#conditions).
    If no candidate fits, a second choice also reads
-   [written claims](#types-from-claims).
+   [claims and full class heads](#types-from-claims).
 3. Substitute, check constraints, then type pending expressions under each
    remaining candidate, including typed arrow expectations. An established
    value must match exactly, by union inclusion, or by delivery to a
@@ -133,11 +134,48 @@ of `S`.
    an operator by its result, infer an operand backwards from the result,
    or use a claim to decide a tie. If a round gives no further information,
    apply the usual rules for missing type arguments.
-4. A type constructor is found only as it is written in a claim:
-   `implements Functor<Box>` gives `F = Box`. It is never found by comparing
-   `F<X>` with a class, because `Box<Box<int32>>` can come from `Box` and from
-   an alias.
-5. What is still open is CALL06. If several claims are possible, it shows them.
+4. A supplied constructor or a written claim such as `implements Functor<Box>`
+   fixes the constructor before considering any head suggested by an actual
+   value. When no such evidence determines F, compare `F<X>` to a known
+   class application of exactly the promised arity and kinds. Propose its
+   **entire nominal head** and compare its arguments in order. Two proposed
+   heads must agree. Verify all original equations, bounds, domains, origin
+   relations and pending operands. This step belongs only to the second choice.
+   A tie in the first choice stays CALL04.
+5. At each round normalize substituted subjects and merge equal claims.
+   A determined output needs a complete key and one answer. Never infer
+   an input by inverting a conditional alias, an unknown predicate or a
+   calculation. Reject a conflicting or missing solution with CALL06 and
+   show its competing sources. An explicit argument contradicting a
+   condition fails BOUND01. A failed trial leaves no evidence.
+
+```ts
+class Box<T> {}
+class Other<T> {}
+class Pair<A, B> {}
+type Boxes<T> = Box<T>;
+function see<F extends typefn<1>, X>(x: F<X>): boolean { return true; }
+function both<F extends typefn<1>, X>(x: F<X>, y: F<X>): boolean { return true; }
+function same<X, V extends X>(x: X): boolean { return true; }
+```
+
+`see(new Box<int32>())` gives F = Box and X = int32. Spelling
+`see<Boxes, int32>` selects the same instance. `see(new Pair<int32, string>())`
+fails CALL06. Either position could have been abstracted. Writing
+`see<Pair<_, string>, int32>` resolves it.
+`both(new Box<int32>(), new Other<int32>())` fails CALL06 for the two heads.
+`same<int32>(1)` and `same<int32, int32>(1)` agree. `same<int32, string>(1)`
+fails BOUND01. In `function swap<V extends Box<T>, T>(v: V): void {}`,
+`swap<Box<int32>, int32>(new Box<int32>())` fixes V first. Never move a
+later input into the position of an earlier determined parameter.
+
+A result condition applies to the supplied constructor at the actual
+arguments. It cannot participate in ordering two otherwise applicable
+overloads. `Multiply<int32>` uses the ordinary default. A matching
+`Multiply<int32, infer R>` in a type computation projects the unique R.
+A named static call on `F` also requires an
+[independent supplier](GENERICS.md#static-requirements). Forward that
+obligation through a call which only passes F on.
 
 ### Several constructors
 

@@ -2,7 +2,7 @@ import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Code } from "./part.js";
 import { Occurrences, Specialization } from "./occurrences.js";
 import { sealStructure } from "./structure.js";
-import { OperatorBound } from "../types/formation/bounds.js";
+import { StringJoin } from "./witnesses.js";
 import { arithmeticFails } from "../types/builtins/faults.js";
 import { Id } from "../base/identity/id.js";
 import type { Ways } from "../core/bodies/ways.js";
@@ -19,7 +19,7 @@ import {
     Quoted,
     Widen,
 } from "../core/operations/build.js";
-import { Call, CopyTarget, EvaluationTarget } from "../core/operations/call.js";
+import { Call, CopyTarget, EvaluationTarget, RequirementTarget } from "../core/operations/call.js";
 import { Arithmetic, Bound, Compare, Convert, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
 import { Background, Await, Choose, Leave, ReturnExit, ThrowExit, Yield } from "../core/operations/control.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
@@ -43,7 +43,7 @@ import { isResult, isTemporary, Slot, type SlotId } from "../core/storage/slot.j
 import { Split } from "../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../core/operations/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
-import { kindNever, kindTask, kindVoid, kindString } from "../types/domains/domains.js";
+import { kindNever, kindTask, kindVoid } from "../types/domains/domains.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { NumericConversion, NumericOperation } from "../types/domains/operators.js";
 import { allOf } from "./retention/kept.js";
@@ -102,24 +102,22 @@ function readOperand(rows: mut<BodyRows>, call: Call, position: uint32, type: Ty
 
 function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
     const target = op.target;
-    if (is<OperatorBound>(target)) {
-        const left = map.type(target.left);
-        const right = map.type(target.right);
-        const kind = fields.types.kind(left);
-        if (left.same(right) && (kind.numeric() || kind.same(kindString))) {
+    if (is<RequirementTarget>(target)) {
+        const chosen = map.witnesses.at(target);
+        if (is<NumericOperation | StringJoin>(chosen)) {
             const result = op.result;
-            if (result === null) {
-                throw new Error("A scalar operator has a result");
+            if (result === null || op.inputs.count !== 2) {
+                throw new Error("Invalid operands of a primitive requirement");
             }
-            if (kind.same(kindString)) {
+            if (is<StringJoin>(chosen)) {
                 return new Join(result, op.inputs);
             }
-            const operation = NumericOperation.select(target.requirement.operator, fields.types.numericDomain(left));
-            const first = readOperand(rows, op, 0, left);
-            const second = readOperand(rows, op, 1, right);
-            return new Arithmetic(result, operation, first, second, arithmeticFails(operation, null));
+            const signature = map.type(target.signature);
+            const first = readOperand(rows, op, 0, fields.types.parameterType(signature, 0));
+            const second = readOperand(rows, op, 1, fields.types.parameterType(signature, 1));
+            return new Arithmetic(result, chosen, first, second, arithmeticFails(chosen, null));
         }
-        return new Call(output(fields, rows, op.result), map.operator(target), op.inputs);
+        return new Call(output(fields, rows, op.result), chosen, op.inputs);
     }
     if (is<CopyTarget>(target)) {
         const type = map.type(target.type);

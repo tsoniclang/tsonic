@@ -85,7 +85,7 @@
         },
         {
           "name": "literal-operand-21", "library": true,
-          "refused": [{ "code": "BODY03", "at": "(true ? 2 : 3)", "start": 50, "end": 64, "related": [{ "at": "x", "start": 46, "end": 47 }] }]
+          "refused": [{ "code": "BODY03", "at": "true ? 2 : 3", "start": 51, "end": 63, "related": [{ "at": "x", "start": 46, "end": 47 }] }]
         },
         { "name": "literal-operand-22", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "with": [5], "gives": 8 }] },
         {

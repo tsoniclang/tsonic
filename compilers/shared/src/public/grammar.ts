@@ -5,7 +5,10 @@ import {
     TypeApplication,
     ArrayType,
     FunctionType,
-    QualifiedType,
+    IntersectionType,
+    Entry,
+    ConditionalType,
+    Inferred,
     UnionType,
     GroupedType,
     TypeSequence,
@@ -597,9 +600,9 @@ function typeApplicationFields(syntax: Syntax, node: NodeId, data: Production): 
         appendRow(row.children, new EdgeRow("result", 0, data.result.of(node).position));
         return move(row);
     }
-    if (is<QualifiedType>(data)) {
-        let row = new Grammar("QualifiedType");
-        appendRow(row.children, new EdgeRow("base", 0, data.base.of(node).position));
+    if (is<IntersectionType>(data)) {
+        let row = new Grammar("IntersectionType");
+        many(row, syntax, node, "members", data.members);
         return move(row);
     }
     if (is<UnionType>(data)) {
@@ -618,8 +621,37 @@ function typeApplicationFields(syntax: Syntax, node: NodeId, data: Production): 
         many(row, syntax, node, "elements", data.elements);
         return move(row);
     }
+    if (is<Entry>(data)) {
+        let row = new Grammar("Entry");
+        const label = data.label;
+        if (label !== null) {
+            appendRow(row.children, new EdgeRow("label", 0, label.of(node).position));
+        }
+        appendRow(row.children, new EdgeRow("domain", 0, data.domain.of(node).position));
+        return move(row);
+    }
+    if (is<ConditionalType>(data)) {
+        let row = new Grammar("ConditionalType");
+        appendRow(row.children, new EdgeRow("subject", 0, data.subject.of(node).position));
+        appendRow(row.children, new EdgeRow("condition", 0, data.condition.of(node).position));
+        appendRow(row.children, new EdgeRow("yes", 0, data.yes.of(node).position));
+        appendRow(row.children, new EdgeRow("no", 0, data.no.of(node).position));
+        return move(row);
+    }
+    if (is<Inferred>(data)) {
+        let row = new Grammar("Inferred");
+        appendRow(row.children, new EdgeRow("name", 0, data.name.of(node).position));
+        const restriction = data.restriction;
+        if (restriction !== null) {
+            appendRow(row.children, new EdgeRow("restriction", 0, restriction.of(node).position));
+        }
+        return move(row);
+    }
     if (is<TypeParameter>(data)) {
         let row = new Grammar("TypeParameter");
+        if (data.output) {
+            appendRow(row.flags, "out");
+        }
         appendRow(row.children, new EdgeRow("name", 0, data.name.of(node).position));
         many(row, syntax, node, "bounds", data.bounds);
         const defaultType = data.defaultType;

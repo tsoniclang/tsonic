@@ -9,7 +9,6 @@ import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import {
     Awaiting,
-    BoundCalculation,
     Calculation,
     Conversion,
     DirectCall,
@@ -63,9 +62,6 @@ export function canFail(context: mut<Context>, meaning: Meaning): boolean {
     if (is<Element>(meaning)) {
         return meaning.bound !== null;
     }
-    if (is<BoundCalculation>(meaning)) {
-        return true;
-    }
     if (is<Calculation>(meaning)) {
         return meaning.fails;
     }
@@ -102,7 +98,7 @@ export class NewError implements ImplicitlyCopyable {
         if (
             is<Faulty>(value.meaning) ||
             !input.fits(context, rows, value.node, value, reports) ||
-            !Grant.binding(ownedPassing, input.type).accepts(context, rows, value, reports)
+            !Grant.binding(ownedPassing, input.type).accepts(context, rows, id, reports)
         ) {
             return null;
         }

@@ -1,6 +1,4 @@
 import type { BodyStamps } from "../../core/bodies/structure.js";
-import { OperatorUse as OperatorQuery } from "../../signatures/contracts/contracts.js";
-import { selectOperator } from "../../signatures/relations/operator-bounds.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import { Ways } from "../../core/bodies/ways.js";
 import { Projected } from "./pending.js";
@@ -10,7 +8,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
-import { type EvaluationTarget, type RequirementTarget, SlotTarget } from "../../core/operations/call.js";
+import { type EvaluationTarget, type RequirementTarget } from "../../core/operations/call.js";
 import type { Body } from "../../core/bodies/body.js";
 import { CallableConstant, type Constant, ScalarConstant } from "../../core/storage/constant.js";
 import type { BodyRows } from "../../core/bodies/body.js";
@@ -30,34 +28,25 @@ import { chargeSpecialization } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { checks, Dimensions } from "../../instances/checks.js";
 import { Relocation } from "../../instances/relocate.js";
-import { witness } from "../../instances/witnesses.js";
+import { type ProjectedWitness, type SelectedWitness, witness } from "../../instances/witnesses.js";
 import { SharedFields, type Shapes } from "../../instances/shared-fields.js";
 import { substitute } from "../../instances/substitute.js";
-import type {
-    BodyUse,
-    CopyUse,
-    ExternalUse,
-    OperatorUse,
-    Part,
-    References,
-    RequirementUse,
-} from "../../instances/part.js";
+import type { BodyUse, CopyUse, ExternalUse, Part, References, RequirementUse } from "../../instances/part.js";
 import { Conversion, type Template } from "../../instances/template.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
-import type { Quotes } from "../../types/rows/type-rows.js";
 import type { Quotation } from "../../types/formation/quotations.js";
 import { Error, type ImplicitlyCopyable, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Asked } from "../../signatures/descriptions/described.js";
-import { hasShape, shapeField } from "../../signatures/relations/shapes.js";
+import { shapeField } from "../../signatures/relations/shapes.js";
 import type { Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
-import { type TypeId, noArguments } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import { Selected } from "../../typing/rows/targets.js";
-import { bind, Methods, project, signature } from "../projection/applications.js";
+import { bind, Methods, NestedCalls, signature } from "../projection/applications.js";
 import { Decisions } from "../projection/decisions.js";
 import type { Demand } from "./demand.js";
 import { Externals } from "../rows/externals.js";
@@ -77,10 +66,6 @@ class ClosedShapes implements Shapes {
     field(type: TypeId, name: string, content: TypeId): uint32 | null {
         const field = shapeField(this.bindings, this.headers, type, name);
         return field === null || !field.type.same(content) ? null : field.position;
-    }
-
-    fits(type: TypeId, shape: TypeId): boolean {
-        return hasShape(this.bindings, this.headers, type, shape);
     }
 }
 
@@ -127,8 +112,7 @@ class Filling {
 
     private calls(
         headers: mut<Headers>,
-        context: Specialization,
-        enclosing: Quotes | null,
+        nested: NestedCalls,
         demand: mut<Demand>,
         map: mut<Relocation>,
         reports: mut<Reports>,
@@ -140,7 +124,7 @@ class Filling {
             if (map.targets.lookup(id.position, 0) !== null) {
                 continue;
             }
-            const key = project(headers, context, enclosing, this.shared.applications.at(id), this.site, reports);
+            const key = nested.project(headers, this.shared.applications.at(id), reports);
             if (key === null) {
                 return false;
             }
@@ -161,7 +145,7 @@ class Filling {
             if (map.externals.lookup(id.position, 0) !== null) {
                 continue;
             }
-            const key = project(headers, context, enclosing, this.shared.externals.at(id), this.site, reports);
+            const key = nested.project(headers, this.shared.externals.at(id), reports);
             if (key === null) {
                 return false;
             }
@@ -271,7 +255,7 @@ class Filling {
         context: Specialization,
         target: RequirementTarget,
         reports: mut<Reports>,
-    ): InstanceKey | SlotTarget | null {
+    ): ProjectedWitness | null {
         let methods = new Methods(demand.bindings, headers, context, this.site);
         return witness(methods, target, reports);
     }
@@ -279,11 +263,11 @@ class Filling {
     private implementation(
         headers: mut<Headers>,
         demand: mut<Demand>,
-        key: InstanceKey | SlotTarget,
+        key: ProjectedWitness,
         origin: Origin | null,
         reports: mut<Reports>,
-    ): InstanceId | ExternalId | SlotTarget | null {
-        if (is<SlotTarget>(key)) {
+    ): SelectedWitness | null {
+        if (!is<InstanceKey>(key)) {
             return key;
         }
         const header = headers.at(key.declaration());
@@ -425,44 +409,6 @@ class Filling {
         }
     }
 
-    private operators(
-        headers: mut<Headers>,
-        demand: mut<Demand>,
-        map: mut<Relocation>,
-        reports: mut<Reports>,
-    ): boolean {
-        const uses: borrow<List<OperatorUse>> = this.part.references.operators;
-        for (let i: uint32 = 0; i < rowCount(uses); i += 1) {
-            const use: OperatorUse = rowAt(uses, i);
-            const bound = use.bound;
-            const left = map.type(bound.left);
-            const right = map.type(bound.right);
-            const evidence = selectOperator(
-                demand.bindings,
-                headers,
-                new OperatorQuery(bound.requirement.operator, left, right, this.site),
-                reports,
-            );
-            if (evidence === null || !evidence.result.same(map.type(bound.result))) {
-                if (reports.stopped()) {
-                    return false;
-                }
-                throw new Error("Missing checked operator evidence");
-            }
-            if (evidence.method === null) {
-                continue;
-            }
-            const argumentsList = evidence.scope === null ? noArguments : evidence.scope.actuals;
-            const key = new InstanceKey(evidence.method, null, argumentsList, null);
-            const answer = this.implementation(headers, demand, key, use.origin, reports);
-            if (answer === null) {
-                return false;
-            }
-            map.supplyOperator(bound, answer);
-        }
-        return true;
-    }
-
     private copies(headers: mut<Headers>, demand: mut<Demand>, map: mut<Relocation>, reports: mut<Reports>): boolean {
         const copies: borrow<List<CopyUse>> = this.part.references.copies;
         for (let i: uint32 = 0; i < rowCount(copies); i += 1) {
@@ -493,10 +439,10 @@ class Filling {
         if (!this.types(headers, context, demand, map, reports)) {
             return null;
         }
-        if (!this.operators(headers, demand, map, reports) || !this.copies(headers, demand, map, reports)) {
+        if (!this.copies(headers, demand, map, reports)) {
             return null;
         }
-        if (!this.calls(headers, context, key.quotes, demand, map, reports)) {
+        if (!this.calls(headers, new NestedCalls(context, key.quotes, this.site), demand, map, reports)) {
             return null;
         }
         if (!this.requirements(headers, context, demand, map, reports)) {

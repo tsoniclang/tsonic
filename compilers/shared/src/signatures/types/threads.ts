@@ -1,4 +1,12 @@
-import type { ThreadPromise } from "../../types/formation/bounds.js";
+import { assumes } from "../../types/relations/relations.js";
+import {
+    type ScopeId,
+    type Subject,
+    subjectOf,
+    subjectType,
+    subjectScope,
+    type ThreadPromise,
+} from "../../types/formation/bounds.js";
 import {
     type borrow,
     Error,
@@ -59,18 +67,16 @@ import { conventionRoot } from "../inputs/origins.js";
 // An accepted type argument that must be able to go to other threads. What its methods do is not known yet.
 export class ThreadClaim implements ImplicitlyCopyable {
     readonly site: Span;
-    readonly type: TypeId;
+    readonly subject: Subject;
     readonly capability: ThreadCapability;
 
-    constructor(site: Span, type: TypeId, capability: ThreadCapability) {
+    constructor(site: Span, subject: Subject, capability: ThreadCapability) {
         this.site = site;
-        this.type = type;
+        this.subject = subject;
         this.capability = capability;
     }
 }
 
-// The premises fixed by the type itself. Only a structural class still needs
-// a field schema during checking or its instantiated layout during publication.
 export class ThreadParts {
     readonly count: uint32 | null;
     private readonly types: borrow<Types, types>;
@@ -246,15 +252,18 @@ export class ThreadBounds {
     // When storage is known the fields still determine the requirements on generic arguments.
     needs(claim: ThreadClaim, reports: mut<Reports>): ThreadNeeds {
         let methods = new IdList<Declaration>();
-        let derivation = new Derivation(this.types.nominalOwner(claim.type));
-        const root = new Demand(new ReceiverId(0), claim.type, claim.capability);
+        let derivation = new Derivation(
+            this.types.nominalOwner(subjectType(claim.subject)),
+            subjectScope(claim.subject),
+        );
+        const root = new Demand(new ReceiverId(0), subjectType(claim.subject), claim.capability);
         const possible = derivation.derive(this, root, methods, reports, claim.site);
         return new ThreadNeeds(possible, derivation.stated, derivation.required());
     }
 
     private derive(claim: ThreadClaim, methods: mut<IdList<Declaration>>, reports: mut<Reports>): boolean {
-        let derivation = new Derivation(null);
-        const root = new Demand(new ReceiverId(0), claim.type, claim.capability);
+        let derivation = new Derivation(null, subjectScope(claim.subject));
+        const root = new Demand(new ReceiverId(0), subjectType(claim.subject), claim.capability);
         return derivation.derive(this, root, methods, reports, claim.site);
     }
 }
@@ -264,7 +273,10 @@ class Derivation {
     private readonly open: DeclarationId | null;
     stated: boolean;
 
-    constructor(open: DeclarationId | null) {
+    private readonly scope: ScopeId | null;
+
+    constructor(open: DeclarationId | null, scope: ScopeId | null) {
+        this.scope = scope;
         this.open = open;
         this.stated = true;
         this.known = new PairIndex();
@@ -399,13 +411,10 @@ class Derivation {
         let owner = editRow(this.classes, demand.receiver.position);
         const variable = types.variable(demand.type);
         if (owner.declaration === null || owner.declaration.position !== variable.declaration.position) {
-            return types.bounds.threadBound(variable.declaration, variable.position, demand.capability);
+            return assumes(types, subjectOf(this.scope, demand.type), demand.capability);
         }
         // A legal argument of the open root already satisfies its declared bounds.
-        if (
-            demand.receiver.position === 0 &&
-            types.bounds.threadBound(variable.declaration, variable.position, demand.capability)
-        ) {
+        if (demand.receiver.position === 0 && assumes(types, subjectOf(this.scope, demand.type), demand.capability)) {
             return true;
         }
         if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) {

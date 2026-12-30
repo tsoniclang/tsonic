@@ -1,0 +1,421 @@
+{
+  "rules": [
+    {
+      "rule": "A constructor domain may refer to an outer type argument fixed during proof.",
+      "cases": [
+        {
+          "name": "constructor-domain-outer-source",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An entry may require a later input equal to an earlier labeled entry.",
+      "cases": [
+        {
+          "name": "constructor-domain-repeated-label",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A constructor parameter may default to a unary constructor that satisfies typefn<1>.",
+      "cases": [
+        {
+          "name": "constructor-default-unary",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A constructor taking another constructor can forward a unary constructor and a type.",
+      "cases": [
+        {
+          "name": "higher-kind-forwarder",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A constructor entry may require a static uint32 value and instantiate a bounded class.",
+      "cases": [
+        {
+          "name": "static-constructor-entry",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A constructor entry may require every admitted type to satisfy a condition.",
+      "cases": [
+        {
+          "name": "condition-constructor-entry",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A uniform Clone result promise is met by a constructor that always returns int32.",
+      "cases": [
+        {
+          "name": "constructor-result-promise",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A supplied type that does not satisfy an outer-referenced Source bound is refused.",
+      "cases": [
+        {
+          "name": "outer-source-bound-refusal",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Ones",
+              "start": 285,
+              "end": 289,
+              "related": [
+                {
+                  "at": "Source<E>",
+                  "start": 237,
+                  "end": 246
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A default constructor argument must fit typefn<1> for every promised input.",
+      "cases": [
+        {
+          "name": "default-binary-constructor-kind",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "Pair",
+              "start": 93,
+              "end": 97,
+              "related": [
+                {
+                  "at": "F extends typefn<1> = Pair",
+                  "start": 71,
+                  "end": 97
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A higher-kind entry requiring a unary constructor refuses a binary constructor.",
+      "cases": [
+        {
+          "name": "higher-kind-binary-refusal",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "Pair",
+              "start": 204,
+              "end": 208,
+              "reason": "It does not accept every argument allowed here or guarantee the required result.",
+              "related": [
+                {
+                  "at": "H extends typefn<[M: typefn<1>, T: _]>",
+                  "start": 130,
+                  "end": 168
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A constructor expecting a static value cannot be supplied a type constructor.",
+      "cases": [
+        {
+          "name": "static-entry-type-refusal",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "Box",
+              "start": 187,
+              "end": 190,
+              "reason": "It does not accept every argument allowed here or guarantee the required result.",
+              "related": [
+                {
+                  "at": "F extends typefn<[N: comptime<uint32>]>",
+                  "start": 121,
+                  "end": 160
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A constructor requiring more than a condition fails a domain that promises only that condition.",
+      "cases": [
+        {
+          "name": "condition-domain-narrower-refusal",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "SortedByRank",
+              "start": 268,
+              "end": 280,
+              "related": [
+                {
+                  "at": "Ordered",
+                  "start": 164,
+                  "end": 171
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An identity constructor cannot uniformly promise Clone for arbitrary inputs.",
+      "cases": [
+        {
+          "name": "open-result-promise-refusal",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "Id",
+              "start": 166,
+              "end": 168,
+              "reason": "It does not accept every argument allowed here or guarantee the required result.",
+              "related": [
+                {
+                  "at": "F extends typefn<1, Clone>",
+                  "start": 110,
+                  "end": 136
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A default type argument must satisfy its bound for all earlier permitted arguments.",
+      "cases": [
+        {
+          "name": "default-bound-refusal",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "T",
+              "start": 74,
+              "end": 75,
+              "related": [
+                {
+                  "at": "Ordered",
+                  "start": 64,
+                  "end": 71
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A routine cannot have a constructor default",
+      "cases": [
+        {
+          "name": "routine-constructor-default",
+          "library": true,
+          "refused": [
+            {
+              "code": "SYN03",
+              "at": "=",
+              "start": 89,
+              "end": 90,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An optional entry is not a constructor domain",
+      "cases": [
+        {
+          "name": "optional-entry",
+          "library": true,
+          "refused": [
+            {
+              "code": "SYN03",
+              "at": "?",
+              "start": 85,
+              "end": 86,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A nested constructor entry accepts a constructor whose inner domain admits Only, which is weaker than Ranked.",
+      "cases": [
+        {
+          "name": "nested-typefn-domain-reversal-accepted",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A nested constructor entry refuses a constructor requiring unrestricted arguments where only Ranked is promised.",
+      "cases": [
+        {
+          "name": "nested-typefn-domain-reversal-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "Strict",
+              "start": 299,
+              "end": 305,
+              "related": [
+                {
+                  "at": "Ranked",
+                  "start": 256,
+                  "end": 262
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Entry labels are local to the signature",
+      "cases": [
+        {
+          "name": "entry-label-escape",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "Label",
+              "start": 83,
+              "end": 88,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A label occurs at most once in a constructor domain",
+      "cases": [
+        {
+          "name": "duplicate-entry-label",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "Label",
+              "start": 79,
+              "end": 84,
+              "related": [
+                {
+                  "at": "Label",
+                  "start": 69,
+                  "end": 74
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

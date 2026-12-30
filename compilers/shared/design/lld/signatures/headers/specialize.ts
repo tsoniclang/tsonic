@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: Bind owner and callable arguments and project a published header
  * Excludes: Choosing the actuals
+ * Substitute actuals and enclosing binders before proving obligations. Demand reductions in the use
+ * scope. Publish a concrete specialization only after dependencies finish and storage, ownership and
+ * origin requirements hold.
  */
 
 import { design } from "../../design.js";

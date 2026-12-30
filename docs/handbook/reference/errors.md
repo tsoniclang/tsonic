@@ -106,7 +106,7 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `KIND02` | Match the number and kinds of parameters of the required type constructor. |
 | `KIND03` | Supply a [static value](../generics/values.md) where a value is required. An integer can have any integer type if it fits. |
 | `BOUND01` | Check each requirement in the parameter's [bound](../generics/bounds.md). |
-| `IMPL01` | Provide the missing public instance method. |
+| `IMPL01` | Provide the required public method or operator slot. |
 | `IMPL02` | Match the interface method's parameter, receiver and result contracts. |
 | `OP01` | Name an available [operator](../types/operators.md) in square brackets. |
 | `OP02` | Make an arithmetic operator public and static. Give an [access method](../types/operators.md#give-access-to-the-content-with-value) the receiver, inputs and result that it needs. |
@@ -154,8 +154,8 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | Code | What to check |
 | --- | --- |
 | `ASSIGN01` | Give a direct assignment when the destination can never be null. |
-| `SHAPE01` | Use `has` only if the fields distinguish alternatives. |
-| `SHAPE02` | Give `has` a record type. Use `is` for another type test. |
+| `SHAPE01` | Use `has` when the answer can vary at the definition. |
+| `SHAPE02` | Give `has` a condition. Use `is` for nominal identity. |
 | `SWITCH01` | Cover the remaining type with a case or a default. |
 | `SWITCH02` | Remove an impossible case or place it before the broader case. |
 | `SWITCH03` | End the case without `break`. Name the loop if the jump leaves a loop. |

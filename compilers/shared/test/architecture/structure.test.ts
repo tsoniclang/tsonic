@@ -165,7 +165,10 @@ test("each syntax choice has a unique reader label", () => {
         }
     }
     assert.equal(labels.has("Using"), false);
-    assert.equal(labels.size, 121);
+    // Each entry is an Entry node. Only the list has a sequence label.
+    assert.equal(labels.has("ConstructorEntries"), true);
+    assert.equal(labels.has("ConstructorEntry"), false);
+    assert.equal(labels.size, 120);
 });
 
 test("standard spellings and their public domain labels are unique", () => {
@@ -242,8 +245,8 @@ test("type vocabulary positions follow the standard domains, libraries and built
         assert.equal(group, index < numbers ? "NumericDomain" : index < families ? "Library" : "Builtin", name);
     }
     assert.deepEqual(
-        rows.slice(-2).map(row => row.name),
-        ["kindVariable", "kindApplication"],
+        rows.slice(-4).map(row => row.name),
+        ["kindVariable", "kindApplication", "kindCondition", "kindBoundEntry"],
     );
     const labels = vocabulary(types).filter(row => row.receiver === "kind" && !row.ctor);
     assert.deepEqual(

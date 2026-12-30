@@ -1,6 +1,7 @@
-import { OperatorBound } from "../../types/formation/bounds.js";
-import type { NumericOperator } from "../../syntax/tokens/operators.js";
-import { requiredOperator, type OperatorUse, type OperatorEvidence } from "./contracts.js";
+import type { Omitted } from "../../types/relations/substitution.js";
+import { ConstructorHead } from "../types/named-types.js";
+import { subjectOf, subjectScope, subjectType, type ScopeId, type Subject } from "../../types/formation/bounds.js";
+import type { OperatorUse, OperatorEvidence } from "./contracts.js";
 import { ScalarCalls } from "./scalar-calls.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -34,7 +35,6 @@ import {
     type TypeId,
     type TypeList,
     type TypeRow,
-    type Variable,
 } from "../../types/rows/type-rows.js";
 
 import { AstTypes } from "../types/ast-types.js";
@@ -54,7 +54,7 @@ import { failureReporter, frameInstaller, installer } from "../inputs/runtime.js
 import { CallableOrigins, resultBinding } from "../inputs/origins.js";
 import { inferredSignature, outcome, type ReturnSource } from "../types/results.js";
 import { Storage } from "../types/storage.js";
-import { actualsOf, type Filled, permitsThreads, type ThreadInput } from "./applications.js";
+import { actualsOf } from "./applications.js";
 import type { Application } from "../inputs/kinds.js";
 import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "../types/threads.js";
 
@@ -132,15 +132,8 @@ export class Headers {
     scalar(position: uint32): NumericBits | null {
         const id = this.declarations.numbered(position);
         const term = id === null ? null : this.declarations.term(id);
-        return term === null ? null : this.table.staticValue(term).bits;
-    }
-
-    calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
-        return this.table.calculations.calculated(site, owner, domain);
-    }
-
-    supply(this: mut<Headers>, site: uint32, owner: TypeId | null, domain: uint32, term: TypeId): void {
-        this.table.calculations.supply(site, owner, domain, term);
+        const value = term === null ? null : this.table.staticValue(term);
+        return value === null || is<string>(value) ? null : value.bits;
     }
 
     learn(this: mut<Headers>, node: NodeId, term: TypeId): void {
@@ -165,6 +158,10 @@ export class Headers {
     rewindAnnotations(this: mut<Headers>, mark: uint32): void {
         this.formation.rewind(mark, this.table);
     }
+    callInputs(this: mut<Headers>, bindings: Bindings, site: NodeId, reports: mut<Reports>): boolean {
+        return this.formation.callInputs(bindings, this.table, site, reports);
+    }
+
     inputs(root: NodeId): uint32 {
         return this.formation.inputs(root);
     }
@@ -179,13 +176,13 @@ export class Headers {
         return this.formation.substitutions.requirement(declaration, position);
     }
 
-    requirePattern(this: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+    requireInput(this: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         return this.formation.substitutions.requirements().value(this.table, type, inputPosition, reports, site);
     }
 
     implementationDomains(this: mut<Headers>, syntax: Syntax, reports: mut<Reports>): boolean {
         const values = this.formation.substitutions.requirements();
-        return this.members.conformance.domains(syntax, this.table, values, this.members.contracts, reports);
+        return this.members.conformance.domains(syntax, this.table, values, reports);
     }
 
     finishRequirements(this: mut<Headers>, reports: mut<Reports>): boolean {
@@ -203,14 +200,8 @@ export class Headers {
     }
 
     // Puts the default types behind the arguments that a use writes. False if one of them has a finding.
-    complete(
-        this: mut<Headers>,
-        declaration: DeclarationId,
-        actuals: mut<TypeList>,
-        reports: mut<Reports>,
-        site: Span,
-    ): boolean {
-        return this.formation.substitutions.complete(this.table, declaration, actuals, reports, site);
+    complete(this: mut<Headers>, inputs: Omitted, actuals: mut<TypeList>, reports: mut<Reports>, site: Span): boolean {
+        return this.formation.substitutions.complete(this.table, inputs, actuals, reports, site);
     }
 
     actuals(this: mut<Headers>, syntax: Syntax, application: Application, reports: mut<Reports>): TypeList | null {
@@ -218,22 +209,35 @@ export class Headers {
     }
 
     // The type constructor that a name stands for. Null for everything else.
-    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId): TypeId | null {
+    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId, reports: mut<Reports>): TypeId | null {
         const syntax = bindings.syntax();
         let name = written;
         while (is<GroupedType>(syntax.production(name))) {
             name = syntax.child(name, 0);
         }
         const target = is<Identifier>(syntax.production(name)) ? bindings.sourceType(name) : null;
-        if (!is<DeclaredType>(target) || is<InterfaceHeader>(this.at(target.owner))) {
+        return is<DeclaredType>(target) ? this.constructorOf(bindings, target.owner, written, reports) : null;
+    }
+
+    constructorOf(
+        this: mut<Headers>,
+        bindings: Bindings,
+        owner: DeclarationId,
+        written: NodeId,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        if (is<InterfaceHeader>(this.at(owner))) {
             return null;
         }
+        const syntax = bindings.syntax();
+        const target = new DeclaredType(owner, bindings.definition(owner));
         const count = typeParameterCount(syntax, target.site);
         const template = this.typeAt(target.site);
-        if (count === 0 || template === null || !this.table.bounds.takesTypes(target.owner)) {
+        if (count === 0 || template === null) {
             return null;
         }
-        return this.table.constructorType(target.owner, count, template);
+        const head = new ConstructorHead(syntax, target, template);
+        return head.abstract(this.table, this.formation.substitutions, null, reports, syntax.span(written));
     }
 
     answers(
@@ -248,6 +252,17 @@ export class Headers {
 
     receiver(this: mut<Headers>, type: TypeId, reports: mut<Reports>, site: Span): Environment | null {
         return this.formation.substitutions.receiver(this.table, type, reports, site);
+    }
+
+    // Apply the constructor with the same substitutions as an ordinary written application.
+    openConstructor(
+        this: mut<Headers>,
+        constructor: TypeId,
+        actuals: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        return this.formation.substitutions.apply(this.table, constructor, actuals, reports, site);
     }
 
     project(
@@ -266,6 +281,18 @@ export class Headers {
     editScalarCalls(this: mut<Headers>): mut<ScalarCalls> {
         return this.members.scalarCalls;
     }
+    scopeAt(bindings: Bindings, site: NodeId): ScopeId | null {
+        return this.formation.scopeAt(bindings, site);
+    }
+
+    subjectAt(bindings: Bindings, site: NodeId, subject: Subject): Subject {
+        if (subjectScope(subject) !== null) {
+            return subject;
+        }
+        const scope = this.scopeAt(bindings, site);
+        return subjectOf(scope, subjectType(subject));
+    }
+
     types(): borrow<Types> {
         return this.table;
     }
@@ -355,9 +382,9 @@ export class Headers {
     }
 
     // What the methods of the type do is not asked here.
-    sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean {
+    sendable(syntax: Syntax, subject: Subject, reports: mut<Reports>, site: Span): boolean {
         const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
-        return bounds.supports(new ThreadClaim(site, type, sendable), reports);
+        return bounds.supports(new ThreadClaim(site, subject, sendable), reports);
     }
 
     requireThread(this: mut<Headers>, syntax: Syntax, claim: ThreadClaim, reports: mut<Reports>): boolean {
@@ -369,26 +396,15 @@ export class Headers {
         return true;
     }
 
-    permitsThreads(
-        this: mut<Headers>,
-        syntax: Syntax,
-        parameter: Variable,
-        input: ThreadInput,
-        reports: mut<Reports>,
-    ): boolean {
-        const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
-        return permitsThreads(bounds, parameter, input, this.claims, reports);
-    }
-
     threadNeeds(
         syntax: Syntax,
-        type: TypeId,
+        subject: Subject,
         capability: ThreadCapability,
         reports: mut<Reports>,
         site: Span,
     ): ThreadNeeds {
         const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
-        return bounds.needs(new ThreadClaim(site, type, capability), reports);
+        return bounds.needs(new ThreadClaim(site, subject, capability), reports);
     }
 
     readOperator(write: DeclarationId): DeclarationId | null {
@@ -440,71 +456,13 @@ export class Headers {
         return this.members.contracts.atHead(head);
     }
 
-    operatorClaim(index: uint32): OperatorBound | null {
-        return this.members.contracts.operatorClaim(index);
-    }
-
-    operatorMatches(
+    operatorCandidates(
         this: mut<Headers>,
         bindings: Bindings,
         use: OperatorUse,
         reports: mut<Reports>,
     ): List<OperatorEvidence> {
         return use.candidates(bindings, this.table, this.formation, reports);
-    }
-
-    private operand(
-        this: mut<Headers>,
-        type: TypeId,
-        filled: Filled,
-        site: Span,
-        reports: mut<Reports>,
-    ): TypeId | null {
-        const enclosing = filled.enclosing;
-        const scope = filled.scope;
-        const outer = enclosing === null ? type : this.project(enclosing, type, reports, site);
-        return outer === null || scope === null ? outer : this.project(scope, outer, reports, site);
-    }
-
-    applyBound(
-        this: mut<Headers>,
-        bound: OperatorBound,
-        filled: Filled,
-        site: Span,
-        reports: mut<Reports>,
-    ): OperatorBound | null {
-        const right = bound.right.same(bound.left) ? filled.actual : this.operand(bound.right, filled, site, reports);
-        if (right === null) {
-            return null;
-        }
-        const result = bound.result.same(bound.left)
-            ? filled.actual
-            : this.operand(bound.result, filled, site, reports);
-        return result === null ? null : new OperatorBound(bound.requirement, filled.actual, right, result);
-    }
-
-    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
-        return requiredOperator(this.table, left, operator, right);
-    }
-
-    missingInterface(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
-        const variable = this.table.parameter(filled.parameter.declaration, filled.parameter.position);
-        const claims: borrow<Contracts> = this.members.contracts;
-        const index = claims.groupIndex(variable);
-        if (index === null) {
-            return null;
-        }
-        const actual = filled.actual;
-        const receiver = this.claimant(actual);
-        const group = claims.group(index);
-        for (let i: uint32 = 0; i < group.count(); i += 1) {
-            const bound = claims.inGroup(group, i);
-            let search = new ClaimSearch(this.table, this.formation.substitutions, claims, reports, site);
-            if (search.find(receiver, actual, bound, filled.enclosing, filled.scope) === null) {
-                return bound.head;
-            }
-        }
-        return null;
     }
 
     witness(
@@ -520,7 +478,7 @@ export class Headers {
         return search.matching(receiver, actual, owner, inputs, false);
     }
 
-    // The claim of a class or the bound of a type parameter for exactly this applied interface.
+    // The claim of a class for exactly this applied interface.
     shows(this: mut<Headers>, type: TypeId, seen: TypeId, site: Span, reports: mut<Reports>): NodeId | null {
         const receiver = this.claimant(type);
         const owner = this.table.nominalOwner(seen);
@@ -541,10 +499,6 @@ export class Headers {
 
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
         return this.members.conformance.evidence.implementation(head, required);
-    }
-
-    requirement(head: NodeId, required: DeclarationId): TypeId | null {
-        return this.members.conformance.evidence.requirement(head, required);
     }
 
     receiverAccess(id: DeclarationId): PassingMode | null {

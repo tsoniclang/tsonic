@@ -1,1 +1,1 @@
-class V<N extends comptime<string> = 1> {}
+class V<N extends comptime<float64> = 1> {}

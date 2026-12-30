@@ -1,4 +1,6 @@
 /** [lld]
+ * An open type input of a mandatory call can describe a calculation. Check
+ * its family dependencies before selecting the call in the enclosing scope.
  * Responsibility: What a range of source needs before its types can be checked, in source order
  */
 

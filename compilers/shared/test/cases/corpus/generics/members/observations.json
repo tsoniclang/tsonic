@@ -1,0 +1,502 @@
+{
+  "rules": [
+    {
+      "rule": "A true has<Clone> edge grants clone permission for that observed place.",
+      "cases": [
+        {
+          "name": "has-clone-true-edge-clone",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Lending a tested place for change invalidates the earlier Clone fact, but a new has<Clone> test can establish it again.",
+      "cases": [
+        {
+          "name": "has-clone-retest-after-lending",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The false has<Clone> edge may take its fallback without using clone.",
+      "cases": [
+        {
+          "name": "has-clone-false-edge-fallback",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The false edge of has<Clone> does not permit cloning the observed value.",
+      "cases": [
+        {
+          "name": "has-clone-false-edge-clone-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "CAP04",
+              "at": "observed",
+              "start": 184,
+              "end": 192,
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 193,
+                  "end": 198
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Lending a place for change invalidates an earlier has<Clone> fact for later use of that place.",
+      "cases": [
+        {
+          "name": "has-clone-lending-invalidates",
+          "library": true,
+          "refused": [
+            {
+              "code": "CAP04",
+              "at": "observed",
+              "start": 234,
+              "end": 242,
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 243,
+                  "end": 248
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A has<Clone> grant for one place does not grant Clone to another value of the same type.",
+      "cases": [
+        {
+          "name": "has-clone-other-value-no-grant",
+          "library": true,
+          "refused": [
+            {
+              "code": "CAP04",
+              "at": "other",
+              "start": 171,
+              "end": 176,
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 177,
+                  "end": 182
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Testing has<Clone> on a definition already bounded by Clone is a redundant shape test.",
+      "cases": [
+        {
+          "name": "has-clone-redundant-bound",
+          "library": true,
+          "refused": [
+            {
+              "code": "SHAPE01",
+              "at": "Clone",
+              "start": 150,
+              "end": 155,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The tag test gives clone only to the two matching arms",
+      "cases": [
+        {
+          "name": "mixed-clone-edges",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A nominal identity test requires is",
+      "cases": [
+        {
+          "name": "has-refuses-identity",
+          "library": true,
+          "refused": [
+            {
+              "code": "SHAPE02",
+              "at": "Box<int32>",
+              "start": 101,
+              "end": 111,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Replacing a stable place kills a successful observation",
+      "cases": [
+        {
+          "name": "replace-invalidates-proof",
+          "library": true,
+          "refused": [
+            {
+              "code": "CAP04",
+              "at": "x",
+              "start": 202,
+              "end": 203,
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 204,
+                  "end": 209
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A true has<Clone & Tag> edge grants the Tag requirement needed to call tag.",
+      "cases": [
+        {
+          "name": "has-clone-and-tag",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A true has<Tag> edge alone grants the Tag requirement needed to call tag.",
+      "cases": [
+        {
+          "name": "has-tag-only",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A true has<Tag> test on a stable field grants Tag on that field for the following access.",
+      "cases": [
+        {
+          "name": "has-stable-field-tag",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A common observation after two distinct tests remains available at their join.",
+      "cases": [
+        {
+          "name": "copy-join-both",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An observation on one alternative cannot grant the other arm permission.",
+      "cases": [
+        {
+          "name": "copy-join-one",
+          "library": true,
+          "refused": [
+            {
+              "code": "CAP04",
+              "at": "x",
+              "start": 213,
+              "end": 214,
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 215,
+                  "end": 220
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Replacing the observed argument on one path ends its evidence at the join.",
+      "cases": [
+        {
+          "name": "copy-join-replaced",
+          "library": true,
+          "refused": [
+            {
+              "code": "CAP04",
+              "at": "x",
+              "start": 245,
+              "end": 246,
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 247,
+                  "end": 252
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A mutable loan in a loop invalidates the tested place on exit.",
+      "cases": [
+        {
+          "name": "copy-loop-exit",
+          "library": true,
+          "refused": [
+            {
+              "code": "CAP04",
+              "at": "x",
+              "start": 281,
+              "end": 282,
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 283,
+                  "end": 288
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A mutable loan in a loop invalidates the tested place before the next iteration.",
+      "cases": [
+        {
+          "name": "copy-loop-backedge",
+          "library": true,
+          "refused": [
+            {
+              "code": "CAP04",
+              "at": "x",
+              "start": 245,
+              "end": 246,
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 247,
+                  "end": 252
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Only one operand of a shared parameter was tested, so the call lacks its bound.",
+      "cases": [
+        {
+          "name": "copy-two-operands",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "x",
+              "start": 219,
+              "end": 220,
+              "related": [
+                {
+                  "at": "U extends Copy",
+                  "start": 97,
+                  "end": 111
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Common evidence on two distinct arguments satisfies the inferred requirement.",
+      "cases": [
+        {
+          "name": "copy-two-tested",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A generic function call uses the live members of the observed argument and widens its result. The other edge needs no supplier.",
+      "cases": [
+        {
+          "name": "live-union-function",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A generic method call uses the live members of the observed argument and widens its result. The other edge needs no supplier.",
+      "cases": [
+        {
+          "name": "live-union-method",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Only the observed argument on the true edge supplies the generic call's Clone bound.",
+      "cases": [
+        {
+          "name": "observed-argument-satisfies-bound",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "another-argument-lacks-bound",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "y",
+              "start": 202,
+              "end": 203,
+              "related": [
+                {
+                  "at": "U extends Clone",
+                  "start": 95,
+                  "end": 110
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "false-edge-lacks-bound",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "x",
+              "start": 220,
+              "end": 221,
+              "related": [
+                {
+                  "at": "U extends Clone",
+                  "start": 95,
+                  "end": 110
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

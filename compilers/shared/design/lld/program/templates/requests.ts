@@ -91,7 +91,9 @@ export class AppliedOperand implements ImplicitlyCopyable {
     readonly root: InstanceId;
     readonly application: Applied;
 
-    constructor(site: NodeId, root: InstanceId, application: Applied) {
+    /** [lld] The projected term for this input, absent for an ordinary text request. */
+    readonly term: TypeId | null;
+    constructor(site: NodeId, root: InstanceId, application: Applied, term: TypeId | null) {
         design();
     }
 }
@@ -108,7 +110,14 @@ export class AppliedRequests {
         design();
     }
 
-    add(this: mut<AppliedRequests>, group: mut<Demand>, owner: Applied, node: NodeId, type: TypeId): void {
+    add(
+        this: mut<AppliedRequests>,
+        group: mut<Demand>,
+        owner: Applied,
+        node: NodeId,
+        type: TypeId,
+        term: TypeId | null,
+    ): void {
         design();
     }
 }

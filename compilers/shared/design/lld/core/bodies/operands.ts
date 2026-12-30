@@ -128,6 +128,12 @@ export class OperandSources {
      * point. Match that result binding and the actual read of the source.
      * Do not mistake a place below a temporary for the whole temporary.
      *
+     * A primitive specialization retains both proof loans of its source
+     * invocation. The handoff becomes an empty Complete phase on the
+     * scalar or interpolation. Follow the unique read loan through one
+     * dereference for arithmetic or the taken slot for concatenation.
+     * Require the same child producer and phase order as at a call.
+     *
      * A copied or explicitly moved value lent as a read input uses a
      * private proof loan in the parent before handoff. The unique Copy or Move must belong
      * to that Read and name its binding. Follow only recorded widening and literal storage back to

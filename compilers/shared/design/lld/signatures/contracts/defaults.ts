@@ -1,6 +1,9 @@
 /** [lld]
  * Data and work: The default of each type parameter once, formed in its declaration, and which names it can use
  * Excludes: which arguments a use has written, circles
+ * A default must have the declared kind and meet every obligation under exactly the earlier entries,
+ * whether or not used. Normalize a bare constructor in constructor position. Apply a default only to
+ * a still empty slot in the permitted suffix. Check the completed application afresh.
  */
 
 import { design } from "../../design.js";

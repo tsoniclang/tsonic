@@ -1,0 +1,310 @@
+{
+  "rules": [
+    {
+      "rule": "A conditional alias captures a direct Box argument and otherwise returns the subject unchanged.",
+      "cases": [
+        {
+          "name": "conditional-alias-capture-and-fallback",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A selected recursive conditional alias unwraps nested Box arguments until the fallback is reached.",
+      "cases": [
+        {
+          "name": "recursive-conditional-alias-deep",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A repeated infer name matches only when both captured positions have one type.",
+      "cases": [
+        {
+          "name": "repeated-capture-requires-same-type",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A capture constrained by Add succeeds only when the captured argument meets Add.",
+      "cases": [
+        {
+          "name": "constrained-capture-add-fallback",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A stored union pattern removes its fixed arm and captures the constrained residual.",
+      "cases": [
+        {
+          "name": "stored-union-residual-capture",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An infer capture is visible only in the pattern and true arm, not the false arm.",
+      "cases": [
+        {
+          "name": "capture-outside-true-arm",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "T",
+              "start": 65,
+              "end": 66,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Capturing through an unknown constructor without another determining occurrence is ambiguous.",
+      "cases": [
+        {
+          "name": "opaque-constructor-capture-ambiguous",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "infer T",
+              "start": 107,
+              "end": 114,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A type parameter bound by an ordinary type accepts only that normalized type.",
+      "cases": [
+        {
+          "name": "type-parameter-equality-refusal",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "int16",
+              "start": 59,
+              "end": 64,
+              "related": [
+                {
+                  "at": "Value extends int32",
+                  "start": 10,
+                  "end": 29
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A selected conditional recursion that repeats the same active application is a cycle.",
+      "cases": [
+        {
+          "name": "selected-recursive-alias-cycle",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND03",
+              "at": "Loop<int32>",
+              "start": 131,
+              "end": 142,
+              "related": [
+                {
+                  "at": "X extends Copy ? Loop<X> : X",
+                  "start": 57,
+                  "end": 85
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A capture must occur in a pattern",
+      "cases": [
+        {
+          "name": "unbound-infer",
+          "library": true,
+          "refused": [
+            {
+              "code": "SYN03",
+              "at": "infer",
+              "start": 15,
+              "end": 20,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A residual capture must be disjoint from fixed arms",
+      "cases": [
+        {
+          "name": "ambiguous-residual",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "infer T",
+              "start": 52,
+              "end": 59,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A disjunction needs a binding in every successful alternative",
+      "cases": [
+        {
+          "name": "missing-capture",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "infer T extends NonNull",
+              "start": 70,
+              "end": 93,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Two captures cannot compete for the same residual arms",
+      "cases": [
+        {
+          "name": "competing-residuals",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "infer T",
+              "start": 52,
+              "end": 59,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A recursive result in an unselected arm is never demanded",
+      "cases": [
+        {
+          "name": "unselected-recursive-alias",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An unavailable bound in an unselected branch is a definition error",
+      "cases": [
+        {
+          "name": "false-arm-lacks-proof",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "X",
+              "start": 111,
+              "end": 112,
+              "related": [
+                {
+                  "at": "Add",
+                  "start": 62,
+                  "end": 65
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A conditional alias selects Fast for Add and Slow otherwise, and both fields are observable.",
+      "cases": [
+        {
+          "name": "conditional-kind-observes-both-arm-fields",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

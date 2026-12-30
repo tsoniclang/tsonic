@@ -1,6 +1,13 @@
 /** [lld]
+ * Keep the constructor itself as the supplying subject of a static call.
  * Owns: Select a required member or an interface conversion
+ * Select a nominal claim for a class. For a type parameter prove the exact applied
+ * interface under the evidence at the operand. Only one destination arm can fit.
+ * Defer implementation selection until substitution gives a concrete class.
  * Excludes: Building a delivery table
+ * Use the same proof projection for a claim, including a computed slot. Require all non-output
+ * arguments first. out changes determination only. Never admit an argument by variance or infer a
+ * missing operand from a result.
  */
 
 import { design } from "../../design.js";
@@ -10,7 +17,7 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/c
 import { type List } from "../../platform/list.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { Span } from "../../source/span.js";
+import type { Subject } from "../../types/formation/bounds.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
@@ -18,18 +25,21 @@ import { type ExpressionId } from "../rows/expressions.js";
 import { Requirement } from "../rows/targets.js";
 import type { Grant } from "../places/transfers.js";
 
+// [lld] A static subject has a type and no receiver value. Preserve the
+// [lld] proving contract through overload selection in both forms. Only
+// [lld] methods with the requested receiver convention are candidates.
 export class Receiver implements ImplicitlyCopyable {
-    readonly id: ExpressionId;
+    readonly id: ExpressionId | null;
     readonly type: TypeId;
     readonly requirement: Requirement | null;
 
-    constructor(id: ExpressionId, type: TypeId, requirement: Requirement | null) {
+    constructor(id: ExpressionId | null, type: TypeId, requirement: Requirement | null) {
         design();
     }
 }
 
 export class BoundFamily implements ImplicitlyCopyable {
-    constructor(id: ExpressionId, type: TypeId, first: uint32, width: uint32) {
+    constructor(id: ExpressionId | null, type: TypeId, first: uint32, width: uint32) {
         design();
     }
 
@@ -52,10 +62,10 @@ export class RequiredOperator implements ImplicitlyCopyable {
 }
 
 export function requiredMembers(
-    context: Context,
+    context: mut<Context>,
     receiver: Receiver,
     name: NodeId | RequiredOperator,
-    rows: mut<List<Requirement>>,
+    rows: mut<TypedRows>,
     reports: mut<Reports>,
 ): BoundFamily | null {
     design();
@@ -65,7 +75,13 @@ export function requiredHeader(context: Context, requirement: Requirement, heade
     design();
 }
 
-export function converts(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): boolean {
+export function converts(
+    context: mut<Context>,
+    to: TypeId,
+    from: Subject,
+    site: NodeId,
+    reports: mut<Reports>,
+): boolean {
     design();
 }
 
@@ -89,6 +105,6 @@ export function held(
     design();
 }
 
-export function silent(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): boolean {
+export function silent(context: mut<Context>, to: TypeId, from: Subject, site: NodeId, reports: mut<Reports>): boolean {
     design();
 }

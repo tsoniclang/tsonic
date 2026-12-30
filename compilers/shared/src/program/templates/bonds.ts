@@ -1,3 +1,4 @@
+import { subjectType } from "../../types/formation/bounds.js";
 import { type BodyId, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { Id } from "../../base/identity/id.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -121,7 +122,7 @@ export class Bonds {
         claim: ThreadClaim,
         reports: mut<Reports>,
     ): boolean {
-        if (headers.types().open(claim.type)) {
+        if (headers.types().open(subjectType(claim.subject))) {
             const methods = headers.claimed(demand.bindings.syntax(), claim, reports);
             if (reports.stopped()) {
                 return false;
@@ -136,11 +137,17 @@ export class Bonds {
             return true;
         }
         const start = demand.layouts.count();
-        demand.layouts.include(headers, claim.type);
+        demand.layouts.include(headers, subjectType(claim.subject));
         if (!demand.settle(headers, start, claim.site, reports)) {
             return false;
         }
-        const methods = reliedMethods(demand.bindings, headers, demand.layouts, claim.type, claim.capability.send);
+        const methods = reliedMethods(
+            demand.bindings,
+            headers,
+            demand.layouts,
+            subjectType(claim.subject),
+            claim.capability.send,
+        );
         for (let i: uint32 = 0; i < rowCount(methods); i += 1) {
             if (!this.want(headers, demand, claim.site, rowAt(methods, i), reports)) {
                 return false;

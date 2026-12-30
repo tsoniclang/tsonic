@@ -161,7 +161,7 @@ function ofValue(scanner: Scanner): string | null {
     return assigns(kind) ? noValue : null;
 }
 
-function ofEnd(scanner: Scanner, production: Production): string | null {
+function ofEnd(scanner: Scanner): string | null {
     const kind = scanner.kind();
     if (kind.same(tokenBang)) {
         return noClaim;
@@ -171,9 +171,6 @@ function ofEnd(scanner: Scanner, production: Production): string | null {
     }
     if (kind.same(tokenComma)) {
         return "Declare each name on its own.";
-    }
-    if (production === "TypeAlias" && scanner.wordIs("extends")) {
-        return "There are no conditional types. Use overloads or a type function.";
     }
     return ofOperator(scanner);
 }
@@ -203,7 +200,7 @@ export function otherForm(scanner: Scanner, expected: Expectation, production: P
         return ofValue(scanner);
     }
     if (expected === "Semicolon") {
-        return ofEnd(scanner, production);
+        return ofEnd(scanner);
     }
     if (expected === "RParen" && production === "Arguments") {
         return "An array with ... is the last argument, and no comma follows it.";

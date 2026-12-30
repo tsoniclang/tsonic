@@ -14,15 +14,14 @@ const { checkForms } = await load("evidence/check.mjs");
 test("the output of every shared case gives the results of its calls", async context => {
     const every = await calledCases();
     const warnings = new Map([
-        ["modules/attributes/places:stacked-generic", ["app/entry.mojo:4:22: warning: Try double"]],
+        ["modules/attributes/places:stacked-generic", ["app/entry.mojo:4:12: warning: Try double"]],
         [
             "modules/attributes/places:members-and-constructor",
             [
-                "app/entry.mojo:14:14: warning: Use Counter",
-                "app/entry.mojo:14:20: warning: Use Counter",
-                "app/entry.mojo:14:23: warning: use create",
-                "app/entry.mojo:15:22: warning: read",
-                "app/entry.mojo:21:15: warning: Use Counter",
+                "app/entry.mojo:23:14: warning: Use Counter",
+                "app/entry.mojo:23:20: warning: Use Counter",
+                "app/entry.mojo:23:23: warning: use create",
+                "app/entry.mojo:24:15: warning: read",
             ],
         ],
     ]);

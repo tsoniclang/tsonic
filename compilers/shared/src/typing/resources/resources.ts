@@ -251,8 +251,8 @@ function replaced(
     place: ExpressionId,
     reports: mut<Reports>,
 ): TypeId | null {
-    const view = context.flow.current(rows, place);
-    context.flow.exclusive(rows, place, context.bindings.syntax().span(node), reports);
+    const view = context.flow.current(context.headers.types(), rows, place);
+    context.flow.exclusive(context.headers.types(), rows, place, context.bindings.syntax().span(node), reports);
     return view;
 }
 
@@ -382,7 +382,7 @@ export class ResourceUse implements ImplicitlyCopyable {
         const operation = target.offer.form.operation;
         if (operation.same(builtResize)) {
             const element = types.argument(base.type, 0);
-            const copies = supportsCopy(types, element, explicitCopy, reports, site);
+            const copies = supportsCopy(types, context.declared(element), explicitCopy, reports, site);
             if (reports.stopped()) {
                 return null;
             }
@@ -416,11 +416,11 @@ export class ResourceUse implements ImplicitlyCopyable {
             return true;
         }
         const value: TypedExpression = rows.expressions.at(id);
-        if (!Grant.argument(mode, value.type, null).accepts(context, rows, value, reports)) {
+        if (!Grant.argument(mode, value.type, null).accepts(context, rows, id, reports)) {
             return false;
         }
         const site = context.bindings.syntax().span(node);
-        context.flow.exclusive(rows, id, site, reports);
+        context.flow.exclusive(context.headers.types(), rows, id, site, reports);
         return true;
     }
 
@@ -442,7 +442,7 @@ export class ResourceUse implements ImplicitlyCopyable {
         if (
             is<Faulty>(value.meaning) ||
             !input.fits(context, rows, value.node, value, reports) ||
-            !grant.accepts(context, rows, value, reports)
+            !grant.accepts(context, rows, id, reports)
         ) {
             return null;
         }

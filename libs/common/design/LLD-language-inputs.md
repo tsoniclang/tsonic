@@ -7,6 +7,68 @@ gpu, including the Tsonic programs that exercise them. The shared language
 defines name resolution and character operations. The module and external contracts define
 module selection and the evidence a native reader must supply.
 
+## Generic inputs and public names
+
+The [generic contract](../../../compilers/shared/design/hld/generics.md)
+requires two library changes.
+
+### Arithmetic interfaces
+
+The source of these definitions is the ordinary library part of
+`lang:capabilities`. The shared language module supplies them so that
+a project with no common prelude can import the same declarations.
+`lang:all` re-exports their identities. Do not place shadow copies in
+`common:prelude` or give these spellings compiler roles.
+
+```ts
+import { operators } from "lang:arithmetic";
+export interface Add<R = this, out Out = this> {
+    [operators.add](left: this, right: R): Out;
+}
+export interface Subtract<R = this, out Out = this> {
+    [operators.subtract](left: this, right: R): Out;
+}
+export interface Multiply<R = this, out Out = this> {
+    [operators.multiply](left: this, right: R): Out;
+}
+export interface Divide<R = this, out Out = this> {
+    [operators.divide](left: this, right: R): Out;
+}
+export interface Remainder<R = this, out Out = this> {
+    [operators.remainder](left: this, right: R): Out;
+}
+```
+
+Both defaults refer to the subject. `Multiply<int32>` fixes the second
+operand and leaves the result equal to the subject. Only the public slot
+determines the result. The five existing common interfaces Allocator,
+Observer, Upload, Monitor and Address have named requirements and retain
+their existing declarations.
+
+### Removing null
+
+Define the alias once in `libs/common/src/nullable.ts`.
+
+```ts
+import { NonNull } from "lang:capabilities";
+class Cell<T> {}
+export type WithoutNull<X> = Cell<X> extends Cell<(infer T extends NonNull) | null> ? T : X;
+```
+
+Add `export type { WithoutNull } from "./nullable"` to `src/prelude.ts`.
+The private nominal head makes the argument a stored type pattern. No
+program constructs a Cell. The residual must exclude null and reconstruct
+the original union. Thus `WithoutNull<int32 | string | null>` is
+`int32 | string`, `WithoutNull<null>` is `never` and `WithoutNull<int32>`
+is `int32`. An unresolved input stays deferred.
+
+Use this alias whenever common or a module derives a type by removing null
+from another type. The present sources declare optional inputs, stored
+values and callback results with `| null`. They have no existing generic
+null-removal alias or conditional to replace. Keep those optional values,
+run-time checks and API contracts intact. Check the alias with the actual
+prelude and from an explicitly importing module.
+
 ## Source and target selection
 
 Use the implicit `lang:defaults` of an omitted `autoImport`. An explicit
@@ -139,7 +201,8 @@ notifyOne and notifyAll. Allow non_snake_case at each method alone.
 Their bodies still invoke the corresponding standard condition variable
 methods. The external contract permits no instance member alias.
 
-For SIMD and JSON, import TypeAst, TypeReference and FunctionAst
+The common prelude supplies TypeAst, TypeReference and FunctionAst.
+Only SIMD or JSON packages without that prelude need to import the three
 together from the common graph module. These three declarations
 identify one graph for ast and code requests under the syntax tree interface.
 

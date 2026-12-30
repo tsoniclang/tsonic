@@ -11,12 +11,26 @@ import type { OperationId, OperationRow } from "../../core/operations/operation.
 import { type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 
+import type { TypeId } from "../../types/rows/type-rows.js";
+
 export class Kept {
     expanded: boolean;
     lists: List<IdList<OperationRow>>;
     count: uint32;
 
     constructor(operations: uint32) {
+        design();
+    }
+
+    /** [lld] Record a predicate's exact matched type, including never. A loop rewind discards its answers.
+     * Substitute this type as the sole pattern when retaining the operation. */
+    match(this: mut<Kept>, id: OperationId, type: TypeId): void {
+        design();
+    }
+    matched(id: OperationId): TypeId | null {
+        design();
+    }
+    hasMatches(): boolean {
         design();
     }
 

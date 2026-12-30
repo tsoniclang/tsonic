@@ -1,3 +1,4 @@
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Span } from "../../source/span.js";
 import { Id } from "../../base/identity/id.js";
 import type { IdList } from "../../base/identity/list.js";
@@ -151,6 +152,10 @@ export class PrivateGroup {
     }
     caller(site: NodeId): NodeId | null {
         return this.operands.caller(site);
+    }
+
+    calculation(position: uint32): TypeId | null {
+        return position < this.operands.end() || position === this.end() ? null : this.applied.at(position).term;
     }
 
     application(position: uint32): Applied | null {

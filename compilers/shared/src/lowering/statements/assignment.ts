@@ -32,9 +32,9 @@ import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { OpenOperation } from "../../types/builtins/open-numbers.js";
 import { kindNever } from "../../types/domains/domains.js";
-import { mutablePassing, ownedPassing, readPassing } from "../../types/rows/type-rows.js";
+import { mutablePassing, ownedPassing } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { BoundCalculation, DirectCall, type ExpressionId, Projection, Tested } from "../../typing/rows/expressions.js";
+import { DirectCall, type ExpressionId, Projection, Tested } from "../../typing/rows/expressions.js";
 import { type Combine, Declaration, Extend, Settling, Store, Update } from "../../typing/rows/statements.js";
 import { predicate } from "../values/conditions.js";
 import { destinationRoot, expression, granted, supplied } from "../expressions/expressions.js";
@@ -270,13 +270,13 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     const selected = selectedPlace(frame, place);
     const result = rows.expressions.at(action.call);
     const call = result.meaning;
-    if (!is<DirectCall | BoundCalculation>(call)) {
+    if (!is<DirectCall>(call)) {
         throw new Error("Expected the call of an operator");
     }
     const loan = read(frame, target.node, place, mutablePassing, new ProofOnly());
     const held = through(frame, loan);
-    const mode = is<DirectCall>(call) ? frame.targets.access(call.target, 0) : readPassing;
-    const copies = is<DirectCall>(call) && rows.copies(rows.argument(call.first, 0));
+    const mode = frame.targets.access(call.target, 0);
+    const copies = rows.copies(rows.argument(call.first, 0));
     const access = copies ? ownedPassing : mode;
     const stored = frame.builder.rows.places.at(held).type;
     const previous = viewed(frame, target.node, held, access, stored);

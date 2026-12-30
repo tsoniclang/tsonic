@@ -1,5 +1,8 @@
 /** [lld]
  * Data and work: Discover loan leaves in ordered stored paths and actuals
+ * Index record field names and their written positions before any bound or alias
+ * reads a record. Derive class loan paths only after binder conditions establish
+ * loanless parameters. Neither step repeats the other.
  * Excludes: deciding a flow origin
  */
 

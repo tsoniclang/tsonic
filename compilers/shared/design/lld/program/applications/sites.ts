@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Module rows and source locations for origins
  * Excludes: Writing diagnostics
+ * Keep the use of a canonical calculation at its own requesting node and span. Do not recover an
+ * origin by indexing the first occurrence of an equal term.
  */
 
 import { design } from "../../design.js";

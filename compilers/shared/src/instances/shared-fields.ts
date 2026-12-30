@@ -1,6 +1,5 @@
 import { Field, Member, SharedField } from "../core/bodies/expressions.js";
 import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
-import type { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import type { BodyRows } from "../core/bodies/body.js";
@@ -8,14 +7,12 @@ import { FieldStep, MemberField, SharedStep } from "../core/storage/place.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { kindUnion } from "../types/domains/domains.js";
 import type { Types } from "../types/formation/formation.js";
-import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
+import type { TypeId } from "../types/rows/type-rows.js";
 
 // What a closed type offers by name.
 export interface Shapes {
     // The position of the public field with this name that holds a value of this type. Null if the type has none.
     field(type: TypeId, name: string, content: TypeId): uint32 | null;
-    // Whether the type has all fields of the record type.
-    fits(type: TypeId, shape: TypeId): boolean;
 }
 
 // Finds the fields of an instance that its template knows only by name. Nothing is chosen again: the template was checked.
@@ -80,18 +77,5 @@ export class SharedFields {
             throw new Error("No member has a common field");
         }
         return new SharedStep(row.name, row.type, rows.pool.run(found));
-    }
-
-    // The members of the type that have the shape.
-    arms(type: TypeId, shape: TypeId): IdList<TypeRow> {
-        let result = new IdList<TypeRow>();
-        const count = this.count(type);
-        for (let position: uint32 = 0; position < count; position += 1) {
-            const member: Id<TypeRow> = this.member(type, position);
-            if (this.shapes.fits(member, shape)) {
-                result.append(member);
-            }
-        }
-        return move(result);
     }
 }

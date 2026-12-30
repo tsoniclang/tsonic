@@ -3,7 +3,7 @@ import {
     ArrayType,
     TypeApplication,
     GroupedType,
-    QualifiedType,
+    IntersectionType,
     UnionType,
     FunctionType,
     TypeSequence,
@@ -18,18 +18,13 @@ import {
     openExtent,
     StaticAtom,
 } from "../../syntax/tokens/leaves.js";
-import {
-    routineMethod,
-    routineRequirement,
-    sequenceEntries,
-    sequenceEntry,
-    sequenceRecord,
-} from "../../syntax/tokens/declaration-roles.js";
+import { routineMethod, routineRequirement, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
 import { Parameter, Routine } from "../../syntax/nodes/declaration.js";
 import { parameters as inputRange } from "../../names/bindings/inputs.js";
 import {
     type TypeId,
     type TypeRow,
+    type Input,
     mutablePassing,
     ownedPassing,
     readPassing,
@@ -38,7 +33,7 @@ import {
     type TypeList,
 } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
-import { issueAST05, issueBOUND01, issueKIND01, issueSIG08, issueSUSPEND01 } from "../../diagnostics/codes.js";
+import { issueAST05, issueBOUND01, issueSIG01, issueSIG08, issueSUSPEND01 } from "../../diagnostics/codes.js";
 import {
     kindAbsence,
     kindArray,
@@ -78,11 +73,40 @@ import {
     ValueRequirements,
 } from "../../types/relations/requirements.js";
 
+// A binary slot is static. For a named requirement only the literal
+// this: void marker drops the receiver. Both preserve the implementing self.
+export function staticRequirement(bindings: Bindings, definition: NodeId): boolean {
+    const syntax = bindings.syntax();
+    const data = syntax.production(definition);
+    if (!is<Routine>(data) || !data.modifiers.role.same(routineRequirement)) {
+        return false;
+    }
+    const method = bindings.ownerOf(data.name.of(definition));
+    const group = method === null ? null : bindings.operatorMethod(method);
+    if (group !== null) {
+        return group.slot.operation !== null;
+    }
+    const receiver = data.parameters.receiver;
+    if (receiver === null) {
+        return false;
+    }
+    const marker = syntax.production(syntax.child(receiver.of(definition), 1));
+    return is<Primitive>(marker) && marker.same(primitiveVoidType);
+}
+
 export class Annotations {
     private rows: Uint32Vector;
     loans: LoanPositions;
     private conventions: PairIndex;
     private interfaces: PairIndex;
+
+    declareStatic(this: mut<Annotations>, id: DeclarationId): void {
+        this.interfaces.insert(id.position, 1, 0);
+    }
+
+    requiresStatic(id: DeclarationId): boolean {
+        return this.interfaces.lookup(id.position, 1) !== null;
+    }
 
     declareInterface(this: mut<Annotations>, id: DeclarationId, template: TypeId): void {
         this.interfaces.insert(id.position, 0, template.position);
@@ -110,6 +134,13 @@ export class Annotations {
             throw new Error("Duplicate annotation decision");
         }
         this.rows.replace(node.position, type.position + 1);
+    }
+
+    refine(this: mut<Annotations>, node: NodeId, prior: TypeId, reduced: TypeId): void {
+        if (this.rows.at(node.position) !== prior.position + 1) {
+            throw new Error("Reduction did not start from the written annotation");
+        }
+        this.rows.replace(node.position, reduced.position + 1);
     }
 
     private binderDomain(types: Types, binder: NodeId): TypeId | null {
@@ -167,6 +198,18 @@ export class Annotations {
         return readPassing;
     }
 
+    receiver(bindings: Bindings, definition: NodeId): PassingMode | null {
+        const syntax = bindings.syntax();
+        const data = syntax.production(definition);
+        if (!is<Routine>(data)) {
+            return null;
+        }
+        const role = data.modifiers.role;
+        return role.same(routineMethod) || (role.same(routineRequirement) && !staticRequirement(bindings, definition))
+            ? this.receiverAccess(syntax, definition)
+            : null;
+    }
+
     receiverAccess(syntax: Syntax, definition: NodeId): PassingMode {
         const data = syntax.production(definition);
         if (
@@ -213,6 +256,27 @@ export class CallableSite implements ImplicitlyCopyable {
     }
 }
 
+const wholeArray =
+    "The type of an input with ... is Slice<T>, T[] or T[N], or owned<T[]> or owned<T[N]> to take the values.";
+
+// Whether the input for the remaining arguments has a type that a call can make of them.
+export function checkRest(syntax: Syntax, definition: NodeId, types: Types, input: Input, reports: mut<Reports>): void {
+    const kind = types.kind(input.type);
+    const access = input.access;
+    if (
+        !access.mutable() &&
+        (kind.same(kindList) || kind.same(kindArray) || (kind.same(kindSlice) && !access.owned()))
+    ) {
+        return;
+    }
+    const list = inputRange(syntax, definition);
+    if (list === null) {
+        throw new Error("Expected a function");
+    }
+    const parameter = syntax.child(definition, list.first + list.count - 1);
+    reports.report(Finding.hinted(issueSIG01, syntax.span(syntax.child(parameter, 1)), null, wholeArray));
+}
+
 // The inputs of a function or of a function type, without the `ast` parameters. Null after a finding.
 export function parameterList(bindings: Bindings, node: NodeId, annotations: Annotations): ParameterList | null {
     const syntax = bindings.syntax();
@@ -254,10 +318,7 @@ export function callable(
     if (items === null) {
         return null;
     }
-    const receiver =
-        is<Routine>(data) && (data.modifiers.role.same(routineMethod) || data.modifiers.role.same(routineRequirement))
-            ? annotations.receiverAccess(syntax, node)
-            : null;
+    const receiver = annotations.receiver(bindings, node);
     const origins = new CallableOrigins(node, owner, receiver, items, result);
     const binding = resultBinding(bindings, types, annotations.loans, origins, reports);
     if (binding === null) {
@@ -517,7 +578,7 @@ export class TypeReader {
         if (is<FunctionType>(kind)) {
             return callable(this.bindings, new CallableSite(node, null), types, this.annotations, reports);
         }
-        if (is<QualifiedType>(kind)) {
+        if (is<IntersectionType>(kind)) {
             return this.qualified(node, types, reports);
         }
         if (is<UnionType>(kind)) {
@@ -528,14 +589,6 @@ export class TypeReader {
         }
         if (is<TypeSequence>(kind) && kind.role.same(sequenceRecord)) {
             return this.record(node, types, reports);
-        }
-        // A declaration of the program can have the name `typefn`, and it takes no entries.
-        if (is<TypeSequence>(kind) && kind.role.same(sequenceEntry)) {
-            return null;
-        }
-        if (is<TypeSequence>(kind) && kind.role.same(sequenceEntries)) {
-            reports.report(Finding.plain(issueKIND01, syntax.span(node), null));
-            return null;
         }
         throw new Error("Unexpected type syntax");
     }

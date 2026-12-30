@@ -39,7 +39,8 @@ export function misfit(
         if (!open && accepts(context.headers.types(), to, value.type, reports, site)) {
             continue;
         }
-        if (!open && converts(context, to, value.type, site, reports)) {
+        const subject = context.observed(rows, at);
+        if (!open && converts(context, to, subject, value.node, reports)) {
             continue;
         }
         if (reports.stopped() || !is<Choice | Undecided>(form)) {

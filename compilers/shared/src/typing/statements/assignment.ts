@@ -1,17 +1,17 @@
-import { kindBoolean, kindRecord } from "../../types/domains/domains.js";
+import { staticKind, kindRecord } from "../../types/domains/domains.js";
 import { issueLOAN01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { spelling } from "../../names/declarations/declaration.js";
 import { hasParts } from "../../names/declarations/destructuring.js";
-import { Error, type ImplicitlyCopyable, is, move, type mut } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut } from "../../platform/core.js";
 import { slotDeref, slotIndex } from "../../syntax/tokens/operators.js";
 import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import { settles } from "../../syntax/tokens/assignment.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type AssignmentOperator, localLet, simpleAssignment } from "../../syntax/tokens/operation-roles.js";
 import { type Assignment, Local as Binding, type Uninitialized } from "../../syntax/nodes/statement.js";
-import { ownedPassing, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import { ownedPassing, PassingMode } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { factAfter, stored } from "../closures/callables.js";
 import type { Context } from "../context/context.js";
@@ -34,19 +34,21 @@ import { Request } from "../choices/operands.js";
 import { named } from "../patterns/bindings.js";
 import { mayLend, rights, writable } from "../places/places.js";
 import { Grant } from "../places/transfers.js";
-import { resolve } from "../inputs/static.js";
+import { resolvedType } from "../inputs/static.js";
 import { uncertain } from "../branches/releases.js";
 import { checkExpression, sizes } from "../expressions/spine.js";
-import { type Combine, Declaration, type Sequence, Store, type Extend, type Update } from "../rows/statements.js";
+import {
+    type Combine,
+    Declaration,
+    type Sequence,
+    assigned,
+    Settling,
+    Store,
+    type Extend,
+    type Update,
+} from "../rows/statements.js";
+import { projectedWrite } from "./projected.js";
 import { compound, CompoundWrite } from "./updates.js";
-
-function declaredType(context: Context, annotation: NodeId): TypeId {
-    const type = context.headers.typeAt(annotation);
-    if (type === null) {
-        throw new Error("Missing type of an annotation");
-    }
-    return type;
-}
 
 export function declare(
     context: mut<Context>,
@@ -58,12 +60,12 @@ export function declare(
     if (!is<Binding>(data)) {
         const annotation = data.annotation.of(node);
         sizes(context, rows, annotation, reports);
-        if (!resolve(context, annotation, reports)) {
+        const type = resolvedType(context, annotation, reports);
+        if (type === null) {
             return null;
         }
         const syntax = context.bindings.syntax();
         const name = data.name.of(node);
-        const type = declaredType(context, annotation);
         if (!context.headers.loanAccess(annotation).value()) {
             reports.report(Finding.plain(issueLOAN01, syntax.span(node), null));
             return null;
@@ -80,10 +82,10 @@ export function declare(
     if (annotation !== null) {
         sizes(context, rows, annotation, reports);
     }
-    if (annotation !== null && !resolve(context, annotation, reports)) {
+    const required = annotation === null ? null : resolvedType(context, annotation, reports);
+    if (annotation !== null && required === null) {
         return null;
     }
-    const required = annotation === null ? null : declaredType(context, annotation);
     const first = rows.expressions.count();
     const written = annotation === null ? ownedPassing : new PassingMode(context.headers.loanAccess(annotation));
     let request = new Request(source, required, false);
@@ -112,7 +114,7 @@ export function declare(
             !projected ||
             !supportsCopy(
                 context.headers.types(),
-                value.type,
+                context.observed(rows, expression),
                 implicitCopy,
                 reports,
                 context.bindings.syntax().span(value.node),
@@ -124,7 +126,7 @@ export function declare(
     const mutable = data.role.same(localLet) && !mode.read();
     let input = expression;
     const kind = context.headers.types().kind(value.type);
-    const implicit = kind.same(kindRecord) || (!context.asked && (kind.numeric() || kind.same(kindBoolean)));
+    const implicit = kind.same(kindRecord) || (!context.asked && (kind.numeric() || staticKind(kind)));
     if (
         implicit &&
         !mutable &&
@@ -199,7 +201,7 @@ export class Destined implements ImplicitlyCopyable {
             return null;
         }
         // A place that cannot be written needs no value of its own.
-        if (this.allowed && !this.initial && !grant.accepts(context, rows, value, reports)) {
+        if (this.allowed && !this.initial && !grant.accepts(context, rows, expression, reports)) {
             return null;
         }
         if (!Destination.value(left.type, access.site).fits(context, rows, written, value, reports)) {
@@ -212,14 +214,43 @@ export class Destined implements ImplicitlyCopyable {
         if (!this.initial && uncertain(context, left.type)) {
             rows.replace(this.id);
         }
-        const view = context.flow.current(rows, this.id);
+        const view = context.flow.current(context.headers.types(), rows, this.id);
         const fact = factAfter(context, rows, this.id, expression);
-        context.flow.assign(rows, this.id, fact, context.bindings.syntax().span(this.target), reports);
+        const state = fact === null ? null : context.headers.editTypes().bounds.identify(fact);
+        context.flow.assign(rows, this.id, state, context.bindings.syntax().span(this.target), reports);
         return new Store(this.id, expression, view);
     }
 }
 
-export function assign(
+export class WriteSite implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    private readonly acknowledged: boolean;
+
+    constructor(source: NodeId, acknowledged: NodeId | null) {
+        this.node = acknowledged ?? source;
+        this.acknowledged = acknowledged !== null;
+    }
+
+    check(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        data: Assignment | Settling,
+        reports: mut<Reports>,
+    ): Store | Settling | Update | Extend | Combine | Sequence | null {
+        const action: Store | Settling | Update | Extend | Combine | null = is<Settling>(data)
+            ? data
+            : assign(context, rows, this.node, data, reports);
+        if (action === null) {
+            return null;
+        }
+        if (this.acknowledged) {
+            rows.acknowledge(assigned(action));
+        }
+        return projectedWrite(context, rows, this.node, action, reports);
+    }
+}
+
+function assign(
     context: mut<Context>,
     rows: mut<TypedRows>,
     node: NodeId,

@@ -303,6 +303,7 @@ function returnBeforeAlternative(scanner: mut<Scanner>): boolean {
     let angles: uint32 = 0;
     let comma = false;
     let questions: uint32 = 0;
+    let tests: uint32 = 0;
     let body = false;
     let head: Terminal | null = null;
     while (scanner.preview()) {
@@ -331,11 +332,17 @@ function returnBeforeAlternative(scanner: mut<Scanner>): boolean {
             if (kind.same(tokenComma)) {
                 comma = true;
             }
-            if (kind.same(tokenColon) && (comma || (!body && parameters(head)))) {
+            if (!body && angles === 0 && keyword(scanner, "extends")) {
+                tests += 1;
+            }
+            if (angles === 0 && kind.same(tokenColon) && questions === 0 && (comma || (!body && parameters(head)))) {
                 return false;
             }
-            if (!body && kind.same(tokenQuestion)) {
-                return false;
+            if (!body && angles === 0 && kind.same(tokenQuestion)) {
+                if (tests === 0) {
+                    return false;
+                }
+                tests -= 1;
             }
             if (kind.same(tokenLess)) {
                 angles += 1;
@@ -349,10 +356,10 @@ function returnBeforeAlternative(scanner: mut<Scanner>): boolean {
             if (kind.same(tokenArrow) && head === null && angles === 0) {
                 body = true;
             }
-            if (kind.same(tokenQuestion)) {
+            if (angles === 0 && kind.same(tokenQuestion)) {
                 questions += 1;
             }
-            if (kind.same(tokenColon) && !parameters(head)) {
+            if (angles === 0 && kind.same(tokenColon) && !parameters(head)) {
                 if (questions === 0) {
                     return body;
                 }

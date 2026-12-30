@@ -265,7 +265,7 @@ export class Renumbering {
         return new Write(this.place(op.place), this.value(op.value), op.view);
     }
 
-    private compute(pool: mut<Pool<BodyPool>>, op: Compute): Compute {
+    private compute(pool: mut<Pool<BodyPool>>, id: OperationId, op: Compute): Compute {
         if (is<Bound>(op)) {
             return new Bound(this.operand(op.index), this.operand(op.length), op.comparison, op.fails, op.acknowledged);
         }
@@ -295,8 +295,12 @@ export class Renumbering {
             const right = op.right === null ? null : this.operand(op.right);
             return new OpenCompute(result, op.operation, this.operand(op.left), right, op.fails);
         }
+        const match = this.kept.matched(id);
+        if (match !== null) {
+            return new Test(result, this.place(op.place), pool.single(match), null, op.view);
+        }
         // The arms are types, and those have no new numbers.
-        return new Test(result, this.place(op.place), pool.copyRun(this.rows.pool, op.arms), op.shape, op.view);
+        return new Test(result, this.place(op.place), pool.copyRun(this.rows.pool, op.arms), op.predicate, op.view);
     }
 
     private build(pool: mut<Pool<BodyPool>>, op: Build): Build {
@@ -437,7 +441,7 @@ export class Renumbering {
             return this.transfer(op);
         }
         if (is<Compute>(op)) {
-            return this.compute(result.pool, op);
+            return this.compute(result.pool, id, op);
         }
         if (is<Build>(op)) {
             return this.build(result.pool, op);

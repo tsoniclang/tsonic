@@ -1,6 +1,17 @@
 /** [lld]
+ * An application selected in a static input has a value family at its head.
+ * Record that use as a mandatory expression with the original input domain.
+ * Nested arguments retain the formal roles of their own callable.
+ * Resolve each supplied position even when the remaining arguments need equality evidence.
  * Data and work: Walk occurrences in source order and record type and value answers
+ * Resolve the children of an intersection independently. The caller establishes the requested kind.
+ * A hole in a constructor entry is local syntax and cannot introduce an unresolved global.
+ * A receiver name can denote a type binder only in the absence of
+ * a nearer value. Use the ordinary binder identity for static lookup.
  * Excludes: skipping unreachable code
+ * Resolve a type argument head through the ordinary imports and lexical scopes. Classify typefn,
+ * comptime, condition and operators by identity. Resolve type-position calls to the value declaration
+ * family only in a static argument context. A local homonym gets no language rules.
  */
 
 import { design } from "../../design.js";

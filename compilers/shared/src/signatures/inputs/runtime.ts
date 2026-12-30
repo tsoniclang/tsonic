@@ -1,4 +1,8 @@
-import { sendable, shareable } from "../../names/declarations/standard.js";
+import { assumes } from "../../types/relations/relations.js";
+import { scalarChoices } from "../../types/formation/scalar-choices.js";
+import { vectorElements } from "./numeric-bounds.js";
+import { StaticInput } from "../../types/formation/bounds.js";
+import { plainStorage, sendable, shareable } from "../../names/declarations/standard.js";
 import type { ExternalHead } from "./bounded.js";
 import {
     CallbackExecutor,
@@ -347,8 +351,19 @@ export class RuntimeSignature implements ImplicitlyCopyable {
         );
     }
 
+    private plainElement(types: Types): boolean {
+        const entry = types.parameterAt(this.declaration, 0);
+        return entry !== null && assumes(types, entry, plainStorage);
+    }
+
+    private unrestrictedElement(types: Types): boolean {
+        const entry = types.parameterAt(this.declaration, 0);
+        return entry !== null && assumes(types, entry, plainStorage) && scalarChoices(types, entry) === null;
+    }
+
     private vector(bindings: Bindings, types: Types, key: RuntimeRole, count: uint32): boolean {
-        if (types.bounds.numbers(this.declaration, 0) === null || count === 0) {
+        const entry = types.parameterAt(this.declaration, 0);
+        if (entry === null || !vectorElements(types, entry) || count === 0) {
             return false;
         }
         const first = types.parameterType(this.type, 0);
@@ -383,12 +398,12 @@ export class RuntimeSignature implements ImplicitlyCopyable {
     }
 
     private memory(bindings: Bindings, types: Types, key: RuntimeRole, count: uint32): boolean {
-        if (this.arity === 0 || !types.bounds.plainBound(this.declaration, 0)) {
+        if (this.arity === 0 || !this.plainElement(types)) {
             return false;
         }
         if (this.arity === 2) {
-            const width = types.bounds.binderDomain(this.declaration, 1);
-            if (width === null || !types.kind(width).same(kindUInt32)) {
+            const width = types.bounds.domain(this.declaration, 1);
+            if (!is<StaticInput>(width) || !types.kind(width.domain).same(kindUInt32)) {
                 return false;
             }
             if (roleMemoryArray.same(key)) {
@@ -515,8 +530,7 @@ export class RuntimeSignature implements ImplicitlyCopyable {
                     receiver !== null &&
                     receiver.read() &&
                     this.arity === 1 &&
-                    types.bounds.plainBound(this.declaration, 0) &&
-                    types.bounds.numbers(this.declaration, 0) === null &&
+                    this.unrestrictedElement(types) &&
                     nominal(bindings, types, owner, rolePointer) &&
                     this.address(bindings, types, this.result) &&
                     types.nominalOwner(owner).same(types.nominalOwner(this.result))

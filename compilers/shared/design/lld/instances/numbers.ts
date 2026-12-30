@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Recover numeric results of closed scalar operations and prove absence of faults
  * Excludes: Evaluating user functions or mutable reads
+ * Narrow an answer to a scalar before inspecting bits. Text contributes neither an index nor
+ * arithmetic evidence. An extent uses the already verified uint32 domain.
  */
 
 import { design } from "../design.js";

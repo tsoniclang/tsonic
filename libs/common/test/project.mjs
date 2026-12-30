@@ -11,7 +11,7 @@ const api = await import(entry);
 
 // Use the portable modules during evaluation. Only the requested platform
 // descriptions can supply platform: imports. Never synthesize declarations.
-export function check(modules, roots, platform = "csharp", ambient = [], expected = null) {
+export function check(modules, roots, platform = "csharp", ambient = [], expected = null, root = "common") {
     const p = api.createProject(false);
     api.limitSource(p, 256, 67108864, 4000000, 1000);
     api.limitAnalysis(p, 512, 500000000, 100000);
@@ -24,7 +24,7 @@ export function check(modules, roots, platform = "csharp", ambient = [], expecte
             return true;
         }
         const path = new URL("../../" + owner.replace(/^platform-/, "platform/") + "/src/" + file, import.meta.url);
-        const text = owner === "common" ? modules.get(file) : undefined;
+        const text = owner === root ? modules.get(file) : undefined;
         if (text === undefined && !existsSync(path)) {
             return false;
         }
@@ -34,13 +34,13 @@ export function check(modules, roots, platform = "csharp", ambient = [], expecte
     }
     for (const spec of ambient) {
         if (spec === ambient[0]) {
-            api.beginAutoImports(p, "common", "settings.json", 0, 1024);
+            api.beginAutoImports(p, root, "settings.json", 0, 1024);
         }
-        api.useAmbient(p, "common", spec, "settings.json", 0, spec.length);
+        api.useAmbient(p, root, spec, "settings.json", 0, spec.length);
     }
     for (const file of roots) {
-        assert.ok(load("common", file), file);
-        api.addRoot(p, "common", file);
+        assert.ok(load(root, file), file);
+        api.addRoot(p, root, file);
     }
     for (;;) {
         const wanted = api.wantedModules(p);

@@ -1,4 +1,3 @@
-import { OperatorBound } from "../../types/formation/bounds.js";
 import { MachineTarget, projection, ReplaceValue } from "../../core/operations/machine.js";
 import { boundReceiver } from "../../source/facts.js";
 import type { Arena } from "../../base/identity/arena.js";
@@ -579,9 +578,6 @@ export class BodyEvidence implements Evidence {
             const element = this.element(access.type);
             return element === null || !this.isNever(element);
         }
-        if (is<OperatorBound>(target)) {
-            return !this.isNever(target.result);
-        }
         if (is<CopyTarget | EvaluationTarget | Id<InstanceKey>>(target)) {
             return true;
         }
@@ -629,9 +625,6 @@ export class BodyEvidence implements Evidence {
     }
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
-        if (is<OperatorBound>(target)) {
-            return 0;
-        }
         if (is<CopyTarget>(target)) {
             return this.loanCount(target.type);
         }

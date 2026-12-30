@@ -1,3 +1,4 @@
+import { omissions } from "../inputs/kinds.js";
 // The parts of the result of an external operation, in the order in which its declaration writes them. An alias is opened at
 // each use. Nothing is counted in a closed type, where two parts can have become one.
 import { chargeHeaders } from "../../diagnostics/dimensions.js";
@@ -22,7 +23,7 @@ import {
     GroupedType,
     TypeApplication,
     TypeSequence,
-    QualifiedType,
+    IntersectionType,
     UnionType,
 } from "../../syntax/nodes/type-syntax.js";
 import type { Environment } from "../../types/rows/environments.js";
@@ -181,7 +182,7 @@ class Reader {
             }
             actuals.append(actual);
         }
-        if (!headers.complete(target.owner, actuals, reports, this.site)) {
+        if (!headers.complete(omissions(syntax, target.owner), actuals, reports, this.site)) {
             return false;
         }
         const environment = headers.editTypes().environment(target.owner, actuals, null);
@@ -265,8 +266,8 @@ class Reader {
         }
         if (is<GroupedType>(form)) {
             this.push(form.inner.of(node), cursor.use);
-        } else if (is<QualifiedType>(form)) {
-            this.push(form.base.of(node), cursor.use);
+        } else if (is<IntersectionType>(form)) {
+            this.push(syntax.child(node, 0), cursor.use);
         } else if (is<ArrayType>(form)) {
             this.push(form.element.of(node), cursor.use);
         } else if (is<TypeSequence>(form) && form.role.same(sequenceRecord)) {
