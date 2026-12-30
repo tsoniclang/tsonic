@@ -15,13 +15,21 @@ export function endTail(out: mut<Writer>, executor: boolean): void {
     design();
 }
 
-export function releaseHeader(
-    out: mut<Writer>,
-    name: string,
-    fails: boolean,
-    executor: string | null,
-    changes: boolean,
-): void {
+/** [lld] The form of one release function: whether it can fail, its executor, whether it changes the owner and whether it is small enough for `#[inline]`. */
+export class ReleaseForm implements ImplicitlyCopyable {
+    readonly fails: boolean;
+    readonly executor: string | null;
+    readonly changes: boolean;
+    readonly small: boolean;
+    constructor(fails: boolean, executor: string | null, changes: boolean, small: boolean) {
+        design();
+    }
+}
+
+/** [lld] The number of actions or arms up to which a generated release has `#[inline]`. */
+export const smallRelease: uint32 = 8;
+
+export function releaseHeader(out: mut<Writer>, name: string, form: ReleaseForm): void {
     design();
 }
 

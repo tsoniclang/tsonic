@@ -469,7 +469,10 @@ functions and the records that change nothing. The checker lends a changing func
 so a shared loan never reaches the excluded records. Where the arms of a choice lend both, each
 arm makes its own call. For a job only the exclusive case
 needs a RefCell. Handoff consumes the job and runs its end after the worker call, including
-failure. Refusal runs just the end. Bind job inputs and the receiving group to the same scope
+failure. Refusal runs just the end. The bridge takes such an input as `Job<'scope>`, so every call
+wraps the value there: the external decides it through the receiver bound of the input. A closure or
+a function written at the call gives its record to `Job::new` or `Job::exclusive` directly. Any other
+function value goes into the job as it is and is called and released through its own methods. Bind job inputs and the receiving group to the same scope
 lifetime. A containing capture record must carry that lifetime.
 
 ### 14.1. Packed value classes

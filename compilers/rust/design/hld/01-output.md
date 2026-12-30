@@ -104,7 +104,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         loop.ts                 Native loop syntax and labelled break or continue.
         machine.ts              Print the closed operations of part 10 with the expression printer.
         module.ts               The use lines and the order of the items.
-        names.ts                Names of bindings, global values and variant patterns.
+        names.ts                Names of bindings, lifetimes, global values and variant patterns.
         numbers.ts              Numeric literals.
         parts.ts                Binding patterns for records and sequences.
         runtime.ts              Closed runtime operation expression.

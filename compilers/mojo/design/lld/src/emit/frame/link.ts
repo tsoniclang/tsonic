@@ -47,6 +47,8 @@ export class Link {
     readonly layout: borrow<Layout, layout>;
     readonly names: borrow<OutputNames, names>;
     inside: boolean;
+    /** [lld] The first field that a move takes out of a Keep whose type Mojo ends by itself. `emitModule` refuses the module there with MOJO_MOVE. */
+    hole: SourceSite | null;
     localAdapters: PairIndex;
     admissions: PairIndex;
     decodeBytes: Id<Binding> | null;

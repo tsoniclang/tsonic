@@ -10,6 +10,7 @@ import { type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Layout } from "../layout/layout.js";
 import type { OutputNames } from "../selection/names.js";
 import type { TypeId } from "@types/rows/type-rows";
+import type { Refusal } from "@program/targets/refusal";
 import { Tree } from "../tree/tree.js";
 import { Link } from "./frame/link.js";
 
@@ -41,7 +42,7 @@ export function emitModule(
     names: OutputNames,
     file: uint32,
     descriptors: mut<Descriptors>,
-): Tree {
+): Tree | Refusal {
     design();
 }
 

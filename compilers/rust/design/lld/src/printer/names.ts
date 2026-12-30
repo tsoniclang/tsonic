@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Names of bindings, global values and variant patterns.
+ * Owns: Names of bindings, lifetimes, global values and variant patterns.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
@@ -13,6 +13,21 @@ import type { Binding } from "../tree/binding.js";
 import type { Tree } from "../tree/tree.js";
 
 export function binding(tree: Tree, id: Id<Binding>): string {
+    design();
+}
+
+/** [lld] The spelling of one name: 'a to 'd, then 'l5 and so on. */
+export function lifetimeName(number: uint32): string {
+    design();
+}
+
+/** [lld] The names from 'a on, one for each lifetime that a struct declares. */
+export function declaredLifetimes(count: uint32): string {
+    design();
+}
+
+/** [lld] The arguments of a named type: one spelling for each of its lifetimes, empty without a lifetime. */
+export function lifetimeArguments(count: uint32, spelling: string): string {
     design();
 }
 

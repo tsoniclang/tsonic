@@ -253,7 +253,7 @@ Use `Optional[T]` for a whole saved position that can be vacant. Initialize once
 | another union with a planned release | `Keep[U]`, and `U` has the trait `Leaving` | `leave` ends a native arm and asserts that no planned arm is there |
 | any other type with a planned release | `Keep[T]` | `empty` asserts that nothing is there |
 
-**A field out of kept storage.** A field cannot leave a value that lives over a wait, because `Keep` counts only the whole value. The compiler refuses such a program with `MOJO_MOVE` at the first place until shared gives the state of the field. Example: `const a = await load(); if (when) { use(move(a.rows)); } a.rows = [];`.
+**A field out of kept storage.** A field cannot leave a value that lives over a wait, because `Keep` counts only the whole value. The writer keeps the first such place of a module in its `Link`, and `emitModule` answers with the refusal `MOJO_MOVE` instead of a tree, until shared gives the state of the field. Example: `const a = await load(); if (when) { use(move(a.rows)); } a.rows = [];`.
 
 A planned value that is still there is a defect of the compiler and stops the program. No storage forgets it. The absent arm of a union needs a flag only for a binding with a name in the source. A generated name is taken whole on each way.
 

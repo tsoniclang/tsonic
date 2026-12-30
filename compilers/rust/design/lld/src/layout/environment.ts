@@ -48,16 +48,6 @@ export class Environments {
         design();
     }
 
-    /** [lld] Register the checked worker adapter and its exclusive calling convention. */
-    worker(this: mut<Environments>, body: uint32, exclusive: boolean): void {
-        design();
-    }
-
-    /** [lld] Read whether this supplier uses the native worker adapter. */
-    bounded(body: uint32): boolean {
-        design();
-    }
-
     /** [lld] Record the presence of an exposed capture loan. */
     scope(this: mut<Environments>, body: uint32, capture: boolean): void {
         design();
