@@ -128,7 +128,8 @@ internal struct Cursor<T> where T : struct
         public void Dispose() => remaining.End();
     }
 
-    internal AsyncReader ReadAsync(Flow owner) => new(Take(), owner);
+    // The reader shares the registration. An explicit loop ends the cursor by its own name.
+    internal readonly AsyncReader ReadAsync(Flow owner) => new(this, owner);
 
     internal struct AsyncReader(Cursor<T> cursor, Flow owner)
     {

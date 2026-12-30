@@ -165,6 +165,11 @@ export function fixtureProgram(runtime: string): string {
             used.collections = true;
             let layout = new Indexed();
             const method = indexedMethod(op);
+            if (method.name === "Pop") {
+                // The writer gives a removed last element as an OptionalElement and not as a call.
+                calls.push("(arg0.Count() > 0U ? arg0.RemoveKnown(arg0.Count() - 1U) : default(int?))");
+                continue;
+            }
             calls.push(
                 is<ListAction>(op)
                     ? listAction(method, layout, names, `${i}U`)
