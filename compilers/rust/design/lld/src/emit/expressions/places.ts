@@ -10,6 +10,7 @@ import type { Source } from "../frame/source.js";
 import { type borrow, type mut, type uint32 } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Id } from "@base/identity/id";
+import type { Binding } from "../../tree/binding.js";
 import { BindingRef } from "@core/bodies/structure";
 import type { ModuleConstantKey } from "@core/storage/key";
 

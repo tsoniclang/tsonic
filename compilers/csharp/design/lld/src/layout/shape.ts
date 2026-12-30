@@ -64,8 +64,13 @@ export function backedElement(program: Program, id: TypeId, type: Type): boolean
     design();
 }
 
+/** [lld] The native type names Tsonic.Native.Owner and is a struct. */
+export function structOwner(shapes: Shapes, type: TypeId): boolean {
+    design();
+}
+
 /** [lld] Foreign for a class, ForeignValue over the CLR name of the struct for a struct owner. */
-export function foreignType(shapes: Shapes, type: TypeId): Type {
+export function foreignType(shapes: Shapes, owner: TypeId): Type {
     design();
 }
 

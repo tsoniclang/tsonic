@@ -16,6 +16,7 @@ export class Runtime {
     managed: boolean;
     place: boolean;
     foreign: boolean;
+    foreignValue: boolean;
     managedArrays: boolean;
     arrays: boolean;
     textArrays: boolean;

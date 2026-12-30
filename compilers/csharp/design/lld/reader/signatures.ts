@@ -65,3 +65,8 @@ export function variadic(source: Assembly, method: uint32, sig: Signature): bool
 export function fieldItem(scope: Scope, owner: string, row: uint32): Item {
     design();
 }
+
+/** [lld] A method of a struct owner that is not readonly. Its receiver needs a mutable loan. */
+export function changesOwner(source: Assembly, method: uint32): boolean {
+    design();
+}

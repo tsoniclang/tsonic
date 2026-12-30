@@ -128,11 +128,6 @@ function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null, r
     design();
 }
 
-/** [lld] Write the decisive constant and its installation inside the selected short circuit arm. */
-function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, install: Point | null): ExpressionId {
-    design();
-}
-
 /** [lld] Emit only the selected child on each edge, including its supplied conversion. Join the native value once. */
 function writeConditional(
     frame: mut<Frame>,
