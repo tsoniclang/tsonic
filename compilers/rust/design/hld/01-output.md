@@ -432,6 +432,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
   - A discarded value without an effect, a move or a failure has no statement. Every other discarded comparison or arithmetic result stands behind `let _ =`.
   - A declared class or union has one `#[allow(dead_code)]` on its item. A program can name a class without making a value of it, or keep a field that nothing reads.
   - A local of the author whose first value is replaced before any read has `#[allow(unused_assignments)]` on its declaration, because the language asks for that value. The writer sees it from the order of its own text: the whole store stands under the same branches as the declaration, and the name has no read before it.
+  - A name of the author that nothing reads has `#[allow(unused_variables)]` on its declaration, also in a pattern that names several parts and on the item of a loop.
   - Any other unused value or unread write of the author keeps Rust's warning. The test of a program accepts it only by its record in RustFile.authored, as a case does.
   - A name gets `#[allow(non_snake_case)]` by Rust's own rule: a capital letter, or two underscores between other characters. The rule reads the complete printed name, `get_` of a record getter included.
   - A module constant is written only when a selected body reads it by its name.

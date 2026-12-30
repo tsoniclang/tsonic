@@ -29,6 +29,11 @@ export function origin(out: mut<Writer>, tree: Tree, id: Id<Binding>, declaratio
     design();
 }
 
+/** [lld] True for a local name of the author that nothing reads. Its declaration allows the unused name. */
+export function unreadName(tree: Tree, id: Id<Binding>): boolean {
+    design();
+}
+
 export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>): void {
     design();
 }
