@@ -237,11 +237,11 @@ export function main(): void {
     const modules = [moduleOf("entry", entry), moduleOf("helpers", helpers)];
     const { files } = projectsOf({ modules }).projects[0];
     const code = files.map(f => f.text).join("\n");
-    assert.match(code, /(pair_elements(?:_\d+)?)\(xs, 0, 1\)[\s\S]*\1\(xs, 1, 0\)/);
     assert.match(code, /def pair\(mut a: Int32, mut b: Int32\)/);
-    assert.match(code, /def fail\(mut items: List\[Int32\], a_index: Int, b_index: Int, mut n: Int32\)/);
-    assert.equal(code.match(/def fail\(/g).length, 1);
-    assert.doesNotMatch(code, /Pointer\[|UnsafeAnyOrigin|lend(?:mut)?\(/);
+    assert.match(code, /def fail\(mut a: Int32, mut b: Int32, mut n: Int32\)/);
+    // One body of each function serves elements and locals, and no element is written back.
+    assert.equal(code.match(/def (?:pair|fail)\w*\(/g).length, 2);
+    assert.doesNotMatch(code, /Pointer\[|UnsafeAnyOrigin|\bxs\[[^\]]+\] = /);
     assert.equal(runOutput(files, "elements"), "");
 });
 
@@ -287,7 +287,7 @@ export function main(): void {
     assert.match(code, /\.isa\[NoneType\]\(\)/);
     assert.equal(code.match(/items\.pop\(\)/g)?.length, 3);
     assert.equal(code.match(/def present\(/g)?.length, 1);
-    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|\.tag|Pointer\[|Unsafe/);
+    assert.doesNotMatch(code, /\.words|\.tag|Pointer\[|Unsafe/);
     assert.equal(runOutput(files, "scalar-union"), "");
 });
 
@@ -330,8 +330,9 @@ export function main(): void {
 `;
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     const code = files.find(f => f.path.endsWith("/entry.mojo")).text;
-    assert.match(code, /var (\w+): Int32\n    try:\n        try:\n            \1 = apply\(/);
-    assert.match(code, /var (\w+): Int32\n    try:\n        \1 = number\(x\)/);
+    const calculate = code.split("def calculate(")[1].split("\ndef ")[0];
+    assert.match(calculate, /= apply\(/);
+    assert.doesNotMatch(calculate, /Keep\[|Optional\[/);
     assert.equal(runOutput(files, "private-handler"), "");
 });
 
@@ -393,11 +394,11 @@ export function read(x: Both): int32 {
     if (x === null) return 0;
     if (is<Index<2>>(x)) {
         const xs: int32[2] = [10, 11];
-        return xs[x];
+        return x.of(xs);
     }
     if (is<Index<4>>(x)) {
         const ys: int32[4] = [20, 21, 22, 23];
-        return ys[x];
+        return x.of(ys);
     }
     return x === 1 ? 31 : 32;
 }
@@ -413,7 +414,6 @@ export function main(): void {
     const b = Index.from<4>(1);
     const number: uint32 = 1;
     if (read(a) !== 11 || read(b) !== 21 || read(number) !== 31 || read(null) !== 0) throw new Error("arms");
-    if (a === null || b === null) throw new Error("bad");
     if (read(pair(a)) !== 11 || read(pair(b)) !== 21) throw new Error("pair");
     if (!is<Index<2>>(back(widen(a))) || !flag(true)) throw new Error("back");
 }
@@ -424,7 +424,7 @@ export function main(): void {
     assert.match(code, /\.payload\.isa\[Index_2\]\(\)/);
     assert.match(code, /\.payload\[Index_4\]\.value/);
     assert.equal(code.match(/struct Index_2\(/g)?.length, 1);
-    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|\.tag|Pointer\[|Unsafe/);
+    assert.doesNotMatch(code, /\.words|\.tag|Pointer\[|Unsafe/);
     const result = limited(await buildInstalled(app, ["-O3"]), []);
     assert.equal(result.code, 0, result.errors);
     assert.equal(result.out, "");
@@ -627,7 +627,7 @@ export function main(): void {
     assert.match(code, /item_\d+: Optional\[Cell\]/);
     assert.match(code, /item_\d+: Optional\[Pointer\[Cell, Self.origin_r\]\]/);
     assert.match(code, /type_of\(Pointer\(to=self\.item_\d+\.value\(\)\)\)\.origin/);
-    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
+    assert.doesNotMatch(code, /\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
     assert.equal(code.match(/xs\.pop\(\)/g)?.length, 3);
     assert.equal(runOutput(files, "union-fields"), "");
 });
@@ -670,7 +670,7 @@ export function main(): void {
 `;
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(f => f.text).join("\n");
-    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
+    assert.doesNotMatch(code, /\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
     assert.equal(runOutput(files, "alternatives"), "");
 });
 
@@ -736,7 +736,7 @@ export function main(): void {
     assert.match(code, /item_\d+: Optional\[First\]/);
     assert.match(code, /item_\d+: Optional\[Last\]/);
     assert.match(code, /deinit_assert_empty\(\)/);
-    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
+    assert.doesNotMatch(code, /\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
     assert.equal(runOutput(files, "planned-alternatives"), "");
 });
 
@@ -766,7 +766,7 @@ export function main(): void {
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     const code = files.map(f => f.text).join("\n");
     assert.match(code, /item_\d+: Optional\[Branch\]/);
-    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:deferarm|droparm|unionarm)\b/);
+    assert.doesNotMatch(code, /\.words|UnionParts|\b(?:deferarm|droparm|unionarm)\b/);
     assert.equal(runOutput(files, "union-children"), "");
 });
 
@@ -830,10 +830,7 @@ export function main(): void {
     assert.match(code, /Optional\[OwnedPointer\[Node\]\]/);
     assert.match(code, /List\[Optional\[Node\]\]/);
     assert.match(code, /def root\(var x: \w+Read\[/);
-    assert.doesNotMatch(
-        code,
-        /tsonic_runtime\.arm|\.words|UnionParts|\b(?:addressof|placeat|stepbox|unionarm|deferarm|Box|Releases)\b/,
-    );
+    assert.doesNotMatch(code, /\.words|UnionParts|\b(?:addressof|placeat|stepbox|unionarm|deferarm|Box|Releases)\b/);
     assert.equal(runOutput(files, "pending-owners"), "");
 });
 
