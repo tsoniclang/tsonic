@@ -53,6 +53,62 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A join proves a requirement on the observed value only when every continuing edge supplies it.",
+      "cases": [
+        {
+          "name": "mixed-proofs-reversed",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1100
+            }
+          ]
+        },
+        {
+          "name": "unobserved-peer-at-join",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "y",
+              "start": 343,
+              "end": 344,
+              "related": [
+                {
+                  "at": "U extends Clone",
+                  "start": 110,
+                  "end": 125
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "noncloneable-path-at-join",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "x",
+              "start": 337,
+              "end": 338,
+              "related": [
+                {
+                  "at": "U extends Clone",
+                  "start": 110,
+                  "end": 125
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
