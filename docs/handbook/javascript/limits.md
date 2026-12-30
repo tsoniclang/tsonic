@@ -103,7 +103,7 @@ The file may use a borrowed slice only during the call. On JavaScript, an ordina
 
 An await of a settled promise continues in a later microtask. The target rejects ordinary paths that lose an owned task before a wait. On an error path the work can continue. The eventual value is released and a late failure is ignored. An explicit background call instead uses Node's unhandled rejection behaviour on failure.
 
-Breaking out of an async loop waits for the iterator's return. If both the loop body and the return fail, the body error wins. Returning an async generator before it starts runs no cleanup in the body.
+Breaking out of an async loop waits for the iterator's return. If both the loop body and the return fail, the loop fails with the error of the return, as on every target. The native `for await` of JavaScript keeps the error of the body. Returning an async generator before it starts runs no cleanup in the body.
 
 A promise adopts the outcome of another promise or a value with a callable `then`. This also happens when a foreign declaration hides that property. Check the actual values returned from a library.
 

@@ -1,35 +1,12 @@
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { processApplication } from "../support/process-slot.mjs";
-import { moduleSource, sdkTargets } from "../support/project.mjs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 
-// Same roles as common:threads. Keep the writer test independent of package staging.
-function workers() {
-    const cwd = processApplication();
-    writeFileSync(
-        join(cwd, "src/worker.ts"),
-        `import { once } from "lang:ownership";
-import { Send } from "lang:capabilities";
-import { Unsafe } from "lang:unsafe";
-import { attr, native } from "lang:attributes";
-attr(native({runtime:"thread.handle", category:"owner", release:"platform", types:[{takes:"any"}]}), {
-    join: native({runtime:"thread.join", thread:"any", requires:"nothing", fails:true, reenters:false})
-});
-export declare class Thread<T extends Send> implements Unsafe<Send> {
-    join(this: owned<Thread<T>>): T;
-}
-attr(native({runtime:"thread.spawn", thread:"any", requires:"nothing", fails:true, reenters:false, types:[{takes:"any"}]}),
-    {job: native({keeps:true, calls:["during","later","foreign"], accepts:"native"})});
-export declare function spawn<T extends Send>(job: owned<once<() => T> & Send>): Thread<T>;`,
-    );
-    return cwd;
-}
-
-const source = `import { spawn } from "./worker";
-import { pooled } from "./lib";
+const source = `import { pooled, spawn } from "common:threads";
 import { once } from "lang:ownership";
 import { ThreadBound, Send } from "lang:capabilities";
 
@@ -68,9 +45,9 @@ export async function main(): Task<void> {
     const shape: Shape & Send = new Square();
     if (await pooled<int32>(() => inspect(move(shape))) !== n * n) throw new Error("interface");
     const job: (() => void) & Send = nothing;
-    const done = spawn<void>(move(job));
+    const done = spawn(move(job));
     move(done).join();
-    await pooled<void>(() => {});
+    await pooled(() => {});
     const bad = spawn<int32>(fail);
     let errors: int32 = 0;
     try { move(bad).join(); } catch (e) { if (e.message === "worker failure") errors += 1; }
@@ -79,7 +56,10 @@ export async function main(): Task<void> {
 }`;
 
 test("consuming calls and both worker roles transfer one outcome", () => {
-    const cwd = workers();
+    const cwd = temporaryDirectory("worker ");
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = moduleSource(cwd);
