@@ -251,12 +251,23 @@ export class SignatureFormation {
         design();
     }
 
-    // [lld] After all written obligations, seal their index and establish lexical reverse
+    // [lld] Seal the root environment and establish lexical reverse
     // evidence for unconditional equalities. Do not publish entry premises to the enclosing
     // declaration. No reverse fact becomes an extra caller obligation.
     sealConditions(
         this: mut<SignatureFormation>,
         bindings: Bindings,
+        types: mut<Types>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    // [lld] Seal the reverse implications of a complete declaration, including delayed premises.
+    sealDeclaration(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        id: DeclarationId,
         types: mut<Types>,
         reports: mut<Reports>,
     ): boolean {

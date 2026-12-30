@@ -37,6 +37,7 @@ export class HeaderPart implements ImplicitlyCopyable {
 
 export const domainPart = new HeaderPart(0);
 export const defaultPart = new HeaderPart(1);
+export const conditionPart = new HeaderPart(3);
 
 export class Subject implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
@@ -225,6 +226,16 @@ export class HeaderInputs {
     }
 
     waitsForDomain(id: DeclarationId): boolean {
+        design();
+    }
+
+    // [lld] Collect prerequisites of ordinary bounds and result promises apart from
+    // [lld] static domains and defaults. Do not request the same expression from the body header.
+    conditions(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        design();
+    }
+
+    waitsForConditions(id: DeclarationId): boolean {
         design();
     }
 

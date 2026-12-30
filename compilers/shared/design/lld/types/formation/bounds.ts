@@ -2,6 +2,10 @@
  * Owns: lexical assumptions on any normalized subject and the kind of each binder.
  * Create an immutable child scope for a declaration, trial, entry tuple or test edge.
  * Index by scope and subject, keeping a parent chain for lookup. Null is global.
+ * A formal's own obligations belong to that fresh binder alone. Publish its
+ * complete list once, only after the header prerequisites provide its terms.
+ * A lexical scope can inherit the list but cannot add a caller obligation.
+ * Publication cannot replace any subject that has already been registered.
  * Coalesce identical facts by predicate identity. Freeze at seal. Lookup reads a
  * sealed view and inherits the nearest parent view for an untouched subject.
  * Keep source occurrences outside identity. A sibling never sees these assumptions.
@@ -136,6 +140,11 @@ export class TypeBounds {
     // The parent must already be sealed, including the global region at the root.
     // A child's inherited views can then be materialized once, on first extension.
     enter(this: mut<TypeBounds>, scope: Scope): ScopeId {
+        design();
+    }
+
+    // [lld] Publish one fresh formal with all its unconditional facts. Keep the first site of each.
+    publish(this: mut<TypeBounds>, formal: TypeId, facts: owned<List<Assumption>>): void {
         design();
     }
 

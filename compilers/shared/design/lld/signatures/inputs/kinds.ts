@@ -34,13 +34,13 @@ import { type Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 
-// [lld] Register the unconditional premises of a binder, including a constructor entry.
+// [lld] Collect the unconditional premises of a binder, including a constructor entry.
 // [lld] Decompose conjunctions only. Keep each written site, or the alias use for
 // [lld] predicates exposed by expansion. Equal predicates count once under TypeBounds.
 export function declareBound(
     syntax: Syntax,
-    types: mut<Types>,
-    formal: TypeId,
+    types: Types,
+    facts: mut<List<Assumption>>,
     fact: Assumption,
     reports: mut<Reports>,
 ): boolean {
