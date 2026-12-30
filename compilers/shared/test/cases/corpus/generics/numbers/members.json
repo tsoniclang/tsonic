@@ -126,9 +126,16 @@
         },
         {
           "name": "a-form-with-one-member-less", "library": true,
-          "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true }, { "instance": "app", "module": "u.ts", "logical": "u.ts", "path": "src/u.ts" }],
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true}, {"instance": "app", "module": "u.ts", "logical": "u.ts", "path": "src/u.ts"}],
           "roots": [["app", "u.ts"]],
-          "refused": [{ "code": "LINK08", "module": ["app", "p.t.ts"], "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "narrow-union-bound", "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{"module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17}]}]
         },
         {
           "name": "a-form-with-another-kind-of-bound", "library": true,

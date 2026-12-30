@@ -1,7 +1,7 @@
 {
   "rules": [
     {
-      "rule": "type parameters have the same bounds",
+      "rule": "a target accepts every type argument promised by the common file",
       "cases": [
         {
           "name": "other-names", "library": true,
@@ -15,9 +15,21 @@
         },
         {
           "name": "without-bound", "library": true,
-          "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts" }],
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts"}, {"instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts"}],
           "roots": [["app", "p.t.ts"]],
-          "refused": [{ "code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+          "accepted": []
+        },
+        {
+          "name": "add-clone-bound", "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{"module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17}]}]
+        },
+        {
+          "name": "fewer-structural-fields", "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": []
         },
         {
           "name": "other-bound", "library": true,
@@ -62,9 +74,15 @@
         },
         {
           "name": "interface-bound", "library": true,
-          "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts" }],
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts"}, {"instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts"}],
           "roots": [["app", "p.t.ts"]],
-          "refused": [{ "code": "LINK08", "at": "f", "start": 50, "end": 51, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 50, "end": 51 }] }]
+          "accepted": []
+        },
+        {
+          "name": "add-interface-bound", "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "at": "f", "start": 50, "end": 51, "related": [{"module": ["app", "p.ts"], "at": "f", "start": 50, "end": 51}]}]
         },
         {
           "name": "number-parameter", "library": true,

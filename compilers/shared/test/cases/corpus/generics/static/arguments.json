@@ -18,7 +18,11 @@
         },
         {
           "name": "bound-names-compiler-declaration-open-5",
-          "refused": [{ "code": "KIND01", "at": "comptime<uint32>", "start": 44, "end": 60 }]
+          "accepted": true
+        },
+        {
+          "name": "bound-names-compiler-declaration-float",
+          "refused": [{"code": "KIND01", "at": "comptime<uint32>", "start": 45, "end": 61, "related": []}]
         }
       ]
     },
