@@ -655,4 +655,4 @@ A checked constant may be shared physically only where unobservable.
 
 A cyclic value dependency, actual fault, unmaterializable result or exhausted
 budget is a diagnostic at the request with the dependency chain. Never
-silently emit runtime code. The low-level design has the [order of evaluation and its limits](#mandatory-evaluation).
+silently emit runtime code.

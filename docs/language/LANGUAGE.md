@@ -57,8 +57,7 @@ fixture with the named definitions in scope, not ambient globals.
    **Only the portable compiler resolves authored imports and re-exports.**
    Resolve a relative path from the importing module's logical directory,
    removing `.` and cancelling `..` within that package. `./b.ts`, `./b.js`
-   and `./b` name the same module, the source `b.ts`
-   ([module resolution](#project-and-names)). Resolve package names
+   and `./b` name the same module, the source `b.ts`. Resolve package names
    and configured aliases in the importing instance's declared inventory.
    Require one destination; no host-loader fallback or filesystem search.
    Identity is (package instance, module), not basename or text hash.
@@ -554,7 +553,7 @@ The compiler trusts that unconditional promise for every legal application, even
 it would otherwise reject for this capability. An incorrect promise can make
 the program unsafe. The promise changes no other class or capability.
 It extends no loan and supplies no worker transport. A target unable to
-perform a requested transfer reports the use. See [class claims](#thread-capabilities-on-a-class).
+perform a requested transfer reports the use.
 
 A trusted claim can depend on the class's type parameters.
 
@@ -575,7 +574,7 @@ claim. The compiler never infers a weaker condition from the fields.
 
 ### Scoped threads
 
-Use [`scope`](#scoped-threads) to lend data to a
+Use `scope` from `common:threads` to lend data to a
 thread that must finish before the call returns. The argument receives a
 temporary capability to start work. Each `spawn` registers one job. The
 caller can work on the other half while the job runs.
@@ -632,7 +631,7 @@ fails before unlock. No loan into the protected value may span a wait.
 Import `Atomic` and its order tags from `common:atomic`. For instance,
 `hits.fetchAdd(1, Relaxed)` returns the old integer. A compare and
 exchange such as `state.compareExchange(0, 1, AcqRel, Acquire)` requires
-a [valid pair](#atomic-access).
+a [valid pair](../handbook/concurrency/atomic.md).
 Each argument has one fixed order type. Omission selects sequential
 consistency for success and its read component for failure.
 
@@ -783,4 +782,4 @@ Continue with [Values](VALUES.md), [Generics](GENERICS.md),
 
 ## A task as a statement
 
-A stand-alone call such as `saveReport();` that gives an owned task runs it [in the background](#a-task-as-a-statement) on every target. A plain read leaves the task with its owner. `move(task);` alone releases the moved value. Use `await` to receive the outcome or handle an error. Assigning a task keeps it with that owner until transfer, await or release.
+A stand-alone call such as `saveReport();` that gives an owned task runs it in the background on every target. A plain read leaves the task with its owner. `move(task);` alone releases the moved value. Use `await` to receive the outcome or handle an error. Assigning a task keeps it with that owner until transfer, await or release.

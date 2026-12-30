@@ -63,6 +63,8 @@ The words `boolean`, `string`, `null`, `void` and `never` are part of the [type 
 | `add` from `common:checked` | `add(count, 1)` | [Report overflow](operators.md#check-integer-overflow) |
 | `operators` | `static [operators.add]` | [Define a binary operation](../types/operators.md) on a class |
 | `add`, `subtract`, `multiply`, `divide`, `remainder` | `operators.remainder` | Members of `operators` for `+`, `-`, `*`, `/` and `%` respectively |
+| `index`, `indexMut`, `deref`, `derefMut` | `[operators.deref]` | Members of `operators` for [brackets](../collections/indexed.md) and [`.value`](../types/operators.md#give-access-to-the-content-with-value) |
+| `clone`, `iterate`, `next` | `[operators.next]` | Members of `operators` for [a copy](../ownership/copying.md) and [a loop](../collections/cursors.md) |
 
 A numeric name in a type position selects the type. In a call it converts one number. The separate function `parseInt32(text)` returns `null` on a failed conversion.
 

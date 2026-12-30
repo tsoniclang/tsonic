@@ -73,7 +73,7 @@ return uint8(260);
              ^ NUM01 expected uint8 found Integer The numeric literal does not fit the required type.
 ```
 
-To refuse a measurement that would wrap, use `toUint8` from `common:checked`. This reports an error when the conversion runs.
+To refuse a measurement that would wrap, use `toUint8` from `common:checked`. This reports an error when the conversion runs. Every integer type has such a function, from `toInt8` and `toUint8` to `toInt128` and `toUint128`.
 
 ```ts {file="sample.ts" call="checkedByte(260)" throws="The result does not fit the type"}
 import { toUint8 } from "common:checked";
