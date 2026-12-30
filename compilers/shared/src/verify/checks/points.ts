@@ -2,7 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { Fillers, wholeSlot } from "../../core/bodies/fillers.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { Slot } from "../../core/storage/slot.js";
-import { type Place, TargetStep } from "../../core/storage/place.js";
+import { FieldStep, type Place, TargetStep } from "../../core/storage/place.js";
 import { zeros } from "../../base/identity/uint32-vector.js";
 import {
     AppendRange,
@@ -23,7 +23,7 @@ import {
     TypeTest,
     Wait,
 } from "../../core/bodies/expressions.js";
-import { type Child, OpenQuotation, OpenScalar, type Pause, type Structure } from "../../core/bodies/links.js";
+import { type Child, OpenQuotation, OpenScalar, type Pause } from "../../core/bodies/links.js";
 import {
     BreakLoop,
     ContinueLoop,
@@ -38,6 +38,7 @@ import {
     BindingRef,
     Check,
     Complete,
+    Enter,
     Install,
     ExpressionRef,
     Handoff,
@@ -68,27 +69,82 @@ import {
     Yield,
 } from "../../core/operations/control.js";
 import type { Operation } from "../../core/operations/operation.js";
-import { InterfaceBuild } from "../../core/operations/build.js";
+import { ArrayBuild, Complete as FinishRecord, InterfaceBuild } from "../../core/operations/build.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { binding, phase, owns, pause, decision, storage, Statements } from "./sites.js";
 import { validDeliveries } from "./deliveries.js";
 
-function construction(tree: Structure, id: ExpressionRef, value: Construct<Child>): boolean {
-    if (!binding(tree, value.receiver) || !owns(tree, id, value.complete)) {
+// A write has an ordinal within its assembly, even when the same field value
+// occurs several times. An incomplete source can have no proof of assembly.
+function fieldWrite(
+    code: Verified,
+    points: PointUses,
+    receiver: Id<Slot>,
+    field: Initializer<Child>,
+    ordinal: uint32,
+): boolean {
+    const at = field.install;
+    if (!samePoint(field.value.take, at) || ordinal >= points.count(at)) {
         return false;
     }
+    const write = code.body.row(points.operation(at, ordinal)).operation;
+    if (!is<Write>(write)) {
+        return false;
+    }
+    const place = code.body.place(write.place);
+    if (!is<Id<Slot>>(place.root) || !place.root.same(receiver) || place.steps.count !== 1) {
+        return false;
+    }
+    const step = code.body.step(code.body.at(place.steps, 0));
+    return is<FieldStep>(step) && step.position === field.position;
+}
+
+function construction(code: Verified, points: PointUses, id: ExpressionRef, value: Construct<Child>): boolean {
+    const tree = code.body.structure();
+    const complete = value.complete;
+    if (!binding(tree, value.receiver) || !owns(tree, id, complete) || !is<Complete>(phase(tree, complete))) {
+        return false;
+    }
+    const receiver = rowAt(tree.bindings, value.receiver.position).slot;
+    const count = points.count(complete);
+    const finish = count === 0 ? null : code.body.row(points.operation(complete, count - 1)).operation;
+    const record = is<FinishRecord>(finish);
+    let writes: uint32 = 0;
     let first: uint32 = 0;
     for (let i: uint32 = 0; i < rowCount(value.parts); i += 1) {
         const part = rowAt(value.parts, i);
         if (is<Initializer<Child>>(part)) {
-            if (!owns(tree, id, part.install) || part.install.phase < first) {
+            const at = part.install;
+            if (!owns(tree, id, at) || !samePoint(part.value.take, at) || at.phase < first) {
                 return false;
             }
-            first = part.install.phase + 1;
+            if (samePoint(at, complete)) {
+                if (record) {
+                    if (!fieldWrite(code, points, receiver, part, writes)) {
+                        return false;
+                    }
+                    writes += 1;
+                }
+                first = at.phase;
+            } else if (is<Enter>(phase(tree, at))) {
+                if (points.count(at) !== 1 || !is<ArrayBuild>(code.body.row(points.operation(at, 0)).operation)) {
+                    return false;
+                }
+                first = at.phase;
+            } else {
+                if (!is<Install>(phase(tree, at)) || (record && !fieldWrite(code, points, receiver, part, 0))) {
+                    return false;
+                }
+                first = at.phase + 1;
+            }
         } else if (is<AppendRange<Child>>(part)) {
-            if (!owns(tree, id, part.install) || part.install.phase < first) {
+            if (
+                !owns(tree, id, part.install) ||
+                !samePoint(part.source.take, part.install) ||
+                part.install.phase < first
+            ) {
                 return false;
             }
             first = part.install.phase + 1;
@@ -98,14 +154,21 @@ function construction(tree: Structure, id: ExpressionRef, value: Construct<Child
             }
             for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
                 const field = rowAt(part.fields, j);
-                if (!owns(tree, id, field.install) || field.install.phase < first) {
+                if (!samePoint(field.install, complete) || !samePoint(field.value.take, complete)) {
                     return false;
                 }
-                first = field.install.phase + 1;
+                if (record && !fieldWrite(code, points, receiver, field, writes)) {
+                    return false;
+                }
+                writes += 1;
+                first = complete.phase;
             }
         }
     }
-    return value.complete.phase >= first;
+    if (is<FinishRecord>(finish) && (!finish.object.same(receiver) || count !== writes + 1)) {
+        return false;
+    }
+    return complete.phase >= first;
 }
 
 function invocation(code: Verified, call: InvokeValue<Child, Target>, points: PointUses): boolean {
@@ -278,7 +341,7 @@ function expressions(code: Verified, points: PointUses): boolean {
                 return false;
             }
         } else if (is<Construct<Child>>(kind)) {
-            if (!construction(tree, id, kind)) {
+            if (!construction(code, points, id, kind)) {
                 return false;
             }
         } else if (is<InvokeValue<Child, Target>>(kind)) {

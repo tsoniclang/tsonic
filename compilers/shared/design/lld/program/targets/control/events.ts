@@ -290,7 +290,10 @@ export class Use {
      * its effects and follow all checked cleanup and failure edges.
      */
     readonly discarded: boolean;
-    /** [lld] Event where responsibility transfers to the parent, even if its invocation subsequently fails. */
+    /** [lld] Event where responsibility transfers to the parent, even if its invocation subsequently fails.
+     * For an initializer this is its install point. Before that event a failure ends the saved
+     * owner, including an owner produced by conversion. After it the receiver owns that part.
+     */
     readonly handoff: Point;
     /** [lld] Read yes and no directly at this child's test. Null for an untested input. */
     readonly decision: Point | null;

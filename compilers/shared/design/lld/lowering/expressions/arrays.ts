@@ -38,8 +38,8 @@ export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound:
 
 /** [lld]
  * Consume the ordered values and leave the proof result on the value stack.
- * Attach each individual child once. The ArrayBuild and Construct share
- * completion. ArrayFill is a zero fill with no operand and no child.
+ * Attach each child once. All initializers and their handoffs share the
+ * completion of ArrayBuild and Construct. ArrayFill has no operand or child.
  */
 export function buildArray(
     frame: mut<Frame>,
@@ -74,6 +74,8 @@ export class Fill implements ImplicitlyCopyable {
     }
 
     /** [lld]
+     * All initial elements install together at the Enter of ArrayBuild before
+     * evaluating the first range. Each later append has its own installation.
      * Require an evaluated operand and return the actual list receiver.
      * Append a variable spread once as AppendRange, retaining its remaining
      * individual element count and the exact install point. Record whole for

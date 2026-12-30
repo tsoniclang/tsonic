@@ -141,9 +141,10 @@ export class PointUses {
      * Bind each reached Join to every part of its Interpolate in order,
      * including a Join formed by specialization. Bind ArrayBuild to
      * exactly the leading initializers of its Construct receiver, up to
-     * but excluding the first range. The individual installation points
-     * remain distinct. A range and all later items keep their own
-     * consumers. Record writes and spread fields also bind separately.
+     * but excluding the first range. Require one common installation and
+     * handoff at that ArrayBuild. A range and all later items keep their own
+     * consumers. At record completion bind the separate writes to their
+     * respective children, including fields acquired from a spread.
      * At a list construction installation
      * match the loan of the receiver and any reserve count separately from
      * the written child, which supplies the final input of push or append.

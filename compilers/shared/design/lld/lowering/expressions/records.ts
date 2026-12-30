@@ -47,8 +47,10 @@ export function takeFields(
 }
 
 /** [lld]
- * Name the receiver, record each individual installation at its actual
- * point, and complete only after all parts. Preserve the installed prefix.
+ * Evaluate all parts before assembly. At a single Complete point, write the fields
+ * in order and complete the receiver. Link every participating child and initializer
+ * to that point. The separate writes remain proof operations in field order.
+ * No field belongs to the receiver if evaluation stops before assembly.
  * Consume this literal's acquisitions in order, leaving any enclosing
  * literal intact. Replace its inputs with the proof result on the stack.
  * Bind every slot of each spread's run in order as FieldGroup.parts.

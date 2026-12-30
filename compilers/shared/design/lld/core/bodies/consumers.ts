@@ -39,6 +39,8 @@ export class InputUse {
  * in order. A Join or ArrayBuild consumes the entire assigned group
  * once. Check its arity and each producer, including repeated equal
  * inputs. Reject a missing, extra or mismatched operand.
+ * At record assembly only writes take children. Complete changes the
+ * receiver after the last field and never consumes another child.
  */
 export function bindOperands(
     code: Verified,
