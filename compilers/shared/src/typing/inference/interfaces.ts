@@ -79,7 +79,7 @@ export function requiredMembers(
     const first = rowCount(rows.requirements);
     const node = is<RequiredOperator>(name) ? name.node : name;
     const site = context.bindings.syntax().span(node);
-    const subject = context.flow.observed(context.headers.types(), rows, receiver.id, context.scope);
+    const subject = context.observed(rows, receiver.id);
     const claims = memberClaims(context, subject, node, reports);
     for (let i: uint32 = 0; i < claims.count(); i += 1) {
         const contract = claims.at(i);
@@ -198,7 +198,7 @@ export function shown(
     }
     const contract = context.headers.types().at(fit.seen).contract;
     if (contract !== null) {
-        const observed = context.flow.observed(context.headers.types(), rows, id, context.scope);
+        const observed = context.observed(rows, id);
         const syntax = context.bindings.syntax();
         if (
             (contract.sends &&

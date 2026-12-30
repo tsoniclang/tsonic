@@ -106,13 +106,7 @@ export class Explicit implements ImplicitlyCopyable {
                 return null;
             }
         } else if (
-            !supportsCopy(
-                context.headers.types(),
-                context.flow.observed(context.headers.types(), rows, operand, context.scope),
-                explicitCopy,
-                reports,
-                site,
-            )
+            !supportsCopy(context.headers.types(), context.observed(rows, operand), explicitCopy, reports, site)
         ) {
             if (!reports.stopped()) {
                 reports.report(
@@ -185,7 +179,7 @@ function ownedValue(context: Context, rows: TypedRows, id: ExpressionId, reports
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const site = syntax.span(value.node);
-    const observed = context.flow.observed(types, rows, id, context.scope);
+    const observed = context.observed(rows, id);
     if (mayLend(form)) {
         if (access.content.read() && supportsCopy(types, observed, implicitCopy, reports, site)) {
             return true;

@@ -4,6 +4,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { is, type mut } from "../../platform/core.js";
 import { kindNever, kindUnion } from "../../types/domains/domains.js";
+import { subjectScope, subjectType } from "../../types/formation/bounds.js";
 import { includes, partition } from "../../types/relations/patterns.js";
 import { ownedPassing, readPassing, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
@@ -46,21 +47,26 @@ export function refine(
     id: ExpressionId,
     reports: mut<Reports>,
 ): ExpressionId {
-    const fact = context.flow.current(context.headers.types(), rows, id);
-    if (fact === null) {
+    const observed = context.flow.atRead(context.headers.types(), rows, id);
+    if (observed === null) {
         return id;
     }
+    const fact = subjectType(observed);
     const row: TypedExpression = rows.expressions.at(id);
-    if (fact.same(row.type) || !context.headers.types().kind(row.type).same(kindUnion)) {
-        return id;
+    let result = id;
+    if (!fact.same(row.type) && context.headers.types().kind(row.type).same(kindUnion)) {
+        const type = possible(context, row, fact, reports);
+        if (!type.same(row.type)) {
+            const payload = !context.headers.types().kind(type).same(kindUnion);
+            const view = new View(id, payload, rights(context, rows, row));
+            result = rows.expression(row.node, type, view);
+        }
     }
-    const type = possible(context, row, fact, reports);
-    if (type.same(row.type)) {
-        return id;
+    const scope = subjectScope(observed);
+    if (scope !== null) {
+        rows.places.observe(result, scope);
     }
-    const payload = !context.headers.types().kind(type).same(kindUnion);
-    const view = new View(id, payload, rights(context, rows, row));
-    return rows.expression(row.node, type, view);
+    return result;
 }
 
 export function calledSignature(rows: TypedRows, call: DirectCall | ValueCall): TypeId {

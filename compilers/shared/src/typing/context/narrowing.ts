@@ -1,11 +1,4 @@
-import {
-    type Subject,
-    type SubjectId,
-    type ScopeId,
-    subjectOf,
-    subjectScope,
-    subjectType,
-} from "../../types/formation/bounds.js";
+import { type Subject, type SubjectId, subjectOf, subjectScope, subjectType } from "../../types/formation/bounds.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
@@ -190,22 +183,18 @@ export class Narrowing {
         return place === null ? null : this.facts.get(place);
     }
 
-    observed(types: Types, rows: TypedRows, id: ExpressionId, scope: ScopeId | null): Subject {
+    atRead(types: Types, rows: TypedRows, id: ExpressionId): Subject | null {
         const fact = this.fact(rows, id);
         if (fact === null) {
-            return subjectOf(scope, rows.expressions.at(id).type);
+            return null;
         }
         const subject = types.bounds.subject(fact);
-        const type = subjectType(subject);
-        if (types.staticDomain(type) !== null) {
-            return subjectOf(scope, rows.expressions.at(id).type);
-        }
-        return subjectOf(subjectScope(subject) ?? scope, type);
+        return types.staticDomain(subjectType(subject)) === null ? subject : null;
     }
 
     current(types: Types, rows: TypedRows, id: ExpressionId): TypeId | null {
-        const fact = this.fact(rows, id);
-        return fact === null ? null : subjectType(types.bounds.subject(fact));
+        const subject = this.atRead(types, rows, id);
+        return subject === null ? null : subjectType(subject);
     }
 
     // Control goes on only if the function that was called gives something back, and its name has no meaning. This is a fact, so it

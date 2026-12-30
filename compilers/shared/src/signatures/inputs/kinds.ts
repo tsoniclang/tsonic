@@ -1,3 +1,4 @@
+import { isStaticLiteral } from "./static.js";
 import type { Annotations } from "./type-syntax.js";
 import {
     StaticInput as StaticDomain,
@@ -189,7 +190,7 @@ export class Kinds {
     ): ConstructorInput | null {
         const syntax = inputs.bindings.syntax();
         const count = syntax.childCount(bound);
-        if (count !== 2 && count !== 3) {
+        if ((count !== 2 && count !== 3) || (count === 3 && isStaticLiteral(syntax, syntax.child(bound, 2)))) {
             reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
             return null;
         }

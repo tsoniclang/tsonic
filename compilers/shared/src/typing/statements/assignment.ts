@@ -112,7 +112,7 @@ export function declare(
             !projected ||
             !supportsCopy(
                 context.headers.types(),
-                context.flow.observed(context.headers.types(), rows, expression, context.scope),
+                context.observed(rows, expression),
                 implicitCopy,
                 reports,
                 context.bindings.syntax().span(value.node),

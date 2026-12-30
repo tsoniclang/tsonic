@@ -1,0 +1,58 @@
+{
+  "rules": [
+    {
+      "rule": "A borrowed union can supply its copyable arm after the true expression has been checked.",
+      "cases": [
+        {
+          "name": "narrow-on-false",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The copyability of a true expression is checked under its original refinement.",
+      "cases": [
+        {
+          "name": "narrow-on-true",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Every continuing arm supplies a cloneable value. The inferred application uses the members from both arms.",
+      "cases": [
+        {
+          "name": "mixed-proofs-at-join",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

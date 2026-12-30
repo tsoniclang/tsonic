@@ -112,7 +112,7 @@ export class Substitutions {
                 continue;
             }
             const type = rows.expressions.at(id).type;
-            const set = scalarChoices(types, context.flow.observed(types, rows, id, context.scope));
+            const set = scalarChoices(types, context.observed(rows, id));
             if (!types.open(type) || set === null || !types.kind(type).open()) {
                 continue;
             }

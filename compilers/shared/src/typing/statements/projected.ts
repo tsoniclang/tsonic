@@ -102,7 +102,7 @@ function key(
         place &&
         supportsCopy(
             context.headers.types(),
-            context.flow.observed(context.headers.types(), rows, id, context.scope),
+            context.observed(rows, id),
             implicitCopy,
             reports,
             context.bindings.syntax().span(value.node),

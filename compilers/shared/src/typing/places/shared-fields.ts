@@ -51,7 +51,7 @@ export function conditionTest(
     asked: Asked,
     reports: mut<Reports>,
 ): Partitioned | null {
-    const observed = context.flow.observed(context.headers.types(), rows, subject, context.scope);
+    const observed = context.observed(rows, subject);
     const source = subjectType(observed);
     const scope = subjectScope(observed);
     const site = context.bindings.syntax().span(asked.annotation);
@@ -134,7 +134,7 @@ export function sharedField(
         return null;
     }
     const number = rows.places.field(text);
-    const observed = context.flow.observed(context.headers.types(), rows, base, context.scope);
+    const observed = context.observed(rows, base);
     let members = createList<SharedMember>();
     let type: TypeId | null = null;
     const types = context.headers.types();

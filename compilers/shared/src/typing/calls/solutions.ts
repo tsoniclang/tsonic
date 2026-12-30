@@ -378,7 +378,7 @@ export class Solution {
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
             const id = this.value(i);
             if (id !== null && context.headers.types().open(rows.expressions.at(id).type)) {
-                const observed = context.flow.observed(context.headers.types(), rows, id, context.scope);
+                const observed = context.observed(rows, id);
                 solution.observe(context.headers.editTypes(), i, observed);
             }
         }

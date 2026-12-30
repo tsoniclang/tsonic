@@ -365,13 +365,7 @@ export class ArrowSite implements ImplicitlyCopyable {
         const site = syntax.span(this.arrow);
         const copied =
             this.moving &&
-            supportsCopy(
-                context.headers.types(),
-                context.flow.observed(context.headers.types(), outer, place, context.scope),
-                implicitCopy,
-                reports,
-                site,
-            );
+            supportsCopy(context.headers.types(), context.observed(outer, place), implicitCopy, reports, site);
         // The arrow changes its copy. Through a loan that would look like a change of what was lent.
         const allowed = copied
             ? use.access.read() || owned(outer, place)

@@ -89,13 +89,7 @@ export function held(
     const site = context.bindings.syntax().span(row.node);
     const lent =
         lends(context, rows, id) &&
-        !supportsCopy(
-            context.headers.types(),
-            context.flow.observed(context.headers.types(), rows, id, context.scope),
-            implicitCopy,
-            reports,
-            site,
-        );
+        !supportsCopy(context.headers.types(), context.observed(rows, id), implicitCopy, reports, site);
     if (reports.stopped()) {
         return null;
     }

@@ -33,6 +33,7 @@ import {
     kindVoid,
 } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
+import type { ExpressionId } from "../rows/expressions.js";
 import type { BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { Choices } from "./dependencies.js";
 import { Narrowing } from "./narrowing.js";
@@ -130,6 +131,10 @@ export class Context {
 
     declared(type: TypeId): Subject {
         return subjectOf(this.scope, type);
+    }
+
+    observed(rows: TypedRows, id: ExpressionId): Subject {
+        return subjectOf(rows.places.scope(id) ?? this.scope, rows.expressions.at(id).type);
     }
 
     finite(type: TypeId, numeric: boolean): boolean {

@@ -409,7 +409,7 @@ export class Naming {
             lends(context, rows, id) &&
             !supportsCopy(
                 context.headers.types(),
-                context.flow.observed(context.headers.types(), rows, id, context.scope),
+                context.observed(rows, id),
                 implicitCopy,
                 reports,
                 syntax.span(name),
