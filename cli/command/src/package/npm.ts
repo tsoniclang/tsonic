@@ -9,6 +9,10 @@ import { jsonOf, ObjectValue } from "./metadata";
 // The settings that `new` writes import from this package.
 export const commonPackage = "@tsonic/common";
 
+export function installCommand(name: string): string {
+    return `npm install ${name}`;
+}
+
 const groups: string[4] = ["dependencies", "optionalDependencies", "peerDependencies", "devDependencies"];
 
 // Whether package.json in this folder names the package, installed or not.

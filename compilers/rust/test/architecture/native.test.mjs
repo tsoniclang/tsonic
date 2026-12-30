@@ -179,9 +179,9 @@ const approved = [
     ],
     [
         "test/support/boundary/native.rs",
-        145,
-        "9c50bc264deedec7fcc3a162420cdcdb40a43a6db1054107451d6e6797b69e84",
-        "Claude 99 and Ada via 102, Rust LLD c414e895dc tests §3. Keep turn delivery in the driver.",
+        146,
+        "1f03e098da78c3cb0ec2a966e0e7a0ca4459296dc33efd0bd8501ac8e0946bf9",
+        "Claude 99 and 2026-12-30, Ada via 102, Rust LLD c414e895dc tests §3. Keep turn delivery in the driver.",
     ],
 ];
 
