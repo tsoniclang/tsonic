@@ -3,7 +3,8 @@ import type { Releasing } from "@program/targets/releasing";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { AggregateConstant, CallableConstant, type Constant } from "@core/storage/constant";
-import type { DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
+import type { DeliveryId, DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
+import { takesPlace, returnsPlace } from "./loans/forms.js";
 import { Cleanup } from "@core/storage/layout";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -35,9 +36,55 @@ function reserved(name: string): boolean {
     );
 }
 
+// A delivery can omit its wrapper only if no slot needs to adapt an
+// address. The receiver types differ by construction. Other types agree.
+function compatible(program: Program, facts: Facts, releasing: Releasing, id: DeliveryId): boolean {
+    const row = program.delivery(id);
+    if (
+        facts.outside.crosses(row.seen) ||
+        facts.outside.crosses(row.concrete) ||
+        releasing.has(row.seen) ||
+        releasing.has(row.concrete)
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < row.functions.count; i += 1) {
+        const slot = program.requirement(program.requirementAt(row.seen, i)).signature;
+        const body = program.instance(program.at(row.functions, i)).signature;
+        if (
+            !body.receiver ||
+            body.inputs.count === 0 ||
+            slot.inputs.count !== body.inputs.count ||
+            !slot.result.same(body.result) ||
+            !slot.content.same(body.content) ||
+            returnsPlace(program, slot) ||
+            takesPlace(program, slot, 0) ||
+            takesPlace(program, body, 0)
+        ) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < slot.inputs.count; j += 1) {
+            const need = program.input(program.at(slot.inputs, j));
+            const input = program.input(program.at(body.inputs, j));
+            if (!need.content.same(input.content)) {
+                return false;
+            }
+            if (j === 0) {
+                if (!input.content.read() || !input.type.same(row.concrete) || !need.type.same(row.seen)) {
+                    return false;
+                }
+            } else if (!input.type.same(need.type)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 // A class binding is its selected constructor. Lists of methods are private to
 // that binding. A callable, hook or adapter that needs a free function keeps it.
 export class Classes {
+    private views: Uint32Vector;
     private constructors: Uint32Vector;
     private heads: Uint32Vector;
     private next: Uint32Vector;
@@ -46,6 +93,7 @@ export class Classes {
     constructor(program: Program, selection: Selection, releasing: Releasing) {
         const selected: borrow<Facts> = selection.facts;
         const count = program.instances();
+        this.views = zeros(program.types.count());
         this.constructors = zeros(program.types.count());
         this.heads = zeros(program.types.count());
         this.next = zeros(count);
@@ -72,7 +120,9 @@ export class Classes {
                 free.replace(value.target.position, 1);
             }
         }
-        // A method on an interface table is always called with an explicit receiver.
+        // One binding shared by distinct interfaces must remain usable
+        // by either table, independently of the other contract.
+        let delivered = zeros(count);
         for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
             const id = new Id<DeliveryKey>(i);
             if (!selected.index.delivery(id)) {
@@ -80,7 +130,11 @@ export class Classes {
             }
             const delivery = program.delivery(id);
             for (let j: uint32 = 0; j < delivery.functions.count; j += 1) {
-                free.replace(program.at(delivery.functions, j).position, 1);
+                const method = program.at(delivery.functions, j).position;
+                if (delivered.at(method) !== 0) {
+                    free.replace(method, 1);
+                }
+                delivered.replace(method, 1);
             }
         }
         for (let i: uint32 = 0; i < count; i += 1) {
@@ -133,7 +187,11 @@ export class Classes {
                 continue;
             }
             const input = program.input(program.at(row.signature.inputs, 0));
-            if (!input.type.same(owner) || input.content.owned() || selected.indirectCaller(i)) {
+            if (
+                !input.type.same(owner) ||
+                input.content.owned() ||
+                (selected.indirectCaller(i) && delivered.at(i) === 0)
+            ) {
                 continue;
             }
             const cleanup = program.cleanup(owner);
@@ -153,6 +211,79 @@ export class Classes {
             }
             this.add(program, owner, id);
         }
+        this.chooseViews(program, selected, releasing);
+    }
+
+    private agree(program: Program, left: DeliveryId, right: DeliveryId): boolean {
+        const a = program.delivery(left).functions;
+        const b = program.delivery(right).functions;
+        if (a.count !== b.count) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < a.count; i += 1) {
+            const one = program.at(a, i);
+            const two = program.at(b, i);
+            if (
+                !this.method(one.position) ||
+                !this.method(two.position) ||
+                this.name(program, one) !== this.name(program, two)
+            ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private chooseViews(this: mut<Classes>, program: Program, facts: Facts, releasing: Releasing): void {
+        let table = zeros(program.types.count());
+        for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
+            const id = new Id<DeliveryKey>(i);
+            if (!facts.index.delivery(id)) {
+                continue;
+            }
+            const type = program.delivery(id).seen;
+            const first = this.direct(type);
+            if (!compatible(program, facts, releasing, id) || (first !== null && !this.agree(program, first, id))) {
+                table.replace(type.position, 1);
+            } else if (first === null) {
+                this.views.replace(type.position, i + 1);
+            }
+        }
+        for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
+            const id = new Id<DeliveryKey>(i);
+            if (!facts.index.delivery(id)) {
+                continue;
+            }
+            const row = program.delivery(id);
+            if (table.at(row.seen.position) === 0) {
+                continue;
+            }
+            this.views.replace(row.seen.position, 0);
+            for (let j: uint32 = 0; j < row.functions.count; j += 1) {
+                this.suffix.replace(program.at(row.functions, j).position, 0);
+            }
+        }
+        // Only bindings still represented by native methods belong to a class.
+        for (let i: uint32 = 0; i < this.heads.count(); i += 1) {
+            let previous: uint32 = 0;
+            let cursor = this.heads.at(i);
+            while (cursor !== 0) {
+                const next = this.after(cursor);
+                if (this.method(cursor - 1)) {
+                    previous = cursor;
+                } else if (previous === 0) {
+                    this.heads.replace(i, next);
+                } else {
+                    this.next.replace(previous - 1, next);
+                }
+                cursor = next;
+            }
+        }
+    }
+
+    direct(type: TypeId): DeliveryId | null {
+        const first = this.views.at(type.position);
+        return first === 0 ? null : new Id<DeliveryKey>(first - 1);
     }
 
     maker(type: TypeId): InstanceId | null {

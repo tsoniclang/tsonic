@@ -98,6 +98,22 @@ test("a drop that mutates a field of a borrowed owner receives the object", asyn
     assert.doesNotMatch(text, /const box = \[value\]/);
 });
 
+test("one private delivery passes the receiver without an interface wrapper", async () => {
+    const { text, api } = await run(`
+        interface Source { value(): int32; }
+        class One implements Source {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            value(): int32 { return this.n; }
+        }
+        function read(s: Source): int32 { return s.value(); }
+        export function run(n: int32): int32 { const s = new One(n); return read(s); }
+    `);
+    assert.equal(api.run(4), 4);
+    assert.match(text, /return read\(s\);/);
+    assert.doesNotMatch(text, /_view|\$m0|\.methods/);
+});
+
 test("two private deliveries use their selected receiver method", async () => {
     const { text, api } = await run(`
         interface Shape { area():int32 }

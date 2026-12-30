@@ -4,7 +4,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Call } from "@core/bodies/expressions";
 import { MachineTarget } from "@core/operations/machine";
-import type { ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
+import type { ClosureKey, ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { CallSignature } from "@core/storage/signature";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -39,6 +39,17 @@ function resultKey(source: Source, target: Invocation): boolean {
     return replaceable(types, types.resultType(signature), types.resultBinding(signature).access);
 }
 
+export function directSlot(source: Source, call: Call<Use, Invocation>): InstanceId | null {
+    const target: borrow<Target> = call.target.target;
+    const signature = call.target.signature;
+    if (!is<DispatchSlot>(target) || !is<CallSignature>(signature)) {
+        return null;
+    }
+    const type = source.program.input(source.program.at(signature.inputs, 0)).type;
+    const view = source.layout.classes.direct(type);
+    return view === null ? null : source.program.at(source.program.delivery(view).functions, target.position);
+}
+
 function nativeTarget(
     frame: mut<Frame>,
     source: Source,
@@ -54,6 +65,14 @@ function nativeTarget(
     if (is<DispatchSlot>(target)) {
         const first: uint32 = call.callee === null ? 0 : 1;
         const receiver = rowAt(inputs, first).value;
+        const slot = directSlot(source, call);
+        if (slot !== null) {
+            if (source.layout.classes.method(slot.position)) {
+                return member(frame.link.tree, receiver, source.layout.classes.name(source.program, slot));
+            }
+            const binding = frame.link.instance(source.program, slot);
+            return reference(frame.link.tree, binding);
+        }
         const table = member(frame.link.tree, receiver, methodsName);
         return member(frame.link.tree, table, memberName(target.position));
     }
@@ -100,6 +119,13 @@ export function invoke(
             continue;
         }
         if (i === first && is<DispatchSlot>(target)) {
+            const slot = directSlot(source, call);
+            if (slot !== null) {
+                if (!source.layout.classes.method(slot.position)) {
+                    args.append(item.value);
+                }
+                continue;
+            }
             const signature = call.target.signature;
             if (!is<CallSignature>(signature)) {
                 throw new Error("A dispatch slot needs its receiver signature");

@@ -110,7 +110,7 @@ import { formatted, joined } from "../values/text.js";
 import { active, present, untagged } from "../values/union.js";
 import { buildView } from "../values/view.js";
 import { checkBound } from "./bounds.js";
-import { invoke } from "./calls.js";
+import { directSlot, invoke } from "./calls.js";
 import { directMachine } from "./machine.js";
 import { closure } from "./closures.js";
 import { appendRange, directList, installField } from "./construction.js";
@@ -641,7 +641,7 @@ export function writeCall(
     let barrier =
         constraint !== null ||
         !quiet(frame, source, node.handoff) ||
-        is<DispatchSlot>(target) ||
+        (is<DispatchSlot>(target) && directSlot(source, node) === null) ||
         (is<MachineTarget>(target) && !directMachine(source, target, source.body.expression(id).type)) ||
         is<Submissions>(kernel) ||
         (callee !== null && is<Forward>(kernel));

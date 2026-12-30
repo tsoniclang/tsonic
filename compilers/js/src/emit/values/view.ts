@@ -28,6 +28,9 @@ export function viewName(program: Program, id: DeliveryId): string {
 }
 
 export function buildView(frame: mut<Frame>, source: Source, id: DeliveryId, value: Stored): ExpressionId {
+    if (source.layout.classes.direct(source.program.delivery(id).seen) !== null) {
+        return value.value;
+    }
     const target = frame.link.view(id, viewName(source.program, id));
     const methods = reference(frame.link.tree, target);
     let fields = new IdList<FieldValue>();
