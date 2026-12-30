@@ -225,6 +225,7 @@ export function foldedDecision(api) {
         for (const row of tree.expressions) {
             const value = row.kind.value;
             if (value?.constant && value.install) {
+                assert.equal(api.phaseName(row.site.phases[value.install.phase]), "Install");
                 literals.push(value);
             }
         }
