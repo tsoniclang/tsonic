@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: First store and compound read, compute and write
+ * Hold a reserved receiver for the initializer with the same pin as a deferred mutable argument.
+ * Release it before the store. Neither its selection nor its pin invokes the mutable accessor.
  * Excludes: Deciding releases
  */
 

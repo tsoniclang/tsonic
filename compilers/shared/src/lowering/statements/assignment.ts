@@ -40,8 +40,8 @@ import { predicate } from "../values/conditions.js";
 import { destinationRoot, expression, granted, supplied } from "../expressions/expressions.js";
 import type { Frame } from "../frame/frame.js";
 import { partsOf } from "../calls/joining.js";
-import { pinParent, unpin } from "../places/pins.js";
-import { projected, through } from "../places/places.js";
+import { hold as reserve, pinParent, unpin } from "../places/pins.js";
+import { named, projected, rootOf, through } from "../places/places.js";
 import { test, widenInput, widenArm } from "../places/unions.js";
 import { copied, deliverSlot, read, viewed } from "../places/transfers.js";
 import { operand } from "../values/values.js";
@@ -313,8 +313,19 @@ export function assign(
         }
         const local = rows.locals.at(action.local);
         const source = rows.expressions.at(initial);
+        const base = action.reserved;
+        let pin: SlotId | null = null;
+        if (base !== null) {
+            const root = named(frame, rows, rootOf(frame, rows, base));
+            if (root === null) {
+                throw new Error("Expected a stable assignment receiver");
+            }
+            const place = projected(frame, rows, base, root, false);
+            pin = reserve(frame, rows.expressions.at(base).node, place);
+        }
         const input = granted(frame, rows, initial, local.content);
         const value = widenInput(frame, source, local.type, input);
+        unpin(frame, node, pin);
         if (frame.stopped()) {
             return;
         }
