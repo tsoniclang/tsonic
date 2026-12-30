@@ -17,6 +17,8 @@ differ. A constructor that always returns `int32` is enough to show why.
    selects the next alternative. Missing input suspends the decision. Invalid
    applications, incompatible answers, cycles and exhausted work report an
    error. Only impossibility selects the false arm of a conditional alias.
+   In `typefn<1, A | B>` each admitted argument must yield a result satisfying
+   A or B, and the successful alternative may vary with the argument.
 4. **Identify the term independently of its proof.** Normalize arguments in
    order and substitute by binder identity. `two(N)` at two sites can denote
    one calculation. Each request keeps its own location, effects and failures.
@@ -28,6 +30,9 @@ differ. A constructor that always returns `int32` is enough to show why.
    layout. `V.zero()` becomes the selected ordinary call. A test on a stored
    union can still branch on its existing tag. No proof, dictionary or lookup
    of a condition at run time is needed.
+   All four writers receive closed instances, ordinary calls and existing
+   tag tests. Rust, C# and Mojo must check the static domain before reading
+   a native integer argument, while JavaScript needs no new operation.
 
 ## Consequences
 
