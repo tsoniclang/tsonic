@@ -1,6 +1,7 @@
 import { rolePointer } from "@source/facts";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
+import { kindArray } from "@types/domains/domains";
 import { type borrow, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -37,6 +38,20 @@ export function nativeOwner(program: Program, id: TypeId): boolean {
 export function identity(program: Program, id: TypeId): boolean {
     const layout: borrow<ClassLayout | null> = program.classLayout(id);
     return layout !== null && layout.form.reference;
+}
+
+/** True if the emitted value has exactly this number of parts. A native structure and an identity have further fields. */
+export function wholeValue(program: Program, type: TypeId, parts: uint32): boolean {
+    if (program.types.kind(type).same(kindArray)) {
+        const size = program.types.size(program.types.extent(type));
+        return size !== null && size === parts;
+    }
+    const layout: borrow<ClassLayout | null> = program.classLayout(type);
+    if (layout !== null && (layout.form.external !== null || layout.form.reference)) {
+        return false;
+    }
+    const fields = program.fieldsOf(type);
+    return fields !== null && fields.count === parts;
 }
 
 export class FieldName implements ImplicitlyCopyable {

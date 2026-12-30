@@ -70,6 +70,7 @@ import { binding, globalName, pattern, payloadVariant, routinePath } from "./nam
 import { byteStep, character, textValue } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
+import { rustTightest } from "../tree/operator.js";
 
 export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     printExpression(out, tree, id, true);
@@ -282,7 +283,8 @@ function fallible(out: mut<Writer>, tree: Tree, row: Fallible): void {
     out.text("}");
 }
 
-function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
+// The operand of an operator. A nested operation needs a group unless it binds at least as strongly as `level`.
+function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32): void {
     const row = tree.expressions.at(id);
     if (is<Literal>(row)) {
         // Binary operands get their floating type from the operation. Only the
@@ -292,7 +294,7 @@ function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const grouped =
         is<Cast | Minus | Remap | IfValue | Fallible | TailValue>(row) ||
         (is<Extract>(row) && row.consume) ||
-        (is<Binary>(row) && !row.operator.method);
+        (is<Binary>(row) && !row.operator.method && row.operator.level() < level);
     if (grouped) {
         out.text("(");
     }
@@ -311,11 +313,12 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
         out.text(")");
         return;
     }
-    operand(out, tree, row.left);
+    const level = row.operator.level();
+    operand(out, tree, row.left, row.operator.compares() ? level + 1 : level);
     out.text(" ");
     out.text(row.operator.text);
     out.text(" ");
-    operand(out, tree, row.right);
+    operand(out, tree, row.right, level + 1);
 }
 function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressions.at(id);
@@ -343,11 +346,11 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
         expression(out, tree, row.place);
     } else if (is<Load>(row)) {
         out.text("*");
-        operand(out, tree, row.pointer);
+        operand(out, tree, row.pointer, rustTightest);
     } else if (is<Element>(row)) {
         postfix(out, tree, row.list);
         out.text("[");
-        operand(out, tree, row.index);
+        operand(out, tree, row.index, rustTightest);
         out.text(" as usize]");
     } else {
         if (row.fixed && row.elements.count === 0) {
@@ -374,7 +377,7 @@ function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void
         out.text("()");
         return;
     }
-    operand(out, tree, is<Cast>(row) ? row.value : row.value);
+    operand(out, tree, is<Cast>(row) ? row.value : row.value, rustTightest);
     if (is<Cast>(row)) {
         out.text(concat(" as ", row.type));
     }
