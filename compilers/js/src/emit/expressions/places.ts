@@ -172,14 +172,14 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
         ready = represented(frame, source, source.body.expression(use.expression).type, home.type, ready);
     }
     if (frame.homes.unnamed(id)) {
-        ready = lentName(frame, source, use, ready);
-        if (home.mode.owned() && ready.key === null && taken(frame, source, use, id)) {
-            return ready;
+        const name = lentName(frame, source, use, ready);
+        if (home.mode.owned() && name.key === null && taken(frame, source, use, id)) {
+            return name;
         }
-        if (standsFor(frame, source, use, id, ready)) {
-            const loaded = load(frame, ready);
-            frame.homes.alias(id, ready.value, ready.key, loaded);
-            return ready;
+        if (standsFor(frame, source, use, id, name)) {
+            const loaded = load(frame, name);
+            frame.homes.alias(id, name.value, name.key, loaded);
+            return name;
         }
         frame.homes.restore(id);
     }
@@ -259,6 +259,10 @@ function standsFor(frame: Frame, source: Source, use: Use, id: BindingRef, value
     }
     if (!home.mode.owned()) {
         return true;
+    }
+    // The end of the home can stand after the arm, where a name of the arm is unknown.
+    if (frame.armDepth !== 0 && source.layout.releasing.has(home.type) && source.ends(id)) {
+        return false;
     }
     return !home.mutable && (!is<MoveValue>(use.access) || !tree.isName(value.value));
 }
