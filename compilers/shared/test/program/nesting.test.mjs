@@ -816,7 +816,7 @@ test("an unchanged present payload names the acquisition on the coalescence", ()
     assert.notDeepEqual(value.acquire, value.fallback.take);
 });
 
-test("the result of a nested coalescence is saved separately from the payload it takes", () => {
+test("nested coalescence takes each present payload once and ends only the surviving owner", () => {
     const body = compile(`
         class Mark {
             n: int32;
@@ -836,9 +836,16 @@ test("the result of a nested coalescence is saved separately from the payload it
     const inner = body.expression(use).value;
     assert.ok(inner.acquire);
     assert.ok(outer.value.acquire);
-    assert.ok(use.save);
-    assert.ok(inner.left.save);
-    assert.notDeepEqual(use.save, inner.left.save);
+    assert.notDeepEqual(inner.acquire, outer.value.acquire);
+    for (const row of joins) {
+        decision(body, row.value.left);
+        assert.equal(row.value.acquire.node.value.position, row.position);
+        assert.equal(api.phaseName(body.event(row.value.acquire).phase), "Acquire");
+        assert.equal(row.value.left.save, null);
+    }
+    const [declaration] = body.named("declare");
+    const owner = declaration.value.binding;
+    assert.equal(api.bindingAt(body.sample, owner).name, "got");
     for (const keep of [false, true]) {
         const cleanup = api.cleanupOf(body.sample, keep);
         const ends = [
@@ -848,7 +855,10 @@ test("the result of a nested coalescence is saved separately from the payload it
                 .filter(step => api.variantStep(step) === "Action")
                 .map(step => step.value),
         ].filter(end => api.variantWork(end.work) === "EndValue");
-        assert.ok(ends.some(end => end.work.value.value.root.value.position === use.save.position));
+        assert.deepEqual(
+            ends.map(end => end.work.value.value.root.value),
+            [owner],
+        );
     }
 });
 

@@ -90,6 +90,42 @@ export function compoundStores(compile, client) {
 }
 
 export function installedResults(compile, client) {
+    test("a coalesced owner survives failure of a later argument in its own home", () => {
+        const api = client();
+        const body = compile(`
+            class Mark {
+                n: int32;
+                constructor(n: int32) { this.n = n; }
+                @drop end(this: mut<Mark>): void { this.n = 0; }
+            }
+            function maybe(on: boolean): Mark | null { return on ? new Mark(3) : null; }
+            function next(on: boolean): int32 { if (on) throw new Error("next"); return 2; }
+            function take(x: owned<Mark>, n: int32): int32 { return x.n + n; }
+            export function run(on: boolean): int32 {
+                return take(maybe(on) ?? maybe(!on) ?? new Mark(6), next(on));
+            }
+        `)();
+        const call = body.named("call").find(row => row.value.inputs.length === 2);
+        const [joined, later] = call.value.inputs;
+        const outer = body.expression(joined).value;
+        assert.ok(outer.acquire);
+        assert.ok(body.expression(outer.left).value.acquire);
+        assert.ok(joined.save);
+        assert.notDeepEqual(joined.save, outer.left.save);
+        assert.equal(body.expression(later).name, "call");
+        for (const keep of [true, false]) {
+            const cleanup = api.cleanupOf(body.sample, keep);
+            const ends = [
+                ...cleanup.regions.flatMap(region => region?.form.value.ends ?? []),
+                ...cleanup.generals
+                    .flatMap(plan => plan.steps)
+                    .filter(step => api.variantStep(step) === "Action")
+                    .map(step => step.value),
+            ].filter(end => api.variantWork(end.work) === "EndValue");
+            assert.ok(ends.some(end => end.work.value.value.root.value.position === joined.save.position));
+        }
+    });
+
     test("an owned spread supplies the discarded part as well as the installed part", () => {
         const api = client();
         const body = compile(`

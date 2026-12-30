@@ -84,7 +84,7 @@ export class Sources {
     private translated: Uint32Vector;
     private marked: IdList<Declaration>;
     // Those whose check gave a finding.
-    private refused: IdList<Declaration>;
+    private refused: PairIndex;
     saving: boolean;
     applied: boolean;
     // The constants have run, so every value is there.
@@ -97,7 +97,7 @@ export class Sources {
         this.retired = null;
         this.translated = new Uint32Vector(0xffff_ffff);
         this.marked = new IdList<Declaration>();
-        this.refused = new IdList<Declaration>();
+        this.refused = new PairIndex();
         this.saving = false;
         this.applied = false;
         this.settled = false;
@@ -156,6 +156,9 @@ export class Sources {
     }
 
     finished(id: DeclarationId): boolean {
+        if (this.refused.lookup(id.position, 0) !== null) {
+            return true;
+        }
         if (this.has(id)) {
             return !this.at(id).rows().awaiting;
         }
@@ -212,12 +215,9 @@ export class Sources {
         if (this.refused.count() === 0) {
             return;
         }
-        let left = new PairIndex();
-        for (let i: uint32 = 0; i < this.refused.count(); i += 1) {
-            left.insert(this.refused.at(i).position, 0, 0);
-        }
-        this.refused = new IdList<Declaration>();
-        this.without(left);
+        const refused = move(this.refused);
+        this.refused = new PairIndex();
+        this.without(refused);
     }
 
     selected(): IdList<Declaration> {
@@ -243,7 +243,7 @@ export class Sources {
         const before = reports.findingCount();
         const source = check(demand.bindings, headers, id, reports);
         if (reports.findingCount() !== before) {
-            this.refused.append(id);
+            this.refused.insert(id.position, 0, 0);
         }
         if (is<Unresolved>(source)) {
             throw new Error("A function without a result in a program");

@@ -996,7 +996,19 @@ export async function conditionalStorage(api) {
     const source = await readFile("test/cases/corpus/unions/narrow-loans/narrow-loans-to-scalars.ts", "utf8");
     const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
     const kinds = new Set();
-    for (const plan of api.textFullCleanup(body).generals) {
+    const cleanup = api.textFullCleanup(body);
+    const guarded = work => {
+        const kind = api.variantWork(work);
+        const ref = kind === "EndValue" ? work.value.value.root.value : work.value.binding;
+        assert.equal(api.textBinding(body, ref.position).storage.conditional, true);
+        kinds.add(kind);
+    };
+    for (const end of orderedEnds(api, cleanup)) {
+        if (end.condition !== null) {
+            guarded(end.work);
+        }
+    }
+    for (const plan of cleanup.generals) {
         for (const step of plan.steps) {
             if (api.variantStep(step) !== "Guarded" || !step.value.yes) {
                 continue;
@@ -1004,14 +1016,10 @@ export async function conditionalStorage(api) {
             const action = plan.steps[step.value.yes.position].value;
             assert.deepEqual(step.value.join, step.value.no);
             assert.deepEqual(step.value.join, action.success);
-            const end = action.work;
-            const kind = api.variantWork(end);
-            const ref = kind === "EndValue" ? end.value.value.root.value : end.value.binding;
-            assert.equal(api.textBinding(body, ref.position).storage.conditional, true);
-            kinds.add(kind);
+            guarded(action.work);
         }
     }
-    assert.deepEqual(kinds, new Set(["EndValue", "ReleaseStorage"]));
+    assert.ok(kinds.has("ReleaseStorage"));
 
     for (const test of ["flag && ", ""]) {
         const example = `
@@ -1025,5 +1033,9 @@ export async function conditionalStorage(api) {
         const ref = ends[0].work.value.value.root.value;
         assert.equal(ends[0].condition !== null, test !== "");
         assert.equal(api.textBinding(one, ref.position).storage.conditional, test !== "");
+        if (ends[0].condition !== null) {
+            kinds.add(api.variantWork(ends[0].work));
+        }
     }
+    assert.deepEqual(kinds, new Set(["EndValue", "ReleaseStorage"]));
 }
