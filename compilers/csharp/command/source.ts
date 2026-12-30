@@ -1,7 +1,6 @@
 import { realpathSync } from "node:fs";
 import { join as joinPath } from "node:path";
 import { runtime } from "../reader/tool";
-import { inspectFields } from "../reader/packages/assets";
 import type { Inputs } from "../reader/packages/record";
 import { targetFramework } from "../reader/packages/sdk";
 import { content } from "../reader/packages/digest";
@@ -11,6 +10,7 @@ import { jsonOf } from "@command/package/metadata";
 import type { Question, Use } from "@command/project/question";
 import { listed, quoted } from "@command/output/json";
 import { holds } from "@command/settings/paths";
+import { sourceReport } from "./inspection";
 import { RawSources } from "./raw";
 import type { ProjectFiles, Providers } from "./providers";
 
@@ -177,17 +177,16 @@ function inspect(inputs: Inputs, providers: mut<Providers>, graph: Graph, source
     }
     let request: string[] = [listed(graph.scopes), listed(graph.imports)];
     let seen = new Set<string>();
+    let files = [...graph.paths];
     for (const file of inputs.files) {
         if (file.role === "compile" && seen.insert(file.path)) {
             request.push(file.path);
+            files.push(file.path);
             sources.raw.references.push(file.path);
         }
     }
     providers.inputs.insert(tool);
-    const lines = inspectFields(sdk.tools, "--sources", tool, [], [request.join("\u0000")]);
-    if (lines.len() !== 0 && lines[0] === "error") {
-        throw new Error(lines.join("\n"));
-    }
+    const lines = sourceReport(inputs.project, sdk.tools, tool, request.join("\u0000"), files);
     if (lines.len() !== graph.paths.len() + graph.keys.len() + 2) {
         throw new Error("Incomplete SDK source report");
     }

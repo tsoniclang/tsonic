@@ -17,9 +17,9 @@ const approved = [
     ],
     [
         "reader/tool.rs",
-        728,
-        "100f8a7b315cef2bb53506c8060c6476724f8f49d896b3d153edd724a038efcb",
-        "Claude 2026-12-30, Ada A-3327, Rust LLD 6. One question per tool, a graph kept with its inputs, crates.io archives.",
+        916,
+        "1a8ce101d39db4be1b64fdc3d00cde1a568d7cedf8e1a8e9451a4973d599f6a3",
+        "Claude 2026-12-30, Rust LLD 6. Jeswin decided that one approval is enough for this state. Questions, places and inputs of the stored documents.",
     ],
     [
         "runtime/async/sequence.rs",

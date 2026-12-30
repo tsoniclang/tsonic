@@ -1,6 +1,5 @@
 // The numbers and texts in the content of an entry.
 // Design: Shared HLD, writers.md, "Reusing native inspection documents".
-import { fromBytes, toBytes } from "common:text";
 
 /** Adds a number in as few bytes as it needs. */
 export function append(out: mut<uint8[]>, value: uint32): void {
@@ -14,7 +13,7 @@ export function append(out: mut<uint8[]>, value: uint32): void {
 
 /** Adds the length of a text and its bytes. */
 export function appendText(out: mut<uint8[]>, text: string): void {
-    const bytes = toBytes(text);
+    const bytes = text.toBytes();
     append(out, bytes.len());
     for (const byte of bytes) {
         out.push(byte);

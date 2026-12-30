@@ -621,9 +621,13 @@ test("standard imports require matching sources and target libraries", () => {
     mkdirSync(join(installed, "bin"));
     writeFileSync(join(source, "lib.rs"), "");
     symlinkSync(env.RUSTC, join(installed, "bin/rustc"));
-    writeFileSync(join(installed, "bin/rustdoc"), version + 'for out do :; done\necho "{}" > "$out/core.json"\n', {
-        mode: 0o755,
-    });
+    writeFileSync(
+        join(installed, "bin/rustdoc"),
+        version + 'while [ "$1" != -o ]; do shift; done\necho "{}" > "$2/core.json"\n',
+        {
+            mode: 0o755,
+        },
+    );
     assert.match(read()[0], /Missing Rust target libraries/);
     mkdirSync(join(installed, "lib/rustlib/test-host/lib"), { recursive: true });
     assert.equal(read()[0], "");

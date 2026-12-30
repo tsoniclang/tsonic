@@ -4,7 +4,7 @@
 import { Bindings } from "./bindings";
 import { ConditionEvidence, evidence } from "./conditions";
 import { dirname } from "node:path";
-import { DocFunction, DocInput, DocModule, DocParameter, DocStruct, documentOf, SourceDocuments } from "./document";
+import { DocFunction, DocInput, DocModule, DocParameter, DocStruct, Documents, PackageDocuments } from "./document";
 import { find, Installation } from "./find";
 import { Omission, wholeNumbers } from "./forms";
 import { freeName, functionId, has, modulePath } from "./homes";
@@ -13,7 +13,7 @@ import { CallForm, Overload, overloadsOf, scalarCasts, scalarKeeps } from "./ove
 import { SourceHandle, sourceHandle, sourceMember } from "./structures";
 import { typeText } from "./signatures";
 import { independent, needsNothing, pinned, scalarCast, scalarKeep } from "./standard";
-import { contentOf, runtime, searched } from "./tool";
+import { contentOf, searched } from "./tool";
 
 // A function: its text in Tsonic, whether it can fail, which inputs it changes, and the condition evidence supplied by Mojo.
 export class DescribedFunction {
@@ -261,18 +261,16 @@ function retain(
 }
 
 export class Descriptions {
-    private folder: string;
     private folders: string[];
-    private sources: SourceDocuments;
+    private sources: origins<PackageDocuments, supplied>;
     private libraries: Map<string, Library | NotFound>;
     readonly installation: Installation;
     modules: Map<string, DescribedModule>;
 
-    constructor(folder: string, inputs: mut<string[]>) {
-        this.folder = folder;
+    constructor(folder: string, inputs: mut<string[]>, supplied: owned<Documents>) {
         this.installation = new Installation(folder, inputs);
         this.folders = searched(folder);
-        this.sources = new SourceDocuments(folder, runtime());
+        this.sources = new PackageDocuments(move(supplied));
         this.libraries = new Map<string, Library | NotFound>();
         this.modules = new Map<string, DescribedModule>();
     }
@@ -302,7 +300,7 @@ export class Descriptions {
             const own = found.name === "std" ? pinned : this.installation.version(found.name);
             try {
                 const identity = new PackageIdentity(found.name, own, contentOf(found.path));
-                this.libraries.set(found.path, new Library(identity, documentOf(this.folder, found.path)));
+                this.libraries.set(found.path, new Library(identity, this.sources.installed(found.path)));
                 reader.packages.push(identity);
             } catch (error) {
                 this.libraries.set(found.path, unreadable(found.path, error.message));

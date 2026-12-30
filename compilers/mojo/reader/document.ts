@@ -3,7 +3,6 @@
 // Design: LLD 06 section 3.
 import { existsSync } from "node:fs";
 import { dirname, join as joinPath } from "node:path";
-import { documentation } from "./tool";
 import { has, modulePath } from "./homes";
 import { ObjectValue, Value, jsonOf } from "@command/package/metadata";
 
@@ -386,26 +385,33 @@ function bounds(row: ObjectValue, names: string[], owner: SourcePackage, paths: 
     }
 }
 
-export class SourceDocuments {
-    private readonly folder: string;
-    private readonly beside: string;
+/** Where the reader gets what `mojo doc` prints. The command supplies it. */
+export interface Documents {
+    /**
+     * The document of an installed package, or of a source file if `root` is not empty. `root` is the outermost folder of
+     * the package with the file. Fails with the text of Mojo.
+     */
+    printed(this: mut<this>, path: string, root: string): string;
+}
+
+export class PackageDocuments {
+    private supplied: Documents;
     private rows: Map<string, ObjectValue>;
 
-    constructor(folder: string, beside: string) {
-        this.folder = folder;
-        this.beside = beside;
+    constructor(supplied: owned<Documents>) {
+        this.supplied = move(supplied);
         this.rows = new Map<string, ObjectValue>();
     }
 
-    private read(this: mut<SourceDocuments>, path: string, inputs: mut<string[]>): void {
+    private read(this: mut<PackageDocuments>, path: string, inputs: mut<string[]>): void {
         if (!this.rows.containsKey(path)) {
             inputs.push(path);
-            this.rows.set(path, jsonOf(documentation(this.folder, path, this.beside)));
+            this.rows.set(path, jsonOf(this.supplied.printed(path, new SourcePackage(path).root)));
         }
     }
 
     source(
-        this: mut<SourceDocuments>,
+        this: mut<PackageDocuments>,
         path: string,
         module: string,
         names: string[],
@@ -442,17 +448,17 @@ export class SourceDocuments {
         const declared = owner.prefix.isEmpty() ? name : modulePath(owner.prefix.split("/").slice(1).join("."), name);
         return [new DocModule(declared, source, callbacks, module)];
     }
-}
 
-// The modules of an installed package, in the order of the text.
-export function documentOf(folder: string, path: string): DocModule[] {
-    const whole = jsonOf(documentation(folder, path, ""));
-    let modules: DocModule[] = [];
-    const row: borrow<ObjectValue | null> = whole.object("decl");
-    if (row !== null) {
-        let callbacks = new Set<string>();
-        traits(row, "", callbacks);
-        collect(row, "", modules, callbacks);
+    /** The modules of an installed package. */
+    installed(this: mut<PackageDocuments>, path: string): DocModule[] {
+        const whole = jsonOf(this.supplied.printed(path, ""));
+        let modules: DocModule[] = [];
+        const row: borrow<ObjectValue | null> = whole.object("decl");
+        if (row !== null) {
+            let callbacks = new Set<string>();
+            traits(row, "", callbacks);
+            collect(row, "", modules, callbacks);
+        }
+        return move(modules);
     }
-    return move(modules);
 }
