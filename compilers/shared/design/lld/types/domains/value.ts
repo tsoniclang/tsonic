@@ -10,6 +10,11 @@ import { type NumericDomain } from "../../names/declarations/standard.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { NumericBits } from "../../platform/bits.js";
 
+// A literal in a char position must contain exactly one Unicode scalar.
+export function oneCharacter(value: string): Scalar | null {
+    design();
+}
+
 export function scalarValue(code: uint32): boolean {
     design();
 }

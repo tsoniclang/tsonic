@@ -1,5 +1,7 @@
 /** [lld]
  * Data and work: Typed static literal or a prerequisite
+ * Use the expected static domain before forming a text literal. Share the one-scalar
+ * check with value conversion. Keep string contents unchanged.
  * Excludes: reading runtime values
  */
 

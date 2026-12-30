@@ -266,6 +266,10 @@ export class Bindings {
     ownerOf(node: NodeId): DeclarationId | null {
         design();
     }
+    hole(site: NodeId): boolean {
+        design();
+    }
+
     wildcardOwner(site: NodeId): NodeId | null {
         design();
     }

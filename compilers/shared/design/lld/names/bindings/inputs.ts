@@ -90,6 +90,15 @@ export class Inputs {
         design();
     }
 
+    // Preserve holes for signature formation separately from pattern wildcards.
+    markHole(this: mut<Inputs>, site: NodeId): void {
+        design();
+    }
+
+    hole(site: NodeId): boolean {
+        design();
+    }
+
     wildcard(site: NodeId): NodeId | null {
         design();
     }

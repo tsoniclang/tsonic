@@ -170,6 +170,11 @@ export function libraryKind(declaration: CoreDeclaration): Kind {
     design();
 }
 
+// Static arguments include every fixed-width integer, boolean, char and string.
+export function staticKind(kind: Kind): boolean {
+    design();
+}
+
 export function atomicDomain(kind: Kind): boolean {
     design();
 }

@@ -151,6 +151,18 @@ export class Substitutions {
         design();
     }
 
+    // Open a concrete constructor directly using the same work list as an indirect application.
+    apply(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        constructor: TypeId,
+        actuals: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        design();
+    }
+
     project(
         this: mut<Substitutions>,
         types: mut<Types>,

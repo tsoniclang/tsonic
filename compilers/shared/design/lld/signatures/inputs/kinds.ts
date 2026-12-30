@@ -8,9 +8,13 @@
  * Bind each explicit hole to a fresh entry of the nearest application in order.
  * Retain fixed actuals and obligations depending on holes. Do not fill an explicit
  * hole with a default. A supplied naked head offers all its declared positions.
+ * Use Annotations for a labelled entry's parameter, never its ordinal in a nested tuple.
+ * Anonymous numeric entries follow the explicit entries of the declaration. Distinguish a
+ * constructor's parameter kinds and result kind in the overload shape, independently of labels.
  * Excludes: deriving conformance, ranking overloads and committing trial substitutions
  */
 
+import type { Annotations } from "./type-syntax.js";
 import type { Domain } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { type TypeId, Variable } from "../../types/rows/type-rows.js";
@@ -65,6 +69,7 @@ export class Kinds {
         bindings: Bindings,
         types: mut<Types>,
         owner: DeclarationId,
+        annotations: Annotations,
         reports: mut<Reports>,
     ): boolean {
         design();
@@ -89,7 +94,7 @@ export class Kinds {
         design();
     }
 
-    expectDefault(this: mut<Kinds>, bindings: Bindings, binder: NodeId, application: Application): void {
+    expectDefault(this: mut<Kinds>, bindings: Bindings, types: Types, binder: NodeId, application: Application): void {
         design();
     }
 

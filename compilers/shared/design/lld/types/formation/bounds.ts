@@ -148,6 +148,11 @@ export class TypeBounds {
         design();
     }
 
+    // Install the normalized result promise once the entire tuple has domains.
+    declarePromise(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, predicate: TypeId): void {
+        design();
+    }
+
     domain(owner: DeclarationId, position: uint32): Domain {
         design();
     }

@@ -9,6 +9,7 @@
  */
 
 import type { Reports } from "../../diagnostics/reports.js";
+import type { Inputs } from "./inputs.js";
 import { design } from "../../design.js";
 import { type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { NameId, NodeId } from "../../syntax/nodes/node.js";
@@ -67,7 +68,7 @@ export class TypeScopes {
         design();
     }
 
-    enter(this: mut<TypeScopes>, syntax: Syntax, site: NodeId, reports: mut<Reports>): boolean {
+    enter(this: mut<TypeScopes>, syntax: Syntax, site: NodeId, inputs: mut<Inputs>, reports: mut<Reports>): boolean {
         design();
     }
 
@@ -76,10 +77,6 @@ export class TypeScopes {
     }
 
     known(name: NameId): boolean {
-        design();
-    }
-
-    hole(site: NodeId): boolean {
         design();
     }
 }
