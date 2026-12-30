@@ -17,7 +17,7 @@ export class Order {
     declared: Uint32Vector;
     /** [lld] By binding: the number of the last use of the whole value. */
     whole: Uint32Vector;
-    /** [lld] By binding: one if a store writes into it. */
+    /** [lld] By binding: the number of the last store into it, or zero. */
     refilled: Uint32Vector;
     /** [lld] The owner of every field that leaves. */
     moves: Uint32Vector;
