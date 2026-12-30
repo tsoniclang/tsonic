@@ -192,6 +192,12 @@ export class Layout {
         return row;
     }
     readonly releasing: origins<Releasing, selection>;
+    private partners: Uint32Vector;
+    /** The other union with the same enum, with or without `null`. The type itself without one. */
+    partner(type: TypeId): TypeId {
+        const found = this.partners.at(type.position);
+        return found === 0 ? type : new Id<TypeRow>(found - 1);
+    }
 
     constructor(
         program: Program,
@@ -225,6 +231,16 @@ export class Layout {
         const contents: borrow<TypeContents> = selection.facts.contents;
         let local = zeros(program.types.count());
         let native = zeros(program.types.count());
+        let partners = zeros(program.types.count());
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            const present = program.types.withoutAbsence(type);
+            if (!present.same(type)) {
+                partners.replace(i, present.position + 1);
+                partners.replace(present.position, i + 1);
+            }
+        }
+        this.partners = move(partners);
         // Unlock and make a last-owner transition at the exact planned edge,
         // including when the payload has no hook of its own.
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {

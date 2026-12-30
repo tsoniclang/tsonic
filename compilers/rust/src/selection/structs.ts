@@ -225,10 +225,12 @@ export class OutputStructs {
     }
 
     private include(this: mut<OutputStructs>, program: Program, id: TypeId): void {
-        if (this.known.at(id.position) !== 0) {
+        // A union and the same union with null have one enum.
+        const named = program.types.withoutAbsence(id).position;
+        if (this.known.at(named) !== 0) {
             return;
         }
-        this.known.replace(id.position, 1);
+        this.known.replace(named, 1);
         if (
             program.types.kind(id).same(kindInterface) ||
             program.types.kind(id).same(kindCallable) ||
