@@ -85,6 +85,7 @@ export class Layouts {
         design();
     }
 
+    /** [lld] The step is `declaredStep` of the original declaration for a class, and `namedStep` of the names of the type for a record. */
     field(headers: Headers, type: TypeId, position: uint32): Field {
         design();
     }

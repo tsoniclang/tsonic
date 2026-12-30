@@ -10,6 +10,7 @@ import type { InstanceId } from "./key.js";
 import type { DeviceClass } from "../../source/external.js";
 import type { Category, RuntimeRole } from "../../source/facts.js";
 import type { Origin } from "./origin.js";
+import type { StepId } from "../../types/domains/steps.js";
 import type { CallSignature } from "./signature.js";
 import type { Run, ProgramPool } from "./run.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
@@ -38,13 +39,16 @@ export class FieldDeclaration implements ImplicitlyCopyable {
 
 export class Field implements ImplicitlyCopyable {
     readonly origin: Origin | null;
+    /** [lld] The step of this field on the way to a loan, as `ResultBinding.field` gives it. A target finds with it which field of a
+     * closed type an input lends to. */
+    readonly step: StepId;
     readonly name: string;
     readonly type: TypeId;
     readonly content: PassingMode;
     readonly frozen: boolean;
     readonly restricted: boolean;
 
-    constructor(declaration: FieldDeclaration | null, name: string, type: TypeId, content: PassingMode) {
+    constructor(declaration: FieldDeclaration | null, step: StepId, name: string, type: TypeId, content: PassingMode) {
         design();
     }
 }
