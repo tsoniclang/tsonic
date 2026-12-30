@@ -1,9 +1,8 @@
-import type { Event } from "@program/targets/control/events";
-import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Traversal } from "@core/bodies/statements";
-import type { Use, ItemDelivery, Suspension } from "@program/targets/control/events";
+import type { Use, Suspension, ItemDelivery, Event } from "@program/targets/control/events";
+import { design } from "../../../design.js";
 
 /** [lld] Use the selected elements, scalars, cursor call or producer request once. Await only the named waiting request. Protect the request at its own event. Keep the bool of a native advance distinct from the item. Its out slot is visible after a protected call. An async cursor protects the await once. The expression that starts the advance has its own boundaries. The cursor advance supplies the test, distinct from the request. Its null observation is evaluated once. */
 export function request(
@@ -37,11 +36,6 @@ export function close(
     loop: Traversal<Use, Suspension, ItemDelivery>,
     value: uint32,
 ): void {
-    design();
-}
-
-/** [lld] Bind a retained loan under the original name. Its ordinary place reads use the descriptor's Value. This is an alias, so never allocate a new cell for the referent. */
-export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32): void {
     design();
 }
 

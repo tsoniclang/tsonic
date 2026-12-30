@@ -98,6 +98,18 @@ re-entry on each loop visit. A region with no lexical declaration has
 its initial values in the fresh routine prologue. Preserve these homes
 across suspension. No second traversal of the body is needed.
 
+`InitialFlag.initialRead` permits omission of the initial write only
+when false. C# checks a `finally` from the assignment state before
+its `try`, so emit the supplied initial value at declaration. A write
+in the `try` alone would cause CS0165. `rewritten` distinguishes a
+second assignment on a reachable path. Both cases use an ordinary
+`bool` local in C#. A `const` cannot receive even one later write.
+
+`Guarded.join` identifies a common continuation within a general plan.
+Addressing each reached step by plan and position already gives both
+arms one label for that continuation. Keep the label distinct from the
+entry’s final destination. A null join requires no extra label.
+
 At a named normal completion enter its selected `Path` once. A local
 continuation has no such work. A value that precedes the entry must
 be evaluated before the entry. Installation in a replacement plan

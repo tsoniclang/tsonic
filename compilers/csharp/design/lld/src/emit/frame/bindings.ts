@@ -1,13 +1,13 @@
-import type { Use } from "@program/targets/control/events";
-import { design } from "../../../design.js";
-import type { Refusal } from "@program/targets/refusal";
-import type { Binding, SelectedBody } from "@program/targets/control/bodies";
+import type { SelectedBody, Binding } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
-import type { List } from "@platform/list";
+import { design } from "../../../design.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Type } from "../../tree/type.js";
-import type { PassingMode } from "@types/rows/type-rows";
+import type { List } from "@platform/list";
+import type { Refusal } from "@program/targets/refusal";
 import type { Routine, Variable } from "../../tree/routine.js";
+import type { PassingMode } from "@types/rows/type-rows";
+import type { Use } from "@program/targets/control/events";
 
 /** [lld] Read the binding by its own body reference. No numbering relationship to a native local is assumed. */
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
@@ -89,5 +89,10 @@ function installInput(
     id: BindingRef,
     slot: uint32,
 ): void {
+    design();
+}
+
+/** [lld] One CLR span representation for read and write projections from fixed storage, stack-only parameters and local ranges. */
+export function spanType(type: Type, mutable: boolean): Type {
     design();
 }

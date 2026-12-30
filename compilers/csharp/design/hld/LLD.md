@@ -46,12 +46,30 @@ signatures, diagnostics, native callback selection or printing.
 | Instance method, operator, accessor, implementation of an interface requirement | `writeBody` | Read `signature.receiver`, owner and closed actuals. Use the member or a static helper with an explicit receiver where CLR access requires it. `emit/types/dispatch.dispatch` emits only the selected dispatch. |
 | Constructor | `writeBody` for `ConstructorBody` | Bind the supplied receiver and completion. Fields, partial construction and their failure exits follow their own points. |
 | Authored end hook or structural copy with a selected definition | `writeBody` | Use its own identity, even for a generated copy. `cleanup/ends.writeEnd` invokes the selected hook or applies structural cleanup. |
-| Local function or closure | `writeBody` for the closure number | `writeFunctionValue → emit/types/environment.environment` acquires captures at the expression. The closure definition is written separately from its selected signature. |
+| Local function or closure | `writeBody` for the closure number | `writeFunctionValue → emit/expressions/expression.environment` acquires captures at the expression. The closure definition is written separately from its selected signature. |
 | Task, including async closure | `writeBody` for `Task` | `writeWait → suspension/resume.suspend`. Use the selected executor and task convention. |
 | Generator or async generator | `writeBody` for `SequenceBody` or `AsyncSequence` | Start lazily. Use `closeUnopened`, `writeOffer`, `resume` and `closePaused` for the matching state. |
 | Specialized host forward | `writeCall → expressions/calls.invoke` | Call the reservation for `Forward.number`. `emitModule` schedules that variant independently, even when another body has identical code. |
 | Device code, placement or launch | `selection/modules.selectProgram` | [Part 9](09-kernels.md) refuses the reached demand. No substitute host method. |
 | External, machine, constant, generated boundary bridge without a selected definition | `selection/links`, `expressions/machine.emitMachine`, `emit/values/constant.constants`, `printer/projection.projections` | Use the linked target, closed instruction, constant record or selected public signature respectively. None supplies a second source of executable bodies. |
+
+## Recursion and module ownership
+
+The expression, statement and cleanup dispatchers own all recursive
+calls in their respective families. This includes type imports in
+the module order. Read downwards from the statement writer.
+
+| Owner under `emit` | Recursive work | Native operations outside the recursion |
+| --- | --- | --- |
+| `statements/statement` | Child statements, nested protection, iteration and branch bodies | `choices` evaluates tests and reserves their joins. `stores` installs pattern parts. `exits` manages pending transfers and handlers. |
+| `expressions/expression` | Child uses including coalescing, construction groups and capture values | `calls` completes observations and calls. `places` preserves an evaluated location. `construction` stages groups and installs fields. `types/environment` selects a capture home. |
+| `cleanup/entries` | Entering a cleanup, ordered and general routes, actions and their failure paths | `ordered` writes a suffix. `general` owns a prepared content call and successor jumps. `ends` emits a single duty. |
+
+`frame/bindings` chooses a range type without importing the live frame.
+`frame/frame` owns stable homes and redirects between joins and readers.
+Both suspension and statement exits use those operations. A projection
+or cleanup can select a place without invoking an expression or statement
+writer. No callback or second dispatcher connects the families.
 
 ## Body and native tree
 

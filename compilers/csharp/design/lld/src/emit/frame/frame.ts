@@ -1,17 +1,18 @@
-import type { StatementRef } from "@core/bodies/structure";
-import type { ImplicitlyCopyable } from "@platform/core";
-import type { Emission } from "@program/targets/control/bodies";
 import type { TypeId } from "@types/rows/type-rows";
-import type { Layout } from "../../layout/layout.js";
 import { Requirements } from "../../layout/requirements.js";
-import { design } from "../../../design.js";
+import type { SourceSite, Program } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
 import type { Routine } from "../../tree/routine.js";
+import type { Emission } from "@program/targets/control/bodies";
 import type { Refusal } from "@program/targets/refusal";
-import type { Type } from "../../tree/type.js";
 import type { Line, Statement } from "../../tree/statement.js";
-import type { Program, SourceSite } from "@program/rows/program";
+import type { Type } from "../../tree/type.js";
+import { design } from "../../../design.js";
 import type { Expression } from "../../tree/expression.js";
+import type { Layout } from "../../layout/layout.js";
+import type { ImplicitlyCopyable } from "@platform/core";
+import type { StatementRef } from "@core/bodies/structure";
+import type { FinalizeAt } from "@program/targets/control/events";
 
 /** [lld] One native routine, its current lexical block and the exact selected cleanup context. */
 export class Frame {
@@ -136,5 +137,36 @@ export class OpenReader {
 
 /** [lld] Execute a discarded value exactly once. Use a discard assignment for a value and a call statement for void, respecting already performed calls. */
 export function discard(frame: mut<Frame>, value: uint32): void {
+    design();
+}
+
+/** [lld] Give an owned local used as a long-lived address one stable managed home. Reuse a prior one. Parameters and caller loans keep their existing representation. An owned parameter can also require a stable local. Method and activation signatures keep the original name. The first executable block initializes its cell exactly once. */
+export function stableHome(frame: mut<Frame>, slot: uint32): void {
+    design();
+}
+
+/** [lld] An entering direct transfer saves the payload before cleanup and records FinalizeAt.context before leaving the protected block. The normal entry needs no jump. */
+export function redirect(
+    frame: mut<Frame>,
+    destination: FinalizeAt,
+    payload: uint32 | null,
+    result: uint32 | null,
+    prefix: uint32 | null,
+): boolean {
+    design();
+}
+
+/** [lld] Record a crossing at its source, set the selector and end this local iterator. Keep internal jumps in their own lexical scope. */
+export function acrossReader(frame: mut<Frame>, exit: ReaderExit): boolean {
+    design();
+}
+
+/** [lld] Target the selected pending join directly or through its local iterator. */
+export function jumpToJoin(frame: mut<Frame>, position: uint32): void {
+    design();
+}
+
+/** [lld] Bind a retained loan under the original name. Its ordinary place reads use the descriptor's Value. This is an alias, so never allocate a new cell for the referent. */
+export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32): void {
     design();
 }

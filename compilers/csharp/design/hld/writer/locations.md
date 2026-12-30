@@ -70,6 +70,15 @@ as its release policy. Otherwise it uses plain capture storage. Testing
 only whether a capture needs native backing misses user end hooks on
 inline records. A borrowed capture does not acquire its owner's duty.
 
+For `Storage.movesOutOfCapture`, the closure can move the entire
+occupant out, then put a new value into the same field before return.
+A CLR field can hold the vacated storage throughout this interval.
+A physical transfer uses `Take()` where the representation requires
+it. Only the selected ends consume a live occupant. A move alone
+must never schedule a second end for the previous value. The field
+persists in the environment across calls. A once closure that consumes
+the environment has its own entry protocol.
+
 ## Passing a retained field loan
 
 A direct call and its formal read the same input binding. Use

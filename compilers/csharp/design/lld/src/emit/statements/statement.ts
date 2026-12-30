@@ -1,8 +1,7 @@
-import type { Type } from "../../tree/type.js";
-import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { StatementRef } from "@core/bodies/structure";
+import { design } from "../../../design.js";
 import type {
     Sequence,
     Evaluate,
@@ -14,7 +13,6 @@ import type {
     Split,
     Branch,
     Choose,
-    Arm,
     Loop,
     Traversal,
     Protected,
@@ -25,7 +23,7 @@ import type {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import type { Use, ItemDelivery, Suspension } from "@program/targets/control/events";
+import type { Use, Suspension, ItemDelivery, Event } from "@program/targets/control/events";
 
 /** [lld] Read body.statement at this child, keeping its source mark and pending context. Dispatch by kind and restore the enclosing block on return. */
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
@@ -47,7 +45,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
     design();
 }
 
-/** [lld] Evaluate the subject once. Bind each field, selector and rest in order at the supplied acquire event. Move each present skipped element and any unbound suffix into skipped in source order. A rest binding consumes that suffix instead. Release skipped only through its selected cleanup. */
+/** [lld] Evaluate the subject once. Bind each field, selector and rest in order at the supplied acquire event. Move each present skipped element and any unbound suffix into skipped in source order. A rest binding consumes that suffix instead. Release skipped only through its selected cleanup. Pass the evaluated source to bindParts and complete once after it returns. */
 export function writeDestructure(frame: mut<Frame>, source: Source, id: StatementRef, node: Destructure<Use>): void {
     design();
 }
@@ -137,12 +135,7 @@ export function child(frame: mut<Frame>, source: Source, id: StatementRef): uint
     design();
 }
 
-/** [lld] Require published constant labels and equivalent native equality on every arm. */
-function labels(type: Type, node: Choose<Use>): boolean {
-    design();
-}
-
-/** [lld] Evaluate each ordered test up to the first hit and each guard only after a hit. An arm sharing its child with the miss jumps there after its guard succeeds. Emit the child just once, keeping its declarations in one scope. A separate Arm.decision tests the joint key result once. Join the guard then the enclosing decision after the selected body or the remaining search returns normally. Skip the guard join if no key matched. An abrupt transfer bypasses joins. An absent joint decision does not imply a single key. A final exhaustive arm finishes its reached key tests before the common body. It has no subsequent search to reject into. */
+/** [lld] Evaluate each ordered test up to the first hit and each guard only after a hit. An arm sharing its child with the miss jumps there after its guard succeeds. Emit the child just once, keeping its declarations in one scope. A separate Arm.decision tests the joint key result once. Join the guard then the enclosing decision after the selected body or the remaining search returns normally. Skip the guard join if no key matched. An abrupt transfer bypasses joins. An absent joint decision does not imply a single key. A final exhaustive arm finishes its reached key tests before the common body. It has no subsequent search to reject into. Pass each arm to testArm and emit each body here. */
 function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
     design();
 }
@@ -155,11 +148,6 @@ function writeCursor(
     cursor: uint32,
     body: uint32,
 ): void {
-    design();
-}
-
-/** [lld] Evaluate a test at its original point. Carry its value across any handoff work before the decision. Even an unreachable arm does not erase handoff. Only one direct Outcomes with an Impossible edge fixes the native condition. Keep context-dependent tests and their effects. A handoff identical to the decision is the test itself. The surrounding statement owns the normal join. */
-export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }
 
@@ -179,7 +167,22 @@ function writeProducer(
     design();
 }
 
-/** [lld] Evaluate the keys in nested misses, stopping at the first match and completing reached decisions in reverse order. For a joint test assign its result to the supplied bool. A final exhaustive group has no joint decision and uses no bool. Evaluate its final required test for effect and enter the shared child once. */
-function writeKeys(frame: mut<Frame>, source: Source, arm: Arm<Use>, index: uint32, result: uint32 | null): void {
+/** [lld] Keep protected execution and any handler inside the join. Leave it before writing the finalizer, so a replacing transfer reaches the outer join. Run the surviving continuation only on finalizer fallthrough. Push the finalizer identity only while writing its child, then restore the enclosing finalizer. */
+export function overriding(frame: mut<Frame>, source: Source, node: Protected, last: StatementRef): void {
+    design();
+}
+
+/** [lld] Keep the original source handler inside the outer fault boundary. Preserve the escaping Fault itself when a raise can enter this finalizer. Use a local reader around a yielding protected prefix when a pending failure has to be caught for the finalizer. Preserve a fault thrown by the handler as well. */
+function protectedBody(frame: mut<Frame>, source: Source, node: Protected, entry: Event): uint32 | null {
+    design();
+}
+
+/** [lld] Write the lexical native finalizer once. If emission needed a selector, initialize it outside the protected body and let each incoming FinalizeAt set it. Keep the ordinary CLR pending transfer. Push the finalizer identity only while writing its child, then restore the enclosing finalizer. A pending owned result with a duty may be displaced by a failing native finally. Reserve its supplied payload home before the protected region so cleanup can name it. */
+export function nativeFinally(frame: mut<Frame>, source: Source, last: StatementRef): uint32 {
+    design();
+}
+
+/** [lld] Emit one source protected body with its live handler and optional native finalizer. Protected.offers decides whether a handler must run outside catch and whether the body needs a reader. */
+export function protectedRegion(frame: mut<Frame>, source: Source, node: Protected, finalizer: uint32 | null): void {
     design();
 }

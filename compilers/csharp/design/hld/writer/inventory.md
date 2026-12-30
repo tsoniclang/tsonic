@@ -18,7 +18,7 @@ dependency or the fields read even when the signature stays the same.
 | `emit/operations` | — | — | — | — | `build`, `call`, `closure`, `compute`, `list`, `parts`, `transfer` |
 | `emit/releases` | — | — | — | — | `ending`, `flags`, `handler`, `release` |
 | `emit/slots` | — | — | — | — | `forms`, `jobs`, `lending`, `local-closure`, `local-record`, `nullable`, `operand`, `placement`, `places`, `plan`, `prefixes`, `retained`, `variable` |
-| `emit/statements` | 4 | — | — | `exits`, `iteration`, `statement`, `stores` | — |
+| `emit/statements` | 5 | — | — | `choices`, `exits`, `iteration`, `statement`, `stores` | — |
 | `emit/suspension` | 2 | — | — | `close`, `resume` | — |
 | `emit/types` | 5 | — | `dispatch`, `environment`, `interface`, `struct`, `variant` | — | — |
 | `emit/values` | 7 | — | `array`, `constant`, `number`, `place`, `text`, `union`, `view` | — | — |
@@ -67,13 +67,13 @@ design, measured against the same denominator.
 | Baseline | 132 | 23,892 | 100% |
 | New `emit/frame` | 3 | 430 | 1.8% |
 | New `emit/expressions` | 5 | 1,390 | 5.8% |
-| New `emit/statements` | 4 | 1,320 | 5.5% |
+| New `emit/statements` | 5 | 1,320 | 5.5% |
 | New `emit/cleanup` | 4 | 620 | 2.6% |
 | New `emit/suspension` | 2 | 410 | 1.7% |
 | New `layout/requirements` | 1 | 40 | 0.2% |
-| All new paths | 19 | 4,210 | 17.6% |
+| All new paths | 20 | 4,210 | 17.6% |
 
-The destination has 119 source files. If revisions and moves retain
+The destination has 120 source files. If revisions and moves retain
 their present length, removing 5,823 lines and adding 4,210 gives
 22,279 lines (93.2% of baseline).
 These budgets count writing each form and its native helpers once. They

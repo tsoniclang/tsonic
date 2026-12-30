@@ -1,8 +1,8 @@
-import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { TypeId } from "@types/rows/type-rows";
-import type { ExpressionRef, Point } from "@core/bodies/structure";
+import type { ExpressionRef, Point, BindingRef } from "@core/bodies/structure";
+import { design } from "../../../design.js";
+import type { Use, Suspension } from "@program/targets/control/events";
 import type {
     Literal,
     Read,
@@ -23,9 +23,11 @@ import type {
     Call,
     Start,
     Wait,
+    FieldGroup,
+    Initializer,
 } from "@core/bodies/expressions";
-import type { Use, Suspension } from "@program/targets/control/events";
 import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
+import type { TypeId } from "@types/rows/type-rows";
 
 /** [lld] Read body.expression once at this position. Return the native expression index, retaining addressability. Dispatch using its kind, passing kernel to the relevant forms. For a conditional operation, keep its result before a nonempty normal join. The arm writer has already made the predicate decision. Preserve by reference when required. */
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, writable: boolean): uint32 {
@@ -171,18 +173,13 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
     design();
 }
 
-/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. Preserve the managed descriptor for a stored argument. For ordinary use project its referent at the selected dereference. For an Observe with its own failure signal, evaluate the operand through protectedValue before saving the result. A native division can fail after a sibling has already moved. When the selected observation cannot be reached, return the operation untouched to the enclosing edge. It produces no value to save, convert or move. Scope the request for a storable descriptor to this expression. A nested operand supplies its own requirement. Use the operand’s exact decision point when the consuming operation supplies the predicate. Never record adjacent phases. Finish Use.convert at the implicit conversion of this operand before the next child and independently of the later handoff. Keep an installation even if the conversion folded to a write. When samePoint identifies Use.observe with Call.invoke, the invocation owns the successful completion. Its result home is the supplied save. Reuse that initialized home, suppress the second completion and avoid a discarded read after its end. A failing invocation never installs a result. Keep the descriptor for a save that supplies a retained loan, independently of whether the enclosing operation needs a descriptor. */
+/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. Preserve the managed descriptor for a stored argument. For ordinary use project its referent at the selected dereference. For an Observe with its own failure signal, evaluate the operand through protectedValue before saving the result. A native division can fail after a sibling has already moved. When the selected observation cannot be reached, return the operation untouched to the enclosing edge. It produces no value to save, convert or move. Scope the request for a storable descriptor to this expression. A nested operand supplies its own requirement. Use the operand’s exact decision point when the consuming operation supplies the predicate. Never record adjacent phases. Finish Use.convert at the implicit conversion of this operand before the next child and independently of the later handoff. Keep an installation even if the conversion folded to a write. When samePoint identifies Use.observe with Call.invoke, the invocation owns the successful completion. Its result home is the supplied save. Reuse that initialized home, suppress the second completion and avoid a discarded read after its end. A failing invocation never installs a result. Keep the descriptor for a save that supplies a retained loan, independently of whether the enclosing operation needs a descriptor. Call finishObservation after restoring the outer result context. */
 function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: boolean, stored: boolean): uint32 {
     design();
 }
 
-/** [lld] Evaluate a loan once. Forward its typed descriptor or capture its selected managed backing. A newly produced call value with no selected place and an owned result can initialize its own cell. Never return a byref to a temporary expression. A copied input gets a snapshot of its actual value even when shared names a synthetic wholeBacking. Reuse an existing descriptor, including through a projected borrowed field. A plain ref local is never closed over. A location getter needs an actual retained projection. Captured bindings, stored loan fields, an escaping aggregate loan and activation storage select retention. Forward a prepared descriptor, whole cell or specialized index directly. Keep ordinary in and ref calls free of delegates. An immutable scalar already passed by value has no caller address. Give that value a stable snapshot if a nested call needs a retained read. Never return a reference to a value parameter from a getter. */
+/** [lld] Evaluate a loan once. Forward its typed descriptor or capture its selected managed backing. A newly produced call value with no selected place and an owned result can initialize its own cell. Never return a byref to a temporary expression. A copied input gets a snapshot of its actual value even when shared names a synthetic wholeBacking. Reuse an existing descriptor, including through a projected borrowed field. A plain ref local is never closed over. A location getter needs an actual retained projection. Captured bindings, stored loan fields, an escaping aggregate loan and activation storage select retention. Forward a prepared descriptor, whole cell or specialized index directly. Keep ordinary in and ref calls free of delegates. An immutable scalar already passed by value has no caller address. Give that value a stable snapshot if a nested call needs a retained read. Never return a reference to a value parameter from a getter. Pass the evaluated location to storedLocation. */
 export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
-    design();
-}
-
-/** [lld] Give an owned local used as a long-lived address one stable managed home. Reuse a prior one. Parameters and caller loans keep their existing representation. An owned parameter can also require a stable local. Method and activation signatures keep the original name. The first executable block initializes its cell exactly once. */
-export function stableHome(frame: mut<Frame>, slot: uint32): void {
     design();
 }
 
@@ -203,5 +200,46 @@ function lazy(frame: mut<Frame>, source: Source, left: uint32, node: ShortCircui
 
 /** [lld] Write one reachable result in its required loan or value form. Finish its installation only once it is produced. A null target requests the stored address. Otherwise convert to the specified type before the installation, even for an arm without a result slot. */
 function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | null, target: TypeId | null): uint32 {
+    design();
+}
+
+/** [lld] Use the spread source in its saved home or bind it once if it is still an expression. Bind every FieldGroup.parts output in layout order, including overwritten fields with their own end. Use fields alone for installation order. Unpack each part once, including overwritten fields. A surviving use saved in one of those very parts observes that home once, with no repeated projection or declaration. Apply the selected observation and installation in order. An unpacked field supplies the projection from the part already read. Account for the native base and selection at that load. For an ordinary spread field use initialValue, including widening into an optional field. Deliver a projected field in the representation of its destination, including a non-null source entering an optional field. Stage the group before evaluating any remaining right sides. For each supplied field use groupValue first and enter initialValue only when needed. */
+export function installGroup(
+    frame: mut<Frame>,
+    source: Source,
+    group: FieldGroup<Use>,
+    receiver: BindingRef,
+    value: uint32,
+): void {
+    design();
+}
+
+/** [lld] Write the selected field or element into its declared native representation before installation. Preserve the actual location of a borrowed field. A field without a descriptor still needs ordinary value conversion when its concrete source and destination differ. */
+export function initialValue(frame: mut<Frame>, source: Source, item: Initializer<Use>, receiver: BindingRef): uint32 {
+    design();
+}
+
+/** [lld] Evaluate captures in order in the representation of the selected nested binding. Bind an ordinary local function, constrained struct or shared managed environment as required by storage and escape. Only a bare slot can pass by slot number. A projected, lent, tagged, taken or materialized reference needs the value of that expression in the capture, including its UnionLoan tag. Use captureHome for each evaluated capture. */
+export function environment(
+    frame: mut<Frame>,
+    source: Source,
+    node: FunctionValue<Use>,
+    forward: Forward | null,
+): uint32 {
+    design();
+}
+
+/** [lld] Read the selected nonempty payload once and keep the fallback conditional. Run node.acquire once on the present path after observing the left and before delivery. The present alternatives already agree with the result. Keep the same representation or project the non-null arm or subset. Only explicit Cast nodes change the alternatives. With expression-only alternatives emit ?: directly. Only alternatives with statement prefixes need a result home and separate assignments. If the fallback type is never, evaluate it only in the absent arm, finishNever there and continue with the present value. A void call never supplies a C# operand. Keep UnionLoan for a choice of read descriptors of the same tagged type. Materialize an owned union only at a value read. Preserve the native left type when saving for the presence test. Finish installs.yes after acquiring the present payload, installs.no after preparing a returning fallback. Retain the result by reference for a writable place. Complete the decision at normal rejoin. When returning an owned union convert a present UnionLoan through the matching concrete Read, just as for the fallback. Do not bind a loan directly to a concrete result. When the result remains a union and both operands are read loans, keep both descriptor arms as UnionLoan. Read the selected payload only at its eventual use. A callable in a borrowed union cannot be copied into a new owned union. When the use discards the result and the fallback never returns, keep the test and the two required completions. A void result has no payload field to extract from the present arm. */
+export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
+    design();
+}
+
+/** [lld] Select the live left payload or the lazily evaluated fallback as one CLR location. Keep the fallback prefix and the present acquisition in opposite branches before selecting the ref. Apply the same terminal fallback rule before taking the managed reference to the surviving arm. Finish installs.yes after acquiring the present payload, installs.no after preparing a returning fallback. Retain the result by reference for a writable place. Complete the decision at normal rejoin. */
+function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
+    design();
+}
+
+/** [lld] Evaluate the source use once before passing its value to unionRead. Use at a borrowed union destination without a prepared operand. */
+export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }

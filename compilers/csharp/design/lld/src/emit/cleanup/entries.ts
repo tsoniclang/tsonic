@@ -1,12 +1,12 @@
+import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Homes } from "../frame/bindings.js";
+import type { Cleanup, Region, StepRef, Action, Entry, Ordered } from "@program/targets/control/cleanup";
 import { design } from "../../../design.js";
-import type { ImplicitlyCopyable } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Point } from "@core/bodies/structure";
-import type { Cleanup, Region } from "@program/targets/control/cleanup";
 import type { Departure, EntryKey, Event } from "@program/targets/control/events";
-import type { Homes } from "../frame/bindings.js";
+import { ContentCall } from "./general.js";
+import type { Point } from "@core/bodies/structure";
 
 /** [lld] Call body.cleanup once with the exact retained homes. Keep visible ends even when no native storage needs release. */
 export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
@@ -48,16 +48,32 @@ export function completeAt(frame: mut<Frame>, source: Source, at: Point): void {
     design();
 }
 
-/** [lld] A prepared operation whose native implementation shortens a range and ends all removed items. Consume it once in the supplied EndRange action, keeping the action’s residual failure branch. */
-export class ContentCall implements ImplicitlyCopyable {
-    readonly expression: uint32;
-
-    constructor(expression: uint32) {
-        design();
-    }
-}
-
 /** [lld] Write the failed path of each native group once. A call catches and rethrows only when there is local failure work or a selector to carry. A bounds check emits its own fault after this work. */
 export function failAt(frame: mut<Frame>, source: Source, event: Event): void {
+    design();
+}
+
+/** [lld] Give each supplied continuation one legal labelled destination. Follow the exact guard, action, residual failure and installation edges. Never compare suffixes. Keep one label per reachable StepRef, including Guarded.join. Schedule successors by identity without copying a common tail. */
+export function writeGeneral(
+    frame: mut<Frame>,
+    source: Source,
+    start: StepRef,
+    installation: uint32 | ContentCall | null,
+): void {
+    design();
+}
+
+/** [lld] Emit the supplied action and its residual failure work. Install the prepared operand once, including a null InstallValue.source for a just-computed value. A missing prepared operand in that case is an invalid writer state. For EndRange with a ContentCall emit the native operation here, without replaying the range. Do not forward the operation to the failure continuation. Only a handler with native work needs catch. */
+function action(frame: mut<Frame>, source: Source, row: Action, installation: uint32 | ContentCall | null): void {
+    design();
+}
+
+/** [lld] Use the specified suffix index. Emit compatible using or one finalizer, nesting only for fallible ends with remaining work. Keep the last escaping failure. */
+export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, region: Ordered): void {
+    design();
+}
+
+/** [lld] For native finally only, record FinalizeAt.context at each targeted entry along this checked transfer. Never borrow an index from another event or replace the pending reason. */
+export function selectNative(frame: mut<Frame>, departure: Departure): void {
     design();
 }
