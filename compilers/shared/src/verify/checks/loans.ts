@@ -280,7 +280,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         }
     }
 
-    // Exactly the loans of the old value go to the result, and exactly those of the new one into the place.
+    // Both inputs and both outputs share the origin positions of T.
+    // Gather the inputs before publishing either output.
     private replace(this: mut<Loans>, held: mut<Lending>, row: Call, operation: OperationId): void {
         const loan = inputOf(this.body, row, 0);
         if (!is<Id<Slot>>(loan)) {
@@ -288,7 +289,6 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         }
         const reach = this.ledger.behind(held, loan);
         this.gather(held, reach);
-        this.handOut();
         const value = inputOf(this.body, row, 1);
         if (is<Id<Slot>>(value)) {
             const cells = this.ledger.storage.ofSlot(value);
@@ -300,16 +300,13 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
                 this.keep(value, operation);
             }
         }
+        this.giveResult();
         appendRow(this.targets, move(reach));
     }
 
-    // What was gathered goes to the result, and not into the place.
-    private handOut(this: mut<Loans>): void {
+    private giveResult(this: mut<Loans>): void {
         for (let position: uint32 = 0; position < rowCount(this.moved); position += 1) {
             appendRow(this.given, rowAt(this.moved, position));
-        }
-        while (rowCount(this.moved) !== 0) {
-            popRow(this.moved);
         }
     }
 
@@ -330,10 +327,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         if (use.releases) {
             this.discard(held, reach, operation);
         }
-        // Clear installs an empty container. Installation replaces loans only for one exact destination.
-        if (target.clears) {
-            appendRow(this.targets, this.ledger.behind(held, list));
-        }
+        // Releasing elements does not change the origins of the receiver.
         if (use.takes || use.mixes) {
             this.gather(held, reach);
         }
@@ -341,7 +335,10 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             return;
         }
         if (use.takes) {
-            this.handOut();
+            this.giveResult();
+            while (rowCount(this.moved) !== 0) {
+                popRow(this.moved);
+            }
         }
         // Transfer and both forms of append have the source range at input two.
         const value = inputOf(this.body, row, target.spreads ? 2 : row.inputs.count - 1);

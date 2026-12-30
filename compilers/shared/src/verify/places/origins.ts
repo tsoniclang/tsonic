@@ -47,6 +47,9 @@ export class Origins {
         if (ledger.storage.noSource(place.region)) {
             return admissionNever;
         }
+        if (!call.returned && borrowedFromDestination(ledger, place.region, call.entry)) {
+            return admissionNever;
+        }
         if (internal(ledger.storage, place.region, call.entry.region)) {
             // Replacement itself ends an overlapping origin. A disjoint
             // sibling survives the write but would move with the holder.
@@ -154,6 +157,26 @@ export class Installation implements ImplicitlyCopyable {
     }
 }
 
+function borrowedFromDestination(ledger: Ledger, region: RegionId, entry: Entry): boolean {
+    const owner = ledger.storage.container(region);
+    if (owner === null) {
+        return false;
+    }
+    const origin = ledger.storage.container(entry.region);
+    if (origin !== null && owner.same(origin)) {
+        return true;
+    }
+    const through = entry.way.through;
+    for (let i: uint32 = 0; i < ledger.supports.cells.count(through); i += 1) {
+        const cell = ledger.supports.cells.at(through, i);
+        const parent = ledger.storage.container(cell);
+        if (parent !== null && owner.same(parent)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Whether the place is there after the body: behind a loan, or a capture that the closure owns.
 function outlives(ledger: Ledger, cell: RegionId): boolean {
     return ledger.storage.behind(cell) || is<CaptureSlot>(ledger.body.rows.slots.at(ledger.rootOf(cell)).role);
@@ -203,7 +226,12 @@ export function settled(ledger: mut<Ledger>, support: SupportId, place: Reached)
         const needs = kept(ledger, entry.way.needs, place);
         result = ledger.supports.withEntry(
             result,
-            new Entry(entry.region, entry.access, new Way(through, needs, entry.way.view), entry.status),
+            new Entry(
+                entry.region,
+                entry.access,
+                new Way(through, needs, entry.way.view, entry.way.extent),
+                entry.status,
+            ),
         );
     }
     return result;

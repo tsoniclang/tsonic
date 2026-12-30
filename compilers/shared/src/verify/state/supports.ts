@@ -47,6 +47,7 @@ export class Supports {
     private pending: PairIndex;
     private entryRows: Arena<Entry>;
     private paths: PairIndex;
+    private extents: PairIndex;
     private views: PairIndex;
     private grants: PairIndex;
     private rights: PairIndex;
@@ -64,6 +65,7 @@ export class Supports {
         this.pending = new PairIndex();
         this.entryRows = new Arena<Entry>();
         this.paths = new PairIndex();
+        this.extents = new PairIndex();
         this.views = new PairIndex();
         this.grants = new PairIndex();
         this.rights = new PairIndex();
@@ -116,7 +118,9 @@ export class Supports {
     private internEntry(this: mut<Supports>, row: Entry): Id<Entry> {
         const view = row.way.view;
         const path = key(this.paths, row.way.through.position, row.way.needs.position);
-        const viewed = key(this.views, path, view === null ? 0 : view.position + 1);
+        const extent = row.way.extent;
+        const covered = key(this.extents, path, extent === null ? 0 : extent.position + 1);
+        const viewed = key(this.views, covered, view === null ? 0 : view.position + 1);
         const source = key(this.sources, row.region.position, viewed);
         const grant = row.status.grant;
         const cut = row.status.cut;

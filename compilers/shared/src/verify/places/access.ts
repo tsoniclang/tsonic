@@ -357,7 +357,10 @@ export class Ledger {
         // What is left has nothing to do with the changes of a place that was taken out.
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
-            const next = new Reached(end.region, new Way(end.way.through, noMembers<Region>(), end.way.view));
+            const next = new Reached(
+                end.region,
+                new Way(end.way.through, noMembers<Region>(), end.way.view, end.way.extent),
+            );
             exchangeRow(reach.ends, position, next);
         }
     }
@@ -432,7 +435,8 @@ export class Ledger {
                 const relay = separate && !isLoop(this.body.rows.slots.at(this.rootOf(cell)));
                 const all = this.supports.cells.union(relay ? place.way.through : used, row.way.through);
                 const needed = this.supports.cells.union(separate ? place.way.needs : needs, row.way.needs);
-                addEnd(ends, new Reached(row.region, new Way(all, needed, row.way.view)));
+                const extent = row.way.extent ?? (separate ? row.region : null);
+                addEnd(ends, new Reached(row.region, new Way(all, needed, row.way.view, extent)));
             }
         }
     }

@@ -190,7 +190,10 @@ function lent(ledger: mut<Ledger>, to: SupportId, from: SupportId, way: Way, han
         const access = new Access(entry.access.changes && !handed.reads, entry.access.pins, entry.access.cleans);
         const region = handed.exact ? entry.region : ledger.storage.inner(entry.region, null);
         const status = granted(ledger.operation());
-        result = ledger.supports.withEntry(result, new Entry(region, access, new Way(through, needs, null), status));
+        result = ledger.supports.withEntry(
+            result,
+            new Entry(region, access, new Way(through, needs, null, entry.way.extent), status),
+        );
     }
     ledger.work += count;
     return result;

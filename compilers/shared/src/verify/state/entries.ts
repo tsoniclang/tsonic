@@ -55,28 +55,35 @@ export class Way implements ImplicitlyCopyable {
     // The arms that the place has while the loan can be used. Null if that can be any arm.
     readonly view: TypeId | null;
 
-    constructor(through: SetId<Region>, needs: SetId<Region>, view: TypeId | null) {
+    // Invalidating any part of the original shared loan breaks its projection.
+    readonly extent: RegionId | null;
+
+    constructor(through: SetId<Region>, needs: SetId<Region>, view: TypeId | null, extent: RegionId | null) {
         this.through = through;
         this.needs = needs;
         this.view = view;
+        this.extent = extent;
     }
 
     // The same way to a place inside.
     seen(view: TypeId | null): Way {
-        return new Way(this.through, this.needs, view);
+        return new Way(this.through, this.needs, view, this.extent);
     }
 
     same(other: Way): boolean {
         const first = this.view;
         const second = other.view;
         const alike = first === null || second === null ? first === null && second === null : first.same(second);
-        return alike && this.through.same(other.through) && this.needs.same(other.needs);
+        const left = this.extent;
+        const right = other.extent;
+        const sameExtent = left === null ? right === null : right !== null && left.same(right);
+        return alike && sameExtent && this.through.same(other.through) && this.needs.same(other.needs);
     }
 }
 
 // Every loan in these cells is needed.
 export function by(cells: SetId<Region>): Way {
-    return new Way(cells, cells, null);
+    return new Way(cells, cells, null, null);
 }
 
 // A place that an operation reaches.

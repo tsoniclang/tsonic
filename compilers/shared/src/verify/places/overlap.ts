@@ -63,7 +63,11 @@ export function cuts(ledger: Ledger, cell: RegionId, entry: Entry, region: Regio
         if (!touch.changes && !entry.access.changes) {
             return false;
         }
-        if (regions.overlaps(entry.region, region)) {
+        const extent = entry.way.extent;
+        if (
+            (touch.changes && extent !== null && regions.overlaps(extent, region)) ||
+            regions.overlaps(entry.region, region)
+        ) {
             return true;
         }
         if (!touch.whole) {
