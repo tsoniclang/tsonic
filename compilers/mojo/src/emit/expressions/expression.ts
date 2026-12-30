@@ -58,11 +58,19 @@ import { exposed, heldAs, holding, type Frame } from "../frame/frame.js";
 import { activeCase, awaitTask } from "../suspension/resume.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { deviceLoan, deviceRead, division } from "../adapters/checks.js";
-import { callInput, PreparedCall, prepareCall, handoff, invoke, formalInput, directCallee } from "./calls.js";
+import {
+    callInput,
+    PreparedCall,
+    prepareCall,
+    handoff,
+    invoke,
+    formalInput,
+    directCallee,
+    deviceText,
+} from "./calls.js";
 import { Device, type Target, type Submissions, Forward, type Invocation } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
-import { TextConstant } from "@core/storage/constant";
 import type { Reading } from "../frame/source.js";
 import {
     type ThroughLoan,
@@ -836,31 +844,6 @@ function writeFunctionValue(
     return nativeCallee(frame.link, target, null);
 }
 
-function deviceText(reading: Reading, call: Call<Use, Invocation>): string | null {
-    const target: borrow<Target> = call.target.target;
-    if (!is<Device>(call.target.domain) || !is<Id<ExternalKey>>(target)) {
-        return null;
-    }
-    const external = reading.program.external(target);
-    const effect = external.rules.effects.device;
-    const role = effect === null ? "" : (effect.role ?? "");
-    if (role === "has" || role === "fail") {
-        const last: uint32 = rowCount(call.inputs) - 1;
-        const argument = rowAt(call.inputs, last);
-        const child: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
-            argument.expression,
-        ).kind;
-        if (!is<Literal>(child)) {
-            throw new Error("Missing selected device literal");
-        }
-        const literal = reading.program.value(child.constant);
-        if (!is<TextConstant>(literal)) {
-            throw new Error("Device literal must be text");
-        }
-        return literal.value;
-    }
-    return null;
-}
 function writeCall(
     reading: Reading,
     frame: mut<Frame>,

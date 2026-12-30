@@ -1,4 +1,5 @@
-import { contextIndex, eventAt, outcomesAt, testEdges, written, writtenExit, writtenReturn } from "../frame/events.js";
+import { contextIndex, eventAt, outcomesAt, written, writtenExit, writtenReturn } from "../frame/events.js";
+import { separateRounds, tested } from "../expressions/separate.js";
 import {
     AsyncSequence,
     ConstructorBody,
@@ -414,9 +415,9 @@ function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Sto
         return;
     }
     point(frame, page, condition.old);
-    testEdges(frame, page, condition.decision);
     const old = condition.presence ? frame.expression(new Method(place, "is_some")) : place;
-    const test = condition.when ? old : frame.expression(new Negated(old));
+    const formed = condition.when ? old : frame.expression(new Negated(old));
+    const test = tested(frame, page, condition.decision, formed);
     frame.begin();
     testStore(frame, page, id, node, place);
     const yes = frame.end();
@@ -462,8 +463,8 @@ function writeSplit(frame: mut<Frame>, page: Source, id: StatementRef, node: Spl
 function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Branch<Use>): void {
     const condition = operand(frame, page, node.test);
     const at = node.test.decision;
-    const test = frame.crossValue(at, condition, false);
-    testEdges(frame, page, at);
+    const formed = frame.crossValue(at, condition, false);
+    const test = tested(frame, page, at, formed);
     const incoming = frame.assembled;
     const yes = block(frame, page, node.yes);
     const afterYes = frame.assembled;
@@ -559,6 +560,7 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
         point(frame, page, node.onContinue);
         return;
     }
+    separateRounds(frame, page, id);
     const label = id.position;
     frame.openLoop(label, node.step === null && !node.testAfterBody);
     frame.begin();
@@ -602,6 +604,7 @@ function writeTraversal(
             frame.tree.substitute(owner, rest);
         }
     }
+    separateRounds(frame, page, id);
     frame.openLoop(id.position, true);
     frame.begin();
     const scan = request(frame, page, node, new TraversalInput(id.position, source, cursor));
@@ -980,14 +983,13 @@ function selectionArm(frame: mut<Frame>, page: Source, node: Choose<Use>, index:
     if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0) {
         return selectionArm(frame, page, node, index + 1);
     }
-    let test = writeKeys(frame, page, arm, 0);
-    const joint = arm.decision;
-    testEdges(frame, page, joint);
+    const formed = writeKeys(frame, page, arm, 0);
+    let test = tested(frame, page, arm.decision, formed);
     const guard: borrow<Use | null> = arm.guard;
     if (guard !== null) {
         frame.begin();
-        const condition = operand(frame, page, guard);
-        testEdges(frame, page, guard.decision);
+        const formed = operand(frame, page, guard);
+        const condition = tested(frame, page, guard.decision, formed);
         const prepared = frame.end();
         const value = frame.expression(new TailValue(prepared, condition));
         const no = frame.expression(new Truth(false));
@@ -1001,6 +1003,7 @@ function selectionArm(frame: mut<Frame>, page: Source, node: Choose<Use>, index:
     if (guard !== null && guard.decision !== null) {
         point(frame, page, guard.decision);
     }
+    const joint = arm.decision;
     if (joint !== null) {
         point(frame, page, joint);
         return;

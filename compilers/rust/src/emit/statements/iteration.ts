@@ -1,4 +1,5 @@
-import { contextIndex, eventAt, handled, outcomesAt, testEdges, written } from "../frame/events.js";
+import { contextIndex, eventAt, handled, outcomesAt, written } from "../frame/events.js";
+import { tested } from "../expressions/separate.js";
 import {
     nativeSignal,
     signalCompleted,
@@ -71,9 +72,9 @@ export function request(
     }
 
     if (is<Cursor<Use>>(kind)) {
-        const next = operand(frame, page, kind.advance);
         const at = kind.advance.decision;
-        testEdges(frame, page, at);
+        const formed = operand(frame, page, kind.advance);
+        const next = tested(frame, page, at, formed);
         frame.begin();
         exhaust(frame, page, loop, iteration.label);
         const empty = frame.end();
@@ -225,9 +226,9 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
     if (use === null || !page.body.expression(use.expression).reachable) {
         return null;
     }
-    const value = operand(frame, page, use);
     const decision = use.decision;
-    testEdges(frame, page, decision);
+    const formed = operand(frame, page, use);
+    const value = tested(frame, page, decision, formed);
     const at = loop.exhausted;
     if (at === null) {
         throw new Error("Missing selected loop departure");

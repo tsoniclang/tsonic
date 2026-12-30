@@ -483,7 +483,7 @@ export function callResult(
     const faultAt = bounds !== null && outcomes.failed === null ? bounds : point;
     const fault = eventAt(reading.body, faultAt);
     const failure: borrow<Outcome | null> = fault.at(frame.contextAt(fault)).failed;
-    const native = raisesNative(frame.link, target) ? frame.link.place(event.site) : null;
+    const native = failure !== null && raisesNative(frame.link, target) ? frame.link.place(event.site) : null;
     let result = value;
     // Whether the result already has a local of its own.
     let named = false;

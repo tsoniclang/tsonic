@@ -1,11 +1,12 @@
 import { type Event, FieldPath } from "@program/targets/control/events";
 import { ConstructorBody } from "@program/targets/control/bodies";
-import { BindingRef } from "@core/bodies/structure";
-import { Error, is, type mut, type uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
+import { BindingRef, type Point, ProofOnly, type StatementRef } from "@core/bodies/structure";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { type List, rowAt, rowCount } from "@platform/list";
 import { Hold } from "../../tree/statement.js";
 import { Forms } from "../types/typing.js";
 import { fieldPlace } from "../values/storage.js";
+import { eventAt, testEdges } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
@@ -48,4 +49,29 @@ export function separate(
         frame.statement(new Hold(name, field));
     }
     return given;
+}
+
+// A test decides after its value is formed, so the fields leave their holder between the value and the native choice.
+export function tested(frame: mut<Frame>, page: Source, at: Point | null, value: ExpressionId): ExpressionId {
+    if (at === null) {
+        return value;
+    }
+    const event = eventAt(page.body, at);
+    if (!event.reachable) {
+        return value;
+    }
+    const given = separate(frame, page, event, value) ?? value;
+    testEdges(frame, page, at);
+    return given;
+}
+
+// The rounds of a loop share the fields that leave their holder before the first one.
+export function separateRounds(frame: mut<Frame>, page: Source, loop: StatementRef): void {
+    const events: borrow<List<Event>> = page.body.statement(loop).events;
+    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
+        const event = rowAt(events, i);
+        if (is<ProofOnly>(event.phase) && event.reachable) {
+            separate(frame, page, event, null);
+        }
+    }
 }

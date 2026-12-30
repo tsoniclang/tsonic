@@ -1,5 +1,6 @@
 import type { Arm } from "@core/bodies/statements";
-import { eventAt, handled, outcomesAt, testEdges, written } from "../frame/events.js";
+import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
+import { tested } from "./separate.js";
 import {
     ConstructorBody,
     Host,
@@ -523,9 +524,9 @@ export function writeKeys(frame: mut<Frame>, page: Source, item: Arm<Use>, index
     }
     frame.begin();
     const key = rowAt(item.keys, index);
-    const compare = operand(frame, page, key);
     const at = key.decision;
-    testEdges(frame, page, at);
+    const formed = operand(frame, page, key);
+    const compare = tested(frame, page, at, formed);
     let test = compare;
     if (index + 1 < rowCount(item.keys)) {
         const hit = frame.expression(new Truth(true));
@@ -547,8 +548,8 @@ function writeConditional(
 ): ExpressionId | null {
     const condition = operand(frame, page, node.test);
     const at = node.test.decision;
-    const test = frame.crossValue(at, condition, false);
-    testEdges(frame, page, at);
+    const formed = frame.crossValue(at, condition, false);
+    const test = tested(frame, page, at, formed);
     const yesRuns = page.body.expression(node.yes.expression).reachable;
     if (yesRuns !== page.body.expression(node.no.expression).reachable) {
         // The test is settled, so there is no choice to write.
@@ -576,8 +577,8 @@ function writeShortCircuit(
 ): ExpressionId | null {
     const condition = operand(frame, page, node.left);
     const at = node.left.decision;
-    const test = frame.crossValue(at, condition, false);
-    testEdges(frame, page, at);
+    const formed = frame.crossValue(at, condition, false);
+    const test = tested(frame, page, at, formed);
     frame.openChoice();
     const yes = node.decisive
         ? decisiveArm(frame, page, true, node.installs.yes)
@@ -628,10 +629,13 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         test = frame.expression(new Method(left, "take"));
     }
     const at = node.left.decision;
-    test = frame.crossValue(at, test, false);
-    testEdges(frame, page, at);
+    const formed = frame.crossValue(at, test, false);
+    test = tested(frame, page, at, formed);
     if (!absence(page.program, source) && !nullable(page.program, source)) {
-        const acquired = afterValue(frame, page, left, acquire);
+        // The left operand is never null. A value without a place goes on itself instead of the loan for a test.
+        const lent = frame.tree.expressionAt(left);
+        const bare = consumer.mode.owned() && is<Address>(lent) && projectionPlace(page, node.left) === null;
+        const acquired = afterValue(frame, page, bare && is<Address>(lent) ? lent.place : left, acquire);
         const result = afterValue(frame, page, acquired, node.installs.yes);
         return afterValue(frame, page, result, at);
     }

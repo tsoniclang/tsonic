@@ -347,7 +347,7 @@ export class Tree {
         if (name === "environment") {
             return false;
         }
-        return (name !== "part" && name !== "live" && name !== "arm") || writes > 1;
+        return (name !== "part" && name !== "field" && name !== "live" && name !== "arm") || writes > 1;
     }
 
     liveFlag(id: Id<Binding>): boolean {

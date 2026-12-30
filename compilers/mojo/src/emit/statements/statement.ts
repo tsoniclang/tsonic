@@ -535,11 +535,7 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
         complete(reading, frame, node.after);
         return;
     }
-    const replaces = finishes && finalizer !== null && alwaysLeaves(reading, finalizer);
-    if (
-        reading.body.canSuspend ||
-        (finishes && finalizer !== null && !replaces && holdsResult(reading, frame, finalizer))
-    ) {
+    if (reading.body.canSuspend || (finishes && finalizer !== null && holdsResult(reading, frame, finalizer))) {
         protectedStep(reading, frame, id, node);
         complete(reading, frame, node.after);
         return;

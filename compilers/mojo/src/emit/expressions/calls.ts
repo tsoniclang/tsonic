@@ -32,7 +32,8 @@ import type { Expression } from "../../tree/expression.js";
 import { CallSignature } from "@core/storage/signature";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { BindingRef } from "@core/bodies/structure";
-import { Read } from "@core/bodies/expressions";
+import { Literal, Read } from "@core/bodies/expressions";
+import { TextConstant } from "@core/storage/constant";
 
 export class PreparedCall implements ImplicitlyCopyable {
     readonly target: ExpressionId | null;
@@ -247,4 +248,31 @@ export function callInput(
     }
     const type = reading.body.expression(input.expression).type;
     return cellInput(frame.link, type, input.mode) ? holding(frame.link, value, heldRead) : value;
+}
+
+// The fixed text that a device feature or a device failure names.
+export function deviceText(reading: Reading, call: Call<Use, Invocation>): string | null {
+    const target: borrow<Target> = call.target.target;
+    if (!is<Device>(call.target.domain) || !is<Id<ExternalKey>>(target)) {
+        return null;
+    }
+    const external = reading.program.external(target);
+    const effect = external.rules.effects.device;
+    const role = effect === null ? "" : (effect.role ?? "");
+    if (role === "has" || role === "fail") {
+        const last: uint32 = rowCount(call.inputs) - 1;
+        const argument = rowAt(call.inputs, last);
+        const child: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
+            argument.expression,
+        ).kind;
+        if (!is<Literal>(child)) {
+            throw new Error("Missing selected device literal");
+        }
+        const literal = reading.program.value(child.constant);
+        if (!is<TextConstant>(literal)) {
+            throw new Error("Device literal must be text");
+        }
+        return literal.value;
+    }
+    return null;
 }
