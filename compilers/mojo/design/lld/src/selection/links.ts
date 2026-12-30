@@ -257,7 +257,7 @@ export class FunctionLinks {
         design();
     }
 
-    calls(program: Program): NativeCalls {
+    calls(): NativeCalls {
         design();
     }
 }

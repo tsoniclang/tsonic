@@ -240,9 +240,8 @@ still take the executor of its caller. The dispatch of such a type therefore
 has a second method, `launch`, without the executor parameter. It holds the
 alternatives that need no executor. An alternative that needs one cannot reach
 this thread, and its branch reports an unreachable state. `launch` exists only
-for function types at an input whose executor is fresh, at an input bound to
-its receiver, whose jobs run on workers of that receiver, and at an input
-whose link transfers the job. All other types keep
+for function types at an input whose executor is fresh, or at an input bound
+to its receiver, whose jobs run on workers of that receiver. All other types keep
 the single method `call`.
 
 ## 14. Bounded library calls

@@ -7,9 +7,19 @@ import { design } from "../../../design.js";
 import { type TypeId } from "@types/rows/type-rows";
 import { type Location, type Use } from "@program/targets/control/events";
 import type { Source } from "../frame/source.js";
-import { type borrow, type mut } from "@platform/core";
+import { type borrow, type mut, type uint32 } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { BindingRef } from "@core/bodies/structure";
+
+export function receiverField(
+    frame: mut<Frame>,
+    page: Source,
+    receiver: BindingRef,
+    index: uint32,
+    write: boolean,
+): ExpressionId {
+    design();
+}
 
 /** [lld] The sole constructor of a Rust indexed place, shared by projection and saved-index paths.
  * Use the original selector once. The caller has consumed its own Bound or static proof. */
