@@ -85,6 +85,12 @@ export class Kinds {
         design();
     }
 
+    // [lld] Register the roles when reserving binders. Complete the overload shape only after
+    // [lld] resolving the actual types of all static domains, including delayed ones.
+    finish(this: mut<Kinds>, types: Types, owner: DeclarationId, count: uint32): void {
+        design();
+    }
+
     domain(types: Types, parameter: Variable): Domain {
         design();
     }

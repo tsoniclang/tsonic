@@ -176,11 +176,11 @@ export class SignatureFormation {
 
     binders(
         this: mut<SignatureFormation>,
-        syntax: Syntax,
-        definition: NodeId,
+        bindings: Bindings,
         id: DeclarationId,
         types: mut<Types>,
-    ): void {
+        reports: mut<Reports>,
+    ): boolean {
         design();
     }
 
