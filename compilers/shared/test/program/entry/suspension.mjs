@@ -2,7 +2,7 @@ import { inlineDeclarations } from "../build.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-export function suspensionTests(compile, client, whole) {
+function threadAndPoolTests(compile, client, whole) {
     test("a pool job is one owned transferable consuming call with the task result", () => {
         const native = "export declare function start<T extends Send>(job: owned<once<() => T> & Send>): Task<T>;";
         const entry = 'import { start } from "./native.ts"; export function run(): void { start<int32>(() => 4); }';
@@ -70,7 +70,9 @@ export function suspensionTests(compile, client, whole) {
             refused: ["LOCAL01"],
         });
     });
+}
 
+function runtimeRoleTests(compile, whole) {
     test("package types and operations are unknown as runtime roles", () => {
         for (const runtime of ["thread.handle", "io.endpoint", "io.lease"]) {
             const native = "export declare class Resource {}";
@@ -111,6 +113,11 @@ export function suspensionTests(compile, client, whole) {
             });
         }
     });
+}
+
+export function suspensionTests(compile, client, whole) {
+    threadAndPoolTests(compile, client, whole);
+    runtimeRoleTests(compile, whole);
 
     test("background takes one kept task and returns an ordinary local stop action", () => {
         const native = "export declare function hand(task: owned<Task<void>>): () => void;";
@@ -196,7 +203,7 @@ export function suspensionTests(compile, client, whole) {
     });
 }
 
-export function jobTests(compile, client, whole) {
+function nativeStorageTests(compile, client, whole) {
     test("native rest arguments share the one declared parameter rule", () => {
         const native = "export declare function under(root: string, ...paths: Slice<string>): string;";
         const named = [
@@ -231,7 +238,9 @@ export function jobTests(compile, client, whole) {
         box([{ storage: "unknown" }], ["ATTR03"]);
         box([{ takes: "any" }], [], "private items: T[];");
     });
+}
 
+function callbackExecutorTests(compile, client, whole) {
     test("a fresh job or receiver supplies the callback executor without requiring one for submission", () => {
         const native = `export declare function wait():void;
             export declare function submit(job:owned<once<()=>void> & Send>):void;
@@ -321,6 +330,11 @@ export function jobTests(compile, client, whole) {
             assert.equal(client().interfaceExecutor(program, true), !method);
         }
     });
+}
+
+export function jobTests(compile, client, whole) {
+    nativeStorageTests(compile, client, whole);
+    callbackExecutorTests(compile, client, whole);
 
     test("selected end work counts a source hook and excludes ordinary storage", () => {
         for (const hook of ["", "@drop close(this: mut<Ticket>): void {}"]) {
