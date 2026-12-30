@@ -12,7 +12,7 @@
  */
 
 import { design } from "../../design.js";
-import { type borrow, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Requests, type BodyAnnotation } from "./requests.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
@@ -74,7 +74,7 @@ export class SignatureFormation {
      * and their value requirements to the inspection result. Keep annotation
      * work and the formation object out of the published declarations.
      */
-    takeSubstitutions(this: mut<SignatureFormation>): Substitutions {
+    takeSubstitutions(this: owned<SignatureFormation>): Substitutions {
         design();
     }
 
