@@ -332,9 +332,11 @@ is unavailable and cannot be spent again. No automatic shared, heap,
 closure or task retention without an actual end-of-life policy. Disallow
 construction of a closed container that could never discharge a mandatory
 payload (e.g. an opaque array without a consuming traversal). A generic
-template may forward an unconstrained owned T; it cannot simply abandon
-it. Check actual storage requirements at substitution, never assume that
-an unknown T is automatically disposable. Formation of a container whose
+template may forward or release an unconstrained owned T. Check the duty
+of the actual type at each application. For example,
+`discard<T>(item: owned<T>)` with an empty body is valid by itself, and a
+call with a T that must be finished is refused (`FINISH02`). Never assume
+that an unknown T is automatically disposable. Formation of a container whose
 shape is parametrically valid may impose this finite storage obligation
 on its concrete construction; this is not permission to defer a missing
 generic operation or undeclared method requirement.

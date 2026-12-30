@@ -102,7 +102,11 @@ Import the others from their module.
 | `common:cell` | [Change a value through a shared handle](../collections/blocks.md) |
 | `common:atomic` | [Read or write one value](../concurrency/atomic.md) in a single step |
 | `common:mutex` | [Lock a value](../concurrency/locks.md) and wait for a change |
-| `common:threads` | [Start threads and exchange values](../concurrency/threads.md) |
+| `common:threads` | [Start threads](../concurrency/threads.md), [send values through a channel](../concurrency/channels.md) and keep one value for a process or thread |
+| `common:simd` | [Vectors of numbers](../collections/simd.md), the module behind `@tsonic/simd` |
+| `common:memory` | [Lists and arrays without initial values](../collections/unfilled.md) |
+| `common:pointers` | Raw addresses and allocators, not on JavaScript. See the page of the target, such as [C#](../csharp/pointers.md) |
+| `common:compression` | Compress and decompress bytes with Gzip, Deflate, Brotli or Zstandard |
 | `common:ast` | [Describe types](../compile-time/ast.md) and [expressions](../compile-time/expressions.md) during compilation |
 | `common:interop` | Keep a [value of unknown type](../modules/unknown.md) |
 

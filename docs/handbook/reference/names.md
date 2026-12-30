@@ -13,6 +13,7 @@ A name outside those settings needs an import.
 | Module | Names |
 | --- | --- |
 | `lang:defaults` | Numbers except `bfloat16`, ownership operations and types, `char`, `is`, `Task`, `Error` and `Slice` |
+| `lang:basics` and `lang:collections` | `char`, `is`, `Task` and `Error`, and `Slice`. Both are part of `lang:defaults` |
 | `common:prelude` | Text, patterns, maps, sets, hashing and `Index` |
 | `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `Plain`, `ThreadBound`, `MustNotSuspend`, `NonNull`, `Add`, `Subtract`, `Multiply`, `Divide` and `Remainder` |
 | `lang:classes` | `reference`, `drop` and `finish` |

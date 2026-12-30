@@ -58,12 +58,12 @@ The application form of `new` writes only these files.
 | File | Contents |
 | --- | --- |
 | `src/main.ts` | The entry function |
-| `tsonic.json` | The [entry file and targets](../modules/settings.md) |
+| `tsonic.json` | The [entry file, targets and automatic imports](../modules/settings.md) |
 | `tsconfig.json` | Editor settings |
 
 Create the platform project first. Use npm for all Tsonic packages. Pixi manages Mojo and its platform dependencies, NuGet manages .NET dependencies and Cargo manages Rust crates. Tsonic does not initialize, restore or build a platform project.
 
-The settings contain the entry and the target. Add the entries for the [common library](../start/install.md#turn-on-the-common-library) to use `Map`, `trim` and patterns.
+The settings contain the entry, the target and the two entries for the [common library](../start/install.md#turn-on-the-common-library), so `Map`, `trim` and patterns work without an import. Install that library with `npm install @tsonic/common`. `new` does not change `package.json` and reminds you if the library is missing there.
 
 See the build for [JavaScript](../javascript/build.md), [Mojo](../mojo/build.md), [C#](../csharp/build.md) or [Rust](../rust/build.md) for the files a backend creates. The starting function has no instructions, so the program prints nothing. The compiler reads `tsonic.json`. Its meaning does not depend on the options in `tsconfig.json`.
 

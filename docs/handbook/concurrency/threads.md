@@ -189,7 +189,7 @@ reverse order of successful initialization.
 
 ## Finish borrowed work before returning
 
-An operation that lets a worker borrow a value must wait for the worker to finish before the borrow ends. Reading the value requires a shareable type. Exclusive access requires a transferable type and leaves the caller no simultaneous access. Use `scope` and `group.spawn` for such jobs. The scope waits for every
+An operation that lets a worker borrow a value must wait for the worker to finish before the borrow ends. Reading the value requires a shareable type. Exclusive access requires a transferable type and leaves the caller no simultaneous access. Use [`scope` and `group.spawn`](channels.md#let-threads-borrow) for such jobs. The scope waits for every
 job even if its body throws. The [condition variable example](locks.md#wait-for-a-change)
 borrows the mutex and the condition variable this way.
 
