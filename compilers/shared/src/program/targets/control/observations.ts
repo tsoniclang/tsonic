@@ -877,6 +877,20 @@ export class Observations {
         );
     }
 
+    private acquired(take: Point, traversal: boolean, prior: BindingRef | null): BindingRef | null {
+        if (this.points.count(take) !== 1) {
+            throw new Error("Missing subject acquisition");
+        }
+        const op = this.code.body.row(this.points.operation(take, 0)).operation;
+        const slot = is<Write>(op) ? wholeSlot(this.code.body, op.place) : null;
+        if (slot === null) {
+            throw new Error("Missing subject storage");
+        }
+        return !traversal || this.code.body.slot(slot).content.owned() || this.homes.state(slot).suspended
+            ? this.binding(slot)
+            : prior;
+    }
+
     use(child: Child): ChildUse {
         const ref = child.expression;
         const keys = this.points.takes(ref);
@@ -964,17 +978,7 @@ export class Observations {
             }
         }
         if (retained) {
-            if (this.points.count(take) !== 1) {
-                throw new Error("Missing subject acquisition");
-            }
-            const op = this.code.body.row(this.points.operation(take, 0)).operation;
-            const slot = is<Write>(op) ? wholeSlot(this.code.body, op.place) : null;
-            if (slot === null) {
-                throw new Error("Missing subject storage");
-            }
-            if (!traversal || this.code.body.slot(slot).content.owned() || this.homes.state(slot).suspended) {
-                save = this.binding(slot);
-            }
+            save = this.acquired(take, traversal, save);
         }
         const saved = this.cleanupSave(ref, save);
         if (is<SelectOnly>(action) && saved !== null && rowCount(support) === 0) {

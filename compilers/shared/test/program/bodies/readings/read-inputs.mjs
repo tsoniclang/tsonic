@@ -38,11 +38,24 @@ function stableSources(api) {
         const source = types + "export function run(): int32 { " + programs[name][0] + " }";
         const result = selection(api, { library: true, source }, "run");
         const body = api.textBody(result, "run", null);
-        const stable = body.rows.expressions
+        const argumentsOfCalls = body.rows.expressions
             .filter(row => api.variantExpression(row.kind) === "Call")
-            .flatMap(row => row.kind.value.inputs)
-            .filter(input => input.sourceUnchanged);
-        assert.equal(stable.length, name === "read" ? 3 : 0, name);
+            .flatMap(row => row.kind.value.inputs);
+        const stable = argumentsOfCalls.filter(input => input.sourceUnchanged);
+        if (name === "read") {
+            // Only the last use transfers the field outright. No read needs a copy.
+            const reads = argumentsOfCalls.slice(-3);
+            assert.deepEqual(
+                reads.map(input => api.variantAccess(input.access)),
+                ["CopyValue", "CopyValue", "MoveValue"],
+            );
+            assert.deepEqual(
+                reads.map(input => input.sourceUnchanged),
+                [true, true, false],
+            );
+        } else {
+            assert.equal(stable.length, 0, name);
+        }
         for (const input of stable) {
             assert.equal(api.variantAccess(input.access), "CopyValue", name);
             assert.equal(input.save, null, name);
