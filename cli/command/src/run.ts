@@ -18,7 +18,7 @@ import { prepare, writeOutput } from "./output/write";
 import { Archives } from "./package/archives";
 import { Package, checkInternal, modulesOf } from "./package/files";
 import { Libraries } from "./package/libraries";
-import { commonPackage } from "./package/npm";
+import { commonPackage, installCommand } from "./package/npm";
 import { Sources, isFile, shown } from "./package/sources";
 import { Collecting } from "./project/collect";
 import { Plan } from "./project/plan";
@@ -99,7 +99,7 @@ function listCreated<T extends Target>(created: Created, target: T): void {
     }
     setup(target);
     if (created.lacksCommon) {
-        say(`Run npm install ${commonPackage}`);
+        say(`Run ${installCommand(commonPackage)}`);
     }
 }
 
