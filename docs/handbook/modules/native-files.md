@@ -171,7 +171,7 @@ JavaScript loads the module when the program starts. The other targets compile t
 
 `scan` calls `visit` during the call, possibly many times, on the program thread. It never saves the callback. It lets an error from `visit` escape. These choices determine the attribute for `visit`.
 
-A callback that can run `"later"` must be safe to keep. Pass it by ownership. `"overlapping"` allows calls before a previous call ends, so the callback cannot rely on exclusive access to a capture. A callback marked `"foreign"` could run on another thread. The compiler currently refuses that handoff.
+A callback that can run `"later"` must be safe to keep. Pass it by ownership. `"overlapping"` allows calls before a previous call ends, so the callback cannot rely on exclusive access to a capture. A callback marked `"foreign"` could run on another thread. The compiler refuses that handoff.
 
 For `accepts`, `"native"` leaves a failure to the host. `"passes"` sends it through the calling operation. `"no"` requires a callback that cannot throw. State only what the implementation guarantees.
 
