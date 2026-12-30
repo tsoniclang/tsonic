@@ -243,6 +243,17 @@ export class Headers {
         return this.formation.substitutions.receiver(this.table, type, reports, site);
     }
 
+    // Apply the constructor with the same substitutions as an ordinary written application.
+    openConstructor(
+        this: mut<Headers>,
+        constructor: TypeId,
+        actuals: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        return this.formation.substitutions.apply(this.table, constructor, actuals, reports, site);
+    }
+
     project(
         this: mut<Headers>,
         environment: Environment,

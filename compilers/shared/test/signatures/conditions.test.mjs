@@ -42,3 +42,79 @@ for (const [index, name] of cases.entries()) {
         assert.equal(client.exercise(Buffer.from(text), index), true);
     });
 }
+
+const declarations = [
+    [
+        "a written equality accepts the same primitive",
+        "type Only<T extends int32> = T; type R = Only<int32>;",
+        "accepted",
+    ],
+    [
+        "a written equality checks the supplied argument",
+        "type Only<T extends int32> = T; type R = Only<boolean>;",
+        "BOUND01",
+    ],
+    [
+        "a stored union does not satisfy a choice of primitives",
+        "type Only<T extends int32 | boolean> = T; type R = Only<int32 | boolean>;",
+        "BOUND01",
+    ],
+    [
+        "an alternative can satisfy a choice of primitives",
+        "type Only<T extends int32 | boolean> = T; type R = Only<boolean>;",
+        "accepted",
+    ],
+    ["a default supplies the omitted argument", "type Only<T extends int32 = int32> = T; type R = Only;", "accepted"],
+    ["a default must also satisfy its bound", "type Only<T extends int32 = boolean> = T;", "BOUND01"],
+    [
+        "an equation follows the enclosing tuple",
+        "type Same<U, T extends U> = T; type R = Same<boolean, int32>;",
+        "BOUND01",
+    ],
+    [
+        "an ordinary constructor accepts an arbitrary argument",
+        "class Box<T> {} type Apply<F extends typefn<1>> = F<int32>; type R = Apply<Box>;",
+        "accepted",
+    ],
+    [
+        "a constructor cannot narrow its promised domain",
+        "class Box<T extends int32> {} type Apply<F extends typefn<1>> = F<int32>; type R = Apply<Box>;",
+        "KIND02",
+    ],
+    [
+        "a same-domain constructor is admissible",
+        "class Box<T extends int32> {} type Apply<F extends typefn<[int32]>> = F<int32>; type R = Apply<Box>;",
+        "accepted",
+    ],
+    [
+        "applying a constructor checks the promised argument",
+        "type Apply<F extends typefn<[int32]>> = F<boolean>;",
+        "BOUND01",
+    ],
+    [
+        "constructor promises hold for the full input domain",
+        "type Constant<T> = int32; type Apply<F extends typefn<1, int32>> = F<boolean>; type R = Apply<Constant>;",
+        "accepted",
+    ],
+    [
+        "a sampled fit does not prove a constructor result",
+        "type Id<T> = T; type Apply<F extends typefn<1, int32>> = F<int32>; type R = Apply<Id>;",
+        "KIND02",
+    ],
+    [
+        "a field requirement admits a matching record",
+        "type Has<T extends { n: int32 }> = T; type Use = Has<{ n: int32 }>;",
+        "accepted",
+    ],
+    [
+        "a field requirement refuses the wrong record",
+        "type Has<T extends { n: int32 }> = T; type Use = Has<{ n: boolean }>;",
+        "BOUND01",
+    ],
+];
+for (const [name, text, expected] of declarations) {
+    test(name, () => {
+        const imports = text.includes("typefn") ? 'import { typefn } from "lang:comptime"; ' : "";
+        assert.equal(client.checkHeader(Buffer.from(imports + text)), expected);
+    });
+}

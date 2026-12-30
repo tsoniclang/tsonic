@@ -1,6 +1,5 @@
 import { staticRequirement } from "../inputs/type-syntax.js";
 import { noSource } from "../inputs/origins.js";
-import { bodyOf } from "../../names/bindings/locals.js";
 import { fit } from "../../types/formation/static.js";
 import { routineRequirement, routineMethod, contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { is, move, Error, type origins, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
@@ -28,7 +27,16 @@ import {
     Field,
 } from "../../syntax/nodes/declaration.js";
 import { checkOverloads } from "../contracts/overloads.js";
-import { Input, type TypeId, type TypeList, type TypeRow, type PassingMode } from "../../types/rows/type-rows.js";
+import {
+    Input,
+    StaticCalculation,
+    SelectedCall,
+    noArguments,
+    type TypeId,
+    type TypeList,
+    type TypeRow,
+    type PassingMode,
+} from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeDependency, chargeHeaders } from "../../diagnostics/dimensions.js";
@@ -42,8 +50,9 @@ import { ExternalHead } from "../inputs/bounded.js";
 import { contractOf } from "../inputs/external.js";
 import { endingTypes } from "../relations/growth.js";
 import type { Application, ConstructorUse } from "../inputs/kinds.js";
-import { checkConstructors } from "../relations/constructor-bounds.js";
-import { checkOperators, checkWrittenBounds } from "../relations/operator-bounds.js";
+import { checkApplications } from "../relations/constructor-bounds.js";
+import { coherent } from "../relations/outputs.js";
+import { admitsMethod } from "../relations/conditions.js";
 import { declareLayouts, declareRecords } from "../inputs/origin-paths.js";
 import { typeOrder, type TypeStep } from "../../names/resolution/type-order.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -76,7 +85,6 @@ import { checkSuppliers, Witnesses } from "../contracts/interfaces.js";
 import { CallableOrigins } from "../inputs/origins.js";
 import { inferable, inferred, inferredSignature, outcome, ReturnSource } from "../types/results.js";
 import { expectDefaults, formDefaults } from "../contracts/defaults.js";
-import { Applications } from "../contracts/applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "../types/capabilities.js";
 import { type InspectedHeaders, SignatureFormation } from "../types/annotations.js";
 
@@ -132,34 +140,7 @@ export class HeaderTasks {
         return this.signatures;
     }
 
-    // Index requests before a declaration can form the class of a later header.
-    private uses(this: mut<HeaderTasks>, bindings: Bindings): void {
-        const syntax = bindings.syntax();
-        const uses = bindings.memberUses();
-        for (let i: uint32 = 0; i < uses.count(); i += 1) {
-            const use = uses.at(i);
-            const site = bindings.memberSite(use);
-            const owner = bindings.ownerOf(use);
-            if (owner === null || site === null) {
-                continue;
-            }
-            const definition = bindings.definition(owner);
-            if (is<ModuleConstant>(syntax.production(definition))) {
-                continue;
-            }
-            const body = bodyOf(syntax, definition);
-            const member = bindings.memberAt(use);
-            const parent = member === null ? null : bindings.associated(member);
-            if (parent === null || member === null) {
-                continue;
-            }
-            const needs = body === null || use.position < body.position ? parent : owner;
-            this.table.calculations.demand(needs, site.position, member, syntax.span(use));
-        }
-    }
-
     declare(this: mut<HeaderTasks>, bindings: Bindings, order: List<TypeStep>, reports: mut<Reports>): boolean {
-        this.uses(bindings);
         const syntax = bindings.syntax();
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
@@ -179,11 +160,10 @@ export class HeaderTasks {
                 }
             }
         }
-        expectDefaults(bindings, order, this.table);
-        // Layouts need to know which parameters cannot contain loans.
-        if (!declareLayouts(bindings, this.table, reports)) {
+        if (!declareRecords(bindings, this.table, 0, reports)) {
             return false;
         }
+        expectDefaults(bindings, order, this.table);
         // The contract of an external operation asks which classes are copied.
         this.claims = declareCapabilities(bindings, this.table, reports);
         if (this.claims === null) {
@@ -219,6 +199,19 @@ export class HeaderTasks {
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) {
                 return false;
             }
+        }
+        for (let position: uint32 = 0; position < bindings.count(); position += 1) {
+            const id = bindings.declarationAt(position);
+            if (!this.signatures.declareConditions(bindings, id, this.table, reports)) {
+                return false;
+            }
+        }
+        // Loanless domains are a consequence of the written conditions.
+        if (
+            !this.signatures.sealConditions(bindings, this.table, reports) ||
+            !declareLayouts(bindings, this.table, reports)
+        ) {
+            return false;
         }
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
@@ -275,11 +268,7 @@ export class HeaderTasks {
         const end = rowCount(this.signatures.work().kinds.applications);
         const first = this.settled;
         if (first < end) {
-            let applications = new Applications(bindings, this.members.contracts, this.claimed);
-            if (
-                !applications.check(this.table, this.signatures, first, reports) ||
-                !this.shapes(bindings, first, reports)
-            ) {
+            if (!this.applications(bindings, first, reports)) {
                 return false;
             }
             this.settled = end;
@@ -573,9 +562,9 @@ export class HeaderTasks {
             throw new Error("Missing static input");
         }
         const domain = this.inputDomain(input);
-        const site = bindings.memberSite(need.site) ?? bindings.definition(need.constant);
-        this.table.calculations.member(site.position, true);
-        return domain === null ? null : this.table.computation(owner, site.position, domain);
+        const receiver = this.signatures.annotations.get(bindings.definition(owner));
+        const operation = new SelectedCall(need.constant, receiver, noArguments);
+        return domain === null ? null : this.table.computation(new StaticCalculation(operation, noArguments, domain));
     }
 
     private acceptConstant(
@@ -684,8 +673,8 @@ export class HeaderTasks {
         this.inputs.assertComplete();
         const verified =
             checkOverloads(bindings, this.table, this.signatures, reports) &&
-            this.operators(bindings, reports) &&
             this.membersReady(bindings, reports) &&
+            this.promises(bindings, reports) &&
             checkContents(bindings, this.table, this.signatures.annotations, reports) &&
             checkSuppliers(bindings, this.members.conformance.evidence, this.rows, reports) &&
             this.callbacks(bindings, reports);
@@ -707,9 +696,22 @@ export class HeaderTasks {
         return valid;
     }
 
-    private operators(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
-        let headers = this.view();
-        return checkOperators(bindings, headers, reports);
+    private promises(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+            let headers = this.view();
+            if (!coherent(bindings, headers, bindings.declarationAt(i), reports)) {
+                return false;
+            }
+        }
+        const count = this.members.conformance.count();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const pair = this.members.conformance.pair(i);
+            let headers = this.view();
+            if (!admitsMethod(bindings, headers, pair, reports)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private callbacks(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
@@ -717,18 +719,14 @@ export class HeaderTasks {
         return checkCallbacks(bindings, headers, reports);
     }
 
-    // The type arguments that are written for a parameter with a bound by shape or for a type constructor.
-    private shapes(this: mut<HeaderTasks>, bindings: Bindings, first: uint32, reports: mut<Reports>): boolean {
+    private applications(this: mut<HeaderTasks>, bindings: Bindings, first: uint32, reports: mut<Reports>): boolean {
         let written = createList<Application | ConstructorUse>();
         const applications: borrow<List<Application | ConstructorUse>> = this.signatures.work().kinds.applications;
         for (let index = first; index < rowCount(applications); index += 1) {
             appendRow(written, rowAt(applications, index));
         }
         let headers = this.view();
-        return (
-            checkWrittenBounds(bindings, headers, written, reports) &&
-            checkConstructors(bindings, headers, written, reports)
-        );
+        return checkApplications(bindings, headers, written, reports);
     }
 
     finishDomains(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {

@@ -557,12 +557,8 @@ export function declareRecords(bindings: Bindings, types: mut<Types>, first: uin
     return true;
 }
 
-// Classify the declared paths before any aliases or callable signatures
-// can be substituted. No concrete type IDs are retained across trials.
+// The record index is ready. Loanless parameters are now known too.
 export function declareLayouts(bindings: Bindings, types: mut<Types>, reports: mut<Reports>): boolean {
-    if (!declareRecords(bindings, types, 0, reports)) {
-        return false;
-    }
     let layouts: mut<OriginLayouts> = types.layouts;
     const syntax = bindings.syntax();
     if (!declareContents(bindings, layouts, reports)) {

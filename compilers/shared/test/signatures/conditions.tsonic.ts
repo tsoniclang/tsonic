@@ -1,3 +1,4 @@
+import { resolveHeaders } from "../../src/signatures/headers/headers.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { CoreCatalog } from "../../src/names/declarations/core.js";
 import { Counter } from "../../src/diagnostics/counter.js";
@@ -347,4 +348,21 @@ export function exercise(bytes: owned<InputBytes>, mode: uint32): boolean {
     let claims = createList<ThreadClaim>();
     let headers = new Headers(types, rows, formation, members, claims);
     return cases(input.bindings, headers, mode, input.reports);
+}
+
+export function checkHeader(bytes: owned<InputBytes>): string {
+    let input = readSource(move(bytes));
+    if (input.reports.hasErrors()) {
+        return input.reports.latestCode().name;
+    }
+    let tasks = resolveHeaders(input.bindings, input.reports);
+    if (tasks !== null && !input.reports.hasErrors() && !input.reports.stopped()) {
+        if (!tasks.settle(input.bindings, input.reports) && !input.reports.hasErrors()) {
+            throw new Error("Failed to settle a written application without a finding");
+        }
+    }
+    if (input.reports.stopped()) {
+        throw new Error("Unexpected stopped declaration");
+    }
+    return input.reports.hasErrors() ? input.reports.latestCode().name : "accepted";
 }

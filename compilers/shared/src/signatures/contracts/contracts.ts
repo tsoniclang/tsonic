@@ -118,8 +118,8 @@ export class OperatorUse implements ImplicitlyCopyable {
     readonly operator: NumericOperator;
     readonly left: TypeId;
     readonly right: TypeId;
-    readonly site: Span;
-    constructor(operator: NumericOperator, left: TypeId, right: TypeId, site: Span) {
+    readonly site: NodeId;
+    constructor(operator: NumericOperator, left: TypeId, right: TypeId, site: NodeId) {
         this.operator = operator;
         this.left = left;
         this.right = right;
@@ -137,7 +137,7 @@ export class OperatorUse implements ImplicitlyCopyable {
     ): OperatorEvidence | null {
         const left = this.left;
         const right = this.right;
-        const site = this.site;
+        const site = bindings.syntax().span(this.site);
         const definition = bindings.definition(method);
         const signature = formation.annotations.get(definition);
         if (signature === null || types.parameterCount(signature) !== 2 || types.hasNonReadInput(signature)) {
@@ -222,7 +222,7 @@ export class OperatorUse implements ImplicitlyCopyable {
         const left = this.left;
         const right = this.right;
         const operator = this.operator;
-        const site = this.site;
+        const site = bindings.syntax().span(this.site);
         let matches = createList<OperatorEvidence>();
         if (left.same(right)) {
             const set = scalarChoices(types, left);
