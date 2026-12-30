@@ -65,10 +65,14 @@ function effects(item: mut<Item>, input: Form, position: uint32, subject: string
     }
 }
 
-function safety(item: mut<Item>, docs: string): void {
-    item.link.unsafe = true;
+// The Safety section of the documentation, empty if there is none.
+function safetySection(docs: string): string {
     const parts = ("\n" + docs).split("\n# Safety\n");
-    const text = parts.len() < 2 ? "" : parts[1].split("\n# ")[0].trim();
+    return parts.len() < 2 ? "" : parts[1].split("\n# ")[0].trim();
+}
+
+function safety(item: mut<Item>, text: string): void {
+    item.link.unsafe = true;
     if (text.isEmpty()) {
         item.whole("requires", "required");
     } else {
@@ -298,7 +302,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     }
     const nativeSafety = j.field(header, "is_unsafe");
     if (nativeSafety === "true") {
-        safety(item, j.field(row, "docs"));
+        safety(item, safetySection(j.field(row, "docs")));
     } else if (nativeSafety !== "false") {
         item.reason = "missing Rust call safety";
         return;
