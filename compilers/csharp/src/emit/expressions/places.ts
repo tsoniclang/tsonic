@@ -1,4 +1,4 @@
-import { type Frame, callOnly, discard, loaded, stableHome, retainLocal } from "../frame/frame.js";
+import { type Frame, callOnly, discard, factoryHome, loaded, stableHome, retainLocal } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import {
     type Location,
@@ -186,9 +186,13 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
             stableHome(frame, slot);
             home = frame.routine.variables[slot].backing;
         }
-        const descriptor = !home.isEmpty()
-            ? frame.add(new Syntax([home], []))
-            : frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [initial]));
+        const lent = home.isEmpty() && place !== null ? builtHome(frame, place, initial) : null;
+        const descriptor =
+            lent !== null
+                ? lent
+                : !home.isEmpty()
+                  ? frame.add(new Syntax([home], []))
+                  : frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [initial]));
         retainLocal(frame, index, descriptor);
     } else {
         frame.emit(move(declaration));
@@ -226,6 +230,30 @@ export function outsideHolder(frame: mut<Frame>, source: Source, place: Location
     }
     frame.type = outer;
     return left ? result : value;
+}
+
+// A constructor that lends the value it builds becomes a factory, because no lambda can name `this` of a struct.
+// The value then has a home of its own. The answer is the loan of the whole value, or null for a part of it.
+function builtHome(frame: mut<Frame>, place: Location, value: uint32): uint32 | null {
+    const root = place.root;
+    if (!is<BindingRef>(root) || !frame.routine.constructs) {
+        return null;
+    }
+    const slot = frame.homes.local(root);
+    if (frame.routine.receiver === null || frame.routine.receiver !== slot) {
+        return null;
+    }
+    // A constructor that is a factory already has an ordinary local.
+    if (frame.routine.explicitReceiver && frame.routine.variables[slot].backing.isEmpty()) {
+        return null;
+    }
+    factoryHome(frame, slot);
+    const backing = frame.routine.variables[slot].backing;
+    const item: borrow<Expression> = frame.routine.expressions[value];
+    if (backing.isEmpty() || !is<Reference>(item) || item.constant || item.slot !== slot) {
+        return null;
+    }
+    return frame.add(new Syntax([backing], []));
 }
 
 // A lambda cannot name an input that is a reference, or the receiver of a struct.
@@ -367,6 +395,13 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     if (base !== null) {
         const outside = outsideHolder(frame, source, base, selected);
         fixed = outside === selected && use.mode.read() && unnamedHolder(frame, base);
+        if (outside === selected && !fixed) {
+            const built = builtHome(frame, base, selected);
+            if (built !== null) {
+                frame.type = outer;
+                return built;
+            }
+        }
         selected = outside;
     }
     // Nothing can write behind this read loan while it lives, so a copy of the value is the same loan.

@@ -313,6 +313,18 @@ export function stableHome(frame: mut<Frame>, slot: uint32): void {
     frame.routine.variables[slot].backing = backing;
 }
 
+// The receiver of a struct constructor moves into a cell, and the constructor becomes a factory.
+export function factoryHome(frame: mut<Frame>, slot: uint32): void {
+    const local = frame.routine.variables[slot];
+    if (!local.backing.isEmpty() || local.type.address || local.type.indirect || local.type.stackOnly) {
+        return;
+    }
+    const backing = distinct(local.name, frame.routine.taken);
+    frame.routine.variables[slot].backing = backing;
+    frame.routine.explicitReceiver = true;
+    frame.requests.runtime.addresses = true;
+}
+
 export function selectContext(frame: mut<Frame>, selector: uint32 | null, context: uint32): void {
     if (selector !== null) {
         const place = frame.add(new Reference(selector));

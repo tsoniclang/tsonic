@@ -114,7 +114,12 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
             : storage.separate
               ? `new ${storage.keyword}()`
               : "default";
-        lines.push(`        ${type} ${symbols.slots[receiver]} = ${initial};`);
+        const cell = row.variables[receiver].backing;
+        lines.push(
+            cell.isEmpty()
+                ? `        ${type} ${symbols.slots[receiver]} = ${initial};`
+                : `        var ${cell} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${initial}));`,
+        );
     }
     control(symbols, lines, row, "        ", tree);
     if (row.constructs && row.explicitReceiver && receiver !== null) {
