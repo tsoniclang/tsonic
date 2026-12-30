@@ -118,14 +118,15 @@ export function run(): int32[] {
         await runSet(tool, [example], {
             runAll(rows) {
                 const text = rows[0].output.files.map(file => file.text).join("\n");
-                const calls = [...text.matchAll(/try \{ M0\.end\(ref x(\d+)\); \} catch \(Fault failure\)/g)];
+                // The finally blocks nest, so the last owner ends first and a later failure replaces an earlier one.
+                const calls = [...text.matchAll(/finally \{ x(\d+)\.end\(\); \}/g)];
                 context.diagnostic(count + " owners, " + calls.length + " hook calls");
                 assert.deepEqual(
-                    calls.map(match => Number(match[1])).sort((a, b) => a - b),
-                    Array.from({ length: count }, (_, i) => i),
+                    calls.map(match => Number(match[1])),
+                    Array.from({ length: count }, (_, i) => count - 1 - i),
                     text
                         .split("\n")
-                        .filter(line => line.includes("catch (Fault"))
+                        .filter(line => line.includes(".end("))
                         .slice(0, 3)
                         .join("\n"),
                 );

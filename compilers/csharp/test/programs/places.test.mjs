@@ -181,7 +181,7 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
     assert.match(code, /Text\.Extend\(ref /);
-    assert.match(code, /\.AppendOwned\(0, v\d+\.Take\(\)\)/);
+    assert.match(code, /\.AppendOwned\(0U, v\d+\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 

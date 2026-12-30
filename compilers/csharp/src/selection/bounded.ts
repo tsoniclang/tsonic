@@ -76,7 +76,9 @@ function argumentsOf(program: Program, layout: mut<Layout>, row: External, owner
         if (part === null || part.view || part.address || part.keyword === "void") {
             return null;
         }
-        names.push(new Name(part.keyword, part.keyword));
+        const scalar = transport(program, id);
+        const token = scalar === null || !scalar.scalar ? part.keyword : metadata(scalar);
+        names.push(new Name(token, part.keyword));
     }
     return move(names);
 }

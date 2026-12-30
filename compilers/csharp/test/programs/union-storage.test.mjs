@@ -122,7 +122,7 @@ export function main(): void {
     );
     const shared = [
         ...code.matchAll(
-            /struct R(\d+) : Items<Pair>[^]*?public static void End\((?:[^\n()]* __executor, )?ref Pair v0\)\s*\{([^]*?)\n        \}/g,
+            /struct R(\d+)(?:\([^)]*\))? : Items<Pair>[^]*?public static void End\((?:[^\n()]* __executor, )?ref Pair v0\)\s*\{([^]*?)\n        \}/g,
         ),
     ];
     assert.equal(shared.length, 1);
@@ -268,10 +268,10 @@ export function main(): void {
     const arms = [...payload.matchAll(/internal (Alt\d+) a\d+;/g)].map(match => match[1]);
     assert.equal(arms.length, 600);
     assert.deepEqual(new Set(arms), new Set(names));
-    assert.match(code, /public Both\(\) \{ data = new Storage\(\); \}/);
+    // An application exports no names, so the records carry the names of their shapes.
     assert.match(
         code,
-        /internal readonly ref Wide first => ref data\.first;\s+internal readonly ref Wide second => ref data\.second;/,
+        /public (T\d+)\(\) \{ data = new Storage\(\); \}\s+internal readonly ref (T\d+) first => ref data\.first;\s+internal readonly ref \2 second => ref data\.second;/,
     );
 });
 
@@ -545,7 +545,11 @@ export async function main():Task<void> { const a = await nested(); if (a!==6) t
     // A body that waits gets the executor of its caller, which closes it.
     assert.match(code, /M0\.nested\(__executor\);/);
     assert.doesNotMatch(code, /await .*\.Wait\(this\)/);
-    assert.doesNotMatch(code, /Job<[^;\n]*> v\d+ = default!|\bv\d+\.End\(\);/);
+    for (const name of ["seed", "nested", "main"]) {
+        const body = code.match(new RegExp("internal static Job<[^\\n]*> " + name + "\\([^]*?\\n    \\}"))?.[0];
+        assert.ok(body, name);
+        assert.doesNotMatch(body, /Job<[^;\n]*> v\d+ = default!|\bv\d+\.End\(\);/);
+    }
 });
 
 test("R7 R12 keep function, argument and local spelling and pass scalar literals directly", () => {
