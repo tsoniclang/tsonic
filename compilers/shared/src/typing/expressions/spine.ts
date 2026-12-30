@@ -1,5 +1,4 @@
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
-import { argumentStart } from "../../names/bindings/arguments.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
@@ -99,7 +98,7 @@ import { LiteralInput, writtenNumber } from "../values/literals.js";
 import { waitingArrow } from "../calls/waiting.js";
 import { Operands, Request } from "../choices/operands.js";
 import { binaryOperator, secondType } from "../values/operators.js";
-import { associated, checkedTerm, demand, decisive, recall } from "../inputs/static.js";
+import { argumentStart, associated, checkedTerm, demand, decisive, recall } from "../inputs/static.js";
 import { gathered, RecordSite } from "./records.js";
 import { Calls } from "./calling.js";
 

@@ -284,6 +284,19 @@ export class HeaderInputs {
         return cause;
     }
 
+    wait(this: mut<HeaderInputs>, prior: Pending, calculation: Request): Pending {
+        this.require(prior);
+        let task = editRow(this.tasks, prior.task.position);
+        if (prior.position + 1 !== rowCount(task.inputs)) {
+            throw new Error("Outstanding header input");
+        }
+        const input = new NeedCalculation(prior.site(), calculation);
+        appendRow<Prerequisite>(task.inputs, input);
+        const next = new Pending(prior.task, prior.position + 1, input);
+        task.state = next;
+        return next;
+    }
+
     advance(this: mut<HeaderInputs>, request: Pending): Pending | null {
         this.require(request);
         let task = editRow(this.tasks, request.task.position);

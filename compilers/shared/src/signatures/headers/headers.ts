@@ -507,8 +507,7 @@ export class HeaderTasks {
                 return !reports.stopped();
             }
         }
-        const receiver = this.receiverOf(bindings, id, data);
-        this.rows.open(new OpenFunction(id, receiver, move(inputs)));
+        this.rows.open(new OpenFunction(id, this.receiverOf(bindings, id, data), move(inputs)));
         if (inferred(syntax, bindings.definition(id))) {
             return true;
         }
@@ -667,8 +666,7 @@ export class HeaderTasks {
         if (input === null) {
             throw new Error("Missing static input");
         }
-        const domain = this.inputDomain(input);
-        const term = fit(this.table, answer.term, domain, bindings.syntax().span(node), reports);
+        const term = fit(this.table, answer.term, this.inputDomain(input), bindings.syntax().span(node), reports);
         if (term === null) {
             return false;
         }
@@ -716,12 +714,10 @@ export class HeaderTasks {
                 throw new Error("Wrong constant");
             }
         } else {
-            const term = this.table.calculations.answer(need.request.term);
             if (
                 !is<ConstantAnswer>(answer) ||
                 !answer.declaration.same(need.request.environment.owner) ||
-                term === null ||
-                !term.same(answer.term)
+                !sameTypeId(this.table.calculations.answer(need.request.term), answer.term)
             ) {
                 throw new Error("Wrong calculation");
             }
@@ -740,10 +736,12 @@ export class HeaderTasks {
             return next;
         }
         const before = reports.findingCount();
-        if (!this.resume(bindings, key, reports) || reports.findingCount() !== before) {
-            return this.failed(request, reports);
+        const done = this.resume(bindings, key, reports);
+        const pending = this.table.calculations.blocked;
+        if (pending !== null) {
+            return this.inputs.wait(request, pending);
         }
-        return this.inputs.finish(request);
+        return done && reports.findingCount() === before ? this.inputs.finish(request) : this.failed(request, reports);
     }
 
     private collect(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {

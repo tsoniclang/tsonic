@@ -453,6 +453,14 @@ function checkUse(bindings: Bindings, headers: mut<Headers>, use: ConstructorUse
     const scope = tuple(headers.editTypes(), entries, actuals, null);
     for (let i: uint32 = 0; i < count; i += 1) {
         const formal = headers.types().variable(headers.types().argument(entries, i));
+        const input = headers.types().bounds.domain(formal.declaration, formal.position);
+        if (
+            is<ValueInput>(input) &&
+            !headers.types().kind(actuals.at(i)).same(kindWildcard) &&
+            !headers.requireInput(actuals.at(i), syntax.span(syntax.child(use.target, i + 1)), reports)
+        ) {
+            return false;
+        }
         const filled = new Filled(formal, actuals.at(i), scope, null);
         if (!checkArgument(bindings, headers, filled, syntax.child(use.target, i + 1), reports)) {
             return false;

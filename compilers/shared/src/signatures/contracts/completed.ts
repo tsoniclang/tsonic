@@ -176,7 +176,7 @@ export class Headers {
         return this.formation.substitutions.requirement(declaration, position);
     }
 
-    requirePattern(this: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+    requireInput(this: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         return this.formation.substitutions.requirements().value(this.table, type, inputPosition, reports, site);
     }
 

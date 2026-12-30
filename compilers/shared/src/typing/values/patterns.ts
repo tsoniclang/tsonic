@@ -76,7 +76,7 @@ export class Pattern implements ImplicitlyCopyable {
                 reports.report(Finding.plain(issueSHAPE02, pattern, null));
                 return null;
             }
-        } else if (!context.headers.requirePattern(type, pattern, reports)) {
+        } else if (!context.headers.requireInput(type, pattern, reports)) {
             return null;
         }
         return new Pattern(callee, annotation, type, shape);

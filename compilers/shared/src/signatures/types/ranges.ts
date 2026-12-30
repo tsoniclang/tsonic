@@ -545,10 +545,11 @@ export class Ranges {
             }
             const node = new Id<Node>(after - 1);
             const kind = syntax.production(node);
-            if (is<ConditionalType | Inferred>(kind)) {
-                continue;
-            }
-            if (bindings.originTerm(node)) {
+            if (
+                is<ConditionalType | Inferred>(kind) ||
+                bindings.originTerm(node) ||
+                this.annotations.get(node) !== null
+            ) {
                 continue;
             }
             if (this.kinds.condition(node) && !(is<Primitive>(kind) && kind.same(primitiveSelfType))) {
@@ -572,9 +573,6 @@ export class Ranges {
                 ? extentInput
                 : (this.kinds.staticBinder(node) ?? bindings.staticInput(node));
             if (input !== null) {
-                if (this.annotations.get(node) !== null) {
-                    continue;
-                }
                 if (bindings.wildcardOwner(node) !== null) {
                     this.annotations.assign(node, types.wildcard());
                     continue;

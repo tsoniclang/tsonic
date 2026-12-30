@@ -1,4 +1,3 @@
-import { argumentStart } from "../../names/bindings/arguments.js";
 import { reduce } from "../../signatures/relations/reduction.js";
 import { appliedPromise, Proven, Question as ProofQuestion, prove } from "../../signatures/relations/conditions.js";
 import { arbitraryApplication, checkArgument, independent } from "../../signatures/relations/constructor-bounds.js";
@@ -57,7 +56,7 @@ import {
 } from "../../types/rows/type-rows.js";
 import type { ExpressionId } from "../rows/expressions.js";
 import type { Context } from "../context/context.js";
-import { writtenType } from "./static.js";
+import { argumentStart, writtenType } from "./static.js";
 import { Selected, Requirement } from "../rows/targets.js";
 import { BinderValue, ClassValue, type ValueBinding } from "../../names/declarations/symbol.js";
 import { Advice } from "../../diagnostics/detail.js";

@@ -1,4 +1,5 @@
-import { argumentStart } from "../../names/bindings/arguments.js";
+import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
 import { Request as CalculationRequest } from "../../types/rows/environments.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Advice } from "../../diagnostics/detail.js";
@@ -62,6 +63,10 @@ function scalar(types: Types, type: TypeId): boolean {
 }
 
 // Whether a constant of the type can get a value that decides something in the bodies that read it.
+export function argumentStart(syntax: Syntax, list: NodeId): uint32 {
+    return is<TypeApplication>(syntax.production(list)) ? 1 : 0;
+}
+
 export function decisive(types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
     return kind.numeric() || kind.same(kindBoolean) || kind.same(kindUnion);

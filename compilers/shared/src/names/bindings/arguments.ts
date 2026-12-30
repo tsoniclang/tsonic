@@ -70,10 +70,6 @@ export function requiredCount(syntax: Syntax, declaration: NodeId): uint32 {
     return list === null ? 0 : requiredOf(syntax, list);
 }
 
-export function argumentStart(syntax: Syntax, list: NodeId): uint32 {
-    return is<TypeApplication>(syntax.production(list)) ? 1 : 0;
-}
-
 // The arguments stand behind the head. A name alone has no children.
 export function writtenCount(syntax: Syntax, use: NodeId): uint32 {
     const count = syntax.childCount(use);
