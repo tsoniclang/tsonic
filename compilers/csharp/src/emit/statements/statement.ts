@@ -1,4 +1,4 @@
-import { type Frame, mark, discard, retainLocal, selectContext } from "../frame/frame.js";
+import { type Frame, mark, discard, finishNever, retainLocal, selectContext } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { StatementRef, Enter } from "@core/bodies/structure";
 import {
@@ -76,14 +76,7 @@ import {
     closeReader,
     reservePending,
 } from "./exits.js";
-import {
-    writeUse,
-    finishNever,
-    writeStoredLoan,
-    writeUnionLoan,
-    writeInto,
-    writeExpression,
-} from "../expressions/expression.js";
+import { writeUse, writeStoredLoan, writeUnionLoan, writeInto, writeExpression } from "../expressions/expression.js";
 import { operation } from "../values/number.js";
 import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
 import { retainedLoan } from "../../layout/loan.js";

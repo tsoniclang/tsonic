@@ -12,7 +12,7 @@ import {
 } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
 import { rowCount, rowAt } from "@platform/list";
-import { projection, armOf } from "../values/place.js";
+import { projection, armOf, partLoan } from "../values/place.js";
 import { armType } from "../../layout/shape.js";
 import { Conditional as NativeConditional, Syntax, type Expression, Reference } from "../../tree/expression.js";
 import {
@@ -192,7 +192,8 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
                 ? lent
                 : !home.isEmpty()
                   ? frame.add(new Syntax([home], []))
-                  : frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [initial]));
+                  : (partLoan(frame, initial) ??
+                    frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [initial])));
         retainLocal(frame, index, descriptor);
     } else {
         frame.emit(move(declaration));
@@ -389,6 +390,11 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
             frame.type = outer;
             return loan;
         }
+    }
+    const part = partLoan(frame, selected);
+    if (part !== null) {
+        frame.type = outer;
+        return part;
     }
     const base: borrow<Location | null> = whole !== null ? whole : place;
     let fixed = false;

@@ -362,6 +362,7 @@ export function writeFallthrough(frame: mut<Frame>, source: Source, id: Statemen
         completeAt(frame, source, event.point);
         return;
     }
+    const departed = frame.routine.departs(frame.routine.current);
     const groups = source.cleanup.nativeGroups(event);
     for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
         const group = rowAt(groups, i);
@@ -374,8 +375,8 @@ export function writeFallthrough(frame: mut<Frame>, source: Source, id: Statemen
         frame.routine.enter(block);
         if (is<Path>(result)) {
             depart(frame, source, result.transfer);
-        } else if (is<Path>(implicit) || (result === null && implicit === null)) {
-            // A body that ends without a signal has nothing to release, but its task still needs a result.
+        } else if (is<Path>(implicit) || (result === null && implicit === null && !departed)) {
+            // C# asks for a result at an end that only the checked program knows to be out of reach.
             if (is<Path>(implicit)) {
                 enterCleanup(frame, source, implicit.transfer, null);
             }

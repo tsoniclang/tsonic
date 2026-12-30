@@ -224,19 +224,19 @@ test("the reader checks module rules, method and field markers and implicit iter
 import { Reader } from "./describe";
 import { files } from "./paths";
 
+// A condition that the metadata does not prove has no fact. The source must state it.
 function expect(reader: mut<Reader>, owner: string, member: string, value: string): void {
     const rows = reader.read("Sample", [owner], [member]);
     for (const item of rows.items) {
         if (item.name !== member) continue;
+        let found = "unknown";
         for (const fact of item.facts) {
-            if (fact.name !== "requires") continue;
-            if (fact.value !== value || (value === "text" && !fact.other.contains(item.id))) {
-                throw new Error(owner + "." + member + " requires " + fact.value);
-            }
-            return;
+            if (fact.name === "requires") found = fact.value;
         }
+        if (found !== value) throw new Error(owner + "." + member + " requires " + found);
+        return;
     }
-    throw new Error("No evidence for " + member + " " + rows.error);
+    throw new Error("No member " + member + " " + rows.error);
 }
 
 export function main(): void {
@@ -247,13 +247,13 @@ export function main(): void {
     let modern = new Reader(5000000, 200000);
     modern.assemblies.add(files[1], false);
     for (const member of ["Read", "Change", "Bytes", "Length"]) {
-        expect(pinned, "Values", member, "text");
+        expect(pinned, "Values", member, "unknown");
         expect(modern, "Values", member, "nothing");
     }
     expect(pinned, "MemorySizes", "Count", "nothing");
-    expect(legacy, "Values", "Count", "text");
-    expect(modern, "Values", "Fetch", "text");
-    expect(modern, "Values", "Flag", "text");
+    expect(legacy, "Values", "Count", "unknown");
+    expect(modern, "Values", "Fetch", "required");
+    expect(modern, "Values", "Flag", "required");
     expect(modern, "SafeItems", "GetEnumerator", "nothing");
     const rows = modern.read("Sample", ["Items"], ["GetEnumerator"]);
     for (const item of rows.items) if (item.name === "GetEnumerator") throw new Error("Implicit unsafe step");

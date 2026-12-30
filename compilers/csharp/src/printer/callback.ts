@@ -61,6 +61,7 @@ function invocation(lines: mut<string[]>, row: Dispatch, entry: string): void {
 
 export function callbacks(groups: mut<string[][]>, tree: Tree): void {
     let ids = new Set<uint32>();
+    let jobs = new Set<uint32>();
     let entries = new Map<uint32, string>();
     let callers = new Map<uint32, string>();
     for (const row of tree.dispatches) {
@@ -77,7 +78,9 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
                 slot.conversion !== "Receiver" &&
                 slot.conversion !== "Fresh"
             ) {
-                if (slot.entry.isEmpty()) {
+                if (slot.fresh) {
+                    jobs.insert(id);
+                } else if (slot.entry.isEmpty()) {
                     ids.insert(id);
                 } else {
                     entries.set(id, slot.entry);
@@ -130,6 +133,15 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
             invocation(receiver, row, entry);
             receiver.push("    }");
             groups.push(move(receiver));
+        }
+        if (jobs.contains(row.id)) {
+            const method = row.slot === null ? `D${row.id}` : `I${row.id}_0`;
+            const caller = row.executor.isEmpty() ? "" : "null!, ";
+            groups.push([
+                `    private sealed class Job${row.id}(global::Tsonic.Runtime.Binding value) {`,
+                `        internal void Invoke() => ${method}(${caller}value);`,
+                "    }",
+            ]);
         }
         if (ids.contains(row.id)) {
             let lines: string[] = [];

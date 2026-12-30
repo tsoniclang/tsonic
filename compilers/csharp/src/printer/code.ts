@@ -585,18 +585,9 @@ function environment(symbols: Symbols, row: Routine, value: Environment): string
     const type = `M0.E${value.method}`;
     const data = `new ${type} { ${fields.join(", ")} }`;
     if (symbols.environmentEnds.contains(value.method)) {
-        return binding(symbols, value.local, value.method, `${type}, ${type}`, data);
+        return `${symbols.support("Binding")}.Box<${type}, ${type}>(${value.method}U, ${data})`;
     }
-    const local = value.local;
-    const slot = local === null ? "" : `ref storage${local}, `;
-    return `${symbols.support("Binding")}.Capture(${value.method}U, ${slot}${data})`;
-}
-
-function binding(symbols: Symbols, local: uint32 | null, target: uint32, types: string, data: string): string {
-    if (local === null) {
-        return `${symbols.support("Binding")}.Box<${types}>(${target}U, ${data})`;
-    }
-    return `${symbols.support("Binding")}.Local<${types}>(${target}U, ref storage${local}, ${data})`;
+    return `${symbols.support("Binding")}.Capture(${value.method}U, ${data})`;
 }
 
 function collection(symbols: Symbols, row: Routine, value: CollectionCall, site: string): string {
@@ -706,13 +697,8 @@ function viewBinding(symbols: Symbols, value: View): string {
         return `${symbols.support("Binding")}.Borrow(${value.armIndex}U, ${source})`;
     }
     const argument = value.type.storage() ? source + ".Take()" : source;
-    return binding(
-        symbols,
-        value.local,
-        value.armIndex,
-        `${symbols.spelling(typeName(value.type))}, M0.S${value.concrete}`,
-        argument,
-    );
+    const types = `${symbols.spelling(typeName(value.type))}, M0.S${value.concrete}`;
+    return `${symbols.support("Binding")}.Box<${types}>(${value.armIndex}U, ${argument})`;
 }
 
 function optionalElement(symbols: Symbols, value: OptionalElement): string {

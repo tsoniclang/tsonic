@@ -631,7 +631,7 @@ export async function main(): Task<void> {
     });
 });
 
-test("owned interface payloads use distinct local cells, one stable site per loop and a box on escape", () => {
+test("an owned interface value is one object, also in a loop, across a wait and as a result", () => {
     const cwd = temporaryDirectory("csharp interface cells ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
@@ -678,15 +678,9 @@ export async function main(): Task<void> {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
-    assert.equal(code.match(/Binding\.Box<Box, M0\.S\d+>/g)?.length, 1);
-    const locals = [...code.matchAll(/Binding\.Local<Box, M0\.S\d+>\(\d+U, ref (storage\d+),/g)];
-    assert.equal(locals.length, 4);
-    const local = code.split("void local(")[1].split("\n    }")[0];
-    const cells = [...local.matchAll(/Frame\? (storage\d+) = null;/g)].map(match => match[1]);
-    assert.equal(new Set(cells).size, 2);
-    for (const name of cells) {
-        assert.ok(local.includes("ref " + name + ","));
-    }
+    // The box is the object of the class. C# code by hand allocates the same one for a class behind an interface.
+    assert.equal(code.match(/Binding\.Box<Box, M0\.S\d+>/g)?.length, 5);
+    assert.doesNotMatch(code, /\bFrame\?/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,

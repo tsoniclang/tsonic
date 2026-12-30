@@ -1,5 +1,6 @@
 import { fieldStorage } from "../types/struct.js";
 import { fieldAt } from "../../layout/class.js";
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { elementOf } from "./array.js";
 import { FieldPath, SavedIndex, ArmPath } from "@program/targets/control/events";
@@ -9,7 +10,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { armType } from "../../layout/shape.js";
 import { discard, loaded } from "../frame/frame.js";
 import { absence, armTag } from "../../layout/union.js";
-import { Reference, Syntax, FieldAccess, Conditional } from "../../tree/expression.js";
+import { type Expression, Reference, Syntax, FieldAccess, Conditional } from "../../tree/expression.js";
 import { constantOperand } from "./constant.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -121,4 +122,138 @@ export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32,
         throw new Error("No physical field in the selected union projection");
     }
     return value;
+}
+
+// Where the place of a loan starts: the expression that the static lambda gets, and the one index beside it.
+class Origin implements ImplicitlyCopyable {
+    readonly value: uint32;
+    // The owner is a stored loan, so its place stands behind Value.
+    readonly loan: boolean;
+    // The expression in the path that the parameter of the lambda replaces.
+    readonly replaced: uint32;
+    readonly index: uint32 | null;
+
+    constructor(value: uint32, loan: boolean, replaced: uint32, index: uint32 | null) {
+        this.value = value;
+        this.loan = loan;
+        this.replaced = replaced;
+        this.index = index;
+    }
+}
+
+function originOf(frame: mut<Frame>, value: uint32): Origin | null {
+    let at = value;
+    let index: uint32 | null = null;
+    while (true) {
+        const row: borrow<Expression> = frame.routine.expressions[at];
+        if (is<FieldAccess>(row)) {
+            at = row.receiver;
+            continue;
+        }
+        if (is<Reference>(row)) {
+            const slot: uint32 = row.slot;
+            if (row.constant || row.fields.len() !== 0) {
+                return null;
+            }
+            const type = frame.routine.variables[slot].type;
+            const backing = frame.routine.variables[slot].backing;
+            if (!backing.isEmpty()) {
+                return new Origin(frame.add(new Syntax([backing], [])), true, at, index);
+            }
+            return type.indirect || type.listForm === "array" ? new Origin(at, false, at, index) : null;
+        }
+        if (!is<Syntax>(row) || row.children.len() === 0 || !row.parts[0].isEmpty()) {
+            return null;
+        }
+        const base = row.children[0];
+        const type = frame.routine.expressionTypes[base];
+        if (row.children.len() === 1) {
+            if (type.address && row.parts[1] === ".Value") {
+                return new Origin(base, true, at, index);
+            }
+            if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
+                const arm = frame.routine.expressionTypes[at];
+                if (arm.scalar) {
+                    return null;
+                }
+                const place = `.Place<${arm.indirect ? "global::Tsonic.Runtime.Owner" : arm.keyword}>()`;
+                return new Origin(frame.add(new Syntax(["", place], [base])), true, at, index);
+            }
+        } else {
+            const key = row.children[1];
+            const item: borrow<Expression> = frame.routine.expressions[key];
+            if (is<Reference>(item) && !item.constant) {
+                if (index !== null || row.children.len() !== 2) {
+                    return null;
+                }
+                index = key;
+            }
+        }
+        at = base;
+    }
+}
+
+// The same path from the parameter of the static lambda.
+function rebased(frame: mut<Frame>, value: uint32, origin: Origin): uint32 {
+    frame.type = frame.routine.expressionTypes[value];
+    if (value === origin.replaced) {
+        return frame.add(new Syntax([origin.loan ? "place.Value" : "place"], []));
+    }
+    if (origin.index !== null && value === origin.index) {
+        return frame.add(new Syntax(["at"], []));
+    }
+    const row: borrow<Expression> = frame.routine.expressions[value];
+    if (is<FieldAccess>(row)) {
+        const owner = row.owner;
+        const field = row.field;
+        const receiver = rebased(frame, row.receiver, origin);
+        frame.type = frame.routine.expressionTypes[value];
+        return frame.add(new FieldAccess(receiver, owner, field));
+    }
+    if (!is<Syntax>(row)) {
+        return value;
+    }
+    let parts: string[] = [];
+    for (let i: uint32 = 0; i < row.parts.len(); i += 1) {
+        parts.push(row.parts[i]);
+    }
+    let sources: uint32[] = [];
+    for (let i: uint32 = 0; i < row.children.len(); i += 1) {
+        sources.push(row.children[i]);
+    }
+    let children: uint32[] = [];
+    for (const child of sources) {
+        children.push(rebased(frame, child, origin));
+    }
+    frame.type = frame.routine.expressionTypes[value];
+    return frame.add(new Syntax(move(parts), move(children)));
+}
+
+// A static lambda gets the owner of the place as its argument, so the loan costs one object and no environment.
+export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
+    const outer = frame.type;
+    const origin = originOf(frame, value);
+    if (origin === null) {
+        return null;
+    }
+    if (value === origin.replaced) {
+        frame.type = outer;
+        return origin.loan ? origin.value : null;
+    }
+    const part = rebased(frame, value, origin);
+    frame.type = outer;
+    const index = origin.index;
+    if (index !== null) {
+        const owner = origin.loan ? ".Source, (uint)(" : ", (uint)(";
+        return frame.add(
+            new Syntax(
+                ["global::Tsonic.Runtime.Loan.Index(", owner, "), static (place, at) => ref ", ")"],
+                [origin.value, index, part],
+            ),
+        );
+    }
+    const form = origin.loan ? "Field(" : "From(";
+    return frame.add(
+        new Syntax(["global::Tsonic.Runtime.Loan." + form, ", static place => ref ", ")"], [origin.value, part]),
+    );
 }

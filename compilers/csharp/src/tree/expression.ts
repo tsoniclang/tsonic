@@ -131,7 +131,6 @@ export class Negated {
 }
 
 export class View implements ImplicitlyCopyable {
-    local: uint32 | null;
     readonly armIndex: uint32;
     readonly source: uint32;
     readonly own: boolean;
@@ -139,7 +138,6 @@ export class View implements ImplicitlyCopyable {
     readonly concrete: uint32;
     constructor(armIndex: uint32, source: uint32, own: boolean, type: Type, concrete: uint32) {
         this.type = type;
-        this.local = null;
         this.concrete = concrete;
         this.armIndex = armIndex;
         this.source = source;
@@ -386,11 +384,9 @@ export class TextCall {
 // A load has no replacement. A conditional exchange also has a comparand.
 export class Environment {
     readonly method: uint32;
-    readonly local: uint32 | null;
     captures: uint32[];
-    constructor(method: uint32, local: uint32 | null) {
+    constructor(method: uint32) {
         this.method = method;
-        this.local = local;
         this.captures = [];
     }
 }

@@ -359,7 +359,8 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     const arg = program.types.argument(id, 0);
     const item = elementType(shapes, arg);
     if (roleSimdPacked.same(row.form.runtime) && count !== null && item !== null && program.types.kind(arg).numeric()) {
-        const inline = fits(shapes, arg, count);
+        // The lanes of an element in raw memory lie in its bytes.
+        const inline = shapes.table.addressed.inline.contains(id.position) || fits(shapes, arg, count);
         const name = inline ? `V${count}<${item.keyword}>` : `global::System.ReadOnlyMemory<${item.keyword}>`;
         let packed = new Type(name);
         packed.inlineStorage = inline ? name : "";

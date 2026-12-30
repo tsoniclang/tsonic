@@ -8,7 +8,8 @@ import { signalCompleted, signalReplacement, writtenSignal } from "@program/targ
 import { enterCleanup, completeAt } from "../cleanup/entries.js";
 import { Try, Assign, Declare as NativeDeclare, Evaluate as NativeEvaluate, If } from "../../tree/statement.js";
 import type { Point } from "@core/bodies/structure";
-import { writeUse } from "../expressions/expression.js";
+import { writeTarget, writeUse } from "../expressions/expression.js";
+import { requireLocation } from "../expressions/places.js";
 import { type Expression, Reference, Syntax, FieldAccess } from "../../tree/expression.js";
 import { extentOf, elementOf } from "../values/array.js";
 import { collectTail, appendTail } from "./iteration.js";
@@ -80,7 +81,7 @@ export function install(frame: mut<Frame>, source: Source, at: Point, location: 
 }
 
 export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated: boolean): uint32 {
-    const target = writeUse(frame, source, use);
+    const target = writeTarget(frame, source, use, use.mode.mutable(), false);
     if (!repeated || use.save !== null) {
         return target;
     }
@@ -104,6 +105,7 @@ export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated
         }
         break;
     }
+    requireLocation(frame, source, use);
     return frame.hold(target, "ref ");
 }
 

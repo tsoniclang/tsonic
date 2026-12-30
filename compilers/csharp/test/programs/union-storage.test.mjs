@@ -23,7 +23,7 @@ function run(source, clock = false) {
         writeFileSync(
             join(cwd, "src/Clock.cs"),
             `using System.Threading.Tasks;
-public static class Clock { public static async Task tick() { await Task.Yield(); } }`,
+public static class Clock { public static Task tick() => new TaskCompletionSource().Task; }`,
         );
     }
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
@@ -250,9 +250,9 @@ test("600 union arms and two simultaneous wide fields use separate typed storage
     const fields = Array.from({ length: 140 }, (_, i) => "n" + i);
     const values = fields.map((key, i) => key + ": " + i).join(", ");
     const code = run(`${classes}
-type Choice = { value: ${names.join(" | ")} };
-type Wide = { ${fields.map(n => n + ": int32").join("; ")} };
-type Both = { first: Wide; second: Wide };
+export type Choice = { value: ${names.join(" | ")} };
+export type Wide = { ${fields.map(n => n + ": int32").join("; ")} };
+export type Both = { first: Wide; second: Wide };
 export function main(): void {
     const a: Choice = { value: new Alt599() };
     const next = move(a);
@@ -542,7 +542,8 @@ export async function main():Task<void> { const a = await nested(); if (a!==6) t
     // HLD 05 section 2: a task that cannot wait returns a ready owned outcome; ready calls do not spread over bodies.
     assert.match(code, /internal static Job<int, [^\n]+> seed\(\)\s*\{[^}]*Task\.FromResult\(/);
     assert.match(code, /M0\.seed\(\);/);
-    assert.match(code, /M0\.nested\(\);/);
+    // A body that waits gets the executor of its caller, which closes it.
+    assert.match(code, /M0\.nested\(__executor\);/);
     assert.doesNotMatch(code, /await .*\.Wait\(this\)/);
     assert.doesNotMatch(code, /Job<[^;\n]*> v\d+ = default!|\bv\d+\.End\(\);/);
 });

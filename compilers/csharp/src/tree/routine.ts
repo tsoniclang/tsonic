@@ -1,7 +1,18 @@
 import type { Expression } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
-import type { Line, Statement } from "./statement.js";
+import {
+    type Line,
+    type Statement,
+    BlockStatement,
+    Break,
+    Continue,
+    Goto,
+    If,
+    Raise,
+    Return,
+    Try,
+} from "./statement.js";
 import type { Type } from "./type.js";
 
 export class Block {
@@ -101,6 +112,29 @@ export class Routine {
             const index = this.blocks[child].nodes[i];
             this.blocks[this.current].nodes.push(index);
         }
+    }
+
+    // Whether control never reaches the end of the block, as C# itself decides it.
+    departs(block: uint32): boolean {
+        const nodes: borrow<uint32[]> = this.blocks[block].nodes;
+        if (nodes.len() === 0) {
+            return false;
+        }
+        const last: borrow<Statement> = this.statements[nodes[nodes.len() - 1]];
+        if (is<Return | Raise | Break | Continue | Goto>(last)) {
+            return true;
+        }
+        if (is<BlockStatement>(last)) {
+            return this.departs(last.block);
+        }
+        if (is<If>(last)) {
+            return last.no !== null && this.departs(last.yes) && this.departs(last.no);
+        }
+        if (!is<Try>(last) || last.reader !== null) {
+            return false;
+        }
+        const handled = last.handler === null || this.departs(last.handler);
+        return (last.finalizer !== null && this.departs(last.finalizer)) || (handled && this.departs(last.body));
     }
 
     leave(this: mut<Routine>): void {

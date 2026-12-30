@@ -1,4 +1,4 @@
-import { type Frame, callOnly, discard, loaded, mark } from "../frame/frame.js";
+import { type Frame, callOnly, discard, finishNever, loaded, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type ExpressionRef, BindingRef, type Point } from "@core/bodies/structure";
 import {
@@ -194,6 +194,15 @@ export function writeUse(frame: mut<Frame>, source: Source, use: Use): uint32 {
 }
 
 function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: boolean, stored: boolean): uint32 {
+    const value = writeTarget(frame, source, use, writable, stored);
+    if (is<Lend | SelectOnly>(use.access) && (writable || !frame.routine.expressionTypes[value].scalar)) {
+        requireLocation(frame, source, use);
+    }
+    return value;
+}
+
+// The place of a store is only assigned, so a CLR property serves it as well as a field.
+export function writeTarget(frame: mut<Frame>, source: Source, use: Use, writable: boolean, stored: boolean): uint32 {
     if (!source.body.expression(use.expression).reachable) {
         return frame.add(new DefaultValue());
     }
@@ -205,9 +214,6 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     const value = writeExpression(frame, source, use.expression, writable);
     frame.resultHome = previous;
     frame.storedResult = prior;
-    if (is<Lend | SelectOnly>(use.access) && (writable || !frame.routine.expressionTypes[value].scalar)) {
-        requireLocation(frame, source, use);
-    }
     return finishObservation(frame, source, use, value, stored);
 }
 
@@ -786,12 +792,6 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
     return storedLocation(frame, source, use, value);
 }
 
-export function finishNever(frame: mut<Frame>, value: uint32): void {
-    discard(frame, value);
-    const unreachable = frame.add(new Syntax(["new global::System.Diagnostics.UnreachableException()"], []));
-    frame.emit(new Raise(unreachable));
-}
-
 function callReceiver(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, use: Use): uint32 {
     const target: borrow<Target> = node.target.target;
     if (is<Id<InstanceKey>>(target)) {
@@ -861,7 +861,7 @@ export function environment(
               : is<Id<InstanceKey>>(id)
                 ? bodies.instance(id)
                 : id.position;
-    let result = new Environment(method, null);
+    let result = new Environment(method);
     if (rowCount(node.captures) === 0) {
         return frame.add(move(result));
     }

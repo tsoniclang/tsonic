@@ -6,7 +6,7 @@ import type { Source } from "./source.js";
 import { type Routine, Variable } from "../../tree/routine.js";
 import type { Emission } from "@program/targets/control/bodies";
 import { type Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
-import { Line, type Statement, Declare, Evaluate, Assign, Yield, Goto } from "../../tree/statement.js";
+import { Line, type Statement, Declare, Evaluate, Assign, Yield, Goto, Raise } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import { distinct } from "../../tree/item.js";
 import {
@@ -272,6 +272,12 @@ export function discard(frame: mut<Frame>, value: uint32): void {
         const ignored = frame.add(new Syntax(["_ = ", ""], [value]));
         frame.emit(new Evaluate(ignored));
     }
+}
+
+export function finishNever(frame: mut<Frame>, value: uint32): void {
+    discard(frame, value);
+    const unreachable = frame.add(new Syntax(["new global::System.Diagnostics.UnreachableException()"], []));
+    frame.emit(new Raise(unreachable));
 }
 
 // A range of raw memory that stays in its statement, or in a local that is a ref struct, needs no memory manager.
