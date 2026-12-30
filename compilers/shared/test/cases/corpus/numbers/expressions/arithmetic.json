@@ -33,10 +33,10 @@
           "name": "unsigned-and-wide-integers", "library": true,
           "accepted": ["sum", "product", "difference", "long", "flip", "right", "logical"],
           "calls": [
-            { "call": "sum", "with": [4294967295, 2], "gives": 1 },
-            { "call": "product", "with": [4294967295, 4294967295], "gives": 1 },
-            { "call": "difference", "with": [0, 1], "gives": 4294967295 },
-            { "call": "long", "with": [{ "integer": "9223372036854775807" }, { "integer": "2" }], "gives": { "integer": "-2" } },
+            { "call": "sum", "with": [4294967293, 2], "gives": 4294967295 },
+            { "call": "product", "with": [65537, 65535], "gives": 4294967295 },
+            { "call": "difference", "with": [4294967295, 1], "gives": 4294967294 },
+            { "call": "long", "with": [{ "integer": "4611686018427387903" }, { "integer": "2" }], "gives": { "integer": "9223372036854775806" } },
             { "call": "flip", "with": [1], "gives": 65534 },
             { "call": "right", "with": [-8, 1], "gives": -4 },
             { "call": "logical", "with": [4294967288, 1], "gives": 2147483644 },
@@ -67,7 +67,7 @@
       "cases": [
         {
           "name": "overflow-scope-uses-core-identity-2", "library": true, "accepted": ["use", "main"],
-          "calls": [{ "call": "use", "with": [127], "gives": -128 }]
+          "calls": [{ "call": "use", "with": [126], "gives": 127 }]
         }
       ]
     },

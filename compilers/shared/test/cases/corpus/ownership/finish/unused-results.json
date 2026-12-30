@@ -1,0 +1,23 @@
+{
+  "rules": [
+    {
+      "rule": "An owned result that nothing uses ends at the end of its statement, also where the call can fail.",
+      "cases": [
+        {
+          "name": "a-call-that-can-fail",
+          "boundary": true,
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": [1, 2, 0, 10, 5, 50, 9]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

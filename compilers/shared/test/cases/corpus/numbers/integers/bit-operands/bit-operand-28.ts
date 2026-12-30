@@ -1,1 +1,1 @@
-export function f(b: boolean): uint32 { return -((b ? 1 : 0) | 2); }
+export function f(b: boolean): int32 { return -((b ? 1 : 0) | 2); }

@@ -169,6 +169,10 @@
         { "name": "move-takes-every-used-variable-9", "accepted": true },
         { "name": "move-copies-implicit-takes-used-run", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] }
       ]
+    },
+    {
+      "rule": "a closure calls a function that it captured",
+      "cases": [{ "name": "a-captured-function-is-called", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 14 }] }]
     }
   ]
 }

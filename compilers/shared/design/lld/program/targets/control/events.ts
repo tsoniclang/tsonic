@@ -785,8 +785,9 @@ export class Event {
     /** [lld] One row directly. Distinct entries can have the same context. Keep two or more entries as a list. */
     readonly outcomes: Outcomes | List<Outcomes>;
     /** [lld]
-     * At AppendRange.install only, the matching destination store when the verified
-     * prefix can be given to that store. Null for an ordinary copy or any other event.
+     * At AppendRange.install, and at the event that copies the first part of an
+     * Interpolate, the matching destination store when the verified prefix can be
+     * given to that store. Null for an ordinary copy or any other event.
      */
     readonly giveTo: StatementRef | null;
 

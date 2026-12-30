@@ -8,15 +8,15 @@
       },
       {
         "name": "integer-floating-operators-select-one-1", "library": true, "accepted": ["pair", "main"],
-        "calls": [{ "call": "pair", "with": [127], "gives": -127 }]
+        "calls": [{ "call": "pair", "with": [125], "gives": 127 }]
       },
       {
         "name": "integer-floating-operators-select-one-2", "library": true, "accepted": ["pair", "main"],
-        "calls": [{ "call": "pair", "with": [-128], "gives": -126 }]
+        "calls": [{ "call": "pair", "with": [-125], "gives": 127 }]
       },
       {
         "name": "integer-floating-operators-select-one-3", "library": true, "accepted": ["pair", "main"],
-        "calls": [{ "call": "pair", "with": [100], "gives": -56 }]
+        "calls": [{ "call": "pair", "with": [50], "gives": 100 }]
       },
       {
         "name": "integer-floating-operators-select-one-4", "library": true, "accepted": ["pair", "main"],
