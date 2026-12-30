@@ -54,7 +54,9 @@ export function replace(
     const at = is<WrittenStore<Use>>(node) ? node.replace : node.replace;
     const installation = is<WrittenStore<Use>>(node) ? node.install : node.install;
     const event = eventAt(page.body, at);
-    const ready = separate(frame, page, event, given) ?? given;
+    const early = separate(frame, page, event, given) ?? given;
+    // The write itself can belong to the installation, and the fields leave their holder before it.
+    const ready = separate(frame, page, eventAt(page.body, installation), early) ?? early;
     const value = writeStored(frame.tree, place, ready);
     const selected: borrow<Location | null> = is<WrittenStore<Use>>(node) ? node.place.place : node.place.place;
     const root = selected === null ? null : selected.root;
@@ -133,6 +135,7 @@ export function extendPlace(
     }
     const event = eventAt(page.body, node.replace);
     separate(frame, page, event, null);
+    separate(frame, page, eventAt(page.body, node.install), null);
     for (let i: uint32 = 0; i < value.calls.count; i += 1) {
         const call = frame.tree.expressions.item(value.calls, i);
         frame.statement(new Evaluate(call));
