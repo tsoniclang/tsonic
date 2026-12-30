@@ -274,7 +274,7 @@ export class Observations {
         }
         this.unresolved = unresolved;
         this.modes = move(modes);
-        this.homes = new Homes(code, selected, number, points, makers);
+        this.homes = new Homes(program, selected, number, points, makers);
         this.subjects = directSubjects(code, points, this.homes.consumers);
         this.points = move(points);
         this.makers = move(makers);
@@ -469,6 +469,7 @@ export class Observations {
                 state.suspended,
                 state.escapes,
                 this.selected.dispatch.directCallOnly(this.number, slot),
+                state.readOnlyInput,
             );
             const required = new Storage(
                 sharing,
@@ -498,6 +499,7 @@ export class Observations {
             const lifetime = new Lifetime(
                 new Occupancy(false, false, false),
                 this.code.frameRowCount() !== 0,
+                false,
                 false,
                 false,
             );

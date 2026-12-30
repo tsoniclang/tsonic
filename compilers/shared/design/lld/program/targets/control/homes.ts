@@ -12,7 +12,7 @@ import type { Support } from "../../../core/bodies/release.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { BindingRef, BodyStamp, ScopeRef } from "../../../core/bodies/structure.js";
-import type { Verified } from "../../../core/bodies/verified.js";
+import type { Program } from "../../rows/program.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import type { borrow, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
@@ -45,11 +45,14 @@ export class SlotState {
      * Prove read-only use of an incoming receiver or parameter during
      * the existing walk of reachable verified uses. Include projections,
      * supporting loans, entry transfers, failure and cleanup. Allow plain
-     * reads and comparisons of their values. A write to any part, a
-     * move, a stored or returned input, capture, address identity or
-     * transfer to an unproved consumer rules out the proof. A separate
-     * owned entry home does not establish read-only use. Do not infer
-     * the answer from the passing mode or absence of whole replacement.
+     * reads and comparisons of their values. A detached scalar field
+     * copy is a read even when the scalar is returned. Do not treat
+     * a loan, a whole input copy or a non-scalar part as detached.
+     * A write to any part, a move, a stored or returned input, capture,
+     * address identity or transfer to an unproved consumer rules out
+     * the proof. A separate owned entry home does not establish read-only
+     * use. Do not infer the answer from the passing mode or absence of
+     * whole replacement.
      */
     readOnlyInput: boolean;
     suspended: boolean;
@@ -88,12 +91,14 @@ export class Homes {
     readonly outline: Outline;
 
     /** [lld]
+     * Obtain the verified body by number from this selection and use
+     * the program's closed types to distinguish detached scalar reads.
      * Index scope and slot identities once, rejecting duplicate locals.
      * Close frame requirements before deciding which installs may use a computed value.
      * For each suspended traversal retain its checked element index or lowered scalar
      * counter, marking that counter suspended and written before testing any supply.
      */
-    constructor(code: Verified, selected: Facts, number: uint32, points: PointUses, makers: Fillers) {
+    constructor(program: Program, selected: Facts, number: uint32, points: PointUses, makers: Fillers) {
         design();
     }
 
