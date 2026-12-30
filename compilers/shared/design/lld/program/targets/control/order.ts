@@ -36,7 +36,8 @@ export class Order {
 /** [lld]
  * Walk successors before predecessors. A length determines exactly one
  * remaining sequence of ends, sites, guards and changes. Compare typed
- * locations including selectors and ownership. Guarded arms must rejoin.
+ * locations including selectors and ownership. Compare EndValue.mayWait
+ * even when both paths end the same location. Guarded arms must rejoin.
  * A failure that continues through more ends must preserve that suffix,
  * context and residual. Otherwise retain the general plan. Keep the actual
  * last failure and onward entry per start, including duplicate suffixes.
