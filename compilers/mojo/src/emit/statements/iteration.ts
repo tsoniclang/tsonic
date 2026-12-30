@@ -117,7 +117,7 @@ export function request(
             const index = counter;
             const size = counted(frame.link, iterator);
             const finished = binary(frame.link.tree, operatorGreaterEqual, index, size);
-            stop(reading, frame, loop, finished);
+            stop(reading, frame, loop, finished, null);
             const value = frame.link.tree.addExpression(new Subscript(iterator, index));
             deliver(reading, frame, loop, value);
             const one = integer(frame.link.tree, 1);
@@ -128,7 +128,7 @@ export function request(
             const limit = plainInvoke(frame.link, intrinsicLen, bytes);
             const offset = protocol.index === null ? counter : plainInvoke(frame.link, intrinsicInt, counter);
             const finished = binary(frame.link.tree, operatorGreaterEqual, offset, limit);
-            stop(reading, frame, loop, finished);
+            stop(reading, frame, loop, finished, null);
             const scalar = runtimeCall2(frame.link, runtimeCharacterat, iterator, offset);
             const code = frame.temporary(scalar, false);
             const size = runtimeCall(frame.link, runtimeCharacterwidth, code);
@@ -151,9 +151,9 @@ export function request(
             if (is<Cursor<Use>>(protocol)) {
                 decide(reading, frame, protocol.advance.decision);
             }
-            stop(reading, frame, loop, finished);
             const item = reading.body.binding(loop.item).type;
             const planned = frame.link.layout.releasing.requiresPlan(item);
+            stop(reading, frame, loop, finished, planned ? result : null);
             const moved = planned ? take(frame.link.tree, result) : result;
             const value = planned
                 ? runtimeCall(frame.link, runtimeTakeOption, moved)
@@ -262,8 +262,14 @@ function stop(
     frame: mut<Frame>,
     loop: Traversal<Use, Suspension, ItemDelivery>,
     test: ExpressionId,
+    empty: ExpressionId | null,
 ): void {
     frame.begin();
+    if (empty !== null) {
+        const owner = take(frame.link.tree, empty);
+        const end = method0(frame.link.tree, owner, "deinit_assert_empty");
+        frame.statement(new Evaluate(end, true));
+    }
     exhaust(reading, frame, loop);
     const protocol: borrow<Protocol<Use>> = loop.protocol;
     if (is<Cursor<Use>>(protocol) && protocol.advance.decision !== null) {
@@ -324,7 +330,7 @@ function producer(
     }
     const none = frame.link.tree.addExpression(absent);
     const done = binary(frame.link.tree, operatorIs, result, none);
-    stop(reading, frame, loop, done);
+    stop(reading, frame, loop, done, null);
     const selected = method0(frame.link.tree, result, "take");
     const at = frame.temporary(selected, false);
     const make = typeValue(frame.link.tree, form);

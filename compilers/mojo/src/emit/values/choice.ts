@@ -163,6 +163,16 @@ function optionalArm(link: mut<Link>, arm: TypeId, value: ExpressionId): Express
     return link.layout.boxes.has(arm) ? method0(link.tree, item, "take") : item;
 }
 
+// Whether the union has the arm.
+export function hasArm(link: Link, union: TypeId, arm: TypeId): boolean {
+    for (let i: uint32 = 0; i < link.program.types.memberCount(union); i += 1) {
+        if (arm.same(link.program.types.member(union, i))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // A conditional pop must stay inside the present branch. Bind the result as one argument there.
 function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
     const known = link.promotions.lookup(from.position, to.position);
@@ -176,9 +186,14 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
     const fields = fieldChoice(link, from);
     const optional = onlyArm(link.program, from) !== null;
     const typed = fieldChoice(link, to) && !recordChoice(link, to);
+    const narrow = onlyArm(link.program, to) !== null;
     let result: ExpressionId | null = null;
     for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
         const arm = link.program.types.member(from, i - 1);
+        // A test before the conversion has excluded an arm that the new type does not have.
+        if (!hasArm(link, to, arm)) {
+            continue;
+        }
         let item = value;
         if (optional) {
             item = absence(link.program, arm) ? link.tree.addExpression(absent) : optionalArm(link, arm, value);
@@ -190,7 +205,14 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
             const moved = take(link.tree, value);
             item = method0(link.tree, moved, takeName(arm));
         }
-        const one = typed ? insertField(link, to, false, arm, item) : makeChoice(link, to, arm, item);
+        let one = item;
+        if (narrow) {
+            const form = valueType(link, to);
+            const make = typeValue(link.tree, form);
+            one = invoke1(link.tree, make, item);
+        } else {
+            one = typed ? insertField(link, to, false, arm, item) : makeChoice(link, to, arm, item);
+        }
         if (result === null) {
             result = one;
         } else {

@@ -130,6 +130,10 @@ export class FrameNames {
             if (layout.changes(result)) {
                 this.origins.changes.replace(key, 1);
             }
+            if (is<Id<ClosureKey>>(body.id) && rowCount(body.signature.captures) !== 0) {
+                // The frame can hold the address of the environment.
+                this.origins.changes.replace(key, 1);
+            }
             for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
                 const binding = rowAt(body.bindings, j);
                 if (!frameField(body, j)) {

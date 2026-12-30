@@ -54,7 +54,7 @@ import {
     take,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { movedOut } from "../slots/moved.js";
+import { movedOut, still } from "../slots/moved.js";
 import { changesLoans, frameArgument, readsLoans, valueType } from "../types/typing.js";
 
 // The name of the function that releases a value by steps.
@@ -288,7 +288,15 @@ export function fieldEnding(link: mut<Link>, type: TypeId, place: ExpressionId, 
 }
 
 // Mojo ends the fields of a consumed object at their last use, so a field that a finally block ends gets a name.
-export function takenField(link: mut<Link>, place: ExpressionId, statements: mut<IdList<Statement>>): ExpressionId {
+export function takenField(
+    link: mut<Link>,
+    type: TypeId,
+    place: ExpressionId,
+    statements: mut<IdList<Statement>>,
+): ExpressionId {
+    if (still(link.program, type)) {
+        return place;
+    }
     const name = link.tree.bindings.add(new Binding("operation"));
     const owner = take(link.tree, place);
     statements.append(link.tree.addStatement(new Inferred(name, owner, false)));

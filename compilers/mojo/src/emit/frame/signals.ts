@@ -12,11 +12,18 @@ import {
     writtenSignal,
     impossibleSignal,
 } from "@program/targets/control/bodies";
-import { type Event, type Outcome, Outcomes, Path, Impossible } from "@program/targets/control/events";
+import { type Event, Finish, type Outcome, Outcomes, Path, Impossible } from "@program/targets/control/events";
 import { Point } from "@core/bodies/structure";
 
 export function handled(reading: Reading, frame: mut<Frame>, event: Event, signal: Signal, how: Disposition): void {
     const row = frame.contextAt(event);
+    if (signal === signalFailed && how !== impossibleSignal) {
+        frame.loud += 1;
+        const failed: borrow<Outcome | null> = event.at(row).failed;
+        if (failed !== null && is<Path>(failed) && is<Finish>(failed.transfer.arrival)) {
+            frame.raises = true;
+        }
+    }
     if (is<Outcomes>(event.outcomes) || (frame.context !== null && rowCount(frame.nativeRoutes) === 0)) {
         frame.emission.handle(event, row, signal, how);
         return;

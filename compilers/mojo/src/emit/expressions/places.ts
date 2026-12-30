@@ -27,6 +27,8 @@ import {
     Call,
     Projection,
     Field,
+    Literal,
+    ThroughLoan,
 } from "@core/bodies/expressions";
 import type { Invocation, Storage } from "@program/targets/control/bodies";
 import { loanForm, loanValue } from "../../layout/loan.js";
@@ -121,6 +123,21 @@ export function readsOriginal(reading: Reading, frame: Frame, use: Use): boolean
         !use.mode.mutable() &&
         !frame.link.layout.releasing.requiresPlan(type)
     );
+}
+
+// The loan of the place itself in the type that the call wants. A narrower value gets no copy of its own for that.
+export function originalRead(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    const type = reading.body.expression(use.expression).type;
+    const owner = backingOwner(reading, use);
+    if (owner === null || reading.body.binding(owner).type.same(type)) {
+        return value;
+    }
+    const target = reading.body.binding(owner).type;
+    let place = value;
+    if (reading.program.types.kind(type).same(kindUnion) && !readCarrier(reading, use)) {
+        place = lentValue(frame.link, type, loanForm(reading.program, type, false), value);
+    }
+    return typedInput(frame, type, target, false, place);
 }
 
 export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
@@ -295,6 +312,9 @@ export function readCarrier(reading: Reading, use: Use): boolean {
             return !signature.content.owned() && !signature.content.mutable();
         }
     }
+    if (is<Projection<Use>>(kind) && is<ThroughLoan>(kind.part)) {
+        return readCarrier(reading, kind.base);
+    }
     if (is<Projection<Use>>(kind) && is<Field>(kind.part)) {
         const parent = reading.body.expression(kind.base.expression).type;
         const domain = reading.program.types.kind(parent);
@@ -363,9 +383,10 @@ function fixedOperand(reading: Reading, frame: Frame, use: Use, id: BindingRef):
     const row = reading.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     const home = rowAt(frame.storage, id.position);
+    // A constant keeps its place in the program, and nothing changes or ends it.
+    const constant = is<Literal>(kind) && !loanForm(reading.program, row.type, false).whole;
     return (
-        is<Read>(kind) &&
-        !is<BindingRef>(kind.root) &&
+        (constant || (is<Read>(kind) && !is<BindingRef>(kind.root))) &&
         (is<Lend>(use.access) || is<SelectOnly>(use.access)) &&
         reading.body.binding(id).mode.owned() &&
         !use.mode.mutable() &&
@@ -524,6 +545,10 @@ export function deliveredRead(reading: Reading, use: Use): boolean {
         return !mode.owned() && !mode.mutable();
     }
     const original = use.sourceUnchanged && !use.mode.owned() && !use.mode.mutable();
+    const owner = original ? backingOwner(reading, use) : null;
+    if (owner !== null && !reading.body.binding(owner).type.same(reading.body.expression(use.expression).type)) {
+        return true;
+    }
     return (original || (!is<CopyValue>(use.access) && !is<MoveValue>(use.access))) && readCarrier(reading, use);
 }
 

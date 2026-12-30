@@ -32,6 +32,7 @@ import {
 } from "@core/operations/machine";
 import { type borrow, Error, is, type mut } from "@platform/core";
 import type { Call } from "@core/bodies/expressions";
+import { ExpressionRef } from "@core/bodies/structure";
 import type { Use } from "@program/targets/control/events";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Expression } from "../../tree/expression.js";
@@ -256,7 +257,10 @@ export function machineCall(
     }
     const old = exchange(frame, call, values);
     const view = row.view;
-    if (view === null || view.same(target.type)) {
+    const point = node.invoke.node;
+    // A test can narrow the new value. The old value keeps the type that the expression says.
+    const whole = is<ExpressionRef>(point) && frame.body.expression(point).type.same(target.type);
+    if (view === null || whole || view.same(target.type)) {
         return old;
     }
     if (absence(frame.link.program, view)) {

@@ -50,6 +50,7 @@ import {
     Offer,
 } from "@core/bodies/statements";
 import {
+    type Context,
     Impossible,
     Outcomes,
     ReturnResult,
@@ -386,6 +387,14 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at
     const arm = rowAt(node.arms, at);
     const count = rowCount(arm.keys);
     let decision = arm.decision;
+    if (count === 0 && arm.guard === null) {
+        decide(reading, frame, decision);
+        writeStatement(reading, frame, arm.body);
+        if (decision !== null) {
+            complete(reading, frame, decision);
+        }
+        return;
+    }
     let hit = truth(frame.link.tree, count === 0);
     if (count === 1 && decision === null) {
         const key = rowAt(arm.keys, 0);
@@ -606,7 +615,10 @@ function writeTry(reading: Reading, frame: mut<Frame>, id: StatementRef, node: P
     if (catches) {
         boundary = rowCount(frame.catching);
     }
+    const loud = frame.loud;
     let code = inside(reading, frame, node.body);
+    // Mojo refuses a handler around a body that cannot raise.
+    const silent = frame.loud === loud;
     // The handler itself stands outside of its own boundary.
     const own = boundary !== 0 && rowAt(frame.catching, boundary - 1).loop.position === id.position;
     let suspended: CatchBoundary | null = null;
@@ -617,10 +629,12 @@ function writeTry(reading: Reading, frame: mut<Frame>, id: StatementRef, node: P
         const error = choice.error;
         const name = error === null ? null : frame.name(error);
         const body = inside(reading, frame, choice.body);
-        const handler = new Handler(name, body);
-        frame.begin();
-        frame.statement(new Protect(code, handler, null));
-        code = frame.end();
+        if (!silent) {
+            const handler = new Handler(name, body);
+            frame.begin();
+            frame.statement(new Protect(code, handler, null));
+            code = frame.end();
+        }
     }
     if (suspended !== null) {
         appendRow(frame.catching, move(suspended));
@@ -650,7 +664,13 @@ function writeTry(reading: Reading, frame: mut<Frame>, id: StatementRef, node: P
         const nothing = new IdList<Statement>();
         handler = new Handler(null, frame.link.tree.block(nothing));
     }
-    frame.statement(new Protect(code, handler, final));
+    const plain = handler === null && (final.count === 0 || (silent && oneWay(reading, finalizer, slot)));
+    if (plain) {
+        frame.include(code);
+        frame.include(final);
+    } else {
+        frame.statement(new Protect(code, handler, final));
+    }
     const value = slot === null ? null : slot.value;
     if (value !== null) {
         const result = movedOut(frame.link, reading.body.signature.result.type, value);
@@ -659,6 +679,25 @@ function writeTry(reading: Reading, frame: mut<Frame>, id: StatementRef, node: P
 }
 
 // The loop around a `try` whose exits still have failing releases of outer scopes to run.
+// Whether every way out of the body that comes to the finalizer goes on behind it.
+function oneWay(reading: Reading, finalizer: StatementRef, slot: ReturnSlot | null): boolean {
+    const suite: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(finalizer).kind;
+    if (!is<Sequence>(suite)) {
+        return false;
+    }
+    const enter = eventAt(reading.body, suite.enter);
+    const rows: borrow<Outcomes | List<Outcomes>> = enter.outcomes;
+    if (!is<Outcomes>(rows) && rowCount(rows) !== 1) {
+        return false;
+    }
+    const context: borrow<Context> = enter.at(0).context;
+    if (rowCount(context.waiting) === 0) {
+        return false;
+    }
+    const reason = rowAt(context.waiting, 0).pending.reason;
+    return is<Normal>(reason) || (slot !== null && slot.value !== null && is<ReturnResult>(reason));
+}
+
 function catchBoundary(
     reading: Reading,
     frame: mut<Frame>,

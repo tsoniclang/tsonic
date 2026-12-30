@@ -53,7 +53,8 @@ export function later(): Task<void> {
 }`;
 
 // The runtime itself supplies the suspension of `later`.
-export const runtimeSite = site => site.instance === "app" && site.source === "turn" && site.name === "suspend";
+export const runtimeSite = site =>
+    site.runtime || (site.instance === "app" && site.source === "turn" && site.name === "suspend");
 
 export function targetFiles(project) {
     const maps = [...project.maps];

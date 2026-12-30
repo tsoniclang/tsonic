@@ -30,7 +30,7 @@ function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method 
     const field = member(link.tree, self, "operation");
     let statements = new IdList<Statement>();
     const ends = link.layout.releasing.requiresPlan(operation);
-    const action = ends ? takenField(link, field, statements) : field;
+    const action = ends ? takenField(link, operation, field, statements) : field;
     const call = link.layout.valueLooped(operation)
         ? method1(link.tree, action, "call", executor)
         : method0(link.tree, action, "call");

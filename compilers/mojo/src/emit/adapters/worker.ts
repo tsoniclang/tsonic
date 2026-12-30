@@ -91,7 +91,9 @@ function perform(
     statements: mut<IdList<Statement>>,
 ): void {
     const place = field(link, "operation");
-    const action = link.layout.releasing.requiresPlan(operation) ? takenField(link, place, statements) : place;
+    const action = link.layout.releasing.requiresPlan(operation)
+        ? takenField(link, operation, place, statements)
+        : place;
     const call = method0(link.tree, action, link.layout.launched(operation) ? launchName : "call");
     const output = link.program.types.resultType(operation);
     const make = typeValue(link.tree, result);

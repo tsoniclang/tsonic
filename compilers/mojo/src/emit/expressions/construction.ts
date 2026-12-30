@@ -1,9 +1,9 @@
 import { rowCount, rowAt } from "@platform/list";
-import { type uint32, is, type mut, Error, move } from "@platform/core";
+import { type borrow, type uint32, is, type mut, Error, move } from "@platform/core";
 import { leaveParts, ownedParts } from "../slots/parts.js";
 import { typedInput } from "../values/union.js";
 import { kindArray, kindList } from "@types/domains/domains";
-import { MoveValue, type Use } from "@program/targets/control/events";
+import { MoveValue, type Suspension, type Use } from "@program/targets/control/events";
 import { runtimeAppendarray, runtimeAppendlist, runtimeAppendcopied, runtimeAppendone } from "../../runtime/catalog.js";
 import { integer, list, method1, type ExpressionId, reference } from "../frame/expression.js";
 import { runtimeCall2, runtimeCall3, newObject } from "../adapters/apply.js";
@@ -15,7 +15,16 @@ import { complete } from "../statements/exits.js";
 import { save, projectField, deliveredType, settle, partName } from "./places.js";
 import type { Frame } from "../frame/frame.js";
 import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
-import type { AppendRange, FieldGroup, Initializer, Construct } from "@core/bodies/expressions";
+import type {
+    AppendRange,
+    Call,
+    ConstructionPart,
+    ExpressionKind,
+    FieldGroup,
+    Initializer,
+    Construct,
+} from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
 import type { Expression } from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
 import type { TypeId } from "@types/rows/type-rows";
@@ -25,7 +34,7 @@ import { filled } from "../values/array.js";
 import { growFrom, writeUse } from "./expression.js";
 import { growTarget, grown, growsList, growsNot, heldPart } from "./growth.js";
 import { heldAs, holding } from "../frame/frame.js";
-import { movedOut } from "../slots/moved.js";
+import { movedOut, onward } from "../slots/moved.js";
 import { valueType } from "../types/typing.js";
 
 function installField(
@@ -225,6 +234,16 @@ function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>,
     return result;
 }
 
+function firstFails(reading: Reading, frame: Frame, type: TypeId, part: ConstructionPart<Use>): boolean {
+    if (!is<Initializer<Use>>(part) || !frame.link.layout.releasing.requiresPlan(type)) {
+        return false;
+    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
+        part.value.expression,
+    ).kind;
+    return is<Call<Use, Invocation>>(kind) && kind.target.fails;
+}
+
 export function writeConstruct(
     reading: Reading,
     frame: mut<Frame>,
@@ -252,9 +271,13 @@ export function writeConstruct(
     }
     let fields = new IdList<Expression>();
     const before = frame.unfinishedParts();
+    // Mojo wants an end of the list on every way. A first item that can fail comes before the list.
+    const late = collection && rowCount(node.parts) !== 0 && firstFails(reading, frame, type, rowAt(node.parts, 0));
     if (collection) {
-        const value = filled(frame, type);
-        settle(reading, frame, node.receiver, value);
+        if (!late) {
+            const value = filled(frame, type);
+            settle(reading, frame, node.receiver, value);
+        }
     } else {
         frame.link.initializers.append(type);
     }
@@ -265,7 +288,14 @@ export function writeConstruct(
             if (value === null) {
                 return null;
             }
-            if (collection) {
+            if (late && i === 0) {
+                const source = reading.body.expression(part.value.expression).type;
+                const named = frame.temporary(value, false);
+                const item = onward(frame.link, source, named);
+                const fresh = filled(frame, type);
+                settle(reading, frame, node.receiver, fresh);
+                installField(reading, frame, node.receiver, part, item);
+            } else if (collection) {
                 installField(reading, frame, node.receiver, part, value);
             } else {
                 const last = i + 1 === rowCount(node.parts);

@@ -191,5 +191,7 @@ export function typeName(program: Program, type: TypeId): Intrinsic | RuntimeNam
 // Whether a value of the type can be used again after it was moved. Then the text of the output shows no move.
 export function plainType(program: Program, type: TypeId): boolean {
     const kind = program.types.kind(type);
-    return scalar(kind) || dispatched(kind) || kind.same(kindAbsence) || scalarUnion(program, type);
+    return (
+        scalar(kind) || dispatched(kind) || kind.same(kindAbsence) || kind.same(kindNever) || scalarUnion(program, type)
+    );
 }

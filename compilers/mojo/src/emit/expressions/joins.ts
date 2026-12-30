@@ -1,7 +1,7 @@
 import type { ExpressionRef } from "@core/bodies/structure";
 import { type mut, Error } from "@platform/core";
 import type { Use } from "@program/targets/control/events";
-import { kindVoid } from "@types/domains/domains";
+import { kindNever, kindVoid } from "@types/domains/domains";
 import type { PassingMode } from "@types/rows/type-rows";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -25,7 +25,8 @@ export function joinPlace(
     access: PassingMode,
 ): ExpressionId | null {
     const type = reading.body.expression(id).type;
-    if (frame.link.program.types.kind(type).same(kindVoid)) {
+    const kind = frame.link.program.types.kind(type);
+    if (kind.same(kindVoid) || kind.same(kindNever)) {
         return null;
     }
     const form = contentType(frame.link, type, access);

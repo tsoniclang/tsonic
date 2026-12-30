@@ -14,9 +14,10 @@ export function rawPointer(layout: ClassLayout | null): boolean {
     return layout !== null && rolePointer.same(layout.form.runtime);
 }
 
-// An imported class has no layout here, and its values compare as handles.
+// The values of an imported class compare as handles.
 export function nativeHandle(program: Program, id: TypeId): boolean {
-    return program.types.kind(id).same(kindNominal) && program.classLayout(id) === null;
+    const layout: borrow<ClassLayout | null> = program.classLayout(id);
+    return program.types.kind(id).same(kindNominal) && layout !== null && layout.form.external !== null;
 }
 
 // Two values of the class are the same only as objects.

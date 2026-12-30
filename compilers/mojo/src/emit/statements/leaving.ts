@@ -168,6 +168,7 @@ export function writeReturnValue(reading: Reading, frame: mut<Frame>, id: Statem
 export function writeThrowValue(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ThrowValue<Use>): void {
     const failure = required(reading, frame, node.error);
     if (!leaving(reading, frame, node.leave, null, failure)) {
+        frame.loud += 1;
         frame.statement(new Raise(failure));
     }
 }

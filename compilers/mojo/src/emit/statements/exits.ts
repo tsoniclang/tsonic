@@ -277,6 +277,7 @@ export function arrive(
             frame.failureRead = true;
         }
         const value = followed(frame.link.tree, error) ? take(frame.link.tree, error) : error;
+        frame.loud += 1;
         frame.statement(new Throw(value));
     } else if (is<BreakTo>(reason)) {
         loopJump(frame, reason.loop, false);
@@ -398,6 +399,7 @@ function caughtFailure(
     installation: Installation | null,
     native: ExpressionId | null,
 ): Handler {
+    frame.loud += 1;
     const name = frame.link.tree.bindings.add(new Binding(native === null ? "failure" : "error"));
     let failure = reference(frame.link.tree, name);
     if (native !== null) {
@@ -532,6 +534,8 @@ export function callResult(
     const failure: borrow<Outcome | null> = outcomes.failed;
     const native = failure !== null && raisesNative(frame.link, target) ? frame.link.place(event.site) : null;
     let result = value;
+    // The native function has no `raises`, so nothing around the call can catch its error.
+    const quiet = is<Id<ExternalKey>>(target) && !frame.link.names.functions.raises(target);
     // Whether the result already has a local of its own.
     let named = false;
     if (value !== null && (is<MachineTarget>(target) || is<Id<ExternalKey>>(target))) {
@@ -539,6 +543,7 @@ export function callResult(
     }
     if (
         fails &&
+        !quiet &&
         failure !== null &&
         is<Path>(failure) &&
         (grouped(reading, frame, event) || !passThrough(reading, frame, failure.transfer)) &&
@@ -565,7 +570,13 @@ export function callResult(
         frame.statement(new Protect(nativeCall, handler, null));
     } else {
         if (failure !== null) {
+            const loud = frame.loud;
+            const raises = frame.raises;
             handled(reading, frame, event, signalFailed, is<Impossible>(failure) ? impossibleSignal : nativeSignal);
+            if (quiet) {
+                frame.loud = loud;
+                frame.raises = raises;
+            }
         }
         if (result !== null && provedCall(reading, frame, call, failure)) {
             const form = returns ? contentType(frame.link, type, mode) : null;

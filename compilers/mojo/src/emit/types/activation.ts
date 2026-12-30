@@ -110,12 +110,12 @@ export function activation(
         const type = fieldForm(link, row, field);
         rows.append(link.tree.fields.add(new StructField(fieldName(field.field), type)));
     }
-    link.inside = outer;
     const key = body.id;
     if (is<Id<ClosureKey>>(key) && routines.captured) {
         const type = environmentPointer(link, key);
         rows.append(link.tree.fields.add(new StructField(capturedName, type)));
     }
+    link.inside = outer;
     let methods = new IdList<Method>();
     const action = is<Task>(body.form) ? new Method("step", conventionChange, null, step) : traversal(body, step);
     methods.append(link.tree.methods.add(action));

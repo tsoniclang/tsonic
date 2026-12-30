@@ -56,6 +56,8 @@ export class ExternalSite {
     // Whether the first input is the object of a method.
     readonly method: boolean;
     readonly intrinsic: boolean;
+    // Whether the runtime supplies the function by the rule of its declaration.
+    readonly runtime: boolean;
     // Whether an error is expected.
     readonly fails: boolean;
     inputs: List<ExternalInput>;
@@ -77,6 +79,7 @@ export class ExternalSite {
         const device = external.rules.effects.device;
         const role = device === null ? "" : (device.role ?? "");
         this.intrinsic = role === "fail" || role === "has";
+        this.runtime = external.rules.effects.runtime !== null;
         this.method = signature.receiver;
         this.fails = external.rules.effects.mayFail;
         this.inputs = createList<ExternalInput>();

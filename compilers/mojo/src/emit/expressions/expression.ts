@@ -4,6 +4,7 @@ import {
     deliveredType,
     loanBacking,
     deliveredRead,
+    originalRead,
     readsOriginal,
     savedOperand,
     reserveBackings,
@@ -12,12 +13,13 @@ import {
     projectField,
     backingOwner,
     called,
+    readCarrier,
 } from "./places.js";
 import { checkedOperation, complete, checkAt } from "../statements/exits.js";
 import { decide } from "../frame/signals.js";
-import { kindUnion, kindString, floating, kindArray, kindList } from "@types/domains/domains";
+import { kindAbsence, kindUnion, kindString, floating, kindArray, kindList } from "@types/domains/domains";
 import { tagged, absence, onlyArm, scalar } from "../../layout/union.js";
-import { operatorIs, operatorNotEqual, operatorIsNot } from "../../tree/operator.js";
+import { operatorAnd, operatorIs, operatorNotEqual, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import {
     integer,
     take,
@@ -156,10 +158,11 @@ function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: bool
         saved === null &&
         !use.mode.owned() &&
         (is<CopyValue>(use.access) || is<MoveValue>(use.access)) &&
-        use.wholeBacking !== null &&
-        !readsOriginal(reading, frame, use)
+        use.wholeBacking !== null
     ) {
-        result = loanBacking(reading, frame, use, observed);
+        result = readsOriginal(reading, frame, use)
+            ? originalRead(reading, frame, use, observed)
+            : loanBacking(reading, frame, use, observed);
     }
     if (saved !== null) {
         const storage = reading.body.binding(saved);
@@ -417,7 +420,10 @@ function writeCast(
     use: Use | null,
 ): ExpressionId | null {
     const given = required(reading, frame, node.value);
-    const leaves = use !== null && is<MoveValue>(use.access) && selects(node.value);
+    const moves = use !== null && is<MoveValue>(use.access) && selects(node.value);
+    // What a loan shows stays with its owner. The value then gets a copy of the selected arm.
+    const shows = moves && deliveredRead(reading, node.value);
+    const leaves = moves && !shows;
     const value = leaves ? takeOwner(reading, frame, node.value, given) : given;
     const expression = reading.body.expression(id);
     const point = node.value.handoff;
@@ -441,6 +447,10 @@ function writeCast(
                 !owned && !node.value.mode.mutable() && reading.program.types.kind(expression.type).same(kindUnion);
             const operand = loan ? readInput(reading, frame, node.value, value) : value;
             result = widen(frame, from, expression.type, owned, operand);
+            if (shows && reading.program.types.kind(expression.type).same(kindUnion)) {
+                const form = loanForm(reading.program, expression.type, false);
+                result = copiedArm(frame.link, expression.type, form, result);
+            }
         }
     }
     complete(reading, frame, point);
@@ -501,6 +511,36 @@ function inspected(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId 
     return value;
 }
 
+// `x is not None and x.value()[] == "one"`: the loan of a value that can be absent, against a value.
+function presentCompare(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Compare<Use>,
+    left: ExpressionId,
+    right: ExpressionId,
+): ExpressionId | null {
+    const type = deliveredType(reading, node.left);
+    const arm = onlyArm(reading.program, type);
+    const other = reading.body.expression(node.right.expression).type;
+    if (
+        arm === null ||
+        onlyArm(reading.program, other) !== null ||
+        reading.program.types.kind(other).same(kindAbsence) ||
+        !deliveredRead(reading, node.left) ||
+        loanForm(reading.program, arm, false).whole
+    ) {
+        return null;
+    }
+    const equal = node.relation.same(relationEqual);
+    const once = followed(frame.link.tree, left) ? left : frame.temporary(left, false);
+    const none = frame.link.tree.addExpression(absent);
+    const there = binary(frame.link.tree, equal ? operatorIsNot : operatorIs, once, none);
+    const pointer = method0(frame.link.tree, once, "value");
+    const place = load(frame.link.tree, pointer, false);
+    const same = binary(frame.link.tree, relation(node.relation), place, right);
+    return binary(frame.link.tree, equal ? operatorAnd : operatorOr, there, same);
+}
+
 function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
     const left = inspected(reading, frame, node.left);
     const right = inspected(reading, frame, node.right);
@@ -512,6 +552,10 @@ function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, no
         // The handle of an imported class says itself whether it is the same object.
         const same = node.relation.same(relationEqual);
         return binary(frame.link.tree, same ? operatorIs : operatorIsNot, left, right);
+    }
+    const present = presentCompare(reading, frame, node, left, right);
+    if (present !== null) {
+        return present;
     }
     const op = relation(node.relation);
     const subject = node.subject;
@@ -570,7 +614,9 @@ function writeConditional(
     const join = new Join(result, id, access);
     const yes = branchValue(reading, frame, join, node.yes, node.installs.yes);
     const no = branchValue(reading, frame, join, node.no, node.installs.no);
-    frame.statement(new If(condition, yes, no));
+    const first = endOther(reading, frame, movedArm(reading, node.no), yes);
+    const second = endOther(reading, frame, movedArm(reading, node.yes), no);
+    frame.statement(new If(condition, first, second));
     if (node.test.decision !== null) {
         complete(reading, frame, node.test.decision);
     }
@@ -613,6 +659,47 @@ function writeShortCircuit(
     return result;
 }
 
+// Whether the value comes from a call or a choice and nobody else holds it.
+function computedValue(reading: Reading, use: Use): boolean {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
+    const made = is<Call<Use, Invocation>>(kind) || is<Conditional<Use>>(kind) || is<Coalesce<Use>>(kind);
+    return made && !readCarrier(reading, use);
+}
+
+// The local without a name of the source whose only arm the value moves out.
+function movedArm(reading: Reading, use: Use): BindingRef | null {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
+    if (is<Cast<Use>>(kind)) {
+        return movedArm(reading, kind.value);
+    }
+    if (!is<Projection<Use>>(kind) || !is<ArmValue>(kind.part) || !is<MoveValue>(use.access)) {
+        return null;
+    }
+    const base: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
+        kind.base.expression,
+    ).kind;
+    return is<Read>(base) && is<BindingRef>(base.root) ? base.root : null;
+}
+
+// One way of the choice has moved the value out of an Optional with a planned release. The other way ends the empty one.
+function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef | null, other: Block): Block {
+    if (taken === null) {
+        return other;
+    }
+    const binding = reading.body.binding(taken);
+    if (
+        binding.declaration !== null ||
+        !binding.mode.owned() ||
+        frame.kept(taken) ||
+        onlyArm(reading.program, binding.type) === null ||
+        !frame.link.layout.releasing.requiresPlan(binding.type)
+    ) {
+        return other;
+    }
+    const place = frame.local(taken);
+    return afterEmpty(frame, place, other);
+}
+
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,
@@ -633,8 +720,9 @@ function writeCoalesce(
     const payload = onlyArm(reading.program, type);
     const hasFallback = reading.body.expression(node.fallback.expression).reachable;
     // A call can give a class with a loan in it. Mojo moves that value, and nobody else holds it.
-    const computed = is<Call<Use, Invocation>>(reading.body.expression(node.left.expression).kind);
-    const given = computed && !kept && payload !== null && loanForm(reading.program, payload, false).whole;
+    const computed = computedValue(reading, node.left);
+    const planned = frame.link.layout.releasing.requiresPlan(type);
+    const given = computed && !kept && payload !== null && (planned || loanForm(reading.program, payload, false).whole);
     const lentLeft = source !== null && !reading.body.binding(source).mode.owned();
     const ownedLeft = (node.left.mode.owned() && !lentLeft) || (given && !reading.program.implicit(type));
     const value = !hasFallback || kept || followed(frame.link.tree, first) ? first : frame.temporary(first, !ownedLeft);
@@ -712,7 +800,7 @@ function writeCoalesce(
     }
     const yes = frame.end();
     let no = branchValue(reading, frame, join, node.fallback, node.installs.no);
-    if (transfer && !kept && payload !== null && frame.link.layout.releasing.requiresPlan(type)) {
+    if (transfer && !kept && payload !== null && planned) {
         no = afterEmpty(frame, value, no);
     }
     frame.statement(new If(present, yes, no));
@@ -823,6 +911,17 @@ function writeFunctionValue(
     return nativeCallee(frame.link, target, null);
 }
 
+function readsPlaces(reading: Reading, frame: Frame, node: Call<Use, Invocation>): boolean {
+    for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
+        const input = rowAt(node.inputs, i);
+        const type = reading.body.expression(input.expression).type;
+        if (is<CopyValue>(input.access) && !plainType(reading.program, type) && readsOriginal(reading, frame, input)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function writeCall(
     reading: Reading,
     frame: mut<Frame>,
@@ -869,7 +968,11 @@ function writeCall(
     separateElements(reading, frame, node, args);
     handoff(reading, frame, node, args);
     const value = invoke(reading, frame, node, prepared, args);
-    const result = value !== null && node.target.retainsTask ? retained(frame, node.target, expr.type, value) : value;
+    let result = value !== null && node.target.retainsTask ? retained(frame, node.target, expr.type, value) : value;
+    if (result !== null && readsPlaces(reading, frame, node)) {
+        // The call reads the place itself. It stands before every later change of the place.
+        result = frame.temporary(result, false);
+    }
     if (result === null || use === null || use.save === null) {
         complete(reading, frame, node.invoke);
     }

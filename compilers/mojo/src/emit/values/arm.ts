@@ -83,7 +83,7 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
         return recordChoice(link, to) ? makeChoice(link, to, from, value) : insertField(link, to, false, from, value);
     }
     if (nativeChoice(link, to)) {
-        if (nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
+        if (fieldChoice(link, from) || nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
             return presentChoice(link, from, to, value);
         }
         return makeChoice(link, to, from, value);
@@ -95,6 +95,9 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
         }
         const none = noArm(link);
         return inUnion(link, to, none);
+    }
+    if (narrow !== null && (fieldChoice(link, from) || nativeChoice(link, from))) {
+        return presentChoice(link, from, to, value);
     }
     if (tagged(link.program, from)) {
         const parts = method0(link.tree, value, "open");

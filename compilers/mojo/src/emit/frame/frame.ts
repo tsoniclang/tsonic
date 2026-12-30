@@ -139,6 +139,8 @@ export class Frame {
     failureRead: boolean;
     /** An exit with a failure leaves the whole body. */
     raises: boolean;
+    // The number of places so far that can raise in Mojo.
+    loud: uint32;
     loop: ExpressionId | null;
     pendingReturn: ReturnSlot | null;
     aliasesUsed: Uint32Vector;
@@ -335,6 +337,7 @@ export class Frame {
         this.loops = createList<LoopBoundary>();
         this.catching = createList<CatchBoundary>();
         this.raises = false;
+        this.loud = 0;
         this.failureRead = false;
         this.loop = null;
         this.environment = null;

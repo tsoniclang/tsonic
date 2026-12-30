@@ -7,11 +7,10 @@ import {
     ReleaseStorage,
     type End,
 } from "@program/targets/control/cleanup";
-import { dispatched } from "../../layout/union.js";
 import type { Releasing } from "../../layout/release.js";
-import { runtimeUnreached, runtimeTakefrom } from "../../runtime/catalog.js";
-import { Handler, Protect, Assign, If, Evaluate } from "../../tree/statement.js";
-import { reference, invoke0, member, method0, truth, type ExpressionId, take, negated } from "../frame/expression.js";
+import { runtimeTakefrom } from "../../runtime/catalog.js";
+import { Assign, If, Evaluate } from "../../tree/statement.js";
+import { member, method0, truth, type ExpressionId, take, negated } from "../frame/expression.js";
 import { movable, still, movedOut } from "../slots/moved.js";
 import type { Installation } from "../statements/stores.js";
 import { receiver, type Expression } from "../../tree/expression.js";
@@ -31,7 +30,7 @@ import { constantOperand } from "../values/constant.js";
 import type { Frame } from "../frame/frame.js";
 import type { SourceSite } from "@program/rows/program";
 import { endEnvironment, endsPlanned } from "../types/environment.js";
-import { translated } from "../statements/exits.js";
+import { protectProved, translated } from "../statements/exits.js";
 
 function wholeLocal(value: Location): BindingRef | null {
     const root = value.root;
@@ -77,6 +76,9 @@ export function writeEnd(
     site: SourceSite,
     installation: Installation | null,
 ): boolean {
+    if (!is<EndValue>(end) || end.hook !== null || endRaises(reading, frame, end)) {
+        frame.loud += 1;
+    }
     const local = is<ReleaseStorage>(end) ? end.binding : is<EndValue>(end) ? wholeLocal(end.value) : null;
     const arrow = local === null ? null : rowAt(frame.storage, local.position).arrow;
     if (local !== null && arrow !== null) {
@@ -231,26 +233,17 @@ export function orderedEnd(
     installation: Installation | null,
 ): void {
     const work: borrow<End> = end.work;
-    const wider =
-        !end.fails &&
-        is<EndValue>(work) &&
-        work.hook === null &&
-        dispatched(reading.program.types.kind(work.type)) &&
-        frame.link.layout.releasing.throws(work.type);
-    if (!wider) {
+    if (end.fails || !endRaises(reading, frame, work)) {
         writeEnd(reading, frame, work, end.site, installation);
         return;
     }
+    // The type can fail at its end, and the plan has proved that this value does not.
+    const loud = frame.loud;
     frame.begin();
     writeEnd(reading, frame, work, end.site, installation);
     const body = frame.end();
-    frame.begin();
-    const binding = frame.link.runtime(runtimeUnreached);
-    const stop = reference(frame.link.tree, binding);
-    const failed = invoke0(frame.link.tree, stop);
-    frame.statement(new Evaluate(failed, true));
-    const handler = frame.end();
-    frame.statement(new Protect(body, new Handler(null, handler), null));
+    frame.loud = loud;
+    protectProved(frame, body);
 }
 
 export function sampled(frame: Frame, key: Guard): ExpressionId {

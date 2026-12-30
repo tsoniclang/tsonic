@@ -44,7 +44,7 @@ import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { armOut, inUnion, typedNumber, widenValue } from "./arm.js";
 import type { Link } from "../frame/link.js";
 import { armPlace, UnionBase } from "./unions.js";
-import { nativeChoice, recordChoice, testChoice, makeChoice, readChoice } from "./choice.js";
+import { hasArm, nativeChoice, recordChoice, testChoice, makeChoice, readChoice } from "./choice.js";
 import { loanType, valueType } from "../types/typing.js";
 import type { TypeId } from "@types/rows/type-rows";
 
@@ -257,15 +257,6 @@ function eachArm(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId)
         throw new Error("Two unions without a common arm");
     }
     return result;
-}
-
-function hasArm(link: Link, union: TypeId, arm: TypeId): boolean {
-    for (let i: uint32 = 0; i < link.program.types.memberCount(union); i += 1) {
-        if (arm.same(link.program.types.member(union, i))) {
-            return true;
-        }
-    }
-    return false;
 }
 
 function noLoan(link: mut<Link>, to: TypeId, wanted: LoanForm): ExpressionId {
