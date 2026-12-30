@@ -85,8 +85,4 @@ export class Context {
     finite(type: TypeId, numeric: boolean): boolean {
         design();
     }
-
-    constant(id: DeclarationId): TypeId | null {
-        design();
-    }
 }

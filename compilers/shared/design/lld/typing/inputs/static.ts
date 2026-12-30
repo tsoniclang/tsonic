@@ -33,6 +33,13 @@ export function demand(context: mut<Context>, node: NodeId, term: TypeId): void 
     design();
 }
 
+// [lld] Project an associated read under its application before lookup.
+// [lld] An unresolved scalar read demands the same term in argument and value
+// [lld] positions. Compound initializers use ordinary required expressions.
+export function associated(context: mut<Context>, node: NodeId, term: TypeId, reports: mut<Reports>): TypeId | null {
+    design();
+}
+
 // [lld] Construct the exact term of checked, ordered operands. Follow
 // [lld] immutable local definitions without evaluating a running expression.
 // [lld] The caller retains the request at the reached use.

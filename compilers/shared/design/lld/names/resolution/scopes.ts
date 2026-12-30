@@ -56,6 +56,11 @@ export class Bindings {
     memberSite(node: NodeId): NodeId | null {
         design();
     }
+    // [lld] Field suffix after the bound constant, in source order.
+    memberPath(node: NodeId): string {
+        design();
+    }
+
     memberUses(): borrow<IdList<Node>> {
         design();
     }

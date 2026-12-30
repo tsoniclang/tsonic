@@ -277,7 +277,10 @@ export class SelectedCall implements ImplicitlyCopyable {
     readonly self: TypeId | null;
     readonly actuals: TypeRange;
 
-    constructor(target: DeclarationId, self: TypeId | null, actuals: TypeRange) {
+    // [lld] A call has no selection. A constant has an empty suffix or its
+    // [lld] ordered field names. Equal paths at different sites share a term.
+    readonly selection: string | null;
+    constructor(target: DeclarationId, self: TypeId | null, actuals: TypeRange, selection: string | null) {
         design();
     }
 }
