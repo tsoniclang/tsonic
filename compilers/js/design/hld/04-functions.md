@@ -164,6 +164,8 @@ Evaluate the wrapper once. Pass a mutable loan as the original base and key, inc
 
 Use the concrete receiver directly when every selected delivery of the closed interface agrees on each slot's property, signature, passing convention, identity and end. Call the actual declared class method. For a unique compatible implementation the selected free function may take the concrete object directly. Drop the view allocation only when the same receiver can flow through every use. Keep borrowed and owned duties distinct.
 
+A change of interface guarantees passes the same value. Check every delivery at every receiving view supplied by shared dispatch. If one view requires a table, use that representation on both sides of each connected conversion. The method table and receiver keep their original delivery identity. This choice concerns JavaScript representation only. Shared dispatch owns the supplier set.
+
 Otherwise use part 4 §7 for the entire interface. Retain the table for exposed slots, adapters, address requirements, incompatible methods and dynamic cleanup. A free function installed in a delivery receives the explicit receiver. Never turn a member into an unbound JS function. Neither a shared spelling nor one observed call site proves agreement.
 
 ## 8. Control flow

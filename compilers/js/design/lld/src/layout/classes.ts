@@ -14,7 +14,7 @@ export class Classes {
         design();
     }
 
-    /** [lld] Read the common delivery for a private direct receiver. Null keeps the shared view table convention. */
+    /** [lld] Read the common delivery for a private direct receiver. Check each receiving view against all its selected deliveries. Spread the need for a table both ways over the actual view conversions, including an endpoint without a private receiver. Null keeps the shared view table convention. */
     direct(type: TypeId): DeliveryId | null {
         design();
     }
