@@ -4,7 +4,16 @@ import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Table } from "../../base/identity/table.js";
-import { type ImplicitlyCopyable, is, move, Error, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    Error,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import type { Body } from "./body.js";
 import { wholeSlot } from "./fillers.js";
 import type { ClosureId, ClosureKey } from "../storage/key.js";
@@ -689,7 +698,7 @@ export class Verified {
         return this.facts.cuts.count();
     }
 
-    cut(position: uint32): FieldCut {
+    cut(position: uint32): borrow<FieldCut, this> {
         return this.facts.cuts.at(new Id<FieldCut>(position));
     }
 

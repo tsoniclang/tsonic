@@ -12,7 +12,7 @@ import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { issueLOAN02 } from "../../diagnostics/codes.js";
 import { chargeFlow } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import type { Region, RegionId } from "../../flow/regions.js";
+import type { Region, RegionId, Regions } from "../../flow/regions.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { beforeOperation, enteringBody, type Points } from "../state/recording.js";
@@ -22,7 +22,7 @@ import { type Journal, Misuse } from "./journal.js";
 // A loan reached through an input right belongs to its backing storage.
 // Only an owned aggregate can give up a field at a boundary of this body.
 function heldField(ledger: Ledger, cell: RegionId): uint32 | null {
-    const regions = ledger.storage.regions;
+    const regions: borrow<Regions> = ledger.storage.regions;
     let part = regions.at(cell);
     while (part.parent !== null) {
         const parent = regions.at(part.parent);
@@ -70,7 +70,7 @@ class Before {
     readonly cost: uint32;
 
     constructor(holder: Holder, start: OperationId, stop: OperationId | null) {
-        const points = holder.points;
+        const points: borrow<Points> = holder.points;
         let pending = new PairIndex();
         let waits = new PairIndex();
         let seen = new PairIndex();

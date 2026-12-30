@@ -1026,7 +1026,7 @@ export class Departures {
 
 function fieldsAt(view: Observations, at: Point): List<Location> {
     let rows = createList<Location>();
-    const code = view.code;
+    const code: borrow<Verified> = view.code;
     for (let i: uint32 = 0; i < code.cutCount(); i += 1) {
         const cut = code.cut(i);
         if (samePoint(code.body.structure().link(cut.boundary).point, at)) {
