@@ -56,7 +56,7 @@ export function checkedValue(
     const outcome: borrow<Outcome | null> = outcomes.failed;
     if (replacement !== null && !nativeReplacement(frame, page, event)) {
         if (is<Path>(outcome)) {
-            const op = frame.tree.expressions.at(delivered);
+            const op = frame.tree.expressionAt(delivered);
             if (!is<Instruction>(op)) {
                 throw new Error("Missing Rust range instruction");
             }

@@ -30,6 +30,8 @@ import {
     Load,
     type Mapping,
     Negated,
+    ObjectValue,
+    Optional,
     Part,
     type Projection,
     TailValue,
@@ -37,6 +39,7 @@ import {
     Truth,
     Variable,
     type VariantPath,
+    Vector,
 } from "./expression.js";
 import { Character, Literal } from "./literal.js";
 import { Queues } from "./work.js";
@@ -163,7 +166,7 @@ export class Tree {
     }
 
     dereference(this: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
-        const source = this.expressions.at(pointer);
+        const source = this.expressionAt(pointer);
         if (is<Address>(source)) {
             return source.place;
         }
@@ -175,7 +178,7 @@ export class Tree {
 
     // A value without an effect, a move or a failure. Nothing is lost when it is not calculated.
     quiet(id: Id<Expression>): boolean {
-        const row = this.expressions.at(id);
+        const row = this.expressionAt(id);
         if (is<Truth | Literal | Character | Excluded>(row)) {
             return true;
         }
@@ -185,12 +188,35 @@ export class Tree {
         if (is<Negated>(row)) {
             return this.quiet(row.value);
         }
+        if (is<Optional>(row)) {
+            const value = row.value;
+            return value === null || this.quiet(value);
+        }
+        if (is<ObjectValue>(row)) {
+            return row.fields.count === 0 && !row.identity;
+        }
+        if (is<Vector>(row)) {
+            for (let i: uint32 = 0; i < row.elements.count; i += 1) {
+                if (!this.quiet(this.expressions.item(row.elements, i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
         return is<Binary>(row) && row.operator.compares() && this.quiet(row.left) && this.quiet(row.right);
+    }
+
+    private reached: PairIndex;
+
+    expressionAt(id: Id<Expression>): Expression {
+        const other = this.reached.count() === 0 ? null : this.reached.lookup(id.position, 0);
+        return this.expressions.at(other === null ? id : new Id<Expression>(other));
     }
 
     // A held arm lends its parts at once. A place that named such a part is reached through that loan.
     reachThrough(this: mut<Tree>, place: Id<Expression>, loan: Id<Expression>): void {
-        this.expressions.replace(place, new Load(loan, true));
+        const whole = this.expressions.add(new Load(loan, true));
+        this.reached.insert(place.position, 0, whole.position);
     }
 
     observedName(id: Id<Binding>): boolean {
@@ -231,7 +257,7 @@ export class Tree {
         if (is<Declare | Storage>(row)) {
             this.declareAt(is<Declare>(row) ? row.variable.name : row.variable.name, depth);
         } else if (is<Store>(row)) {
-            const place = this.expressions.at(row.place);
+            const place = this.expressionAt(row.place);
             if (is<Variable>(place)) {
                 const name = place.name;
                 const target = this.bindings.at(name);
@@ -343,7 +369,7 @@ export class Tree {
     }
 
     isReference(value: Id<Expression>): boolean {
-        const row = this.expressions.at(value);
+        const row = this.expressionAt(value);
         if (is<Address>(row)) {
             return row.reference;
         }
@@ -356,10 +382,10 @@ export class Tree {
             if (arm === null) {
                 return this.isReference(row.no);
             }
-            if (is<Excluded>(this.expressions.at(arm))) {
+            if (is<Excluded>(this.expressionAt(arm))) {
                 return this.isReference(row.no);
             }
-            return this.isReference(arm) && (is<Excluded>(this.expressions.at(row.no)) || this.isReference(row.no));
+            return this.isReference(arm) && (is<Excluded>(this.expressionAt(row.no)) || this.isReference(row.no));
         }
         return is<Variable>(row) && this.reference(row.name);
     }
@@ -379,6 +405,7 @@ export class Tree {
         this.joint = new PairIndex();
         this.pendingVariants = new PairIndex();
         this.patterns = new PairIndex();
+        this.reached = new PairIndex();
         this.nested = new Uint32Vector(0xffff_ffff);
         this.declaredDepths = new Uint32Vector(0xffff_ffff);
         this.placeWrites = new Uint32Vector(0xffff_ffff);
@@ -419,14 +446,14 @@ export class Tree {
 
     addStatement(this: mut<Tree>, statement: Statement, depth: uint32): Id<Statement> {
         if (is<Store>(statement)) {
-            const place = this.expressions.at(statement.place);
+            const place = this.expressionAt(statement.place);
             if (is<Part>(place)) {
                 return this.statements.add(new Installed(place, statement.value));
             }
         }
         this.destinationsOf(statement, depth);
         if (is<PushItem | Grow>(statement)) {
-            const expr = this.expressions.at(is<PushItem>(statement) ? statement.target : statement.target);
+            const expr = this.expressionAt(is<PushItem>(statement) ? statement.target : statement.target);
             if (is<Variable>(expr)) {
                 if (this.bindings.at(expr.name).local !== null) {
                     this.writeBinding(expr.name, true);

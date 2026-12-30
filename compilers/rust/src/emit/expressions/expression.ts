@@ -242,7 +242,7 @@ function finishUse(
         if (saveOwner) {
             frame.saveOwner(page, temporary, actual);
             delivered = ownerValue(frame, temporary, false, use.mode.mutable());
-        } else if (stableScalar(page, use, temporary) || is<Grown>(frame.tree.expressions.at(actual))) {
+        } else if (stableScalar(page, use, temporary) || is<Grown>(frame.tree.expressionAt(actual))) {
             const name = frame.name(temporary);
             frame.tree.substitute(name, actual);
         } else {
@@ -285,7 +285,7 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
         return value;
     }
     // A place of a type without values cannot be read. Rust sees that nothing follows a match on it.
-    const row = frame.tree.expressions.at(value);
+    const row = frame.tree.expressionAt(value);
     return is<Absurd | Excluded>(row) ? value : frame.expression(new Absurd(value));
 }
 
@@ -632,7 +632,7 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     if (inner === null && !absence(page.program, source) && !source.same(target)) {
         // The result is another enumeration, so each present arm is delivered into it.
         const loan = storedView(page, node.left);
-        const held = is<Variable>(frame.tree.expressions.at(test)) ? null : frame.fresh();
+        const held = is<Variable>(frame.tree.expressionAt(test)) ? null : frame.fresh();
         if (held !== null) {
             frame.statement(new Hold(held, test));
         }

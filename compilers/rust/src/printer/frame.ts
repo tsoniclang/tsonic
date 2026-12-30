@@ -58,7 +58,7 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
             out.text(".await");
         }
     } else if (yields) {
-        const call = tree.expressions.at(future);
+        const call = tree.expressionAt(future);
         if (!is<Invoke>(call)) {
             throw new Error("Missing local producer call");
         }
@@ -96,7 +96,7 @@ function walkerInputs(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     if (future === null) {
         throw new Error("Expected a direct synchronous maker");
     }
-    const call = tree.expressions.at(future);
+    const call = tree.expressionAt(future);
     if (!is<Invoke>(call)) {
         throw new Error("Missing synchronous producer inputs");
     }

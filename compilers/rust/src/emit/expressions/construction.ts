@@ -95,7 +95,7 @@ export function installField(
         delivered = deliverUnion(frame, page, field.value, value, member.type);
     }
     const saved = field.value.save;
-    const actual = frame.tree.expressions.at(delivered);
+    const actual = frame.tree.expressionAt(delivered);
     const form = page.body.form;
     if (kind.same(kindList)) {
         const target = frame.local(receiver);
@@ -126,7 +126,7 @@ export function openList(
     items: IdList<Expression>,
 ): ExpressionId {
     let source = value;
-    if (!(range.whole && range.source.place !== null) && !is<Variable>(frame.tree.expressions.at(value))) {
+    if (!(range.whole && range.source.place !== null) && !is<Variable>(frame.tree.expressionAt(value))) {
         const saved = frame.fresh();
         frame.statement(new Hold(saved, value));
         source = frame.tree.read(saved);

@@ -45,7 +45,7 @@ export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | V
     if (is<VariantPath>(key)) {
         return pattern(out, key, false);
     }
-    const literal = tree.expressions.at(key);
+    const literal = tree.expressionAt(key);
     if (is<TextValue>(literal)) {
         return quote(out, literal.text);
     }

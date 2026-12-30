@@ -10,8 +10,8 @@ import {
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { assembleReceiver } from "../expressions/construction.js";
 import { eventAt, returningReceiver } from "../frame/events.js";
-import { PendingPart, Truth } from "../../tree/expression.js";
-import { Assign, Branch, Destroy, End as EndCall, type EndFailure } from "../../tree/statement.js";
+import { PendingPart } from "../../tree/expression.js";
+import { Branch, Destroy, End as EndCall, type EndFailure } from "../../tree/statement.js";
 import type { Source } from "../frame/source.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -119,15 +119,14 @@ export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
     for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
         const change = rowAt(changes, i);
         const target = frame.flag(change.guard);
-        const value = frame.expression(new Truth(change.value));
         const except = change.unless;
         if (except === null) {
-            frame.statement(new Assign(target, value));
+            frame.mark(target, change.value);
         } else {
             const key = frame.flag(except);
             const test = frame.tree.read(key);
             frame.begin();
-            frame.statement(new Assign(target, value));
+            frame.mark(target, change.value);
             const no = frame.end();
             frame.begin();
             const yes = frame.end();

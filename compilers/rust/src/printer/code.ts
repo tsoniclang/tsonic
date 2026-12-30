@@ -57,7 +57,7 @@ import {
 import { block, sequence } from "./statement.js";
 import type { ArrowForm } from "../tree/type.js";
 import { MachinePrinter } from "./machine.js";
-import { beginTask, closeCall, functionItem, jobEnd, openCall, taskResult } from "./types.js";
+import { beginTask, closeCall, functionItem, jobEnd, openCall, printType, taskResult } from "./types.js";
 import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
 import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
@@ -76,7 +76,7 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
     printExpression(out, tree, id, true);
 }
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
-    const row = tree.expressions.at(id);
+    const row = tree.expressionAt(id);
     if (is<Chosen>(row)) {
         return out.text("value");
     }
@@ -197,7 +197,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
 // Rust itself sees that a direct call of a type without values has no
 // successor, and warns about the match that says so.
 function absurd(out: mut<Writer>, tree: Tree, row: Absurd): void {
-    const value = tree.expressions.at(row.value);
+    const value = tree.expressionAt(row.value);
     const direct = (is<Builtin>(value) && !value.propagate) || (is<Invoke>(value) && !value.fails);
     if (direct) {
         out.text("{");
@@ -285,7 +285,7 @@ function fallible(out: mut<Writer>, tree: Tree, row: Fallible): void {
 
 // The operand of an operator. A nested operation needs a group unless it binds at least as strongly as `level`.
 function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32): void {
-    const row = tree.expressions.at(id);
+    const row = tree.expressionAt(id);
     if (is<Literal>(row)) {
         // Binary operands get their floating type from the operation. Only the
         // receiver of a method needs its type before lookup.
@@ -321,7 +321,7 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
     operand(out, tree, row.right, level + 1);
 }
 function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
-    const row = tree.expressions.at(id);
+    const row = tree.expressionAt(id);
     if (is<Literal>(row)) {
         return out.text(numberText(row, true));
     }
@@ -387,7 +387,7 @@ function object(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Field | O
         if (row.structure !== null && new ArmPrinter(expression).reach(out, tree, id, null)) {
             return;
         }
-        const base = tree.expressions.at(row.object);
+        const base = tree.expressionAt(row.object);
         postfix(out, tree, is<Load>(base) ? base.pointer : row.object);
         out.text(".");
         out.text(row.name);
@@ -407,7 +407,7 @@ function object(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Field | O
         }
         const field = tree.initializers.at(tree.initializers.item(row.fields, i));
         out.text(field.name);
-        const value = tree.expressions.at(field.value);
+        const value = tree.expressionAt(field.value);
         if (is<Variable>(value) && !tree.mixed(value.name) && binding(tree, value.name) === field.name) {
             continue;
         }
@@ -421,7 +421,7 @@ function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
         out.text("{ let mut array = ");
     }
     out.text("[");
-    const base = tree.expressions.at(row.value);
+    const base = tree.expressionAt(row.value);
     if (is<Optional>(base) || is<Filled>(base)) {
         out.text("const { ");
     }
@@ -549,7 +549,7 @@ function selection(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Matche
     if (is<Matches>(row)) {
         const tags = row.tags;
         if (is<boolean>(tags)) {
-            const operand = tree.expressions.at(row.value);
+            const operand = tree.expressionAt(row.value);
             if (is<Optional>(operand) && operand.value === null) {
                 return out.text(tags ? "true" : "false");
             }
@@ -583,7 +583,7 @@ function selection(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Matche
     }
 }
 function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
-    const input = tree.expressions.at(row.value);
+    const input = tree.expressionAt(row.value);
     if (row.reference && is<Load>(input) && input.safe) {
         out.text("match ");
         expression(out, tree, input.pointer);
@@ -703,7 +703,7 @@ function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean)
 function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolean): void {
     const form = row.form;
     const pointer = form !== null && form.pointer;
-    const callee = tree.expressions.at(row.callee);
+    const callee = tree.expressionAt(row.callee);
     // Rust reads `environment.field()` as a method, so a captured function pointer stands in parentheses.
     const captured = is<Variable>(callee) && tree.bindings.at(callee.name).capture !== null;
     const grouped = !is<Variable | Chosen>(callee) || (captured && pointer);
@@ -864,7 +864,14 @@ function shape(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Optional |
         if (value === null) {
             out.text("None");
         } else {
-            out.text("Some(");
+            const payload = row.payload;
+            out.text("Some");
+            if (payload !== null) {
+                out.text("::<");
+                printType(out, tree, tree.types.at(payload));
+                out.text(">");
+            }
+            out.text("(");
             expression(out, tree, value);
             out.text(")");
         }

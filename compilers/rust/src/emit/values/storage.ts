@@ -32,7 +32,7 @@ export function fieldPlace(
 }
 
 function storageForm(tree: Tree, place: Id<Expression>): string {
-    const row = tree.expressions.at(place);
+    const row = tree.expressionAt(place);
     return is<Field>(row) ? row.storage : "direct";
 }
 
@@ -62,7 +62,7 @@ export function writeStored(tree: mut<Tree>, place: Id<Expression>, value: Id<Ex
         return tree.expressions.add(new Cast(value, form));
     }
     const mutable = form === "raw-result";
-    const row = tree.expressions.at(value);
+    const row = tree.expressionAt(value);
     if (is<Optional>(row) && row.value === null) {
         let none = new IdList<Expression>();
         const inputs = tree.expressions.run(none);

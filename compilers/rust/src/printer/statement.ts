@@ -128,7 +128,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         out.text("let Some(");
         out.text(held ? "ts0_item" : binding(tree, row.target));
         out.text(") = ");
-        const grouped = is<Fallible | IfValue | TailValue>(tree.expressions.at(row.advance));
+        const grouped = is<Fallible | IfValue | TailValue>(tree.expressionAt(row.advance));
         if (grouped) {
             out.text("(");
         }
@@ -826,7 +826,7 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
         out.text(": ");
         return block(out, tree, row.body);
     }
-    const test = tree.expressions.at(row.test);
+    const test = tree.expressionAt(row.test);
     if (is<Literal>(test) && test.type.name === "bool") {
         return block(out, tree, test.bits.word3 === 0 ? row.no : row.yes);
     }

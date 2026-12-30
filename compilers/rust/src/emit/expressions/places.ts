@@ -207,7 +207,7 @@ export function borrowPlace(
 ): ExpressionId {
     const type = page.body.expression(use.expression).type;
     const boxed = use.mode.read() && page.program.types.kind(type).same(kindInterface) && !page.layout.sliced(type);
-    const native = frame.tree.expressions.at(value);
+    const native = frame.tree.expressionAt(value);
     if (boxed && is<Load>(native) && !native.safe) {
         return native.pointer;
     }
@@ -247,7 +247,7 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
         }
         const member = page.program.field(page.program.at(fields, kind.part.position));
         // A selected place has followed the address already.
-        return page.layout.pointer(member.type, member.content) && !is<Load>(frame.tree.expressions.at(value));
+        return page.layout.pointer(member.type, member.content) && !is<Load>(frame.tree.expressionAt(value));
     }
     if (!is<Call<Use, Invocation>>(kind)) {
         return false;
@@ -332,14 +332,14 @@ function takeArm(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId)
         } else {
             takes = !manual && (rowAt(frame.storage, root.position).explicitEnd || ownerEnds(page, place));
         }
-        const optional = frame.tree.expressions.at(owner);
+        const optional = frame.tree.expressionAt(owner);
         takes = takes && (is<Payload>(optional) || (is<Extract>(optional) && optional.tag.optional));
         if (takes) {
             const name = frame.name(root);
             frame.tree.markWrite(name);
         }
     }
-    const selected = frame.tree.expressions.at(owner);
+    const selected = frame.tree.expressionAt(owner);
     if (is<Payload>(selected)) {
         const held = takes ? frame.expression(new Method(selected.owner, "take")) : selected.owner;
         const content = frame.expression(new Method(held, "unwrap"));
@@ -444,7 +444,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
             // A local that takes the changing loan of a field would move it out of its owner.
             // So would a reading loan. A direct argument is lent again by Rust itself.
             const direct = saved === null && use.mode.mutable();
-            if (direct || !is<Field>(frame.tree.expressions.at(selectedPlace)) || !changingField(page, use)) {
+            if (direct || !is<Field>(frame.tree.expressionAt(selectedPlace)) || !changingField(page, use)) {
                 return selectedPlace;
             }
             const content = frame.tree.dereference(selectedPlace);
@@ -455,7 +455,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         }
         // A reference-class literal must have a distinct address even when
         // Rust could promote its constant fields into a single static.
-        if (is<ObjectValue>(frame.tree.expressions.at(selectedPlace)) && identity(page.program, expression.type)) {
+        if (is<ObjectValue>(frame.tree.expressionAt(selectedPlace)) && identity(page.program, expression.type)) {
             const home = frame.fresh();
             frame.statement(new Hold(home, selectedPlace));
             selectedPlace = frame.tree.read(home);
@@ -463,7 +463,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         return borrowPlace(frame, page, use, selectedPlace, true);
     }
     if (is<MoveValue>(use.access)) {
-        const selected = frame.tree.expressions.at(value);
+        const selected = frame.tree.expressionAt(value);
         if (is<Payload | Extract>(selected)) {
             return takeArm(frame, page, use, value);
         }
@@ -477,7 +477,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         if (readAddress(frame, page, use, value)) {
             return value;
         }
-        const selected = frame.tree.expressions.at(value);
+        const selected = frame.tree.expressionAt(value);
         if (is<Load>(selected) && selected.safe) {
             return selected.pointer;
         }
@@ -496,7 +496,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     const observed = loan ? frame.tree.dereference(value) : value;
     if (
         is<CopyValue>(use.access) &&
-        (loan || !use.last || is<Global>(frame.tree.expressions.at(observed))) &&
+        (loan || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&
         !page.layout.bitwise(page.body.expression(use.expression).type) &&
         (use.place !== null || loan)
     ) {
@@ -512,7 +512,7 @@ export function bindValue(
     value: ExpressionId,
     authored: boolean,
 ): void {
-    const source = frame.tree.expressions.at(value);
+    const source = frame.tree.expressionAt(value);
     const callable = is<NativeFunction>(source) && source.form.pointer && frame.directTarget(id) === null;
     const none = is<Optional>(source) && source.value === null;
     const binding = page.body.binding(id);

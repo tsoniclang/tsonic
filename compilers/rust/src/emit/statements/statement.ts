@@ -136,7 +136,7 @@ import { enterRegion } from "../cleanup/entries.js";
 import { suspend, terminalAwait } from "../suspension/resume.js";
 import { bindValue, ownerValue, save, moduleConstant } from "../expressions/places.js";
 import { extendPlace, replace } from "./stores.js";
-import { TraversalInput, close, deliver, loopTest, request } from "./iteration.js";
+import { TraversalInput, close, deliver, loopTest, request, starts } from "./iteration.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
@@ -270,7 +270,7 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
         }
     }
     const given = initial === null ? null : writeUse(frame, page, initial, node.complete);
-    if (given !== null && is<Absurd | Excluded>(frame.tree.expressions.at(given))) {
+    if (given !== null && is<Absurd | Excluded>(frame.tree.expressionAt(given))) {
         return frame.discard(given);
     }
     const value =
@@ -561,6 +561,9 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     if (initial !== null) {
         writeStatement(frame, page, initial);
     }
+    if (!starts(page, node)) {
+        return;
+    }
     const label = id.position;
     frame.openLoop(label, node.step === null && !node.testAfterBody);
     frame.begin();
@@ -810,7 +813,7 @@ function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, nod
         if (
             source.reachable &&
             page.program.types.kind(source.type).same(kindNever) &&
-            !is<Absurd | Excluded>(frame.tree.expressions.at(value))
+            !is<Absurd | Excluded>(frame.tree.expressionAt(value))
         ) {
             // A place of a type without values has no successor either.
             const absurd = frame.expression(new Absurd(value));
@@ -939,7 +942,7 @@ function testStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Stor
     }
     const value = operand(frame, page, node.value);
     frame.growing = null;
-    const grown = frame.tree.expressions.at(value);
+    const grown = frame.tree.expressionAt(value);
     if (is<Grown>(grown)) {
         extendPlace(frame, page, node, place, grown);
         return;
