@@ -50,6 +50,9 @@ class Matching {
     chosen: Map<string, string>;
     required: Requirement[];
     input: uint32;
+    origins: Set<string>;
+    provider: boolean;
+    result: boolean;
 
     constructor() {
         design();
