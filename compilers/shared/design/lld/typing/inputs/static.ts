@@ -42,7 +42,10 @@ export function associated(context: mut<Context>, node: NodeId, term: TypeId, re
 
 // [lld] Construct the exact term of checked, ordered operands. Follow
 // [lld] immutable local definitions without evaluating a running expression.
-// [lld] The caller retains the request at the reached use.
+// [lld] Follow the existing initializer links in Known through aliases,
+// [lld] moves, checked requests and selected record fields. Preserve field
+// [lld] names, branch order and source conversions. The caller retains the
+// [lld] complete expression for evaluation, effects and diagnostics.
 export function checkedTerm(context: mut<Context>, rows: TypedRows, root: ExpressionId): TypeId | null {
     design();
 }
