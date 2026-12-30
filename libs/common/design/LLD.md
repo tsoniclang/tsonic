@@ -1791,6 +1791,18 @@ spelling and a privileged version of a public operation play no role.
   target files select the process seed from platform:hash. Each index
   keeps its initial seed. No platform
   owns the lifetime or order of a library payload.
+* wrapping.ts is the ordinary public module common:wrapping. Re-export
+  wrappingAdd, wrappingSubtract, wrappingMultiply, wrappingNegate and
+  wrappingPower from lang:arithmetic as add, subtract, multiply, negate
+  and power. Import the same identities for use in this module. Use
+  the union of the ten signed and unsigned integer types as Integer.
+  Wrapping<T extends Integer> is a Copy value with one readonly value
+  of type T initialized by its constructor. Each public static method
+  [operators.add], [operators.subtract] or [operators.multiply] binds
+  its own U extends Integer. It accepts two Wrapping<U> values, applies
+  the matching operation to their value fields and constructs one
+  Wrapping<U>. Use ordinary Add, Subtract and Multiply evidence.
+  Keep checked arithmetic in functions.
 * checked.ts exports one overload per integer input width for each
   operation and destination. numbers/checked.ts owns input limits and
   range proofs. Use subtraction and division before a possible overflow.

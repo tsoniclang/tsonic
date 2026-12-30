@@ -7,6 +7,7 @@
  */
 
 import { design } from "../../design.js";
+import type { WrappingOperator } from "../../names/declarations/core.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
@@ -40,10 +41,10 @@ export function secondType(types: Types, operator: NumericOperator, first: TypeI
 
 export class ArithmeticRequest implements ImplicitlyCopyable {
     readonly node: NodeId;
-    readonly operator: NumericOperator;
+    readonly operator: NumericOperator | WrappingOperator;
     readonly expected: Expectation;
 
-    constructor(node: NodeId, operator: NumericOperator, expected: Expectation) {
+    constructor(node: NodeId, operator: NumericOperator | WrappingOperator, expected: Expectation) {
         design();
     }
 }
@@ -62,6 +63,13 @@ export function canFail(types: Types, operation: SelectedOperation, right: Numer
     design();
 }
 
+/** [lld]
+ * For a wrapping declaration require one integer domain or one finite all-integer
+ * parameter. Reject a mixed pair, float, user slot or bad exponent. Keep the declaration
+ * in an OpenOperation or select NumericOperation.wrapping now. For ordinary arithmetic
+ * use NumericOperation.select after normal operator resolution. Negation of an operand
+ * is distinct from forming the signed minimum literal.
+ */
 export function arithmetic(
     context: Context,
     request: ArithmeticRequest,

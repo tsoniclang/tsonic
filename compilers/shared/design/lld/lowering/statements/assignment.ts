@@ -19,7 +19,7 @@ import type { Frame } from "../frame/frame.js";
  * never returns, keep the selection, old operand and both points on
  * the statement without emitting a write.
  * A closed numeric Update owns
- * the old observation and its exact copy binding, right child, checked or wrapping compute, replacement
+ * the old observation and its exact copy binding, right child, compute with its selected policy, replacement
  * and install. For open arithmetic, text extension and an operator call bind
  * the selected location once and store the OpenScalar, Interpolate or Call
  * through it. Store.previous records the selected place's copy or

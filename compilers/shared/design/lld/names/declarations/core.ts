@@ -71,7 +71,23 @@ class Decoration implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Each public modular declaration names the arithmetic instruction it selects.
+ * Register wrappingAdd, wrappingSubtract, wrappingMultiply, wrappingNegate and wrappingPower
+ * in lang:arithmetic with Add, Subtract, Multiply, Negate and Power respectively. These are
+ * values in the catalog, distinct from operator bounds and from carrier primitives.
+ */
+export class WrappingOperator implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly operator: NumericOperator;
+
+    constructor(name: string, operator: NumericOperator) {
+        design();
+    }
+}
+
 type Meaning =
+    | WrappingOperator
     | Primitive
     | NumericDomain
     | Library
@@ -154,6 +170,11 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isCodeOperation(): boolean {
         design();
     }
+    /** [lld] Read only the bound declaration, including an alias or re-export of it. */
+    wrapping(): WrappingOperator | null {
+        design();
+    }
+
     isOperatorTable(): boolean {
         design();
     }

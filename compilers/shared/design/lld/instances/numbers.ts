@@ -14,6 +14,7 @@ import { type Operand } from "../core/storage/place.js";
 import { Copy, Write } from "../core/operations/transfer.js";
 import type { NumericBits } from "../platform/bits.js";
 import { type mut, type uint32 } from "../platform/core.js";
+import type { IntegerOverflow } from "../types/domains/arithmetic.js";
 import type { Types } from "../types/formation/formation.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import type { Relocation } from "./relocate.js";
@@ -68,17 +69,29 @@ export class Numbers {
         design();
     }
 
+    /** [lld]
+     * Apply the closed policy to constant operands, including substituted arguments.
+     * Propagate IntegerOverflow at this operation without recording truncated bits.
+     * A bad shift keeps its own diagnostic. Never assume a value for a mutable read.
+     */
     pair(
         this: mut<Numbers>,
         types: Types,
         map: mut<Relocation>,
         op: Arithmetic,
         position: uint32,
-    ): InvalidShift | null {
+    ): InvalidShift | IntegerOverflow | null {
         design();
     }
 
-    single(this: mut<Numbers>, types: Types, map: mut<Relocation>, op: Convert | Unary, position: uint32): void {
+    /** [lld] Apply the same constant check to closed negation. Conversions keep their own policy. */
+    single(
+        this: mut<Numbers>,
+        types: Types,
+        map: mut<Relocation>,
+        op: Convert | Unary,
+        position: uint32,
+    ): IntegerOverflow | null {
         design();
     }
 }

@@ -177,6 +177,12 @@ common pattern literal function for slash literals. A file of observations
 beside each group keeps the input calls and expected results, source
 locations for refusals, and module paths for programs with multiple files.
 The relative path and name identify the original case in the shared test plan.
+Compare common:wrapping against a client re-export under unrelated names.
+Check all five operations on each width, generic sums and products on
+Wrapping and a user-defined class, and a same-named ordinary function.
+Check the boundary, the first overflow and signed minimum. Include powers
+with exponents zero and one. Reject ordinary constant overflow in an
+untaken arm and after substitution. Keep the division and shift checks.
 A function of common:checked checks one specified operation. Nested
 arithmetic needs its own call for each checked result. No client selects
 an overflow mode. Use the class declarations and the receiver methods of

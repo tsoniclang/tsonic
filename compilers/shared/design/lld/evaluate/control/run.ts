@@ -1,4 +1,7 @@
 /** [lld]
+ * On IntegerOverflow stop required evaluation with Prohibited and the trail rooted at
+ * the current operation. Preserve the caller's request site. A runtime parameter can
+ * first acquire a known value here. Never send this result down a failure successor.
  * Owns: the loop, what an operation needs, the result
  */
 

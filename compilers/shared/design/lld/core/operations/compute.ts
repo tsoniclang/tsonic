@@ -1,4 +1,6 @@
 /** [lld]
+ * Arithmetic and Unary retain the operator, domain and policy from one NumericOperation.
+ * The fails bit only describes a language fault. A target overflow never adds an error edge.
  * Owns: Scalar, membership and bound operations, including symbolic computation in a template
  * Excludes: scalar rules in types
  */
