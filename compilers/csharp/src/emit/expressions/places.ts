@@ -25,8 +25,9 @@ import {
     Literal,
     FunctionValue,
 } from "@core/bodies/expressions";
-import type { Invocation } from "@program/targets/control/bodies";
+import type { Invocation, Target } from "@program/targets/control/bodies";
 import { CallSignature } from "@core/storage/signature";
+import { MachineTarget, projection as lentPart } from "@core/operations/machine";
 import { Variable } from "../../tree/routine.js";
 import { unionRead, deliverValue } from "../values/union.js";
 import { Declare } from "../../tree/statement.js";
@@ -215,7 +216,11 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     const whole: borrow<Location | null> = use.wholeBacking;
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
     let temporary = is<Construct<Use> | Fill | Literal | FunctionValue<Use>>(kind);
+    // The access to a cell or a block gives a reference. The value behind it stays where it is.
+    let referred = false;
     if (is<Call<Use, Invocation>>(kind)) {
+        const target: borrow<Target> = kind.target.target;
+        referred = is<MachineTarget>(target) && lentPart(target) !== null;
         const signature = kind.target.signature;
         temporary = use.place === null && is<CallSignature>(signature) && signature.content.owned();
     }
@@ -250,7 +255,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         selected = location(frame, source, whole);
     } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
         selected = location(frame, source, rowAt(use.support, 0).backing);
-    } else if (use.place === null && !named) {
+    } else if (use.place === null && !named && !referred) {
         frame.type = native;
         selected = frame.keep(value);
     }

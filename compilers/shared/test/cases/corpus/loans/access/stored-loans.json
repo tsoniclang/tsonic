@@ -1,0 +1,18 @@
+{
+  "rules": [
+    {
+      "rule": "A loan that a field or a longer call keeps reaches the place itself, also behind an unsafe access.",
+      "cases": [
+        {
+          "name": "through-a-guard",
+          "library": true,
+          "accepted": ["run", "wait"],
+          "calls": [
+            { "call": "run", "gives": "11 2 4 311 4 8" },
+            { "call": "wait", "gives": "6 3 6", "evaluation": "CONST03" }
+          ]
+        }
+      ]
+    }
+  ]
+}
