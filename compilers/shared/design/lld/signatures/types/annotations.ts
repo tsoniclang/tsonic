@@ -36,10 +36,12 @@ class SignatureWork {
     }
 }
 
-// [lld] At a declaration the written facts already belong to its own formals.
-// Add only unconditional reverse equalities to a child. In a trial put the
-// projected premises and their reverse equalities in that child. A trial
-// cannot change a declaration's layout or publish caller obligations.
+/** [lld]
+ * At a declaration the written facts already belong to its own formals.
+ * Add only unconditional reverse equalities to a child. In a trial put the
+ * projected premises and their reverse equalities in that child. A trial
+ * cannot change a declaration's layout or publish caller obligations.
+ */
 export class Premises {
     constructor(scope: Scope, trial: boolean) {
         design();
@@ -263,9 +265,11 @@ export class SignatureFormation {
         design();
     }
 
-    // [lld] Seal the root environment and establish lexical reverse
-    // evidence for unconditional equalities. Do not publish entry premises to the enclosing
-    // declaration. No reverse fact becomes an extra caller obligation.
+    /** [lld]
+     * Seal the root environment and establish lexical reverse
+     * evidence for unconditional equalities. Do not publish entry premises to the enclosing
+     * declaration. No reverse fact becomes an extra caller obligation.
+     */
     sealConditions(
         this: mut<SignatureFormation>,
         bindings: Bindings,
