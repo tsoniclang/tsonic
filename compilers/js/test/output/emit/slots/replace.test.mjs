@@ -2,6 +2,7 @@ import { contract } from "../../../support/run-text.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { installed, exercise, text } from "../../../support/project.mjs";
+import { run } from "../../../support/source.mjs";
 
 const project = installed(contract("ownership/places/exchange-through-places/replace-and-exchange-place-values"), [
     "run",
@@ -37,13 +38,56 @@ test("replace writes the place itself, without a pair for its loan", () => {
     through("element", "xs[xs_key][i]");
 });
 
-test("a result that nobody uses is not read", () => {
-    for (const [name, place] of [
-        ["unused", "xs[xs_key][i]"],
-        ["unusedField", "x.n"],
-    ]) {
-        const access = body(name).filter(line => line.includes(place));
-        assert.equal(access.length, 1, name);
-        assert.ok(access[0].startsWith(place + " = "), access[0]);
-    }
+test("a discarded exchange writes the selected place once without reading it", async () => {
+    const { api } = await run(`
+        import { replace } from "lang:storage";
+        class Box { n: int32; constructor(n: int32) { this.n = n; } }
+        export function unused(xs: mut<int32[]>, i: uint32): void { replace(xs[i], 3); }
+        export function unusedField(x: mut<Box>, n: int32): void { replace(x.n, n + 1); }
+        export function usedField(x: mut<Box>, n: int32): int32 { return replace(x.n, n); }
+        class Log {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            @drop end(this: mut<Log>): void { this.n += 1; }
+        }
+        export function exchangeOwner(x: mut<Log>, next: owned<Log>): void { replace(x, move(next)); }
+    `);
+    const events = [];
+    const box = {
+        get n() {
+            events.push("read field");
+            return 6;
+        },
+        set n(value) {
+            events.push(["write field", value]);
+        },
+    };
+    const xs = [0];
+    Object.defineProperty(xs, 0, {
+        get() {
+            events.push("read item");
+            return 7;
+        },
+        set(value) {
+            events.push(["write item", value]);
+        },
+    });
+    api.unused([xs], 0, 0);
+    assert.deepEqual(events, [["write item", 3]]);
+    events.length = 0;
+    assert.throws(() => api.unused([xs], 0, 1));
+    assert.deepEqual(events, []);
+    assert.equal(xs.length, 1);
+    api.unusedField([box], 0, 4);
+    assert.deepEqual(events, [["write field", 5]]);
+    events.length = 0;
+    assert.equal(api.usedField([box], 0, 8), 6);
+    assert.deepEqual(events, ["read field", ["write field", 8]]);
+    const old = { n: 20 };
+    const next = { n: 30 };
+    const slot = [old];
+    api.exchangeOwner(slot, 0, next);
+    assert.equal(slot[0], next);
+    assert.equal(old.n, 21);
+    assert.equal(next.n, 30);
 });

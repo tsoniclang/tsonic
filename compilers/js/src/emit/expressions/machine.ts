@@ -325,6 +325,7 @@ export function emitMachine(
         throw new Error("Machine invocation outside a call");
     }
     const event = eventAt(source.body, call.invoke);
+    const used = !use.discarded || use.save !== null || source.layout.releasing.has(row.type);
     if (is<ReplaceValue>(target.operation)) {
         // Both inputs have been evaluated before handoff. Exchange the
         // occupant without running a replacement end on the returned owner.
@@ -334,7 +335,7 @@ export function emitMachine(
             throw new Error("Whole exchange requires a prepared location");
         }
         const destination = content(frame.link.tree, new Address(place.value, key, null, null));
-        const before = frame.keep(destination, "previous");
+        const before = used ? frame.keep(destination, "previous") : nothing(frame.link.tree);
         const replacement = load(frame, rowAt(inputs, 1));
         const write = frame.link.tree.addExpression(new Assign(destination, replacement));
         frame.effect(write);
@@ -352,7 +353,6 @@ export function emitMachine(
             }
             const args = values(frame, inputs);
             const site = new FaultSite("Remove", event.site);
-            const used = !use.discarded || use.save !== null || source.layout.releasing.has(row.type);
             return new Stored(remove(frame, site, shape.packed, args, used), null);
         }
         const output = list(frame, source, event, inputs, target);
