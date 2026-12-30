@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
-import { selection } from "./readings.mjs";
+import { checked, selection } from "./readings.mjs";
 
 function fieldOf(body, name) {
     const binding = body.bindings.find(item => item.name === name);
@@ -307,9 +307,7 @@ export function suspendedLoans(api) {
             yield a + ":";
         }
     `;
-    const project = projectOf({ library: true, turn: true, source });
-    const { assembly, diagnostics } = api.checkSource(build(api, project));
-    assert.deepEqual(diagnostics, []);
+    const assembly = checked(api, { library: true, turn: true, source });
     for (const entry of ["wait", "local", "capture", "yieldLoan"]) {
         const chosen = api.textSelection(assembly, entry);
         const body = api.textBody(chosen, entry, null);

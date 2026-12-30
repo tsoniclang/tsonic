@@ -9,7 +9,15 @@ import { Driver } from "../../rows/driver.js";
 import { Graph } from "../../../base/order/graph.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Id } from "../../../base/identity/id.js";
-import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import { LoanFlow, LoanScope } from "../../loans/flow.js";
