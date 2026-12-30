@@ -47,7 +47,9 @@ export class Environments {
     private mutable: Uint32Vector;
     private borrowed: Uint32Vector;
     private tokens: Uint32Vector;
-    private independents: PairIndex;
+    // Arrows of jobs that a thread of its own invokes, and the bodies that need a caller at the call or at the end.
+    private independents: Uint32Vector;
+    private demanding: Uint32Vector;
     private workers: PairIndex;
     private scopes: PairIndex;
     views: PairIndex;
@@ -70,13 +72,19 @@ export class Environments {
 
     constructor(program: Program, selected: Selection) {
         this.tokens = zeros(program.types.count());
-        this.independents = new PairIndex();
+        this.independents = zeros(program.types.count());
+        this.demanding = zeros(selected.facts.bodies.count);
         this.workers = new PairIndex();
         this.scopes = new PairIndex();
         this.views = new PairIndex();
         this.variants = new PairIndex();
         this.mutable = zeros(program.types.count());
         this.borrowed = zeros(program.types.count());
+        for (let i: uint32 = 0; i < selected.facts.bodies.count; i += 1) {
+            if (selected.facts.index.body(i) && selected.facts.needsExecutor(i)) {
+                this.demanding.replace(i, 1);
+            }
+        }
         const host = new Host();
         for (let i: uint32 = 0; i < rowCount(selected.facts.demand); i += 1) {
             const key = rowAt(selected.facts.demand, i).subject;
@@ -105,6 +113,9 @@ export class Environments {
             this.variants.insert(type.position, key.position, 1);
             for (let j: uint32 = 0; j < rowCount(captures); j += 1) {
                 const capture = rowAt(captures, j);
+                if (capture.content.owned() && selected.facts.needsExecutorRelease(capture.type)) {
+                    this.demanding.replace(number, 1);
+                }
                 const binding = body.binding(rowAt(body.signature.captures, j));
                 if (binding.mutable || capture.content.mutable() || binding.storage.changedAfterCapture) {
                     this.mutable.replace(type.position, 1);
@@ -141,17 +152,18 @@ export class Environments {
         this.inherit();
     }
 
-    retainIndependent(this: mut<Environments>, type: TypeId, invocation: uint32): void {
-        this.independents.insert(type.position, 0, 1);
-        this.independents.insert(type.position, invocation + 1, 1);
+    // The checked program gives a job of such a thread its own launch where it
+    // needs an executor. Every other value of the arrow keeps its caller.
+    retainIndependent(this: mut<Environments>, type: TypeId): void {
+        this.independents.replace(type.position, 1);
     }
 
     mixed(type: TypeId): boolean {
-        return this.independents.lookup(type.position, 0) !== null;
+        return this.independents.at(type.position) !== 0;
     }
 
     independent(type: TypeId, invocation: uint32): boolean {
-        return this.independents.lookup(type.position, invocation + 1) !== null;
+        return this.mixed(type) && this.demanding.at(invocation) === 0;
     }
 
     worker(this: mut<Environments>, body: uint32, exclusive: boolean): void {

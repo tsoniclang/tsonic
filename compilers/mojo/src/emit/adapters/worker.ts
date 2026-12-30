@@ -28,6 +28,7 @@ import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
 import { ending } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
+import { launchName } from "../types/dispatch.js";
 import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
 
 // Part 5 §13. The same consuming job feeds the pool and the dedicated start.
@@ -85,7 +86,7 @@ function keep(link: mut<Link>, result: TypeId, value: ExpressionId, id: External
 
 function perform(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Statement {
     const action = field(link, "operation");
-    const call = method0(link.tree, action, "call");
+    const call = method0(link.tree, action, link.layout.launched(operation) ? launchName : "call");
     const output = link.program.types.resultType(operation);
     const make = typeValue(link.tree, result);
     let body = new IdList<Statement>();
@@ -127,7 +128,7 @@ function perform(link: mut<Link>, operation: TypeId, result: Id<Type>, id: Exter
 
 function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Method {
     let body = new IdList<Statement>();
-    if (link.layout.valueLooped(operation)) {
+    if (link.layout.valueLooped(operation) && !link.layout.launched(operation)) {
         throw new Error("A fresh worker is missing its checked launch");
     }
     const name = link.runtime(runtimeOutcome);

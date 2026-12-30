@@ -68,6 +68,10 @@ export class Tree {
         this.fixed.replace(binding.position, 1);
     }
 
+    settled(binding: Id<Binding>): boolean {
+        return binding.position < this.fixed.count() && this.fixed.at(binding.position) !== 0;
+    }
+
     // The writer records native properties at allocation. Only the printer
     // reads a completed expression, including a deferred function body.
     addExpression(this: mut<Tree>, expression: Expression): Id<Expression> {

@@ -153,12 +153,9 @@ export function handoff(
                 wanted = storedInput(page.program.types, call.target.target, i);
             }
         } else {
-            const slot = signature.receiver && receiver === null ? i + 1 : i;
-            if (slot < signature.inputs.count) {
-                const input = page.program.input(page.program.at(signature.inputs, slot));
-                wanted = input.type;
-                address = page.layout.pointer(input.type, input.content);
-            }
+            const input = page.program.input(page.program.at(signature.inputs, i));
+            wanted = input.type;
+            address = page.layout.pointer(input.type, input.content);
         }
         if (wanted !== null) {
             const supplied = values.at(i);

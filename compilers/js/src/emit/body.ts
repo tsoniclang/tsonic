@@ -51,6 +51,7 @@ import type { Link } from "./frame/link.js";
 import { Source } from "./frame/source.js";
 import { writeStatement } from "./statements/statement.js";
 import { closeUnopened } from "./suspension/close.js";
+import { constructed } from "./statements/exits.js";
 
 function parameter(
     frame: mut<Frame>,
@@ -186,7 +187,8 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
         frame.enter();
     }
     const form = body.form;
-    const plain = is<ConstructorBody>(form) && source.layout.classes.maker(body.signature.result.type) === null;
+    const made = constructed(frame, source);
+    const plain = made !== null;
     if (is<ConstructorBody>(form) && (plain || cell(source.program.types, body.binding(form.receiver)))) {
         const initial = plain
             ? emptyObject(frame, source, body.binding(form.receiver).type)
@@ -197,9 +199,8 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
     if (frame.link.refusal(source.program) === null) {
         frame.emission.check();
     }
-    if (plain && is<ConstructorBody>(form)) {
-        const result = frame.homes.value(form.receiver);
-        frame.statement(new Return(result));
+    if (made !== null) {
+        frame.statement(new Return(made));
     }
     if (!wrap) {
         const result = frame.finish();

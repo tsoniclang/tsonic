@@ -52,6 +52,23 @@ function directInputs(source: Source): Uint32Vector {
     return move(result);
 }
 
+// A read input and the object of a constructor keep their first value.
+function settledInputs(source: Source): Uint32Vector {
+    const body: borrow<SelectedBody> = source.body;
+    let result = zeros(rowCount(body.bindings));
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        const input = rowAt(body.signature.parameters, i);
+        if (rowAt(body.bindings, input.position).mode.read()) {
+            result.replace(input.position, 1);
+        }
+    }
+    const form = body.form;
+    if (is<ConstructorBody>(form)) {
+        result.replace(form.receiver.position, 1);
+    }
+    return move(result);
+}
+
 export class Homes {
     private readonly owner: uint32;
     private readonly values: IdList<Expression>;
@@ -65,6 +82,7 @@ export class Homes {
         const form = body.form;
         const slots = captures(source);
         const inputs = directInputs(source);
+        const settled = settledInputs(source);
         let values = new IdList<Expression>();
         let bases = new IdList<Expression>();
         let keys = zeros(rowCount(body.bindings));
@@ -75,6 +93,7 @@ export class Homes {
             const captured = slots.at(i);
             const keyed = inputs.at(i) === 0 && replaceable(source.program.types, row.type, row.mode.local());
             const boxed = cell(source.program.types, row);
+            const fixed = !row.mutable || settled.at(i) !== 0;
             let base: ExpressionId;
             let key: ExpressionId | null = null;
             if (captured !== 0) {
@@ -96,11 +115,11 @@ export class Homes {
             ) {
                 base = link.tree.addExpression(keywordThis);
             } else {
-                const name = allocate(link, row.name, boxed || !row.mutable);
+                const name = allocate(link, row.name, boxed || fixed);
                 names.replace(i, name.position + 1);
                 base = reference(link.tree, name);
                 if (keyed) {
-                    const keyName = allocate(link, "key", !row.mutable);
+                    const keyName = allocate(link, "key", fixed);
                     keyNames.replace(i, keyName.position + 1);
                     key = reference(link.tree, keyName);
                 }

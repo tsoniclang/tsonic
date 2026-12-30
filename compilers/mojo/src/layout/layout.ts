@@ -2,7 +2,7 @@ import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { ClosureKey, InstanceKey } from "@core/storage/key";
+import type { ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type origins, type owned, type uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/control/select";
@@ -66,6 +66,25 @@ function returned(program: Program, bodies: BodyList, body: uint32): TypeId {
     return program.closure(new Id<ClosureKey>(body - bodies.instances)).signature.result;
 }
 
+// The function types that a foreign function invokes on a thread of its own.
+function launchedTypes(program: Program, selection: Selection): Uint32Vector {
+    let result = zeros(program.types.count());
+    for (let i: uint32 = 0; i < program.externals(); i += 1) {
+        const id = new Id<ExternalKey>(i);
+        if (!selection.facts.index.external(id)) {
+            continue;
+        }
+        const row = program.external(id);
+        for (let j: uint32 = 0; j < row.signature.inputs.count; j += 1) {
+            const executor = row.rules.input(j).executor;
+            if (executor !== null && executor.fresh) {
+                result.replace(program.input(program.at(row.signature.inputs, j)).type.position, 1);
+            }
+        }
+    }
+    return move(result);
+}
+
 // How a program is represented in Mojo. It is computed once, before any body is emitted.
 export class Layout {
     readonly selected: borrow<Selection, selection>;
@@ -84,6 +103,7 @@ export class Layout {
     readonly views: Views;
 
     readonly native: NativeCalls;
+    private readonly launches: Uint32Vector;
 
     constructor(program: Program, selection: Selection, externals: owned<NativeCalls>, order: Uint32Vector) {
         this.selected = selection;
@@ -115,6 +135,13 @@ export class Layout {
         this.releasing = move(releasing);
         this.environments = move(environments);
         this.bodies = selection.facts.bodies;
+        this.launches = launchedTypes(program, selection);
+    }
+
+    // Whether a thread of its own invokes values of the function type. Its
+    // jobs have no caller, but another value of the type can need one.
+    launched(type: TypeId): boolean {
+        return this.launches.at(type.position) !== 0 && this.valueLooped(type);
     }
 
     functionObject(type: TypeId): boolean {

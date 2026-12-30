@@ -79,6 +79,8 @@ import {
 } from "./typing.js";
 
 export const codeName = "code";
+// The call on a thread of its own, without the executor of a caller.
+export const launchName = "launch";
 // Beside the first element of a slice.
 const countName = "count";
 
@@ -209,6 +211,16 @@ class Dispatch {
         this.statements.append(this.link.tree.addStatement(new Evaluate(call, true)));
     }
 
+    // The checked program never gives this function to a thread without its own launch.
+    unlaunched(this: mut<Dispatch>, row: Callable, last: boolean): void {
+        const unreached = this.link.runtime(runtimeUnreached);
+        const callee = reference(this.link.tree, unreached);
+        const call = invoke0(this.link.tree, callee);
+        let inside = new IdList<Statement>();
+        inside.append(this.link.tree.addStatement(new Evaluate(call, true)));
+        this.branch(row.number, !last, inside);
+    }
+
     // The public method of a native callback delegates to its ordinary method.
     forward(this: mut<Dispatch>, value: ExpressionId, gives: GivenResult): void {
         const row: Statement = gives.same(givesValue) ? new Return(value) : new Evaluate(value, true);
@@ -260,8 +272,18 @@ function resultOf(link: Link, type: TypeId): GivenResult {
     return kind.same(kindNever) ? givesNever : kind.same(kindVoid) ? givesNothing : givesValue;
 }
 
+function demandsLoop(link: Link, target: ClosureId | InstanceId | DeliveryId | ExternalId): boolean {
+    if (is<Id<ClosureKey>>(target)) {
+        return link.layout.looped(link.layout.bodies.closure(target));
+    }
+    if (is<Id<InstanceKey>>(target)) {
+        return link.layout.looped(link.layout.bodies.instance(target));
+    }
+    return is<Id<ExternalKey>>(target) && link.program.external(target).rules.effects.needsExecutor;
+}
+
 // The selected suppliers determine whether this call can raise.
-function calling(link: mut<Link>, type: TypeId): Method {
+function calling(link: mut<Link>, type: TypeId, launch: boolean): Method {
     const access = link.program.types.resultBinding(type).access;
     const given = link.program.types.resultType(type);
     const owned = access.value();
@@ -272,7 +294,7 @@ function calling(link: mut<Link>, type: TypeId): Method {
     const incoming = link.layout.outside.gives(type);
     const rows = link.names.callables.called(link.program, type, link.layout.selected.facts.kernels);
     let dispatch = new Dispatch(link);
-    if (dispatch.link.layout.valueLooped(type)) {
+    if (!launch && dispatch.link.layout.valueLooped(type)) {
         dispatch.takesLoop();
     }
     for (let position: uint32 = 0; position < inputs; position += 1) {
@@ -283,6 +305,10 @@ function calling(link: mut<Link>, type: TypeId): Method {
     for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
         const row = rowAt(rows, position);
         const target = row.target;
+        if (launch && demandsLoop(dispatch.link, target)) {
+            dispatch.unlaunched(row, !incoming && position + 1 === rowCount(rows));
+            continue;
+        }
         let inputs = new IdList<Expression>();
         let callee: Id<Binding> | null = null;
         if (is<Id<ClosureKey>>(target)) {
@@ -323,7 +349,7 @@ function calling(link: mut<Link>, type: TypeId): Method {
         dispatch.nothing();
     }
     const fails = dispatch.link.layout.selected.facts.failures.value(type);
-    return dispatch.finish("call", conventionRead, result, fails);
+    return dispatch.finish(launch ? launchName : "call", conventionRead, result, fails);
 }
 
 // The object of an interface value as the receiver of a function.
@@ -561,8 +587,12 @@ export function writeDispatch(link: mut<Link>, type: TypeId): void {
     dispatchFields(link, type, fields, receivers, count === null);
     let methods = new IdList<Method>();
     if (count === null) {
-        const method = calling(link, type);
+        const method = calling(link, type, false);
         methods.append(link.tree.methods.add(method));
+        if (link.layout.launched(type)) {
+            const own = calling(link, type, true);
+            methods.append(link.tree.methods.add(own));
+        }
     } else if (link.layout.outside.gives(type) || rowCount(link.names.callables.of(type)) !== 0) {
         for (let position: uint32 = 0; position < count; position += 1) {
             const signature = requirement(link, type, position);

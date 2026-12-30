@@ -30,12 +30,13 @@ export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input
         frame.statement(new Variable(name, null));
         return;
     }
-    frame.statement(local.mutable ? new Variable(name, input.value) : new Constant(name, input.value));
+    const settled = frame.link.tree.settled(name);
+    frame.statement(settled ? new Constant(name, input.value) : new Variable(name, input.value));
     const key = frame.homes.key(id);
     const given = input.key;
     if (key !== null && given !== null) {
         const second = frame.homes.keyName(id);
-        frame.statement(local.mutable ? new Variable(second, given) : new Constant(second, given));
+        frame.statement(settled ? new Constant(second, given) : new Variable(second, given));
     }
 }
 

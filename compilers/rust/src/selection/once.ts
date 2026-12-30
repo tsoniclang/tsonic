@@ -106,6 +106,7 @@ export function callbacks(
                 // actual supplier. An unrelated inhabitant of the same type
                 // can need a caller at invocation or at release.
                 if (form.executor !== null || valueExecutor(layout.selection, input.type)) {
+                    layout.environments.retainIndependent(input.type);
                 }
                 if (conversion === "boxed-once") {
                     continue;

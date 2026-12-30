@@ -7,7 +7,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
 import type { Block } from "../../tree/block.js";
-import { Finalized, If, Protect } from "../../tree/statement.js";
+import { If } from "../../tree/statement.js";
 import { applyChanges, nativeEnd, sampled, writeEnd } from "./ends.js";
 
 export type ProtectWork = (
@@ -147,7 +147,7 @@ export function writeGeneral(
                 installation !== null &&
                 installOnBoth(frame, source, step, failure, range.owner)
             ) {
-                frame.statement(new Protect(block, new Finalized(installation)));
+                frame.finalize(block, installation);
                 return;
             }
             protect(frame, source, block, failure, installation);

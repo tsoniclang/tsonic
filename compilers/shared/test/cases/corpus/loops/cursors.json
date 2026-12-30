@@ -144,6 +144,23 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "The item of a round ends once on every way out of the round: at its end, by `continue`, by `continue` of an outer loop, by `break`, by `return`, by an error, and not again after a move",
+      "cases": [
+        {
+          "name": "the-item-ends-once-on-every-way", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": [11, 21, 1, 12, 22, 2, 11, 21, 1, 12, 22, 2], "evaluation": "CONST03" },
+            { "call": "run", "with": [1], "gives": [11, 1, 12, 2, 11, 1, 12, 2], "evaluation": "CONST03" },
+            { "call": "run", "with": [2], "gives": [11, 1, 11, 1], "evaluation": "CONST03" },
+            { "call": "run", "with": [3], "gives": [11, 1, 11, 1], "evaluation": "CONST03" },
+            { "call": "run", "with": [4], "gives": [11, 1], "evaluation": "CONST03" },
+            { "call": "run", "with": [5], "gives": [11, 1, 9], "evaluation": "CONST03" },
+            { "call": "run", "with": [6], "gives": [11, 31, 1, 12, 32, 2, 11, 31, 1, 12, 32, 2], "evaluation": "CONST03" }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -5,7 +5,7 @@ import { silentChain, silentTransfer } from "../frame/events.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { type Cleanup, Ordered, OrderedStart } from "@program/targets/control/cleanup";
-import { Finalized, Protect, Group, If } from "../../tree/statement.js";
+import { Group, If } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { applyChanges, nativeEnd, sampled, writeEnd } from "./ends.js";
@@ -113,6 +113,6 @@ export function closeEnds(frame: mut<Frame>, source: Source, scope: ScopeRef): v
         writeEnd(frame, source, end.work, end.site);
         const work = frame.leave();
         const finalizer = frame.link.tree.block(work);
-        frame.statement(new Protect(body, new Finalized(finalizer)));
+        frame.finalize(body, finalizer);
     }
 }

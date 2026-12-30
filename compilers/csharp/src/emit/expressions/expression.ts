@@ -720,7 +720,9 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         return writeUse(frame, source, use);
     }
     const type = is<CallSignature>(signature)
-        ? source.program.input(source.program.at(signature.inputs, signature.receiver ? index + 1 : index)).type
+        ? source.program.input(
+              source.program.at(signature.inputs, signature.receiver && node.receiver !== null ? index + 1 : index),
+          ).type
         : source.program.types.parameterType(signature, index);
     const number = argumentBody(source, node);
     if (number !== null) {

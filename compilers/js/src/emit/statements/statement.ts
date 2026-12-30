@@ -36,14 +36,13 @@ import {
     Offer,
     Cursor,
 } from "@core/bodies/statements";
-import { StatementRef, Observe } from "@core/bodies/structure";
+import { StatementRef, Observe, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { type Frame, FaultSite } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { PairIndex } from "@base/identity/pair-index";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { ConstantId } from "@core/storage/constant";
 import { constantValue } from "../values/constant.js";
@@ -60,7 +59,6 @@ import {
     Case,
     Caught,
     Constant,
-    Finalized,
     Group,
     If,
     Protect,
@@ -94,7 +92,7 @@ import { Address, Stored } from "../frame/address.js";
 import { content, fieldRow } from "../values/place.js";
 import { countOf, Whole } from "../values/slice.js";
 import { present } from "../values/union.js";
-import { arrive, depart, jump, usedLabel } from "./exits.js";
+import { arrive, depart, jump, usedLabel, constructed } from "./exits.js";
 import { replace } from "./stores.js";
 import { loopTest, request, exhaustionWork, exhaust, close } from "./iteration.js";
 
@@ -452,8 +450,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     if (!node.testAfterBody) {
         condition = loopTest(frame, source, node);
     }
-    loopBody(frame, source, id, node.body);
-    complete(frame, source, node.onContinue);
+    loopBody(frame, source, id, node.body, node.onContinue);
     if (step !== null) {
         writeStatement(frame, source, step);
     }
@@ -483,8 +480,7 @@ export function writeTraversal(
         frame.enter();
     }
     const heading = request(frame, source, node, input);
-    loopBody(frame, source, id, node.body);
-    complete(frame, source, node.onContinue);
+    loopBody(frame, source, id, node.body, node.onContinue);
     const body = frame.leave();
     const block = frame.link.tree.block(body);
     const exit = usedLabel(frame, id, false);
@@ -513,7 +509,7 @@ export function writeTraversal(
         close(frame, source, node);
         const ends = frame.leave();
         const finalizer = frame.link.tree.block(ends);
-        frame.statement(new Protect(main, new Finalized(finalizer)));
+        frame.finalize(main, finalizer);
     }
     complete(frame, source, node.onBreak);
 }
@@ -585,7 +581,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     if (caught !== null) {
         frame.statement(new Protect(body, new Caught(name, caught, finalizer)));
     } else if (finalizer !== null) {
-        frame.statement(new Protect(body, new Finalized(finalizer)));
+        frame.finalize(body, finalizer);
     } else {
         frame.statement(new Group(null, body));
     }
@@ -596,7 +592,8 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
     const value: borrow<Use | null> = node.value;
     if (value === null) {
         depart(frame, source, node.leave);
-        frame.statement(new Return(null));
+        const made = constructed(frame, source);
+        frame.statement(new Return(made));
         return;
     }
     const raw = transferUse(frame, source, value);
@@ -644,21 +641,9 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
         const event = eventAt(source.body, waiting.point);
         checkResults(frame, source, event);
     }
-    let held = value.value;
-    if (source.layout.releasing.has(type)) {
-        // A closed transfer can end the converted offer before its delivery.
-        let named = new PairIndex();
-        for (let i: uint32 = 0; i < rowCount(waiting.cases); i += 1) {
-            const home = rowAt(waiting.cases, i).offer;
-            if (home !== null && named.insert(home.position, 0, 0) === null) {
-                declare(frame, source, home, new Stored(held, null));
-                held = frame.homes.value(home);
-            }
-        }
-    }
     complete(frame, source, node.transfer);
     suspend(frame, source, waiting);
-    const offer = frame.link.tree.addExpression(new YieldValue(held));
+    const offer = frame.link.tree.addExpression(new YieldValue(value.value));
     frame.enter();
     beginClose(frame);
     closePaused(frame, source, waiting);
@@ -683,7 +668,7 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
         frame.statement(new If(closing, cleanup, null));
         const final = frame.leave();
         const after = frame.link.tree.block(final);
-        frame.statement(new Protect(body, new Finalized(after)));
+        frame.finalize(body, after);
     }
     resume(frame, source, waiting);
 }
@@ -763,9 +748,17 @@ function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {
     return selectPlace(frame, source, use, selected);
 }
 
-export function loopBody(frame: mut<Frame>, source: Source, id: StatementRef, body: StatementRef): void {
+// `continue` leaves with its own ends, so it also skips the ends of a body that completes.
+export function loopBody(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    body: StatementRef,
+    onContinue: Point,
+): void {
     frame.enter();
     writeStatement(frame, source, body);
+    complete(frame, source, onContinue);
     const items = frame.leave();
     const step = usedLabel(frame, id, true);
     if (step !== null) {

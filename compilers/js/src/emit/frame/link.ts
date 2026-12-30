@@ -376,7 +376,7 @@ export class Link {
         return this.writing;
     }
 
-    /** [lld] Reference the selected driver function for the task frame or subscription installer. */
+    // The selected driver function for the task frame or the subscription installer.
     driverFunction(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
         if (id === null) {
             throw new Error("Missing selected driver function");

@@ -122,8 +122,9 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         return;
     }
     if (is<NextItem>(row)) {
+        const held = tree.bindings.at(row.target).manual;
         out.text("let Some(");
-        out.text(binding(tree, row.target));
+        out.text(held ? "ts0_item" : binding(tree, row.target));
         out.text(") = ");
         const grouped = is<Fallible | IfValue | TailValue>(tree.expressions.at(row.advance));
         if (grouped) {
@@ -133,6 +134,12 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         out.text(grouped ? ") else " : " else ");
         block(out, tree, row.exhausted);
         out.text(";");
+        if (held) {
+            out.line();
+            out.text("let mut ");
+            out.text(binding(tree, row.target));
+            out.text(" = Some(ts0_item);");
+        }
         return;
     }
     if (is<CloseResult>(row)) {
@@ -710,8 +717,9 @@ function offer(out: mut<Writer>, tree: Tree, row: Offer): void {
 function request(out: mut<Writer>, tree: Tree, row: Request): void {
     const name = binding(tree, row.source);
     const target = binding(tree, row.target);
+    const held = tree.bindings.at(row.target).manual;
     origin(out, tree, row.target, true, false);
-    out.text("let ");
+    out.text(held ? "let mut " : "let ");
     out.text(target);
     out.text(";");
     out.line();
@@ -727,7 +735,6 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     out.text(name);
     out.text(" = Some(rest);");
     out.line();
-    const held = tree.bindings.at(row.target).manual;
     origin(out, tree, row.target, false, true);
     out.text(target);
     out.text(held ? " = Some(ts0_item);" : " = ts0_item;");

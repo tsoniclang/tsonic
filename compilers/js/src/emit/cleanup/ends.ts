@@ -113,7 +113,7 @@ export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
 
 export function nativeEnd(source: Source, work: End): boolean {
     if (!is<EndValue>(work)) {
-        return true;
+        return !is<EndOffer>(work);
     }
     if (work.storageOnly) {
         throw new Error("Physical part release in a GC-only projection");
@@ -154,8 +154,9 @@ export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: Sou
     } else if (is<EndRange>(work)) {
         throw new Error("Range end outside its invocation");
     } else if (is<EndOffer>(work)) {
-        const type = source.body.binding(work.value).type;
-        result = released(frame.link, types, type, frame.homes.value(work.value));
+        // A native generator takes a close only after the request received the item, and then the item is the caller's.
+        frame.link.tree.from(mark);
+        return;
     } else {
         throw new Error("Physical release in a GC-only projection");
     }

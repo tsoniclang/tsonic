@@ -68,6 +68,9 @@ export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, w
     if (!binding.manual || (binding.local === null && binding.capture === null && !frame.guardedSave(root))) {
         return home;
     }
+    if (take || write) {
+        frame.tree.markWrite(slot);
+    }
     const selected = frame.expression(new Method(home, take ? "take" : write ? "as_mut" : "as_ref"));
     const owner = frame.expression(new Method(selected, "unwrap"));
     return take ? owner : frame.expression(new Load(owner, true));

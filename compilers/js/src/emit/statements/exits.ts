@@ -1,7 +1,7 @@
 import { exhaustionWork } from "./iteration.js";
 import { Loop, Traversal, ReturnValue, type ThrowValue } from "@core/bodies/statements";
 import type { Use, Suspension, ItemDelivery } from "@program/targets/control/events";
-import { signalLeft as left, Task } from "@program/targets/control/bodies";
+import { signalLeft as left, Task, ConstructorBody } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { BindingRef, Point, StatementRef } from "@core/bodies/structure";
 import { is, type mut, type uint32 } from "@platform/core";
@@ -14,6 +14,7 @@ import { storeSlot } from "../frame/declarations.js";
 import type { Stored } from "../frame/address.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
+import type { ExpressionId } from "../frame/expression.js";
 
 export function label(frame: mut<Frame>, id: StatementRef, step: boolean): Id<Label> {
     const known = frame.labels.lookup(id.position, step ? 1 : 0);
@@ -29,10 +30,8 @@ export function jump(frame: mut<Frame>, source: Source, id: StatementRef, again:
     if (again) {
         const row = source.body.statement(id);
         if (
-            (is<Loop<Use>>(row.kind) &&
-                (row.kind.step !== null || row.kind.testAfterBody || !quiet(frame, source, row.kind.onContinue))) ||
-            (is<Traversal<Use, Suspension, ItemDelivery>>(row.kind) &&
-                (!quiet(frame, source, row.kind.onContinue) || exhaustionWork(frame, source, row.kind)))
+            (is<Loop<Use>>(row.kind) && (row.kind.step !== null || row.kind.testAfterBody)) ||
+            (is<Traversal<Use, Suspension, ItemDelivery>>(row.kind) && exhaustionWork(frame, source, row.kind))
         ) {
             const step = label(frame, id, true);
             frame.statement(new Break(step));
@@ -88,6 +87,15 @@ export function arrive(
     } else {
         frame.statement(new Raise(returned));
     }
+}
+
+// The object that every way out of a constructor returns. A native constructor returns `this` itself.
+export function constructed(frame: Frame, source: Source): ExpressionId | null {
+    const form = source.body.form;
+    if (!is<ConstructorBody>(form) || source.layout.classes.maker(source.body.signature.result.type) !== null) {
+        return null;
+    }
+    return frame.homes.value(form.receiver);
 }
 
 export function usedLabel(frame: Frame, id: StatementRef, step: boolean): Id<Label> | null {

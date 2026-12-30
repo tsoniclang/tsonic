@@ -763,7 +763,8 @@ function writeFunctionValue(
         facts.needsExecutorValue(type),
         facts.needsExecutor(index),
     );
-    const form = page.layout.arrow(page.program, type);
+    let form = page.layout.arrow(page.program, type);
+    form.independent = page.layout.environments.independent(type, index);
     const entry = new Arrow(arrowPath(type), closureName(target), arity, effect, form);
     if (rowCount(node.captures) === 0) {
         if (!form.pointer) {

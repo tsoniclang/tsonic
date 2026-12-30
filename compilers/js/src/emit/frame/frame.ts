@@ -7,7 +7,17 @@ import { type RuntimeFunction } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Assign, Element, type Expression } from "../../tree/expression.js";
-import { Variable, Caught, Constant, Evaluate, If, Protect, Raise, type Statement } from "../../tree/statement.js";
+import {
+    Variable,
+    Caught,
+    Constant,
+    Evaluate,
+    If,
+    Protect,
+    Raise,
+    type Statement,
+    Finalized,
+} from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
 import { createList, type List } from "@platform/list";
@@ -163,6 +173,18 @@ export class Frame {
             return value;
         }
         return this.name(value, wanted);
+    }
+
+    // A block without a statement cannot fail, so its finalizer simply follows it.
+    finalize(this: mut<Frame>, body: Block, finalizer: Block): void {
+        if (body.count !== 0) {
+            this.append(new Protect(body, new Finalized(finalizer)));
+            return;
+        }
+        for (let i: uint32 = 0; i < finalizer.count; i += 1) {
+            const item = this.link.tree.identity(finalizer, i);
+            this.include(item);
+        }
     }
 
     enter(this: mut<Frame>): void {
