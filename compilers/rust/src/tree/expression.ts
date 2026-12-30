@@ -389,6 +389,7 @@ export type Expression =
     | Lent
     | Global
     | Adapt
+    | JobValue
     | Launch
     | Common
     | Dispatch
@@ -425,6 +426,16 @@ export type Expression =
     | Binary
     | Negated
     | Invoke;
+
+// A function value of any origin as the job of a scope.
+export class JobValue implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly form: ArrowForm;
+    constructor(value: Id<Expression>, form: ArrowForm) {
+        this.value = value;
+        this.form = form;
+    }
+}
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;

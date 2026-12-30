@@ -1,4 +1,14 @@
-import { endCall, endStep, endTail, header, queueName, releaseHeader, StepOwner } from "./release/header.js";
+import {
+    endCall,
+    endStep,
+    endTail,
+    header,
+    queueName,
+    ReleaseForm,
+    releaseHeader,
+    smallRelease,
+    StepOwner,
+} from "./release/header.js";
 import { TaskStart } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { cleanupBody, descent, structureStep } from "./release/step.js";
@@ -15,8 +25,8 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
-import { functionSpelling, mixedCase, typeSpelling } from "./names.js";
-import { closeCall, declaredLifetimes, generics, lifetimeArguments, openCall, printType, renderType } from "./types.js";
+import { declaredLifetimes, functionSpelling, lifetimeArguments, mixedCase, typeSpelling } from "./names.js";
+import { closeCall, generics, openCall, printType, renderType } from "./types.js";
 import type { Writer } from "./writer.js";
 import { quote } from "./words.js";
 
@@ -158,7 +168,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.line();
         out.text("impl tsonic_runtime::Release for ");
         out.text(name);
-        out.text(" { fn release(self) { drop(self) } }");
+        out.text(" { #[inline] fn release(self) { drop(self) } }");
         return;
     }
     if (is<Descent>(release)) {
@@ -167,7 +177,8 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
     if (release.recursive) {
         structureStep(out, tree, row.name, row.form.lifetimes, release);
     } else {
-        releaseHeader(out, name, release.fails, release.executor, release.changes);
+        const small = release.actions.count <= smallRelease;
+        releaseHeader(out, name, new ReleaseForm(release.fails, release.executor, release.changes, small));
         out.depth += 1;
         out.line();
         cleanupBody(out, tree, release);
@@ -183,7 +194,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
 
 // The selected end of this value cannot fail, so its one caller that knows this needs no result.
 function certainRelease(out: mut<Writer>, name: string, executor: string | null): void {
-    releaseHeader(out, name, false, executor, false);
+    releaseHeader(out, name, new ReleaseForm(false, executor, false, true));
     out.text(endCall(true, executor !== null));
     out.text("self");
     endTail(out, executor !== null);

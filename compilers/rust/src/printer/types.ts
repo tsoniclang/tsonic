@@ -1,5 +1,23 @@
-import { endCall, endStep, endTail, header, queueName, releaseHeader, StepOwner } from "./release/header.js";
-import { binding, bindingAttributes, origin, typeSpelling } from "./names.js";
+import {
+    endCall,
+    endStep,
+    endTail,
+    header,
+    queueName,
+    ReleaseForm,
+    releaseHeader,
+    smallRelease,
+    StepOwner,
+} from "./release/header.js";
+import {
+    binding,
+    bindingAttributes,
+    declaredLifetimes,
+    lifetimeArguments,
+    lifetimeName,
+    origin,
+    typeSpelling,
+} from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
@@ -44,38 +62,6 @@ class Names implements ImplicitlyCopyable {
     one(): string {
         return lifetimeName(this.content === 0 ? this.address : this.content);
     }
-}
-
-export function lifetimeName(number: uint32): string {
-    if (number === 0) {
-        return "'_";
-    }
-    if (number === 1) {
-        return "'a";
-    }
-    if (number === 2) {
-        return "'b";
-    }
-    if (number === 3) {
-        return "'c";
-    }
-    return number === 4 ? "'d" : concat("'l", decimal(number));
-}
-
-export function declaredLifetimes(count: uint32): string {
-    let result = "";
-    for (let i: uint32 = 1; i <= count; i += 1) {
-        result = concat(result, concat(i === 1 ? "<" : ", ", lifetimeName(i)));
-    }
-    return count === 0 ? "" : concat(result, ">");
-}
-
-export function lifetimeArguments(count: uint32, spelling: string): string {
-    let result = "";
-    for (let i: uint32 = 0; i < count; i += 1) {
-        result = concat(result, concat(i === 0 ? "<" : ", ", spelling));
-    }
-    return count === 0 ? "" : concat(result, ">");
 }
 
 function namedArguments(tree: Tree, type: Type, names: Names): string {
@@ -420,13 +406,14 @@ function endsArm(tree: Tree, row: Arrow): boolean {
 function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const executor = row.form.executor;
     const owner = row.form.borrowed ? concat(row.name, "<'_>") : row.name;
+    const count = row.suppliers.count + (row.afterCases - row.firstCase);
     if (row.form.recursive) {
         header(out, new StepOwner(owner, 0, false), true, executor, row.form.group);
         if (endsArm(tree, row)) {
             out.text("let value = self; ");
         }
     } else {
-        releaseHeader(out, owner, true, executor, false);
+        releaseHeader(out, owner, new ReleaseForm(true, executor, false, count <= smallRelease));
     }
     for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
         const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
@@ -477,7 +464,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(" } }");
         out.endExecutor();
     }
-    releaseHeader(out, owner, false, executor, false);
+    releaseHeader(out, owner, new ReleaseForm(false, executor, false, true));
     if (row.firstCase !== row.afterCases || row.form.bound || row.form.mixed || row.suppliers.count !== 0) {
         out.text(endCall(true, executor !== null));
         out.text("self");

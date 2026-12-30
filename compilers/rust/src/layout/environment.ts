@@ -87,7 +87,6 @@ export class Environments {
     // Arrows of jobs that a thread of its own invokes, and the bodies that need a caller at the call or at the end.
     private independents: Uint32Vector;
     private demanding: Uint32Vector;
-    private workers: PairIndex;
     private scopes: PairIndex;
     views: PairIndex;
 
@@ -111,7 +110,6 @@ export class Environments {
         this.tokens = zeros(program.types.count());
         this.independents = zeros(program.types.count());
         this.demanding = zeros(selected.facts.bodies.count);
-        this.workers = new PairIndex();
         this.scopes = new PairIndex();
         this.views = new PairIndex();
         this.variants = new PairIndex();
@@ -234,14 +232,6 @@ export class Environments {
 
     independent(type: TypeId, invocation: uint32): boolean {
         return this.mixed(type) && this.demanding.at(invocation) === 0;
-    }
-
-    worker(this: mut<Environments>, body: uint32, exclusive: boolean): void {
-        this.workers.insert(body, 0, exclusive ? 1 : 0);
-    }
-
-    bounded(body: uint32): boolean {
-        return this.workers.lookup(body, 0) !== null;
     }
 
     scope(this: mut<Environments>, body: uint32, capture: boolean): void {

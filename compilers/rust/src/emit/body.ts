@@ -50,10 +50,7 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
     }
     const attributes = marks(link.tree, link.program, link.layout, origin, null);
     const inline =
-        signature.receiver !== null &&
-        !pinned &&
-        body.cost <= 64 &&
-        link.program.attributes.find(origin, attrInline) === null;
+        !waits && !yields && !pinned && body.cost <= 64 && link.program.attributes.find(origin, attrInline) === null;
     const environment =
         rowCount(signature.captures) === 0
             ? null

@@ -18,6 +18,38 @@ export function payloadVariant(tree: Tree, label: uint32, id: Id<Binding>): stri
     return index === null ? null : concat(concat("Ts0Payload", decimal(label)), concat("::P", decimal(index)));
 }
 
+export function lifetimeName(number: uint32): string {
+    if (number === 0) {
+        return "'_";
+    }
+    if (number === 1) {
+        return "'a";
+    }
+    if (number === 2) {
+        return "'b";
+    }
+    if (number === 3) {
+        return "'c";
+    }
+    return number === 4 ? "'d" : concat("'l", decimal(number));
+}
+
+export function declaredLifetimes(count: uint32): string {
+    let result = "";
+    for (let i: uint32 = 1; i <= count; i += 1) {
+        result = concat(result, concat(i === 1 ? "<" : ", ", lifetimeName(i)));
+    }
+    return count === 0 ? "" : concat(result, ">");
+}
+
+export function lifetimeArguments(count: uint32, spelling: string): string {
+    let result = "";
+    for (let i: uint32 = 0; i < count; i += 1) {
+        result = concat(result, concat(i === 0 ? "<" : ", ", spelling));
+    }
+    return count === 0 ? "" : concat(result, ">");
+}
+
 export function binding(tree: Tree, id: Id<Binding>): string {
     if (tree.receiver(id)) {
         return "self";

@@ -1,7 +1,7 @@
 import { concat } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { typeSpelling } from "./names.js";
-import { endCall, endTail, releaseHeader } from "./release/header.js";
+import { endCall, endTail, ReleaseForm, releaseHeader, smallRelease } from "./release/header.js";
 import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -56,7 +56,8 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
 }
 
 function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
-    releaseHeader(out, row.lifetime ? concat(row.name, "<'_>") : row.name, row.fails, row.executor, false);
+    const form = new ReleaseForm(row.fails, row.executor, false, row.arms.count <= smallRelease);
+    releaseHeader(out, row.lifetime ? concat(row.name, "<'_>") : row.name, form);
     out.text(" match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {

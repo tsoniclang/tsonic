@@ -137,9 +137,9 @@ export function prepareCall(
             const input = heldInput(frame, page, use, value);
             frame.statement(new Hold(name, input));
             const observed = frame.tree.read(name);
-            values.append(jobAt(frame, page, call.target, i, observed));
+            values.append(jobAt(frame, page, call, i, observed));
         } else {
-            values.append(jobAt(frame, page, call.target, i, value));
+            values.append(jobAt(frame, page, call, i, value));
         }
         if (is<MoveValue>(use.access) && use.save !== null) {
             holdsOwner = true;

@@ -42,8 +42,9 @@ import { type ArrowForm, Parameter, Type } from "../../tree/type.js";
 import { Forms, contentType, lentType, nativeArgument, rustPath } from "../types/typing.js";
 import { Side, children, convert } from "./conversion.js";
 
-function nativeEffects(fails: boolean, isolated: boolean, inline: boolean): Effects {
-    return new Effects(fails, new Convention(false, false, false, isolated), null, inline);
+// Each bridge is one call, so rustc may inline it into the module of its caller.
+function nativeEffects(fails: boolean, isolated: boolean): Effects {
+    return new Effects(fails, new Convention(false, false, false, isolated), null, true);
 }
 
 // One wrapper per demanded closed form. Callers retain the signature
@@ -71,7 +72,7 @@ export function foreign(
             forms,
             id,
             inputs,
-            nativeEffects(external.rules.effects.mayFail, addresses(external.rules.effects.runtime), true),
+            nativeEffects(external.rules.effects.mayFail, addresses(external.rules.effects.runtime)),
         );
     }
     const boundResult = program.types.binding(signature.origins).count() !== 0;
@@ -131,7 +132,7 @@ export function foreign(
     const fails = external.rules.effects.mayFail;
     rows.append(tree.addStatement(new Return(call, fails, false), 0));
     const body = tree.block(rows);
-    let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null, false));
+    let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null));
     routine.scoped = receiverJob(program, id);
     tree.items.add(routine);
     return null;

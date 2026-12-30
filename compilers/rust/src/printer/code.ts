@@ -26,6 +26,7 @@ import {
     Global,
     IfValue,
     Indirect,
+    JobValue,
     Instruction,
     Invoke,
     Launch,
@@ -129,6 +130,8 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         new MachinePrinter(expression, block).atomic(out, tree, row);
     } else if (is<Adapt>(row)) {
         adapt(out, tree, row);
+    } else if (is<JobValue>(row)) {
+        jobValue(out, tree, row);
     } else if (is<ByteStep>(row)) {
         out.text("{ let byte = ");
         expression(out, tree, row.offset);
@@ -668,6 +671,15 @@ function independent(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: 
             ? " } else { Ok(()) }) })"
             : " } else { tsonic_runtime::TryRelease::try_release(environment) }) })",
     );
+}
+
+function jobValue(out: mut<Writer>, tree: Tree, row: JobValue): void {
+    out.text(row.form.exclusive ? "tsonic_runtime::scope::Job::exclusive(" : "tsonic_runtime::scope::Job::new(");
+    expression(out, tree, row.value);
+    const call = row.form.pointer ? "job()" : "job.call()";
+    out.text(", |job| ");
+    out.text(row.form.plain ? concat("{ ", concat(call, "; Ok(()) }")) : call);
+    out.text(row.form.pointer ? ", |_| Ok(()))" : ", tsonic_runtime::TryRelease::try_release)");
 }
 
 function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {

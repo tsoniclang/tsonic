@@ -1,18 +1,9 @@
 import { Authored, RustFile, RustVariant } from "./files.js";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import {
-    arrowType,
-    generics,
-    lifetimeArguments,
-    lifetimeName,
-    parameter,
-    printType,
-    published,
-    renderType,
-} from "./types.js";
+import { arrowType, generics, parameter, printType, published, renderType } from "./types.js";
 import { queues } from "./release/work.js";
 import { driverModule } from "./driver.js";
-import { binding, functionSpelling, typeSpelling } from "./names.js";
+import { binding, functionSpelling, lifetimeArguments, lifetimeName, typeSpelling } from "./names.js";
 import { TextIndex } from "@base/text/text-index";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";

@@ -1,5 +1,5 @@
 import { enqueue, tied } from "./work.js";
-import { endStep, header, releaseHeader, StepOwner } from "./header.js";
+import { endStep, header, ReleaseForm, releaseHeader, StepOwner } from "./header.js";
 import { groupName } from "../../tree/work.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Cleanup, Descent, Enumeration } from "../../tree/item.js";
@@ -69,7 +69,7 @@ export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {
 // The current owner stays complete through its hook. Child iterators
 // own all unvisited siblings and release their backing on exhaustion.
 export function descent(out: mut<Writer>, tree: Tree, name: string, row: Descent): void {
-    releaseHeader(out, name, row.fails, row.executor, true);
+    releaseHeader(out, name, new ReleaseForm(row.fails, row.executor, true, false));
     out.depth += 1;
     out.line();
     if (row.fails) {

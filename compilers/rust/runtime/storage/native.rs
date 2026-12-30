@@ -18,6 +18,7 @@ impl<T> Native<T> {
 }
 
 impl<T> crate::Release for Native<T> {
+    #[inline]
     fn release(self) { native(|| drop(self.0)) }
 }
 
