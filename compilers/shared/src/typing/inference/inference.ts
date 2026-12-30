@@ -255,7 +255,11 @@ export class Inference {
     refresh(this: mut<Inference>, context: mut<Context>, site: Span, reports: mut<Reports>): boolean {
         let inputs = new IdList<TypeRow>();
         for (let i: uint32 = 0; i < this.inputs.count(); i += 1) {
-            const type = this.known(context, this.inputs.at(i), site, reports);
+            const input = this.inputs.at(i);
+            const slot = this.slots.variable(context.headers.types(), input);
+            const source = slot === null ? null : this.slots.at(slot).site;
+            const at = source === null ? site : context.bindings.syntax().span(source);
+            const type = this.known(context, input, at, reports);
             if (type === null) {
                 return false;
             }

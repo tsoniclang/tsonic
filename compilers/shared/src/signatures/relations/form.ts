@@ -31,9 +31,11 @@ import type { Environment } from "../../types/rows/environments.js";
 import { ConstructorInput, StaticInput, ValueInput, ConditionInput } from "../../types/formation/bounds.js";
 import { rowCount, rowAt, appendRow, createList, popRow, type List } from "../../platform/list.js";
 import { nextBinder } from "../../names/bindings/arguments.js";
+import { fieldOn } from "./shape-bounds.js";
+import { chargeRelation } from "../../diagnostics/dimensions.js";
 import { prove, Question, Proven } from "./conditions.js";
 import type { Types } from "../../types/formation/formation.js";
-import { noArguments, type TypeRow, type TypeId, type Variable } from "../../types/rows/type-rows.js";
+import { Fields, noArguments, type TypeRow, type TypeId, type Variable } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 import { Comparison, Sides } from "./counterpart.js";
 import {
@@ -206,6 +208,21 @@ export class Forms {
         return needed === null || (promised !== null && this.same(sides, promised, needed, site));
     }
 
+    private statedFields(this: mut<Forms>, sides: Sides, subject: TypeId, record: TypeId, site: NodeId): boolean {
+        const types = sides.headers.types();
+        const count = types.recordNames(record).count;
+        if (!this.reports.admitWork(chargeRelation, count, sides.bindings.syntax().span(site))) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const field = fieldOn(sides.bindings, sides.headers, subject, types.fieldName(record, i));
+            if (field === null || !this.same(sides, field.type, types.argument(record, i), site)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private obligations(this: mut<Forms>, sides: Sides, left: TypeId, right: TypeId, count: uint32): void {
         const types = sides.headers.types();
         const target = types.variable(right).declaration;
@@ -214,7 +231,8 @@ export class Forms {
         const needs = types.bounds.conditions(right);
         for (let i: uint32 = 0; i < rowCount(needs); i += 1) {
             const demand: TypeId = rowAt(needs, i).predicate;
-            let stated = false;
+            const shape = types.at(demand).shape;
+            let stated = is<Fields>(shape) && this.statedFields(sides, left, shape.record, site);
             for (let j: uint32 = 0; !stated && j < rowCount(facts); j += 1) {
                 stated = this.same(sides, rowAt(facts, j).predicate, demand, site);
             }
