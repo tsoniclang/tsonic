@@ -127,9 +127,9 @@ export function missingAccess(api) {
     const assembly = result.assembly;
     assert.equal(api.publicationIssue(assembly), null);
     const rows = api.entryStructure(assembly).expressions;
-    const phases = rows.flatMap(row => row.site.phases);
-    const install = phases.find(phase => api.phaseName(phase) === "Install");
-    assert.ok(install);
+    // The list assembles at Complete. Give the load a wrong phase independently of list assembly.
+    const install = api.installPhase();
+    assert.equal(api.phaseName(install), "Install");
     const read = rows.find(row => api.phaseName(row.site.phases[0]) === "Acquire");
     assert.ok(read);
     assert.equal(read.kind.value.acquire.phase, 0);

@@ -187,12 +187,13 @@ export function failureHomes(api) {
         });
         const kind = expression.kind.value;
         const inputs = home === "none" ? kind.parts : elements(api, kind);
-        const [first] = inputs;
+        // Unpacking consumes the spread source first. The projected field is the saved input.
+        const first = home === "spread" ? kind.parts[0].value.fields[0].value : inputs[0];
         const last = inputs.at(-1);
         if (home === "receiver") {
             assert.ok(first.handoff.phase < last.handoff.phase);
         } else {
-            assert.deepEqual(first.handoff, last.handoff);
+            assert.deepEqual(first.handoff, last.handoff, declaration);
             if (home !== "none") {
                 assert.deepEqual(first.handoff, kind.complete);
                 assert.ok(first.save);
@@ -202,6 +203,7 @@ export function failureHomes(api) {
             assert.ok(first.convert.phase < first.handoff.phase);
         }
         if (home === "spread") {
+            assert.ok(inputs[0].handoff.phase < first.handoff.phase);
             assert.deepEqual(first.save, kind.parts[0].value.parts[0]);
         }
         const expected = home === "none" ? [] : [home === "receiver" ? kind.receiver.position : first.save.position];

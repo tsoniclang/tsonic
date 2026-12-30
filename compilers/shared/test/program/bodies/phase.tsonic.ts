@@ -22,6 +22,10 @@ import {
 } from "../../../src/core/bodies/structure.js";
 import { Error, is } from "../../../src/platform/core.js";
 
+export function installPhase(): Phase {
+    return new Install();
+}
+
 export function phaseName(phase: Phase): string {
     if (is<Enter>(phase)) {
         return "Enter";
