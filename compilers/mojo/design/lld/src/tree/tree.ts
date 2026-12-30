@@ -18,12 +18,15 @@ export class NativeForm implements ImplicitlyCopyable {
     readonly contextual: boolean;
     readonly staticText: boolean;
     readonly followed: boolean;
+    /** [lld] A name bound with `ref`, or a field behind one. Mojo moves nothing out of it. */
+    readonly lent: boolean;
     readonly projection: Load | null;
     constructor(
         literal: boolean,
         contextual: boolean,
         staticText: boolean,
         followed: boolean,
+        lent: boolean,
         projection: Load | null,
     ) {
         design();
@@ -52,6 +55,10 @@ export class Tree {
     }
     /** [lld] Register a binding known to hold a source text constant before creating references to it. */
     markText(this: mut<Tree>, binding: Id<Binding>): void {
+        design();
+    }
+    /** [lld] The name is bound with `ref`. Called before the first reference to it. */
+    markLent(this: mut<Tree>, binding: Id<Binding>): void {
         design();
     }
     /** [lld] Record the Keep whose content this expression shows, at the creation of the expression. */

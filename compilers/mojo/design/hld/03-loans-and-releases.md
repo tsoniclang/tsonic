@@ -459,6 +459,8 @@ Event.separations names fields that a Rust writer takes out of a holder before a
 
 A saved changing loan of a local whose place needs no evaluation is a reference: `ref t = batch`. A named pointer keeps the owner alive up to its last possible use, and the planned release of the owner then has no value to consume.
 
+Mojo moves nothing out of a place behind such a reference, not even a field: `t.value^` designates no origin. When the plan ends the old value of the place, `takefrom(t.value)` takes it out, its release runs, and the new value fills the place, which Mojo still counts as occupied. When the release fails, the new value fills the place first and the failure goes on. A name of a reference is read like any other name.
+
 ### A call that never returns
 
 A native call with the result type never gives Mojo no end of the way. When something has been moved out before it, Mojo would ask for the missing value at the end of the function. A statement whose expression has the type never is followed by `unreached()`.

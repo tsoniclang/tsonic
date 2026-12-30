@@ -11,6 +11,11 @@ export function followed(tree: Tree, value: ExpressionId): boolean {
     design();
 }
 
+/** [lld] Whether Mojo can move the content out of the place with `^`: a followed place that is not behind a `ref`. */
+export function movable(tree: Tree, value: ExpressionId): boolean {
+    design();
+}
+
 export function still(program: Program, type: TypeId): boolean {
     design();
 }
