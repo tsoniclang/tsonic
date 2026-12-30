@@ -41,7 +41,7 @@ import { complete } from "../statements/exits.js";
 import { decide } from "../frame/signals.js";
 import { tagged, absence, scalar } from "../../layout/union.js";
 import { constantLoan, kept, inMemory } from "../values/constant.js";
-import { armPlace, sharedPlace } from "./unions.js";
+import { armPlace, sharedPlace } from "../values/unions.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { test } from "../values/union.js";
 import { typedAs, single, convert, relation, operands } from "../values/number.js";

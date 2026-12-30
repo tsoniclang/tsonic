@@ -42,8 +42,8 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           calls.ts               The native call boundary after child evaluation
           construction.ts        Installation into one typed receiver in selected order
           expression.ts          Typed expression recursion and the consumption of each operand at its use
+          joins.ts               The variable of a choice, its common mode and the value of each arm
           places.ts              Prepared Mojo lvalues and observations
-          unions.ts              Projection of a common field and conversion between closed unions
         frame/                the state of the writer for one body
           bindings.ts            Native homes for the selected declarations, implicit inputs and storage obligations
           ends.ts                Whether native control can reach the end of a written block
