@@ -221,7 +221,8 @@ export function offer(reading: Reading, frame: mut<Frame>, wait: Suspension, ite
     const active = activeCase(frame, wait);
     const state = headField(frame, "state");
     const label = frame.destination(wait.resume, active.context);
-    const result = member(frame.link.tree, concreteBase(frame), "value");
+    const base = concreteBase(frame);
+    const result = member(frame.link.tree, base, "value");
     const given = method1(frame.link.tree, result, "fill", item);
     frame.statement(new Evaluate(given, true));
     suspend(reading, frame, wait, active);

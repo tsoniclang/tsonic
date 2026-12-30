@@ -160,7 +160,18 @@ An acknowledged subscript uses `acknowledgedindex` only for its own possible bou
 
 **Prefix storage.** Read Event.giveTo at the installation it qualifies. Only the named matching store may reuse the prefix. Keep each AppendRange, precondition and its failure cleanup in evaluation order, including an empty spread and a prefix inside a conditional child. A missing permission always means independent storage.
 
-For `xs=[...xs,x]` keep the current occupant through all operand and length checks. Save suffix inputs before committing a growth. A failed preparation retains the old xs.
+For `xs=[...xs,x]` keep the current occupant through all operand and length checks. Save suffix inputs before committing a growth. A failed preparation retains the old xs. The form follows the way from the value of the store to the granted list or text:
+
+- **It is the value of the store.** The other parts are evaluated first, and a part that is a call gets a name. Where the store stands, the calls append them, and there is no store:
+
+      xs = [...xs, f(), 4]      var t = f(); appendone(xs, t); appendone(xs, Int32(4))
+      xs = [...xs, ...ys]       appendcopied(xs, viewlist(ys))
+      s = `${s}${x},`           s.write(x, ",")
+
+- **It is one arm of the value, its type differs from the type of the place, or the replacement has work of its own.** After its last part the arm takes the old content out of the place, `var t = exchangeplace(xs, List[Int32]())`, appends to it and gives `t^`. The store replaces the place as always.
+- **It stands elsewhere**, or an element needs a planned release: a fresh list or text, as without the permission.
+
+A spread that is not the last part goes into a new list together with the parts after it, since these can change its source. That list is appended as a whole. `String.write` grows the buffer geometrically and does not allocate for a part. `emit/expressions/growth` owns the decision and the calls.
 
 **Cost (the capacity and cost requirements).** With `Event.giveTo` for the matching store and shared backing, copy once into private storage at Replace and append the saved inputs. Keep that storage unique until shared again. Existing views stay valid. Count linear work only for permitted chains. Without permission execute ordinary list builds and `builtAppend` copies where written. For fresh storage with a sole leading spread use exact final capacity, adding the supplied extra count once in a wide sum.
 
@@ -198,7 +209,7 @@ widths, negative zero and a changed source used twice. Also check a
 failed later operand, append to self and a field of a receiver.
 **Conversion between unions.** An arm changes its storage with its union. Where the two unions store the arm differently, take the arm out of the source and build the destination from it, one test for each arm that the conversion allows. The last arm needs no test.
 
-**Text growth.** Follow §6 at each Write. In `s=s+(p?part():".")` save only the chosen suffix. Check lengths at the original cuts. Retain required inputs through suspension. A failing `part` leaves `s` intact. With `Event.giveTo` for the matching store use `s += suffix` only at Replace. Test uniqueness there, counting all retained copies. Grow geometrically or detach once. Without permission emit ordinary Copy and Join at native cost.
+**Text growth.** Follow §6 at each Write. In `s=s+(p?part():".")` save only the chosen suffix. Check lengths at the original cuts. Retain required inputs through suspension. A failing `part` leaves `s` intact. With `Event.giveTo` for the matching store append only at Replace, in the forms of the prefix storage above. Without permission emit ordinary Copy and Join at native cost.
 
 For `s=s+s` perform the second read at its checked cut. Take `Event.giveTo` for the matching store as supplied. Never infer it from that read.
 

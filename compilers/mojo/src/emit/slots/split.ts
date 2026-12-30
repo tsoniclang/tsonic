@@ -69,7 +69,8 @@ function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void 
     if (count === 1) {
         frame.statement(new Inferred(bindings.at(0), call, false));
     } else {
-        frame.statement(new Destructure(frame.link.tree.bindings.run(bindings), call));
+        const names = frame.link.tree.bindings.run(bindings);
+        frame.statement(new Destructure(names, call));
     }
     for (let i: uint32 = 0; i < count; i += 1) {
         frame.part(id, i, places.at(i));

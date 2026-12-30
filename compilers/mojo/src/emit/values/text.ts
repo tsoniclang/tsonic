@@ -13,14 +13,19 @@ import { IdList } from "@base/identity/list";
 
 // The constructor of String reads its parts. A transfer into it would have no effect.
 export function join(frame: mut<Frame>, given: IdList<Expression>): ExpressionId {
+    const parts = readParts(frame, given);
+    const type = frame.link.plain(intrinsicString);
+    const callee = typeValue(frame.link.tree, type);
+    return invoke(frame.link.tree, callee, parts);
+}
+
+export function readParts(frame: mut<Frame>, given: IdList<Expression>): IdList<Expression> {
     let parts = new IdList<Expression>();
     for (let i: uint32 = 0; i < given.count(); i += 1) {
         const row = frame.link.tree.expressions.at(given.at(i));
         parts.append(is<Take>(row) ? row.place : given.at(i));
     }
-    const type = frame.link.plain(intrinsicString);
-    const callee = typeValue(frame.link.tree, type);
-    return invoke(frame.link.tree, callee, parts);
+    return parts;
 }
 
 export function showPart(frame: mut<Frame>, type: TypeId, given: ExpressionId): ExpressionId {

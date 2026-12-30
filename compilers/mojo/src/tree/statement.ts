@@ -118,7 +118,7 @@ export class Protect implements ImplicitlyCopyable {
     }
 }
 
-class Jump implements ImplicitlyCopyable {
+export class Jump implements ImplicitlyCopyable {
     readonly text: string;
 
     constructor(text: string) {
@@ -128,8 +128,6 @@ class Jump implements ImplicitlyCopyable {
         return this.text === other.text;
     }
 }
-
-export type { Jump };
 
 // Both belong to the innermost loop. Mojo has no labels.
 export const jumpBreak = new Jump("break");

@@ -9,10 +9,9 @@ import type { TypeId } from "@types/rows/type-rows";
 
 export function filled(frame: mut<Frame>, type: TypeId): ExpressionId {
     // Without elements no zero value of the element type is needed.
-    if (
-        frame.link.program.types.kind(type).same(kindArray) &&
-        frame.link.program.types.size(frame.link.program.types.extent(type)) === 0
-    ) {
+    const types = frame.link.program.types;
+    const size = types.kind(type).same(kindArray) ? types.size(types.extent(type)) : null;
+    if (size !== null && size === 0) {
         const nothing = new IdList<Expression>();
         return list(frame.link.tree, nothing);
     }

@@ -1,0 +1,441 @@
+import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import {
+    AppendRange,
+    Call,
+    Cast,
+    Coalesce,
+    Compare,
+    Conditional,
+    Construct,
+    type ConstructionPart,
+    Element,
+    type ExpressionKind,
+    FunctionValue,
+    Initializer,
+    Interpolate,
+    Negate,
+    Prefix,
+    Projection,
+    Read,
+    Scalar,
+    ShortCircuit,
+    Start,
+    TypeTest,
+    Wait,
+} from "@core/bodies/expressions";
+import {
+    Branch,
+    BreakLoop,
+    Choose,
+    ContinueLoop,
+    Cursor,
+    Declare,
+    Destructure,
+    Evaluate,
+    Loop,
+    Offer,
+    PatternCheck,
+    Protected,
+    type Protocol,
+    ReturnValue,
+    Sequence,
+    Split,
+    type StatementKind,
+    Store,
+    ThrowValue,
+    Traversal,
+    Update,
+} from "@core/bodies/statements";
+import { BindingRef, type StatementRef } from "@core/bodies/structure";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { type List, rowAt, rowCount } from "@platform/list";
+import type { Invocation, SelectedBody } from "@program/targets/control/bodies";
+import {
+    FieldPath,
+    type ItemDelivery,
+    type Location,
+    MoveValue,
+    SelectOnly,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
+
+// The statements and uses of a body in the order of the source.
+export class Order {
+    order: uint32;
+    // By binding: the order of its declaration and of its last whole use, and one for a value that is written.
+    declared: Uint32Vector;
+    whole: Uint32Vector;
+    refilled: Uint32Vector;
+    // The owner of every field that leaves.
+    moves: Uint32Vector;
+    // Statement, owner, start, and one if the statement itself moves the field.
+    sites: Uint32Vector;
+    // Statement, first and last order of each loop.
+    loops: Uint32Vector;
+    // Order, target loop, and one for a continue.
+    jumps: Uint32Vector;
+    // Order and binding of each move out of an owner and each store into it.
+    changes: Uint32Vector;
+
+    constructor(body: SelectedBody) {
+        const count = rowCount(body.bindings);
+        this.order = 0;
+        this.declared = zeros(count);
+        this.whole = zeros(count);
+        this.refilled = zeros(count);
+        this.moves = new Uint32Vector(0xffff_ffff);
+        this.sites = new Uint32Vector(0xffff_ffff);
+        this.loops = new Uint32Vector(0xffff_ffff);
+        this.jumps = new Uint32Vector(0xffff_ffff);
+        this.changes = new Uint32Vector(0xffff_ffff);
+    }
+    continued(loop: StatementRef): boolean {
+        for (let i: uint32 = 0; i < this.jumps.count(); i += 3) {
+            if (this.jumps.at(i + 1) === loop.position && this.jumps.at(i + 2) !== 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+    next(this: mut<Order>): uint32 {
+        this.order += 1;
+        return this.order;
+    }
+    declare(this: mut<Order>, id: BindingRef | null): void {
+        if (id !== null) {
+            const now = this.next();
+            this.declared.replace(id.position, now);
+        }
+    }
+    read(this: mut<Order>, id: BindingRef): void {
+        const now = this.next();
+        this.whole.replace(id.position, now);
+    }
+    change(this: mut<Order>, id: BindingRef): void {
+        const now = this.next();
+        this.changes.append(now);
+        this.changes.append(id.position);
+    }
+    jump(this: mut<Order>, now: uint32, loop: StatementRef, again: uint32): void {
+        this.jumps.append(now);
+        this.jumps.append(loop.position);
+        this.jumps.append(again);
+    }
+    loop(this: mut<Order>, id: StatementRef, from: uint32): void {
+        const now = this.next();
+        this.loops.append(id.position);
+        this.loops.append(from);
+        this.loops.append(now);
+    }
+}
+
+export function orderOf(body: SelectedBody): Order {
+    let walk = new Order(body);
+    visit(body, walk, body.root);
+    return walk;
+}
+
+// The row of a loop that contains this place, or null.
+function loopAt(order: Order, statement: uint32): uint32 | null {
+    for (let i: uint32 = 0; i < order.loops.count(); i += 3) {
+        if (order.loops.at(i) === statement) {
+            return i;
+        }
+    }
+    return null;
+}
+
+function changedIn(order: Order, binding: uint32, from: uint32, to: uint32): boolean {
+    for (let i: uint32 = 0; i < order.changes.count(); i += 2) {
+        const at = order.changes.at(i);
+        if (order.changes.at(i + 1) === binding && from <= at && at <= to) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function markJumps(body: SelectedBody, order: Order, release: Uint32Vector, marks: mut<Uint32Vector>): void {
+    for (let i: uint32 = 0; i < order.jumps.count(); i += 3) {
+        const at = order.jumps.at(i);
+        const target = loopAt(order, order.jumps.at(i + 1));
+        if (target === null) {
+            continue;
+        }
+        // The outermost loop between the jump and its target.
+        const start = order.loops.at(target + 1);
+        let from = at;
+        let to = at;
+        for (let j: uint32 = 0; j < order.loops.count(); j += 3) {
+            const first = order.loops.at(j + 1);
+            if (first > start && first < from && at < order.loops.at(j + 2)) {
+                from = first;
+                to = order.loops.at(j + 2);
+            }
+        }
+        if (from === at) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            const declared = order.declared.at(j);
+            if (
+                declared > start &&
+                declared < from &&
+                rowAt(body.bindings, j).mode.owned() &&
+                (release.at(j) !== 0 || changedIn(order, j, from, to))
+            ) {
+                marks.replace(j, 1);
+            }
+        }
+    }
+}
+
+function visit(body: SelectedBody, walk: mut<Order>, id: StatementRef): void {
+    const row = body.statement(id);
+    if (!row.reachable) {
+        return;
+    }
+    const start = walk.next();
+    const before = walk.moves.count();
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = row.kind;
+    let own = before;
+    if (is<Loop<Use>>(node)) {
+        visitLoop(body, walk, id, node);
+    } else if (is<Traversal<Use, Suspension, ItemDelivery>>(node)) {
+        own = visitTraversal(body, walk, id, node);
+    } else if (is<BreakLoop>(node)) {
+        walk.jump(start, node.loop, 0);
+    } else if (is<ContinueLoop>(node)) {
+        walk.jump(start, node.loop, 1);
+    } else {
+        visitUses(body, walk, node);
+        own = walk.moves.count();
+        visitChildren(body, walk, node);
+    }
+    for (let i = before; i < walk.moves.count(); i += 1) {
+        const owner = walk.moves.at(i);
+        let known = walk.declared.at(owner) >= start;
+        for (let j = before; j < i && !known; j += 1) {
+            known = walk.moves.at(j) === owner;
+        }
+        if (!known) {
+            walk.sites.append(id.position);
+            walk.sites.append(owner);
+            walk.sites.append(start);
+            walk.sites.append(i < own && walk.whole.at(owner) < start ? 1 : 0);
+        }
+    }
+}
+
+function visitLoop(body: SelectedBody, walk: mut<Order>, id: StatementRef, node: Loop<Use>): void {
+    if (node.initial !== null) {
+        visit(body, walk, node.initial);
+    }
+    const from = walk.next();
+    optional(body, walk, node.test);
+    visit(body, walk, node.body);
+    if (node.step !== null) {
+        visit(body, walk, node.step);
+    }
+    walk.loop(id, from);
+}
+
+function visitTraversal(
+    body: SelectedBody,
+    walk: mut<Order>,
+    id: StatementRef,
+    node: Traversal<Use, Suspension, ItemDelivery>,
+): uint32 {
+    use(body, walk, node.source);
+    const own = walk.moves.count();
+    const from = walk.next();
+    const protocol: borrow<Protocol<Use>> = node.protocol;
+    if (is<Cursor<Use>>(protocol)) {
+        use(body, walk, protocol.advance);
+    }
+    walk.declare(node.item);
+    visit(body, walk, node.body);
+    optional(body, walk, node.close);
+    walk.loop(id, from);
+    return own;
+}
+
+function visitUses(body: SelectedBody, walk: mut<Order>, node: StatementKind<Use, Suspension, ItemDelivery>): void {
+    if (is<Evaluate<Use>>(node)) {
+        use(body, walk, node.value);
+    } else if (is<Declare<Use>>(node)) {
+        optional(body, walk, node.initial);
+        walk.declare(node.binding);
+    } else if (is<Destructure<Use>>(node)) {
+        use(body, walk, node.source);
+        for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+            const part = rowAt(node.parts, i);
+            optional(body, walk, part.selector);
+            walk.declare(part.binding);
+        }
+    } else if (is<PatternCheck<Use>>(node)) {
+        use(body, walk, node.limit);
+    } else if (is<Store<Use>>(node)) {
+        written(body, walk, node.place);
+        use(body, walk, node.place);
+        use(body, walk, node.value);
+    } else if (is<Update<Use>>(node)) {
+        written(body, walk, node.place);
+        use(body, walk, node.place);
+        use(body, walk, node.right);
+    } else if (is<Split<Use>>(node)) {
+        use(body, walk, node.source);
+        use(body, walk, node.at);
+    } else if (is<Branch<Use>>(node)) {
+        use(body, walk, node.test);
+    } else if (is<Choose<Use>>(node)) {
+        use(body, walk, node.subject);
+        for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
+            const arm = rowAt(node.arms, i);
+            all(body, walk, arm.keys);
+            optional(body, walk, arm.guard);
+        }
+    } else if (is<ReturnValue<Use>>(node)) {
+        optional(body, walk, node.value);
+    } else if (is<ThrowValue<Use>>(node)) {
+        use(body, walk, node.error);
+    } else if (is<Offer<Use, Suspension>>(node)) {
+        use(body, walk, node.value);
+    }
+}
+
+function visitChildren(body: SelectedBody, walk: mut<Order>, node: StatementKind<Use, Suspension, ItemDelivery>): void {
+    if (is<Sequence>(node)) {
+        for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
+            visit(body, walk, rowAt(node.children, i));
+        }
+    } else if (is<Branch<Use>>(node)) {
+        visit(body, walk, node.yes);
+        if (node.no !== null) {
+            visit(body, walk, node.no);
+        }
+    } else if (is<Choose<Use>>(node)) {
+        for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
+            visit(body, walk, rowAt(node.arms, i).body);
+        }
+        if (node.miss !== null) {
+            visit(body, walk, node.miss);
+        }
+    } else if (is<Protected>(node)) {
+        visit(body, walk, node.body);
+        const handler = node.handler;
+        if (handler !== null) {
+            walk.declare(handler.error);
+            visit(body, walk, handler.body);
+        }
+        if (node.finalizer !== null) {
+            visit(body, walk, node.finalizer);
+        }
+    }
+}
+
+function written(body: SelectedBody, walk: mut<Order>, target: Use): void {
+    const place: borrow<Location | null> = target.place;
+    if (place !== null && is<BindingRef>(place.root)) {
+        walk.refilled.replace(place.root.position, 1);
+        walk.change(place.root);
+    }
+}
+
+function optional(body: SelectedBody, walk: mut<Order>, input: Use | null): void {
+    if (input !== null) {
+        use(body, walk, input);
+    }
+}
+
+function all(body: SelectedBody, walk: mut<Order>, inputs: List<Use>): void {
+    for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
+        use(body, walk, rowAt(inputs, i));
+    }
+}
+
+function use(body: SelectedBody, walk: mut<Order>, input: Use): void {
+    const row = body.expression(input.expression);
+    if (!row.reachable) {
+        return;
+    }
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    if (is<Read>(node)) {
+        if (is<BindingRef>(node.root) && !is<SelectOnly>(input.access)) {
+            walk.read(node.root);
+            if (is<MoveValue>(input.access)) {
+                walk.change(node.root);
+            }
+        }
+        return;
+    }
+    const place: borrow<Location | null> = row.place;
+    if (is<MoveValue>(input.access) && place !== null && is<BindingRef>(place.root)) {
+        walk.change(place.root);
+        if (rowCount(place.path) === 1 && is<FieldPath>(rowAt(place.path, 0))) {
+            walk.moves.append(place.root.position);
+        }
+    }
+    operands(body, walk, node);
+}
+
+function operands(body: SelectedBody, walk: mut<Order>, node: ExpressionKind<Use, Invocation, Suspension>): void {
+    if (is<Projection<Use>>(node)) {
+        use(body, walk, node.base);
+        if (is<Element<Use>>(node.part)) {
+            use(body, walk, node.part.selector);
+        }
+    } else if (is<TypeTest<Use>>(node)) {
+        use(body, walk, node.value);
+    } else if (is<Cast<Use>>(node)) {
+        use(body, walk, node.value);
+    } else if (is<Negate<Use>>(node)) {
+        use(body, walk, node.value);
+    } else if (is<Scalar<Use>>(node)) {
+        use(body, walk, node.left);
+        optional(body, walk, node.right);
+    } else if (is<Compare<Use>>(node)) {
+        use(body, walk, node.left);
+        use(body, walk, node.right);
+    } else if (is<Prefix<Use>>(node)) {
+        all(body, walk, node.effects);
+        use(body, walk, node.result);
+    } else if (is<Conditional<Use>>(node)) {
+        use(body, walk, node.test);
+        use(body, walk, node.yes);
+        use(body, walk, node.no);
+    } else if (is<ShortCircuit<Use>>(node)) {
+        use(body, walk, node.left);
+        use(body, walk, node.right);
+    } else if (is<Coalesce<Use>>(node)) {
+        use(body, walk, node.left);
+        use(body, walk, node.fallback);
+    } else if (is<Construct<Use>>(node)) {
+        for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+            const part: borrow<ConstructionPart<Use>> = rowAt(node.parts, i);
+            if (is<Initializer<Use>>(part)) {
+                use(body, walk, part.value);
+            } else if (is<AppendRange<Use>>(part)) {
+                use(body, walk, part.source);
+            } else {
+                use(body, walk, part.source);
+                for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
+                    use(body, walk, rowAt(part.fields, j).value);
+                }
+            }
+        }
+    } else if (is<Interpolate<Use>>(node)) {
+        all(body, walk, node.parts);
+    } else if (is<FunctionValue<Use>>(node)) {
+        all(body, walk, node.captures);
+    } else if (is<Call<Use, Invocation>>(node)) {
+        optional(body, walk, node.callee);
+        optional(body, walk, node.receiver);
+        all(body, walk, node.inputs);
+    } else if (is<Start<Use>>(node)) {
+        use(body, walk, node.task);
+    } else if (is<Wait<Use, Suspension>>(node)) {
+        use(body, walk, node.task);
+    }
+}

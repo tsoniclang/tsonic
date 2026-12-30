@@ -7,6 +7,7 @@ import { design } from "../../design.js";
 import type { uint32 } from "@platform/core";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { StatementRef } from "@core/bodies/structure";
+import type { Order } from "./order.js";
 
 /** [lld] For each statement the records that are taken apart before it. */
 export class Splits {
@@ -20,7 +21,7 @@ export class Splits {
     }
 }
 
-/** [lld] One walk over the statements and uses of the body. It numbers them in source order and records for each named owner with partial storage: its declaration, its last whole use, a store into a field, and the statements that contain a move of one field. A statement is chosen when no whole use stands in it or can follow it. Null without such an owner. */
-export function splitsOf(body: SelectedBody): Splits | null {
+/** [lld] For each named owner with partial storage whose fields no store writes: the statements that contain a move of one field. A statement is chosen when no whole use stands in it or can follow it. Null without such an owner. */
+export function splitsOf(body: SelectedBody, order: Order): Splits | null {
     design();
 }

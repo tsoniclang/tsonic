@@ -3,6 +3,7 @@
  * Excludes: Inferring address, lifetime or mutation from use counts.
  */
 
+import type { Order } from "../../selection/order.js";
 import { design } from "../../../design.js";
 import type { Cleanup, Step, StepRef, Work } from "@program/targets/control/cleanup";
 import type { Binding, SelectedBody, Storage } from "@program/targets/control/bodies";
@@ -60,6 +61,11 @@ export function guardTest(link: mut<Link>, body: SelectedBody, decision: Point, 
 
 /** [lld] Call once after the projection of the cleanup and before the frame is made. Give each flagged owner with an explicit end a Keep. Mojo has no drop flag, so a followed value would have to end on both sides of the test. The cleanup itself does not depend on this choice. */
 export function guardFlagged(link: mut<Link>, body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
+    design();
+}
+
+/** [lld] Give each owner that a jump across loops leaves, and that Mojo cannot follow there, a Keep. */
+export function guardJumps(link: mut<Link>, body: SelectedBody, order: Order, storage: mut<List<Home>>): void {
     design();
 }
 

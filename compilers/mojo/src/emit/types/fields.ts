@@ -1,10 +1,10 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { mut, uint32 } from "@platform/core";
+import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
-import { runtimeFailure, runtimeTakeOption } from "../../runtime/catalog.js";
+import { runtimeFailure, runtimeLend, runtimeTakeOption } from "../../runtime/catalog.js";
 import { absence, armTag } from "../../layout/union.js";
 import type { Binding } from "../../tree/binding.js";
 import { receiver } from "../../tree/expression.js";
@@ -39,6 +39,7 @@ import {
     text,
     typeValue,
 } from "../frame/expression.js";
+import { concreteField } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import {
     choiceArm,
@@ -51,7 +52,7 @@ import {
 } from "../values/choice.js";
 import { boxedType, fieldValue, itemName, makeFields, readField, scheduledBox, takeName } from "../values/fields.js";
 import { ending, structForm } from "../releases/ending.js";
-import { changesLoans, loanType, loopParameter, valueType } from "./typing.js";
+import { changesLoans, loanType, loopParameter, readsLoans, valueType } from "./typing.js";
 
 // Lowering §30.1. Native optionals own each arm and its empty state.
 
@@ -150,7 +151,17 @@ function leaveFields(link: mut<Link>, type: TypeId): Method {
 }
 
 // Copying a loan is legal only on the copyable alternatives of the checked view.
-function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId, read: boolean): ExpressionId {
+// The loan of one arm with a proven origin, for a union whose arms have different origins.
+function wideArm(link: mut<Link>, arm: TypeId, place: ExpressionId): ExpressionId {
+    if (!loanForm(link.program, arm, false).whole) {
+        return runtimeCall(link, runtimeLend, place);
+    }
+    const type = loanType(link, arm, false);
+    return concreteField(link, type, place);
+}
+
+function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId, form: Conversion): ExpressionId {
+    const read = form.read;
     if (absence(link.program, arm)) {
         return link.tree.addExpression(absent);
     }
@@ -160,7 +171,7 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
         if (link.layout.boxes.has(arm)) {
             child = scheduledBox(link, type) ? method0(link.tree, place, "at") : load(link.tree, place, null);
         }
-        const value = readField(link, arm, child);
+        const value = form.wide ? wideArm(link, arm, child) : readField(link, arm, child);
         const optional = link.tree.addExpression(intrinsicOptional);
         return invoke1(link.tree, optional, value);
     }
@@ -168,7 +179,18 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
     return plainType(link.program, arm) ? value : method0(link.tree, value, "copy");
 }
 
-function convert(link: mut<Link>, type: TypeId, result: Id<Type>, read: boolean): Method | null {
+// `lent` gives a read of the union, `copied` a union of its own. A wide read has the origin that shared has proven.
+class Conversion implements ImplicitlyCopyable {
+    readonly read: boolean;
+    readonly wide: boolean;
+    constructor(read: boolean, wide: boolean) {
+        this.read = read;
+        this.wide = wide;
+    }
+}
+
+function convert(link: mut<Link>, type: TypeId, result: Id<Type>, form: Conversion): Method | null {
+    const read = form.read;
     const self = link.tree.addExpression(receiver);
     const tag = member(link.tree, self, "tag");
     let body = new IdList<Statement>();
@@ -177,7 +199,7 @@ function convert(link: mut<Link>, type: TypeId, result: Id<Type>, read: boolean)
         if (!read && !absence(link.program, arm) && !link.program.implicit(arm)) {
             continue;
         }
-        const value = transfer(link, type, arm, self, read);
+        const value = transfer(link, type, arm, self, form);
         const output =
             !read && recordChoice(link, type)
                 ? makeChoice(link, type, arm, value)
@@ -277,8 +299,13 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         }
     }
     const params = link.tree.types.run(origins);
-    const result = read ? valueType(link, type) : link.tree.types.add(new Type(companion, params));
-    const conversion = convert(link, type, result, !read);
+    const wide = !read && !native && count !== 0 && (readsLoans(link, type) || changes);
+    const result = read
+        ? valueType(link, type)
+        : wide
+          ? loanType(link, type, false)
+          : link.tree.types.add(new Type(companion, params));
+    const conversion = convert(link, type, result, new Conversion(!read, wide));
     if (conversion !== null) {
         methods.append(link.tree.methods.add(conversion));
     }

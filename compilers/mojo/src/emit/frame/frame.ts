@@ -46,7 +46,9 @@ import type { Block } from "../../tree/block.js";
 import type { Type } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
 import type { Link } from "./link.js";
+import type { Order } from "../../selection/order.js";
 import type { Splits } from "../../selection/splits.js";
+import type { Growing } from "../expressions/growth.js";
 import { concat, decimal } from "../../platform/format.js";
 import type { Home } from "./bindings.js";
 import { passed } from "./ends.js";
@@ -154,6 +156,9 @@ export class Frame {
     private unbuilt: Uint32Vector;
     private blockParts: Uint32Vector;
     splits: Splits | null;
+    order: Order | null;
+    growing: Growing | null;
+    grown: IdList<Expression>;
 
     // The name of a part of an object that is not finished yet.
     unfinished(root: BindingRef, field: uint32): ExpressionId | null {
@@ -310,6 +315,9 @@ export class Frame {
         this.unbuilt = new Uint32Vector(0xffff_ffff);
         this.blockParts = new Uint32Vector(0xffff_ffff);
         this.splits = null;
+        this.order = null;
+        this.growing = null;
+        this.grown = new IdList<Expression>();
         this.destinations = new PairIndex();
         this.nodes = new PairIndex();
         this.constants = new PairIndex();

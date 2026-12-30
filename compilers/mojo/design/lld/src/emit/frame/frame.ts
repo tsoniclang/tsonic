@@ -3,6 +3,8 @@
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
+import type { Growing } from "../expressions/growth.js";
+import type { Order } from "../../selection/order.js";
 import { design } from "../../../design.js";
 import type { List } from "@platform/list";
 import type { Cleanup } from "@program/targets/control/cleanup";
@@ -118,6 +120,12 @@ export class Frame {
     }
     /** [lld] The splits of this routine, or null when no field leaves a record for good. */
     splits: Splits | null;
+    /** [lld] The loops of this routine with a continue. Null before the walk. */
+    order: Order | null;
+    /** [lld] The store whose value is being written, if its place may take over the parts. */
+    growing: Growing | null;
+    /** [lld] The calls that append to that place and wait for the store. */
+    grown: IdList<Expression>;
     /** [lld] A field that has its own variable from here to the end of the block. `end` drops it with the block. */
     part(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): void {
         design();

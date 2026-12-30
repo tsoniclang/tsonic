@@ -42,6 +42,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           calls.ts               The native call boundary after child evaluation
           construction.ts        Installation into one typed receiver in selected order
           expression.ts          Typed expression recursion and the consumption of each operand at its use
+          growth.ts              An existing list or text that takes the parts of its own replacement
           joins.ts               The variable of a choice, its common mode and the value of each arm
           places.ts              Prepared Mojo lvalues and observations
         frame/                the state of the writer for one body
@@ -148,6 +149,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         closures.ts            Closure names and module assignment from the reached declarations
         constructors.ts        Naming selected constructors by the declared receiver and instance
         exports.ts             Entry selection and stable ordering of reached declarations
+        order.ts              one walk over a routine: the order of uses, jumps across loops, loops with a continue
         splits.ts              the statements before which a record is taken apart
         frames.ts              Names for selected producer and resumable layouts
         kernels.ts             The native module of a selected kernel binding
@@ -366,7 +368,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit` | `body.ts`, `module.ts`, `routine.ts` |
 | `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `driver.ts`, `entry.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `roots.ts`, `runtime.ts`, `slice.ts`, `view.ts` |
 | `src/emit/cleanup` | `entries.ts`, `ends.ts`, `ordered.ts`, `general.ts` |
-| `src/emit/expressions` | `expression.ts`, `places.ts`, `calls.ts`, `construction.ts` |
+| `src/emit/expressions` | `expression.ts`, `places.ts`, `calls.ts`, `construction.ts`, `growth.ts`, `joins.ts` |
 | `src/emit/statements` | `arrows.ts`, `choices.ts`, `exits.ts`, `iteration.ts`, `leaving.ts`, `statement.ts`, `stores.ts`, `updates.ts` |
 | `src/emit/suspension` | `close.ts`, `resume.ts` |
 | `src/emit/frame` | `bindings.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
@@ -379,7 +381,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |
-| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `closures.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `qualification.ts`, `select.ts`, `splits.ts`, `structs.ts`, `taken.ts` |
+| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `closures.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `order.ts`, `qualification.ts`, `select.ts`, `splits.ts`, `structs.ts`, `taken.ts` |
 | `src/tree` | `binding.ts`, `block.ts`, `expression.ts`, `intrinsic.ts`, `item.ts`, `literal.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts`, `type.ts` |
 
 | Folder | Reads of the shared compiler |

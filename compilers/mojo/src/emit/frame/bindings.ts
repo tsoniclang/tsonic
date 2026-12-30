@@ -13,6 +13,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { captureIndex, inputFor, frameField, needsFrame, directArrow } from "../../selection/frames.js";
+import { markJumps, type Order } from "../../selection/order.js";
 import { scalar } from "../../layout/union.js";
 import type { Storage, Binding, SelectedBody } from "@program/targets/control/bodies";
 import { createList, appendRow, replaceRow, rowAt, rowCount, type List } from "@platform/list";
@@ -195,6 +196,29 @@ export function guardFlagged(link: mut<Link>, body: SelectedBody, cleanup: Clean
     guard(link, body, marks, storage);
 }
 
+// The owners that a jump across loops leaves. Mojo does not connect the test behind such a loop with what the loop did.
+export function guardJumps(link: mut<Link>, body: SelectedBody, order: Order, storage: mut<List<Home>>): void {
+    if (order.jumps.count() === 0) {
+        return;
+    }
+    let release = zeros(rowCount(storage));
+    for (let i: uint32 = 0; i < rowCount(storage); i += 1) {
+        release.replace(i, rowAt(storage, i).explicitEnd ? 1 : 0);
+    }
+    let marks = zeros(rowCount(storage));
+    markJumps(body, order, release, marks);
+    for (let i: uint32 = 0; i < marks.count(); i += 1) {
+        const home = rowAt(storage, i);
+        const type = rowAt(body.bindings, i).type;
+        if (marks.at(i) !== 0 && !home.explicitEnd && !home.guarded && !scalar(link.program.types.kind(type))) {
+            const field = home.field;
+            const form = storageType(link, rowAt(body.bindings, i), true);
+            replaceRow(storage, i, new Home(form, field, false, true, null));
+        }
+    }
+    guard(link, body, marks, storage);
+}
+
 function guard(link: mut<Link>, body: SelectedBody, marks: Uint32Vector, storage: mut<List<Home>>): void {
     for (let position: uint32 = 0; position < marks.count(); position += 1) {
         const field = rowAt(storage, position).field;
@@ -237,7 +261,10 @@ function environmentKeep(link: mut<Link>, arrow: ClosureId, guarded: boolean): I
 export function adoptArrow(link: mut<Link>, arrow: ClosureId, storage: mut<List<Home>>, position: uint32): void {
     const home = rowAt(storage, position);
     const form = environmentKeep(link, arrow, home.guarded);
-    replaceRow(storage, position, new Home(form, home.field, home.explicitEnd, home.guarded, arrow));
+    const field = home.field;
+    const release = home.explicitEnd;
+    const guarded = home.guarded;
+    replaceRow(storage, position, new Home(form, field, release, guarded, arrow));
 }
 
 export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id<Type> {
