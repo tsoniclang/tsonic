@@ -40,6 +40,14 @@ export class Tree {
     addExpression(this: mut<Tree>, row: Expression): Id<Expression> {
         design();
     }
+    /** [lld] Record the Keep whose content this expression shows, at the creation of the expression. */
+    markKept(this: mut<Tree>, content: Id<Expression>, home: Id<Expression>): void {
+        design();
+    }
+    /** [lld] The Keep behind this expression, or null. A move takes the value out of the Keep and never out of the place that it shows. */
+    keptIn(content: Id<Expression>): Id<Expression> | null {
+        design();
+    }
     /** [lld] The creation-time form of this value. */
     form(id: Id<Expression>): NativeForm {
         design();

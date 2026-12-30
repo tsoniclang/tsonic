@@ -325,3 +325,9 @@ then borrow from the original collection. No copied document or
 handle can stand for an entry in that collection.
 
 Use the reader export selected by `binds` with the authored contract and exact import id. Verify the actual ABI and documented type parameters separately. Ambiguous owners and overloads fail. Preserve receiver escape facts apart from written parameter zero. Require complete supplier evidence, retaining the ordinary callable through forwarding and wrapping only at the bounded call. Captured storage must outlive the whole checked handoff, including join where required. A named function without captures needs no dummy field.
+
+## Errors at a native boundary
+
+`Error` of Mojo and `Failure` of the program are two types. A native function that raises `Error` is called under a `try`, and its handler converts the error once with `fromnative`. After that only `Failure` exists.
+
+The reader compares each public field that an external class declares with the documented field of the native struct, also if the program never reads the field. A missing field and a different type are `MOJO_LINK` at the declaration of the field.

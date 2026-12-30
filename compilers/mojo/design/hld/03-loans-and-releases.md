@@ -143,6 +143,8 @@ A loan for reading that can be missing is a loan of a union with `null`. Mojo ne
 
 So `f(m.get("a"))` with an input `x: V | null` passes the loan on. After the test `=== null` it is a `borrow<V>`, which is the pointer itself.
 
+**Conversions to an optional loan.** A loan of a single arm becomes the optional loan with the wildcard origin at the place where it is passed: `Optional[Pointer[V, ImmUnsafeAnyOrigin]](lend(x))`. A choice, an argument, a field and a result use the same conversion. The payload of an optional loan is a pointer. Read it with `value()[]`, and copy the value only where the result is owned.
+
 `mut<V | null>` is something else: through it `null` can be stored. It is a pointer for change to the whole place, and cannot be widened. A loan for change that can be missing does not exist in the language.
 
 ## 5. Rules for loans
@@ -225,6 +227,23 @@ Use `Optional[T]` for a whole saved position that can be vacant. Initialize once
 - EndValue consumes the indicated whole or parts. EndRange consumes the removed interval in descending order after shortening. EndOffer consumes an unaccepted offer. ReleaseStorage is the native storage obligation.
 - In `try { x=f() } catch { read(x) }`, leave x intact if f fails. If ending the previous occupant fails after successful evaluation, complete the selected installation before entering the handler. A later arrival cannot install again.
 
+**Kept storage.** `Keep[T]` holds an owned variable that is empty on some ways, and `there` asks for its content. Take the value whole with `home.take()`. Never take it out of the place that `at()` shows, because the home would still count it as there.
+
+| Content | Storage | What is left at its end |
+| --- | --- | --- |
+| a type that Mojo ends by itself | `Keep[T]` | `empty` ends it |
+| `T \| null` with a planned release | `KeepMaybe[T]`, whose absence is the `null` itself | `empty` asserts that nothing is there |
+| another union with a planned release | `Keep[U]`, and `U` has the trait `Leaving` | `leave` ends a native arm and asserts that no planned arm is there |
+| any other type with a planned release | `Keep[T]` | `empty` asserts that nothing is there |
+
+A planned value that is still there is a defect of the compiler and stops the program. No storage forgets it. The absent arm of a union needs a flag only for a binding with a name in the source. A generated name is taken whole on each way.
+
+**Shared variables.** A variable that closures change is an ordinary variable of the body, or a field of its frame. Each environment holds a pointer to it. It needs no box, because the checked program proves that the owner outlives each environment that lends it. A box remains only for the arm of a recursive type.
+
+**A write into a mutable input or an owner behind a pointer.** Assignment in Mojo ends the old value. When the plan has ended it already, write with `fillplace`. This also holds for a field whose type has a planned release in a method that changes its object. Only the receiver of a constructor starts without old values.
+
+**Heads of errors.** A handler that waits needs its error after the wait. Give the native exception its own name, fill the kept variable of the program from it, and take it at the start of the handler.
+
 **Flags and storage.** Initialize Region.initial in order on every scope activation. Snapshot Entry.sample before departure and entry changes. Apply each enabled write once with the indicated unless guard. Skip the before list of an inactive end. Save live flags across a pause.
 
 A native catch can see both a failure before a transfer and a bypass after it. When Mojo cannot prove which occupants remain, reserve manual storage for those consumed by the bypass, including any displaced result. This applies to close as well as return, including an end resumed after a finalizer in a consuming entry. Only the checked guards authorize an end.
@@ -261,6 +280,12 @@ move followed by a refill. A direct exit alone needs no such storage.
 A type used only for layout does not acquire a release routine. Require a consuming demand before emitting one. Consume the whole at its checked point only when its native destructor preserves all observable ends. The published ClassForm.category of Owner identifies a platform owner. It can read its loans and perform observable work. Its own end cannot fail under the external contract. A violating provider has broken its contract. For a fallible sibling continue the ordered run and propagate the last failure under §8. Its native destructor ends that one opaque value. The checked program forbids hooks on external classes. For a program class HeldTicket wrapping native Ticket, run the hook on HeldTicket, then end the field once even if the hook failed. In a Tsonic aggregate, propagate the need for ordered destruction through owned edges of TypeContents. A value or handle needing only automatic storage does not impose this order. Read visibility of the last strong owner from shared. Do not search the type table for weak handles. When taking a record apart, passing a register-sized member by value does not consume its container. Discharge the remaining shell once without ending a transferred part.
 
 ## 8. Releases that fail
+
+**A result with a finalizer.** A `return` with an owned value out of a protected body with a finalizer stores the value in a typed result variable declared before the `try`, and returns it after the `finally`. Mojo 1.3.0 otherwise refuses the use of a wildcard origin after a consuming call in the finalizer.
+
+**A departure through a handler.** A `return`, `break` or `continue` out of a native `try` with a handler can cross scopes outside of the `try` whose releases can fail. Their failure must not reach that handler. Leave the `try` first by `break` out of a loop around it with the number of the departure, and run the releases of the outer scopes after it.
+
+**A finalizer that always leaves.** Nothing follows such a finalizer. A failure of the body ends in an empty handler before the `finally`. A value that the body returns is evaluated and discarded, and the body then leaves the `try` by `break`.
 
 **One run.** Generate each action once per execution. A fallible action whose continuation still has work needs a narrow native handler. Its failure successor may differ from its success suffix. Share code only where the checked continuations agree. A direct raise is valid only for an immediate escape with nothing left to do. For `throw e` followed by a fallible b and an infallible a on both routes, write
 

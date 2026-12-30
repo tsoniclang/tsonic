@@ -12,6 +12,11 @@ import { Parameter, SignatureInput, Type } from "../../tree/type.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
+/** [lld] The storage of an owned variable that knows whether a value is in it: KeepMaybe for `T | null` with a planned release, Keep for every other type. */
+export function keepType(link: mut<Link>, type: TypeId, inside: Id<Type>): Id<Type> {
+    design();
+}
+
 export function storeType(link: mut<Link>, inside: Id<Type>, keeps: boolean): Id<Type> {
     design();
 }

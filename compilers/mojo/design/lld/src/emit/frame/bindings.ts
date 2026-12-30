@@ -71,7 +71,7 @@ export function retained(body: SelectedBody, storage: List<Home>): List<BindingR
     design();
 }
 
-/** [lld] One native type for the value, shared cell and vacancy wrapper. In an activation declaration use the corresponding Self origin parameters throughout the nested type. The maker supplies their actual arguments. */
+/** [lld] One native type for the value and its vacancy wrapper. A variable shared by closures has the type of its value. In an activation declaration use the corresponding Self origin parameters throughout the nested type. The maker supplies their actual arguments. */
 export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id<Type> {
     design();
 }

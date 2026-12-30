@@ -74,8 +74,10 @@ export const copyBits = new CopyForm("TrivialRegisterPassable", true);
 export class StructEnd implements ImplicitlyCopyable {
     readonly trait: Id<Binding> | null;
     readonly error: Id<Type> | null;
+    /** [lld] The trait of a union that knows an end without its planned arms, or null. */
+    readonly leaves: Id<Binding> | null;
 
-    constructor(trait: Id<Binding> | null, error: Id<Type> | null) {
+    constructor(trait: Id<Binding> | null, error: Id<Type> | null, leaves: Id<Binding> | null) {
         design();
     }
 }
