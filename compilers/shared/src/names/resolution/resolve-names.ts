@@ -817,23 +817,22 @@ export class Resolver {
     // The head of a later formal's bound now has its lexical identity.
     // Publish the value and the dependency together, before header formation.
     private settle(this: mut<Resolver>, first: uint32): boolean {
-        const syntax: borrow<Syntax> = this.names.syntax;
         for (let index: uint32 = 0; index < rowCount(this.deferred); index += 1) {
             const candidate: DeferredName = rowAt(this.deferred, index);
             const site = candidate.site;
             const family = candidate.family;
-            const name = family === null ? site : syntax.child(site, 0);
-            if (this.names.rows.inputs.staticInput(syntax, site) !== null) {
+            const name = family === null ? site : this.names.syntax.child(site, 0);
+            if (this.names.rows.inputs.staticInput(this.names.syntax, site) !== null) {
                 if (family !== null) {
                     this.names.rows.inputs.types.exchange(name, null);
                     this.names.rows.behind(name, family);
-                    this.names.rows.inputs.expression(syntax, site);
+                    this.names.rows.inputs.expression(this.names.syntax, site);
                 }
             } else if (this.names.rows.inputs.types.at(name) === null && !this.unknown(name)) {
                 return false;
             }
         }
-        this.names.rows.dependencies(syntax, first);
+        this.names.rows.dependencies(this.names.syntax, first);
         return true;
     }
 
