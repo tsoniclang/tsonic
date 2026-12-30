@@ -21,7 +21,7 @@ export function viewName(program: Program, id: DeliveryId): string {
     design();
 }
 
-/** [lld] Install a selected delivery table alongside its evaluated receiver and any supplied key. */
+/** [lld] Return the evaluated receiver for a direct interface. Otherwise install the selected table alongside the receiver and any supplied key. */
 export function buildView(frame: mut<Frame>, source: Source, id: DeliveryId, value: Stored): ExpressionId {
     design();
 }
