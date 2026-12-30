@@ -35,6 +35,9 @@ import type { Filled } from "../contracts/applications.js";
 import type { MethodPair } from "../contracts/interfaces.js";
 import { ThreadClaim } from "../types/threads.js";
 import { fieldOn, meetsFields } from "./shape-bounds.js";
+import { slotsOnly } from "../contracts/interfaces.js";
+import type { OperatorEvidence } from "../contracts/contracts.js";
+import { binarySlot, type BinarySlot, independentResult } from "./operator-bounds.js";
 import { prepareShape } from "./shapes.js";
 
 export class Question implements ImplicitlyCopyable {
@@ -140,7 +143,18 @@ class Active implements ImplicitlyCopyable {
 
 type Entry = Active | Result | null;
 
-type Work = Goal | Fold | Result;
+class Select implements ImplicitlyCopyable {
+    readonly slot: BinarySlot;
+    readonly first: uint32;
+    readonly count: uint32;
+    constructor(slot: BinarySlot, first: uint32, count: uint32) {
+        this.slot = slot;
+        this.first = first;
+        this.count = count;
+    }
+}
+
+type Work = Goal | Fold | Select | Result;
 
 function compatible(first: Proven, second: Proven): boolean {
     if (first.bindings.count !== 0 && second.bindings.count !== 0 && first.bindings.domain !== second.bindings.domain) {
@@ -163,6 +177,8 @@ class Proof {
     private headers: mut<Headers, headers>;
     private reports: mut<Reports, reports>;
     private readonly site: Span;
+    private readonly origin: NodeId;
+    private candidates: List<OperatorEvidence>;
     private readonly scope: ScopeId | null;
     private readonly member: NodeId | null;
     private readonly captures: TypeRange;
@@ -184,6 +200,8 @@ class Proof {
     ) {
         this.bindings = bindings;
         this.site = bindings.syntax().span(request.site);
+        this.origin = request.site;
+        this.candidates = createList<OperatorEvidence>();
         this.reports = reports;
         this.scope = subjectScope(headers.subjectAt(bindings, request.site, request.subject));
         this.headers = headers;
@@ -416,6 +434,129 @@ class Proof {
         return new Proven(answer.bindings, this.bindings.definition(method), this.headers.types().actuals(goal.type));
     }
 
+    // The obligations of a candidate are children of the current goal.
+    // Requiring the same operation again therefore meets the active key.
+    private candidate(this: mut<Proof>, evidence: OperatorEvidence, branch: uint32): void {
+        const scope = evidence.scope;
+        if (scope === null) {
+            this.submit(yes);
+            return;
+        }
+        let goals = createList<Goal>();
+        for (let i: uint32 = 0; i < scope.count; i += 1) {
+            const formal = this.headers.types().parameterAt(scope.owner, i);
+            if (formal === null) {
+                continue;
+            }
+            const actual = this.headers.types().argument(scope.actuals, i);
+            const count = rowCount(this.headers.types().bounds.conditions(formal));
+            for (let j: uint32 = 0; j < count; j += 1) {
+                const test: TypeId = rowAt(this.headers.types().bounds.conditions(formal), j).predicate;
+                const applied = this.headers.project(scope, test, this.reports, this.site);
+                if (applied === null) {
+                    this.submit(invalid);
+                    return;
+                }
+                appendRow(goals, new Goal(actual, applied, branch));
+            }
+        }
+        appendRow<Work>(this.work, new Fold(rowCount(goals), true, false, null));
+        while (rowCount(goals) !== 0) {
+            appendRow<Work>(this.work, popRow(goals));
+        }
+    }
+
+    private selected(this: mut<Proof>, step: Select): Result {
+        let chosen: OperatorEvidence | null = null;
+        let obligations: uint32 = 0;
+        let blocked: Undecided | null = null;
+        let bad = false;
+        let ambiguous = false;
+        for (let i: uint32 = 0; i < step.count; i += 1) {
+            const result = popRow(this.results);
+            const answer = result.answer;
+            if (is<Invalid>(answer)) {
+                bad = true;
+            } else if (is<Undecided>(answer)) {
+                blocked = answer;
+            } else if (is<Proven>(answer)) {
+                if (chosen !== null) {
+                    ambiguous = true;
+                }
+                chosen = rowAt(this.candidates, step.first + i);
+                obligations = result.obligations;
+            }
+        }
+        if (bad || ambiguous) {
+            return new Result(bad ? invalid : no, 0);
+        }
+        if (blocked !== null || chosen === null) {
+            return new Result(blocked ?? no, 0);
+        }
+        const slot = step.slot;
+        if (!independentResult(this.headers, chosen.result, this.origin, this.bindings, this.reports)) {
+            return new Result(no, 0);
+        }
+        const answer = this.compare(chosen.result, slot.result);
+        if (!is<Proven>(answer)) {
+            return new Result(answer, 0);
+        }
+        const member = this.member;
+        if (member === null || !member.same(this.bindings.definition(slot.method))) {
+            return new Result(answer, obligations);
+        }
+        const source = this.bindings.definition(chosen.method ?? slot.method);
+        const scope = chosen.scope;
+        return new Result(
+            new Proven(answer.bindings, source, scope === null ? noArguments : scope.actuals),
+            obligations,
+        );
+    }
+
+    private structural(this: mut<Proof>, goal: Goal, contract: TypeId): void {
+        const owner = this.headers.types().nominalOwner(contract);
+        const syntax = this.bindings.syntax();
+        let args = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < this.headers.types().argumentCount(contract); i += 1) {
+            args.append(this.headers.types().argument(contract, i));
+        }
+        const scope = this.headers.editTypes().environment(owner, args, goal.type);
+        let end = owner.position + 1;
+        while (end < this.bindings.count() && syntax.belongsTo(end, owner.position)) {
+            end += 1;
+        }
+        appendRow<Work>(this.work, new Fold(end - owner.position - 1, true, false, null));
+        for (let i = owner.position + 1; i < end; i += 1) {
+            const method = this.bindings.declarationAt(i);
+            const written = this.headers.typeAt(this.bindings.definition(method));
+            const signature = written === null ? null : this.headers.project(scope, written, this.reports, this.site);
+            if (signature === null) {
+                this.submit(invalid);
+                continue;
+            }
+            const slot = binarySlot(this.bindings, this.headers, method, signature, this.origin);
+            if (slot === null) {
+                const answer = this.unknown(goal);
+                this.submit(answer);
+                continue;
+            }
+            const choices = this.headers.operatorCandidates(this.bindings, slot.use, this.reports);
+            const count = rowCount(choices);
+            if (count === 0) {
+                const answer = this.unknown(goal);
+                this.submit(answer);
+                continue;
+            }
+            const first = rowCount(this.candidates);
+            appendRow<Work>(this.work, new Select(slot, first, count));
+            for (let k: uint32 = 0; k < count; k += 1) {
+                const candidate: OperatorEvidence = rowAt(choices, k);
+                appendRow(this.candidates, candidate);
+                this.candidate(candidate, goal.branch);
+            }
+        }
+    }
+
     private claims(this: mut<Proof>, goal: Goal, contract: TypeId): void {
         const owner = this.headers.types().nominalOwner(contract);
         if (this.headers.types().kind(goal.type).same(kindInterface)) {
@@ -425,6 +566,10 @@ class Proof {
         }
         const offered = this.headers.offered(goal.type, owner, this.site, this.reports);
         if (offered.types.count() === 0) {
+            if (slotsOnly(this.bindings, owner)) {
+                this.structural(goal, contract);
+                return;
+            }
             const answer = this.unknown(goal);
             this.submit(answer);
             return;
@@ -572,6 +717,9 @@ class Proof {
             const work = popRow(this.work);
             if (is<Goal>(work)) {
                 this.expand(work);
+            } else if (is<Select>(work)) {
+                const selected = this.selected(work);
+                appendRow(this.results, selected);
             } else if (is<Fold>(work)) {
                 const answer = this.fold(work);
                 const save = work.save;

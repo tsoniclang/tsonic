@@ -585,7 +585,7 @@ export class SignatureFormation {
     // A requirement constrains just the result formal of its binary slot.
     private binaryResult(bindings: Bindings, id: DeclarationId, types: mut<Types>): void {
         const group = bindings.operatorMethod(id);
-        if (group === null || group.slot.instance) {
+        if (group === null || group.slot.operation === null) {
             return;
         }
         const syntax = bindings.syntax();

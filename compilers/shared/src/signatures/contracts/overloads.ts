@@ -254,7 +254,7 @@ function validComputed(
     if (signature === null || owner === null || group === null) {
         return true;
     }
-    if (!group.slot.instance) {
+    if (group.slot.operation !== null) {
         return validSlot(bindings, types, method, signature, reports);
     }
     if (

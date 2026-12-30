@@ -158,3 +158,57 @@ for (const [name, text, expected] of declarations) {
         assert.equal(client.checkHeader(Buffer.from(imports + text)), expected);
     });
 }
+
+const arithmetic = 'import { Add } from "lang:capabilities"; import { operators } from "lang:arithmetic"; ';
+const adder = "class V { static [operators.add](a: V, b: V): V { return a; } } ";
+const right = "class R { static [operators.add](a: L, b: R): L { return a; } } ";
+for (const [name, source, expected] of [
+    [
+        "scalar addition supplies both interface defaults",
+        "type Sum<T extends Add> = T; type A = Sum<int32>;",
+        "accepted",
+    ],
+    [
+        "an ordinary class has no default addition",
+        "class V {} type Sum<T extends Add> = T; type A = Sum<V>;",
+        "BOUND01",
+    ],
+    [
+        "an explicit operator supplies the slot without a claim",
+        adder + "type Sum<T extends Add> = T; type A = Sum<V>;",
+        "accepted",
+    ],
+    [
+        "a slot supplier must have the promised output",
+        adder + "type Sum<T extends Add<V, int32>> = T; type A = Sum<V>;",
+        "BOUND01",
+    ],
+    [
+        "a right operand can be the only supplier",
+        "class L {} " + right + "type Sum<T extends Add<R>> = T; type A = Sum<L>;",
+        "accepted",
+    ],
+    [
+        "result type does not break an operand tie",
+        "class L { static [operators.add](a: L, b: R): R { return b; } } " +
+            right +
+            "type Sum<T extends Add<R>> = T; type A = Sum<L>;",
+        "BOUND01",
+    ],
+    [
+        "user slot requirements use the same mechanism",
+        "interface Plus<out O> { [operators.add](a: this, b: this): O; } " +
+            adder +
+            "type Sum<T extends Plus<V>> = T; type A = Sum<V>;",
+        "accepted",
+    ],
+    [
+        "binary defaults give a loanless result in the caller",
+        "function sum<T extends Add>(a: T, b: T): T { return a + b; }",
+        "accepted",
+    ],
+]) {
+    test(name, () => {
+        assert.equal(client.checkHeader(Buffer.from(arithmetic + source)), expected);
+    });
+}

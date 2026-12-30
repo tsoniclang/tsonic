@@ -1,11 +1,58 @@
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { Filled } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
-import type { OperatorEvidence, OperatorUse } from "../contracts/contracts.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import { expandOrigins } from "../../types/relations/origin-projection.js";
+import { type OperatorEvidence, OperatorUse } from "../contracts/contracts.js";
 import { missingBound } from "./conditions.js";
+
+// Project the two operand types and the required result through the
+// interface substitution. Selection sees only the operands. A result
+// check also requires a value unable to carry loans.
+export class BinarySlot implements ImplicitlyCopyable {
+    readonly use: OperatorUse;
+    readonly result: TypeId;
+    readonly method: DeclarationId;
+    constructor(use: OperatorUse, result: TypeId, method: DeclarationId) {
+        this.use = use;
+        this.result = result;
+        this.method = method;
+    }
+}
+
+export function binarySlot(
+    bindings: Bindings,
+    headers: Headers,
+    method: DeclarationId,
+    signature: TypeId,
+    site: NodeId,
+): BinarySlot | null {
+    const group = bindings.operatorMethod(method);
+    const types = headers.types();
+    if (group === null || group.slot.operation === null || types.parameterCount(signature) !== 2) {
+        return null;
+    }
+    const left = types.parameterType(signature, 0);
+    const right = types.parameterType(signature, 1);
+    const use = new OperatorUse(group.slot.operation, left, right, site);
+    return new BinarySlot(use, types.resultType(signature), method);
+}
+
+export function independentResult(
+    headers: Headers,
+    type: TypeId,
+    site: NodeId,
+    bindings: Bindings,
+    reports: mut<Reports>,
+): boolean {
+    const paths = expandOrigins(headers.types(), type, true, reports, bindings.syntax().span(site));
+    return paths !== null && rowCount(paths) === 0;
+}
 
 function applicable(
     bindings: Bindings,
