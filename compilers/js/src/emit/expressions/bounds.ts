@@ -1,10 +1,8 @@
-import { declare } from "../frame/declarations.js";
 import { nativeStep } from "../cleanup/groups.js";
 import { signalFailed } from "@program/targets/control/bodies";
 import { protectedWork, complete } from "../cleanup/entries.js";
 import { countOf } from "../values/slice.js";
 import { type ExpressionId, binary } from "../frame/expression.js";
-import { Stored } from "../frame/address.js";
 import { type borrow, Error, is, type mut } from "@platform/core";
 import {
     BoundCheck,
@@ -65,9 +63,8 @@ export function checkBound(
         }
         const type = source.body.expression(check.length.base).type;
         const size = countOf(frame, source, type, base);
-        declare(frame, source, check.length.binding, new Stored(size, null));
         complete(frame, source, check.length.at);
-        length = frame.homes.value(check.length.binding);
+        length = size;
     } else {
         length = coordinate(frame, source, check.length);
     }

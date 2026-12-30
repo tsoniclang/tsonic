@@ -57,7 +57,9 @@ export class Whole implements ImplicitlyCopyable {
         inputs.append(to);
         frame.locate(inputs, site);
         const checked = frame.link.invoke(runtimeCheckPart, inputs);
-        frame.statement(new Evaluate(checked));
+        const id = frame.link.tree.addStatement(new Evaluate(checked));
+        frame.link.tree.check(id);
+        frame.include(id);
     }
 
     private plain(frame: Frame, value: ExpressionId): boolean {

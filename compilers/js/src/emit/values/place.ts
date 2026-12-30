@@ -12,6 +12,7 @@ import { concat, decimal } from "../../platform/format.js";
 import { IdList } from "@base/identity/list";
 import { Element, FieldValue } from "../../tree/expression.js";
 import { operatorAdd } from "../../tree/operator.js";
+import { TextLiteral } from "../../tree/literal.js";
 import type { Tree } from "../../tree/tree.js";
 import { constantValue } from "./constant.js";
 import { type ExpressionId, binary, integer, member, nothing, object, text } from "../frame/expression.js";
@@ -28,6 +29,10 @@ export function held(frame: mut<Frame>, value: Stored): Stored {
 export function content(tree: mut<Tree>, address: Address): ExpressionId {
     const key = address.key;
     if (key !== null) {
+        const name = tree.expressions.at(key);
+        if (is<TextLiteral>(name)) {
+            return member(tree, address.base, name.value);
+        }
         return tree.addExpression(new Element(address.base, key));
     }
     const known = address.known;

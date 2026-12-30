@@ -354,7 +354,9 @@ export class Frame {
         let yes = new IdList<Statement>();
         yes.append(this.link.tree.addStatement(new Evaluate(call)));
         const block = this.link.tree.block(yes);
-        this.append(new If(test, block, null));
+        const id = this.link.tree.addStatement(new If(test, block, null));
+        this.link.tree.check(id);
+        this.include(id);
     }
 
     private failure(this: mut<Frame>, failure: RuntimeFunction, site: FaultSite): ExpressionId {

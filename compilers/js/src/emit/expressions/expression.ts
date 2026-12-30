@@ -105,7 +105,7 @@ import { arithmetic, convert, relation, single } from "../values/number.js";
 import { formatted, joined } from "../values/text.js";
 import { active, present, untagged } from "../values/union.js";
 import { buildView } from "../values/view.js";
-import { handoff, holdInputs, invoke } from "./calls.js";
+import { handoff, holdInputs, invoke, passInputs } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, directList, directObject, installField } from "./construction.js";
 import { checkReads } from "./bounds.js";
@@ -597,12 +597,7 @@ export function writeInterpolate(frame: mut<Frame>, source: Source, id: Expressi
         const value = writeWhole(frame, source, part);
         const text = formatted(frame, source, type, value.value);
         const prefix = frame.leave();
-        if (prefix.count() !== 0) {
-            first = holdInputs(frame, parts, first);
-            for (let j: uint32 = 0; j < prefix.count(); j += 1) {
-                frame.include(prefix.at(j));
-            }
-        }
+        first = passInputs(frame, parts, first, prefix);
         appendRow(parts, new Stored(text, null));
     }
     return new Stored(joined(frame, parts, firstString), null);
@@ -649,12 +644,7 @@ export function writeCall(frame: mut<Frame>, source: Source, use: Use, node: Cal
         frame.enter();
         const item = callInput(frame, source, node, i);
         const prefix = frame.leave();
-        if (prefix.count() !== 0) {
-            first = holdInputs(frame, args, first);
-            for (let j: uint32 = 0; j < prefix.count(); j += 1) {
-                frame.include(prefix.at(j));
-            }
-        }
+        first = passInputs(frame, args, first, prefix);
         appendRow(args, item);
         if (i === 0 && item.key === null && is<MachineTarget>(target) && is<ReplaceValue>(target.operation)) {
             // The place is the local itself. A name for it would take the store in its stead.
@@ -923,12 +913,7 @@ function literalObject(frame: mut<Frame>, source: Source, node: Construct<Use>, 
         frame.enter();
         const value = initializer(frame, source, type, part);
         const prefix = frame.leave();
-        if (prefix.count() !== 0) {
-            first = holdInputs(frame, values, first);
-            for (let j: uint32 = 0; j < prefix.count(); j += 1) {
-                frame.include(prefix.at(j));
-            }
-        }
+        first = passInputs(frame, values, first, prefix);
         appendRow(values, value);
         order.replace(part.position, i);
         sorted = sorted && part.position === i;

@@ -1,5 +1,5 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Assign, Reference } from "./expression.js";
+import { Assign, Element, Member, Reference } from "./expression.js";
 import type { Keyword, IntegerLiteral, WideLiteral, FloatLiteral, TruthLiteral, TextLiteral } from "./literal.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Arena } from "@base/identity/arena";
@@ -13,11 +13,12 @@ import { type Mark, RowMarks } from "./mark.js";
 import type { Method, ModuleItem } from "./module.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import type { Case, Statement } from "./statement.js";
+import { type Case, Constant, type Statement } from "./statement.js";
 
 const referenceBit: uint32 = 1;
 const repeatBit: uint32 = 2;
 const inertBit: uint32 = 4;
+const readBit: uint32 = 8;
 
 const onceBit: uint32 = 1;
 const assignedBit: uint32 = 2;
@@ -33,6 +34,8 @@ export class Tree {
     private nativeValues: Uint32Vector;
     private fixed: Uint32Vector;
     private writes: Uint32Vector;
+    // One for a statement that only fails or does nothing.
+    private checks: Uint32Vector;
     fields: Rows<FieldValue>;
     cases: Rows<Case>;
     private statements: Rows<Statement>;
@@ -56,6 +59,7 @@ export class Tree {
         this.nativeValues = new Uint32Vector(0xffff_ffff);
         this.fixed = new Uint32Vector(0xffff_ffff);
         this.writes = new Uint32Vector(0xffff_ffff);
+        this.checks = new Uint32Vector(0xffff_ffff);
         this.fields = new Rows<FieldValue>();
         this.cases = new Rows<Case>();
         this.statements = new Rows<Statement>();
@@ -99,7 +103,7 @@ export class Tree {
         let flags: uint32 = 0;
         if (is<Reference>(expression)) {
             const index = expression.binding.position;
-            flags = referenceBit | inertBit;
+            flags = referenceBit | inertBit | readBit;
             if (index < this.fixed.count() && this.fixed.at(index) !== 0) {
                 flags |= repeatBit;
             }
@@ -111,7 +115,11 @@ export class Tree {
             is<TextLiteral>(expression) ||
             is<TruthLiteral>(expression)
         ) {
-            flags = repeatBit | inertBit;
+            flags = repeatBit | inertBit | readBit;
+        } else if (is<Member>(expression)) {
+            flags = this.reads(expression.object) ? readBit : 0;
+        } else if (is<Element>(expression)) {
+            flags = this.reads(expression.object) && this.reads(expression.index) ? readBit : 0;
         } else if (is<Assign>(expression) && this.isName(expression.target)) {
             const target = this.expressions.at(expression.target);
             if (is<Reference>(target)) {
@@ -128,7 +136,7 @@ export class Tree {
         if (!is<Reference>(row)) {
             return value;
         }
-        this.nativeValues.append(referenceBit | repeatBit | inertBit);
+        this.nativeValues.append(referenceBit | repeatBit | inertBit | readBit);
         return this.expressions.add(new Reference(row.binding));
     }
 
@@ -142,6 +150,28 @@ export class Tree {
 
     inert(value: Id<Expression>): boolean {
         return (this.nativeValues.at(value.position) & inertBit) !== 0;
+    }
+
+    // Reading names, members and elements has no effect.
+    reads(value: Id<Expression>): boolean {
+        return (this.nativeValues.at(value.position) & readBit) !== 0;
+    }
+
+    check(this: mut<Tree>, statement: Id<Statement>): void {
+        this.checks.extend(statement.position + 1);
+        this.checks.replace(statement.position, 1);
+    }
+
+    checksOnly(statements: IdList<Statement>): boolean {
+        for (let i: uint32 = 0; i < statements.count(); i += 1) {
+            const id = statements.at(i);
+            const row = this.statements.at(id);
+            const checks = id.position < this.checks.count() && this.checks.at(id.position) !== 0;
+            if (!checks && !(is<Constant>(row) && this.reads(row.value))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     deprecate(this: mut<Tree>, binding: Id<Binding>, message: string): void {

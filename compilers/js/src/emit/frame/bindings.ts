@@ -53,7 +53,7 @@ function directInputs(source: Source): Uint32Vector {
 }
 
 // A loan that comes in or that has no name of the author keeps its first value. So does the object of a constructor.
-function settledInputs(source: Source): Uint32Vector {
+function settledInputs(source: Source, direct: Uint32Vector): Uint32Vector {
     const body: borrow<SelectedBody> = source.body;
     let result = zeros(rowCount(body.bindings));
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
@@ -65,7 +65,9 @@ function settledInputs(source: Source): Uint32Vector {
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const input = rowAt(body.signature.parameters, i);
         const row = rowAt(body.bindings, input.position);
-        if (!row.mode.owned() && !row.storage.replacesInput) {
+        // A store into a loan with a key goes to its place, not to the names of the base and the key.
+        const placed = direct.at(input.position) === 0 && replaceable(source.program.types, row.type, row.mode.local());
+        if (!row.mode.owned() && (placed || !row.storage.replacesInput)) {
             result.replace(input.position, 1);
         }
     }
@@ -95,7 +97,7 @@ export class Homes {
         const form = body.form;
         const slots = captures(source);
         const inputs = directInputs(source);
-        const settled = settledInputs(source);
+        const settled = settledInputs(source, inputs);
         let values = new IdList<Expression>();
         let bases = new IdList<Expression>();
         let keys = zeros(rowCount(body.bindings));

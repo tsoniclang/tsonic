@@ -29,6 +29,7 @@ import { replaceable } from "../../layout/model/shape.js";
 import { memberName, methodsName } from "../../layout/model/view.js";
 import { runtimeRetainTask } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
+import type { Statement } from "../../tree/statement.js";
 import { eventAt } from "../frame/events.js";
 import { create, type ExpressionId, nothing, invoke as callNative, member, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -194,6 +195,34 @@ export function holdInputs(frame: mut<Frame>, inputs: mut<List<Stored>>, first: 
         replaceRow(inputs, i, value);
     }
     return limit;
+}
+
+// The statements of the next operand follow the inputs before it.
+export function passInputs(
+    frame: mut<Frame>,
+    inputs: mut<List<Stored>>,
+    first: uint32,
+    prefix: IdList<Statement>,
+): uint32 {
+    if (prefix.count() === 0) {
+        return first;
+    }
+    const checks = frame.link.tree.checksOnly(prefix);
+    let next = rowCount(inputs);
+    for (let i = first; i < rowCount(inputs); i += 1) {
+        const original = rowAt(inputs, i);
+        const key = original.key;
+        if (checks && frame.link.tree.reads(original.value) && (key === null || frame.link.tree.reads(key))) {
+            next = next < i ? next : i;
+            continue;
+        }
+        const value = held(frame, original);
+        replaceRow(inputs, i, value);
+    }
+    for (let j: uint32 = 0; j < prefix.count(); j += 1) {
+        frame.include(prefix.at(j));
+    }
+    return next;
 }
 
 export function handoff(
