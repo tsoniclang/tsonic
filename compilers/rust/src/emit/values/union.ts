@@ -236,7 +236,7 @@ export function deliverUnion(
         return value;
     }
     const saved = use.save;
-    const actual = frame.tree.expressions.at(value);
+    const actual = frame.tree.expressionAt(value);
     let type = page.body.expression(use.expression).type;
     let loan = false;
     if (saved !== null && (frame.guardedSave(saved) || (is<Variable>(actual) && actual.name.same(frame.name(saved))))) {
@@ -273,7 +273,7 @@ export function convertUnion(
 ): ExpressionId {
     const forms = new Forms(page.program, page.layout);
     if (absence(page.program, source.type)) {
-        const at = frame.tree.expressions.at(source.value);
+        const at = frame.tree.expressionAt(source.value);
         if (is<Optional>(at) && at.value === null) {
             return source.value;
         }
@@ -314,7 +314,7 @@ export function convertUnion(
     let maps = new IdList<Mapping>();
     let partial = false;
     let origin = source.value;
-    if (reference && is<Cloned>(frame.tree.expressions.at(origin))) {
+    if (reference && is<Cloned>(frame.tree.expressionAt(origin))) {
         // The loans of the arms last as long as the copy that they refer to.
         const home = frame.fresh();
         frame.statement(new Hold(home, origin));

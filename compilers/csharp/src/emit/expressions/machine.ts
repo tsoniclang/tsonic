@@ -3,7 +3,7 @@ import type { Source } from "../frame/source.js";
 import type { Call } from "@core/bodies/expressions";
 import type { Use, Event } from "@program/targets/control/events";
 import type { Invocation, Target } from "@program/targets/control/bodies";
-import { MachineTarget, ListAction, SliceAction } from "@core/operations/machine";
+import { MachineTarget, ListAction, SliceAction, projection } from "@core/operations/machine";
 import {
     type Expression,
     Reference,
@@ -111,8 +111,17 @@ export function emitMachine(
             frame.routine.endPolicies.push(element.position);
         }
     }
-    for (const value of values) {
+    // A stored loan reaches the slot again at each use, with the index of now.
+    const reached = frame.storedResult && projection(target) !== null;
+    const result = frame.type;
+    for (let i: uint32 = 0; i < values.len(); i += 1) {
+        let value = values[i];
+        if (reached && i !== 0) {
+            frame.type = frame.routine.expressionTypes[value];
+            value = frame.keep(value);
+        }
         code.arguments.push(new Child(value));
     }
+    frame.type = result;
     return frame.add(move(code));
 }

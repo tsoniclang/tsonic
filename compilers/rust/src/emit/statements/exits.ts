@@ -448,7 +448,7 @@ function returnsFailure(native: Expression): boolean {
 }
 
 function returnsCall(frame: Frame, page: Source, id: StatementRef, value: ExpressionId): boolean {
-    const native = frame.tree.expressions.at(value);
+    const native = frame.tree.expressionAt(value);
     if (!returnsFailure(native)) {
         return false;
     }

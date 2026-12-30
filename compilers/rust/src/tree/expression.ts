@@ -472,8 +472,11 @@ export class NativeResult implements ImplicitlyCopyable {
 }
 
 export class Optional implements ImplicitlyCopyable {
+    // The payload type, where Rust cannot take it from the value: a box of a class that stands for an interface.
+    payload: Id<Type> | null;
     readonly value: Id<Expression> | null;
     constructor(value: Id<Expression> | null) {
+        this.payload = null;
         this.value = value;
     }
 }

@@ -4,11 +4,11 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { rowAt, rowCount } from "@platform/list";
 import type { SharedField } from "@core/bodies/expressions";
-import type { Forms } from "../types/typing.js";
+import { type Forms, valueRow } from "../types/typing.js";
 import type { ImplicitlyCopyable, borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { type TypeId, readPassing } from "@types/rows/type-rows";
-import { kindCallable } from "@types/domains/domains";
+import { kindCallable, kindInterface } from "@types/domains/domains";
 import { concat } from "../../platform/format.js";
 import { absence, loanPath, nullable, partName, tagged, unionPath } from "../../layout/union.js";
 import {
@@ -45,7 +45,11 @@ export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, 
         inner = tree.expressions.add(new Builtin("tsonic_runtime::Block::new", inputs, false));
     }
     if (!tagged(program, union)) {
-        return tree.expressions.add(new Optional(inner));
+        let whole = new Optional(inner);
+        if (program.types.kind(arm).same(kindInterface) && is<Builtin>(tree.expressionAt(inner))) {
+            whole.payload = valueRow(tree, forms, arm);
+        }
+        return tree.expressions.add(whole);
     }
     let values = new IdList<Expression>();
     values.append(inner);
@@ -71,7 +75,7 @@ export function patternPath(tree: mut<Tree>, forms: Forms, type: TypeId, positio
 }
 
 export function belowArm(tree: Tree, object: Id<Expression>): boolean {
-    const row = tree.expressions.at(object);
+    const row = tree.expressionAt(object);
     return (
         is<Payload | Common>(row) || (is<Extract>(row) && !row.consume) || (is<Field>(row) && row.structure !== null)
     );

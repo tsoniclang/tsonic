@@ -55,6 +55,11 @@ export function close(frame: mut<Frame>, page: Source, loop: Traversal<Use, Susp
     design();
 }
 
+/** [lld] Whether the loop can begin: its body or its test is reachable. Otherwise the initial statement never ends, and Rust would warn about code after it. */
+export function starts(page: Source, loop: Loop<Use>): boolean {
+    design();
+}
+
 /** [lld] Evaluate a reachable loop test once. Return a direct while condition or emit the test and its selected false departure at this position. */
 export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label: uint32): ExpressionId | null {
     design();

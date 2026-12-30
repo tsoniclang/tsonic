@@ -211,6 +211,15 @@ export function close(frame: mut<Frame>, page: Source, loop: Traversal<Use, Susp
     }
 }
 
+// An initial statement that never ends leaves no loop.
+export function starts(page: Source, loop: Loop<Use>): boolean {
+    if (page.body.statement(loop.body).reachable) {
+        return true;
+    }
+    const test: borrow<Use | null> = loop.test;
+    return !loop.testAfterBody && test !== null && page.body.expression(test.expression).reachable;
+}
+
 export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label: uint32): ExpressionId | null {
     const use: borrow<Use | null> = loop.test;
     if (use === null || !page.body.expression(use.expression).reachable) {

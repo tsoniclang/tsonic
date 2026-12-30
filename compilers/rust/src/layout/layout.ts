@@ -17,6 +17,7 @@ import {
     kindCallable,
     kindInterface,
     kindSlice,
+    kindSequence,
     kindTask,
     kindUnion,
     steps,
@@ -118,7 +119,8 @@ export class Layout {
         }
         // The call that makes a task or a producer moves the executor into it, so it can end by itself.
         const kind = this.program.types.kind(type);
-        return kind.same(kindTask) || kind.same(kindAsyncSequence) ? null : this.structs.path(id);
+        const own = kind.same(kindTask) || kind.same(kindSequence) || kind.same(kindAsyncSequence);
+        return own ? null : this.structs.path(id);
     }
 
     requirementExecutor(key: Id<Requirement>): boolean {

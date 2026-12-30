@@ -28,7 +28,7 @@ export function addressable(source: Source, use: Use): boolean {
     design();
 }
 
-/** [lld] Use the existing loan or the selected backing for an already evaluated operand. Stabilize its owning slot when necessary. Snapshot only an independent value. Never recreate a loan from lifetime evidence alone. */
+/** [lld] Use the existing loan or the selected backing for an already evaluated operand. Stabilize its owning slot when necessary. Snapshot only an independent value. The access to a cell or a block gives a reference and no place. Project it again at each use of the loan, because a copy would lose every later change. Never recreate a loan from lifetime evidence alone. */
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }

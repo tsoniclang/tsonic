@@ -429,7 +429,7 @@ export class MachinePrinter {
             if (errorNativeError.same(op.action)) {
                 ioConstructor(out);
             } else {
-                const value = tree.expressions.at(tree.expressions.item(row.inputs, 0));
+                const value = tree.expressionAt(tree.expressions.item(row.inputs, 0));
                 out.text(is<TextValue>(value) ? "tsonic_runtime::literal_failure!" : "tsonic_runtime::Failure::new");
             }
             return this.argumentsTo(out, tree, row, true);

@@ -26,12 +26,12 @@ import type { HeldPart } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 
 function fixedElement(tree: Tree, run: Run<Expression>, i: uint32): Element | null {
-    const input = tree.expressions.at(tree.expressions.item(run, i));
+    const input = tree.expressionAt(tree.expressions.item(run, i));
     if (!is<Address>(input) || !input.mutable) {
         return null;
     }
-    const item = tree.expressions.at(input.place);
-    if (!is<Element>(item) || !is<Literal>(tree.expressions.at(item.index))) {
+    const item = tree.expressionAt(input.place);
+    if (!is<Element>(item) || !is<Literal>(tree.expressionAt(item.index))) {
         return null;
     }
     if (tree.joint.lookup(tree.expressions.item(run, i).position, 0) === null) {
@@ -45,15 +45,15 @@ function fixedRoot(tree: Tree, run: Run<Expression>, i: uint32): Id<Binding> | n
     if (item === null) {
         return null;
     }
-    let owner = tree.expressions.at(item.list);
+    let owner = tree.expressionAt(item.list);
     while (is<Element>(owner)) {
-        if (!owner.fixed || owner.packed || !is<Literal>(tree.expressions.at(owner.index))) {
+        if (!owner.fixed || owner.packed || !is<Literal>(tree.expressionAt(owner.index))) {
             return null;
         }
-        owner = tree.expressions.at(owner.list);
+        owner = tree.expressionAt(owner.list);
     }
     if (is<Load>(owner)) {
-        const input = tree.expressions.at(owner.pointer);
+        const input = tree.expressionAt(owner.pointer);
         if (is<Variable>(input) && tree.reference(input.name)) {
             return input.name;
         }
@@ -140,13 +140,13 @@ function indices(tree: Tree, run: Run<Expression>, first: uint32, groups: Uint32
         let node: Expression = item;
         let depth: uint32 = 0;
         while (is<Element>(node)) {
-            const index = tree.expressions.at(node.index);
+            const index = tree.expressionAt(node.index);
             if (!is<Literal>(index)) {
                 throw new Error("Missing checked position");
             }
             depth += 1;
             paths.insert(i, depth, index.bits.word3);
-            node = tree.expressions.at(node.list);
+            node = tree.expressionAt(node.list);
         }
         paths.insert(i, 0, depth);
     }
@@ -261,7 +261,7 @@ export class ArmPrinter {
         let found: Id<Expression> | null = null;
         let at = id;
         while (true) {
-            const row = tree.expressions.at(at);
+            const row = tree.expressionAt(at);
             if (is<Field>(row)) {
                 if (row.structure === null) {
                     return found;
@@ -304,11 +304,11 @@ export class ArmPrinter {
         }
         const write = loan ?? changing(tree, id);
         out.text(loan === null ? "*(match " : "match ");
-        const whole = tree.expressions.at(first);
+        const whole = tree.expressionAt(first);
         const place = this.scrutinee(out, tree, armOwner(tree, first), write);
         out.text(" { ");
         this.steps(out, tree, id, first, place ? (write ? "ref mut payload" : "ref payload") : "payload");
-        const last = tree.expressions.at(id);
+        const last = tree.expressionAt(id);
         const boxed = is<Extract>(last) ? last.boxed : is<Payload>(last) && last.boxed;
         out.text(boxed ? (write ? " => &mut **payload" : " => &**payload") : " => payload");
         out.text(
@@ -321,7 +321,7 @@ export class ArmPrinter {
     }
 
     place(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
-        const row = tree.expressions.at(id);
+        const row = tree.expressionAt(id);
         if (!this.reach(out, tree, id, null) && is<Common>(row)) {
             this.common(out, tree, row);
         }
@@ -359,7 +359,7 @@ export class ArmPrinter {
 
     // A place keeps its other parts free. A value is lent, and the pattern binds by default.
     private scrutinee(out: mut<Writer>, tree: Tree, owner: Id<Expression>, write: boolean): boolean {
-        const row = tree.expressions.at(owner);
+        const row = tree.expressionAt(owner);
         const place = is<Variable | Load | Field | Element>(row);
         if (!place) {
             out.text(write ? "&mut " : "&");
@@ -371,7 +371,7 @@ export class ArmPrinter {
     }
 
     private steps(out: mut<Writer>, tree: Tree, id: Id<Expression>, first: Id<Expression>, inner: string): void {
-        const row = tree.expressions.at(id);
+        const row = tree.expressionAt(id);
         let text = inner;
         if (is<Field>(row)) {
             const structure = row.structure ?? "";
@@ -400,7 +400,7 @@ export class ArmPrinter {
     private common(out: mut<Writer>, tree: Tree, row: Common): void {
         out.text("*(match ");
         let inner = "payload";
-        if (is<Lent>(tree.expressions.at(row.owner))) {
+        if (is<Lent>(tree.expressionAt(row.owner))) {
             this.expression(out, tree, row.owner);
         } else if (this.scrutinee(out, tree, row.owner, row.write)) {
             inner = row.write ? "ref mut payload" : "ref payload";
@@ -418,7 +418,7 @@ export class ArmPrinter {
 }
 
 function nameable(tree: Tree, row: Common): boolean {
-    if (is<Lent>(tree.expressions.at(row.owner))) {
+    if (is<Lent>(tree.expressionAt(row.owner))) {
         return false;
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
@@ -432,7 +432,7 @@ function nameable(tree: Tree, row: Common): boolean {
 
 // The access that the nearest arm was selected for.
 function changing(tree: Tree, id: Id<Expression>): boolean {
-    const row = tree.expressions.at(id);
+    const row = tree.expressionAt(id);
     if (is<Field>(row)) {
         return changing(tree, row.object);
     }
@@ -443,7 +443,7 @@ function changing(tree: Tree, id: Id<Expression>): boolean {
 }
 
 function armOwner(tree: Tree, id: Id<Expression>): Id<Expression> {
-    const row = tree.expressions.at(id);
+    const row = tree.expressionAt(id);
     if (is<Extract>(row)) {
         return row.value;
     }
@@ -460,18 +460,18 @@ function fieldsOnly(tree: Tree, id: Id<Expression>, first: Id<Expression>): bool
     if (id.same(first)) {
         return true;
     }
-    const row = tree.expressions.at(id);
+    const row = tree.expressionAt(id);
     return is<Field>(row) && fieldsOnly(tree, row.object, first);
 }
 
 // The arm that selects this place through fields alone.
 function armOf(tree: Tree, id: Id<Expression>): Id<Expression> {
-    const row = tree.expressions.at(id);
+    const row = tree.expressionAt(id);
     return is<Field>(row) ? armOf(tree, row.object) : id;
 }
 
 function depth(tree: Tree, id: Id<Expression>): uint32 {
-    const row = tree.expressions.at(id);
+    const row = tree.expressionAt(id);
     return is<Field>(row) ? depth(tree, row.object) + 1 : 0;
 }
 
@@ -485,7 +485,7 @@ function fieldAt(tree: Tree, id: Id<Expression>, level: uint32): Field {
 }
 
 function fieldRow(tree: Tree, id: Id<Expression>): Field {
-    const row = tree.expressions.at(id);
+    const row = tree.expressionAt(id);
     if (!is<Field>(row)) {
         throw new Error("Expected a field below an arm");
     }

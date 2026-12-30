@@ -240,9 +240,9 @@ function throughValue(
     call: CallForm,
 ): ExpressionId {
     const form = call.form;
-    const home = frame.tree.expressions.at(target);
+    const home = frame.tree.expressionAt(target);
     if (form.exclusive && !form.consumes) {
-        if (is<Address>(home) && is<IfValue>(frame.tree.expressions.at(home.place))) {
+        if (is<Address>(home) && is<IfValue>(frame.tree.expressionAt(home.place))) {
             // Each arm is a loan already.
             return throughValue(frame, page, home.place, args, call);
         }
@@ -290,7 +290,7 @@ function indirectCall(
 }
 
 function sharedCallee(frame: Frame, page: Source, id: ExpressionId): boolean {
-    const row = frame.tree.expressions.at(id);
+    const row = frame.tree.expressionAt(id);
     if (is<Address>(row)) {
         return !row.mutable;
     }
@@ -321,7 +321,7 @@ export function invoke(
     if (closure !== null && rowCount(page.layout.selection.environment(closure)) === 0) {
         const native = new ArrowForm(true, "pointer", false, false, false);
         const run = frame.tree.expressions.run(values);
-        const given = frame.tree.expressions.at(target);
+        const given = frame.tree.expressionAt(target);
         const item = is<Address>(given) ? given.place : target;
         return throughValue(frame, page, item, run, new CallForm(native, invocation.fails ? true : null));
     }
@@ -330,7 +330,7 @@ export function invoke(
         let receiver = target;
         if (!page.program.callableOnce(type)) {
             const exclusive = page.layout.environments.mutates(closure);
-            const given = frame.tree.expressions.at(target);
+            const given = frame.tree.expressionAt(target);
             const place = is<Address>(given) ? given.place : target;
             if (exclusive) {
                 const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(

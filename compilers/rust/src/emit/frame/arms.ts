@@ -234,7 +234,7 @@ export function armRows(tree: Tree, place: Location, value: Id<Expression>): IdL
     let rows = new IdList<Expression>();
     let at = value;
     while (true) {
-        const row = tree.expressions.at(at);
+        const row = tree.expressionAt(at);
         if (is<Address>(row)) {
             at = row.place;
         } else if (is<Field>(row)) {
@@ -265,7 +265,7 @@ function patternRows(tree: Tree, value: Id<Expression>, arm: Id<Expression>): Id
     let rows = new IdList<Expression>();
     let at = value;
     while (!at.same(arm)) {
-        const row = tree.expressions.at(at);
+        const row = tree.expressionAt(at);
         if (is<Field>(row)) {
             if (row.structure === null) {
                 rows.clear();
@@ -290,7 +290,7 @@ function patternRows(tree: Tree, value: Id<Expression>, arm: Id<Expression>): Id
             throw new Error("A held arm lies outside of its place");
         }
     }
-    const row = tree.expressions.at(arm);
+    const row = tree.expressionAt(arm);
     if (is<Extract>(row) ? row.boxed : is<Payload>(row) && row.boxed) {
         rows.clear();
     }
@@ -301,7 +301,7 @@ function patternRows(tree: Tree, value: Id<Expression>, arm: Id<Expression>): Id
 
 // Whether this row selects an arm in order to change it.
 export function writesArm(tree: Tree, id: Id<Expression>): boolean {
-    const row = tree.expressions.at(id);
+    const row = tree.expressionAt(id);
     return is<Extract>(row) ? row.write : is<Payload>(row) && row.write;
 }
 
@@ -551,7 +551,7 @@ export class HeldArms {
             }
             const name = tree.bindings.add(new Binding(null, "arm", false, null));
             tree.markReference(name);
-            const row: Expression = tree.expressions.at(this.rows.at(part.use.rows + part.use.depth));
+            const row = tree.expressionAt(this.rows.at(part.use.rows + part.use.depth));
             const place = tree.expressions.add(row);
             ids.append(tree.heldParts.add(new HeldPart(name, place, part.changes)));
             editRow(parts, i).name = name;
@@ -617,8 +617,8 @@ export class HeldArms {
             return false;
         }
         for (let i: uint32 = 1; i <= outer.depth; i += 1) {
-            const left = tree.expressions.at(this.rows.at(outer.rows + i));
-            const right = tree.expressions.at(this.rows.at(inner.rows + i));
+            const left = tree.expressionAt(this.rows.at(outer.rows + i));
+            const right = tree.expressionAt(this.rows.at(inner.rows + i));
             if (!is<Field>(left) || !is<Field>(right) || left.name !== right.name) {
                 return false;
             }

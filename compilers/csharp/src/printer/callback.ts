@@ -125,7 +125,7 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
         if (entry !== null) {
             let receiver: string[] = [];
             receiver.push(
-                `    private sealed class Entry${row.id}(global::Tsonic.Runtime.Binding value) : global::Tsonic.Runtime.CallbackOwner(value, false) {`,
+                `    private sealed class Entry${row.id}(global::Tsonic.Runtime.Binding value, bool owns) : global::Tsonic.Runtime.CallbackOwner(value, owns) {`,
             );
             invocation(receiver, row, entry);
             receiver.push("    }");

@@ -20,8 +20,8 @@ import { writeStored } from "../values/storage.js";
 // A bare same-home transfer has no native store. Its installation
 // event is still consumed, including when it belongs to a general plan.
 function sameHome(frame: Frame, place: ExpressionId, value: ExpressionId): boolean {
-    const left = frame.tree.expressions.at(place);
-    const right = frame.tree.expressions.at(value);
+    const left = frame.tree.expressionAt(place);
+    const right = frame.tree.expressionAt(value);
     if (!is<Variable>(left) || !is<Variable>(right) || left.name.position !== right.name.position) {
         return false;
     }
@@ -57,7 +57,7 @@ export function replace(
         const name = frame.name(written);
         frame.tree.markWrite(name);
     }
-    const field = frame.tree.expressions.at(place);
+    const field = frame.tree.expressionAt(place);
     if (is<Part>(field) && !field.whole && eventAt(page.body, installation).priorWrite) {
         frame.tree.markWrite(field.local);
     }

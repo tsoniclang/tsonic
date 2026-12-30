@@ -194,6 +194,86 @@ export function closeLink(link: Link, actuals: string[]): Match {
     return new Match(move(closed), "");
 }
 
+// Replaces whole names in the text of a type.
+export function renamed(text: string, names: Map<string, string>): string {
+    let result = "";
+    let token = "";
+    for (const code of text + " ") {
+        const ch = fromCode(code.code) ?? "";
+        if (!",<>[]()|;: ={}".contains(ch)) {
+            token += ch;
+            continue;
+        }
+        result += (names.get(token) ?? token) + ch;
+        token = "";
+    }
+    return result.trim();
+}
+
+// The types of a function as its declaration in TypeScript states them. Classes have their Rust names here.
+export class Declared {
+    inputs: string[];
+    result: string;
+
+    constructor(result: string) {
+        this.inputs = [];
+        this.result = result;
+    }
+}
+
+function signature(inputs: string[], result: string): string {
+    return "(" + inputs.join(", ") + "): " + result;
+}
+
+// The declaration owns the inputs that a returned loan depends on. Rust checks them in the emitted call.
+function withoutOrigin(result: string): string {
+    const loan = result.startsWith("borrow<") || result.startsWith("mut<");
+    if (!loan && !result.startsWith("origins<")) {
+        return result;
+    }
+    const at = result.findLast(", ");
+    const inner = result.start().after("origins<");
+    if (at === null) {
+        return result;
+    }
+    return inner === null ? result.slice(result.start(), at) + ">" : result.slice(inner, at);
+}
+
+// The reader names the inputs of a callback, and the text of a type in the program has no names.
+function withoutNames(text: string): string {
+    let result = text;
+    let position: uint32 = 0;
+    while (result.contains(`arg${position}: `)) {
+        result = result.replaceAll(`arg${position}: `, "");
+        position += 1;
+    }
+    return result;
+}
+
+// The types of a declared function against those of the Rust function that it names.
+export function compareFunction(link: Link, declared: Declared): string {
+    const result = withoutNames(withoutOrigin(link.result));
+    let inputs: string[] = [];
+    for (const input of link.inputs) {
+        inputs.push(withoutNames(input));
+    }
+    let reason = "";
+    for (let i: uint32 = 0; i < declared.inputs.len() && reason.isEmpty(); i += 1) {
+        if (i >= inputs.len() || inputs[i] !== declared.inputs[i]) {
+            reason = `input ${i + 1}`;
+        }
+    }
+    if (reason.isEmpty() && result !== declared.result) {
+        reason = "the result";
+    }
+    if (reason.isEmpty()) {
+        return "";
+    }
+    const expected = signature(declared.inputs, declared.result);
+    const found = signature(inputs, result);
+    return link.path + ": " + reason + " differs. The declaration has " + expected + ", and Rust has " + found + ".";
+}
+
 export function compareClass(link: Link, actuals: string[], fields: { name: string; type: string }[]): string {
     if (fields.len() === 0) {
         return "";

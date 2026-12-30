@@ -15,7 +15,7 @@ import {
     repeatLoop,
     Return,
 } from "../../tree/statement.js";
-import { type List, createList, rowAt, rowCount } from "@platform/list";
+import { type List, appendRow, createList, replaceRow, rowAt, rowCount } from "@platform/list";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { PairIndex } from "@base/identity/pair-index";
@@ -41,7 +41,7 @@ import type { Block } from "../../tree/block.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
-import { type Expression, Variable } from "../../tree/expression.js";
+import { type Expression, Truth, Variable } from "../../tree/expression.js";
 import { ArmAccess, HeldArms, armPrefix, armRows, writesArm } from "./arms.js";
 import type { PassingMode } from "@types/rows/type-rows";
 
@@ -71,6 +71,19 @@ export class Growing implements ImplicitlyCopyable {
     }
 }
 
+// The last write of a flag: its place in the open blocks, its statement and the value.
+class FlagWrite implements ImplicitlyCopyable {
+    readonly at: uint32;
+    readonly statement: uint32;
+    readonly value: boolean;
+
+    constructor(at: uint32, statement: uint32, value: boolean) {
+        this.at = at;
+        this.statement = statement;
+        this.value = value;
+    }
+}
+
 export class Frame {
     growing: Growing | null;
     emission: Emission;
@@ -96,6 +109,8 @@ export class Frame {
     private guardedSaves: PairIndex;
     private direct: PairIndex;
     private flags: PairIndex;
+    private flagRows: PairIndex;
+    private flagWrites: List<FlagWrite>;
     private parts: PairIndex;
     private handlers: PairIndex;
     sample: PairIndex;
@@ -154,6 +169,29 @@ export class Frame {
         this.flags.insert(scope, guard.position, id.position);
         return id;
     }
+    // Writes a flag, unless this block has just given it the same value.
+    mark(this: mut<Frame>, name: Id<Binding>, value: boolean): void {
+        const row = this.flagRows.lookup(name.position, 0);
+        const last = row === null ? null : rowAt(this.flagWrites, row);
+        const start = this.blocks.at(this.blocks.count() - 1);
+        if (last !== null && last.value === value && last.at >= start && last.at < this.pending.count()) {
+            if (this.pending.at(last.at).position === last.statement) {
+                return;
+            }
+        }
+        const place = this.pending.count();
+        const truth = this.expression(new Truth(value));
+        this.statement(new Assign(name, truth));
+        if (this.pending.count() > place) {
+            const write = new FlagWrite(place, this.pending.at(place).position, value);
+            if (row === null) {
+                this.flagRows.insert(name.position, 0, rowCount(this.flagWrites));
+                appendRow(this.flagWrites, write);
+            } else {
+                replaceRow(this.flagWrites, row, write);
+            }
+        }
+    }
     type(this: mut<Frame>, page: Source, id: BindingRef): Type {
         const closure = this.directTarget(id);
         if (closure !== null) {
@@ -193,6 +231,8 @@ export class Frame {
         this.guardedSaves = new PairIndex();
         this.direct = new PairIndex();
         this.flags = new PairIndex();
+        this.flagRows = new PairIndex();
+        this.flagWrites = createList<FlagWrite>();
         this.parts = new PairIndex();
         this.handlers = new PairIndex();
         this.sample = new PairIndex();
@@ -271,7 +311,7 @@ export class Frame {
         if (at === null || !is<Point>(cut) || !samePoint(cut, at)) {
             return value;
         }
-        const expression = this.tree.expressions.at(value);
+        const expression = this.tree.expressionAt(value);
         let staged = value;
         if (!inPlace && (!is<Variable>(expression) || this.tree.bindings.at(expression.name).capture !== null)) {
             const name = this.fresh();

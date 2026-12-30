@@ -17,7 +17,7 @@ export function armPath(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeI
     design();
 }
 
-/** [lld] Construct a payload or niche without copying the value. */
+/** [lld] Construct a payload or niche without copying the value. A new box of a class that stands for an interface names the payload type, because a held Some does not take it from its later use. */
 export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, value: Id<Expression>): Id<Expression> {
     design();
 }

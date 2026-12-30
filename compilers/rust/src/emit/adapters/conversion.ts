@@ -269,7 +269,7 @@ function iterator(
         }
         const mode = sliceUnits(text, 5, end);
         const parts = children(text, end + 1);
-        const call = tree.expressions.at(source);
+        const call = tree.expressionAt(source);
         if (mode === null || mode === "none" || !errorMode(mode) || rowCount(parts) !== 1 || !is<NativeResult>(call)) {
             return null;
         }

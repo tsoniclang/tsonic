@@ -126,7 +126,7 @@ function displaced(frame: Frame, end: EndValue, input: Prepared): boolean {
 }
 
 function reached(tree: Tree, place: ExpressionId): boolean {
-    const row = tree.expressions.at(place);
+    const row = tree.expressionAt(place);
     if (is<Member>(row)) {
         return tree.isReference(row.object) || reached(tree, row.object);
     }

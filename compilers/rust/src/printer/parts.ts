@@ -26,6 +26,7 @@ import {
     Load,
     Matches,
     Method,
+    Minus,
     Negated,
     Optional,
     Variable,
@@ -306,8 +307,8 @@ export function store(out: mut<Writer>, tree: Tree, row: Store): void {
         origin(out, tree, written, false, true);
     }
     expression(out, tree, row.place);
-    const value = tree.expressions.at(row.value);
-    const place = tree.expressions.at(row.place);
+    const value = tree.expressionAt(row.value);
+    const place = tree.expressionAt(row.place);
     if (is<Binary>(value) && value.left.same(row.place) && is<Variable | Load | Field>(place)) {
         const op = value.operator.text;
         if (op === "+" || op === "-" || op === "*") {
@@ -330,7 +331,7 @@ export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
 }
 
 export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
-    const value = tree.expressions.at(row.value);
+    const value = tree.expressionAt(row.value);
     if (is<Optional>(value) && value.value === null) {
         out.text("()");
         return;
@@ -342,7 +343,7 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
         return;
     }
     if (
-        is<Address | Negated | Global | Binary>(value) ||
+        is<Address | Negated | Minus | Global | Binary>(value) ||
         (is<Instruction>(value) && is<ReplaceValue>(value.operation))
     ) {
         out.text("let _ = ");
@@ -351,7 +352,7 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
 }
 
 function scrutinee(out: mut<Writer>, tree: Tree, value: Id<Expression>): void {
-    const subject = tree.expressions.at(value);
+    const subject = tree.expressionAt(value);
     if (!is<Load>(subject) || !subject.safe) {
         return expression(out, tree, value);
     }
@@ -360,7 +361,7 @@ function scrutinee(out: mut<Writer>, tree: Tree, value: Id<Expression>): void {
 }
 
 export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>): boolean {
-    const test = tree.expressions.at(id);
+    const test = tree.expressionAt(id);
     if (is<Matches>(test)) {
         const tags = test.tags;
         if (is<boolean>(tags) || tags.count !== 1) {

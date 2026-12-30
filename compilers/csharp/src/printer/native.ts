@@ -276,7 +276,9 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
         }
         const callback = input.callback;
         if (callback !== null && !input.entry.isEmpty()) {
-            before.push(`using var cb${i} = new Entry${callback}(a${i});`);
+            const prefix = input.retained ? "" : "using ";
+            const binding = input.retained ? `a${i}.Take()` : `a${i}`;
+            before.push(`${prefix}var cb${i} = new Entry${callback}(${binding}, ${input.retained});`);
             inputs.push(`new global::System.Action<${input.entry}>(cb${i}.Invoke)`);
             continue;
         }

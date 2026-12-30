@@ -112,7 +112,7 @@ export class Tree {
     }
 
     /** [lld] A value without an effect, a move or a failure, or one that the program cannot reach. Nothing is lost when it is not
-     * calculated. Asked by Frame.discard and for the parts of an object that is never complete. */
+     * calculated. An array, an optional value and an object without fields count too when their parts do. Asked by Frame.discard and for the parts of an object that is never complete. */
     quiet(id: Id<Expression>): boolean {
         design();
     }
@@ -126,8 +126,13 @@ export class Tree {
         design();
     }
 
-    /** [lld] Make a place that named a part of a held arm the target of the loan of that part. Called once by emit/frame/arms when
-     * the held match is settled, before anything is printed. */
+    /** [lld] The expression that stands for this one: the loan of the part of a held arm, or the row itself. Every reader of a row asks here. */
+    expressionAt(id: Id<Expression>): Expression {
+        design();
+    }
+
+    /** [lld] Record that a place which named a part of a held arm is reached through the loan of that part. Called once by
+     * emit/frame/arms when the held match is settled, before anything is printed. The row of the place stays as it was made. */
     reachThrough(this: mut<Tree>, place: Id<Expression>, loan: Id<Expression>): void {
         design();
     }

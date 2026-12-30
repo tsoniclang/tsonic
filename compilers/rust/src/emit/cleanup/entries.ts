@@ -14,9 +14,8 @@ import {
     Action,
     Install,
 } from "@program/targets/control/cleanup";
-import { Assign, Declare, Hold } from "../../tree/statement.js";
+import { Declare, Hold } from "../../tree/statement.js";
 import { Parameter, Type } from "../../tree/type.js";
-import { Truth } from "../../tree/expression.js";
 import { writeOrdered } from "./ordered.js";
 import { writeStep } from "./general.js";
 import { applyChanges } from "./ends.js";
@@ -78,8 +77,7 @@ export function enterRegion(frame: mut<Frame>, region: Region | null): void {
         }
         frame.statement(new Declare(new Parameter(home, new Type("bool", null, null, null))));
         if (initial.initialRead) {
-            const value = frame.expression(new Truth(initial.value));
-            frame.statement(new Assign(home, value));
+            frame.mark(home, initial.value);
         }
     }
 }

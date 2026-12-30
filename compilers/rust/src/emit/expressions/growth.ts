@@ -138,8 +138,8 @@ export function growFrom(frame: mut<Frame>, value: ExpressionId): void {
     if (growing === null) {
         return;
     }
-    const loan = frame.tree.expressions.at(value);
-    const row = is<Address>(loan) ? frame.tree.expressions.at(loan.place) : loan;
+    const loan = frame.tree.expressionAt(value);
+    const row = is<Address>(loan) ? frame.tree.expressionAt(loan.place) : loan;
     if (is<Payload>(row)) {
         const place = frame.expression(new Payload(row.owner, true, row.boxed));
         frame.growing = new Growing(growing.store, place);
@@ -210,7 +210,7 @@ export function growList(
 
 // One evaluated part of a text, as a loan of a text or as a value that prints itself.
 export function textPart(frame: mut<Frame>, value: ExpressionId, text: boolean, final: boolean): ExpressionId {
-    const row = frame.tree.expressions.at(value);
+    const row = frame.tree.expressionAt(value);
     if (is<TextValue>(row)) {
         return frame.expression(new TextValue(row.text, false));
     }
@@ -235,7 +235,7 @@ export function growText(frame: mut<Frame>, way: uint32, parts: IdList<Expressio
     let calls = new IdList<Expression>();
     for (let i: uint32 = 0; i < parts.count(); i += 1) {
         const part = parts.at(i);
-        const text = is<Address | TextValue>(frame.tree.expressions.at(part));
+        const text = is<Address | TextValue>(frame.tree.expressionAt(part));
         let inputs = new IdList<Expression>();
         inputs.append(part);
         calls.append(

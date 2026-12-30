@@ -31,7 +31,7 @@ export function jobAdapter(
     supplier: CallbackSupplier,
     value: ExpressionId,
 ): ExpressionId {
-    const item = frame.tree.expressions.at(value);
+    const item = frame.tree.expressionAt(value);
     if (!is<FunctionValue>(item) || supplier.callExecutor || supplier.endExecutor) {
         return value;
     }

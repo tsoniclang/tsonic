@@ -1,6 +1,7 @@
 import { design } from "../../design.js";
 import type { Tree } from "../tree/tree.js";
 
+/** [lld] Print the managed owner of each callback. An Entry gets its executor from the receiver, a Callback from the caller or not at all. Both take the binding and whether they own it: a kept callback owns the binding that the caller has given away, and a callback for one call only looks at it. */
 export function callbacks(groups: mut<string[][]>, tree: Tree): void {
     design();
 }
