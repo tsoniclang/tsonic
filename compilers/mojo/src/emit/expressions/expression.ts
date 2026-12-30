@@ -1,6 +1,7 @@
 import { samePoint, type Point, BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import {
     takeOwner,
+    deliveredType,
     loanBacking,
     savedUnion,
     savedOperand,
@@ -340,18 +341,16 @@ function writeProjection(
             }
             return frame.link.layout.boxes.has(part.type) ? method0(frame.link.tree, place, "at") : place;
         }
-        if (use !== null && onlyArm(reading.program, type) !== null) {
-            const moving = is<MoveValue>(use.access);
-            const arm = method0(frame.link.tree, base, moving ? "take" : "value");
+        if (use !== null && !is<MoveValue>(use.access) && onlyArm(reading.program, type) !== null) {
+            const arm = method0(frame.link.tree, base, "value");
             if (indirect) {
                 return load(frame.link.tree, arm, false);
             }
-            return frame.link.layout.boxes.has(part.type) ? method0(frame.link.tree, arm, moving ? "take" : "at") : arm;
+            return frame.link.layout.boxes.has(part.type) ? method0(frame.link.tree, arm, "at") : arm;
         }
         const selected = is<SelectOnly>(node.base.access) || is<Lend>(node.base.access);
         const moving = use !== null && is<MoveValue>(use.access);
-        const owner =
-            moving && selected && fieldChoice(frame.link, type) ? takeOwner(reading, frame, node.base, base) : base;
+        const owner = moving && selected ? takeOwner(reading, frame, node.base, base) : base;
         return armOut(frame.link, type, part.type, owner);
     }
     if (is<Element<Use>>(part)) {
@@ -976,7 +975,7 @@ function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>,
         if (value === null) {
             return null;
         }
-        const source = reading.body.expression(part.value.expression).type;
+        const source = deliveredType(reading, part.value);
         const item = unionInput(frame, source, element, true, value);
         const name = frame.link.tree.bindings.add(new Binding(null));
         frame.statement(new Variable(name, form, item));

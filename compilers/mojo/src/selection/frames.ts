@@ -155,7 +155,7 @@ export class FrameNames {
     // Every task publishes an answer. Only a synchronous sequence has its own entry.
     dispatched(program: Program, layout: Layout, position: uint32): boolean {
         const body = this.row(position).body;
-        return layout.looped(body) || is<Task>(layout.selected.body(body, new Host()).form);
+        return layout.looped(body) || is<Task | AsyncSequence>(layout.selected.body(body, new Host()).form);
     }
 
     // An empty optional or an input can require a typed close without any local producer.

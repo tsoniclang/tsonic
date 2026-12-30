@@ -76,11 +76,14 @@ def blocks() -> Int:
     return external_call["tsonic_blocks_open", Int]()
 
 
-def left(before: Int):
+def left(before: Int) -> Bool:
     """Says how many blocks of the heap a call has left behind."""
     _ = external_call["alarm", UInt32](UInt32(0))
-    if blocks() != before:
-        print("left", blocks() - before, flush=True)
+    var delta = blocks() - before
+    if delta != 0:
+        print("left", delta, flush=True)
+        return True
+    return False
 
 
 def begin(position: Int):
@@ -515,6 +518,11 @@ function together(rows) {
     // notes creates the shared boundary counter on first use. Its lifetime is the executable's.
     const notes = rows.find(row => row.release)?.release;
     let result = notes ? "    _ = " + notes + "()\n" : "";
+    // releaseSaved also acquires its own process-wide cell, even when empty.
+    const saved = rows.find(row => row.cleanup)?.cleanup;
+    if (saved) {
+        result += "    try:\n        " + saved + "()\n    except failure:\n        abort(failure.text)\n";
+    }
     for (let at = 0; at < rows.length;) {
         const row = rows[at++];
         result += "    if first <= " + row.position + ":\n        open = blocks()\n";
@@ -545,7 +553,7 @@ function together(rows) {
         if (row.release) {
             result += "        _ = " + row.release + "()\n";
         }
-        result += "        left(open)\n";
+        result += "        if left(open):\n            finishFrames()\n            return\n";
     }
     return result;
 }
@@ -605,11 +613,14 @@ function builtWithout(folder, rows, refused, options, outputs = []) {
 }
 
 // Runs all calls. If one ends the program, the next case goes on in a new one.
-function runEach(program, rows, refused, check) {
+function runEach(program, rows, refused, lifetime, check) {
     const found = new Map(),
         used = rows.filter(row => !refused.has(row.i));
     for (let first = 0; first < used.length;) {
-        const { code, out, errors } = limited(program, [String(used[first].position)], {}, check);
+        const env = { ...process.env, TSONIC_BLOCKS: "1" };
+        const { code, out, errors } = limited(program, [String(used[first].position)], { env }, check);
+        const balance = errors.match(/^blocks (-?\d+)$/m)?.[1];
+        let delta = null;
         const parts = out
             .split(/^call \d+\n/m)
             .slice(1)
@@ -620,23 +631,32 @@ function runEach(program, rows, refused, check) {
             if (lines.includes("unsupported")) {
                 refused.set(row.i, "the call returned a value outside the case format");
             }
-            if (last?.startsWith("left ") && !refused.has(row.i)) {
-                refused.set(row.i, "blocks of the heap: " + last);
+            if (last?.startsWith("left ")) {
+                assert.equal(i, parts.length - 1);
+                delta = Number(lines.pop().slice(5));
             }
             found.set(row.position, lines);
         });
         first += parts.length;
-        if (code === 0 && first === used.length) {
-            return found;
-        }
         if (parts.length === 0) {
             throw new Error("the program ended with " + code + " before a call\n" + errors.slice(0, 4000));
         }
-        const { i } = used[first - 1];
+        const { i, position } = used[first - 1];
+        if (code === 0) {
+            if (delta === null && first !== used.length) {
+                throw new Error("the comparison stopped without a block measurement after " + position);
+            }
+            if (balance !== "0" || (delta !== null && !(delta > 0))) {
+                refused.set(i, "blocks of the heap: call " + (delta ?? 0) + ", exit " + (balance ?? "unmeasured"));
+            } else if (delta !== null) {
+                lifetime.push({ i, position, build: check?.name ?? "normal", delta, exit: 0 });
+            }
+            continue;
+        }
         const reason =
             code === 128 + constants.signals.SIGALRM
                 ? "call " + used[first - 1].position + " exceeded 20 seconds"
-                : "the program ended with " + code + " " + errors.slice(0, 300);
+                : "the program ended with " + code + " " + out.slice(-460) + "\n" + errors.slice(0, 300);
         refused.set(i, reason);
         while (first < used.length && used[first].i === i) {
             first += 1;
@@ -730,10 +750,11 @@ export async function joinedResults(outputs) {
             refused.set(i, "the test cannot call it: " + error.message);
         }
     });
-    const found = runEach(builtWithout(folder, rows, refused, [], outputs), rows, refused);
+    const lifetime = [];
+    const found = runEach(builtWithout(folder, rows, refused, [], outputs), rows, refused, lifetime);
     const check = memoryCheck();
     console.log("Joined memory check", check.name);
-    const checked = runEach(builtWithout(folder, rows, refused, check.flags, outputs), rows, refused, check);
+    const checked = runEach(builtWithout(folder, rows, refused, check.flags, outputs), rows, refused, lifetime, check);
     for (const row of rows) {
         const first = found.get(row.position),
             second = checked.get(row.position);
@@ -747,5 +768,5 @@ export async function joinedResults(outputs) {
             answers[row.i].push(await resultOf(found.get(row.position)));
         }
     }
-    return { answers, refused };
+    return { answers, refused, lifetime };
 }

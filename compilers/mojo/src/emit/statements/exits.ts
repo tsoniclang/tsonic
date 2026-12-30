@@ -110,7 +110,7 @@ export function arrive(
     if (is<ReturnResult>(reason)) {
         if (payload === null) {
             if (needsFrame(reading.body)) {
-                finishStep(frame, null);
+                finishStep(frame, null, false);
             } else if (is<Task>(reading.body.form)) {
                 const answer = eagerAnswer(frame, null, false);
                 frame.statement(new Return(answer));
@@ -132,7 +132,7 @@ export function arrive(
         if (slot !== null && is<FinalizeAt>(arrival)) {
             returnScalar(frame, given);
         } else if (needsFrame(reading.body)) {
-            finishStep(frame, given);
+            finishStep(frame, given, false);
         } else if (is<Task>(reading.body.form)) {
             const answer = eagerAnswer(frame, given, false);
             frame.statement(new Return(answer));
@@ -162,7 +162,7 @@ export function arrive(
         loopJump(frame, reason.loop, true);
     } else if (is<Closing>(reason)) {
         if (needsFrame(reading.body)) {
-            finishStep(frame, null);
+            finishStep(frame, null, true);
         } else {
             frame.statement(new Return(null));
         }
@@ -627,4 +627,26 @@ function failureHandler(reading: Reading, frame: mut<Frame>, event: Event, depar
     groupTransfer(reading, frame, event, signalFailed, failure);
     const recovery = frame.end();
     return new Handler(name, recovery);
+}
+
+export function checkSplit(
+    reading: Reading,
+    frame: mut<Frame>,
+    point: Point,
+    base: ExpressionId,
+    at: ExpressionId,
+): void {
+    const event = eventAt(reading.body, point);
+    const failed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).failed;
+    if (failed !== null) {
+        if (is<Impossible>(failed)) {
+            handled(reading, frame, event, signalFailed, impossibleSignal);
+        } else {
+            const size = counted(frame.link, base);
+            const site = frame.link.place(event.site);
+            const check = runtimeCall3(frame.link, runtimeSplitcheck, at, size, site);
+            checkedOperation(reading, frame, event, check, null);
+        }
+    }
+    complete(reading, frame, point);
 }

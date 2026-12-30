@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { engine, runAll } from "../support/adapter.mjs";
 import { projectsOf } from "../support/emission.mjs";
 import { runOutput } from "../support/output.mjs";
 
@@ -324,21 +325,20 @@ export function main(): void {
 
 test("an old owner and the bypass arm share the prepared install", () => {
     const source = `
-import { record, notes } from "./boundary";
-class Piece {
-    n: int32;
-    constructor(n: int32) { this.n = n; }
-    @drop end(this: mut<Piece>): void {
-        record(this.n);
-        if (this.n === 3) throw new Error("old");
+import { record, notes, started } from "./boundary";
+function* pending(n: int32): Sequence<int32> {
+    try { yield 1; yield n; }
+    finally {
+        record(n);
+        if (n === 3) throw new Error("old");
     }
 }
 function change(taken: boolean, n: int32): void {
-    let piece = new Piece(n);
+    let piece = started(pending(n));
     if (taken) { const old = move(piece); }
     record(8);
-    piece = new Piece(2);
-    record(piece.n + 10);
+    piece = started(pending(2));
+    for (const v of piece) record(v + 10);
 }
 export function main(): void {
     change(true, 1);
@@ -354,6 +354,80 @@ export function main(): void {
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     const code = files.find(file => file.path === "tsonic_program/app/entry.mojo").text;
     const change = code.split("def change(")[1].split("\ndef ")[0];
-    assert.equal(change.match(/\bpiece = /g)?.length, 1, change);
+    assert.equal(change.match(/\bstarted\(/g)?.length, 2, change);
     assert.equal(runOutput(files, "shared-install"), "");
+});
+
+test("a counted pattern distinguishes missing, present null and a failed required read", () => {
+    check(
+        "staged-parts",
+        `
+function maybe(): (int32 | null)[] { return [1, null]; }
+function one(): int32[] { return [3]; }
+function requiredPair(): int32 { const [a, b] = one(); return a + b; }
+export function main(): void {
+    const [a, b = 4, c = 5] = maybe();
+    if (a === null || c === null || a !== 1 || b !== null || c !== 5) throw new Error("default");
+    try { requiredPair(); } catch { return; }
+    throw new Error("required");
+}
+`,
+    );
+});
+
+test("a failed split leaves the whole source for the handler", () => {
+    check(
+        "split-before-parts",
+        `
+function splitAt(n: uint32): uint32 {
+    let xs: int32[] = [1, 2, 3];
+    try {
+        let [a, b]: mut<Slice<int32>> = xs.split(n);
+        return a.len() * 10 + b.len();
+    } catch {
+        xs.push(4);
+        return xs.len();
+    }
+}
+export function main(): void {
+    if (splitAt(3) !== 30 || splitAt(4) !== 4) throw new Error("split");
+}
+`,
+    );
+});
+
+test("a void wait and a producer with no executor resume the same stepped loop", async () => {
+    const source = `
+import { later } from "./turn";
+async function pause(): Task<void> { await later(); }
+async function next(i: int32): Task<int32> { await pause(); return i + 1; }
+async function* digits(): AsyncSequence<int32> { yield 1; yield 2; }
+export async function main(): Task<int32> {
+    let result: int32 = 0;
+    for (let i: int32 = 0; i < 2; i = await next(i)) {
+        await pause();
+        for await (const n of digits()) result = result * 10 + n;
+    }
+    return result;
+}
+`;
+    const { found, requests } = await import(
+        new URL("../test/cases/comparison/judge.mjs", import.meta.resolve("@tsonic/host/build"))
+    );
+    const compiler = engine();
+    const content = {
+        name: "step",
+        source,
+        ambient: { app: ["lang:all"] },
+        turn: true,
+        library: true,
+        accepted: ["main"],
+        calls: [{ call: "main", gives: 1212 }],
+    };
+    const { project, program } = found(compiler, content);
+    const calls = requests(content.calls);
+    const output = await compiler.emit(project, calls, program);
+    assert.equal(output.failed, undefined);
+    const [results] = await runAll([{ name: "step", output, calls }]);
+    assert.deepEqual(results, [{ gives: 1212 }]);
 });

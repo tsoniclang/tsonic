@@ -1,6 +1,7 @@
 import { Impossible, type Outcome, Path, type Suspension, type Resumption } from "@program/targets/control/events";
 import { handled } from "../frame/signals.js";
 import {
+    Task,
     signalClosed,
     signalFailed,
     nativeSignal,
@@ -21,10 +22,18 @@ import {
     runtimeStepends,
 } from "../../runtime/catalog.js";
 import type { Block } from "../../tree/block.js";
-import { operatorOr, operatorGreater, operatorLessEqual, operatorEqual, operatorAnd } from "../../tree/operator.js";
+import {
+    operatorNot,
+    operatorOr,
+    operatorGreater,
+    operatorLessEqual,
+    operatorEqual,
+    operatorAnd,
+} from "../../tree/operator.js";
 import { runtimeCalls, runtimeCall2, runtimeCall3, applied2 } from "../adapters/apply.js";
 import { stepFrames, closeFrames } from "../types/frames.js";
 import {
+    unary,
     method0,
     truth,
     invoke,
@@ -206,8 +215,9 @@ export function offer(reading: Reading, frame: mut<Frame>, wait: Suspension, ite
     enterResume(reading, frame, wait, active);
     resume(reading, frame, wait, active);
 }
-export function finishStep(frame: mut<Frame>, item: ExpressionId | null): void {
-    if (item !== null) {
+export function finishStep(frame: mut<Frame>, item: ExpressionId | null, closing: boolean): void {
+    if (!closing && is<Task>(frame.body.form)) {
+        const result = item ?? frame.link.tree.addExpression(absent);
         const self = frame.link.tree.addExpression(receiver);
         const field = member(frame.link.tree, self, "base");
         const inner = frame.link.program.types.argument(frame.body.signature.result.type, 0);
@@ -215,7 +225,7 @@ export function finishStep(frame: mut<Frame>, item: ExpressionId | null): void {
         const binding = frame.link.runtime(runtimeBase);
         const form = frame.link.typeOf1(binding, value);
         const base = concreteField(frame.link, form, field);
-        const finish = method1(frame.link.tree, base, "completed", item);
+        const finish = method1(frame.link.tree, base, "completed", result);
         frame.statement(new Return(finish));
         return;
     }
@@ -323,4 +333,23 @@ export function branch(frame: mut<Frame>, first: uint32, middle: uint32, arms: I
     frame.statement(new If(test, arms.yes, arms.no));
     const body = frame.end();
     childBlock(frame, first, body);
+}
+
+export function advanceStep(frame: mut<Frame>, before: uint32, first: ExpressionId, next: Block): void {
+    let advance = unary(frame.link.tree, operatorNot, first);
+    if (frame.body.canSuspend) {
+        let active = atEntry(frame);
+        const after = frame.mark();
+        if (after !== before) {
+            const pending = returning(frame, before, after);
+            active = binary(frame.link.tree, operatorOr, active, pending);
+        }
+        advance = binary(frame.link.tree, operatorAnd, advance, active);
+    }
+    frame.statement(new If(advance, next, null));
+    const clear = truth(frame.link.tree, false);
+    frame.statement(new Assign(first, clear));
+    if (frame.body.canSuspend) {
+        frame.seal();
+    }
 }

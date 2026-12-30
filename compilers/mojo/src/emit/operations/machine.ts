@@ -57,7 +57,9 @@ import {
 } from "../../runtime/catalog.js";
 import { intrinsicUInt8, intrinsicUInt16 } from "../../tree/intrinsic.js";
 import { operatorGreater } from "../../tree/operator.js";
-import { If, Raise, type Statement } from "../../tree/statement.js";
+import { absent } from "../../tree/literal.js";
+import { absence } from "../../layout/union.js";
+import { Evaluate, If, Raise, type Statement } from "../../tree/statement.js";
 import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { binary, type ExpressionId, integer, invoke1, load, member, method0, typeValue } from "../frame/expression.js";
 import { released } from "../releases/ending.js";
@@ -256,6 +258,10 @@ export function machineCall(
     const view = row.view;
     if (view === null || view.same(target.type)) {
         return old;
+    }
+    if (absence(frame.link.program, view)) {
+        frame.statement(new Evaluate(old, false));
+        return frame.link.tree.addExpression(absent);
     }
     return armOut(frame.link, target.type, view, old);
 }

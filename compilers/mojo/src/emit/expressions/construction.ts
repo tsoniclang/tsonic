@@ -11,7 +11,7 @@ import { viewed } from "../adapters/view.js";
 import type { Reading } from "../frame/source.js";
 import { Assign, Evaluate } from "../../tree/statement.js";
 import { complete } from "../statements/exits.js";
-import { save, projectField } from "./places.js";
+import { save, projectField, deliveredType } from "./places.js";
 import type { Frame } from "../frame/frame.js";
 import type { BindingRef } from "@core/bodies/structure";
 import type { AppendRange, FieldGroup, Initializer } from "@core/bodies/expressions";
@@ -25,7 +25,7 @@ export function installField(
 ): void {
     const type = reading.body.binding(receiver).type;
     const base = frame.local(receiver);
-    const source = reading.body.expression(field.value.expression).type;
+    const source = deliveredType(reading, field.value);
     const element = frame.link.program.types.argument(type, 0);
     const item = unionInput(frame, source, element, true, value);
     if (frame.link.program.types.kind(type).same(kindList)) {

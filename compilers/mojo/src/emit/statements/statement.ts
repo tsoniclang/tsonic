@@ -1,9 +1,9 @@
-import { splitOwner, replace, storeInput } from "./stores.js";
+import { bindParts, splitOwner, replace, storeInput } from "./stores.js";
 import {
     checkedOperation,
     returnScalar,
     follow,
-    checkAt,
+    checkSplit,
     complete,
     leaving,
     openLoop,
@@ -30,13 +30,7 @@ import {
 } from "../values/guard.js";
 import { movedOut } from "../slots/moved.js";
 import { kindSlice, kindNever, kindVoid } from "@types/domains/domains";
-import {
-    runtimeUnreached,
-    runtimeTailof,
-    runtimeFirstpart,
-    runtimeSecondpart,
-    runtimeCheckindex,
-} from "../../runtime/catalog.js";
+import { runtimeUnreached, runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
 import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
 import {
     take,
@@ -49,7 +43,6 @@ import {
     unary,
     truth,
 } from "../frame/expression.js";
-import { Subscript } from "../../tree/expression.js";
 import {
     Producer,
     type Handler as CatchSuite,
@@ -86,7 +79,7 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
-import { deliveredType, reserveHome, save, projectField } from "../expressions/places.js";
+import { deliveredType, reserveHome, save } from "../expressions/places.js";
 import {
     Inferred,
     Assign,
@@ -101,9 +94,18 @@ import {
     jumpBreak,
 } from "../../tree/statement.js";
 import { ActiveRow, FinalRoute, ReturnSlot, holding, heldAs, type Frame } from "../frame/frame.js";
-import { branch, childBlock, returning, atEntry, freshPrefix, finishStep, offer } from "../suspension/resume.js";
+import {
+    advanceStep,
+    branch,
+    childBlock,
+    returning,
+    atEntry,
+    freshPrefix,
+    finishStep,
+    offer,
+} from "../suspension/resume.js";
 import { unionInput } from "../values/union.js";
-import { counted, viewed } from "../adapters/view.js";
+import { counted } from "../adapters/view.js";
 import { Binding } from "../../tree/binding.js";
 import { scalar } from "../../layout/union.js";
 import { valueType } from "../types/typing.js";
@@ -256,7 +258,7 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
             edge !== null &&
             (is<ContinueHere>(edge) || (is<Path>(edge) && is<Normal>(edge.transfer.pending.reason)))
         ) {
-            finishStep(frame, null);
+            finishStep(frame, null, false);
         }
     }
     if (intervals !== 0) {
@@ -305,7 +307,6 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
 
 function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Destructure<Use>): void {
     const value = required(reading, frame, node.source);
-    const type = reading.body.expression(node.source.expression).type;
     const base = node.source.save !== null ? value : frame.temporary(value, !node.source.mode.owned());
     const count = node.count;
     if (count !== null) {
@@ -318,28 +319,7 @@ function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef,
         complete(reading, frame, node.complete);
         return;
     }
-    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
-        const part = rowAt(node.parts, i);
-        const key: borrow<Use | null> = part.selector;
-        const field = part.field;
-        const position = field ?? i;
-        const index = key === null ? integer(frame.link.tree, position) : required(reading, frame, key);
-        const binding = part.binding;
-        if (binding !== null) {
-            let item = base;
-            if (part.rest) {
-                const view = viewed(frame.link, type, base);
-                const target = reading.body.binding(binding);
-                item = runtimeCall2(frame.link, target.mode.owned() ? runtimeTailof : runtimeSecondpart, view, index);
-            } else if (field !== null) {
-                item = projectField(frame, type, field, base);
-            } else {
-                item = frame.link.tree.addExpression(new Subscript(base, index));
-            }
-            save(reading, frame, binding, item);
-        }
-        complete(reading, frame, part.acquire);
-    }
+    bindParts(reading, frame, node, base);
     complete(reading, frame, node.complete);
 }
 
@@ -357,7 +337,7 @@ function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef
         const union = reading.body.binding(delivery.staged).type;
         const target = reading.body.binding(delivery.binding).type;
         const taken = movedOut(frame.link, union, input);
-        const value = armOut(frame.link, union, target, taken);
+        const value = union.same(target) ? taken : armOut(frame.link, union, target, taken);
         save(reading, frame, delivery.binding, value);
         complete(reading, frame, delivery.acquire);
     }
@@ -455,7 +435,7 @@ function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
         complete(reading, frame, node.end);
         return;
     }
-    checkAt(reading, frame, node.begin, base);
+    checkSplit(reading, frame, node.begin, base, point);
     const left = runtimeCall2(frame.link, runtimeFirstpart, base, point);
     save(reading, frame, node.left, left);
     const right = runtimeCall2(frame.link, runtimeSecondpart, base, point);
@@ -613,7 +593,7 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         const start = frame.body.canSuspend ? atEntry(frame) : truth(frame.link.tree, true);
         const first = frame.temporary(start, false);
         frame.begin();
-        const again = unary(frame.link.tree, operatorNot, first);
+        const advance = frame.mark();
         frame.begin();
         complete(reading, frame, node.onContinue);
         if (step !== null) {
@@ -623,11 +603,10 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
             testLoop(reading, frame, test, node.exhausted);
         }
         const next = frame.end();
-        frame.statement(new If(again, next, null));
-        const clear = truth(frame.link.tree, false);
-        frame.statement(new Assign(first, clear));
+        advanceStep(frame, advance, first, next);
         if (!post && test !== null) {
             testLoop(reading, frame, test, node.exhausted);
+            freshPrefix(frame);
         }
         writeStatement(reading, frame, node.body);
         const body = frame.end();
@@ -774,7 +753,7 @@ function writeReturnValue(reading: Reading, frame: mut<Frame>, id: StatementRef,
     }
     if (!leaving(reading, frame, node.leave, node.install, value)) {
         if (needsFrame(reading.body)) {
-            finishStep(frame, value);
+            finishStep(frame, value, false);
         } else {
             frame.statement(new Return(value));
         }
@@ -803,7 +782,7 @@ function writeContinueLoop(reading: Reading, frame: mut<Frame>, id: StatementRef
 function writeCloseBody(reading: Reading, frame: mut<Frame>, id: StatementRef, node: CloseBody): void {
     if (!leaving(reading, frame, node.leave, null, null)) {
         if (needsFrame(reading.body)) {
-            finishStep(frame, null);
+            finishStep(frame, null, true);
         } else {
             frame.statement(new Return(null));
         }

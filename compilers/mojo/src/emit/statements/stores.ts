@@ -1,11 +1,15 @@
 import { type Destructure, Store, type Update } from "@core/bodies/statements";
 import { IdList } from "@base/identity/list";
-import type { Expression } from "../../tree/expression.js";
+import { Subscript, type Expression } from "../../tree/expression.js";
 import { viewed } from "../adapters/view.js";
-import { deliveredType, save } from "../expressions/places.js";
+import { Read } from "@core/bodies/expressions";
+import { required } from "../expressions/expression.js";
+import { maybeValue } from "../values/arm.js";
+import { operatorLess } from "../../tree/operator.js";
+import { deliveredType, projectField, save } from "../expressions/places.js";
 import { unionInput } from "../values/union.js";
 import { kindList } from "@types/domains/domains";
-import { integer, list, method1, type ExpressionId } from "../frame/expression.js";
+import { binary, integer, list, method1, type ExpressionId } from "../frame/expression.js";
 import { runtimeCall, runtimeCall3, runtimeCall2 } from "../adapters/apply.js";
 import {
     runtimeSkippedof,
@@ -14,6 +18,7 @@ import {
     runtimeSpentlist,
     runtimeForget,
     runtimeTailof,
+    runtimeSecondpart,
     runtimeFillplace,
 } from "../../runtime/catalog.js";
 import { handled } from "../frame/signals.js";
@@ -134,10 +139,11 @@ function replaceAt(
         handled(reading, frame, event, signalReplacement, writtenSignal);
         return true;
     }
-    if (is<Store<Use>>(node) && node.previous === null && node.condition === null && node.place.save === null) {
+    if (is<Store<Use>>(node) && node.previous === null && node.condition === null) {
+        const target = reading.body.expression(node.place.expression);
         const direct: borrow<Location | null> = node.place.place;
-        if (direct !== null && rowCount(direct.path) === 0) {
-            const root = direct.root;
+        if (is<Read>(target.kind) && (direct === null || rowCount(direct.path) === 0)) {
+            const root = target.kind.root;
             if (is<BindingRef>(root) && frame.kept(root)) {
                 const binding = reading.body.binding(root);
                 if (binding.mode.owned() && !binding.storage.sharedCell) {
@@ -164,7 +170,18 @@ export function install(
     }
     const target = installation.place;
     const given = installation.value;
-    if (installation.empty) {
+    const root = work.destination.root;
+    if (
+        is<BindingRef>(root) &&
+        rowCount(work.destination.path) === 0 &&
+        frame.kept(root) &&
+        reading.body.binding(root).mode.owned() &&
+        !reading.body.binding(root).storage.sharedCell
+    ) {
+        const home = frame.home(root);
+        const fill = method1(frame.link.tree, home, "fill", given);
+        frame.statement(new Evaluate(fill, true));
+    } else if (installation.empty) {
         const fill = runtimeCall2(frame.link, runtimeFillplace, target, given);
         frame.statement(new Evaluate(fill, true));
     } else {
@@ -244,4 +261,38 @@ export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>
     const given = unionInput(frame, source, target, node.value.mode.owned(), value);
     const held = heldAs(frame.link, target, node.value.mode);
     return holding(frame.link, given, held);
+}
+
+export function bindParts(reading: Reading, frame: mut<Frame>, node: Destructure<Use>, base: ExpressionId): void {
+    const type = reading.body.expression(node.source.expression).type;
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        const key: borrow<Use | null> = part.selector;
+        const field = part.field;
+        const position = field ?? i;
+        const index = key === null ? integer(frame.link.tree, position) : required(reading, frame, key);
+        const binding = part.binding;
+        if (binding !== null) {
+            let item = base;
+            if (part.rest) {
+                const view = viewed(frame.link, type, base);
+                const target = reading.body.binding(binding);
+                item = runtimeCall2(frame.link, target.mode.owned() ? runtimeTailof : runtimeSecondpart, view, index);
+            } else if (field !== null) {
+                item = projectField(frame, type, field, base);
+            } else {
+                item = frame.link.tree.addExpression(new Subscript(base, index));
+            }
+            const count = node.count;
+            if (count !== null && !part.rest) {
+                const size = frame.local(count);
+                const there = binary(frame.link.tree, operatorLess, index, size);
+                const element = reading.program.types.argument(type, 0);
+                const target = reading.body.binding(binding).type;
+                item = maybeValue(frame, element, target, there, item);
+            }
+            save(reading, frame, binding, item);
+        }
+        complete(reading, frame, part.acquire);
+    }
 }

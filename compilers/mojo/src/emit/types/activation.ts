@@ -118,7 +118,8 @@ export function activation(
         const drop = dropping(link, body.number, inner);
         methods.append(link.tree.methods.add(drop));
     }
-    const waits = link.layout.looped(body.number) || is<Task>(body.form);
+    const position = link.names.frames.number(body.number, null) - 1;
+    const waits = link.names.frames.dispatched(link.program, link.layout, position);
     const bindingTrait = link.runtime(waits ? runtimeSuspended : runtimeStepped);
     let trait: ElementTrait | Id<Binding> = bindingTrait;
     if (waits) {
@@ -291,7 +292,8 @@ export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<
     const body: borrow<SelectedBody> = reading.body;
     let parameters = new IdList<Parameter>();
     const demanding = frame.link.layout.looped(body.number);
-    if (demanding || is<Task>(body.form)) {
+    const position = frame.link.names.frames.number(body.number, null) - 1;
+    if (frame.link.names.frames.dispatched(reading.program, frame.link.layout, position)) {
         frame.loop = frameParameter(frame.link, parameters, demanding);
     }
     const initial: borrow<Suspension | null> = body.initial;
