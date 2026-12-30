@@ -633,6 +633,8 @@ export class Remainder implements ImplicitlyCopyable {
 }
 
 export class BindingPattern implements ImplicitlyCopyable {
+    /** [lld] True if the pattern names every part. Another pattern ends with `..`. */
+    whole: boolean;
     readonly structure: string | null;
     readonly declare: boolean;
 

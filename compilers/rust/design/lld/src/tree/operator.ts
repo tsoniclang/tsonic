@@ -1,9 +1,13 @@
+import { design } from "../../design.js";
 /** [lld]
  * Owns: Operators.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
-import type { ImplicitlyCopyable } from "@platform/core";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+
+/** [lld] The binding strength of a conversion, a pointer access and a receiver. No binary operator reaches it. */
+export const rustTightest: uint32 = 9;
 
 export class BinaryOperator implements ImplicitlyCopyable {
     readonly text: string;
@@ -13,6 +17,11 @@ export class BinaryOperator implements ImplicitlyCopyable {
         this.text = text;
         this.method = method;
     }
+    /** [lld] The binding strength in the grammar of Rust. The printer groups an operand by it. */
+    level(): uint32 {
+        design();
+    }
+
     /** [lld] The operator compares two numbers or booleans and cannot fail. Tree.quiet asks it. */
     compares(): boolean {
         const text = this.text;
