@@ -1,11 +1,12 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { mut } from "@platform/core";
+import { Error, type mut } from "@platform/core";
+import { smallLiteral } from "../../tree/literal.js";
 import { numericType } from "../../layout/shape.js";
 import { concat, decimal } from "../../platform/format.js";
 import { Binary, Builtin, Cast, Method, Minus, Negated, type Expression, TextValue } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
-import type { NumericOperation, NumericConversion } from "@types/domains/operators";
+import { modeWrapping, type NumericOperation, type NumericConversion } from "@types/domains/operators";
 import {
     opPower,
     opShiftLeft,
@@ -52,6 +53,7 @@ import {
     rustWrappingAdd,
     rustWrappingSub,
     rustWrappingMul,
+    rustPow,
     rustWrappingPow,
     rustPowf,
     rustWrappingShl,
@@ -83,6 +85,7 @@ export function relation(which: Relation): BinaryOperator {
 export function arithmetic(row: NumericOperation): BinaryOperator | null {
     const op = row.operator;
     const whole = !floating(row.domain);
+    const modular = row.policy.same(modeWrapping);
     if (op.same(opBitAnd)) {
         return rustAnd;
     }
@@ -93,7 +96,7 @@ export function arithmetic(row: NumericOperation): BinaryOperator | null {
         return rustXor;
     }
     if (op.same(opPower)) {
-        return whole ? rustWrappingPow : rustPowf;
+        return whole ? (modular ? rustWrappingPow : rustPow) : rustPowf;
     }
     if (op.same(opShiftLeft)) {
         return rustWrappingShl;
@@ -108,13 +111,13 @@ export function arithmetic(row: NumericOperation): BinaryOperator | null {
         return rustWrappingRem;
     }
     if (op.same(opAdd)) {
-        return whole ? rustWrappingAdd : rustPlus;
+        return modular ? rustWrappingAdd : rustPlus;
     }
     if (op.same(opSubtract)) {
-        return whole ? rustWrappingSub : rustMinus;
+        return modular ? rustWrappingSub : rustMinus;
     }
     if (op.same(opMultiply)) {
-        return whole ? rustWrappingMul : rustTimes;
+        return modular ? rustWrappingMul : rustTimes;
     }
     if (!whole && op.same(opDivide)) {
         return rustDivide;
@@ -210,10 +213,18 @@ export function single(tree: mut<Tree>, row: NumericOperation, value: Id<Express
     if (!row.operator.same(opNegate)) {
         return tree.expressions.add(new Negated(value));
     }
-    if (floating(row.domain)) {
+    if (row.policy.same(modeWrapping)) {
+        return tree.expressions.add(new Method(value, "wrapping_neg"));
+    }
+    if (floating(row.domain) || signedInteger(row.domain)) {
         return tree.expressions.add(new Minus(value));
     }
-    return tree.expressions.add(new Method(value, "wrapping_neg"));
+    const type = numericType(row.domain);
+    if (type === null) {
+        throw new Error("Expected an unsigned integer type");
+    }
+    const zero = tree.expressions.add(smallLiteral(type, 0));
+    return tree.expressions.add(new Binary(zero, rustMinus, value));
 }
 
 export function convert(

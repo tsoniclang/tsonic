@@ -21,7 +21,7 @@ test("an update reads the old scalar before the right side and installs only on 
             return n;
         }`);
     assert.doesNotMatch(body, /&raw|unsafe \{/);
-    assert.match(body, /(\w+) = (\w+);[\s\S]*crate::\w+::\w+\([\s\S]*\2 = \(\1\)\.wrapping_add/);
+    assert.match(body, /(\w+) = (\w+);[\s\S]*crate::\w+::\w+\([\s\S]*\2 = \(?\1 \+ /);
     checkClient(project, "assert_eq!(library::sum(true), 7); assert_eq!(library::sum(false), 10);");
 });
 
@@ -34,7 +34,7 @@ test("a field update keeps the two accesses on the selected field", () => {
             add(p, n);
             return p.x + p.y;
         }`);
-    assert.match(body, /(\(\*\w+\)\.x) = \(\1\)\.wrapping_add\(\w+\)/);
+    assert.match(body, /(\(\*\w+\)\.x) \+= \w+/);
     assert.doesNotMatch(body, /&raw mut \(\*\w+\)\.x;/);
     checkClient(project, "assert_eq!(library::result(4), 14);");
 });
@@ -83,7 +83,7 @@ test("a scalar update crossing a wait preserves the old value and the failed rou
             return n;
         }`);
     assert.doesNotMatch(body, /&raw mut|\*mut i32/);
-    assert.match(body, /(\w+) = (\w+);[\s\S]*\.wait\(\)\.await[\s\S]*\2 = \(\1\)\.wrapping_add/);
+    assert.match(body, /(\w+) = (\w+);[\s\S]*\.wait\(\)\.await[\s\S]*\2 = \(?\1 \+ /);
     checkClient(
         project,
         `
@@ -174,7 +174,7 @@ test("a continue reaches its step and a post-test follows the first update", () 
         }`);
     assert.match(body, /while [^\n]*<[^\n]*\{/);
     assert.match(body, /break 'step\d+;/);
-    assert.match(body, /loop \{[\s\S]*wrapping_add[\s\S]*if !\(/);
+    assert.match(body, /loop \{[\s\S]*\+[\s\S]*if !\(/);
     checkClient(project, "assert_eq!(library::sum(0), 1); assert_eq!(library::sum(5), 9);");
 });
 

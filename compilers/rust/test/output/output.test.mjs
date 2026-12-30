@@ -24,11 +24,21 @@ test("application root and generated modules have one path each", () => {
     }
 });
 
-test("integer arithmetic keeps wrapping semantics in debug builds", () => {
+test("ordinary integer addition follows the selected Rust profile", () => {
     const { project, diagnostic } = emit("export function plus(a: int32, b: int32): int32 { return a + b; }");
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].name, "plus");
     assert.deepEqual(project.manifest.exports[0].types, ["i32", "i32"]);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /a \+ b/);
+    assert.doesNotMatch(code, /wrapping_add/);
+});
+
+test("explicit wrapping addition keeps its meaning in every profile", () => {
+    const { project, diagnostic } = emit(
+        'import { wrappingAdd as sum } from "lang:arithmetic"; export function plus(a: int32, b: int32): int32 { return sum(a,b); }',
+    );
+    assert.equal(diagnostic, null);
     assert.ok(project.files.some(file => file.text.includes(".wrapping_add(")));
 });
 
