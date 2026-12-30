@@ -16,7 +16,7 @@ import { type NumericDomain } from "../../names/declarations/standard.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { NumericBits } from "../../platform/bits.js";
 import {
-    orderOf,
+    NumericOperation,
     compareIdentity,
     compareText,
     type Fault,
@@ -25,6 +25,7 @@ import {
     relationEqual,
     relationNotEqual,
 } from "../../types/domains/operators.js";
+import { IntegerOverflow } from "../../types/domains/arithmetic.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import { isUnion } from "../state/constants.js";
 import { armAt, give, resolve, scalarAt, valueAt } from "../state/location.js";
@@ -50,16 +51,40 @@ function number(
     return null;
 }
 
-function arithmetic(machine: mut<Machine>, source: Source, code: Verified, operation: Arithmetic): Fault | null {
+function arithmetic(
+    machine: mut<Machine>,
+    source: Source,
+    code: Verified,
+    operation: Arithmetic,
+): Fault | IntegerOverflow | null {
     const left = scalarAt(machine, source, code, operation.left).bits;
     const right = scalarAt(machine, source, code, operation.right).bits;
-    const bits = machine.calculation.calculate(operation.operator, operation.domain, left, right);
+    const bits = machine.calculation.calculate(
+        new NumericOperation(operation.operator, operation.domain, operation.policy),
+        left,
+        right,
+    );
+    if (is<IntegerOverflow>(bits)) {
+        return bits;
+    }
     return number(machine, operation.result, operation.domain, bits, operation.fails);
 }
 
-function unary(machine: mut<Machine>, source: Source, code: Verified, operation: Unary): Fault | null {
+function unary(
+    machine: mut<Machine>,
+    source: Source,
+    code: Verified,
+    operation: Unary,
+): Fault | IntegerOverflow | null {
     const value = scalarAt(machine, source, code, operation.operand).bits;
-    const bits = machine.calculation.calculate(operation.operator, operation.domain, value, null);
+    const bits = machine.calculation.calculate(
+        new NumericOperation(operation.operator, operation.domain, operation.policy),
+        value,
+        null,
+    );
+    if (is<IntegerOverflow>(bits)) {
+        return bits;
+    }
     return number(machine, operation.result, operation.domain, bits, false);
 }
 
@@ -121,10 +146,7 @@ function compare(machine: mut<Machine>, source: Source, code: Verified, operatio
     }
     const left = scalarAt(machine, source, code, operation.left).bits;
     const right = scalarAt(machine, source, code, operation.right).bits;
-    if (equality) {
-        return machine.calculation.equal(left, right, subject) === relation.same(relationEqual);
-    }
-    return machine.calculation.compare(orderOf(relation), subject, left, right);
+    return machine.calculation.relates(relation, subject, left, right);
 }
 
 function bound(machine: Machine, source: Source, code: Verified, bound: Bound): Fault | null {
@@ -161,7 +183,12 @@ function answer(machine: mut<Machine>, slot: SlotId, value: boolean): null {
     return null;
 }
 
-export function compute(machine: mut<Machine>, source: Source, code: Verified, operation: Compute): Fault | null {
+export function compute(
+    machine: mut<Machine>,
+    source: Source,
+    code: Verified,
+    operation: Compute,
+): Fault | IntegerOverflow | null {
     if (is<Arithmetic>(operation)) {
         return arithmetic(machine, source, code, operation);
     }

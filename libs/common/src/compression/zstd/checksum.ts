@@ -1,3 +1,4 @@
+import { wrappingAdd, wrappingMultiply, wrappingNegate } from "lang:arithmetic";
 import { little } from "./bits";
 
 // XXH64, seed zero. A Zstandard trailer stores only the low 32 bits.
@@ -12,11 +13,11 @@ function rotate(value: uint64, width: uint32): uint64 {
 }
 
 function step(accumulator: uint64, word: uint64): uint64 {
-    return rotate(accumulator + word * p2, 31) * p1;
+    return wrappingMultiply(rotate(wrappingAdd(accumulator, wrappingMultiply(word, p2)), 31), p1);
 }
 
 function merge(accumulator: uint64, word: uint64): uint64 {
-    return (accumulator ^ step(0, word)) * p1 + p4;
+    return wrappingAdd(wrappingMultiply(accumulator ^ step(0, word), p1), p4);
 }
 
 function word(bytes: Slice<uint8>, at: uint32): uint64 {
@@ -31,10 +32,10 @@ export class Checksum {
     private tail: uint8[];
 
     constructor() {
-        this.a = p1 + p2;
+        this.a = wrappingAdd(p1, p2);
         this.b = p2;
         this.c = 0;
-        this.d = uint64(0) - p1;
+        this.d = wrappingNegate(p1);
         this.tail = [];
     }
 
@@ -55,25 +56,31 @@ export class Checksum {
     finish(size: uint64): uint32 {
         let value = p5;
         if (size >= 32) {
-            value = rotate(this.a, 1) + rotate(this.b, 7) + rotate(this.c, 12) + rotate(this.d, 18);
+            value = wrappingAdd(
+                wrappingAdd(wrappingAdd(rotate(this.a, 1), rotate(this.b, 7)), rotate(this.c, 12)),
+                rotate(this.d, 18),
+            );
             value = merge(merge(merge(merge(value, this.a), this.b), this.c), this.d);
         }
-        value += size;
+        value = wrappingAdd(value, size);
         let at: uint32 = 0;
         while (at + 8 <= this.tail.len()) {
-            value = rotate(value ^ step(0, word(this.tail, at)), 27) * p1 + p4;
+            value = wrappingAdd(wrappingMultiply(rotate(value ^ step(0, word(this.tail, at)), 27), p1), p4);
             at += 8;
         }
         if (at + 4 <= this.tail.len()) {
-            value = rotate(value ^ (uint64(little(this.tail, at, 4)) * p1), 23) * p2 + p3;
+            value = wrappingAdd(
+                wrappingMultiply(rotate(value ^ wrappingMultiply(uint64(little(this.tail, at, 4)), p1), 23), p2),
+                p3,
+            );
             at += 4;
         }
         while (at < this.tail.len()) {
-            value = rotate(value ^ (uint64(this.tail[at]) * p5), 11) * p1;
+            value = wrappingMultiply(rotate(value ^ wrappingMultiply(uint64(this.tail[at]), p5), 11), p1);
             at += 1;
         }
-        value = (value ^ (value >> 33)) * p2;
-        value = (value ^ (value >> 29)) * p3;
+        value = wrappingMultiply(value ^ (value >> 33), p2);
+        value = wrappingMultiply(value ^ (value >> 29), p3);
         return uint32(value ^ (value >> 32));
     }
 }

@@ -66,6 +66,13 @@ Use static bits at specialization only. Apply section 3 to a class without a nat
 
 **Divergence.** A native diverging expression coerces to `Infallible`. If the checked call has no normal successor, emit its failure and release edges and finish the impossible success path with `unreachable!()`. A broken native promise must never lead to unchecked execution.
 
+**Floating literals.** Spell finite f32 and f64 constants from their
+selected bits with the platform decimal formatter. Preserve signed zero.
+Include a suffix for single precision and where a method receiver needs
+an explicit type. Add a decimal point to an unsuffixed integral spelling
+without an exponent. Keep the original bits for infinities, NaN payloads
+and both short formats.
+
 **Small numbers.** `numbers/small.rs` owns both encodings. Use the
 rounded bits in `Program` for a constant. Convert a runtime value from
 the exact integer or from the sign, significand and exponent of its
@@ -197,8 +204,8 @@ A slice uses the loan forms of part 3. No element borrow grants ownership of a V
 | `at[i]` | evaluate once, honor Bound and its error route, then use the checked element |
 
 - Use safe indexing after the required Bound or on a proven position. A missing proof gives no unchecked native right. Use `swap` for exchange. Use `get_disjoint_mut` only for simultaneously live elements with established disjoint rights.
-- **Subscripts.** `emit/operations/list` writes the checked failure at Bound, before any later work. `emit/expressions/places` follows only the exact `ElementStep.bound` of a selection. Keep the iterator reference for a traversal. Otherwise `tree/expression.Element` records the owner, saved index, access mode and any row 25 premise. A missing bound denotes a statically valid selection. `printer/code` writes `xs[i as usize]` for lists, arrays and slices after the required check or static proof. Let the selected place inherit only its owner's access requirements in `printer/access`. Never derive an address from a cast or element stride. The element is a place through its last field, store or reborrow. There is no second failure or selection statement.
-- **Row 25.** Only a linked Below Bound that can fail, explicitly acknowledged in an ordinary build, permits this single subscript to use `get_unchecked` or `get_unchecked_mut`. Keep the site on the element. In a test build keep the Bound and ordinary indexing. Never infer a premise from a matching index, adjacent instruction, enclosing expression or routine. `emit/routine` records the presence of a selected exception in its own expression range on its calling convention. `printer/module` places just that routine and its generated entries in a private sibling module, reachable by its original internal path. There is no callable unchecked indexing helper. Evaluate the selected owner and saved index outside the exceptional operation. The source author guarantees this index is below this length, and checked loan rights still govern mutability. Write this premise and site at the access. A false premise can cause undefined behavior. Keep every other access subject to its own proof.
+- **Subscripts.** `emit/operations/list` writes the checked failure at Bound, before any later work. `emit/expressions/places` follows only the exact `ElementStep.bound` of a selection. Keep the iterator reference for a traversal. Otherwise `tree/expression.Element` records the owner, saved index and fixed-array flag. A missing bound denotes a statically valid selection. `printer/code` writes `xs[i as usize]` for lists, arrays and slices after the required check or static proof. Let the selected place inherit only its owner's access requirements in `printer/access`. Never derive an address from a cast or element stride. The element is a place through its last field, store or reborrow. There is no second failure or selection statement.
+- An acknowledged subscript can omit its own language check in an ordinary build. Keep the corresponding Bound in a test build. In both modes use safe Rust indexing. Never infer a right to use an unchecked Rust operation. Preserve every other check, the order of the owner and selector and the site of each retained failure.
 
 - For list replacement use section 7.
 - A `Vec` in Rust can have at most `isize::MAX` bytes. Counts of the language are `uint32`. Keep the count representable before a growth, including append, and at native entry. Never truncate it. Exceeding this range is exhausted storage. End the process without a catchable error.

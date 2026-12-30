@@ -135,7 +135,12 @@ export function openItems(source) {
 }
 
 // As `for await`, accept an iterable that offers only the synchronous protocol.
+// Delegation awaits each of its values and forwards the return.
 export function openAsyncItems(source) {
     const open = source[Symbol.asyncIterator];
-    return open === undefined || open === null ? source[Symbol.iterator]() : open.call(source);
+    return open === undefined || open === null ? delegated(source) : open.call(source);
+}
+
+async function* delegated(source) {
+    yield* source;
 }

@@ -4,6 +4,8 @@ import {
     opAdd,
     opSubtract,
     opMultiply,
+    opNegate,
+    opPower,
     opDivide,
     opRemainder,
 } from "../../syntax/tokens/operators.js";
@@ -68,6 +70,16 @@ import {
     implicitlyCopyable,
 } from "./standard.js";
 
+export class WrappingOperator implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly operator: NumericOperator;
+
+    constructor(name: string, operator: NumericOperator) {
+        this.name = name;
+        this.operator = operator;
+    }
+}
+
 class Operation implements ImplicitlyCopyable {
     readonly name: string;
 
@@ -104,6 +116,11 @@ export const attrPacked = new CoreMarker("packed", 5);
 
 const comptimeOperation = new Operation("comptime");
 const codeOperation = new Operation("code");
+const wrappingAdd = new WrappingOperator("wrappingAdd", opAdd);
+const wrappingSubtract = new WrappingOperator("wrappingSubtract", opSubtract);
+const wrappingMultiply = new WrappingOperator("wrappingMultiply", opMultiply);
+const wrappingNegate = new WrappingOperator("wrappingNegate", opNegate);
+const wrappingPower = new WrappingOperator("wrappingPower", opPower);
 const operatorTable = new Operation("operators");
 const patternOperation = new Operation("is");
 const shapeOperation = new Operation("has");
@@ -153,6 +170,7 @@ const dropDecorator = new Decoration("drop");
 const finishDecorator = new Decoration("finish");
 
 type Meaning =
+    | WrappingOperator
     | Primitive
     | NumericDomain
     | Library
@@ -201,6 +219,10 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isPlain(): boolean {
         return is<PlainCapability>(this.meaning);
     }
+    wrapping(): WrappingOperator | null {
+        return is<WrappingOperator>(this.meaning) ? this.meaning : null;
+    }
+
     operatorRequirement(): NumericOperator | null {
         return is<NumericOperator>(this.meaning) ? this.meaning : null;
     }
@@ -349,7 +371,7 @@ export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | nul
         return null;
     }
     const meaning = binding.meaning;
-    if (is<Decoration | CoreMarker | Primitive>(meaning)) {
+    if (is<Decoration | CoreMarker | Primitive | WrappingOperator>(meaning)) {
         return null;
     }
     if (is<Operation>(meaning) && !binding.isCharacter() && !meaning.same(comptimeOperation)) {
@@ -383,6 +405,9 @@ function spelling(meaning: Meaning): string {
         return meaning.name();
     }
     if (is<Primitive>(meaning)) {
+        return meaning.name;
+    }
+    if (is<WrappingOperator>(meaning)) {
         return meaning.name;
     }
     if (is<Operation>(meaning)) {
@@ -431,6 +456,11 @@ export class CoreCatalog {
         this.declare(patternOperation, "lang:basics");
         this.declare(shapeOperation, "lang:comptime");
         this.declare(constructorBound, "lang:comptime");
+        this.declare(wrappingAdd, "lang:arithmetic");
+        this.declare(wrappingSubtract, "lang:arithmetic");
+        this.declare(wrappingMultiply, "lang:arithmetic");
+        this.declare(wrappingNegate, "lang:arithmetic");
+        this.declare(wrappingPower, "lang:arithmetic");
         this.declare(operatorTable, "lang:arithmetic");
         this.declare(comptimeOperation, "lang:comptime");
         this.declare(codeOperation, "lang:comptime");

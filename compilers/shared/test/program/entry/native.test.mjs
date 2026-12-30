@@ -116,7 +116,7 @@ export function main(): void {
     plain();
 }
 `);
-    const found = reaching(program, api.startsTask(api.callers(program)));
+    const found = reaching(program, api.startsTask(program));
     for (const name of ["step", "load", "start", "drop", "clear", "main"]) {
         assert.ok(found.bodies.includes(name), name);
     }
@@ -156,7 +156,7 @@ export function main(): void {
     drops(b => b);
 }
 `);
-    const found = reaching(program, api.startsTask(api.callers(program)));
+    const found = reaching(program, api.startsTask(program));
     for (const name of ["begins", "busy", "draw", "main"]) {
         assert.ok(found.bodies.includes(name), name);
     }
@@ -178,7 +178,7 @@ export function gives(): (f: (b: boolean) => void) => void { return f => { f(tru
 export function own(): int32 { const f = (n: int32): int32 => n; return f(1); }
 `;
     const program = compile(text, { library: true });
-    const found = reaching(program, api.startsTask(api.callers(program)));
+    const found = reaching(program, api.startsTask(program));
     assert.deepEqual(
         ["given", "gives", "own"].map(name => found.bodies.includes(name)),
         [true, false, false],
@@ -216,7 +216,7 @@ export function count(items: Item[]): uint32 { return items.len(); }
 `,
         { library: true },
     );
-    const found = reaching(program, api.usesText(program, api.callers(program), "marked"));
+    const found = reaching(program, api.usesText(program, "marked"));
     assert.ok(found.bodies.includes("clear"));
     assert.ok(found.bodies.includes("empty"));
     assert.ok(!found.bodies.includes("count"));
@@ -231,7 +231,7 @@ function element(at: uint32): string { return rows[at]; }
 function calls(): string { return direct(); }
 export function main(): void { other(); element(0); calls(); }
 `);
-    const found = reaching(program, api.usesText(program, api.callers(program), "marked"));
+    const found = reaching(program, api.usesText(program, "marked"));
     assert.deepEqual(found.bodies, ["calls", "direct", "element", "main"]);
 });
 
@@ -545,7 +545,7 @@ export function main(): void {
 // Every answer that differs from the second calculation. Each client has its own program of the same case.
 function differences(program, other) {
     const found = [],
-        started = api.startsTask(api.callers(program)),
+        started = api.startsTask(program),
         frames = api.frames(program),
         callees = [];
     for (const body of range(api.bodyCount(program))) {
@@ -610,7 +610,7 @@ export function f(a: int32[]): int32 {
     const program = compile(text, { library: true }),
         other = compile(text, { client: slow, library: true });
     const body = at(bodiesOf(program), "f");
-    assert.equal(api.bodyReaches(api.startsTask(api.callers(program)), body), false);
+    assert.equal(api.bodyReaches(api.startsTask(program), body), false);
     const marks = api.stays(program, body);
     for (const row of range(api.operationCount(program, body))) {
         assert.equal(api.marked(marks, row), false);

@@ -36,6 +36,7 @@ import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../core/operations/tra
 import type { Verified } from "../../core/bodies/verified.js";
 import { Replace } from "../../core/bodies/release.js";
 import { Error, is, type mut } from "../../platform/core.js";
+import { IntegerOverflow } from "../../types/domains/arithmetic.js";
 import { compareExternal, type Fault, PlainSubject, platformPower } from "../../types/domains/operators.js";
 import type { Account } from "../state/account.js";
 import { Captures, Growth, Discarding, Draining, Elements, Selected, Steps } from "../state/activity.js";
@@ -202,7 +203,8 @@ function simple(
         is<Bound>(operation) ||
         is<Test>(operation)
     ) {
-        return compute(machine, source, code, operation);
+        const result = compute(machine, source, code, operation);
+        return is<IntegerOverflow>(result) ? new Prohibited(machine.keepTrail(source), false, null) : result;
     }
     if (is<Parts>(operation)) {
         return divide(machine, source, account, code, operation);

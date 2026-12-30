@@ -1,3 +1,4 @@
+import { wrappingAdd } from "lang:arithmetic";
 import { replace } from "../ownership";
 import { Atomic } from "../atomic";
 import { Mutex } from "../mutex";
@@ -48,7 +49,7 @@ export class List<F> {
             throw new Error("Listener limit reached");
         }
         const id = this.next;
-        this.next += 1;
+        this.next = wrappingAdd(this.next, 1);
         return id;
     }
 

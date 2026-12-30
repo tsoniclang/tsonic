@@ -109,7 +109,10 @@ export class Binary {
     floating: boolean;
     text: boolean;
 
-    constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null) {
+    readonly modular: boolean;
+
+    constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null, modular: boolean) {
+        this.modular = modular;
         this.left = move(left);
         this.operator = operator;
         this.right = move(right);
@@ -270,7 +273,10 @@ export class Cast {
     readonly truncating: boolean;
     via: string;
 
-    constructor(type: Type, symbol: string, value: owned<Operand>, truncating: boolean) {
+    readonly modular: boolean;
+
+    constructor(type: Type, symbol: string, value: owned<Operand>, truncating: boolean, modular: boolean) {
+        this.modular = modular;
         this.type = type;
         this.symbol = symbol;
         this.value = move(value);

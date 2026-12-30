@@ -1,6 +1,6 @@
 /** [lld]
- * Discharge each dependent integer check once per selected instance before inactive
- * operations are removed. Visit constant operations in both arms, including nested ones.
+ * Discharge a dependent integer overflow check once for each instance that retains
+ * the operation. An arm removed by a constant choice has no dependent check there.
  * Report IntegerOverflow from pair or single at its origin with the selected domain and
  * the instantiation site. Preserve the existing shift and bounds findings independently.
  * Owns: Repartition the tests that are left and discharge delayed checks on actual inputs
@@ -20,6 +20,7 @@ import type { OperationRow } from "../core/operations/operation.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { IntegerOverflow } from "../types/domains/arithmetic.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation/formation.js";
 import type { NumericBits } from "../platform/bits.js";
@@ -37,6 +38,7 @@ export class Locations implements ImplicitlyCopyable {
 }
 
 export interface Sites {
+    operation(origin: Origin): Span;
     shift(origin: Origin): Locations;
     index(row: Bound, origin: Origin): Locations;
     part(origin: Origin, input: uint32): Locations;
@@ -53,6 +55,11 @@ export class Dimensions {
     readonly site: Span;
 
     constructor(constants: Arena<Constant>, sites: Sites, site: Span) {
+        design();
+    }
+
+    /** [lld] Report an unrepresentable result at the arithmetic operation with this instance as context. */
+    overflow(issue: IntegerOverflow, origin: Origin, reports: mut<Reports>): void {
         design();
     }
 

@@ -69,6 +69,8 @@ export function varies(types: Types, bodies: List<Body>, constants: Arena<Consta
 export class Template {
     readonly whole: Part;
     readonly range: Range;
+    /** [lld] Ask again for a type partition or a choice whose truth can depend
+     * on a static argument, including an integer used through a comparison. */
     readonly undecided: boolean;
 
     constructor(types: Types, whole: owned<Part>, constants: Arena<Constant>, range: Range) {

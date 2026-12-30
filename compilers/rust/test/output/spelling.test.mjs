@@ -155,13 +155,26 @@ test("both nestings of floating operations and comparisons", () => {
 
 test("literal bits survive negative zero, a decimal tie and a large integer", () => {
     const { project, diagnostic } = emit(`
+export function fraction(): float64 { return 1.5; }
+export function roundSingle(): float32 { return 0.1; }
+export function subnormal(): float64 { return 4.94e-324; }
+export function smallestSingle(): float32 { return 1.40129846e-45; }
+export function largest(): float64 { return 1.7976931348623157e308; }
 export function negative(): float64 { return -0.0; }
 export function tie(): float64 { return 1000000000000000.25; }
 export function large(): uint64 { return 18446744073709551615; }`);
     assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /\b1\.5\b/);
+    assert.doesNotMatch(code, /f(?:32|64)::from_bits\(/);
     runClient(
         project,
         `fn main() {
+        assert_eq!(library::fraction().to_bits(), 1.5f64.to_bits());
+        assert_eq!(library::roundSingle().to_bits(), 0.1f32.to_bits());
+        assert_eq!(library::subnormal().to_bits(), 1);
+        assert_eq!(library::smallestSingle().to_bits(), 1);
+        assert_eq!(library::largest().to_bits(), f64::MAX.to_bits());
         assert_eq!(library::negative().to_bits(), 1u64 << 63);
         assert_eq!(library::tie().to_bits(), 1000000000000000.25_f64.to_bits());
         assert_eq!(library::large(), u64::MAX);
@@ -230,7 +243,7 @@ test("name a part before the hundredth nested operation", () => {
     );
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path.endsWith("/m0.rs")).text;
-    const additions = body.split("\n").map(line => line.match(/\.wrapping_add\(/g)?.length ?? 0);
+    const additions = body.split("\n").map(line => line.match(/ \+ /g)?.length ?? 0);
     assert.equal(Math.max(...additions), 99);
     assert.equal(
         additions.reduce((a, b) => a + b),
@@ -275,8 +288,8 @@ test("scalar calls and direct results use their granted expressions", () => {
         export function calc(n: int32): int32 { return triple(n) + triple(n + 1); }`);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.match(body, /return \(\w+\)\.wrapping_mul\(3i32\);/);
-    assert.match(body, /return .*\.wrapping_add\(/);
+    assert.match(body, /return \(?\w+ \* 3i32\)?;/);
+    assert.match(body, /return .* \+ /);
     assert.equal(body.match(/crate::main::\w+\(/g)?.length, 2);
 });
 
@@ -307,7 +320,7 @@ test("the loop index leaves an input named at visible", () => {
     const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.match(code, /fn total\(at: i32,/);
     assert.match(code, /let Some\(\(ts0_at, /);
-    assert.match(code, /\.wrapping_add\(at\)/);
+    assert.match(code, / \+ at\b/);
 });
 
 test("a field named stride coexists with the identity byte and a Rust keyword", () => {

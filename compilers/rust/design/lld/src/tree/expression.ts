@@ -151,14 +151,13 @@ export class Load implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Native indexing uses an already selected owner and saved index. Its access follows the enclosing place. */
 export class Element implements ImplicitlyCopyable {
     packed: boolean;
     readonly list: Id<Expression>;
     readonly index: Id<Expression>;
-    readonly mutable: boolean;
     readonly fixed: boolean;
-    readonly premise: string | null;
-    constructor(list: Id<Expression>, index: Id<Expression>, mutable: boolean, premise: string | null, fixed: boolean) {
+    constructor(list: Id<Expression>, index: Id<Expression>, fixed: boolean) {
         design();
     }
 }

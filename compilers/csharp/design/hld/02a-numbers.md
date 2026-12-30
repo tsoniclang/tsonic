@@ -5,6 +5,15 @@ Dispatch on NumericDomain, NumericOperator and ArithmeticPolicy even
 where the SDK would promote or mask operands. Use ConversionRule for
 casts and Relation with CompareSubject for comparisons.
 
+Emit a finite float or double as a decimal that reads back to the same
+bits at its selected width, including signed zero. Use the platform
+formatter on the selected bits. Include the float suffix or a decimal
+point where necessary. Use the same spelling for attribute arguments.
+Keep bit construction for non-finite data and the two short formats.
+Attributes require constant expressions, so use the named CLR constants
+for NaN and infinities there. A unary sign preserves a float or double
+without a conversion. Preserve explicit conversions and rounding.
+
 | Selection | C# implementation |
 | --- | --- |
 | Positive, Negate, Complement | `+x`, `-x`, `~x` at the selected width |

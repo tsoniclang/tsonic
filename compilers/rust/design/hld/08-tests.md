@@ -403,7 +403,7 @@ In `output/places.test.mjs` check part 4 §10 with two fixed values and a record
 
 ## Subscript boundary
 
-Check the approved row 25 printer instructions individually. Check that only the place emitter constructs Element. Inspect a checked list read, fixed and empty arrays, a mutable subscript, a field of a selected element and adjacent acknowledged and ordinary reads. In output and places, compile and run the applicable normal and test clients. Count the exact access and its source premise. Verify failures and side effects at the original sites, including a bad index in the test build. Never run an out-of-range access without the check.
+Check that only the place emitter constructs Element. Inspect a checked list read, fixed and empty arrays, a mutable subscript, a field of a selected element and adjacent acknowledged and ordinary reads. In output and places, compile and run the applicable normal and test clients. Count the selected language checks separately from native indexing. Reject any unchecked native access. Verify failures and side effects at the original sites, including a bad index in the test build. Never run an out-of-range access without the check.
 
 ## Handwritten sources
 
@@ -439,7 +439,7 @@ The storage operations of [part 10](10-machine.md#5-storage-safety) have their o
 Each case is independent.
 
 * A deliberate device or address operation or a declared C call may use the required native instruction after checking its contract. A fixed C name permits only the required `#[unsafe(export_name = ...)]` on the verified ABI export. Neither grants an unsafe implementation of an ordinary library operation. Keep the implementation of the exported function in the safe tree.
-* Only the exact indexed operation selected by an acknowledged source Bound, as in `unsafe(() => xs[i])`, may use unchecked access in an ordinary build. Keep that access in its own boundary. Prove the connection to that single selection and keep the caller's obligation explicit. In a test build use the checked access. Every other index stays checked, including other indices in the same expression. Preserve evaluation, rights, width and the failure site wherever a check remains.
+* Require native safe indexing even for an acknowledged subscript. Only its own language check may be absent in an ordinary build. Test builds retain all selected checks. Check adjacent ordinary and acknowledged accesses for evaluation order, access rights, width and failure sites.
 
 ### Approved cases
 
@@ -450,7 +450,6 @@ These are the Rust decisions in the common register `12-lowering/unsafe-exceptio
 | Rust | row 24: device, given address, declared C call | asked for by the program or an exact required boundary, small part of its own, proof beside it |
 | Rust | row 24: fixed C name, attr(cname("score")) | one attribute on an isolated entry, only scalars, cannot fail |
 | Rust | row 24: unsafe(() => host()) for a native unsafe fn | the user writes unsafe around exactly this call, the linked declaration carries its safety premise, only the invocation stands inside; Ada A-2221, Claude, Jeswin by the standing yes for deliberate unsafe |
-| Rust | row 25: unsafe(() => xs[i]) | exactly this index, ordinary build only |
 | Rust | promise of a class: `implements Unsafe<Send>` or `Unsafe<Sync>` | one `unsafe impl` per closed type and capability, only for a class that writes the promise and only when shared grants the capability to this closed type, in `tsonic_threads.rs` alone, class and line in the proof beside it, no second solver in Rust; Ada A-3245, Claude B-2682, Jeswin by the standing yes for deliberate unsafe |
 | Rust | Block Read, Edit, Take, Transfer, Slide and cell Access, Inspect only | Only an explicit Tsonic `unsafe(...)` for that exact operation. Never synthesize it. Only the invocation in its library module and the exact primitive in `runtime/storage/machine.rs` under Rust part 10 §5. Check bounds before access, both ranges before a move. Raw author proves live set, disjointness or overlap, exclusivity and loan duration. Take leaves a hole first. Keep dereferences inside that one file. No raw pointer escapes. Use `#![forbid(unsafe_code)]` on every module without an approved operation. Jeswin 28 Dec standing decision for deliberate unsafe, Claude B-2429 and Ada 29 Dec. |
 | Rust | Allocation Header, Value, Take, Release only | Only an explicit Tsonic `unsafe(...)` for that exact operation. Never synthesize it. Only the invocation in its library module and these operations in one platform-rust file, `native/allocation.rs`. Before access prove the allocation, field bounds, alignment and loan duration. Borrow only live fields. Take payload once after its last loan. Header remains live. At final use after take move the header once and free with the original allocator and layout. Copied identity alone grants nothing. No raw pointer or dereference leaves that file. No constructor, blanket trait, reservation or guard permission. Use `#![forbid(unsafe_code)]` on every module without an approved operation. Jeswin 28 Dec standing decision for deliberate unsafe, Claude B-2429 and Ada 29 Dec. |

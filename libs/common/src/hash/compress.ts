@@ -1,3 +1,4 @@
+import { wrappingAdd } from "lang:arithmetic";
 type Word = uint32 | uint64;
 
 function rotate<T extends Word>(x: T, n: uint32, width: uint32): T {
@@ -30,7 +31,7 @@ export function compress<T extends Word>(state: mut<T[8]>, words: mut<T[16]>, co
                 rotate(y, uint32(small ? 19 : 61), width) ^
                 (y >> (small ? 10 : 6));
             const prior = words[(i - 7) & 15];
-            words[index] += s0 + prior + s1;
+            words[index] = wrappingAdd(words[index], wrappingAdd(wrappingAdd(s0, prior), s1));
         }
         const sum1 =
             rotate(e, uint32(small ? 6 : 14), width) ^
@@ -42,23 +43,23 @@ export function compress<T extends Word>(state: mut<T[8]>, words: mut<T[16]>, co
             rotate(a, uint32(small ? 22 : 39), width);
         const choose = (e & f) ^ (~e & g);
         const majority = (a & b) ^ (a & c) ^ (b & c);
-        const first = h + sum1 + choose + constants[i] + words[index];
-        const second = sum0 + majority;
+        const first = wrappingAdd(wrappingAdd(wrappingAdd(wrappingAdd(h, sum1), choose), constants[i]), words[index]);
+        const second = wrappingAdd(sum0, majority);
         h = g;
         g = f;
         f = e;
-        e = d + first;
+        e = wrappingAdd(d, first);
         d = c;
         c = b;
         b = a;
-        a = first + second;
+        a = wrappingAdd(first, second);
     }
-    state[0] += a;
-    state[1] += b;
-    state[2] += c;
-    state[3] += d;
-    state[4] += e;
-    state[5] += f;
-    state[6] += g;
-    state[7] += h;
+    state[0] = wrappingAdd(state[0], a);
+    state[1] = wrappingAdd(state[1], b);
+    state[2] = wrappingAdd(state[2], c);
+    state[3] = wrappingAdd(state[3], d);
+    state[4] = wrappingAdd(state[4], e);
+    state[5] = wrappingAdd(state[5], f);
+    state[6] = wrappingAdd(state[6], g);
+    state[7] = wrappingAdd(state[7], h);
 }

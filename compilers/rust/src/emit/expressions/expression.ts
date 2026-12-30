@@ -24,7 +24,6 @@ import {
     Builtin,
     Captured,
     Cloned,
-    Element,
     Excluded,
     type Expression,
     Global,
@@ -118,6 +117,7 @@ import {
     bindValue,
     borrowPlace,
     coercedItem,
+    indexedPlace,
     observe,
     ownerValue,
     projectionPlace,
@@ -418,7 +418,7 @@ function writeProjection(
     const event = eventAt(page.body, part.bounds);
     checkBound(frame, page, event, value);
     proceed(frame, page, part.bounds);
-    return frame.expression(new Element(value, index, node.base.mode.mutable(), null, fixed));
+    return indexedPlace(frame, value, index, fixed);
 }
 
 function writeTypeTest(frame: mut<Frame>, page: Source, id: ExpressionRef, node: TypeTest<Use>): ExpressionId | null {

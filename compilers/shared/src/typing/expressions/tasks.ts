@@ -1,3 +1,4 @@
+import type { WrappingOperator } from "../../names/declarations/core.js";
 import type { Primitive } from "../../names/declarations/standard.js";
 import type { Apply } from "../calls/application.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -151,6 +152,28 @@ export class Through implements ImplicitlyCopyable {
 }
 
 // Infer the element from the first input. A null primitive denotes whole-place replacement.
+export class WrappingInput implements ImplicitlyCopyable {
+    readonly invocation: Invocation;
+    readonly declaration: WrappingOperator;
+    readonly type: TypeId | null;
+    readonly rightFirst: boolean;
+    readonly first: ExpressionId | null;
+
+    constructor(
+        invocation: Invocation,
+        declaration: WrappingOperator,
+        type: TypeId | null,
+        rightFirst: boolean,
+        first: ExpressionId | null,
+    ) {
+        this.invocation = invocation;
+        this.declaration = declaration;
+        this.type = type;
+        this.rightFirst = rightFirst;
+        this.first = first;
+    }
+}
+
 export class FirstInput implements ImplicitlyCopyable {
     readonly invocation: Invocation;
     readonly type: TypeId | null;
@@ -346,6 +369,7 @@ export type Task =
     | Subscript
     | Then
     | Otherwise
+    | WrappingInput
     | FirstInput
     | ReceiverChoice
     | Method

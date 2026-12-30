@@ -1,4 +1,8 @@
 /** [lld]
+ * At an application, propagate constant scalar inputs through pure operations and
+ * immutable transfers. Feed their comparisons into the same truth and choice walk
+ * as a static boolean. A fault, overflow or unknown input supplies no answer. Keep
+ * the deciding operation for its own checks. Never demand a call to decide an arm.
  * Owns: Walk the blocks of a template with the closed types: which operations can run
  * Excludes: Asking about a type, writing rows, joining paths
  */

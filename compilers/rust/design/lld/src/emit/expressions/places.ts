@@ -12,6 +12,17 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Location, Use } from "@program/targets/control/events";
 import type { BindingRef } from "@core/bodies/structure";
 
+/** [lld] The sole constructor of a Rust indexed place, shared by projection and saved-index paths.
+ * Use the original selector once. The caller has consumed its own Bound or static proof. */
+export function indexedPlace(
+    frame: mut<Frame>,
+    owner: ExpressionId,
+    index: ExpressionId,
+    fixed: boolean,
+): ExpressionId {
+    design();
+}
+
 /** [lld] Resolve the native reference representation of a selected field, call, machine projection or binding before copying or comparing it. */
 export function readAddress(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
     design();

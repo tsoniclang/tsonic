@@ -77,6 +77,11 @@ export class DimensionSites implements Sites {
         design();
     }
 
+    /** [lld] The entire operation, including a unary operator and its operand. */
+    operation(origin: Origin): Span {
+        design();
+    }
+
     shift(origin: Origin): Locations {
         design();
     }

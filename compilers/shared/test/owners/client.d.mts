@@ -244,6 +244,9 @@ export class Bindings {
     instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null;
 }
 export function fitInteger(bits: NumericBits, source: NumericDomain, destination: NumericDomain): NumericBits | null;
+export class IntegerOverflow {
+    readonly domain: NumericDomain;
+}
 export class Calculation {
     private readonly brand: void;
     takeFault(this: mut<Calculation>): Fault | null;
@@ -257,11 +260,10 @@ export class Calculation {
     ): boolean;
     calculate(
         this: mut<Calculation>,
-        operator: NumericOperator,
-        domain: NumericDomain,
+        operation: NumericOperation,
         first: NumericBits,
         second: NumericBits | null,
-    ): NumericBits | null;
+    ): NumericBits | IntegerOverflow | null;
     convert(
         this: mut<Calculation>,
         bits: NumericBits,

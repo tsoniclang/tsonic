@@ -21,20 +21,22 @@ import {
     ListAction,
     MachineTarget,
     ReplaceValue,
+    Resize,
     cloneOf,
     errorNativeError,
-    type interiorEnclose,
+    interiorEnclose,
     listAppendOwned,
-    type listInsert,
+    listInsert,
     listPop,
-    type listPush,
-    type storagePut,
+    listPush,
+    storagePut,
     validMachineShape,
     validWord,
     Storage,
 } from "@core/operations/machine";
 import { pointerClass } from "../../layout/class.js";
 import type { TypeId } from "@types/rows/type-rows";
+import type { Types } from "@types/formation/formation";
 
 function instruction(
     target: MachineTarget,

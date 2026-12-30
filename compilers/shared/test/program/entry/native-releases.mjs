@@ -44,7 +44,7 @@ function quiet(): void {}
 function release(): void { const error = get(); }
 export function main(): void { release(); ${use} }`;
             const program = compile(text, { native, named });
-            const found = reaching(program, api.startsTask(api.callers(program)));
+            const found = reaching(program, api.startsTask(program));
             assert.equal(found.release("Problem"), expected, use);
             assert.equal(found.bodies.includes("release"), expected, use);
             assert.deepEqual(differences(program, compile(text, { client: slow, native, named })), [], use);
@@ -64,7 +64,7 @@ export function main(): void { release(); ${use} }`;
         ]) {
             const text = `import { source } from "./native"; export function main(): void { ${body} }`;
             const program = compile(text, { native, named });
-            const found = reaching(program, api.startsTask(api.callers(program)));
+            const found = reaching(program, api.startsTask(program));
             assert.equal(found.bodies.includes("main"), expected, body);
             assert.deepEqual(differences(program, compile(text, { client: slow, native, named })), [], body);
         }
@@ -87,9 +87,6 @@ export function main(): void { counts(); prints(); }
 `,
             { native, named },
         );
-        assert.deepEqual(reaching(program, api.usesExternal(program, api.callers(program), "count")).bodies, [
-            "counts",
-            "main",
-        ]);
+        assert.deepEqual(reaching(program, api.usesExternal(program, "count")).bodies, ["counts", "main"]);
     });
 }
