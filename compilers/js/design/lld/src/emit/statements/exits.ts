@@ -19,11 +19,6 @@ export function jump(frame: mut<Frame>, source: Source, id: StatementRef, again:
     design();
 }
 
-/** [lld] Whether control can go on after the statement. Follow the last child of a Sequence and both parts of a Protected. A return, throw or close body ends it. The facts of a constructor also lead a return to the end of the body, so they do not decide this. */
-export function continues(source: Source, id: StatementRef): boolean {
-    design();
-}
-
 /** [lld] Take the left outcome at the supplied leave point and return its selected pending payload home, if any. The statement owns the departure, independently of its destination. */
 export function depart(frame: mut<Frame>, source: Source, point: Point): BindingRef | null {
     design();

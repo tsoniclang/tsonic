@@ -1,3 +1,4 @@
+import type { StatementRef } from "@core/bodies/structure";
 import type { Source } from "./frame/source.js";
 import type { RoutineForm } from "../tree/routine.js";
 /** [lld] Emit one native routine from a closed selected body. No code or binding scan precedes the five reads. */
@@ -19,5 +20,10 @@ export function routineForm(source: Source): RoutineForm {
 
 /** [lld] At a published entry validate both 128-bit integer domains and observe owned task arguments before body work or returning an unopened producer. */
 function observeInputs(frame: mut<Frame>, source: Source): void {
+    design();
+}
+
+/** [lld] Whether control can go on after the statement. Follow the last child of a Sequence and both parts of a Protected. A return, throw or close body ends it. The facts of a constructor also lead a return to the end of the body, so they do not decide this. */
+function continues(source: Source, id: StatementRef): boolean {
     design();
 }
