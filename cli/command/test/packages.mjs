@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { casesOf, exercise } from "./cases.mjs";
 
-// `newModules` counts the modules of the entries that `new` writes, with those of the driver. The backend supplies the files of its package, what it prints for the next step, and how to run that step.
+// `newModules` counts the modules of the entries that `new` writes, with those of the driver, `libraryModules` those of a library, without a driver. The backend supplies the files of its package, what it prints for the next step, and how to run that step.
 export function checkPackages(folder, target) {
     const { command, start } = target;
     const cases = casesOf(scenarios(target));
@@ -102,7 +102,7 @@ $ build
 `;
 }
 
-function libraryAndFailureScenarios(name, next, setup, newModules) {
+function libraryAndFailureScenarios(name, next, setup, libraryModules) {
     return `
 == a new library is checked
 $ new --library acme
@@ -112,7 +112,7 @@ $ new --library acme
 ${setup}
 = 0
 $ check
-> Checked ${newModules + 1} modules
+> Checked ${libraryModules + 1} modules
 = 0
 $ build
 ! This package is a library. It is installed with its sources, so there is nothing to build. Use check.
@@ -133,6 +133,6 @@ $ @run
 `;
 }
 
-const scenarios = ({ name, version, handbook, next, newModules }, setup = help(name, handbook)) =>
+const scenarios = ({ name, version, handbook, next, newModules, libraryModules }, setup = help(name, handbook)) =>
     runningScenarios(name, version, next, setup, newModules) +
-    libraryAndFailureScenarios(name, next, setup, newModules);
+    libraryAndFailureScenarios(name, next, setup, libraryModules);

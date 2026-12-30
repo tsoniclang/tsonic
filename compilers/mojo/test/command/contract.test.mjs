@@ -15,10 +15,13 @@ await checkContract((cwd, words, options) => launch(process.execPath, [invented]
 const { checkPackages } = await shared("packages.mjs");
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 // Common, platform and generated service sources that the settings of `new` and the driver request.
-const newModules = 126;
+const newModules = 128;
+// A library starts nothing and so needs no driver.
+const libraryModules = 57;
 checkPackages(folder, {
     name: "mojo",
     newModules,
+    libraryModules,
     version,
     handbook: "mojo",
     next: "mojo build -I out/mojo out/mojo/start.mojo -o app",

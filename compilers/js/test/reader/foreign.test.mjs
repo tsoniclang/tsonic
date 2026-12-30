@@ -194,7 +194,7 @@ export declare function run(value: int32): void;`,
         );
     make(`attr(${marker(quiet)}, { other: ${marker(lent)} });`, /^native\.ts:2:\d+ ATTR02 /);
     make("", /^native\.ts:3:\d+ EXTERNAL01 /);
-    make('attr(native({ fails: false, requires: "nothing" }));', /^native\.ts:\d+:\d+ EXTERNAL01 /);
+    make('attr(native({ fails: false, requires: "nothing" }));', /^native\.ts:\d+:\d+ EXTERNAL02 /);
     make(`attr(${marker(quiet)}, { value: ${marker(lent)}, value: ${marker(lent)} });`, /^native\.ts:2:\d+ ATTR02 /);
     make("attr(native({ fails: false, surprise: true }));", /^native\.ts:2:\d+ ATTR03 /);
 });

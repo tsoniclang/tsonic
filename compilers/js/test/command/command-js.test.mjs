@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { compilerIndex, loadCompiler } from "../../build/load-compiler.mjs";
 import { startText } from "../../build/first-command.mjs";
 import { unicodeError, unicodeSource } from "../support/mappings.mjs";
-import { command as program, installCommand, newModules, preludeModules } from "../support/project.mjs";
+import { command as program, installCommand, libraryModules, newModules, preludeModules } from "../support/project.mjs";
 
 const shared = path => import(new URL("../../../cli/command/test/" + path, import.meta.resolve("@tsonic/host/build")));
 const { casesOf, exercise, launch } = await shared("cases.mjs");
@@ -30,6 +30,7 @@ const { checkPackages } = await shared("packages.mjs");
 checkPackages(folder, {
     name: "js",
     newModules,
+    libraryModules,
     version,
     command,
     handbook: "javascript",
