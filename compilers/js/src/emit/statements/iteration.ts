@@ -1,41 +1,41 @@
 import type { Id } from "@base/identity/id";
 import { Binding } from "../../tree/binding.js";
 import { countOf } from "../values/slice.js";
-import { SliceShape, ArrayShape, ListShape, type Shape } from "../../layout/model/shape.js";
+import { ArrayShape, ListShape, type Shape, SliceShape } from "../../layout/model/shape.js";
 import { cell } from "../../layout/loans/forms.js";
-import { nativeStep, explicitWork } from "../cleanup/groups.js";
+import { explicitWork, nativeStep } from "../cleanup/groups.js";
 import {
-    signalExhausted as exhausted,
     signalClosed as closed,
-    signalYes,
-    signalNo,
-    signalLeft,
+    signalExhausted as exhausted,
     signalCompleted,
     signalFailed,
+    signalLeft,
+    signalNo,
+    signalYes,
 } from "@program/targets/control/bodies";
-
-import { quiet, writeSignal, complete } from "../cleanup/entries.js";
+import { complete, quiet, writeSignal } from "../cleanup/entries.js";
 import { IdList } from "@base/identity/list";
-import { type Loop, Cursor, Elements, Scalars, Producer, type Protocol, type Traversal } from "@core/bodies/statements";
-import { type uint32, type ImplicitlyCopyable, Error, type borrow, is, type mut } from "@platform/core";
+import { Cursor, Elements, type Loop, Producer, type Protocol, Scalars, type Traversal } from "@core/bodies/statements";
+import { Error, type ImplicitlyCopyable, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { CopyValue, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
-import { Element, type Expression } from "../../tree/expression.js";
-import { operatorLess, operatorAdd, operatorNot, operatorEqual, operatorAwait } from "../../tree/operator.js";
+import { Assign, Element, type Expression } from "../../tree/expression.js";
+import { runtimeOpen, runtimeOpenAsync } from "../../runtime/catalog.js";
+import { operatorAdd, operatorAwait, operatorEqual, operatorLess, operatorNot } from "../../tree/operator.js";
 import { Break, If } from "../../tree/statement.js";
 import { copied, same } from "../values/copy.js";
-import { suspend, resume } from "../suspension/resume.js";
+import { resume, suspend } from "../suspension/resume.js";
 import { decision, protectedOperation } from "../expressions/result.js";
 import { writeUse } from "../expressions/expression.js";
 import { eventAt } from "../frame/events.js";
 import {
-    binary,
-    reference,
-    integer,
-    nothing,
-    unary,
     type ExpressionId,
+    binary,
+    integer,
     invokeMember,
     member,
+    nothing,
+    reference,
+    unary,
 } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -246,14 +246,36 @@ export class Header implements ImplicitlyCopyable {
     }
 }
 
+// A library gives an iterable. The loop requests from its iterator, and an
+// early exit returns that iterator. So the owner that the loop has to end
+// becomes the iterator as soon as it is open.
+function opened(frame: mut<Frame>, source: Source, loop: Walk, iterable: ExpressionId): ExpressionId {
+    frame.enter();
+    let args = new IdList<Expression>();
+    args.append(iterable);
+    const open = frame.link.invoke(loop.waiting !== null ? runtimeOpenAsync : runtimeOpen, args);
+    const at = eventAt(source.body, loop.request);
+    const iterator = protectedOperation(frame, source, at, new Stored(open, null), false);
+    const owner = loop.source.save;
+    if (owner === null) {
+        return iterator.value;
+    }
+    const home = frame.homes.value(owner);
+    const install = frame.link.tree.addExpression(new Assign(home, iterator.value));
+    frame.effect(install);
+    return home;
+}
+
 export function request(frame: mut<Frame>, source: Source, loop: Walk, collection: Stored): Header {
     const protocol: borrow<Protocol<Use>> = loop.protocol;
     const type = source.body.expression(loop.source.expression).type;
     const shape = source.layout.shapes.at(type);
     const direct = nativeElements(frame, source, loop, shape);
-    const sequence = direct || is<Cursor<Use>>(protocol) ? collection.value : frame.keep(collection.value, "items");
-    frame.enter();
     const controlled = controlledRequest(frame, source, loop);
+    const foreign = controlled && is<Producer>(protocol) && source.layout.outside.gives(type);
+    const supply = foreign ? opened(frame, source, loop, collection.value) : collection.value;
+    const sequence = direct || is<Cursor<Use>>(protocol) ? supply : frame.keep(supply, "items");
+    frame.enter();
     if (!controlled) {
         nativeRequest(frame, source, loop);
     }

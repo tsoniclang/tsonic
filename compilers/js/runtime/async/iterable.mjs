@@ -128,3 +128,14 @@ export function itemsOf(sequence, change) {
         },
     };
 }
+
+// The iterator of a library's own iterable, for a loop that requests and closes by itself.
+export function openItems(source) {
+    return source[Symbol.iterator]();
+}
+
+// As `for await`, accept an iterable that offers only the synchronous protocol.
+export function openAsyncItems(source) {
+    const open = source[Symbol.asyncIterator];
+    return open === undefined || open === null ? source[Symbol.iterator]() : open.call(source);
+}

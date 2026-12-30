@@ -1,45 +1,48 @@
 import { type List, rowAt, rowCount } from "@platform/list";
-import { type ExpressionKind, Call } from "@core/bodies/expressions";
+import { Call, type ExpressionKind } from "@core/bodies/expressions";
 import { ExpressionRef } from "@core/bodies/structure";
 import type { Invocation } from "@program/targets/control/bodies";
-import type { Suspension, Event, Use } from "@program/targets/control/events";
+import type { Event, Suspension, Use } from "@program/targets/control/events";
 import { eventAt } from "../frame/events.js";
 import { Closed } from "../frame/closed.js";
 import { IdList } from "@base/identity/list";
 import {
+    Atomic,
+    ErrorAction,
+    Init,
+    Interior,
+    ListAction,
     type MachineTarget,
     ReplaceValue,
-    Storage,
-    storageAllocate,
-    storageRead,
-    storageEdit,
-    storageEnd,
-    Interior,
-    interiorEnclose,
-    interiorOpen,
-    Atomic,
-    Init,
-    ListAction,
-    listAppend,
-    listAppendOwned,
-    listSwap,
-    listLen,
-    listPop,
-    listRemove,
-    listClear,
     Resize,
-    SliceAction,
     ScalarUnit,
-    scalarCharCode,
-    scalarCode8,
-    scalarCode16,
-    ErrorAction,
+    SliceAction,
+    Storage,
     errorMessage,
     errorNativeError,
+    interiorEnclose,
+    interiorOpen,
+    listAppend,
+    listAppendOwned,
+    listClear,
+    listInsert,
+    listLen,
+    listPop,
+    listPush,
+    listRemove,
+    listSwap,
+    scalarCharCode,
+    scalarCode16,
+    scalarCode8,
+    storageAllocate,
+    storageEdit,
+    storageEnd,
+    storagePut,
+    storageRead,
 } from "@core/operations/machine";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Carrier } from "@types/rows/carrier";
-import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { ListShape } from "../../layout/model/shape.js";
 import type { RuntimeFunction } from "../../runtime/catalog.js";
 import type { InstanceId } from "@core/storage/key";
@@ -49,8 +52,8 @@ import { Arrow, Assign, Choice, type Expression } from "../../tree/expression.js
 import { copierOf } from "../values/copy.js";
 import { FaultSite, type Frame } from "../frame/frame.js";
 import {
-    create,
     type ExpressionId,
+    create,
     invoke2,
     member,
     nothing,
@@ -63,10 +66,11 @@ import { endAction } from "../cleanup/release.js";
 import { atomicArray } from "../values/word.js";
 import { Address, Stored } from "../frame/address.js";
 import { content } from "../values/place.js";
-import { countOf, sliceOf, Whole } from "../values/slice.js";
+import { Whole, countOf, sliceOf } from "../values/slice.js";
 import { inUnion } from "../values/union.js";
 import { remove } from "./list.js";
 import { arrayKind, instruction } from "./instruction.js";
+import type { Types } from "@types/formation/formation";
 
 function load(frame: mut<Frame>, item: Stored): ExpressionId {
     const key = item.key;
@@ -359,4 +363,25 @@ export function emitMachine(
         return new Stored(output === null ? nothing(frame.link.tree) : output, null);
     }
     return new Stored(scalar(frame, source, event, inputs, target), null);
+}
+
+// The type of the storage that a built-in operation fills with its input `index`.
+// An arm of a union takes the form of this type on its way in.
+export function storedInput(types: Types, target: MachineTarget, index: uint32): TypeId | null {
+    const operation = target.operation;
+    if (is<ReplaceValue>(operation)) {
+        return index === 1 ? target.type : null;
+    }
+    if (is<ListAction>(operation)) {
+        const action = operation.action;
+        const at: uint32 = is<Resize>(action) || listInsert.same(action) ? 2 : listPush.same(action) ? 1 : 0;
+        return at !== 0 && index === at ? types.argument(target.type, 0) : null;
+    }
+    const put = is<Storage>(operation) && storagePut.same(operation.action) && index === 2;
+    const enclose = is<Interior>(operation) && interiorEnclose.same(operation.action) && index === 0;
+    if (!put && !enclose) {
+        return null;
+    }
+    const carrier = types.carrier(target.type);
+    return carrier === null ? target.type : carrier.element;
 }

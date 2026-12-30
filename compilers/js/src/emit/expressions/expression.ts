@@ -1,23 +1,28 @@
 import type { Selection } from "@program/targets/control/select";
-import { nativeStep } from "../cleanup/groups.js";
+import { explicitWork, nativeStep } from "../cleanup/groups.js";
 import {
+    assign,
     bounds,
     completedValue,
     decision,
-    knownDecision,
-    testInput,
-    load,
-    assign,
     delivery,
+    knownDecision,
+    load,
     protectedOperation,
     temporary,
+    testInput,
 } from "./result.js";
 import {
+    DispatchSlot,
+    Forward,
+    Host,
+    type Invocation,
+    type Target,
+    Task,
+    signalClosed as closed,
     signalCompleted as completed,
     signalFailed as failed,
-    signalClosed as closed,
 } from "@program/targets/control/bodies";
-import { explicitWork } from "../cleanup/groups.js";
 import { complete, quiet } from "../cleanup/entries.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
@@ -26,61 +31,60 @@ import {
     CopyValue,
     Deref,
     Lend,
-    SelectOnly,
     type Location,
+    SelectOnly,
     type Suspension,
     Use,
 } from "@program/targets/control/events";
 import { declare } from "../frame/declarations.js";
-import { MachineTarget, Storage, ListAction, SliceAction } from "@core/operations/machine";
+import { ListAction, MachineTarget, SliceAction, Storage } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
-import type { InstanceKey, ClosureKey } from "@core/storage/key";
+import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { kindNever, kindString, kindTask, kindVoid } from "@types/domains/domains";
 import { TruthLiteral, keywordEmpty } from "../../tree/literal.js";
 import {
-    type ExpressionKind,
-    type ThroughLoan,
-    type Initializer,
-    Literal,
-    Element,
-    Field,
-    SharedField,
-    ArmValue,
-    FieldGroup,
     AppendRange,
-    Read,
-    Projection,
-    TypeTest,
-    Cast,
-    Scalar,
-    Negate,
-    Compare,
-    Prefix,
-    Conditional,
-    ShortCircuit,
-    Coalesce,
-    Construct,
-    Fill,
-    Interpolate,
-    FunctionValue,
+    ArmValue,
     Call,
+    Cast,
+    Coalesce,
+    Compare,
+    Conditional,
+    Construct,
+    Element,
+    type ExpressionKind,
+    Field,
+    FieldGroup,
+    Fill,
+    FunctionValue,
+    type Initializer,
+    Interpolate,
+    Literal,
+    Negate,
+    Prefix,
+    Projection,
+    Read,
+    Scalar,
+    SharedField,
+    ShortCircuit,
     Start,
+    type ThroughLoan,
+    TypeTest,
     Wait,
 } from "@core/bodies/expressions";
 import { BindingRef, type ExpressionRef, type Point, samePoint } from "@core/bodies/structure";
-import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
-import { Host, Task, type Target, DispatchSlot, Forward, type Invocation } from "@program/targets/control/bodies";
+import { Error, type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { Address, Stored } from "../frame/address.js";
-import { content, held, fieldAddress, fieldRow, emptyObject } from "../values/place.js";
-import { type Frame, FaultSite } from "../frame/frame.js";
+import { appendField, content, emptyObject, fieldAddress, fieldRow, held } from "../values/place.js";
+import { FaultSite, type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
 import { appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
-import { UnionShape, ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
+import { ArrayShape, ListShape, SliceShape, UnionShape } from "../../layout/model/shape.js";
 import { runtimeBackground, runtimeObserved, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { same } from "../values/copy.js";
-import { Spread, Choice, type Expression } from "../../tree/expression.js";
+import { Choice, type Expression, type FieldValue, Spread } from "../../tree/expression.js";
 import {
     operatorAdd,
     operatorAnd,
@@ -89,10 +93,20 @@ import {
     operatorNot,
     operatorOr,
 } from "../../tree/operator.js";
-import { Caught, Protect, If, type Statement } from "../../tree/statement.js";
+import { Caught, If, Protect, type Statement } from "../../tree/statement.js";
 import { releaser } from "../cleanup/release.js";
 import { eventAt } from "../frame/events.js";
-import { invoke2, list, binary, type ExpressionId, integer, member, reference, unary } from "../frame/expression.js";
+import {
+    type ExpressionId,
+    binary,
+    integer,
+    invoke2,
+    list,
+    member,
+    object,
+    reference,
+    unary,
+} from "../frame/expression.js";
 import { resume, suspend } from "../suspension/resume.js";
 import { emptyArray, emptyList, zeroArray } from "../values/array.js";
 import { constantValue } from "../values/constant.js";
@@ -100,10 +114,12 @@ import { arithmetic, convert, relation, single } from "../values/number.js";
 import { formatted, joined } from "../values/text.js";
 import { active, present, untagged } from "../values/union.js";
 import { buildView } from "../values/view.js";
-import { holdInputs, handoff, invoke } from "./calls.js";
+import { handoff, holdInputs, invoke } from "./calls.js";
 import { closure } from "./closures.js";
-import { appendRange, directList, installField } from "./construction.js";
+import { appendRange, directList, directObject, installField } from "./construction.js";
 import { establish, observe, represented, save, wholeBinding } from "./places.js";
+import { storedInput } from "./machine.js";
+import { zeros } from "@base/identity/uint32-vector";
 
 export function writeExpression(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
     const id = use.expression;
@@ -516,6 +532,9 @@ export function writeConstruct(frame: mut<Frame>, source: Source, use: Use, node
     ) {
         return literalList(frame, source, node);
     }
+    if (directObject(frame, source, node, type)) {
+        return literalObject(frame, source, node, type);
+    }
     const receiver = frame.homes.value(node.receiver);
     let initial: ExpressionId;
     if (is<ArrayShape>(shape)) {
@@ -865,6 +884,39 @@ function literalList(frame: mut<Frame>, source: Source, node: Construct<Use>): S
     return new Stored(list(frame.link.tree, items), null);
 }
 
+function literalObject(frame: mut<Frame>, source: Source, node: Construct<Use>, type: TypeId): Stored {
+    let values = createList<Stored>();
+    let order = zeros(rowCount(node.parts));
+    let first: uint32 = 0;
+    let sorted = true;
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (is<AppendRange<Use>>(part) || is<FieldGroup<Use>>(part)) {
+            throw new Error("A literal takes single fields");
+        }
+        frame.enter();
+        const value = initializer(frame, source, type, part);
+        const prefix = frame.leave();
+        if (prefix.count() !== 0) {
+            first = holdInputs(frame, values, first);
+            for (let j: uint32 = 0; j < prefix.count(); j += 1) {
+                frame.include(prefix.at(j));
+            }
+        }
+        appendRow(values, value);
+        order.replace(part.position, i);
+        sorted = sorted && part.position === i;
+    }
+    if (!sorted) {
+        holdInputs(frame, values, first);
+    }
+    let fields = new IdList<FieldValue>();
+    for (let i: uint32 = 0; i < rowCount(values); i += 1) {
+        appendField(frame, source, type, i, rowAt(values, order.at(i)), fields);
+    }
+    return new Stored(object(frame.link.tree, fields), null);
+}
+
 export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: TypeId, value: Stored): Stored {
     const id = use.save;
     const from =
@@ -896,9 +948,14 @@ function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, us
     const target: borrow<Target> = invocation.target;
     if (is<MachineTarget>(target)) {
         const direct = is<Storage>(target.operation) || (index === 0 && is<ListAction | SliceAction>(target.operation));
-        return operand(frame, source, use, !direct);
+        const item = operand(frame, source, use, !direct);
+        const stored = storedInput(source.program.types, target, index);
+        return stored === null ? item : writeAs(frame, source, use, stored, item);
     }
     const signature: borrow<CallSignature | TypeId> = invocation.signature;
+    const type = is<CallSignature>(signature)
+        ? source.program.input(source.program.at(signature.inputs, index)).type
+        : source.program.types.parameterType(signature, index);
     let pass = !(index === 0 && is<DispatchSlot>(target));
     if (use.mode.mutable() && is<Id<InstanceKey>>(target) && is<Host>(invocation.domain)) {
         pass = !directArgument(source.layout.shapes, source.layout.selection, target, index);
@@ -911,8 +968,5 @@ function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, us
     } else {
         input = operand(frame, source, use, pass);
     }
-    const type = is<CallSignature>(signature)
-        ? source.program.input(source.program.at(signature.inputs, index)).type
-        : source.program.types.parameterType(signature, index);
     return writeAs(frame, source, use, type, input);
 }

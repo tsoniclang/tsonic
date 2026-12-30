@@ -7,14 +7,14 @@ import { ArmPath, Deref, FieldPath, Location } from "@program/targets/control/ev
 import type { Field } from "@core/storage/layout";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { fieldAt } from "../../layout/model/place.js";
-import { ListShape, replaceable, SliceShape } from "../../layout/model/shape.js";
+import { ListShape, SliceShape, replaceable } from "../../layout/model/shape.js";
 import { concat, decimal } from "../../platform/format.js";
 import { IdList } from "@base/identity/list";
-import { FieldValue, Element } from "../../tree/expression.js";
+import { Element, FieldValue } from "../../tree/expression.js";
 import { operatorAdd } from "../../tree/operator.js";
 import type { Tree } from "../../tree/tree.js";
 import { constantValue } from "./constant.js";
-import { object, nothing, binary, type ExpressionId, integer, member, text } from "../frame/expression.js";
+import { type ExpressionId, binary, integer, member, nothing, object, text } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Address, Stored } from "../frame/address.js";
@@ -157,11 +157,36 @@ export function coordinate(frame: mut<Frame>, source: Source, input: Location | 
     return constantValue(frame.link, source.program, source.layout, input);
 }
 
+// The reservation names every field in the order of the layout, so the object
+// has one shape whichever field arrives first.
 export function emptyObject(frame: mut<Frame>, source: Source, type: TypeId): ExpressionId {
     let fields = new IdList<FieldValue>();
-    if (written(source, type, "__proto__")) {
+    const count = source.layout.shapes.object(type).fields.count;
+    for (let position: uint32 = 0; position < count; position += 1) {
         const empty = nothing(frame.link.tree);
-        fields.append(frame.link.tree.fields.add(new FieldValue("__proto__", empty)));
+        appendField(
+            frame,
+            source,
+            type,
+            position,
+            new Stored(empty, fieldKeyed(source, type, position) ? empty : null),
+            fields,
+        );
     }
     return object(frame.link.tree, fields);
+}
+
+export function appendField(
+    frame: mut<Frame>,
+    source: Source,
+    type: TypeId,
+    position: uint32,
+    value: Stored,
+    fields: mut<IdList<FieldValue>>,
+): void {
+    fields.append(frame.link.tree.fields.add(new FieldValue(fieldRow(source, type, position).name, value.value)));
+    const key = value.key;
+    if (key !== null) {
+        fields.append(frame.link.tree.fields.add(new FieldValue(keyField(source, type, position), key)));
+    }
 }

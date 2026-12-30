@@ -12,11 +12,11 @@ import {
     Literal,
     Read,
 } from "@core/bodies/expressions";
-import { ExpressionRef, sameNode, type Point } from "@core/bodies/structure";
-import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { ExpressionRef, type Point, sameNode } from "@core/bodies/structure";
+import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { MoveValue, type Suspension, type Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
-import { ArrayShape, ListShape } from "../../layout/model/shape.js";
+import { ArrayShape, ListShape, ObjectShape } from "../../layout/model/shape.js";
 import { runtimeAddByte, runtimeAppendAll, runtimeAppendBytes } from "../../runtime/catalog.js";
 import { Assign, Element, type Expression } from "../../tree/expression.js";
 import { Binding } from "../../tree/binding.js";
@@ -162,6 +162,30 @@ export function directList(frame: Frame, source: Source, node: Construct<Use>, e
             !source.body.expression(part.value.expression).type.same(element) ||
             !simpleItem(frame, source, part.value)
         ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// One literal stores all fields at once in the order of the layout, after the
+// inputs ran in the order of the source. A field that owes an end may only come
+// last. An earlier one must be in the receiver when a later input fails.
+export function directObject(frame: Frame, source: Source, node: Construct<Use>, type: TypeId): boolean {
+    const shape = source.layout.shapes.at(type);
+    const count = rowCount(node.parts);
+    if (!is<ObjectShape>(shape) || count !== shape.fields.count || !quiet(frame, source, node.complete)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const part = rowAt(node.parts, i);
+        if (is<AppendRange<Use>>(part) || is<FieldGroup<Use>>(part)) {
+            return false;
+        }
+        if (!quiet(frame, source, part.install)) {
+            return false;
+        }
+        if (i + 1 < count && source.layout.releasing.has(fieldRow(source, type, part.position).type)) {
             return false;
         }
     }
