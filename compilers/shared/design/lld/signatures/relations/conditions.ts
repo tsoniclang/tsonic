@@ -60,21 +60,7 @@ import type { Subject } from "../../types/formation/bounds.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 
-import type { Filled } from "../contracts/applications.js";
 import type { BinarySlot } from "./operator-bounds.js";
-
-// [lld] Project the enclosing and local substitutions before asking for each
-// declared predicate. The same entry serves written applications and calls.
-// Return the first unproved declaration site. Invalid work already has a finding.
-export function missingBound(
-    bindings: Bindings,
-    headers: mut<Headers>,
-    filled: Filled,
-    site: NodeId,
-    reports: mut<Reports>,
-): NodeId | null {
-    design();
-}
 
 // [lld] The result promise is a premise only of the applied head. Substitute
 // [lld] all missing entries together. Candidate discovery reads the same premise.

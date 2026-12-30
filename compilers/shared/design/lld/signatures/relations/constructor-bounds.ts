@@ -21,6 +21,10 @@
  * prove different alternatives. For a constructor static call require the same
  * declaration, specialization, signature and obligations for every tuple. Record
  * the obligation only for such calls and propagate through forwarding uses.
+ * For both written and inferred arguments, project each predicate through
+ * the enclosing and local substitutions, reduce its equations in the scope
+ * of this use, then ask the ordinary proof. Return the first unproved site.
+ * A failed projection or reduction already has a finding.
  * Excludes: syntax recognition, sampling a finite subset or guessing an inverse
  */
 

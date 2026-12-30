@@ -3,6 +3,8 @@ import type { Subject, ScopeId } from "../../types/formation/bounds.js";
  * Determine the first explicit argument from the supplied syntax, independently
  * of whether this is a class use. Preserve each argument site through inference.
  * Only a call may defer missing arguments to inference. Complete a class application with the signature substitutions.
+ * Reduce projected conditions before deriving an omitted argument by equality.
+ * Keep the selected declaration's template independent of this occurrence.
  * Discover result claims from the projected promise of an applied constructor.
  * Apply an unapplied constructor to its arbitrary entries for discovery and
  * signature projection. Exclude entry-dependent signatures before ranking.

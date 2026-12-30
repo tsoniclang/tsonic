@@ -231,6 +231,7 @@ export class HeaderInputs {
 
     // [lld] Collect prerequisites of ordinary bounds and result promises apart from
     // [lld] static domains and defaults. Do not request the same expression from the body header.
+    // [lld] A declaration without a nonstatic bound has no conditions task.
     conditions(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         design();
     }
@@ -240,7 +241,7 @@ export class HeaderInputs {
     }
 
     // [lld] Only a written default can require a defaults task. Its first dependency is
-    // [lld] the delayed binder domain, before any dependencies of the defaults themselves.
+    // [lld] the delayed conditions or binder domain, before the dependencies of the defaults.
     defaults(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         design();
     }
