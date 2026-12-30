@@ -61,7 +61,7 @@ export function integer(width, signed) {
         edges.push(9007199254740993n);
     }
     const top = signed ? low : limit / 2n;
-    const source = `
+    const source = `import { wrappingAdd, wrappingMultiply } from "lang:arithmetic";
 export function add(a: ${type}, b: ${type}): ${type} { return a + b; }
 export function square(a: ${type}): ${type} { return a * a; }
 export function divide(a: ${type}, b: ${type}): ${type} { return a / b; }
@@ -71,8 +71,8 @@ export function right(a: ${type}, k: uint32): ${type} { return a >> k; }
 ${edges.map((n, i) => `export function edge${i}(): ${type} { return ${n}; }`).join("\n")}`;
     const vectors = [
         ...edges.map((n, i) => [`edge${i}()`, value(n)]),
-        [`add(${high}, 1)`, value(low)],
-        [`square(${high})`, value(1n)],
+        [`wrappingAdd(${high}, 1)`, value(low)],
+        [`wrappingMultiply(${high}, ${high})`, value(1n)],
         [`left(1, ${width - 1})`, value(top)],
     ];
     const calls = edges.map((n, i) => ({ call: "edge" + i, gives: value(n) }));

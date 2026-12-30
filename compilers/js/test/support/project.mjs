@@ -11,7 +11,7 @@ export { installCommand };
 // Common and platform sources imported by the command's driver.
 export const preludeModules = 43;
 // The same with common:prelude and common:pattern, which the settings of `new` name.
-export const newModules = 73;
+export const newModules = 77;
 
 // The command of the package, as it was built.
 export const command = fileURLToPath(new URL("start.mjs", import.meta.resolve("@tsonic/javascript")));

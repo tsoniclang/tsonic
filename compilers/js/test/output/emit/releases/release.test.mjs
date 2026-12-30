@@ -637,7 +637,8 @@ test("small fixed arrays release their elements once in reverse order at every e
         ["run", "read"],
     );
     const code = text(output, output.manifest.exports[0].module);
-    assert.match(code, /release\w*\(pair\[1\]\);\s+release\w*\(pair\[0\]\);/);
+    assert.match(code, /finally \{\s+release\w*\(pair\);/);
+    assert.match(code, /release\w*\(value\.pop\(\)\);/);
     exercise(
         output,
         `

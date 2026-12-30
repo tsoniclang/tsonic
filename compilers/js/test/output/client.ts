@@ -226,7 +226,7 @@ export function print(builder: Builder): PrintedModule {
 }
 // What is added from now on comes from this place, or from none for zero.
 export function mark(builder: mut<Builder>, line: uint32, column: uint32, source: string): uint32 {
-    return builder.tree.mark(new Mark(source, line, column));
+    return builder.tree.mark(new Mark(source, source, line, column));
 }
 export function from(builder: mut<Builder>, number: uint32): void {
     builder.tree.from(number);

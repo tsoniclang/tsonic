@@ -292,7 +292,7 @@ test("the shared chain permits reversed operands and preserves the first duplica
     assert.deepEqual(["aa", "bb", "cc"].map(api.reversed), [1, 2, 3]);
     assert.deepEqual([1, 2].map(api.duplicate), [7, 9]);
     assert.deepEqual([1, 2, 3].map(api.leaving), [1, 2, 3]);
-    assert.match(text, /case "aa":/);
+    assert.match(text, /if \("aa" === s\)/);
     assert.doesNotMatch(text, /case 1:/);
 });
 

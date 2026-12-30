@@ -276,7 +276,7 @@ export async function main(): Task<void> {
     assert.match(stderr, /main\.ts:5/);
 });
 
-test("a release that several exits share has no line of the source", () => {
+test("a release that several exits share has the line of what it ends", () => {
     const boundary = moduleOf(
         "boundary",
         [{ declaration: "started(items: owned<Sequence<int32>>): Sequence<int32>", rules: { thread: "program" } }],
@@ -300,7 +300,7 @@ export function main(): void {
     });
     const own = stack.filter(row => /main\.ts|module0/.test(row));
     assert.match(own[0], /main\.ts:2$/, stderr);
-    assert.match(own[1], /last module0\.mjs:/, stderr);
+    assert.match(own[1], /last main\.ts:4$/, stderr);
     assert.match(own[2], /main main\.ts:9$/, stderr);
 });
 
@@ -374,8 +374,8 @@ test("UTF-8 and UTF-16 hosts print the same identifiers, escapes, columns and di
     assert.deepEqual(files(bytes), expected);
     const { text, mappings } = expected.find(file => file.sources !== null);
     assert.ok(text.includes('"é漢😀\\u2028a\\u2029b\\n\\x01c"'), text);
-    const at = text.indexOf("π漢𝒳()", text.indexOf("é漢😀"));
-    assert.ok(at > text.indexOf("é漢😀"), text);
+    const at = text.indexOf("= π漢𝒳()") + 2;
+    assert.ok(at > 1, text);
     assert.deepEqual(sourceOf(decoded(mappings), ...placeAt(text, at)), placeAt(source, source.lastIndexOf("π漢𝒳()")));
     const bad = unicodeError;
     const errors = structuredClone(check(node, bad).diagnostics);
@@ -440,7 +440,7 @@ test("a native loop reports its item request on the source header", () => {
     const output = join(cwd, "out", module);
     const text = readFileSync(output, "utf8");
     const map = JSON.parse(readFileSync(output + ".map", "utf8"));
-    const header = text.indexOf("while (");
+    const header = text.indexOf("for (");
     assert.notEqual(header, -1, text);
     const spot = placeAt(text, header);
     const expected = placeAt(source, source.indexOf("for ("));

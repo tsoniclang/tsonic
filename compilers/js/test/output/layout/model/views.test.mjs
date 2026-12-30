@@ -106,9 +106,9 @@ test("a call through an interface finds the function in the table of the class",
         export function show1(it: Square, by: int32): int32 { return call(it, by); }`,
     );
     assert.deepEqual([api.show0({ size: 3 }, 4), api.show1({ size: 3 }, 4)], [7, 103]);
-    assert.match(text, /function Circle_view\(value\) \{\n    this\.value = value;\n\}/);
-    assert.match(text, /Circle_view\.prototype = \{ \$m0: draw\w*, release: null \};/);
-    assert.match(text, /(\$?\w+)\.\$m0\(\1\.value, /);
+    assert.match(text, /\{ value: it, methods: Circle_view \}/);
+    assert.match(text, /const Circle_view = \{ \$m0: draw\w*, release: null \};/);
+    assert.match(text, /(\$?\w+)\.methods\.\$m0\(\1\.value, /);
 });
 
 test("R465: a call through an interface that no class has is emitted and never runs", async () => {
@@ -139,7 +139,7 @@ test("the names in a table are different, and none is release", async () => {
             step(): int32 { return 3; }
             then(): int32 { return 4; }
         }
-        function parts(x: Lock): int32[4] { return [x.release(), x.value(), x.step(), x.then()]; }
+        export function parts(x: Lock): int32[4] { return [x.release(), x.value(), x.step(), x.then()]; }
         export function all(): int32[4] { return parts(new Key()); }`);
     assert.deepEqual([...api.all()], [1, 2, 3, 4]);
     assert.match(text, /\{ \$m0: release\w*, \$m1: value\w*, \$m2: step\w*, \$m3: then\w*, release: null \}/);
@@ -213,7 +213,7 @@ test("an interface that owns its value sees the value that replaces it", async (
             ${several ? "export function other(row: mut<Pixel[1]>, i: uint32, value: owned<Pixel>): void { row[i].replace(move(value)); }" : ""}`);
         assert.equal(api.run({ n: 1 }, { n: 20 }), 21);
         assert.equal(api.read({ n: 17 }), 17);
-        assert.match(text, /([\w$]+(?:\[0\])?)\.\$m0\(\1, "value", /);
+        assert.match(text, /(\$?\w+)\.methods\.\$m0\(\1, "value", /);
         assert.doesNotMatch(text, /this\.key = key;/);
         if (several) {
             const list = [{ n: 1 }];

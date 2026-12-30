@@ -110,7 +110,7 @@ pointer requirement before emission. Neither 128-bit integer is a word.
 
 Use [private classes](#private-classes) when every selected operation preserves that form. Use an object literal for plain data if `Construct.parts` already gives its field order and each initialization, partial acquisition, fault and completion occurs at the same instant.
 
-Otherwise reserve one `Construct.receiver` with all keys in layout order. For example `{ a: void 0, b: void 0 }` has one shape whether b or a arrives first. Use a computed key for `__proto__`. Write the selected positions in initializer order, evaluating each FieldGroup source once. Expose only the acquired fields on a failure and publish the complete object at `Construct.complete`.
+Otherwise reserve one `Construct.receiver` with all keys in layout order. For example `{ a: null, b: null }` has one shape whether b or a arrives first. Use a computed key for `__proto__`. Write the selected positions in initializer order, evaluating each FieldGroup source once. Expose only the acquired fields on a failure and publish the complete object at `Construct.complete`.
 
 ### Private classes
 
