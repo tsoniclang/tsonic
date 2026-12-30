@@ -258,6 +258,7 @@ export class Methods implements Projection {
         const member = this.bindings.definition(target.requirement);
         const question = new Question(receiver, predicate, noArguments, member);
         let chosen = member;
+        let specialization = noArguments;
         if (this.headers.types().constructorArity(receiver) !== 0) {
             const parameter = this.headers.types().variable(target.owner);
             const source = uniformSupplier(this.bindings, this.headers, parameter, question, reports);
@@ -277,6 +278,7 @@ export class Methods implements Projection {
                 throw new Error("Missing supplier for a proven requirement");
             }
             chosen = proof.supplier;
+            specialization = proof.specialization;
         }
         const method = this.bindings.ownerOf(chosen);
         if (method === null) {
@@ -285,7 +287,7 @@ export class Methods implements Projection {
         const group = this.bindings.operatorMethod(target.requirement);
         if (group !== null && group.slot.operation !== null) {
             if (!method.same(target.requirement)) {
-                return new InstanceKey(method, null, proof.specialization, null);
+                return new InstanceKey(method, null, specialization, null);
             }
             const signature = this.apply(target.signature, reports);
             if (signature === null) {
