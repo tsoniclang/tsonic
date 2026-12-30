@@ -39,7 +39,7 @@ command and its shutdown clients use these Cargo dependencies.
 Use `cargo generate-lockfile --offline` with a prepared cache, then
 `cargo build --offline --locked`. The native command also needs the
 inspection dependencies in `build/native-command.mjs`. Part 6 of the
-[design](../design/lld/06-libraries.md#8-native-files) specifies explicit
+[design](../design/hld/06-libraries.md#8-native-files) specifies explicit
 imports and linkage. RUST_LINK identifies a missing or mismatched path.
 
 Preserve the import paths of public modules and submodules such as
@@ -48,7 +48,7 @@ the limit of 20 units per folder. Internal helpers count toward it.
 
 ## 3. The loop
 
-Our loop runs the tasks of a thread and waits for descriptors, times and signals from other threads ([part 5](../design/lld/05-tasks-and-threads.md#5-the-calling-executor)). What a crate must have:
+Our loop runs the tasks of a thread and waits for descriptors, times and signals from other threads ([part 5](../design/hld/05-tasks-and-threads.md#5-the-calling-executor)). What a crate must have:
 
 | Kind of crate | Can our loop drive it? |
 | --- | --- |

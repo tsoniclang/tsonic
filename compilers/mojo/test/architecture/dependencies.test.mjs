@@ -237,7 +237,7 @@ async function sources(path, area, add) {
 }
 
 test("every source runtime file has one reason in the design", async () => {
-    const design = await read("design/lld/08a-dependencies.md");
+    const design = await read("design/hld/08a-dependencies.md");
     const table = design.split("| Runtime file under ")[1];
     const rows = [...table.matchAll(/^\| \x60([^\x60]+\.mojo)\x60 \| [^|]+\|$/gm)].map(row => row[1]);
     const disk = (await readdir("runtime", { recursive: true })).filter(path => path.endsWith(".mojo"));

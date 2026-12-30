@@ -109,7 +109,7 @@ function checkImports(file, source, entries) {
 }
 
 test("each source folder names its public entries and other folders use only those files", async () => {
-    const page = await readFile("design/lld/01-output.md", "utf8");
+    const page = await readFile("design/hld/01-output.md", "utf8");
     const table = page.split("| Module folder | Public files |\n")[1].split("\n\n")[0];
     const files = (await Promise.all(folders.filter(f => f !== "test").map(filesOf))).flat();
     const sources = new Set(files.filter(file => /\.(ts|js|mjs)$/.test(file)));
@@ -135,7 +135,7 @@ test("each source folder names its public entries and other folders use only tho
 });
 
 test("the files are the ones in the design", async () => {
-    const { written, planned, open, fixtures } = listing(await readFile("design/lld/01-output.md", "utf8"));
+    const { written, planned, open, fixtures } = listing(await readFile("design/hld/01-output.md", "utf8"));
     const files = (await Promise.all(folders.map(filesOf))).flat();
     const listed = new Set(written);
     const input = file => /\.(?:ts|mojo|txt|json)$/.test(file) && fixtures.some(folder => file.startsWith(folder));
