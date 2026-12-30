@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { selection } from "../readings.mjs";
+
+const tag = `
+    class Tag implements Copy {
+        code: int32;
+        constructor(code: int32) { this.code = code; }
+        matches(other: Tag): boolean { return this.code === other.code; }
+        forward(other: Tag): Tag { return other; }
+    }
+    const value = new Tag(42);
+`;
+
+function inputs(api, body) {
+    const { receiver, parameters } = body.signature;
+    const formal = receiver === null ? parameters : [receiver, ...parameters];
+    const positions = new Set(formal.map(p => p.position));
+    for (const [position, binding] of body.bindings.entries()) {
+        if (!positions.has(position)) {
+            assert.equal(binding.storage.readOnlyInput, false, binding.name);
+        }
+    }
+    return formal.map(p => api.textBinding(body, p.position).storage.readOnlyInput);
+}
+
+function firstCopy(api, body) {
+    const calls = body.rows.expressions.filter(e => api.variantExpression(e.kind) === "Call");
+    const copies = calls
+        .flatMap(e => e.kind.value.inputs)
+        .filter(input => api.variantAccess(input.access) === "CopyValue");
+    assert.equal(copies.length, 1);
+    return copies[0];
+}
+
+export function readInputs(api) {
+    const choose = code => selection(api, { library: true, source: tag + code }, "run");
+    const body = (selected, name = "run") => api.textBody(selected, name, null);
+    const compare = choose("export function run(x: Tag): boolean { return x.matches(value); }");
+    assert.deepEqual(inputs(api, api.textMethod(compare, "matches", null)), [true, true]);
+    assert.equal(firstCopy(api, body(compare)).save, null);
+    const through = choose("export function run(x: Tag): Tag { return x.forward(value); }");
+    assert.deepEqual(inputs(api, api.textMethod(through, "forward", null)), [true, false]);
+
+    // The first input is read only. Its value still has to be saved before
+    // the other input changes the same source, in the call or even earlier.
+    for (const later of ["x", "change(x)"]) {
+        const selected = choose(`
+            function change(b: mut<Tag>): mut<Tag, b> { b.code = 0; return b; }
+            function read(a: Tag, b: mut<Tag>): int32 { b.code = 3; return a.code; }
+            export function run(): int32 { let x = new Tag(1); return read(x, ${later}); }
+        `);
+        assert.deepEqual(inputs(api, body(selected, "read")), [true, false], later);
+        const saved = firstCopy(api, body(selected)).save;
+        assert.ok(saved, later);
+        assert.equal(api.textBinding(body(selected), saved.position).storage.readOnlyInput, false);
+    }
+}
+
+export function inputTransfers(api) {
+    for (const [code, expected] of [
+        ["function run(x: Tag): int32 { return x.code; }", [true]],
+        ["function run(x: int32): boolean { return x === 0; }", [true]],
+        ["function run(x: int32): int32 { return x; }", [false]],
+        ["function run(x: Tag): Tag { return x; }", [false]],
+        ["function run(x: owned<Tag>): Tag { return move(x); }", [false]],
+        ["function run(x: Tag): boolean { const saved = x; return saved.code === 0; }", [false]],
+        ["function run(x: Tag): borrow<int32, x> { return x.code; }", [false]],
+        ["function run(x: Tag): boolean { const y: borrow<Tag> = x; return y.code === 1; }", [false]],
+        ["function run(x: Tag): boolean { const f = (): boolean => x.code === 0; return f(); }", [false]],
+        ["function run(x: Tag): boolean { return other(x); }", [false]],
+        ["function run(x: Box): Tag { return x.tag; }", [false]],
+        ["function run(x: Box): int32 { return x.tag.code; }", [true]],
+        ["function run(x: Ref, y: Ref): boolean { return x === y; }", [false, false]],
+        ["function run(x: mut<Tag>): void { try { throw new Error('e'); } catch { x.code = 3; } }", [false]],
+        ["function run(x: mut<Tag>): void { try { return; } finally { x.code = 4; } }", [false]],
+    ]) {
+        const source =
+            tag +
+            `
+            class Box { tag: Tag; constructor() { this.tag = new Tag(0); } }
+            @reference class Ref {}
+            function other(x: Tag): boolean { return x.code === 1; }
+            export ${code}
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        assert.deepEqual(inputs(api, api.textBody(selected, "run", null)), expected, code);
+    }
+}

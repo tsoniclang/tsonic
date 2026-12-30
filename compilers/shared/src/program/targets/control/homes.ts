@@ -42,12 +42,13 @@ import {
     samePoint,
 } from "../../../core/bodies/structure.js";
 import { PointUses } from "../../../core/bodies/uses.js";
-import { Use, slotOf, useEnd, usePut, useTake, type Verified } from "../../../core/bodies/verified.js";
+import { Use, slotOf, useEnd, usePut, useRead, useTake, type Verified } from "../../../core/bodies/verified.js";
 import { ClosureBuild } from "../../../core/operations/build.js";
 import { type Target } from "../../../core/operations/call.js";
-import { Advance, Element, Scalar } from "../../../core/operations/control.js";
-import type { OperationId } from "../../../core/operations/operation.js";
-import { Write } from "../../../core/operations/transfer.js";
+import { Compare, Compute } from "../../../core/operations/compute.js";
+import { Advance, Choose, Element, Scalar } from "../../../core/operations/control.js";
+import { type OperationId, OperationRow } from "../../../core/operations/operation.js";
+import { Copy, Write } from "../../../core/operations/transfer.js";
 import { ElementStep, Place, type PlaceId } from "../../../core/storage/place.js";
 import {
     CaptureSlot,
@@ -60,6 +61,9 @@ import {
 } from "../../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { kindBoolean, kindChar, kindString } from "../../../types/domains/domains.js";
+import { compareIdentity, compareExternal, PlainSubject } from "../../../types/domains/operators.js";
+import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import { Outline } from "../../rows/outline.js";
 import { endedSlot, requiresSave } from "./storage.js";
@@ -270,6 +274,7 @@ export class SlotState {
     conditional: boolean;
     partial: boolean;
     takesWholeCapture: boolean;
+    readOnlyInput: boolean;
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;
@@ -284,6 +289,7 @@ export class SlotState {
         this.conditional = false;
         this.partial = false;
         this.takesWholeCapture = false;
+        this.readOnlyInput = false;
         this.suspended = false;
         this.advance = null;
         this.escapes = false;
@@ -330,13 +336,50 @@ function localLoan(code: Verified, use: Use, states: mut<List<SlotState>>): void
     }
 }
 
+// Copy is itself a verified Read, even when the copy later leaves the body.
+// Only a scalar projection severs the connection to an aggregate input.
+// A whole scalar still has to pass the checks on its consumers.
+function scalar(program: Program, slot: Slot): boolean {
+    const kind = program.types.kind(slot.type);
+    return kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString);
+}
+
+function observation(program: Program, code: Verified, use: Use): boolean {
+    const site = use.site;
+    if (!is<Id<OperationRow>>(site)) {
+        return false;
+    }
+    if (!code.reached(site)) {
+        return true;
+    }
+    if (!use.action.same(useRead)) {
+        return false;
+    }
+    const op = code.body.row(site).operation;
+    if (is<Copy>(op)) {
+        const result = code.body.slot(op.result);
+        return isTemporary(result) && scalar(program, result);
+    }
+    if (is<Compare>(op)) {
+        const subject = op.subject;
+        return !is<PlainSubject>(subject) || (!subject.same(compareIdentity) && !subject.same(compareExternal));
+    }
+    return is<Compute | Choose>(op);
+}
+
+function detached(program: Program, code: Verified, source: SlotId, input: SlotId): boolean {
+    const value = code.body.slot(source);
+    return value.content.owned() && scalar(program, value) && !scalar(program, code.body.slot(input));
+}
+
 function storageFacts(
-    code: Verified,
+    program: Program,
     selected: Facts,
     number: uint32,
     points: PointUses,
     counts: mut<Uint32Vector>,
 ): List<SlotState> {
+    const code = selected.bodies.code(program, number);
     let states = createList<SlotState>();
     for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
         const slot = new Id<Slot>(i);
@@ -345,6 +388,10 @@ function storageFacts(
         state.conditional = code.conditionalAtFinalizer(slot);
         state.written = selected.loans.changed(node) || selected.loans.replaced(node);
         appendRow(states, move(state));
+    }
+    for (let i: uint32 = 0; i < code.body.inputs.count; i += 1) {
+        const input = code.body.at(code.body.inputs, i);
+        editRow(states, input.position).readOnlyInput = points.valid;
     }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         inspectOperation(code, id, states);
@@ -380,15 +427,22 @@ function storageFacts(
         const key = new Id<Use>(i);
         const use = code.use(key);
         localLoan(code, use, states);
+        const source = slotOf(code, use.subject);
         // Include saved selectors and dependent backings in the same demand count.
         // A later end has a use of its own, even when it runs on a failed exit.
         if (!use.action.same(usePut) && points.valid) {
             const needed = points.supporting(key);
             for (let k: uint32 = 0; k < needed.count(); k += 1) {
-                editRow(states, needed.at(k).position).demands += 1;
+                const slot = needed.at(k);
+                let state: mut<SlotState> = editRow(states, slot.position);
+                state.demands += 1;
+                if (state.readOnlyInput && !observation(program, code, use)) {
+                    // A transfer of an independent scalar field value does
+                    // not transfer its containing input or any loan of it.
+                    state.readOnlyInput = source !== null && detached(program, code, source, slot);
+                }
             }
         }
-        const source = slotOf(code, use.subject);
         if (source === null) {
             continue;
         }
@@ -441,6 +495,7 @@ function inspectOperation(code: Verified, id: OperationId, states: mut<List<Slot
             if (slot !== null) {
                 let state: mut<SlotState> = editRow(states, slot.position);
                 state.captured = true;
+                state.readOnlyInput = false;
             }
         }
     }
@@ -449,6 +504,7 @@ function inspectOperation(code: Verified, id: OperationId, states: mut<List<Slot
         if (target !== null) {
             let state: mut<SlotState> = editRow(states, target.position);
             state.written = true;
+            state.readOnlyInput = false;
             if (state.captured) {
                 state.changed = true;
             }
@@ -516,7 +572,8 @@ export class Homes {
     private readonly writes: Uint32Vector;
     private readonly positions: Uint32Vector;
 
-    constructor(code: Verified, selected: Facts, number: uint32, points: PointUses, makers: Fillers) {
+    constructor(program: Program, selected: Facts, number: uint32, points: PointUses, makers: Fillers) {
+        const code = selected.bodies.code(program, number);
         const tree = code.body.structure();
         const count = code.body.slotCount();
         let slots = new Uint32Vector(count);
@@ -542,7 +599,7 @@ export class Homes {
             }
         }
         let counts = zeros(count);
-        let states = storageFacts(code, selected, number, points, counts);
+        let states = storageFacts(program, selected, number, points, counts);
         let counters = zeros(count);
         if (code.frameRowCount() !== 0) {
             for (let i: uint32 = 0; i < rowCount(states); i += 1) {
