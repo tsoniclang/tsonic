@@ -2,7 +2,7 @@ import { Nulls } from "./packages/attributes";
 import { Scope } from "./find";
 import { Spellings } from "./packages/identity";
 import { iteration } from "./iteration";
-import { providerOwner, valueType } from "./interfaces";
+import { disposes, providerOwner, valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Document } from "./packages/document";
 import { Signature, Type, fieldType } from "./packages/signatures";
@@ -443,10 +443,10 @@ function changesReceiver(source: Assembly, declaring: uint32, method: uint32): b
     );
 }
 
-// A method of a struct owner that is not readonly.
+// A method of a disposable struct that is not readonly.
 export function changesOwner(source: Assembly, method: uint32): boolean {
     const declaring = source.members.parents.get(method) ?? 0;
-    return providerOwner(source.doc, declaring) && changesReceiver(source, declaring, method);
+    return disposes(source, declaring) && changesReceiver(source, declaring, method);
 }
 
 function receiverOf(item: mut<Item>, scope: Scope, empty: boolean): string {

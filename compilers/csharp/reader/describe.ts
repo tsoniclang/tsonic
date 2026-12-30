@@ -63,7 +63,7 @@ export class Library {
         }
     }
 
-    include(this: mut<Library>, scope: Scope, path: string, names: string[], owner: string): void {
+    include(this: mut<Library>, scope: Scope, path: string, names: string[], owner: string, ownership: string): void {
         const source: borrow<Assembly> = scope.source;
         const row = source.members.names.get(path);
         if (row === null) {
@@ -76,7 +76,7 @@ export class Library {
         const dependency = this.module.startsWith("reference/");
         const inherited = owner !== source.id + "::" + path;
         if (!inherited) {
-            this.items.push(head(source, path, scope.names));
+            this.items.push(head(source, path, scope.names, ownership));
             this.known.insert(path);
         }
         const project = source.project && !dependency && !inherited;
@@ -84,7 +84,7 @@ export class Library {
             const name = scope.names.name(path);
             let link = new Link(source.id, path, "", 0);
             link.unmanaged = scope.names.unmanaged(path);
-            link.result = ownership(source.doc, row);
+            link.result = ownership;
             let definition = new SourceBinding(null, name, "class", 0, move(link));
             const stop = source.doc.limit(2, row, 4, 4);
             for (let i = source.doc.get(2, row, 4); i < stop; i += 1) {
@@ -243,7 +243,7 @@ export class Library {
                     arrayItems(this.references);
                 } else {
                     const index = this.dependency(set, path);
-                    let reference = head(set.rows[index], path, names);
+                    let reference = head(set.rows[index], path, names, ownership(set, path));
                     reference.name = names.local(path);
                     this.references.push(move(reference));
                     this.content += set.rows[index].content;
@@ -322,10 +322,10 @@ export class Reader {
             this.assemblies.work -= cost;
             const scope = new Scope(this.assemblies.rows[at], names);
             if (current === "System.Enum" && i > 0) {
-                lib.include(scope, current, ["ToString"], owner);
+                lib.include(scope, current, ["ToString"], owner, "");
                 continue;
             }
-            lib.include(scope, current, members, owner);
+            lib.include(scope, current, members, owner, i === 0 ? ownership(this.assemblies, path) : "");
             const parent = base(doc, row);
             if (!parent.isEmpty() && parent !== "System.Object" && parent !== "System.ValueType") {
                 if (parent !== "System.Enum" || selected(members, "ToString")) {

@@ -17,7 +17,7 @@ import type { CSharpSelection } from "../src/selection/modules";
 
 function ownership(link: Link, id: string, names: mut<OutputNames>): void {
     if (link.result === "owner" || link.result === "value owner") {
-        names.declarations.markOwner(id, link.result === "value owner");
+        names.declarations.markDisposable(id, link.result === "value owner");
     }
 }
 

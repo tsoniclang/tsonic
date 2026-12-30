@@ -109,7 +109,7 @@ export function supplySourceClass(options: mut<CSharpOptions>, key: string, name
         invalidRange("Invalid source class binding");
     }
     options.names.declarations.set(key, name);
-    options.names.declarations.markOwner(key, false);
+    options.names.declarations.markDisposable(key, false);
 }
 
 // This embedding contract requires callbacks on the current program

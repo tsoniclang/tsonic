@@ -6,7 +6,7 @@ namespace Tsonic.Runtime;
 
 // A native struct with an end stays inline. Its default value has no agreed
 // meaning, so a place that gave the struct away never disposes it.
-internal struct ForeignValue<T> where T : struct, global::Tsonic.Native.Owner
+internal struct ForeignValue<T> where T : struct, IDisposable
 {
     private T item;
     private bool held;

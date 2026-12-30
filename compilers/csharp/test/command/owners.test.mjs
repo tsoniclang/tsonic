@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import test from "node:test";
 
 const supplier = contract => `namespace probe;
-public struct Grant : ${contract}
+public struct Grant${contract}
 {
     private static int open, ended;
     private int id, uses;
@@ -17,7 +17,8 @@ public struct Grant : ${contract}
     public readonly int Uses() => uses;
     public static void Twice(ref Grant grant) { grant.Use(); grant.Use(); }
     public static int Read(in Grant grant) => grant.uses;
-    public static int Keep(Grant grant) { grant.Dispose(); return grant.uses; }
+    public static int Keep(Grant grant) { End(ref grant); return grant.uses; }
+    private static void End<T>(ref T item) where T : struct, System.IDisposable => item.Dispose();
     public void Dispose() 
     {
         if (id == 0) throw new System.InvalidOperationException("vacant");
@@ -95,12 +96,14 @@ export function main(): void {
     check(balance(), 909);
 }`;
 
-function project(name, contract) {
+function project(name, contract, explicit = false) {
     const cwd = temporaryDirectory(name);
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
-    writeFileSync(join(cwd, "src/grant.cs"), supplier(contract));
+    const text = supplier(contract);
+    const hidden = text.replace("public void Dispose()", "void System.IDisposable.Dispose()");
+    writeFileSync(join(cwd, "src/grant.cs"), explicit ? hidden : text);
     writeFileSync(join(cwd, "src/grant.ts"), declarations);
     writeFileSync(join(cwd, "src/main.ts"), program);
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
@@ -109,7 +112,7 @@ function project(name, contract) {
 }
 
 test("a native struct owner stays inline, is lent by reference and ends once on each exit", () => {
-    const { cwd, status, report } = project("struct owner ", "global::Tsonic.Native.Owner");
+    const { cwd, status, report } = project("struct owner ", " : global::Tsonic.Native.Owner");
     assert.equal(status, 0, report);
     const text = moduleSource(cwd) + readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
     assert.match(text, /ForeignValue<global::probe\.Grant>/);
@@ -120,8 +123,95 @@ test("a native struct owner stays inline, is lent by reference and ends once on 
     });
 });
 
-test("a native struct with IDisposable alone is no owner", () => {
-    const { status, report } = project("plain struct ", "global::System.IDisposable");
+test("a stated owner needs IDisposable and no name of our own interface", () => {
+    const stated = project("disposable struct ", " : global::System.IDisposable");
+    assert.equal(stated.status, 0, stated.report);
+    execFileSync(
+        "dotnet",
+        ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(stated.cwd)],
+        {
+            cwd: stated.cwd,
+            timeout: 90000,
+        },
+    );
+    const { status, report } = project("endless struct ", "");
     assert.notEqual(status, 0);
-    assert.match(report, /CSHARP_LINK[^\n]*Grant has an end, and its native type does not name Tsonic\.Native\.Owner/);
+    assert.match(report, /CSHARP_LINK[^\n]*Grant has an end, and its native type does not implement IDisposable\./);
+});
+
+// FileStream inherits IDisposable from Stream. A second open of the same file fails while the first is held.
+// AsyncFlowControl is a struct whose second end throws, and without its end the flow stays suppressed.
+test("a class and a struct of .NET itself end exactly once", () => {
+    const cwd = temporaryDirectory("framework owners ");
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    writeFileSync(
+        join(cwd, "src/system.cs"),
+        `using System.IO;
+using System.Threading;
+public static class Native {
+    public static FileStream Open(string path) => new(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+    public static int Size(FileStream file) => (int)file.Length;
+    public static AsyncFlowControl Suppress() => ExecutionContext.SuppressFlow();
+    public static bool Suppressed(in AsyncFlowControl control) => ExecutionContext.IsFlowSuppressed();
+    public static bool Flows() => !ExecutionContext.IsFlowSuppressed();
+}`,
+    );
+    writeFileSync(
+        join(cwd, "src/system.ts"),
+        `import { attr, native } from "lang:attributes";
+import { FileStream } from "System.IO";
+import { AsyncFlowControl } from "System.Threading";
+import { Native } from "./system.cs";
+attr(native({ binds: FileStream, category: "owner", release: "platform" }));
+export declare class Stream { private constructor(); }
+attr(native({ binds: AsyncFlowControl, category: "owner", release: "platform" }));
+export declare class Suppression { private constructor(); }
+attr(native({ binds: Native.Open, thread: "any", requires: "nothing", fails: true }));
+export declare function open(path: string): Stream;
+attr(native({ binds: Native.Size, thread: "any", requires: "nothing", fails: true }), { file: native({ escapes: "no" }) });
+export declare function size(file: Stream): int32;
+attr(native({ binds: Native.Suppress, thread: "any", requires: "nothing", fails: true }));
+export declare function suppress(): Suppression;
+attr(native({ binds: Native.Suppressed, thread: "any", requires: "nothing", fails: false }), { control: native({ escapes: "no" }) });
+export declare function suppressed(control: Suppression): boolean;
+attr(native({ binds: Native.Flows, thread: "any", requires: "nothing", fails: false }));
+export declare function flows(): boolean;
+`,
+    );
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { flows, open, size, Stream, suppress, suppressed, Suppression } from "./system";
+import { owned } from "lang:ownership";
+class Holder { stream: Stream; constructor(stream: owned<Stream>) { this.stream = move(stream); } }
+function check(value: boolean): void { if (!value) { throw new Error("owner"); } }
+function read(leave: boolean): int32 {
+    const holder = new Holder(open("held.bin"));
+    let refused = false;
+    try { const second = open("held.bin"); } catch (error) { refused = true; }
+    check(refused);
+    if (leave) { throw new Error("leave"); }
+    return size(holder.stream);
+}
+function pass(control: owned<Suppression>): void { check(suppressed(control)); }
+export function main(): void {
+    check(read(false) === 0);
+    try { read(true); } catch (error) { check(error.message === "leave"); }
+    check(size(open("held.bin")) === 0);
+    { const control = suppress(); check(!flows()); }
+    check(flows());
+    pass(suppress());
+    check(flows());
+}`,
+    );
+    const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    const result = spawnSync(process.execPath, [entry, "build"], { cwd, encoding: "utf8", timeout: 60000 });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const text = moduleSource(cwd) + readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    assert.match(text, /ForeignValue<global::System\.Threading\.AsyncFlowControl>/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });

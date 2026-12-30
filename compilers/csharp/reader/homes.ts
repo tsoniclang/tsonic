@@ -2,7 +2,7 @@ import type { Document } from "./packages/document";
 import { scalar, taskProjection } from "./forms";
 import { fieldType, Signature, Type } from "./packages/signatures";
 import { targetFramework } from "./packages/sdk";
-import { base, ownership, providerOwner, valueType } from "./interfaces";
+import { base, providerOwner, valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Fact, Item, Link } from "./links";
 import { Spellings } from "./packages/identity";
@@ -47,7 +47,7 @@ function contents(item: mut<Item>, source: Assembly, row: uint32, arity: uint32)
     }
 }
 
-export function head(source: Assembly, path: string, names: Spellings): Item {
+export function head(source: Assembly, path: string, names: Spellings, ownership: string): Item {
     let item = new Item(new Link(source.id, path, "", 0));
     item.id = source.id + "::" + path;
     item.type = true;
@@ -66,11 +66,11 @@ export function head(source: Assembly, path: string, names: Spellings): Item {
     item.text = "export declare class " + local + suffix + " implements Copy";
     const row = source.members.names.get(path) ?? 0;
     contents(item, source, row, arity);
+    item.link.result = ownership;
     if (source.project && providerOwner(source.doc, row)) {
         item.text = "export declare class " + local + suffix;
         item.whole("category", "owner");
         item.whole("release", "platform");
-        item.link.result = ownership(source.doc, row);
         for (let i: uint32 = 0; i < arity; i += 1) {
             item.facts.push(new Fact("type", i, "takes", "any", ""));
         }
