@@ -14,7 +14,7 @@
     ["runtime/collections/Fixed.cs", 217, "dbabca322601584fa87e5b3d56a810b0488f65ec9b96b40c93d3fd3086bd9405", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/async/Publication.cs", 43, "7872c1f26b9ad19795d6465fd08164cdcc2c1c8c3362df3cd83deba4b38f298b", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/async/AsyncSequence.cs", 191, "e4efebc492aa973e51210a3be72496f0cba9b9ab6594676648b5946fb2b3d297", "Claude and Ada 107, 110, 113, 114, 119 and 120. Async offer and never-started producer close."],
-    ["runtime/async/Sequence.cs", 504, "709123537bd8cafdab4bd50a2aae47cb597660f16230382bbb69c119926cd317", "Claude and Ada 53, 57, 107, 110, 114 and 121. Native cursor and close of a protected offer."],
+    ["runtime/async/Sequence.cs", 505, "8f9c274d8167e4f0bfe1f77152e8bb6a44131d41c589ce9b21d49e71c535c815", "Claude and Ada 53, 57, 107, 110, 114 and 121, and A-3382. Native cursor and close of a protected offer. The asynchronous reader shares the registration of the cursor."],
     ["runtime/async/Imports.cs", 56, "dcc339693543517d7c540c8959963870340a579f54bb5a9609016a3db24187e2", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/sharing/Entry.cs", 167, "4a7e9497a1291a5d3cddfc145b8da2f6ef5793ba4aac831a8a0b8d434b17218d", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/storage/Pending.cs", 72, "96eedabc97c5bc7ec1916b3c792969f265d436b8d83d9631d9f2d0c19f930aa6", "Claude and Ada, 29 December 2026, A-2830"],
