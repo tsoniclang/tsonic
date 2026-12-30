@@ -3,6 +3,7 @@
     {
       "rule": "an operator needs every type of the bound",
       "cases": [
+        { "name": "folded-choice", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }] },
         { "name": "minus", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": -5.5 }] },
         { "name": "minus-of-an-unsigned", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
         { "name": "complement", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 254 }] },
