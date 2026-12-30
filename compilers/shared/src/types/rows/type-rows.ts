@@ -21,6 +21,7 @@ import {
     kindRecord,
     kindTypeConstructor,
     kindUnion,
+    kindBoundEntry,
     kindVariable,
     kindWildcard,
 } from "../domains/domains.js";
@@ -249,6 +250,21 @@ export class Either implements ImplicitlyCopyable {
 
 export type Predicate = Equal | Claim | Fields | Capability | Together | Either;
 
+// Index into the remaining entries of the enclosing constructor. Depth zero
+// names the nearest binder. This is never a declaration or an inference variable.
+export class BoundEntry implements ImplicitlyCopyable {
+    readonly depth: uint32;
+    readonly position: uint32;
+
+    constructor(depth: uint32, position: uint32) {
+        this.depth = depth;
+        this.position = position;
+    }
+}
+
+// Entries identify the formal domains, in hole order. Only BoundEntry
+// occurrences in the template refer to them. A Variable of this same
+// declaration in a fixed argument is still a free variable.
 export class ConstructorType implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly entries: TypeRange;
@@ -368,6 +384,7 @@ export type Type =
     | Wildcard
     | SelfType
     | Variable
+    | BoundEntry
     | ConstructorType
     | StaticValue
     | StaticCalculation
@@ -538,6 +555,9 @@ export class TypeRow implements ImplicitlyCopyable {
         }
         if (is<SelfType>(shape)) {
             return kindSelf;
+        }
+        if (is<BoundEntry>(shape)) {
+            return kindBoundEntry;
         }
         if (is<Variable>(shape)) {
             return kindVariable;

@@ -179,6 +179,42 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "The free first parameter of Pair stays distinct from the first hole of Pair.",
+      "cases": [
+        {
+          "name": "same-owner-first",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Each Result instance specializes the captured error type before applying the remaining argument.",
+      "cases": [
+        {
+          "name": "same-owner-second",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
     }
   ]
 }

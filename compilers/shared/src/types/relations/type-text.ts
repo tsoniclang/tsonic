@@ -38,6 +38,7 @@ import {
     SelectedCall,
     type TypeRange,
     StaticCalculation,
+    BoundEntry,
     ConstructorType,
     type PassingMode,
     type TypeId,
@@ -293,22 +294,7 @@ export class TypeWriter<S extends TypeSource> {
         if (!types.applied(head.template)) {
             return;
         }
-        const range = types.actuals(head.template);
-        let hole: uint32 = 0;
-        this.text("<");
-        for (let i: uint32 = 0; i < range.count; i += 1) {
-            if (i !== 0) {
-                this.text(", ");
-            }
-            const item = types.argument(range, i);
-            if (hole < head.entries.count && item.same(types.argument(head.entries, hole))) {
-                this.text("_");
-                hole += 1;
-            } else {
-                this.type(source, item);
-            }
-        }
-        this.text(">");
+        this.argumentsOf(source, head.template);
     }
 
     // `int32[2][]` is an array of two lists. The outer brackets come first.
@@ -367,6 +353,10 @@ export class TypeWriter<S extends TypeSource> {
             return;
         }
         const shape = source.types().at(type).shape;
+        if (is<BoundEntry>(shape)) {
+            this.text("_");
+            return;
+        }
         if (is<ConstructorType>(shape)) {
             this.abstraction(source, shape);
             return;

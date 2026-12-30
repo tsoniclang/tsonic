@@ -16,7 +16,7 @@ The table excludes tests, writer changes, the handbook, and common.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | syntax | 9 | 3075 | 3212 | 680 | 747 |
 | names | 8 | 3027 | 3275 | 748 | 791 |
-| types | 15 | 4217 | 5058 | 1969 | 2173 |
+| types | 15 | 4217 | 5102 | 1969 | 2200 |
 | signatures | 28 | 11880 | 13000 | 2641 | 2786 |
 | typing | 28 | 8442 | 9400 | 2552 | 2618 |
 | core | 2 | 403 | 430 | 255 | 261 |
@@ -24,7 +24,7 @@ The table excludes tests, writer changes, the handbook, and common.
 | instances | 8 | 2797 | 2850 | 721 | 730 |
 | program | 16 | 6903 | 7350 | 1950 | 1998 |
 | public | 1 | 644 | 680 | 9 | 12 |
-| Total | 118 | 43149 | 47035 | 11819 | 12419 |
+| Total | 118 | 43149 | 47079 | 11819 | 12446 |
 
 | Responsibility | Source before | LLD before | LLD after | Disposition |
 | --- | ---: | ---: | ---: | --- |
@@ -81,7 +81,7 @@ expression traversal (837) separate from typed operand construction.
 3. Signatures builds declaration environments and equations before demands.
    Complete the leaf checks, then conditions, projection coherence, universal
    constructor proof and ordered reduction. Seal only validated headers.
-   Use the ordinary `lang:arithmetic` exports for the five definitions.
+   Use the ordinary `lang:capabilities` exports for the five definitions.
 4. Typing checks written arguments before defaults. Complete ordinary inference
    before the second choice can propose a whole class head. Keep facts on
    individual places. Branches, updates and calls share the same obligation.
@@ -116,7 +116,7 @@ the layer of their owner, including callers whose own signatures stay fixed.
 - `names/resolution/`  `resolve-names`, `type-order`
 
 - `types/builtins/`  `open-numbers`
-- `types/domains/`  `domains`, `operators`, `operators`
+- `types/domains/`  `domains`, `operators`
 - `types/formation/`  `bounds`, `equations`, `formation`, `scalar-choices`, `static`
 - `types/relations/`  `matching`, `relations`, `requirements`, `substitution`, `type-text`
 - `types/rows/`  `environments`, `type-rows`

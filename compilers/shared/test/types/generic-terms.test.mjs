@@ -10,6 +10,22 @@ before(async () => {
 test("a scope inherits and coalesces facts without changing a sibling", () => {
     assert.equal(client.scopes(), true);
 });
+test("an outer or global region must be sealed before an inner view can inherit it", () => {
+    assert.throws(() => client.unsealed(true), /Unsealed parent type evidence/);
+    assert.throws(() => client.unsealed(false), /Unsealed parent type evidence/);
+});
+test("Result<_, E> specializes E in two instances of Result", () => {
+    assert.equal(client.sameOwner(false), true);
+});
+test("Pair<_, A> cannot capture A from the surrounding Pair", () => {
+    assert.equal(client.sameOwner(true), true);
+});
+test("entering and opening a nested binder shifts only free references", () => {
+    assert.equal(client.shifted(), true);
+});
+test("one term supplied at two depths has distinct images in a single projection", () => {
+    assert.equal(client.twoDepths(), true);
+});
 test("conditions retain their role when equality substitutes an interface", () => {
     assert.equal(client.equality(), true);
 });

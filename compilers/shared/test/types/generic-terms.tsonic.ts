@@ -67,6 +67,15 @@ function pair(left: TypeId, right: TypeId): IdList<TypeRow> {
     return move(items);
 }
 
+export function unsealed(global: boolean): void {
+    let types = new Types();
+    if (!global) {
+        types.bounds.seal(null);
+    }
+    const parent = types.bounds.enter(new Scope(owner, null));
+    types.bounds.enter(new Scope(other, parent));
+}
+
 export function scopes(): boolean {
     let types = new Types();
     const x = types.parameter(owner, 0);
@@ -76,6 +85,7 @@ export function scopes(): boolean {
     const b = types.predicate(new Equal(text));
     const arms = types.list(pair(a, b));
     const either = types.predicate(new Either(arms));
+    types.bounds.seal(null);
     const parent = types.bounds.enter(new Scope(owner, null));
     const root = subjectOf(parent, x);
     types.bounds.assume(root, new Assumption(either, node));
@@ -126,10 +136,11 @@ export function partial(): boolean {
     const last = types.primitive(kindString);
     const entries = types.list(one(x));
     types.bounds.declareDomain(owner, 0, new ConstructorInput(entries, new ValueInput(), null));
-    const template = types.nominal(other, pair(first, x), kindNominal);
+    const hole = types.boundEntry(0, 0);
+    const template = types.nominal(other, pair(first, hole), kindNominal);
     const constructor = types.constructorType(other, entries, template);
     const free = types.parameter(owner, 1);
-    const openTemplate = types.nominal(other, pair(free, x), kindNominal);
+    const openTemplate = types.nominal(other, pair(free, hole), kindNominal);
     const open = types.constructorType(other, entries, openTemplate);
     if (types.open(constructor) || !types.open(open) || open.same(constructor)) {
         return false;
@@ -149,11 +160,13 @@ export function nested(): boolean {
     const b = types.parameter(other, 1);
     const integer = types.primitive(kindInt32);
     const text = types.primitive(kindString);
-    const pairType = types.nominal(other, pair(a, b), kindNominal);
+    const hole = types.boundEntry(0, 0);
+    const across = types.boundEntry(1, 0);
+    const pairType = types.nominal(other, pair(across, hole), kindNominal);
     const innerEntries = types.list(one(b));
     const inner = types.constructorType(other, innerEntries, pairType);
     const store = new Id<Declaration>(2);
-    const template = types.nominal(store, pair(a, inner), kindNominal);
+    const template = types.nominal(store, pair(hole, inner), kindNominal);
     const outerEntries = types.list(one(a));
     const outer = types.constructorType(owner, outerEntries, template);
     const routine = new Id<Declaration>(3);
@@ -173,13 +186,109 @@ export function nested(): boolean {
     const first = types.constructorInfo(types.argument(x, 1));
     const last = types.constructorInfo(types.argument(y, 1));
     return (
-        types.open(inner) &&
+        !types.open(inner) &&
         !types.open(outer) &&
         types.argument(first.template, 0).same(integer) &&
         types.argument(last.template, 0).same(text) &&
-        types.argument(first.template, 1).same(b) &&
-        types.argument(last.template, 1).same(b)
+        types.argument(first.template, 1).same(hole) &&
+        types.argument(last.template, 1).same(hole)
     );
+}
+
+// The same declaration supplies the lexical variable and the domain of the hole.
+export function sameOwner(fixedFirst: boolean): boolean {
+    let types = new Types();
+    const a = types.parameter(owner, 0);
+    const b = types.parameter(owner, 1);
+    const hole = types.boundEntry(0, 0);
+    const entries = types.list(one(a));
+    const template = types.nominal(owner, pair(hole, fixedFirst ? a : b), kindNominal);
+    const head = types.constructorType(owner, entries, template);
+    const integer = types.primitive(kindInt32);
+    const text = types.primitive(kindString);
+    const left = types.environment(owner, pair(integer, text), null);
+    const right = types.environment(owner, pair(text, integer), null);
+    let work = new Substitutions(null);
+    let errors = reports();
+    const x = work.project(types, left, head, errors, site);
+    const y = work.project(types, right, head, errors, site);
+    if (!types.open(head) || x === null || y === null || types.open(x) || types.open(y) || x.same(y)) {
+        return false;
+    }
+    const first = types.application(x, one(text));
+    const second = types.application(y, one(integer));
+    const expectedFirst = types.nominal(owner, pair(text, fixedFirst ? integer : text), kindNominal);
+    const expectedSecond = types.nominal(owner, pair(integer, fixedFirst ? text : integer), kindNominal);
+    const u = work.project(types, left, first, errors, site);
+    const v = work.project(types, right, second, errors, site);
+    return u !== null && v !== null && u.same(expectedFirst) && v.same(expectedSecond);
+}
+
+export function shifted(): boolean {
+    let types = new Types();
+    const outer = types.parameter(owner, 0);
+    const entry = types.parameter(other, 1);
+    const hole = types.boundEntry(0, 0);
+    const enclosing = types.boundEntry(1, 0);
+    const beyond = types.boundEntry(2, 0);
+    const shape = types.nominal(other, pair(outer, hole), kindNominal);
+    const entries = types.list(one(entry));
+    const inner = types.constructorType(other, entries, shape);
+    const image = types.nominal(other, pair(hole, enclosing), kindNominal);
+    const env = types.environment(owner, one(image), null);
+    let work = new Substitutions(null);
+    let errors = reports();
+    const lifted = work.project(types, env, inner, errors, site);
+    if (lifted === null) {
+        return false;
+    }
+    const nested = types.nominal(other, pair(enclosing, beyond), kindNominal);
+    const expected = types.nominal(other, pair(nested, hole), kindNominal);
+    if (!types.constructorInfo(lifted).template.same(expected)) {
+        return false;
+    }
+    const text = types.primitive(kindString);
+    const application = types.application(lifted, one(text));
+    const result = work.project(types, env, application, errors, site);
+    const opened = types.nominal(other, pair(image, text), kindNominal);
+    return result !== null && result.same(opened);
+}
+
+// The same free term is visited at two depths in one projection. Then open
+// the resulting pair with an argument that still refers to an enclosing entry.
+export function twoDepths(): boolean {
+    let types = new Types();
+    const variable = types.parameter(owner, 0);
+    const domain = types.parameter(other, 0);
+    const hole = types.boundEntry(0, 0);
+    const enclosing = types.boundEntry(1, 0);
+    const entries = types.list(one(domain));
+    const innerShape = types.nominal(other, pair(variable, hole), kindNominal);
+    const inner = types.constructorType(other, entries, innerShape);
+    const body = types.nominal(owner, pair(variable, inner), kindNominal);
+    const env = types.environment(owner, one(hole), null);
+    let work = new Substitutions(null);
+    let errors = reports();
+    const result = work.project(types, env, body, errors, site);
+    if (result === null || !types.argument(result, 0).same(hole)) {
+        return false;
+    }
+    const child = types.constructorInfo(types.argument(result, 1));
+    const expected = types.nominal(other, pair(enclosing, hole), kindNominal);
+    if (!child.template.same(expected)) {
+        return false;
+    }
+    const outer = types.constructorType(owner, entries, result);
+    const open = types.nominal(owner, one(hole), kindNominal);
+    const applied = types.application(outer, one(open));
+    const opened = work.project(types, env, applied, errors, site);
+    if (opened === null || !types.argument(opened, 0).same(open)) {
+        return false;
+    }
+    const remaining = types.constructorInfo(types.argument(opened, 1));
+    const raised = types.nominal(owner, one(enclosing), kindNominal);
+    const nestedExpected = types.nominal(other, pair(raised, hole), kindNominal);
+    return remaining.template.same(nestedExpected);
 }
 
 export function terms(): boolean {

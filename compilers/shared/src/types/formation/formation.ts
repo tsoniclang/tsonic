@@ -51,9 +51,8 @@ import { Sequences } from "../rows/sequences.js";
 import { nameRow, type RecordNames, recordPosition, type StepId } from "../domains/steps.js";
 import {
     Application,
-    children,
+    BoundEntry,
     conditionTerms,
-    singleChild,
     Equal,
     Claim,
     Fields,
@@ -106,6 +105,7 @@ export class Types {
     private selves: PairIndex;
     private variables: PairIndex;
     private questions: PairIndex;
+    private entries: PairIndex;
     private constructors: PairIndex;
     private applications: PairIndex;
     private bitPatterns: BitIndex;
@@ -141,6 +141,7 @@ export class Types {
         this.selves = new PairIndex();
         this.variables = new PairIndex();
         this.questions = new PairIndex();
+        this.entries = new PairIndex();
         this.constructors = new PairIndex();
         this.applications = new PairIndex();
         this.bitPatterns = new BitIndex();
@@ -470,55 +471,14 @@ export class Types {
         return is<ConstructorType>(shape) ? shape.entries.count : 0;
     }
 
-    // Only the free variables of a constructor can hold up specialization.
-    // Nested abstractions add their own binders for the duration of that walk.
-    private free(template: TypeId, entries: TypeRange, bound: mut<PairIndex>): boolean {
-        const mark = bound.count();
-        for (let i: uint32 = 0; i < entries.count; i += 1) {
-            bound.insert(this.argument(entries, i).position, 0, 0);
+    // Intern by relative binder depth and remaining argument position.
+    boundEntry(this: mut<Types>, depth: uint32, position: uint32): TypeId {
+        const index = this.count();
+        const prior = this.entries.insert(depth, position, index);
+        if (prior !== null) {
+            return new Id<TypeRow>(prior);
         }
-        let pending = new IdList<TypeRow>();
-        let seen = new PairIndex();
-        pending.append(template);
-        while (pending.count() !== 0) {
-            const type = pending.pop();
-            if (!this.open(type) || seen.insert(type.position, 0, 0) !== null) {
-                continue;
-            }
-            const shape = this.at(type).shape;
-            if (is<Variable | SelfType>(shape)) {
-                if (bound.lookup(type.position, 0) === null) {
-                    return true;
-                }
-                continue;
-            }
-            if (is<ConstructorType>(shape)) {
-                if (this.free(shape.template, shape.entries, bound)) {
-                    return true;
-                }
-                continue;
-            }
-            const extra = singleChild(shape);
-            if (extra !== null) {
-                pending.append(extra);
-            }
-            const range = children(shape);
-            if (range !== null) {
-                for (let i: uint32 = 0; i < range.count; i += 1) {
-                    pending.append(this.argument(range, i));
-                }
-            }
-            if (is<StaticCalculation>(shape) && is<SelectedCall>(shape.operation)) {
-                const args = shape.operation.actuals;
-                for (let i: uint32 = 0; i < args.count; i += 1) {
-                    pending.append(this.argument(args, i));
-                }
-            }
-        }
-        while (bound.count() > mark) {
-            bound.pop();
-        }
-        return false;
+        return this.rows.add(new TypeRow(new BoundEntry(depth, position), false, false, null));
     }
 
     constructorType(this: mut<Types>, owner: DeclarationId, entries: TypeRange, template: TypeId): TypeId {
@@ -532,8 +492,7 @@ export class Types {
         }
         const shape = new ConstructorType(owner, entries, template);
         const patterned = this.patterned(template);
-        let bound = new PairIndex();
-        const open = this.free(template, entries, bound);
+        const open = this.open(template);
         return this.rows.add(new TypeRow(shape, open, patterned, null));
     }
 
@@ -547,8 +506,9 @@ export class Types {
 
     application(this: mut<Types>, head: TypeId, argumentsList: TypeList): TypeId {
         if (
-            !is<Variable | ConstructorType>(this.at(head).shape) ||
-            this.constructorArity(head) !== argumentsList.count()
+            !is<BoundEntry>(this.at(head).shape) &&
+            (!is<Variable | ConstructorType>(this.at(head).shape) ||
+                this.constructorArity(head) !== argumentsList.count())
         ) {
             throw new Error("Invalid abstract application");
         }

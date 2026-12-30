@@ -1,6 +1,7 @@
 import { StaticInput, ConditionInput, ConstructorInput } from "../formation/bounds.js";
 import {
     Application,
+    BoundEntry,
     ConstructorType,
     Equal,
     Claim,
@@ -20,7 +21,7 @@ import {
     StaticCalculation,
     children,
     singleChild,
-    type TypeRange,
+    TypeRange,
     sameTypeId,
     type TypeId,
     type TypeRow,
@@ -40,7 +41,7 @@ import type { Span } from "../../source/span.js";
 import { is, move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, popRow, rowCount, type List } from "../../platform/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import type { Environment } from "../rows/environments.js";
+import { Environment } from "../rows/environments.js";
 import type { Types } from "../formation/formation.js";
 import { sized, type SubstitutionMark, type ValuePosition, type ValueRequirements } from "./requirements.js";
 
@@ -66,11 +67,36 @@ export class Implementation implements ImplicitlyCopyable {
     }
 }
 
+// Lifting moves a term under new binders without capturing its free entries.
+class Lift implements ImplicitlyCopyable {
+    readonly amount: uint32;
+
+    constructor(amount: uint32) {
+        this.amount = amount;
+    }
+}
+
+// An environment substitutes declaration variables. A range opens a binder.
+// Depth counts the binders crossed since this particular walk began.
+type Action = Environment | TypeRange | Lift;
+
+class Walk implements ImplicitlyCopyable {
+    readonly scope: uint32;
+    readonly action: Action;
+    readonly depth: uint32;
+
+    constructor(scope: uint32, action: Action, depth: uint32) {
+        this.scope = scope;
+        this.action = action;
+        this.depth = depth;
+    }
+}
+
 class Visit implements ImplicitlyCopyable {
-    readonly context: Environment;
+    readonly context: Walk;
     readonly type: TypeId;
 
-    constructor(context: Environment, type: TypeId) {
+    constructor(context: Walk, type: TypeId) {
         this.context = context;
         this.type = type;
     }
@@ -80,7 +106,10 @@ class Rebuild implements ImplicitlyCopyable {
     readonly target: Visit;
     readonly parts: TypeRange;
 
-    constructor(target: Visit, parts: TypeRange) {
+    readonly scope: uint32;
+
+    constructor(target: Visit, parts: TypeRange, scope: uint32) {
+        this.scope = scope;
         this.target = target;
         this.parts = parts;
     }
@@ -162,14 +191,34 @@ export function assembledType(
 }
 
 export class Substitutions {
+    private projections: PairIndex;
+    private openings: PairIndex;
+    private lifts: PairIndex;
     private cache: PairIndex;
     private items: TypeList;
     private obligations: ValueRequirements | null;
 
     constructor(obligations: owned<ValueRequirements | null>) {
+        this.projections = new PairIndex();
+        this.openings = new PairIndex();
+        this.lifts = new PairIndex();
         this.cache = new PairIndex();
         this.items = new IdList<TypeRow>();
         this.obligations = move(obligations);
+    }
+
+    private walk(this: mut<Substitutions>, action: Action, depth: uint32): Walk {
+        const next = this.projections.count() + this.openings.count() + this.lifts.count();
+        if (is<Environment>(action)) {
+            const key = this.projections.insert(action.scope, depth, next);
+            return new Walk(key ?? next, action, depth);
+        }
+        if (is<TypeRange>(action)) {
+            const key = this.openings.insert(action.domain, depth, next);
+            return new Walk(key ?? next, action, depth);
+        }
+        const key = this.lifts.insert(action.amount, depth, next);
+        return new Walk(key ?? next, action, depth);
     }
 
     requirement(owner: DeclarationId, slot: uint32): ValuePosition | null {
@@ -409,7 +458,7 @@ export class Substitutions {
         for (let index: uint32 = 0; index < types.argumentCount(type); index += 1) {
             argumentsList.append(mapped(this.cache, context.scope, types.argument(type, index)));
         }
-        if (types.kind(head).same(kindVariable)) {
+        if (is<Lift>(context.action) || types.kind(head).same(kindVariable) || is<BoundEntry>(types.at(head).shape)) {
             const application = types.application(head, argumentsList);
             this.cache.insert(context.scope, type.position, application.position);
             return true;
@@ -427,23 +476,16 @@ export class Substitutions {
         if (!reports.admitWork(chargeSubstitution, target.entries.count, site)) {
             return false;
         }
-        // A partial application leaves holes in a declaration's original order.
-        // Fixed positions already occur in the template and remain untouched.
-        let actuals = new IdList<TypeRow>();
+        // The declaration owns the domains. Only the binder owns the holes.
         for (let i: uint32 = 0; i < target.entries.count; i += 1) {
             const entry = types.variable(types.argument(target.entries, i));
             const argument = argumentsList.at(i);
-            if (!this.accepts(types, entry, argument, reports, site)) {
+            if (!is<BoundEntry>(types.at(argument).shape) && !this.accepts(types, entry, argument, reports, site)) {
                 return false;
             }
-            while (actuals.count() < entry.position) {
-                const slot = actuals.count();
-                actuals.append(types.parameter(target.declaration, slot));
-            }
-            actuals.append(argument);
         }
-        const environment = types.environment(target.declaration, actuals, null);
-        const source = new Visit(environment, target.template);
+        const actuals = types.list(argumentsList);
+        const source = new Visit(this.walk(actuals, 0), target.template);
         appendRow<Step>(pending, new Resume(visit, source));
         appendRow<Step>(pending, source);
         return true;
@@ -457,7 +499,7 @@ export class Substitutions {
         site: Span,
     ): TypeId | null {
         const type = step.target.type;
-        const scope = step.target.context.scope;
+        const scope = step.scope;
         const shape = types.at(type).shape;
         if (is<Equal>(shape)) {
             const expected = mapped(this.cache, scope, shape.expected);
@@ -511,7 +553,7 @@ export class Substitutions {
         return assembledType(types, type, this.items, reports, site);
     }
 
-    private descend(types: Types, context: Environment, range: TypeRange, pending: mut<List<Step>>): void {
+    private descend(types: Types, context: Walk, range: TypeRange, pending: mut<List<Step>>): void {
         for (let end = range.count; end > 0; end -= 1) {
             appendRow<Step>(pending, new Visit(context, types.argument(range, end - 1)));
         }
@@ -529,8 +571,7 @@ export class Substitutions {
         const context = target.context;
         const shape = types.at(type).shape;
         const parts = children(shape);
-        const bound = is<ConstructorType>(shape) && shape.declaration.same(context.owner) && !context.asked;
-        const extra = bound ? null : singleChild(shape);
+        const extra = singleChild(shape);
         const op = is<StaticCalculation>(shape) ? shape.operation : null;
         const actuals = is<SelectedCall>(op) ? op.actuals : noArguments;
         if (parts !== null || extra !== null) {
@@ -539,25 +580,48 @@ export class Substitutions {
             if (!reports.admitWork(chargeSubstitution, extra === null ? work : work + 1, site)) {
                 return false;
             }
-            appendRow<Step>(pending, new Rebuild(target, range));
+            const body = is<ConstructorType>(shape) ? this.walk(context.action, context.depth + 1) : context;
+            appendRow<Step>(pending, new Rebuild(target, range, body.scope));
             if (extra !== null) {
-                appendRow<Step>(pending, new Visit(context, extra));
+                appendRow<Step>(pending, new Visit(body, extra));
             }
             this.descend(types, context, actuals, pending);
             this.descend(types, context, range, pending);
             return true;
         }
+        const action = context.action;
+        const depth = context.depth;
         let image = type;
-        if (is<SelfType>(shape) && context.self !== null && shape.owner.same(context.owner)) {
-            image = context.self;
-        } else if (
-            is<Variable>(shape) &&
-            !context.local &&
-            shape.declaration.same(context.owner) &&
-            shape.asked === context.asked &&
-            shape.position < context.count
-        ) {
-            image = types.substitutionArgument(context, shape.position);
+        let inserted = false;
+        if (is<Environment>(action)) {
+            if (is<SelfType>(shape) && action.self !== null && shape.owner.same(action.owner)) {
+                image = action.self;
+                inserted = true;
+            } else if (
+                is<Variable>(shape) &&
+                !action.local &&
+                shape.declaration.same(action.owner) &&
+                shape.asked === action.asked &&
+                shape.position < action.count
+            ) {
+                image = types.substitutionArgument(action, shape.position);
+                inserted = true;
+            }
+        } else if (is<BoundEntry>(shape) && shape.depth >= depth) {
+            if (is<Lift>(action)) {
+                image = types.boundEntry(shape.depth + action.amount, shape.position);
+            } else if (shape.depth > depth) {
+                image = types.boundEntry(shape.depth - 1, shape.position);
+            } else {
+                image = types.argument(action, shape.position);
+                inserted = true;
+            }
+        }
+        if (inserted && depth !== 0) {
+            const source = new Visit(this.walk(new Lift(depth), 0), image);
+            appendRow<Step>(pending, new Resume(target, source));
+            appendRow<Step>(pending, source);
+            return true;
         }
         this.cache.insert(context.scope, type.position, image.position);
         return true;
@@ -571,17 +635,18 @@ export class Substitutions {
         reports: mut<Reports>,
         site: Span,
     ): TypeId | null {
-        const key = environment.scope;
         if (!reports.admitWork(chargeSubstitution, 1, site)) {
             return null;
         }
+        const context = this.walk(environment, 0);
+        const key = context.scope;
         const previous = this.cache.lookup(key, template.position);
         if (previous !== null) {
             return new Id<TypeRow>(previous);
         }
         let keep: uint32 | null = null;
         let pending = createList<Step>();
-        appendRow<Step>(pending, new Visit(environment, template));
+        appendRow<Step>(pending, new Visit(context, template));
         while (rowCount(pending) !== 0) {
             const step = popRow(pending);
             if (is<Visit>(step)) {

@@ -192,7 +192,12 @@ export class TypeBounds {
         return rowAt(this.entries, id.position).subject;
     }
 
+    // The parent must already be sealed, including the global region at the root.
+    // A child's inherited views can then be materialized once, on first extension.
     enter(this: mut<TypeBounds>, scope: Scope): ScopeId {
+        if (this.sealed.lookup(region(scope.parent), 0) === null) {
+            throw new Error("Unsealed parent type evidence");
+        }
         const next = rowCount(this.scopes);
         appendRow(this.scopes, scope);
         return new Id<Scope>(next);
