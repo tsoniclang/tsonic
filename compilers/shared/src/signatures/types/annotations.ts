@@ -80,10 +80,8 @@ class SignatureWork {
     }
 }
 
-// At a declaration the written facts already belong to its own formals.
-// Add only unconditional reverse equalities to a child. In a trial put the
-// projected premises and their reverse equalities in that child. A trial
-// cannot change a declaration's layout or publish caller obligations.
+// Declarations add only unconditional reverse equalities to a child. Trials
+// keep all projected premises local and never change the caller's obligations or layout.
 export class Premises {
     private plan: Scope;
     private trial: boolean;
@@ -175,6 +173,13 @@ export class SignatureFormation {
         this.substitutions = new Substitutions(new ValueRequirements());
         this.annotations = new Annotations(nodes);
         this.pending = new SignatureWork();
+    }
+
+    takeSubstitutions(this: mut<SignatureFormation>): Substitutions {
+        const empty = new Substitutions(null);
+        const checked = move(this.substitutions);
+        this.substitutions = move(empty);
+        return move(checked);
     }
 
     // Store all the fields before projecting the origins of a callable over this or another class.
@@ -756,9 +761,8 @@ export class SignatureFormation {
         return null;
     }
 
-    // Seal the root environment and establish lexical reverse
-    // evidence for unconditional equalities. Do not publish entry premises to the enclosing
-    // declaration. No reverse fact becomes an extra caller obligation.
+    // Seal the root with unconditional reverse facts. Entry premises stay local
+    // and reverse facts add no caller obligations.
     sealConditions(
         this: mut<SignatureFormation>,
         bindings: Bindings,
