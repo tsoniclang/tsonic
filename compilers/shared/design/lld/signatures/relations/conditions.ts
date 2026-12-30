@@ -24,6 +24,9 @@
  * not evidence of impossibility on an open input. Preserve use sites when reusing a result. At
  * BOUND01 for V extends X where X has value kind, explain that a type parameter after extends asks
  * for the same type.
+ * A structural supplier whose requirement header has yet to form is undecided.
+ * Independent written premises can establish the same goal. A failed projection
+ * of a formed signature still propagates its error.
  * Prove a goal from a stated alternative by proving that goal under every arm of the statement
  * separately. A goal can pick a different proof under each arm. The proof is independent of predicate
  * identity and source order. Preserve order only for findings. A | B entails B | A and A | B | C, but

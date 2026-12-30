@@ -12,6 +12,7 @@
  */
 
 import { design } from "../../design.js";
+import type { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { parameters } from "../../names/bindings/inputs.js";
@@ -39,8 +40,8 @@ export class Forms {
     }
 
     // [lld] Release the read view of the two signatures before forming the projections.
-    // [lld] Return the first implementation whose domain excludes a promised input.
-    excluded(this: mut<Forms>, bindings: Bindings, headers: mut<Headers>): DeclarationId | null {
+    // [lld] Locate the first excluded input at the implementation and relate the common declaration.
+    excluded(this: mut<Forms>, bindings: Bindings, headers: mut<Headers>): Finding | null {
         design();
     }
 
