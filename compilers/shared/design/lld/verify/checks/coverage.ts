@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Check the well-formedness and evidence of a candidate body, including each departure and crossing
+ * A closed body must not retain an association between an input and an inference binder.
  * Excludes: Production of the evidence
  */
 

@@ -79,9 +79,9 @@ export function signature(
 // [lld] A selected call closes in one enclosing specialization and quotation environment.
 export class CallProjection implements ImplicitlyCopyable {
     readonly key: InstanceKey;
-    readonly changed: TypeId | null;
+    readonly changed: boolean;
     readonly widen: TypeId | null;
-    constructor(key: InstanceKey, changed: TypeId | null, widen: TypeId | null) {
+    constructor(key: InstanceKey, changed: boolean, widen: TypeId | null) {
         design();
     }
 }
