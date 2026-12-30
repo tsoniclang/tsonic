@@ -1,6 +1,6 @@
 import { reduce } from "../../signatures/relations/reduction.js";
 import { appliedPromise, Proven, Question as ProofQuestion, prove } from "../../signatures/relations/conditions.js";
-import { checkArgument } from "../../signatures/relations/constructor-bounds.js";
+import { arbitraryApplication, checkArgument, independent } from "../../signatures/relations/constructor-bounds.js";
 import type { Environment } from "../../types/rows/environments.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
@@ -311,7 +311,10 @@ export function checkInput(context: mut<Context>, request: Projection, reports: 
 // Find member names only in claims exposed by the lexical or observed
 // subject. An occurrence in a disjunction still has to follow from every
 // branch. Proof remains the sole owner of that decision.
-export function memberClaims(context: mut<Context>, subject: Subject, site: NodeId, reports: mut<Reports>): TypeList {
+export function memberClaims(context: mut<Context>, supplied: Subject, site: NodeId, reports: mut<Reports>): TypeList {
+    const type = subjectType(supplied);
+    const applied = arbitraryApplication(context.headers.editTypes(), type);
+    const subject: Subject = type.same(applied) ? supplied : context.declared(applied);
     let result = new IdList<TypeRow>();
     let pending = new IdList<TypeRow>();
     let seen = new PairIndex();
@@ -375,11 +378,18 @@ export function projectMember(
         return null;
     }
     const signature: TypeId = header.signature;
-    const scope = contractScope(context, contract, receiver);
+    const applied = arbitraryApplication(context.headers.editTypes(), receiver);
+    const scope = contractScope(context, contract, applied);
     const syntax = context.bindings.syntax();
     const span = syntax.span(context.bindings.definition(method));
     const type = context.headers.project(scope, signature, reports, span);
-    return type === null ? null : new Requirement(contract, method, type);
+    if (
+        type === null ||
+        (!receiver.same(applied) && !independent(context.headers.types(), receiver, type, span, reports))
+    ) {
+        return null;
+    }
+    return new Requirement(contract, method, type);
 }
 
 export class Inferred implements ImplicitlyCopyable {
