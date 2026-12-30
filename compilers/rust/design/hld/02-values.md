@@ -154,7 +154,13 @@ Use a pattern on the selected payload. Hold the matched borrow, split disjoint f
       p.n
 
   An arm inside of an arm stands in the same pattern. The pattern ends early where Rust cannot continue it: at an arm that is stored in a block, at a packed field and at a union of loans, whose arms are references already. A scrutinee that is a value and not a place is lent, and the pattern takes its default binding.
-- Rust reads the variant for each match and refuses that while a changing loan below the arm lives.
+- Rust reads the variant for each match and refuses that while a changing loan below the arm lives. So where a second use below the same arm follows, one loan of the whole arm stands before the first loan, and both go through it:
+
+      let arm = match *u { X::A(ref mut payload) => payload, _ => unreachable!() };
+      let p = &mut arm.x;
+      let q = &mut arm.y;
+
+  This holds for any number of fields, for a loan that starts later, for the arguments of one call, for a loan that a call returned and for a read beside a changing loan. An arm inside of an arm has a loan of its own, which goes through the outer one. Without a second use the first loan keeps its single pattern. A use that conflicts with the held arm, such as a read of the whole union, ends it: shared has proved that no loan below it lives there. After such a use the next one asks the union again. In a loop the uses of an arm that was held before the loop ask the union again if the loop has such a use, since the next round would meet it. A conflict in one branch does not end the held arm for the other branch.
 - Use a pattern at the place. Combine a proved conversion into a Rust match only if the order and access stay identical. Missing alternatives in the native match must be excluded by the checked proof. Use a safe invariant failure for an impossible arm. Do not introduce unsafe unreachable code to satisfy exhaustiveness.
 - `Widen` from a payload can be `Union_2::Int32_1adaaabc(x)`. A conversion between enums remaps each checked arm. Share one conversion only for identical source and target representation, access and admitted alternatives.
 - **An input that waits** for a later input of its call is held. The read of a union has no pointer form, so the held value is the address of its place, and the view of the arm follows at the handoff. A built-in operation converts the item it stores to the type of the storage, by the one rule `storedInput`. The result of a conditional has the form in which its arms were delivered.
@@ -284,6 +290,8 @@ For a reachable module place store one typed value. Rust must establish Sync, in
 | text, array, class, record or union of numbers and texts | `pub(crate) static VALUE_1: [Text; 2] = [Text::literal("a"), Text::literal("b")];` | `&VALUE_1` |
 | one with a list inside | `pub(crate) static VALUE_2: LazyLock<Vec<Text>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&*VALUE_2` |
 | function | a function value with the code and no environment | the value |
+
+A constant has `#[allow(dead_code)]`, because a test that the compiler decided can have been its only reader.
 
 - A static address outlives a local loan. It grants no transfer across threads.
 - For an owned occurrence materialize the checked constant afresh. A callable constant names the declared function or external. Preserve static backing for a borrowed occurrence.

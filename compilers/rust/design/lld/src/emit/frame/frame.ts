@@ -11,13 +11,15 @@ import { PairIndex } from "@base/identity/pair-index";
 import { Binding } from "../../tree/binding.js";
 import { Type } from "../../tree/type.js";
 import type { Source } from "./source.js";
-import type { FinalizeAt, Guard } from "@program/targets/control/events";
+import type { FinalizeAt, Guard, Location } from "@program/targets/control/events";
 import type { ClosureId } from "@core/storage/key";
 import { type BindingRef, type ExpressionRef, Point, type ScopeRef, StatementRef } from "@core/bodies/structure";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import type { Block } from "../../tree/block.js";
 import type { Home } from "./bindings.js";
+import type { PassingMode } from "@types/rows/type-rows";
+import type { HeldArms } from "./arms.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
 import { type Expression } from "../../tree/expression.js";
@@ -68,6 +70,8 @@ export class Frame {
     sample: PairIndex;
     /** [lld] Finalizer labels and continuations in registration order. */
     routes: List<FinalizerRoute>;
+    /** [lld] The arms that changing loans of this routine hold. Read by expressions/expression to end those of a call. */
+    arms: HeldArms;
     /** [lld] Receiver for the selected capture environment. */
     environment: Id<Binding> | null;
     /** [lld] Contiguous native names and unsealed output, partitioned by lexical block. */
@@ -171,6 +175,15 @@ export class Frame {
     }
     /** [lld] Emit the reserved declarations into the consuming block when leaving the outermost choice. */
     closeChoice(this: mut<Frame>): void {
+        design();
+    }
+    /** [lld] A use of a place whose root is a binding. It goes through a held arm where one covers it. A changing loan enters each
+     * further arm of its place as one that can be held. Called by values/held. */
+    reachArms(this: mut<Frame>, place: Location, value: ExpressionId | null, loan: PassingMode | null): void {
+        design();
+    }
+    /** [lld] End the held arms from this number on. Called after a call whose result lends nothing. */
+    releaseArms(this: mut<Frame>, from: uint32): void {
         design();
     }
     /** [lld] Save the enclosing block while emitting a conditional child. */

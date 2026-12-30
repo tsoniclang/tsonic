@@ -34,6 +34,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           places.ts               Prepared Rust lvalues and observations.
           results.ts              Results of statements and arms that reach no value.
         frame/
+          arms.ts                 Loans of whole arms that several uses below one arm share.
           bindings.ts             Native homes for the selected declarations, implicit inputs and storage obligations.
           events.ts               Direct phase and context reads in the current activation.
           frame.ts                The native routine, current block and named joins under construction.
@@ -66,6 +67,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           variant.ts              The enum of a union, its loan, and the ways between two unions.
         values/
           arm.ts                  Projection and packing of Rust enum payloads.
+          held.ts                 The uses that can meet a changing loan below an arm.
           array.ts                Construction of fixed Rust arrays.
           constant.ts             Constants in place and of a module.
           number.ts               Native Rust scalar arithmetic and conversions.

@@ -20,6 +20,10 @@ export class Rows<Row extends ImplicitlyCopyable> {
     add(this: mut<Rows<Row>>, row: Row): Id<Row> {
         design();
     }
+    /** [lld] Put another row at a place that exists. Only frame/arms uses it, for the row that selects a held arm. */
+    replace(this: mut<Rows<Row>>, id: Id<Row>, row: Row): void {
+        design();
+    }
     at(id: Id<Row>): origins<Row, this> {
         design();
     }

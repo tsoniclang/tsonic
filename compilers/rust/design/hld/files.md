@@ -17,7 +17,7 @@ Baseline at `9befefcc98` is 128 TypeScript files and 23,949 physical lines under
 | `emit/statements` | — | — | `exits`, `iteration`, `statement`, `stores` | — |
 | `emit/suspension` | — | — | `close`, `resume` | — |
 | `emit/types` | `packing` | `arrow`, `environment`, `interface`, `struct`, `typing`, `variant` | — | — |
-| `emit/values` | — | `arm`, `array`, `constant`, `number`, `text`, `union`, `view` | — | `build`, `place`, `stable` |
+| `emit/values` | — | `arm`, `array`, `constant`, `held`, `number`, `text`, `union`, `view` | — | `build`, `place`, `stable` |
 | `layout` | `attributes`, `carrier`, `class`, `origins`, `packed`, `shape`, `view` | `box`, `deliveries`, `driver`, `environment`, `layout`, `loan`, `union` | — | `rounds`, `whole` |
 | `printer` | `access`, `attributes`, `driver`, `enum`, `machine`, `names`, `numbers`, `parts`, `runtime`, `struct`, `words`, `writer` | `code`, `foreign`, `frame`, `loop`, `module`, `statement`, `types` | `files` from project | `walk` |
 | `printer/release` | `header`, `step`, `work` | — | — | — |
