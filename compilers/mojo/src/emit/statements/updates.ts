@@ -1,8 +1,8 @@
 import { bindParts, splitOwner, replace, storeInput } from "./stores.js";
 import { checkedOperation, checkSplit, complete } from "./exits.js";
 import { type StatementRef } from "@core/bodies/structure";
-import { decide, handled } from "../frame/signals.js";
-import { signalFailed, impossibleSignal, type Invocation } from "@program/targets/control/bodies";
+import { decide, failing } from "../frame/signals.js";
+import { impossibleSignal, type Invocation } from "@program/targets/control/bodies";
 import { movedOut } from "../slots/moved.js";
 import { kindSlice } from "@types/domains/domains";
 import { runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
@@ -59,7 +59,7 @@ export function writePatternCheck(
     const event = eventAt(reading.body, node.check);
     const failed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).failed;
     if (failed !== null && is<Impossible>(failed)) {
-        handled(reading, frame, event, signalFailed, impossibleSignal);
+        failing(reading, frame, event, impossibleSignal);
     } else if (failed !== null) {
         const site = frame.link.place(event.site);
         const check = runtimeCall3(frame.link, runtimeCheckindex, index, count, site);

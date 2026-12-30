@@ -33,9 +33,9 @@ test("replace writes the place itself, without a pair for its loan", () => {
         assert.ok(code.indexOf(place + ";") >= 0 && code.indexOf(place + ";") < code.indexOf(place + " = "), name);
     };
     through("take", "this.count");
-    through("outside", "x[x_key]");
-    through("lent", "x[x_key]");
-    through("element", "xs[xs_key][i]");
+    through("outside", "x[key]");
+    through("lent", "x[key]");
+    through("element", "xs[key][i]");
 });
 
 test("a discarded exchange writes the selected place once without reading it", async () => {

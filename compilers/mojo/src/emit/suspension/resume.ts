@@ -1,13 +1,6 @@
 import { Impossible, type Outcome, Path, type Suspension, type Resumption } from "@program/targets/control/events";
-import { handled } from "../frame/signals.js";
-import {
-    Task,
-    signalClosed,
-    signalFailed,
-    nativeSignal,
-    writtenSignal,
-    impossibleSignal,
-} from "@program/targets/control/bodies";
+import { failing } from "../frame/signals.js";
+import { Task, signalClosed, nativeSignal, writtenSignal, impossibleSignal } from "@program/targets/control/bodies";
 import { concreteField, ActiveRow, type Frame } from "../frame/frame.js";
 import {
     runtimeBase,
@@ -181,7 +174,7 @@ export function awaitTask(
             : is<Path>(error) && !passThrough(reading, frame, error.transfer)
               ? writtenSignal
               : nativeSignal;
-        handled(reading, frame, attempt, signalFailed, how);
+        failing(reading, frame, attempt, how);
     }
     if (
         (error === null || !is<Path>(error) || passThrough(reading, frame, error.transfer)) &&

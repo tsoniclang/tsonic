@@ -25,7 +25,7 @@ import {
     type Arrival,
     Finish,
 } from "@program/targets/control/events";
-import { handled, disposition } from "../frame/signals.js";
+import { failing, handled, disposition } from "../frame/signals.js";
 import {
     Callable,
     ConstructorBody,
@@ -583,7 +583,7 @@ export function callResult(
         if (failure !== null) {
             const loud = frame.loud;
             const raises = frame.raises;
-            handled(reading, frame, event, signalFailed, is<Impossible>(failure) ? impossibleSignal : nativeSignal);
+            failing(reading, frame, event, is<Impossible>(failure) ? impossibleSignal : nativeSignal);
             if (quiet) {
                 frame.loud = loud;
                 frame.raises = raises;
@@ -646,7 +646,7 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
         if (frame.link.inDevice()) {
             const test = deviceBound(reading, frame, check, event.site, length);
             if (failed !== null) {
-                handled(reading, frame, event, signalFailed, disposition(failed));
+                failing(reading, frame, event, disposition(failed));
             }
             complete(reading, frame, point);
             return test;
@@ -676,7 +676,7 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
         }
     }
     if (failed !== null && !explicit) {
-        handled(reading, frame, event, signalFailed, is<Impossible>(failed) ? impossibleSignal : nativeSignal);
+        failing(reading, frame, event, is<Impossible>(failed) ? impossibleSignal : nativeSignal);
     }
     complete(reading, frame, point);
     return null;
@@ -825,7 +825,7 @@ export function checkedOperation(
         frame.statement(new Evaluate(value, true));
     }
     if (failed !== null) {
-        handled(reading, frame, event, signalFailed, is<Impossible>(failed) ? impossibleSignal : nativeSignal);
+        failing(reading, frame, event, is<Impossible>(failed) ? impossibleSignal : nativeSignal);
     }
     return value;
 }
@@ -896,7 +896,7 @@ function failureHandler(
     native: ExpressionId | null,
 ): Handler {
     if (!grouped(reading, frame, event)) {
-        handled(reading, frame, event, signalFailed, writtenSignal);
+        failing(reading, frame, event, writtenSignal);
         return caughtFailure(reading, frame, departure, null, native);
     }
     return caughtFailure(reading, frame, event, null, native);
@@ -913,7 +913,7 @@ export function checkSplit(
     const failed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).failed;
     if (failed !== null) {
         if (is<Impossible>(failed)) {
-            handled(reading, frame, event, signalFailed, impossibleSignal);
+            failing(reading, frame, event, impossibleSignal);
         } else {
             const size = counted(frame.link, base);
             const site = frame.link.place(event.site);

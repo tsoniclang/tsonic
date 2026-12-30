@@ -355,7 +355,7 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
         out.text(")");
         endStep(out, false, executor, row.end.group);
     } else {
-        releaseHeader(out, name, row.end.fails, executor, false);
+        releaseHeader(out, name, new ReleaseForm(row.end.fails, executor, false, true));
         out.text(" ");
         out.text(row.name);
         out.text("::end(self");

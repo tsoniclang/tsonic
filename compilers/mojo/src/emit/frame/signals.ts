@@ -18,13 +18,6 @@ import { Point } from "@core/bodies/structure";
 
 export function handled(reading: Reading, frame: mut<Frame>, event: Event, signal: Signal, how: Disposition): void {
     const row = frame.contextAt(event);
-    if (signal === signalFailed && how !== impossibleSignal) {
-        frame.loud += 1;
-        const failed: borrow<Outcome | null> = event.at(row).failed;
-        if (failed !== null && is<Path>(failed) && is<Finish>(failed.transfer.arrival)) {
-            frame.raises = true;
-        }
-    }
     if (is<Outcomes>(event.outcomes) || (frame.context !== null && rowCount(frame.nativeRoutes) === 0)) {
         frame.emission.handle(event, row, signal, how);
         return;
@@ -38,6 +31,18 @@ export function handled(reading: Reading, frame: mut<Frame>, event: Event, signa
         }
     }
     frame.emission.handle(event, row, signal, how);
+}
+
+// The failure of the event. Mojo follows a possible one as a raise in the code that is being written.
+export function failing(reading: Reading, frame: mut<Frame>, event: Event, how: Disposition): void {
+    const failed: borrow<Outcome | null> = event.at(frame.contextAt(event)).failed;
+    if (failed !== null && !is<Impossible>(failed)) {
+        frame.loud += 1;
+        if (is<Path>(failed) && is<Finish>(failed.transfer.arrival)) {
+            frame.raises = true;
+        }
+    }
+    handled(reading, frame, event, signalFailed, how);
 }
 
 export function disposition(edge: Outcome): Disposition {
