@@ -3,7 +3,7 @@
  * resumable member step as an early demand. A projected binary signature
  * needs a unique proof before recording the implementation. Report a
  * missing bound at the written claim.
- * Publish the binder domains and aliases before forming conditions. Seal their
+ * Publish the referenced domains and aliases before forming conditions and defaults in dependency order. Seal their
  * lexical evidence before using it to derive loanless layouts. Check agreement
  * of outputs and method premises before publication. Submit each written
  * application to the same check, including defaults and constructor arguments.
