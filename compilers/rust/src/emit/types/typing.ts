@@ -2,7 +2,7 @@ import { type Carrier, carrierWord } from "@types/rows/carrier";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { Layout } from "../../layout/layout.js";
-import type { borrow, mut, uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
 import { scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
@@ -68,7 +68,7 @@ export function armType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null 
 export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     if (forms.program.types.kind(id).same(kindStaticValue)) {
         const value = forms.program.types.staticValue(id);
-        if (!value.kind.same(kindUInt32)) {
+        if (is<string>(value) || !value.kind.same(kindUInt32)) {
             return null;
         }
         return new Type(decimal(value.bits.word3), null, null, null);

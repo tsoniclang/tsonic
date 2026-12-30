@@ -15,7 +15,7 @@ import {
     domainUInt8,
     type NumericDomain,
 } from "@names/declarations/standard";
-import { Error, type uint32 } from "@platform/core";
+import { Error, is, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import {
     kindAbsence,
@@ -74,7 +74,7 @@ export function nativeCount(program: Program, type: TypeId): uint32 | null {
         return null;
     }
     const value = program.types.staticValue(type);
-    return value.kind.same(kindUInt32) ? value.bits.word3 : null;
+    return !is<string>(value) && value.kind.same(kindUInt32) ? value.bits.word3 : null;
 }
 
 export function numberKind(domain: NumericDomain): NumberName {
