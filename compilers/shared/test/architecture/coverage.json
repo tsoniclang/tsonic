@@ -257,6 +257,7 @@
         "generics/members/suppliers.json",
         "generics/numbers/bounds.json",
         "generics/numbers/by-width.json",
+        "generics/numbers/conversions.json",
         "generics/numbers/failures.json",
         "generics/numbers/known-members.json",
         "generics/numbers/matrix-selection.json",

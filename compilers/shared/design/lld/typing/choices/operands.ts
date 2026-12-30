@@ -68,7 +68,7 @@ export class Request implements ImplicitlyCopyable {
         design();
     }
 
-    number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+    number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>, conversion: boolean): ExpressionId {
         design();
     }
 

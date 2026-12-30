@@ -188,7 +188,7 @@ class Question {
             return true;
         }
         const mark = reports.beginTrial();
-        const fitted = fitNumber(context, site, type, reports);
+        const fitted = fitNumber(context, site, type, reports, false);
         reports.discardTrial(mark);
         return !is<Scalar>(fitted) || !this.excludes(fitted);
     }

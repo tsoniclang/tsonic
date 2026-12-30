@@ -287,19 +287,29 @@ internal static class Services
         using var first = new Tsonic.Platform.Lock();
         using var other = new Tsonic.Platform.Lock();
         using var changed = new WaitSet();
-        Check(first.enter() && first.Identity == 0);
+        var held = first.enter();
+        Check(first.Identity == 0);
         using var worker = Threads.start(() =>
         {
-            Check(first.enter());
+            var own = first.enter();
             try { changed.notifyOne(); }
-            finally { first.leave(); }
+            finally { own.leave(); }
         });
-        Check(changed.wait(first) && !first.enter() && first.Identity != 0);
-        first.leave();
+        Check(changed.wait(ref held) && first.Identity != 0);
+        try { first.enter(); throw new Exception("Entered twice"); }
+        catch (InvalidOperationException) { }
+        held.leave();
         worker.join();
-        Check(other.enter());
-        Check(!changed.wait(other) && !other.enter() && other.Identity == 0);
-        other.leave();
+        var second = other.enter();
+        Check(!changed.wait(ref second) && other.Identity == 0);
+        try { other.enter(); throw new Exception("Entered twice after a refused wait"); }
+        catch (InvalidOperationException) { }
+        second.leave();
+        // An ended grant holds nothing, a second end has no effect, and the lock is free again.
+        second.leave();
+        try { changed.wait(ref second); throw new Exception("Waited with an ended grant"); }
+        catch (ObjectDisposedException) { }
+        other.enter().leave();
     }
 
     private static void TextWords()

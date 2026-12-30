@@ -356,7 +356,7 @@ class Spine {
         if (known !== null) {
             this.calls.stack.results.append(known);
         } else if (writtenNumber(syntax, node) !== null) {
-            this.calls.stack.results.append(request.number(context, rows, reports));
+            this.calls.stack.results.append(request.number(context, rows, reports, false));
         } else if (is<Binary>(data)) {
             this.pair(context, request, data, reports);
         } else if (is<Unary>(data)) {

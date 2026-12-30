@@ -22,7 +22,8 @@ import {
     routineMethod,
     sequenceTypeArguments,
 } from "../../syntax/tokens/declaration-roles.js";
-import { Arrow, Call, Member } from "../../syntax/nodes/expression.js";
+import { unaryGroupedExpression } from "../../syntax/tokens/operation-roles.js";
+import { Arrow, Call, Member, Unary } from "../../syntax/nodes/expression.js";
 import {
     constructorNameRole,
     decoratorNameRole,
@@ -279,16 +280,29 @@ export class Resolver {
         return true;
     }
 
-    // A type binder can head a static member call. It is never a
+    // A type binder can head a static member call or a conversion. It is never a
     // stand-alone value. Locals and parameters keep their priority.
     private value(owner: DeclarationId, site: NodeId): ValueBinding | null {
         const value = this.names.value(owner, site);
         if (site.position === 0 || is<LocalValue | ParameterValue | BinderValue>(value)) {
             return value;
         }
-        const parent = new Id<Node>(site.position - 1);
-        const data = this.names.syntax.production(parent);
-        if (!is<Member>(data) || !data.receiver.of(parent).same(site)) {
+        let head = site;
+        let parent = new Id<Node>(site.position - 1);
+        let data = this.names.syntax.production(parent);
+        while (
+            parent.position > 0 &&
+            is<Unary>(data) &&
+            data.operator.same(unaryGroupedExpression) &&
+            data.operand.of(parent).same(head)
+        ) {
+            head = parent;
+            parent = new Id<Node>(parent.position - 1);
+            data = this.names.syntax.production(parent);
+        }
+        const receiver = is<Member>(data) && data.receiver.of(parent).same(head);
+        const call = is<Call>(data) && data.callee.of(parent).same(head);
+        if (!receiver && !call) {
             return value;
         }
         const key = nameId(this.names.syntax, site);

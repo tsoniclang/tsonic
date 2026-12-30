@@ -1,4 +1,8 @@
 /** [lld]
+ * For a conversion, form denotes the destination type and type denotes the operand's type.
+ * Only conversions supply a destination domain to close. An open literal stores the direct
+ * encoding from its digits for every possible input domain. With no integer encoding a
+ * conversion to an integer takes its operand from the default floating domain.
  * Data and work: `ScalarSet` orders the numeric, text and boolean domains of a bound. `OpenNumber` keeps the
  *   bits for each numeric member. `OpenOperation` records an operation on a type parameter and its closed form.
  * Excludes: Forming the set from a declaration and the rules of typing
@@ -77,7 +81,7 @@ export class OpenNumber implements ImplicitlyCopyable {
 
     private constructor(
         type: TypeId,
-        whole: NumericBits,
+        whole: NumericBits | null,
         small: NumericBits,
         single: NumericBits,
         double: NumericBits,
@@ -103,7 +107,7 @@ export class OpenNumber implements ImplicitlyCopyable {
     }
 }
 
-type OpenForm = NumericOperator | WrappingOperator | Relation | NumericDomain;
+type OpenForm = NumericOperator | WrappingOperator | Relation | TypeId;
 
 export class ClosedRelation implements ImplicitlyCopyable {
     readonly relation: Relation;
@@ -129,7 +133,7 @@ export class OpenOperation implements ImplicitlyCopyable {
      * closes through select. Never infer the policy from the closed type alone. A modular
      * operation cannot raise a language fault for any admitted member.
      */
-    close(domain: NumericDomain): ClosedOperation {
+    close(domain: NumericDomain, destination: NumericDomain | null): ClosedOperation {
         design();
     }
 

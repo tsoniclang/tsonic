@@ -1,4 +1,6 @@
 /** [lld]
+ * A relocated literal reports the same type as its selected constant, including the
+ * default floating operand of an explicit integer conversion.
  * Owns: Close each retained expression and its child uses at the recorded occurrence
  * Excludes: Operator search, choosing a witness twice, syntax lookup or inferring a construct from instructions
  *

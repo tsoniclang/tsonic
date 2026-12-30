@@ -144,6 +144,11 @@ export class Relocation {
     }
 
     /** [lld] Look up a retained literal in the same constant map as a Taken operand. Reject an absent entry. */
+    /** [lld] Use the selected input domain if the literal differs from its contextual type. */
+    literal(id: ConstantId, type: TypeId): TypeId {
+        design();
+    }
+
     constant(id: ConstantId): ConstantId {
         design();
     }
@@ -167,7 +172,7 @@ export class Relocation {
         design();
     }
 
-    value(types: Types, row: Constant): Constant {
+    value(this: mut<Relocation>, types: Types, id: ConstantId, row: Constant): Constant {
         design();
     }
 }

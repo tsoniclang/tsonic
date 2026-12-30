@@ -276,6 +276,6 @@ function takes(context: Context, type: TypeId, literal: NodeId, reports: mut<Rep
     if (numericChoices(types, context.declared(type), false) === null) {
         return false;
     }
-    const value = fitNumber(context, literal, type, reports);
+    const value = fitNumber(context, literal, type, reports, false);
     return value !== null && !is<Unfit>(value);
 }

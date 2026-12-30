@@ -186,7 +186,7 @@ export class Request implements ImplicitlyCopyable {
         return new Request(node, expected, this.waits && expected === null);
     }
 
-    number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+    number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>, conversion: boolean): ExpressionId {
         const types = context.headers.types();
         const expected = this.expected;
         const target =
@@ -194,7 +194,7 @@ export class Request implements ImplicitlyCopyable {
                 ? expected
                 : null;
         const syntax = context.bindings.syntax();
-        const scalar = fitNumber(context, this.node, target, reports);
+        const scalar = fitNumber(context, this.node, target, reports, conversion);
         if (is<Unfit>(scalar)) {
             const member = scalar.member;
             const place =

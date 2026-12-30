@@ -120,9 +120,9 @@ function checkStorage(runtime: string): void {
     set.add(runtime, true);
     const names = new Spellings(set.spellings, "System.Threading.Tasks");
     for (const name of ["Task", "ValueTask", "TaskCompletionSource"]) {
-        storageFacts(head(set.rows[0], "System.Threading.Tasks." + name + "\u00601", names), "pending", 1);
+        storageFacts(head(set.rows[0], "System.Threading.Tasks." + name + "\u00601", names, ""), "pending", 1);
     }
-    storageFacts(head(set.rows[0], "System.Tuple\u00602", names), "stored", 2);
+    storageFacts(head(set.rows[0], "System.Tuple\u00602", names, ""), "stored", 2);
 }
 
 function checkShapes(): void {

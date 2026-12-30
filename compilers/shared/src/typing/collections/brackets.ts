@@ -400,7 +400,7 @@ function numberGrade(
     const union = types.kind(place).same(kindUnion);
     if (writtenNumber(syntax, node) !== null) {
         const mark = reports.beginTrial();
-        const value = fitNumber(context, node, place, reports);
+        const value = fitNumber(context, node, place, reports, false);
         reports.discardTrial(mark);
         const inside: uint32 = union ? 1 : 0;
         if (is<OpenNumber>(value)) {

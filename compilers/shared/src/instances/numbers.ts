@@ -25,7 +25,7 @@ import {
     NumericOperation,
     platformPower,
 } from "../types/domains/operators.js";
-import type { TypeId } from "../types/rows/type-rows.js";
+import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import type { Relocation } from "./relocate.js";
 
 export class InvalidShift {
@@ -52,7 +52,10 @@ export function closed(types: Types, map: Relocation, op: OpenCompute): Arithmet
             return new Compare(op.result, form, compareTruth, op.left, right);
         }
     }
-    const operation = op.operation.close(types.numericDomain(type));
+    const destination = is<Id<TypeRow>>(form) ? types.numericDomain(map.type(form)) : null;
+    const operand = op.left;
+    const source = destination !== null && is<Id<Constant>>(operand) ? map.literal(operand, op.operation.type) : type;
+    const operation = op.operation.close(types.numericDomain(source), destination);
     if (is<NumericConversion>(operation)) {
         return new Convert(op.result, operation, op.left, op.fails);
     }

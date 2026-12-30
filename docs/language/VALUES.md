@@ -183,6 +183,24 @@ destination; use an established source to intentionally narrow. An explicit
 integer conversion of a floating token first types it as a float using its
 default. No conversions between boolean, string, identity and numbers.
 
+A type parameter can be the destination. The body must admit the same
+conversion for every choice of the destination and the source allowed by
+their bounds. Occurrences of one parameter use the same choice. A conversion
+that can fail for any choice can fail in the generic body. Each instance
+uses the ordinary conversion and its failure rules.
+
+```ts
+function digit<I extends uint32 | uint64 | uint128>(code: uint32): I {
+    return I(code - 48);
+}
+```
+
+For `I extends float32 | uint32`, `I(3.7)` rounds the digits directly to
+`float32` in one instance. In the other it converts the default float
+to `uint32`, yielding 3. For `I extends int8 | uint8`, `I(128)` is refused
+in the body because 128 does not fit `int8`. An established `int32` source
+of value 128 can be converted to either destination.
+
 | Established source | Destination | Rule |
 | --- | --- | --- |
 | Integer | Integer | Preserve the value if representable. Otherwise keep the low bits of the destination width and interpret them with its signedness. For an error use a function such as `toInt8` from `common:checked`. Widening is also explicit. |
