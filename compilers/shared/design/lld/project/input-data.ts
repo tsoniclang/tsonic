@@ -1,5 +1,6 @@
 /** [lld]
  * Data and work: Guarded source, root, mapping and project records at the host boundary
+ * Fix the public roots at the first question. Accept private includes as source rows until the first description.
  * Excludes: trusting unvalidated fields
  */
 

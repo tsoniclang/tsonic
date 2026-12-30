@@ -197,6 +197,8 @@ export class StorageUses {
  * supplies even when only a subview survives. Retain backing on uncertainty.
  * A read confined to the call alone does not require it. No target
  * representation enters this pass.
+ * Lending to a release node alone never retains the operand. Keep the
+ * edges to and through it so retention by the hook still reaches the source.
  */
 export function storage(program: Program, selected: StorageScope): StorageUses {
     design();
