@@ -1,8 +1,8 @@
 import type { ClosureKey } from "@core/storage/key";
-import { concreteField, heldAs, holding, fieldName, type Frame } from "../frame/frame.js";
+import { concreteField, heldAs, heldChange, holding, fieldName, type Frame } from "../frame/frame.js";
 import { captureIndex, inputFor } from "../../selection/frames.js";
 import { fieldForm, type Home } from "../frame/bindings.js";
-import { captureName } from "./environment.js";
+import { capturedName, captureName, environmentPointer } from "./environment.js";
 import { flagField } from "../cleanup/entries.js";
 import {
     load,
@@ -55,7 +55,7 @@ import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { conventionChange, Outcome, type Type, type Parameter } from "../../tree/type.js";
 import { applied, applied2, runtimeCall2 } from "../adapters/apply.js";
 import { ending } from "../releases/ending.js";
-import { sourceRoutine } from "../routine.js";
+import { readsCaptured, sourceRoutine } from "../routine.js";
 import { writeStatement } from "../statements/statement.js";
 import { initialClose } from "../suspension/resume.js";
 import { cellInput, closeLoan, frameInput, frameType, frameParameter, valueType } from "./typing.js";
@@ -66,9 +66,12 @@ import type { Uint32Vector } from "@base/identity/uint32-vector";
 export class FrameMethods implements ImplicitlyCopyable {
     readonly step: Routine;
     readonly close: Routine | null;
-    constructor(step: Routine, close: Routine | null) {
+    // Whether the frame holds the address of its environment.
+    readonly captured: boolean;
+    constructor(step: Routine, close: Routine | null, captured: boolean) {
         this.step = step;
         this.close = close;
+        this.captured = captured;
     }
 }
 export function activation(
@@ -108,6 +111,11 @@ export function activation(
         rows.append(link.tree.fields.add(new StructField(fieldName(field.field), type)));
     }
     link.inside = outer;
+    const key = body.id;
+    if (is<Id<ClosureKey>>(key) && routines.captured) {
+        const type = environmentPointer(link, key);
+        rows.append(link.tree.fields.add(new StructField(capturedName, type)));
+    }
     let methods = new IdList<Method>();
     const action = is<Task>(body.form) ? new Method("step", conventionChange, null, step) : traversal(body, step);
     methods.append(link.tree.methods.add(action));
@@ -231,6 +239,11 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
         const value = invoke0(frame.link.tree, make);
         args.append(named(frame.link.tree, fieldName(field.field), value));
     }
+    const outside = frame.environment;
+    if (outside !== null && readsCaptured(frame, sig)) {
+        const pointer = holding(frame.link, outside, heldChange);
+        args.append(named(frame.link.tree, capturedName, pointer));
+    }
     const makeFrame = typeValue(frame.link.tree, form);
     const value = invoke(frame.link.tree, makeFrame, args);
     const number = integer(frame.link.tree, frame.link.names.frames.number(body.number, null));
@@ -330,7 +343,7 @@ export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<
         const params = frame.link.tree.parameters.run(closing);
         close = new Routine(params, new Outcome(null, failure), block, false, null);
     }
-    const routines = new FrameMethods(step, close);
+    const routines = new FrameMethods(step, close, frame.environment !== null && readsCaptured(frame, body.signature));
     activation(frame.link, reading, frame.storage, frame.fields, routines);
     frame.loop = entryLoop;
     frame.begin();

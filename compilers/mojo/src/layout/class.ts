@@ -6,12 +6,17 @@ import { type borrow, Error, type uint32 } from "@platform/core";
 import { startsAt } from "@platform/strings";
 import { concat } from "../platform/format.js";
 import type { Program } from "@program/rows/program";
-import { kindRecord } from "@types/domains/domains";
+import { kindNominal, kindRecord } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { tagged } from "./union.js";
 
 export function rawPointer(layout: ClassLayout | null): boolean {
     return layout !== null && rolePointer.same(layout.form.runtime);
+}
+
+// An imported class has no layout here, and its values compare as handles.
+export function nativeHandle(program: Program, id: TypeId): boolean {
+    return program.types.kind(id).same(kindNominal) && program.classLayout(id) === null;
 }
 
 // Two values of the class are the same only as objects.

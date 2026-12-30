@@ -111,10 +111,25 @@ export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location
     return selected;
 }
 
+// Whether the original serves instead of the copy. Shared has proved that nothing changes it before the call is over.
+export function readsOriginal(reading: Reading, frame: Frame, use: Use): boolean {
+    const type = reading.body.expression(use.expression).type;
+    return (
+        use.sourceUnchanged &&
+        use.save === null &&
+        !use.mode.owned() &&
+        !use.mode.mutable() &&
+        !frame.link.layout.releasing.requiresPlan(type)
+    );
+}
+
 export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     const node = reading.body.expression(use.expression);
     const type = node.type;
     const access = use.access;
+    if (readsOriginal(reading, frame, use)) {
+        return value;
+    }
     const path = frame.packed(value);
     if (path !== null) {
         return is<Lend>(access) ? packedLoan(frame.link, path, type) : value;
@@ -292,7 +307,7 @@ export function readCarrier(reading: Reading, use: Use): boolean {
 }
 
 export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
-    if (use === null || use.mode.owned()) {
+    if (use === null || use.mode.owned() || readsOriginal(reading, frame, use)) {
         return;
     }
     for (let i: uint32 = 0; i < rowCount(use.support); i += 1) {
@@ -508,7 +523,8 @@ export function deliveredRead(reading: Reading, use: Use): boolean {
         const mode = reading.body.binding(saved).mode;
         return !mode.owned() && !mode.mutable();
     }
-    return !is<CopyValue>(use.access) && !is<MoveValue>(use.access) && readCarrier(reading, use);
+    const original = use.sourceUnchanged && !use.mode.owned() && !use.mode.mutable();
+    return (original || (!is<CopyValue>(use.access) && !is<MoveValue>(use.access))) && readCarrier(reading, use);
 }
 
 export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {

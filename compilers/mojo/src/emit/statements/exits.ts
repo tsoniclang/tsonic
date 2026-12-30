@@ -27,6 +27,9 @@ import {
 } from "@program/targets/control/events";
 import { handled, disposition } from "../frame/signals.js";
 import {
+    Callable,
+    ConstructorBody,
+    type Form,
     signalCompleted,
     signalFailed,
     signalLeft,
@@ -42,6 +45,7 @@ import {
 import { method0, integer, binary, reference, take, type ExpressionId } from "../frame/expression.js";
 import type { Block } from "../../tree/block.js";
 import { inGroup, preserve } from "../values/guard.js";
+import { typedInput } from "../values/union.js";
 import {
     ActiveRow,
     LoopBoundary,
@@ -215,7 +219,9 @@ export function arrive(
     const reason = pending.reason;
     const payload = pending.payload;
     if (is<ReturnResult>(reason)) {
-        if (payload === null) {
+        const form: borrow<Form> = reading.body.form;
+        // A constructor of Mojo writes into `self`, and its return names nothing.
+        if (payload === null || (is<ConstructorBody>(form) && form.receiver.position === payload.position)) {
             const slot = frame.pendingReturn;
             if (slot !== null && slot.value === null && is<FinalizeAt>(arrival)) {
                 leaveSlot(frame, slot);
@@ -450,6 +456,45 @@ export function translated(
     return result;
 }
 
+// The type of a function value says that a call can fail, and the plan has proved that this one does not. Mojo knows the type
+// alone, so a function that does not raise catches what cannot come.
+function provedCall(reading: Reading, frame: Frame, call: Call<Use, Invocation>, failure: Outcome | null): boolean {
+    const callee: borrow<Use | null> = call.callee;
+    const target: borrow<Target> = call.target.target;
+    if (reading.body.signature.fails || callee === null || !is<Callable>(target)) {
+        return false;
+    }
+    const type = reading.body.expression(callee.expression).type;
+    const possible = failure !== null && !is<Impossible>(failure);
+    return !possible && frame.link.layout.selected.facts.failures.value(type);
+}
+
+// try: t_1 = call() except: unreached()
+export function unraised(frame: mut<Frame>, form: Id<Type> | null, value: ExpressionId): ExpressionId | null {
+    let result: ExpressionId | null = null;
+    if (form !== null) {
+        const name = frame.link.tree.bindings.add(new Binding(null));
+        frame.statement(new Variable(name, form, null));
+        result = reference(frame.link.tree, name);
+    }
+    frame.begin();
+    if (result === null) {
+        frame.statement(new Evaluate(value, true));
+    } else {
+        frame.statement(new Assign(result, value));
+    }
+    const code = frame.end();
+    protectProved(frame, code);
+    return result;
+}
+
+export function protectProved(frame: mut<Frame>, code: Block): void {
+    frame.begin();
+    frame.unreached();
+    const handler = frame.end();
+    frame.statement(new Protect(code, new Handler(null, handler), null));
+}
+
 export function callResult(
     reading: Reading,
     frame: mut<Frame>,
@@ -462,12 +507,13 @@ export function callResult(
         throw new Error("Call event outside expression");
     }
     const expression = reading.body.expression(node);
-    const type = expression.type;
     const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
     if (!is<Call<Use, Invocation>>(call)) {
         throw new Error("Missing call at its invocation");
     }
     const signature = call.target.signature;
+    // One instance of a generic function can give less than the type of its caller names.
+    const type = is<CallSignature>(signature) ? signature.result : expression.type;
     const target: borrow<Target> = call.target.target;
     let mode = ownedPassing;
     if (is<MachineTarget>(target)) {
@@ -521,7 +567,11 @@ export function callResult(
         if (failure !== null) {
             handled(reading, frame, event, signalFailed, is<Impossible>(failure) ? impossibleSignal : nativeSignal);
         }
-        if (native !== null && value !== null) {
+        if (result !== null && provedCall(reading, frame, call, failure)) {
+            const form = returns ? contentType(frame.link, type, mode) : null;
+            result = unraised(frame, form, result);
+            named = returns;
+        } else if (native !== null && value !== null) {
             const form = returns ? contentType(frame.link, type, mode) : null;
             result = translated(frame, form, result ?? value, native);
             named = returns;
@@ -546,7 +596,11 @@ export function callResult(
         handled(reading, frame, event, signalReplacement, writtenSignal);
         frame.removed = null;
     }
-    return result === null ? null : exposed(frame.link, result, held);
+    if (result === null) {
+        return null;
+    }
+    const given = exposed(frame.link, result, held);
+    return type.same(expression.type) ? given : typedInput(frame, type, expression.type, mode.owned(), given);
 }
 
 export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base: ExpressionId): ExpressionId | null {

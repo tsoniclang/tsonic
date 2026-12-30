@@ -8,6 +8,7 @@ import {
     type End,
 } from "@program/targets/control/cleanup";
 import { dispatched } from "../../layout/union.js";
+import type { Releasing } from "../../layout/release.js";
 import { runtimeUnreached, runtimeTakefrom } from "../../runtime/catalog.js";
 import { Handler, Protect, Assign, If, Evaluate } from "../../tree/statement.js";
 import { reference, invoke0, member, method0, truth, type ExpressionId, take, negated } from "../frame/expression.js";
@@ -55,6 +56,18 @@ function endArrow(frame: mut<Frame>, local: BindingRef, arrow: ClosureId): void 
     if (action !== null) {
         frame.statement(move(action));
     }
+}
+
+// Whether Mojo sees a release that can raise.
+export function endRaises(reading: Reading, frame: Frame, end: End): boolean {
+    const releasing: borrow<Releasing> = frame.link.layout.releasing;
+    if (is<ReleaseStorage>(end)) {
+        return (
+            rowAt(frame.storage, end.binding.position).explicitEnd &&
+            releasing.throws(reading.body.binding(end.binding).type)
+        );
+    }
+    return is<EndValue>(end) && end.hook === null && releasing.throws(end.type);
 }
 
 export function writeEnd(

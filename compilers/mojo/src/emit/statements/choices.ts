@@ -105,3 +105,10 @@ export function labelTest(
     }
     return test;
 }
+
+// A test that decides nothing. Its effects stay, and a name counts as used.
+export function discard(frame: mut<Frame>, test: ExpressionId): void {
+    if (!is<TruthLiteral>(frame.link.tree.expressions.at(test))) {
+        frame.statement(new Evaluate(test, false));
+    }
+}

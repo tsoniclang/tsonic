@@ -4,6 +4,7 @@ import {
     deliveredType,
     loanBacking,
     deliveredRead,
+    readsOriginal,
     savedOperand,
     reserveBackings,
     readInput,
@@ -16,7 +17,7 @@ import { checkedOperation, complete, checkAt } from "../statements/exits.js";
 import { decide } from "../frame/signals.js";
 import { kindUnion, kindString, floating, kindArray, kindList } from "@types/domains/domains";
 import { tagged, absence, onlyArm, scalar } from "../../layout/union.js";
-import { operatorNotEqual, operatorIsNot } from "../../tree/operator.js";
+import { operatorIs, operatorNotEqual, operatorIsNot } from "../../tree/operator.js";
 import {
     integer,
     take,
@@ -101,7 +102,7 @@ import { deviceNumber } from "../adapters/numeric.js";
 import { opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { IdList } from "@base/identity/list";
 import { NumericDomain } from "@names/declarations/standard";
-import { fieldAt, identity } from "../../layout/class.js";
+import { fieldAt, identity, nativeHandle } from "../../layout/class.js";
 import type { Block } from "../../tree/block.js";
 import { type Expression, Subscript } from "../../tree/expression.js";
 import { absent, AbsentLiteral } from "../../tree/literal.js";
@@ -155,7 +156,8 @@ function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: bool
         saved === null &&
         !use.mode.owned() &&
         (is<CopyValue>(use.access) || is<MoveValue>(use.access)) &&
-        use.wholeBacking !== null
+        use.wholeBacking !== null &&
+        !readsOriginal(reading, frame, use)
     ) {
         result = loanBacking(reading, frame, use, observed);
     }
@@ -491,7 +493,12 @@ function inspected(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId 
         complete(reading, frame, use.observe);
         return value;
     }
-    return required(reading, frame, use);
+    // A comparison only reads its operands, so a saved one stays in its name.
+    const value = receiveUse(reading, frame, use, true);
+    if (value === null) {
+        throw new Error("Missing operand");
+    }
+    return value;
 }
 
 function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
@@ -500,6 +507,11 @@ function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, no
     if (identity(reading.program, reading.body.expression(node.left.expression).type)) {
         const same = runtimeCall2(frame.link, runtimeSameobject, left, right);
         return node.relation.same(relationEqual) ? same : negated(frame.link.tree, same);
+    }
+    if (nativeHandle(reading.program, reading.body.expression(node.left.expression).type)) {
+        // The handle of an imported class says itself whether it is the same object.
+        const same = node.relation.same(relationEqual);
+        return binary(frame.link.tree, same ? operatorIs : operatorIsNot, left, right);
     }
     const op = relation(node.relation);
     const subject = node.subject;
@@ -623,7 +635,8 @@ function writeCoalesce(
     // A call can give a class with a loan in it. Mojo moves that value, and nobody else holds it.
     const computed = is<Call<Use, Invocation>>(reading.body.expression(node.left.expression).kind);
     const given = computed && !kept && payload !== null && loanForm(reading.program, payload, false).whole;
-    const ownedLeft = node.left.mode.owned() || (given && !reading.program.implicit(type));
+    const lentLeft = source !== null && !reading.body.binding(source).mode.owned();
+    const ownedLeft = (node.left.mode.owned() && !lentLeft) || (given && !reading.program.implicit(type));
     const value = !hasFallback || kept || followed(frame.link.tree, first) ? first : frame.temporary(first, !ownedLeft);
     const needsPayload = payload !== null && !target.same(type);
     const transfer = ownedLeft && !deliveredRead(reading, node.left) && (!hasFallback || node.fallback.mode.owned());

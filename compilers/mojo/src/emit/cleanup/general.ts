@@ -1,7 +1,7 @@
 import type { Departure } from "@program/targets/control/events";
 import type { Block } from "../../tree/block.js";
 import { Installation, install } from "../statements/stores.js";
-import { passThrough, onFailure } from "../statements/exits.js";
+import { passThrough, onFailure, protectProved } from "../statements/exits.js";
 import {
     type Action,
     type Work,
@@ -16,7 +16,7 @@ import type { Reading } from "../frame/source.js";
 import { type List, rowAt } from "@platform/list";
 import { type borrow, is, Error, type mut, type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import { If, Protect } from "../../tree/statement.js";
-import { sampled, applyChanges, writeEnd } from "./ends.js";
+import { sampled, applyChanges, endRaises, writeEnd } from "./ends.js";
 import type { Frame } from "../frame/frame.js";
 
 export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef, installation: Installation | null): void {
@@ -102,10 +102,13 @@ function writeAction(
 ): Installation | null {
     applyChanges(frame, step.before);
     const failure: borrow<Departure | null> = step.failure;
-    if (failure !== null && !passThrough(reading, frame, failure)) {
+    const work: borrow<Work> = step.work;
+    // The type can fail at its end, and the plan has proved that this value does not.
+    const proved =
+        failure === null && !reading.body.signature.fails && !is<Install>(work) && endRaises(reading, frame, work);
+    if (proved || (failure !== null && !passThrough(reading, frame, failure))) {
         frame.begin();
     }
-    const work: borrow<Work> = step.work;
     let remaining = installation;
     if (is<Install>(work)) {
         const value: borrow<InstallValue | null> = rowAt(reading.cleanup.entries, work.entry.position).install;
@@ -125,6 +128,10 @@ function writeAction(
         const body = frame.end();
         const handler = onFailure(reading, frame, failure, remaining);
         frame.statement(new Protect(body, handler, null));
+    }
+    if (proved) {
+        const body = frame.end();
+        protectProved(frame, body);
     }
     return remaining;
 }

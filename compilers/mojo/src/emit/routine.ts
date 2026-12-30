@@ -16,7 +16,8 @@ import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { Binding } from "../tree/binding.js";
 import { conventionRead, Outcome, Parameter } from "../tree/type.js";
 import { load, member, reference, type ExpressionId } from "./frame/expression.js";
-import { capturedInput, captureName } from "./types/environment.js";
+import { capturedInput, capturedName, captureName } from "./types/environment.js";
+import { needsFrame } from "../selection/frames.js";
 import { whichType, cellInput, inputForm, loopParameter, resultType } from "./types/typing.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -94,8 +95,9 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
         const self = frame.link.tree.addExpression(receiver);
         frame.bind(form.receiver, self);
     }
-    const environment = frame.environment;
-    if (environment !== null) {
+    const outer = frame.environment;
+    if (outer !== null) {
+        const environment = readsCaptured(frame, sig) ? framedEnvironment(frame) : outer;
         for (let i: uint32 = 0; i < rowCount(sig.captures); i += 1) {
             const capture = rowAt(sig.captures, i);
             const home = rowAt(frame.storage, capture.position);
@@ -117,6 +119,27 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
         parameter(reading, frame, rowAt(sig.parameters, i), inputs);
     }
     return frame.link.tree.parameters.run(inputs);
+}
+
+// Whether a suspended body reads a capture that has no field of its own in the frame. The frame then keeps the environment.
+export function readsCaptured(frame: Frame, signature: Signature): boolean {
+    if (!needsFrame(frame.body)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
+        const home = rowAt(frame.storage, rowAt(signature.captures, i).position);
+        if (home.field === null || home.guarded) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// self.captured[]
+function framedEnvironment(frame: mut<Frame>): ExpressionId {
+    const self = frame.link.tree.addExpression(receiver);
+    const field = member(frame.link.tree, self, capturedName);
+    return load(frame.link.tree, field, true);
 }
 
 export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, code: Block): Routine {

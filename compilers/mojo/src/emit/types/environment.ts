@@ -170,9 +170,11 @@ export function environmentPointer(link: mut<Link>, id: ClosureId): Id<Type> {
     return pointerTo(link, target, true);
 }
 
-// The environment as an input of the function.
+// The environment as an input of the function, and as a field of its frame.
+export const capturedName = "captured";
+
 export function capturedInput(link: mut<Link>, id: ClosureId, extra: mut<IdList<Parameter>>): ExpressionId {
-    const given = link.tree.bindings.add(new Binding("captured"));
+    const given = link.tree.bindings.add(new Binding(capturedName));
     const form = environmentPointer(link, id);
     extra.append(link.tree.parameters.add(new Parameter(conventionRead, given, form)));
     return reference(link.tree, given);

@@ -1,4 +1,4 @@
-import { captureCount, endObject, environmentType, objectName } from "./environment.js";
+import { captureCount, endObject, endsLooped, endsPlanned, environmentType, objectName } from "./environment.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -16,6 +16,7 @@ import type { CallSignature } from "@core/storage/signature";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import { Host } from "@program/targets/control/bodies";
 import { kindNever, kindSlice, kindVoid } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { plainType } from "../../layout/shape.js";
@@ -26,10 +27,12 @@ import {
     runtimeFailure,
     runtimeKnown,
     runtimeKnownview,
+    runtimeLendmut,
     runtimeTakeobject,
     runtimeUnreached,
 } from "../../runtime/catalog.js";
 import type { Callable } from "../../selection/callables.js";
+import { needsFrame } from "../../selection/frames.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, receiver } from "../../tree/expression.js";
 import { intrinsicNever, intrinsicNoneType, intrinsicUInt32 } from "../../tree/intrinsic.js";
@@ -45,9 +48,19 @@ import {
 } from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
+import {
+    Assign,
+    Evaluate,
+    Handler,
+    If,
+    Protect,
+    Raise,
+    Return,
+    type Statement,
+    Variable,
+} from "../../tree/statement.js";
 import { Parameter, type Convention, conventionEnd, conventionRead, Outcome, type Type } from "../../tree/type.js";
-import { applied, applied2 } from "../adapters/apply.js";
+import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { movedOut } from "../slots/moved.js";
 import { ending, structForm } from "../releases/ending.js";
 import { borrowsExecutor, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
@@ -59,6 +72,8 @@ import {
     invoke0,
     load,
     member,
+    method0,
+    method1,
     reference,
     take,
     text,
@@ -282,6 +297,75 @@ function demandsLoop(link: Link, target: ClosureId | InstanceId | DeliveryId | E
     return is<Id<ExternalKey>>(target) && link.program.external(target).rules.effects.needsExecutor;
 }
 
+function suspends(link: Link, target: ClosureId): boolean {
+    const body = link.layout.selected.body(link.layout.bodies.closure(target), new Host());
+    return needsFrame(body);
+}
+
+// The call of a value that it consumes: the environment leaves its block, and ends on every way out of the body.
+//     var environment = takeobject[work_captures](self.object)
+//     try: result = work(lendmut(environment)) except failure: environment^.release(); raise failure^
+//     environment^.release()
+//     return result
+function consuming(
+    dispatch: mut<Dispatch>,
+    target: ClosureId,
+    environment: Id<Binding>,
+    call: ExpressionId,
+    result: Id<Type> | null,
+): IdList<Statement> {
+    let inside = new IdList<Statement>();
+    const form = environmentType(dispatch.link, target);
+    const object = dispatch.part(objectName);
+    const taken = applied(dispatch.link, runtimeTakeobject, form, object);
+    inside.append(dispatch.link.tree.addStatement(new Variable(environment, form, taken)));
+    if (!endsPlanned(dispatch.link, target)) {
+        inside.append(dispatch.link.tree.addStatement(result === null ? new Evaluate(call, true) : new Return(call)));
+        return move(inside);
+    }
+    let answer: ExpressionId | null = null;
+    if (result !== null) {
+        const name = dispatch.link.tree.bindings.add(new Binding("result"));
+        inside.append(dispatch.link.tree.addStatement(new Variable(name, result, null)));
+        answer = reference(dispatch.link.tree, name);
+    }
+    const work = dispatch.link.tree.addStatement(answer === null ? new Evaluate(call, true) : new Assign(answer, call));
+    if (dispatch.link.layout.selected.facts.failures.body(dispatch.link.layout.bodies.closure(target))) {
+        let attempt = new IdList<Statement>();
+        attempt.append(work);
+        const failure = dispatch.link.tree.bindings.add(new Binding("failure"));
+        let caught = new IdList<Statement>();
+        caught.append(endEnvironment(dispatch, target, environment));
+        const reason = reference(dispatch.link.tree, failure);
+        const passed = take(dispatch.link.tree, reason);
+        caught.append(dispatch.link.tree.addStatement(new Raise(passed)));
+        const body = dispatch.link.tree.block(attempt);
+        const after = dispatch.link.tree.block(caught);
+        const handler = new Handler(failure, after);
+        inside.append(dispatch.link.tree.addStatement(new Protect(body, handler, null)));
+    } else {
+        inside.append(work);
+    }
+    inside.append(endEnvironment(dispatch, target, environment));
+    if (answer !== null) {
+        const type = dispatch.link.program.closure(target).signature.result;
+        const given = plainType(dispatch.link.program, type) ? answer : take(dispatch.link.tree, answer);
+        inside.append(dispatch.link.tree.addStatement(new Return(given)));
+    }
+    return move(inside);
+}
+
+function endEnvironment(dispatch: mut<Dispatch>, target: ClosureId, environment: Id<Binding>): Id<Statement> {
+    const loop = dispatch.loop;
+    const name = reference(dispatch.link.tree, environment);
+    const owner = take(dispatch.link.tree, name);
+    const end =
+        loop === null || !endsLooped(dispatch.link, target)
+            ? method0(dispatch.link.tree, owner, "release")
+            : method1(dispatch.link.tree, owner, "release", loop);
+    return dispatch.link.tree.addStatement(new Evaluate(end, true));
+}
+
 // The selected suppliers determine whether this call can raise.
 function calling(link: mut<Link>, type: TypeId, launch: boolean): Method {
     const access = link.program.types.resultBinding(type).access;
@@ -316,7 +400,13 @@ function calling(link: mut<Link>, type: TypeId, launch: boolean): Method {
             const closure = program.closure(target);
             const captures = captureCount(dispatch.link, target);
             const count = closure.signature.inputs.count;
-            if (captures !== 0) {
+            const consumed = captures !== 0 && program.callableOnce(type) && !suspends(dispatch.link, target);
+            let environment: Id<Binding> | null = null;
+            if (consumed) {
+                environment = dispatch.link.tree.bindings.add(new Binding("environment"));
+                const held = reference(dispatch.link.tree, environment);
+                inputs.append(runtimeCall(dispatch.link, runtimeLendmut, held));
+            } else if (captures !== 0) {
                 const object = dispatch.part(objectName);
                 const form = environmentType(dispatch.link, target);
                 inputs.append(applied(dispatch.link, runtimeKnown, form, object));
@@ -324,6 +414,17 @@ function calling(link: mut<Link>, type: TypeId, launch: boolean): Method {
             giveLoop(dispatch, inputs, dispatch.link.layout.looped(dispatch.link.layout.bodies.closure(target)));
             dispatch.passes(inputs, count);
             callee = dispatch.link.closure(target);
+            if (environment !== null) {
+                const name = reference(dispatch.link.tree, callee);
+                const value = invoke(dispatch.link.tree, name, inputs);
+                let inside = consuming(dispatch, target, environment, value, gives.same(givesValue) ? result : null);
+                const last = !incoming && position + 1 === rowCount(rows);
+                if (gives.same(givesNothing) && !last) {
+                    inside.append(dispatch.link.tree.addStatement(new Return(null)));
+                }
+                dispatch.branch(row.number, !last, inside);
+                continue;
+            }
         } else if (is<Id<InstanceKey>>(target)) {
             giveLoop(dispatch, inputs, dispatch.link.layout.looped(dispatch.link.layout.bodies.instance(target)));
             const count = dispatch.link.program.instance(target).signature.inputs.count;
