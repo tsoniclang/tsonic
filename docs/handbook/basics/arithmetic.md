@@ -136,6 +136,28 @@ export function mix(a: uint8, b: uint8, c: uint8): uint8 {
 
 The product 300 keeps 44 in eight bits. The sum is 244.
 
+### Import the operations from the language
+
+`common:wrapping` passes on five operations of the language. The module `lang:arithmetic` has them under longer names. Use those in a project without the common library, or in a file that has its own `add`.
+
+```ts {file="edges.ts" call="edges(250, 10)" gives="[4, 240, 196, 6, 36]"}
+import {
+    wrappingAdd, wrappingMultiply, wrappingNegate, wrappingPower, wrappingSubtract
+} from "lang:arithmetic";
+
+export function edges(a: uint8, b: uint8): uint8[] {
+    return [
+        wrappingAdd(a, b),
+        wrappingSubtract(a, b),
+        wrappingMultiply(a, b),
+        wrappingNegate(a),
+        wrappingPower(a, 2),
+    ];
+}
+```
+
+The sum 260 keeps 4 in eight bits.
+
 ### Use wrapping values with operators
 
 `Wrapping<T>` holds one integer in the read-only field `value`. Its `+`, `-` and `*` always wrap. Use it when many operations in a row must wrap, or to choose wrapping for a [generic function](../generics/capabilities.md#require-an-arithmetic-operation) that needs `Add`, `Subtract` or `Multiply`.

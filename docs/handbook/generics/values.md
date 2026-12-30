@@ -1,6 +1,6 @@
 ---
 title: "Values as type parameters"
-description: "A generic parameter can stand for a known integer or boolean. Use it when a value determines the type, such as the exact size of an array."
+description: "A generic parameter can stand for a known integer, boolean, character or text. Use it when a value determines the type, such as the exact size of an array."
 spec: ["GENERICS.md", "VALUES.md"]
 ---
 
@@ -108,7 +108,7 @@ export function capacity(): uint32 {
 }
 ```
 
-Inside a generic body, `const size = N * 2;` can supply both `int32[size]` and `Index<size>`. Use the same name where the sizes must agree. Two separate calculations on an open parameter can give the same number later, but the compiler cannot assume that while checking the body. A local size cannot appear in a result type that leaves the body. When the caller supplies `N`, the compiler [works out the value](../compile-time/static.md) for that application.
+Inside a generic body, `const size = N * 2;` can supply both `int32[size]` and `Index<size>`. The same calculation written twice denotes one size, so `N * 2` fits `N * 2`. The compiler does not apply algebra. `N + 1` and `1 + N` are two sizes while the body is checked. A local size cannot appear in a result type that leaves the body. When the caller supplies `N`, the compiler [works out the value](../compile-time/static.md) for that application.
 
 ## Supply a signed offset
 
@@ -123,6 +123,39 @@ function adjust<Offset extends comptime<int32>>(hour: int32): int32 {
 
 export function local(): int32 {
     return adjust<-5>(12);
+}
+```
+
+## Use a text to tell types apart
+
+A text or a character can be an argument too. Here the unit belongs to the type, so metres and feet cannot be mixed. The text costs nothing at run time.
+
+```ts {file="unit.ts" call='total()' gives='7'}
+import { comptime } from "lang:comptime";
+
+class Length<Unit extends comptime<string>> {
+    readonly n: int32;
+    constructor(n: int32) { this.n = n; }
+    plus(other: Length<Unit>): Length<Unit> { return new Length<Unit>(this.n + other.n); }
+}
+
+export function total(): int32 {
+    const a = new Length<"m">(3);
+    const b = new Length<"m">(4);
+    return a.plus(b).n;
+}
+```
+
+```ts {file="mixed.ts" refused="CALL03"}
+import { comptime } from "lang:comptime";
+
+class Length<Unit extends comptime<string>> {
+    plus(other: Length<Unit>): void { }
+}
+
+export function total(): void {
+    const metres = new Length<"m">();
+    metres.plus(new Length<"ft">());
 }
 ```
 

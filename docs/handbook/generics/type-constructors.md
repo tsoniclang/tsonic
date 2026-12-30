@@ -71,6 +71,20 @@ export function price(): int32 {
 }
 ```
 
+You can also leave one argument open in place. `Entry<string, _>` fixes the key and takes the value, just like `Labelled`.
+
+```ts {file="open.ts" call='price()' gives='80'}
+import { typefn } from "lang:comptime";
+
+type Entry<K, V> = { key: K, value: V };
+type Price<F extends typefn<1>> = F<int32>;
+
+export function price(): int32 {
+    const row: Price<Entry<string, _>> = { key: "tea", value: 80 };
+    return row.value;
+}
+```
+
 A type constructor must take exactly the required number of arguments. Passing `Entry` directly to `Price` would leave a second argument unsupplied.
 
 ```ts {file="arity.ts" refused="KIND02"}
@@ -123,6 +137,46 @@ export function amount(): int32 {
 }
 ```
 
-The compiler cannot determine `F` by working backwards from the finished type. Several aliases can give the same result, and one might ignore its argument. Supply `F` or use a [claim](claims.md) that names it.
+## Leave the constructor out at a call
+
+A value whose class takes exactly the required number of arguments supplies `F` by itself. `Box<int32>` gives `Box`.
+
+```ts {file="found.ts" call='kept()' gives='true'}
+import { typefn } from "lang:comptime";
+
+class Box<T> {
+    readonly item: T;
+    constructor(item: owned<T>) { this.item = move(item); }
+}
+
+function holds<F extends typefn<1>, X>(value: F<X>): boolean { return true; }
+
+export function kept(): boolean { return holds(new Box<int32>(4)); }
+```
+
+A class with two arguments leaves a choice, because either one could be open. Write the constructor there, for example `holds<Pair<_, string>, int32>(pair)`. A record type names no constructor, so write `F` as in the example before. A [claim](claims.md) that names the constructor also supplies it.
+
+## Give a constructor a default
+
+A class, an interface or an alias can state the constructor it uses when the caller gives none.
+
+```ts {file="default.ts" call='read()' gives='3'}
+import { typefn } from "lang:comptime";
+
+class Box<T> {
+    readonly item: T;
+    constructor(item: owned<T>) { this.item = move(item); }
+}
+
+class Settings<F extends typefn<1> = Box> {
+    port: F<int32>;
+    constructor(port: owned<F<int32>>) { this.port = move(port); }
+}
+
+export function read(): int32 {
+    const settings = new Settings(new Box<int32>(3));
+    return settings.port.item;
+}
+```
 
 If the constructor only accepts some types, state [bounds on its arguments](constructor-bounds.md).

@@ -113,4 +113,4 @@ export function total(): int32 { return twice(new Tea()); }
 
 ## Choose the kind of requirement
 
-Use a [numeric bound](numbers.md) for a set of numeric types and a [capability](capabilities.md) for a permission such as copying. A bound alone adds no extra argument at run time. An [interface value](../types/interface-values.md) keeps the choice of implementation with the value.
+Use a [numeric bound](numbers.md) for a set of numeric types and a [capability](capabilities.md) for a permission such as copying. Separate [alternatives](conditions.md) with a vertical bar. An interface can also require a [static method or an operator](static-requirements.md). A bound alone adds no extra argument at run time. An [interface value](../types/interface-values.md) keeps the choice of implementation with the value.

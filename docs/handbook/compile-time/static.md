@@ -50,7 +50,24 @@ export function seats(): uint32 {
 
 Here `count` is an `int32`. Its value fits `uint32`, the type that `size` requires. A negative answer would be an error. The rule also works for module constants. Ordinary assignments and calls still have their usual types.
 
-In a construction you can write the calculation between the brackets. A type or a static argument needs a literal or a name. You can use a field of a constant, such as `int32[page.w]`.
+In a construction you can write the calculation between the brackets. A type or a static argument needs a literal, a name or a call of a generic function without ordinary inputs. You can use a field of a constant, such as `int32[page.w]`.
+
+```ts {file="joined.ts" call='width()' gives='5'}
+import { comptime } from "lang:comptime";
+
+function sum<A extends comptime<uint32>, B extends comptime<uint32>>(): uint32 {
+    return A + B;
+}
+
+type Joined<A extends comptime<uint32>, B extends comptime<uint32>> = int32[sum<A, B>];
+
+export function width(): uint32 {
+    const row: Joined<2, 3> = [1, 2, 3, 4, 5];
+    let count: uint32 = 0;
+    for (const item of row) { count += 1; }
+    return count;
+}
+```
 
 ```ts {file="rows.ts" call='width()' gives='8'}
 import { comptime } from "lang:comptime";
