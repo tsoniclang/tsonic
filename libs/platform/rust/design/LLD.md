@@ -176,8 +176,9 @@ process sequence has reached its last value. If no new number remains,
 return a failure without changing the grant or enrolling the waiter.
 Grant.leave releases once, and dropping a live grant must also relinquish
 its acquisition on the same thread.
-Mark both leave and the Drop implementation's drop method inline across
-the provider boundary. A normal release takes the held guard and clears
+Mark small native functions called on every guard or cursor operation
+inline across the provider crate boundary. This includes both leave and
+the Drop implementation's drop method. A normal release takes the held guard and clears
 the holder exactly once. The subsequent drop observes the empty option.
 Keeping both bodies visible lets a release build remove that empty check
 without removing the live-grant fallback or the reentry check.
