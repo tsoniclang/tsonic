@@ -1,5 +1,24 @@
+import { replace } from "lang:storage";
+import { Send } from "lang:capabilities";
 import { Mutex, MutexGuard } from "common:mutex";
 import { print } from "./console.js";
+
+class Box<T> {
+    slot: { value: T } | null;
+    constructor(value: owned<T>) {
+        this.slot = { value: move(value) };
+    }
+}
+
+function extract<T extends Send>(s: Mutex<Box<T>>): T {
+    let guard = s.lock();
+    const result = replace(guard.value.slot, null);
+    if (result === null) {
+        throw new Error("empty");
+    }
+    const { value } = move(result);
+    return move(value);
+}
 
 class Item {
     run: origins<() => int32, run>;
@@ -68,6 +87,17 @@ function scalar(): void {
 }
 
 export function main(): void {
+    const boxGate = new Mutex<Box<int32>>(new Box<int32>(42));
+    print(`extracted ${extract(boxGate)}`);
+    try {
+        extract(boxGate);
+    } catch (e) {
+        if (e.message !== "empty") {
+            throw move(e);
+        }
+        const check = boxGate.lock();
+        print(check.value.slot === null ? "slot empty" : "slot full");
+    }
     scalar();
     const gate = new Mutex<Data>(new Data(new Item(() => 17)));
     try {
