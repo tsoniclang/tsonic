@@ -9,7 +9,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
-import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Body } from "./body.js";
 import type { ClosureId } from "../storage/key.js";
 import type { FieldStep, PlaceId } from "../storage/place.js";
@@ -588,7 +588,7 @@ export class Verified {
     }
 
     /** [lld] Return a verified boundary and the exact reads of the field. */
-    cut(position: uint32): FieldCut {
+    cut(position: uint32): borrow<FieldCut, this> {
         design();
     }
 
