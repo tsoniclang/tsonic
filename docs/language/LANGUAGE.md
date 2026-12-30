@@ -722,7 +722,9 @@ file has.
   `indexMut` to store it. Skip those calls when the update does not store,
   including when the right side fails. In `r[i] = f(r[j])`, a check in
   `indexMut` runs after `f`. A built-in list checks `i` before calling
-  `f`. An inferred binding of an implicitly copyable value from `r[i]` or
+  `f`. In `h.value[i] = f()`, if the value is a list, use `deref` to
+  reach the list for this check. If it fails, call neither `f` nor
+  `derefMut`. An inferred binding of an implicitly copyable value from `r[i]` or
   `r.value` copies it as it would a field. A call returning a loan still
   lends the value.
 - The same holds for the inputs of a call that are lent for change, the

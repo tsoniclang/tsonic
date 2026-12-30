@@ -1,9 +1,11 @@
 /** [lld]
  * Owns: express an assignment through user projections with ordinary declarations, calls and stores.
  * Evaluate the receiver and keys once in source order. Reserve the receiver while computing each
- * key and the replacement. For an update, read with the matching read operators. On the path
- * that stores, call the mutable operators only after the replacement succeeds. Reuse the selected
- * type arguments, including for a requirement of an interface. No temporary escapes the statement.
+ * key and the replacement. Resolve a built-in index before later keys and the right operand.
+ * For a simple store, read only as far as the last such index. For an update, read the old
+ * value. Use the paired operators with the selected type arguments for these reads. On the
+ * storing path, call the mutable operators only after the replacement succeeds.
+ * No temporary escapes the statement.
  * Excludes: resolving a new overload, deciding releases or choosing a target representation
  */
 import { design } from "../../design.js";
