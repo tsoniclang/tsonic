@@ -118,3 +118,14 @@ function staysPlace(reading: Reading, frame: Frame, id: BindingRef, value: Expre
 function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, value: ExpressionId): boolean {
     design();
 }
+
+/** [lld] Give the result of a call a name in front of the ends written since `start`, because the call runs before them. Move an owned result out of that name. Nothing is written if no end follows. */
+export function called(
+    frame: mut<Frame>,
+    type: TypeId,
+    mode: PassingMode,
+    start: uint32,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
