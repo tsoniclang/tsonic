@@ -68,6 +68,11 @@ export function structOf(module: DocModule, name: string): borrow<DocStruct | nu
     design();
 }
 
+/** [lld] Match each native origin slot to an origin of the same mode. A method
+ * or function returns that origin only from a declared provider. Use the
+ * documented ref binding or a matching input application. Omit origins from
+ * the requirements and ordinals for explicit source type arguments.
+ */
 export function implement(declaration: Declaration, module: DocModule, binding: NativeLink): NativeLink | string {
     design();
 }

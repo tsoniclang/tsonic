@@ -10,6 +10,15 @@ import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 
+/** [lld] Native structs carry the modes of their declared loan fields, including private fields. */
+export class NativeOrigins implements ImplicitlyCopyable {
+    readonly reads: boolean;
+    readonly changes: boolean;
+    constructor(program: Program, type: TypeId) {
+        design();
+    }
+}
+
 class LoanForm implements ImplicitlyCopyable {
     readonly label: string;
     readonly whole: boolean;

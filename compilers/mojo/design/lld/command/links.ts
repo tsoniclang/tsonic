@@ -6,6 +6,9 @@ import { OutputOrder } from "../src/selection/exports";
 import { MojoOptions } from "../src/project/options";
 import { Reader } from "../reader/describe";
 
+/** [lld] Compare ordinary parameters and the exact trailing origin bounds separately.
+ * Only source arguments contribute type bounds to selection.
+ */
 export function supplied(
     program: Program,
     order: OutputOrder,
