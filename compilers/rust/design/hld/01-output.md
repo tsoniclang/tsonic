@@ -421,6 +421,14 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 - Use the selected field or element directly. Parenthesize a dereference when Rust requires it.
 - Emit `#![forbid(unsafe_code)]` at every safe tree root. A crate with an approved sibling keeps safe modules under their own forbidden roots. An explicitly approved sibling boundary follows [the safety boundary](08-tests.md#safety-boundary). Test compilation of each tree and rejection of a forbidden operation.
 - Keep warning lints enabled. Restrict an allowance to the specific item that needs it, such as an intentional deprecated re-export. Do not silence unused results, labels, mutability, assignments, unreachable code or needless parentheses crate-wide.
+- A warning belongs either to the author or to the writer. An authored item or value that nothing uses is harmless and gets its allowance on that item, or its record in RustFile.authored. A warning about code that only the writer made is a defect of the writer, and the text that causes it is not written:
+  - A discarded value without an effect, a move or a failure has no statement. Every other discarded comparison or arithmetic result stands behind `let _ =`.
+  - A module constant is written only when a selected body reads it by its name.
+  - A constructor ends at the first part that never arrives. The parts after it have no statement.
+  - A route through a finalizer that never completes has no continuation, so it selects no label.
+  - A binding is mutable when it is written twice in one round, or written in a deeper loop than its declaration. An arm moved out of an owned union does not change the union. Only an optional place that gives up its contents does.
+  - The call method of a function type that holds closures is always written, because it is the only use of their bodies. It has `#[allow(dead_code)]` when no selected body calls a value of that type.
+  - A function that calls itself on its straight path before any exit has `#[allow(unconditional_recursion)]`.
 - In an application, emit each private union representation only when a type or a variant path uses it. A borrowed union can be the sole use. Keep library declarations available to external callers.
 - Variant spelling and unused-variant allowances belong to the enum declaration alone. A release pattern names the variant directly, even when its payload ends recursively.
 - A chain of branches needs a label only when an arm emits an exit to that label. Without such an exit keep the block. A payload match at the outer level of an assignment has no parentheses. Its enclosing operand supplies any grouping.
