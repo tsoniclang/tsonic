@@ -245,11 +245,7 @@ On extension use `Arc::get_mut` only for the whole dynamic string. A shared valu
 
 Use the prepared receiver of a native list or text method unchanged. Preserve the explicit reference to the selected place through the method call, including a method obtained by Rust dereference coercion. Removing the reference would ask Rust to infer a new loan.
 
-This grant never licenses a byte offset for a walk.
-
-For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Add the prepared UTF-8 lengths and scalar output bounds with checked arithmetic, write once into the reserved String and move it into Text. Preserve input rights through the last read.
-
-For `text.slice(a, b).byteCount` or `text.slice(a, b).isEmpty`, require both sole-use placement grants from the checked program, from slice to the read loan and from that loan to the observation. Keep the three checked inputs, both source checks, the order check and the failure route at slice. Save only the UTF-8 byte count from that checked range. For isEmpty compare it with zero at the observation. An empty UTF-8 string is exactly a range of zero bytes. No text or view survives the call. Otherwise keep the ordinary Text. Compare success and both failure kinds with an escaping slice and check allocations on a long input.
+For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Add the prepared UTF-8 lengths and scalar output bounds with checked arithmetic, write once into the reserved String and move it into Text. Preserve input rights through the last read. A part whose use has no save binding is lent from its place, also when the use is a copy: the join reads every part once and keeps none.
 
 ### Replacement of a prefix
 

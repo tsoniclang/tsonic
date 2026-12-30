@@ -301,6 +301,8 @@ Do not collect an implicit list of symbols by service. Bind the application
 entry as a checked function argument to the driver wrapper at construction
 and specialize it for the application signature. No library root acquires
 a main function. Demand only reached operations from the selected program.
+A package that writes nothing, a library without main and without entries, gets no driver modules. It starts nothing, so
+their native files are not asked for either.
 
 **Native bindings.** Supply the target's location key convention once with `target.slots()`
 when setting the native file ending. Return null for one slot per input and none for the result.
