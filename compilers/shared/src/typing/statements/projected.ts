@@ -190,15 +190,15 @@ export function projectedWrite(
     let projected = false;
     // Parts are collected leaf first. A store only needs the read path up to
     // its last built-in bounds check. An update needs the whole path.
-    let readThrough: uint32 | null = is<Store>(action) ? null : 0;
+    let lastIndex: uint32 | null = null;
     while (true) {
         const part = rows.expressions.at(current).meaning;
         if (is<Projection>(part)) {
             parts.append(current);
             current = part.base;
         } else if (is<Element>(part)) {
-            if (readThrough === null) {
-                readThrough = parts.count();
+            if (lastIndex === null) {
+                lastIndex = parts.count();
             }
             parts.append(current);
             current = part.base;
@@ -226,6 +226,7 @@ export function projectedWrite(
     let stable = true;
     let old = current;
     let write = current;
+    const readThrough: uint32 = is<Store>(action) ? (lastIndex ?? parts.count()) : 0;
     let pending = false;
     for (let i = parts.count(); i > 0; i -= 1) {
         const id = parts.at(i - 1);
@@ -236,7 +237,7 @@ export function projectedWrite(
             : is<DirectCall>(part) && part.count === 2
               ? rows.argument(part.first, 1)
               : null;
-        const needsRead = readThrough !== null && i > readThrough;
+        const needsRead = i > readThrough;
         if (index !== null && pending) {
             // Finish the earlier access before the next key can run.
             old = save(rows, steps, old, readPassing, reserve, false);
