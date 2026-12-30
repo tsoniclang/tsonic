@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../design.js";
+import type { WrappingOperator } from "../../names/declarations/core.js";
 import type { Primitive } from "../../names/declarations/standard.js";
 import type { Apply } from "../calls/application.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -127,6 +128,25 @@ export class Through implements ImplicitlyCopyable {
     readonly callee: NodeId;
 
     constructor(invocation: Invocation, callee: NodeId) {
+        design();
+    }
+}
+
+/** [lld] Infer a bare operand from its peer. Retain the written order of both inputs for lowering. */
+export class WrappingInput implements ImplicitlyCopyable {
+    readonly invocation: Invocation;
+    readonly declaration: WrappingOperator;
+    readonly type: TypeId | null;
+    readonly rightFirst: boolean;
+    readonly first: ExpressionId | null;
+
+    constructor(
+        invocation: Invocation,
+        declaration: WrappingOperator,
+        type: TypeId | null,
+        rightFirst: boolean,
+        first: ExpressionId | null,
+    ) {
         design();
     }
 }
@@ -260,6 +280,7 @@ export type Task =
     | Subscript
     | Then
     | Otherwise
+    | WrappingInput
     | FirstInput
     | ReceiverChoice
     | Method

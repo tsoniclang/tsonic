@@ -17,7 +17,7 @@ import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId } from "../rows/expressions.js";
 import { Apply } from "../calls/application.js";
-import { Selector, Elements, FirstElement, Listed, Method, FirstInput, Through } from "./tasks.js";
+import { Selector, Elements, FirstElement, Listed, Method, WrappingInput, FirstInput, Through } from "./tasks.js";
 import { SelectField } from "../collections/members.js";
 import { Request } from "../choices/operands.js";
 import { Stack } from "./stack.js";
@@ -46,6 +46,18 @@ export class Calls {
         rows: mut<TypedRows>,
         request: Request,
         data: Call | Construct,
+        reports: mut<Reports>,
+    ): void {
+        design();
+    }
+
+    /** [lld] Finish an integer-only call through arithmetic selection, including per-instance closure.
+     * The exponent is uint32. An explicit type must agree with the operand. Preserve source order. */
+    wrappingInput(
+        this: mut<Calls>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        task: WrappingInput,
         reports: mut<Reports>,
     ): void {
         design();

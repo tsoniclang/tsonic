@@ -20,6 +20,7 @@ import type { OperationRow } from "../core/operations/operation.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { IntegerOverflow } from "../types/domains/arithmetic.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation/formation.js";
 import type { NumericBits } from "../platform/bits.js";
@@ -37,6 +38,7 @@ export class Locations implements ImplicitlyCopyable {
 }
 
 export interface Sites {
+    operation(origin: Origin): Span;
     shift(origin: Origin): Locations;
     index(row: Bound, origin: Origin): Locations;
     part(origin: Origin, input: uint32): Locations;
@@ -53,6 +55,11 @@ export class Dimensions {
     readonly site: Span;
 
     constructor(constants: Arena<Constant>, sites: Sites, site: Span) {
+        design();
+    }
+
+    /** [lld] Report an unrepresentable result at the arithmetic operation with this instance as context. */
+    overflow(issue: IntegerOverflow, origin: Origin, reports: mut<Reports>): void {
         design();
     }
 
