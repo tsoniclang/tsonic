@@ -375,6 +375,14 @@ export class Types {
         design();
     }
 
+    /**
+     * The same union without `null`. The union itself if it has no `null`, if only one other member remains, or if the
+     * program has no such type. Adds no type.
+     */
+    withoutAbsence(id: TypeId): TypeId {
+        design();
+    }
+
     partCount(id: TypeId): uint32 {
         design();
     }

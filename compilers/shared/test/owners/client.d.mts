@@ -650,6 +650,7 @@ export class Types {
     fieldPosition(record: TypeId, name: string): uint32 | null;
     stepName(step: StepId): string | null;
     alternativeCount(id: TypeId): uint32;
+    withoutAbsence(id: TypeId): TypeId;
     alternative(id: TypeId, position: uint32): TypeId;
     union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null;
     layouts: OriginLayouts;

@@ -43,6 +43,24 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A value of a union becomes a value of the same union with null, and back after a test.",
+      "cases": [
+        {
+          "name": "with-and-without-null",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "3 4 two one none 120"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

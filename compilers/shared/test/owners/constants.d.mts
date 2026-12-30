@@ -36,6 +36,7 @@ export const faultShiftRange: Fault;
 export const faultZeroDivisor: Fault;
 export const implicitCopy: CopyRequirement;
 export const issueSYN03: DiagnosticCode;
+export const kindAbsence: Kind;
 export const kindBoolean: Kind;
 export const kindList: Kind;
 export const kindInt16: Kind;
