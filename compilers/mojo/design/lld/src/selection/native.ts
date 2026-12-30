@@ -31,6 +31,8 @@ export class ExternalSite {
     readonly constructs: boolean;
     readonly method: boolean;
     readonly intrinsic: boolean;
+    // Whether the runtime supplies the function by the rule of its declaration.
+    readonly runtime: boolean;
     readonly fails: boolean;
     inputs: List<ExternalInput>;
     readonly result: ExternalInput;

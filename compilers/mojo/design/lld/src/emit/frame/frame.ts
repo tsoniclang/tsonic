@@ -74,6 +74,13 @@ export class Frame {
     unreached(this: mut<Frame>): void {
         design();
     }
+    /** [lld] An exit gives its payload a name in its own block. The other exits do not see that name: read it before and restore it after the block. */
+    alias(id: BindingRef): uint32 {
+        design();
+    }
+    restore(this: mut<Frame>, id: BindingRef, alias: uint32): void {
+        design();
+    }
     /** [lld] Count native resume labels allocated so far, for routing into a child without inspecting the source a second time. */
     mark(): uint32 {
         design();
@@ -94,6 +101,8 @@ export class Frame {
     failureRead: boolean;
     /** [lld] An exit with a failure leaves the whole body. */
     raises: boolean;
+    /** [lld] The number of places written so far that can raise in Mojo. A `try` compares it before and after its body. A native function without `raises` does not count. */
+    loud: uint32;
     /** [lld] Native executor supplied by the selected signature. */
     loop: ExpressionId | null;
     /** [lld] Native scalar destination during a synchronous protected suite that ends with a return. Clear before rendering its finalizer so a new transfer supersedes the pending return. */

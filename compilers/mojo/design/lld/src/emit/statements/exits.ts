@@ -1,3 +1,4 @@
+import type { Block } from "../../tree/block.js";
 import { design } from "../../../design.js";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Point, StatementRef } from "@core/bodies/structure";
@@ -216,5 +217,15 @@ function failureHandler(
     departure: Departure,
     native: ExpressionId | null,
 ): Handler {
+    design();
+}
+
+/** [lld] Write a call whose Mojo type can raise and whose plan has proved that this one does not, in a function that does not raise. The result gets a name before the `try`. Null for a call without a result. */
+export function unraised(frame: mut<Frame>, form: Id<Type> | null, value: ExpressionId): ExpressionId | null {
+    design();
+}
+
+/** [lld] Protect code that Mojo lets raise and that the plan has proved not to: `except: unreached()`. */
+export function protectProved(frame: mut<Frame>, code: Block): void {
     design();
 }

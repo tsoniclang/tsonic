@@ -6,7 +6,7 @@
 import type { Reading } from "./frame/source.js";
 import { design } from "../../design.js";
 import type { mut } from "@platform/core";
-import type { SelectedBody } from "@program/targets/control/bodies";
+import type { SelectedBody, Signature } from "@program/targets/control/bodies";
 import type { Block } from "../tree/block.js";
 import type { Routine } from "../tree/routine.js";
 import type { Run } from "../tree/run.js";
@@ -21,5 +21,10 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
 
 /** [lld] Use signature.result and fails, or the selected task result convention. Attach definition.site and the cost hint without changing identity. */
 export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, code: Block): Routine {
+    design();
+}
+
+/** [lld] Whether a frame needs the address of its environment, because a capture has no field or a guarded one. */
+export function readsCaptured(frame: Frame, signature: Signature): boolean {
     design();
 }

@@ -34,12 +34,17 @@ export function readChoice(link: mut<Link>, union: TypeId, value: ExpressionId, 
     design();
 }
 
-/** [lld] Call the one function of this pair of unions that moves each alternative of the source into the target. The source can also be an Optional: its value and None are then the two alternatives. */
+/** [lld] Call the one function of this pair of unions that moves each alternative of the source into the target. The source and the target can also be an Optional: its value and None are then the two alternatives. An alternative that the target does not have was excluded by a test before and is left out. */
 export function presentChoice(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     design();
 }
 
 /** [lld] Take one arm out of an owned union: `self.payload^.unwrap[String]()`. A plain arm is read. A wrapped arm gives its content. */
 export function takeChoice(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Whether the union has this alternative. */
+export function hasArm(link: Link, union: TypeId, arm: TypeId): boolean {
     design();
 }

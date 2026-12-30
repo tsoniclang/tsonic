@@ -3,6 +3,7 @@
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 
+import type { LabelSubject } from "./choices.js";
 import { design } from "../../../design.js";
 import type { StatementRef } from "@core/bodies/structure";
 import { type Frame, FinalRoute } from "../frame/frame.js";
@@ -70,7 +71,7 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     design();
 }
 
-/** [lld] Search the remaining runtime arms on a miss. A single key uses its own decision and a group uses Arm.decision after the reached keys have joined. Evaluate a guard only on a hit. Complete its decision only when reached, then the enclosing decision, after the chosen block or remaining search returns normally. An arm without a guard whose decision is `settled` is written directly and ends the search, or is left out, and its test stays only as an effect. Rust and C# decide the same way. */
+/** [lld] Search the remaining runtime arms on a miss. A single key uses its own decision and a group uses Arm.decision after the reached keys have joined. Evaluate a guard only on a hit. Complete its decision only when reached, then the enclosing decision, after the chosen block or remaining search returns normally. An arm without a guard whose decision is `settled` is written directly and ends the search, or is left out, and its test stays only as an effect. Rust and C# decide the same way. An arm without a key and without a guard is the rest and is written without a test. */
 function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at: uint32): void {
     design();
 }
@@ -101,7 +102,7 @@ function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
 }
 
 /** [lld] Read the Choose at id. At each emitted constant arm call emission.labels(body, cleanup, id, at) once with the original zero-based arm position. The default, miss, dynamic keys and guard receive no label credit. Reuse the evaluated subject throughout the equality chain. Ask `settled` with the last decision of the arm: a settled arm is written without a test and ends the chain, or it is left out. */
-function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subject: ExpressionId, at: uint32): void {
+function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subject: LabelSubject, at: uint32): void {
     design();
 }
 

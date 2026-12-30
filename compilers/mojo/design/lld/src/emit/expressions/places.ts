@@ -140,3 +140,13 @@ export function partName(
 ): ExpressionId {
     design();
 }
+
+/** [lld] Whether the input reads the original place because of `sourceUnchanged`. An owned, a changing and a saved input do not, and a type with a planned release does not. */
+export function readsOriginal(reading: Reading, frame: Frame, use: Use): boolean {
+    design();
+}
+
+/** [lld] The loan of the original place in the type of the input. A narrower value gets no copy of its own for that. */
+export function originalRead(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}

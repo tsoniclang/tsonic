@@ -485,6 +485,12 @@ Mojo moves nothing out of a place behind such a reference, not even a field: `t.
 
 A native call with the result type never gives Mojo no end of the way. When something has been moved out before it, Mojo would ask for the missing value at the end of the function. A statement whose expression has the type never is followed by `unreached()`.
 
+### Calls and ends that are proved not to fail
+
+A function type and a type with a planned release can have `raises` in Mojo although the plan has proved that this call or this end does not fail. In a function without `raises` it stands in `try: … except: unreached()`. This holds for a direct call, for an end in a fixed order and for an end behind a test.
+
+A native function without `raises` gives Mojo nothing to catch. Its call gets no `try` of its own.
+
 ### The parts of a construction that can still fail
 
 A part of an object is ended when a later part fails. Such a part gets its name when it is evaluated, and the object takes it from that name. The end of the unfinished object uses the same name. A part that no end can reach stays inside of the constructor call.
@@ -496,6 +502,12 @@ Whether a field of a frame is occupied comes from Event.frameOccupancy and Insta
 ### The last use of a value and its replacement
 
 A read whose access moves takes the whole value from its home, also where the home has a wider type: `Keep.take`, `takeoption` and `^` give the value of the home, and the arm is taken from it afterwards. A local that a `Read` names without a place follows the same rule. It never becomes `var t = left`.
+
+An input of a call whose use says `sourceUnchanged` reads the original place, also when the place has a wider type than the value: the loan is then made from the place in the type of the input. A call with a result reads such a place before every later statement, so its result gets a name at once.
+
+A list whose release is planned must have an end on every way. When its first element comes from a call that can fail, the element is evaluated first and the list is created after it.
+
+An optional with a planned release must be consumed on every way, also when it is empty. The way on which it is empty ends it with `x^.deinit_assert_empty()`. This holds for the other way of a choice that moves the value out, and for the end of a traversal.
 
 A value that a comparison, a test or a call only reads gets no name, no copy and no `^` of its own. A constant in static storage is bound and not copied into a local, if nobody owns the value.
 

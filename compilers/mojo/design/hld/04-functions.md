@@ -451,10 +451,13 @@ for an immutable loan. Never add a copy operation to a ticket.
 - A variable that nobody reads is not declared. Write `_ = value` for a value with an effect, and nothing for a literal or an absent value. A block that becomes empty contains `pass`.
 - A call without a result is a statement. A result of the type `NoneType` or `Never` gets no name.
 - A handler that does not read its error is written `except:`.
+- Mojo gives the error of a `try` whose body cannot raise the type `Error` and warns. When nothing in the body can raise, the body is written without the `try`, and the handler is left out. A `finally` around such a body becomes ordinary code behind it, if every way out of the body goes on there. An empty `finally` is left out.
 - Behind a call that never returns, and at the end of a function or a frame step that no way reaches, write `unreached()` where Mojo asks for a result. The last arm of a chain that takes the rest is an `else`.
 - An input with the name of an argument convention, such as `read`, is written in backticks and with its convention: ``imm `read`: T``.
 - An exit out of a `try` with a handler runs the ends that stand outside of that `try` behind it, so that a failure of such an end does not come to this handler. The `try` then stands in a loop with one round, and a number tells which exit was taken. Only an exit with a failing end outside needs this.
 - A handler that waits keeps its error in an optional: `except error:` stores it, and the handler runs behind the `try`.
 - Write the opposite of a condition without a second `not`.
+- A comparison of a loan that can be missing with a value is `x is not None and x.value()[] == key`.
 - Mojo sees no difference between two elements of one array or list. When a call gets two of them and one is mutable, every one but the last is lent before the call under a name without a tracked origin: `var t: Pointer[Int32, MutUnsafeAnyOrigin] = lendmut(xs[0])`, then `swap(t[], xs[1])`. Shared has proved that they are different.
+- Two values of an imported class are handles and are compared with `is` and `is not`.
 - Two objects of a class are compared with `sameobject`. Native `==` is only for a type whose native struct has the trait `Equatable`.

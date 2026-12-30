@@ -10,6 +10,11 @@ export function rawPointer(layout: ClassLayout | null): boolean {
     design();
 }
 
+/** [lld] Whether the class is imported. Its values are handles and are compared with `is`. */
+export function nativeHandle(program: Program, id: TypeId): boolean {
+    design();
+}
+
 /** [lld] Whether two values of this class are the same only as objects. */
 export function identity(program: Program, id: TypeId): boolean {
     design();

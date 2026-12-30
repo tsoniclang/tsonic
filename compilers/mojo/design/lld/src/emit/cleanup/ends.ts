@@ -55,3 +55,8 @@ export function orderedEnd(
 export function sampled(frame: Frame, key: Guard): ExpressionId {
     design();
 }
+
+/** [lld] Whether Mojo lets this end raise: a local with an explicit end or a value without a hook, whose type can fail at its release. */
+export function endRaises(reading: Reading, frame: Frame, end: End): boolean {
+    design();
+}

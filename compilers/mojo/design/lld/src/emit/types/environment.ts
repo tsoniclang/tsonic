@@ -99,3 +99,6 @@ export function endEnvironment(
 ): Statement | null {
     design();
 }
+
+/** [lld] The name of the environment as an input of the function and as a field of its frame. */
+export const capturedName = "captured";

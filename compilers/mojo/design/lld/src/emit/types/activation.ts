@@ -15,13 +15,15 @@ import type { Run } from "../../tree/run.js";
 import type { Parameter } from "../../tree/type.js";
 import type { Frame } from "../frame/frame.js";
 
-/** [lld] Native task protocols. The driver consumes the common release suffix after a terminal result or failure and after cancellation. A suspension must leave the fields live. */
+/** [lld] Native task protocols. The driver consumes the common release suffix after a terminal result or failure and after cancellation. A suspension must leave the fields live. `captured` says that the frame holds the address of its environment, because the step reads a capture that has no field or fills a guarded one. The address has the origin parameter of the frame. */
 export class FrameMethods implements ImplicitlyCopyable {
     readonly step: Routine;
     readonly close: Routine | null;
-    constructor(step: Routine, close: Routine | null) {
+    readonly captured: boolean;
+    constructor(step: Routine, close: Routine | null, captured: boolean) {
         this.step = step;
         this.close = close;
+        this.captured = captured;
     }
 }
 
