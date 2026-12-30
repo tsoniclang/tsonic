@@ -1,6 +1,11 @@
 /** [lld]
  * Owns: which functions a library gets through an input or its result, and whether the statement about their calls
  *   permits it
+ * Data and work: Collect the sources of result loans while checking all external contracts.
+ *   Include receivers, ordinary inputs of methods and free functions, and origins carried in
+ *   the result. Walk alternatives, named fields and stored arguments once per source type.
+ *   A retained input can also belong to a receiver or a constructed owner. Charge the header
+ *   budget for the sources and edges. Publish only a complete index after this pass.
  * Excludes: the calls inside of the program
  * Describe the declared public interface claims of classes and the applicable ordinary signatures. Do
  * not enumerate parameter assumptions as class declarations.
