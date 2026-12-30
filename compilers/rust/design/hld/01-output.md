@@ -503,7 +503,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `storage/machine.rs` | Retain the allocation layout and typed holes. Each read, move or cell projection has the proof of part 10. |
 | `storage/place.rs` | Test saved indices and disjoint typed projections. |
 | `storage/space.rs` | Lifetime-bound aggregate and zero-extent marker. No raw local storage. |
-| `text/text.rs` | Static literals and retained ranges share a backing without copying. Prefer str for transient reads. |
+| `text/text.rs` | Static literals and retained ranges share a backing without copying. `range` gives such a part to other crates. It checks both scalar boundaries like the index of a str, before the part is made. Prefer str for transient reads. |
 | `sharing/atomic.rs` | Provide a sequentially consistent cell for each supported scalar. |
 | `sharing/scope.rs` | Join the borrowed work before the scope ends and deliver failures. |
 | `storage/unknown.rs` | Retain handle identity and the full range of each numeric representation. |
