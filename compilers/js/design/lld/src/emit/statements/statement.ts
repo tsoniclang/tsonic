@@ -1,7 +1,7 @@
 import type { Shape } from "../../layout/model/shape.js";
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
-import type { Stored } from "../frame/address.js";
+import type { Address, Stored } from "../frame/address.js";
 import type { Block } from "../../tree/block.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { design } from "../../../design.js";
@@ -61,6 +61,11 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
 
 /** [lld] Evaluate PatternCheck.limit here, after any earlier default. Compare index at check. On success only, deliver the exact staged value and key to delivery.binding and finish its acquire point when supplied. */
 export function writePatternCheck(frame: mut<Frame>, source: Source, id: StatementRef, node: PatternCheck<Use>): void {
+    design();
+}
+
+/** [lld] Prepare a selected store value once. Declare a granted list prefix before the prepared statements and pass its held suffix to replacement. */
+function storeValue(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>, destination: Address): void {
     design();
 }
 

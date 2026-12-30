@@ -42,6 +42,10 @@ export class Frame {
     emission: Emission;
     /** [lld] Active lexical finalizer during emission, restored after each nested finalizer. */
     active: StatementRef | null;
+    /** [lld] Destination while preparing a store value, for exact Event.giveTo matching. */
+    storing: StatementRef | null;
+    /** [lld] Optional binding holding the prefix only on a granted arm. */
+    prefix: Id<Binding> | null;
     /** [lld] Lexically enclosing native source catch bodies while writing protected children, from outermost to innermost. */
     handlers: Uint32Vector;
     /** [lld] Count native catches outside each finalizer before entering the protected child. */

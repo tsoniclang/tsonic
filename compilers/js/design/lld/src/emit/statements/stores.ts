@@ -1,3 +1,4 @@
+import type { ExpressionId } from "../frame/expression.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -17,6 +18,11 @@ export function replace(
     destination: Address,
     value: Stored,
 ): void {
+    design();
+}
+
+/** [lld] At installation only, grow a present prefix by the prepared suffix. Otherwise deliver that arm's complete value. */
+function installedValue(frame: mut<Frame>, source: Source, value: ExpressionId): ExpressionId {
     design();
 }
 
