@@ -162,7 +162,7 @@ External library imports have their own contracts.
 | verify/releases | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, types/rows, verify/effects, verify/obligations, verify/places, verify/state |
 | verify/checks | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, types/rows, verify/effects, verify/obligations, verify/places, verify/releases, verify/state |
 | instances | base/identity, base/text, core/bodies, core/operations, core/storage, diagnostics, flow, instances/retention, platform, source, types/builtins, types/domains, types/formation, types/relations, types/rows |
-| instances/retention | base/identity, core/bodies, core/operations, core/storage, platform, types/domains |
+| instances/retention | base/identity, core/bodies, core/operations, core/storage, platform, types/domains, types/rows |
 | evaluate/state | base/identity, base/order, core/bodies, core/operations, core/storage, platform, types/domains, types/formation, types/rows |
 | evaluate/operations | base/identity, core/bodies, core/operations, core/storage, evaluate/state, names/declarations, platform, types/builtins, types/domains, types/formation, types/rows |
 | evaluate/control | base/identity, core/bodies, core/operations, core/storage, evaluate/operations, evaluate/state, platform, types/domains, types/rows |
