@@ -328,7 +328,7 @@ const fields = new Map([
     ],
     ["Instance", words("origin module name application signature")],
     ["Closure", words("type owner origin signature")],
-    ["BodyList", words("instances count instance closure")],
+    ["BodyList", words("instances count instance closure identity")],
     ["KernelInstance", words("body methodSite")],
     ["KernelLaunch", words("input kernel entry captures plan devices")],
     ["KernelCapture", words("position type use")],
