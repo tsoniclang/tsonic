@@ -4,7 +4,7 @@ import type { Use, Suspension, ItemDelivery } from "@program/targets/control/eve
 import { signalLeft as left, Task } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { BindingRef, Point, StatementRef } from "@core/bodies/structure";
-import { is, type mut } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import { Label } from "../../tree/binding.js";
 import { Break, Continue, Raise, Return } from "../../tree/statement.js";
 import { complete, writeSignal } from "../cleanup/entries.js";

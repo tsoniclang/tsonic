@@ -1,11 +1,11 @@
 import type { TypeId } from "@types/rows/type-rows";
 import { Requirements } from "../../layout/requirements.js";
-import { siteOf, type SourceSite, type Program } from "@program/rows/program";
+import type { Program } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
 import type { Source } from "./source.js";
 import { type Routine, Variable } from "../../tree/routine.js";
 import type { Emission } from "@program/targets/control/bodies";
-import type { Refusal } from "@program/targets/refusal";
+import { type Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
 import { Line, type Statement, Declare, Evaluate, Assign, Yield, Goto } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import { distinct } from "../../tree/item.js";
