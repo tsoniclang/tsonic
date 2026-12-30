@@ -274,6 +274,7 @@ class Expressions {
         } else if (is<ErrorValue>(op)) {
             this.push(Visit.value(op.source, ownedPassing));
         } else if (is<Awaiting>(op)) {
+            frame.beginExpression();
             this.push(Visit.value(op.task, ownedPassing));
         } else if (is<Shown>(op)) {
             this.push(Visit.value(op.source, visit.mode ?? ownedPassing));

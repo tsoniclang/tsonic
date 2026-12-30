@@ -723,7 +723,6 @@ function step(frame: mut<Frame>, rows: TypedRows, id: StatementId, names: mut<Pa
             return;
         }
         const offer = give(frame, rows, row.node, action, value);
-        frame.endExpression(new Origin(row.node, roleWritten));
         frame.occurrences.endStatement(frame.builder, move(offer));
     } else if (is<Protect>(action)) {
         guarded(frame, rows, row.node, action);

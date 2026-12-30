@@ -70,7 +70,11 @@ export function give(
     }
     const transfer = frame.builder.point(new Acquire());
     const child = frame.occurrences.child(transfer);
+    const held = frame.endOperand(new Origin(node, roleWritten), transfer, value);
+    if (held === null) {
+        throw new Error("Missing acquired offer");
+    }
     const waiting = pause(frame.builder);
-    frame.emitAt(new Origin(node, roleWritten), new Yield(value), waiting.suspend);
+    frame.emitAt(new Origin(node, roleWritten), new Yield(held), waiting.suspend);
     return new Offer<Child, Pause>(child, transfer, waiting);
 }

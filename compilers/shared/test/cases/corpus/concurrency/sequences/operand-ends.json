@@ -1,0 +1,173 @@
+{
+  "rules": [
+    {
+      "rule": "Only the acquired item or task crosses suspension. Other operand owners end once before it, including close and failure.",
+      "cases": [
+        {
+          "name": "record-then-close",
+          "library": true,
+          "boundary": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": [
+                2,
+                12
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": [
+                2,
+                12,
+                7
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "list-two-owners",
+          "library": true,
+          "boundary": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                2,
+                1,
+                13
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "argument-and-choice",
+          "library": true,
+          "boundary": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": [
+                2,
+                1,
+                13,
+                9
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": [
+                4,
+                14,
+                9
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "wait-and-cancel",
+          "library": true,
+          "boundary": true,
+          "accepted": [
+            "run"
+          ],
+          "turn": true,
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": [
+                2,
+                1,
+                13
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": [
+                2,
+                1,
+                8
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "failed-before-offer",
+          "library": true,
+          "boundary": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                0,
+                1,
+                8
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "failed-end-before-offer",
+          "library": true,
+          "boundary": true,
+          "accepted": [
+            "run"
+          ],
+          "turn": true,
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                2,
+                8
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

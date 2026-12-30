@@ -349,9 +349,12 @@ export function relay(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: 
     frame.occurrences.endExpression(frame.builder, use, ownedPassing, null);
     const transfer = frame.builder.point(new Acquire());
     const child = frame.occurrences.child(transfer);
+    const held = frame.endOperand(origin, transfer, value);
+    if (held === null) {
+        throw new Error("Missing acquired offer");
+    }
     const waiting = pause(frame.builder);
-    frame.emitAt(origin, new Yield(value), waiting.suspend);
-    frame.endExpression(origin);
+    frame.emitAt(origin, new Yield(held), waiting.suspend);
     frame.occurrences.endStatement(frame.builder, new Offer<Child, Pause>(child, transfer, waiting));
     walk.close(frame, new Producer(), binding, deliver);
 }
