@@ -28,8 +28,10 @@ export function label(frame: mut<Frame>, id: StatementRef, step: boolean): Id<La
 export function jump(frame: mut<Frame>, source: Source, id: StatementRef, again: boolean): void {
     if (again) {
         const row = source.body.statement(id);
+        // The step in the header follows a native continue.
+        const stepped = frame.steps.lookup(id.position, 0) !== null;
         if (
-            (is<Loop<Use>>(row.kind) && (row.kind.step !== null || row.kind.testAfterBody)) ||
+            (is<Loop<Use>>(row.kind) && (row.kind.step !== null || row.kind.testAfterBody) && !stepped) ||
             (is<Traversal<Use, Suspension, ItemDelivery>>(row.kind) && exhaustionWork(frame, source, row.kind))
         ) {
             const step = label(frame, id, true);

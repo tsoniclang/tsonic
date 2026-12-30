@@ -86,7 +86,7 @@ test("new writes only Tsonic files and points to manual setup", () => {
         const help = run(at, "help");
         assert.equal(help.code, 0, help.errors);
         assert.match(help.out, /^Set up the platform project yourself\.\npixi init /);
-        assert.ok(result.out.endsWith(help.out + "Run npm install @tsonic/common\n"));
+        assert.ok(result.out.endsWith(help.out));
         assert.deepEqual(readdirSync(at).sort(), ["src", "tsconfig.json", "tsonic.json"]);
         assert.deepEqual(readdirSync(join(at, "src")), [library ? "index.ts" : "main.ts"]);
         const settings = JSON.parse(readFileSync(join(at, "tsconfig.json"), "utf8"));

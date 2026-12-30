@@ -109,6 +109,17 @@ export function constantValue(link: mut<Link>, program: Program, layout: Layout,
     return newConstant(link, program, layout, id);
 }
 
+// A constant that is only read. All its uses can have one object.
+export function readConstant(link: mut<Link>, program: Program, layout: Layout, id: ConstantId): ExpressionId {
+    const constant = program.value(id);
+    const type = typeOf(constant);
+    if (type !== null && built(program, layout, constant) && !layout.releasing.has(type)) {
+        const shared = link.value(id);
+        return reference(link.tree, shared);
+    }
+    return newConstant(link, program, layout, id);
+}
+
 // The constant itself, for the declaration of it.
 export function newConstant(link: mut<Link>, program: Program, layout: Layout, id: ConstantId): ExpressionId {
     return part(link, program, layout, id, 0);

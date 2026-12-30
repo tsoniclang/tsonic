@@ -21,7 +21,7 @@ import { CopyValue, type ItemDelivery, type Suspension, type Use } from "@progra
 import { Assign, Element, type Expression } from "../../tree/expression.js";
 import { runtimeOpen, runtimeOpenAsync } from "../../runtime/catalog.js";
 import { operatorAdd, operatorAwait, operatorEqual, operatorLess, operatorNot } from "../../tree/operator.js";
-import { Break, If } from "../../tree/statement.js";
+import { Break, If, Variable } from "../../tree/statement.js";
 import { copied, same } from "../values/copy.js";
 import { resume, suspend } from "../suspension/resume.js";
 import { decision, protectedOperation } from "../expressions/result.js";
@@ -79,8 +79,9 @@ export function controlledRequest(frame: Frame, source: Source, loop: Walk): boo
     }
     const at = eventAt(source.body, loop.request);
     const wait: borrow<Suspension | null> = loop.waiting;
+    const owner = loop.source.save;
     return (
-        loop.source.save !== null ||
+        (owner !== null && source.ends(owner)) ||
         explicitWork(frame, source, at, signalFailed) ||
         explicitWork(frame, source, at, signalCompleted) ||
         (wait !== null && explicitWork(frame, source, eventAt(source.body, wait.point), signalFailed))
@@ -227,14 +228,14 @@ export function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): Ex
 export class Header implements ImplicitlyCopyable {
     readonly sequence: ExpressionId;
     readonly iterator: Id<Binding> | null;
-    readonly index: Id<Binding> | null;
+    readonly index: Variable | null;
     readonly test: ExpressionId | null;
     readonly controlled: boolean;
 
     constructor(
         sequence: ExpressionId,
         iterator: Id<Binding> | null,
-        index: Id<Binding> | null,
+        index: Variable | null,
         test: ExpressionId | null,
         controlled: boolean,
     ) {
@@ -279,7 +280,7 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     if (!controlled) {
         nativeRequest(frame, source, loop);
     }
-    let index: Id<Binding> | null = null;
+    let index: Variable | null = null;
     let iterator: Id<Binding> | null = null;
     let test: ExpressionId | null = null;
     if (is<Cursor<Use>>(protocol)) {
@@ -292,7 +293,7 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     } else if (is<Elements>(protocol)) {
         const native = protocol.index;
         const binding = native === null ? frame.link.tree.bindings.add(new Binding("index")) : frame.homes.name(native);
-        index = binding;
+        index = new Variable(binding, integer(frame.link.tree, 0));
         const i = reference(frame.link.tree, binding);
         const count = countOf(frame, source, type, sequence);
         test = binary(frame.link.tree, operatorLess, i, count);

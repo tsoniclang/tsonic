@@ -39,13 +39,12 @@ function compare(first, next) {
 }
 
 async function compareInstalled(first) {
-    // The package has the same modules. Its build writes no maps, and it names the native files and the sources of its library
-    // from another folder. With the names of these sources the numbers of a tag can change.
+    // The package has the same modules. Its build writes no maps, and it names the native files from another folder.
+    // With these names the numbers of a tag can change.
     const plain = text =>
         text
             .replace(/^\/\/# sourceMappingURL=.*\n/m, "")
             .replace(/^(import .* from) "(?:\.\.\/.*|\.\/platform\.mjs)";$/gm, '$1 "native";')
-            .replace(/^const site = .*node-js.*$/m, "const site = library;")
             .replace(/\btag(: | === )\d+/g, "tag$1n");
     const modules = [...first.keys()].sort().filter(path => /^module\d+\.mjs$/.test(path)),
         installed = await treeOf("dist/compiler");

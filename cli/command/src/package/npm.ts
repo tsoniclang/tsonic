@@ -6,34 +6,20 @@ import { cwd } from "node:process";
 import { Installed } from "../target";
 import { jsonOf, ObjectValue } from "./metadata";
 
-// The settings that `new` writes import from this package.
-export const commonPackage = "@tsonic/common";
-
-export function installCommand(name: string): string {
-    return `npm install ${name}`;
-}
-
-const groups: string[4] = ["dependencies", "optionalDependencies", "peerDependencies", "devDependencies"];
-
-// Whether package.json in this folder names the package, installed or not.
-export function dependsOn(folder: string, name: string): boolean {
-    const path = join(folder, "package.json");
-    if (!existsSync(path)) {
-        return false;
-    }
-    const file = jsonOf(readFileSync(path, "utf8"));
-    for (const group of groups) {
-        const rows: borrow<ObjectValue | null> = file.object(group);
-        if (rows === null) {
-            continue;
+// The nearest folder of installed packages at or above this one.
+export function packagesAt(folder: string): string | null {
+    let at = folder;
+    while (true) {
+        const path = join(at, "node_modules");
+        if (existsSync(path)) {
+            return path;
         }
-        for (const key of rows.names()) {
-            if (key === name) {
-                return true;
-            }
+        const parent = dirname(at);
+        if (parent === at) {
+            return null;
         }
+        at = parent;
     }
-    return false;
 }
 
 export function installedAt(name: string, folder: string): string | null {

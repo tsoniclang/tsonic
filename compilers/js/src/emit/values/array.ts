@@ -18,7 +18,7 @@ import { Binding } from "../../tree/binding.js";
 import { Arrow, Assign, Element, type Expression } from "../../tree/expression.js";
 import { intrinsicArray, intrinsicFloat16Array, intrinsicUint8Array } from "../../tree/intrinsic.js";
 import { TruthLiteral, WideLiteral } from "../../tree/literal.js";
-import { Constant, Evaluate, Repeat, Return, type Statement } from "../../tree/statement.js";
+import { Constant, Evaluate, Repeat, Return, type Statement, Variable } from "../../tree/statement.js";
 import { operatorLess } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
@@ -99,7 +99,7 @@ function rows(tree: mut<Tree>, shape: ArrayShape, array: ExpressionId, inner: Ex
     const block = tree.block(body);
     let steps = new IdList<Statement>();
     steps.append(tree.addStatement(new Constant(result, array)));
-    steps.append(tree.addStatement(new Repeat(null, condition, null, block, index)));
+    steps.append(tree.addStatement(new Repeat(null, condition, null, block, new Variable(index, integer(tree, 0)))));
     steps.append(tree.addStatement(new Return(value)));
     const parameters = tree.bindings.run(new IdList<Binding>());
     const routine = new Routine(parameters, tree.block(steps));

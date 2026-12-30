@@ -52,13 +52,20 @@ function directInputs(source: Source): Uint32Vector {
     return move(result);
 }
 
-// A read input and the object of a constructor keep their first value.
+// A loan that comes in or that has no name of the author keeps its first value. So does the object of a constructor.
 function settledInputs(source: Source): Uint32Vector {
     const body: borrow<SelectedBody> = source.body;
     let result = zeros(rowCount(body.bindings));
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        const row = rowAt(body.bindings, i);
+        if (row.name === null && !row.mode.owned()) {
+            result.replace(i, 1);
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const input = rowAt(body.signature.parameters, i);
-        if (rowAt(body.bindings, input.position).mode.read()) {
+        const row = rowAt(body.bindings, input.position);
+        if (!row.mode.owned() && !row.storage.replacesInput) {
             result.replace(input.position, 1);
         }
     }
@@ -76,6 +83,12 @@ export class Homes {
     private readonly keys: Uint32Vector;
     private readonly names: Uint32Vector;
     private readonly keyNames: Uint32Vector;
+    // One for a local without a name of the author and without a cell.
+    private readonly free: Uint32Vector;
+    // What stands for such a local: its base, its key and its value, each one more than the position.
+    private aliasBases: Uint32Vector;
+    private aliasKeys: Uint32Vector;
+    private aliasValues: Uint32Vector;
 
     constructor(link: mut<Link>, source: Source) {
         const body: borrow<SelectedBody> = source.body;
@@ -88,6 +101,7 @@ export class Homes {
         let keys = zeros(rowCount(body.bindings));
         let names = zeros(rowCount(body.bindings));
         let keyNames = zeros(rowCount(body.bindings));
+        let free = zeros(rowCount(body.bindings));
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const row = rowAt(body.bindings, i);
             const captured = slots.at(i);
@@ -117,6 +131,9 @@ export class Homes {
             } else {
                 const name = allocate(link, row.name, boxed || fixed);
                 names.replace(i, name.position + 1);
+                if (row.name === null && !boxed) {
+                    free.replace(i, 1);
+                }
                 base = reference(link.tree, name);
                 if (keyed) {
                     const keyName = allocate(link, "key", fixed);
@@ -141,6 +158,10 @@ export class Homes {
         this.keys = move(keys);
         this.names = move(names);
         this.keyNames = move(keyNames);
+        this.free = move(free);
+        this.aliasBases = zeros(rowCount(body.bindings));
+        this.aliasKeys = zeros(rowCount(body.bindings));
+        this.aliasValues = zeros(rowCount(body.bindings));
     }
 
     private index(id: BindingRef): uint32 {
@@ -166,17 +187,40 @@ export class Homes {
         return new Id<Native>(name - 1);
     }
 
+    unnamed(id: BindingRef): boolean {
+        return this.free.at(this.index(id)) !== 0;
+    }
+
+    // Values that can be repeated stand for a local, so it needs no declaration.
+    alias(this: mut<Homes>, id: BindingRef, base: ExpressionId, key: ExpressionId | null, value: ExpressionId): void {
+        const index = this.index(id);
+        this.aliasBases.replace(index, base.position + 1);
+        this.aliasKeys.replace(index, key === null ? 0 : key.position + 1);
+        this.aliasValues.replace(index, value.position + 1);
+    }
+
+    // The local has its own declaration again.
+    restore(this: mut<Homes>, id: BindingRef): void {
+        this.aliasBases.replace(this.index(id), 0);
+    }
+
     value(id: BindingRef): ExpressionId {
-        return this.values.at(this.index(id));
+        const index = this.index(id);
+        return this.aliasBases.at(index) === 0
+            ? this.values.at(index)
+            : new Id<Expression>(this.aliasValues.at(index) - 1);
     }
 
     key(id: BindingRef): ExpressionId | null {
-        const key = this.keys.at(this.index(id));
+        const index = this.index(id);
+        const key = this.aliasBases.at(index) === 0 ? this.keys.at(index) : this.aliasKeys.at(index);
         return key === 0 ? null : new Id<Expression>(key - 1);
     }
 
     base(id: BindingRef): ExpressionId {
-        return this.bases.at(this.index(id));
+        const index = this.index(id);
+        const alias = this.aliasBases.at(index);
+        return alias === 0 ? this.bases.at(index) : new Id<Expression>(alias - 1);
     }
 }
 

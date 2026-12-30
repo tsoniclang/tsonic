@@ -96,6 +96,16 @@ export class Tree {
         return this.expressions.add(expression);
     }
 
+    // The same name, for a loan that forbids a replacement of its binding.
+    steady(this: mut<Tree>, value: Id<Expression>): Id<Expression> {
+        const row = this.expressions.at(value);
+        if (!is<Reference>(row)) {
+            return value;
+        }
+        this.nativeValues.append(referenceBit | repeatBit | inertBit);
+        return this.expressions.add(new Reference(row.binding));
+    }
+
     isName(value: Id<Expression>): boolean {
         return (this.nativeValues.at(value.position) & referenceBit) !== 0;
     }

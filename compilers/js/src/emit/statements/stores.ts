@@ -14,6 +14,7 @@ import { If } from "../../tree/statement.js";
 import { binary, type ExpressionId, integer, nothing, reference } from "../frame/expression.js";
 import { Whole } from "../values/slice.js";
 import { Assign, Choice } from "../../tree/expression.js";
+import { declare } from "../frame/declarations.js";
 import { eventAt } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -73,8 +74,16 @@ function installedValue(frame: mut<Frame>, source: Source, value: ExpressionId):
 
 export function install(frame: mut<Frame>, source: Source, destination: Address, value: Stored, at: Point): Block {
     frame.enter();
-    const target = content(frame.link.tree, destination);
+    const unset = frame.unset;
     const result = installedValue(frame, source, value.value);
+    if (unset !== null && destination.base.position === frame.homes.value(unset).position) {
+        frame.unset = null;
+        declare(frame, source, unset, new Stored(result, null));
+        complete(frame, source, at);
+        const declaration = frame.leave();
+        return frame.link.tree.block(declaration);
+    }
+    const target = content(frame.link.tree, destination);
     const write = frame.link.tree.addExpression(new Assign(target, result));
     frame.effect(write);
     const companion = destination.companion;

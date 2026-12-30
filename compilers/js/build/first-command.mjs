@@ -15,13 +15,22 @@ const program = "project",
     node = "@tsonic/node-js",
     common = "@tsonic/common";
 
+// The package identity that the command gives to an installed package of the project.
+function identity(name, folder) {
+    const { version } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+    return `${name}@${version}:node_modules/${name}`;
+}
+
 // The same installed package source is used for the first build and the reference clients.
 export function installedSources(packages, projectSource = () => null) {
     const files = new Map(),
         settings = new Map();
-    function dependency(name, from) {
-        const installed = createRequire(join(from, "package.json")).resolve(name + "/tsonic.json");
-        packages.set(name, dirname(installed));
+    const known = name => [...packages.keys()].some(key => key === name || key.startsWith(name + "@"));
+    function dependency(name) {
+        if (!known(name)) {
+            const folder = dirname(createRequire(join(root, "package.json")).resolve(name + "/tsonic.json"));
+            packages.set(identity(name, folder), folder);
+        }
     }
     function settingsOf(name, folder) {
         if (!settings.has(name)) {
@@ -84,11 +93,11 @@ export function installedSources(packages, projectSource = () => null) {
             }
             return null;
         }
-        if (specifier.startsWith("common:") && !packages.has(common)) {
-            dependency(common, root);
+        if (specifier.startsWith("common:")) {
+            dependency(common);
         }
-        if (specifier.startsWith("platform:") && !packages.has("@tsonic/platform-js")) {
-            dependency("@tsonic/platform-js", root);
+        if (specifier.startsWith("platform:")) {
+            dependency("@tsonic/platform-js");
         }
         for (const [name, folder] of packages) {
             const prefix = settingsOf(name, folder).name;
@@ -250,7 +259,7 @@ export async function firstCommand(
 ) {
     const sources = await commandSources(further),
         selected = Object.entries(exports ?? (await commandExports()));
-    const packages = new Map([[node, installed]]);
+    const packages = new Map([[identity(node, installed), installed]]);
     const {
         source,
         library: imported,

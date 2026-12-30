@@ -741,24 +741,9 @@ export class Code {
         this.marked(row.label);
         const test = row.test;
         const step = row.step;
-        const index = row.index;
-        if (index !== null) {
-            const mark = this.names.enter();
-            this.declare(index);
-            this.out.text("for (let ");
-            this.name(index);
-            this.out.text(" = 0; ");
-            if (test !== null) {
-                this.expression(test, sequenceStrength);
-            }
-            this.out.text("; ");
-            this.name(index);
-            this.out.text("++) ");
-            this.block(row.body);
-            this.names.leave(mark);
-            return;
-        }
-        if (step === null) {
+        const initial = row.initial;
+        const mark = this.names.enter();
+        if (step === null && initial === null) {
             this.out.text("while (");
             if (test === null) {
                 this.out.text("true");
@@ -766,15 +751,32 @@ export class Code {
                 this.expression(test, sequenceStrength);
             }
         } else {
-            this.out.text("for (; ");
+            this.out.text("for (");
+            if (initial !== null) {
+                this.declare(initial.binding);
+                this.out.text("let ");
+                this.name(initial.binding);
+                const value = initial.value;
+                if (value !== null) {
+                    this.out.text(" = ");
+                    this.expression(value, assignmentStrength);
+                }
+            }
+            this.out.text("; ");
             if (test !== null) {
                 this.expression(test, sequenceStrength);
             }
             this.out.text("; ");
-            this.expression(step, sequenceStrength);
+            if (step !== null) {
+                this.expression(step, sequenceStrength);
+            } else if (initial !== null) {
+                this.name(initial.binding);
+                this.out.text("++");
+            }
         }
         this.out.text(") ");
         this.block(row.body);
+        this.names.leave(mark);
     }
 
     private doWhile(this: mut<Code>, row: DoWhile): void {

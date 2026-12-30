@@ -34,7 +34,6 @@ $ new
 > npx tsonic new js
 > In tsonic.json use "targets": ["js"]
 > https://tsonic.org/handbook/javascript/build/
-> Run npm install @tsonic/common
 = 0
 - package.json
 + tsconfig.json

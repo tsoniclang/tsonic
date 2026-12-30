@@ -1,8 +1,8 @@
 // Where the inspected native packages of a project are kept.
 // Design: Shared HLD, writers.md, "Reusing native inspection documents".
 import { RmOptions, existsSync, readdirSync, realpathSync, rmSync } from "node:fs";
-import { dirname, join as joinPath } from "node:path";
-import { commonPackage, installedAt } from "../package/npm";
+import { join as joinPath } from "node:path";
+import { packagesAt } from "../package/npm";
 
 /** The place of one entry. An older entry of the same place is replaced. */
 export class Place {
@@ -42,10 +42,10 @@ function named(part: string): boolean {
     return true;
 }
 
-/** The store beside the installed packages. Null if no `node_modules` at or above the folder has the common library. */
+/** The store in the nearest `node_modules` at or above the folder. Null if there is none. */
 export function storeOf(folder: string): string | null {
-    const found = installedAt(commonPackage, folder);
-    return found === null ? null : joinPath(realpathSync(dirname(dirname(found))), ".cache", "tsonic");
+    const found = packagesAt(folder);
+    return found === null ? null : joinPath(realpathSync(found), ".cache", "tsonic");
 }
 
 /** Removes the versions of a package that the current project does not use. */

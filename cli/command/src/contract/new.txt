@@ -15,7 +15,6 @@ $ new
 > example init
 > In tsonic.json use "targets": ["x"]
 > https://tsonic.org/handbook/example/build/
-> Run npm install @tsonic/common
 = 0
 + tsonic.json
 {
@@ -81,7 +80,6 @@ $ new --library node:
 > example init
 > In tsonic.json use "targets": ["x"]
 > https://tsonic.org/handbook/example/build/
-> Run npm install @tsonic/common
 = 0
 + tsonic.json
 {
@@ -154,7 +152,6 @@ $ new
 > example init
 > In tsonic.json use "targets": ["x"]
 > https://tsonic.org/handbook/example/build/
-> Run npm install @tsonic/common
 = 0
 + tsconfig.json
 mine

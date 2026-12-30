@@ -6,6 +6,7 @@ import {
     signalCompleted as completed,
     signalLeft as left,
     signalFailed as failed,
+    signalReplacement as replacement,
 } from "@program/targets/control/bodies";
 import { nativeStep, canFail, checkResults, explicitWork } from "../cleanup/groups.js";
 import { writeSignal, complete, resumeWaiting, protectedWork, quiet } from "../cleanup/entries.js";
@@ -36,9 +37,9 @@ import {
     Offer,
     Cursor,
 } from "@core/bodies/statements";
-import { StatementRef, Observe, type Point } from "@core/bodies/structure";
+import { BindingRef, StatementRef, Observe, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
-import { type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
+import { type ItemDelivery, type Location, type Suspension, type Use } from "@program/targets/control/events";
 import { type Frame, FaultSite } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Id } from "@base/identity/id";
@@ -65,11 +66,12 @@ import {
     Raise,
     Repeat,
     Return,
+    type Statement,
     Switch,
     Variable,
     ForOf,
 } from "../../tree/statement.js";
-import { transferUse, writeAs, writeUse, writeValue } from "../expressions/expression.js";
+import { transferUse, writeAs, writeUse, writeValue, writeWhole } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
 import { binding } from "../frame/bindings.js";
 import { constructed, declare } from "../frame/declarations.js";
@@ -120,6 +122,10 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     }
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const child = rowAt(node.children, i);
+        const later = i + 1 < rowCount(node.children) ? rowAt(node.children, i + 1) : null;
+        if (later !== null) {
+            frame.unset = declaredLater(frame, source, child, later);
+        }
         writeStatement(frame, source, child);
         if (i + 1 < rowCount(node.children) && source.body.statement(rowAt(node.children, i + 1)).reachable) {
             const statement = source.body.statement(child);
@@ -140,6 +146,45 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     closeEnds(frame, source, node.scope);
 }
 
+// The local of a declaration without a value, if the next statement stores the whole of it.
+function declaredLater(frame: Frame, source: Source, id: StatementRef, next: StatementRef): BindingRef | null {
+    const row = source.body.statement(id);
+    if (!row.reachable || !is<Declare<Use>>(row.kind) || row.kind.initial !== null || frame.armDepth !== 0) {
+        return null;
+    }
+    const local = row.kind.binding;
+    const home = source.body.binding(local);
+    if (!home.mode.owned() || home.storage.captured || cell(source.program.types, home)) {
+        return null;
+    }
+    let at = next;
+    while (true) {
+        const found = source.body.statement(at);
+        if (!found.reachable) {
+            return null;
+        }
+        const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = found.kind;
+        if (is<Sequence>(kind)) {
+            if (rowCount(kind.children) === 0 || rowAt(source.cleanup.regions, kind.scope.position) !== null) {
+                return null;
+            }
+            at = rowAt(kind.children, 0);
+            continue;
+        }
+        if (!is<Store<Use>>(kind) || kind.condition !== null || kind.previous !== null) {
+            return null;
+        }
+        const place: borrow<Location | null> = kind.place.place;
+        if (place === null || rowCount(place.path) !== 0) {
+            return null;
+        }
+        const root = place.root;
+        const same = is<BindingRef>(root) && root.position === local.position;
+        const event = eventAt(source.body, kind.replace);
+        return same && !explicitWork(frame, source, event, replacement) ? local : null;
+    }
+}
+
 export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
     const value = writeValue(frame, source, node.value);
     frame.effect(value);
@@ -148,9 +193,12 @@ export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRe
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     const initial: borrow<Use | null> = node.initial;
     if (initial === null) {
-        declare(frame, source, node.binding, null);
+        const unset = frame.unset;
+        if (unset === null || unset.position !== node.binding.position) {
+            declare(frame, source, node.binding, null);
+        }
     } else {
-        const observed = writeUse(frame, source, initial);
+        const observed = writeWhole(frame, source, initial);
         const input = writeAs(frame, source, initial, source.body.binding(node.binding).type, observed);
         declare(frame, source, node.binding, input);
     }
@@ -260,7 +308,7 @@ function storeValue(frame: mut<Frame>, source: Source, id: StatementRef, node: S
     const target = source.body.expression(node.place.expression).type;
     frame.storing = id;
     frame.enter();
-    const input = writeUse(frame, source, node.value);
+    const input = writeWhole(frame, source, node.value);
     const value = writeAs(frame, source, node.value, target, input);
     const items = frame.leave();
     const prefix = frame.prefix;
@@ -326,7 +374,7 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
     }
     frame.enter();
     complete(frame, source, node.old);
-    const input = writeUse(frame, source, node.right);
+    const input = writeWhole(frame, source, node.right);
     const right = frame.leave();
     const point = eventAt(source.body, node.compute);
     const protects = explicitWork(frame, source, point, failed);
@@ -441,18 +489,29 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
 
 export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: Loop<Use>): void {
     const initial = node.initial;
+    let header: Variable | null = null;
     if (initial !== null) {
+        frame.enter();
         writeStatement(frame, source, initial);
+        const first = frame.leave();
+        header = node.step === null ? null : headerVariable(frame, source, initial, first);
+        for (let i: uint32 = 0; header === null && i < first.count(); i += 1) {
+            frame.include(first.at(i));
+        }
     }
-    const step = node.step;
+    const last = loopStep(frame, source, node);
+    const step = node.testAfterBody ? null : headerStep(frame, last);
+    if (step !== null) {
+        frame.steps.insert(id.position, 0, 1);
+    }
     let condition: ExpressionId | null = null;
     frame.enter();
     if (!node.testAfterBody) {
         condition = loopTest(frame, source, node);
     }
     loopBody(frame, source, id, node.body, node.onContinue);
-    if (step !== null) {
-        writeStatement(frame, source, step);
+    for (let i: uint32 = 0; step === null && i < last.count(); i += 1) {
+        frame.include(last.at(i));
     }
     if (node.testAfterBody) {
         condition = loopTest(frame, source, node);
@@ -463,9 +522,49 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     if (node.testAfterBody && condition !== null) {
         frame.statement(new DoWhile(loop, code, condition));
     } else {
-        frame.statement(new Repeat(loop, condition, null, code, null));
+        if (header !== null && step === null) {
+            frame.statement(header);
+            header = null;
+        }
+        frame.statement(new Repeat(loop, condition, step, code, header));
     }
     complete(frame, source, node.onBreak);
+}
+
+function loopStep(frame: mut<Frame>, source: Source, node: Loop<Use>): IdList<Statement> {
+    const step = node.step;
+    frame.enter();
+    if (step !== null) {
+        writeStatement(frame, source, step);
+    }
+    return frame.leave();
+}
+
+// The step in a header is one expression.
+function headerStep(frame: Frame, items: IdList<Statement>): ExpressionId | null {
+    if (items.count() !== 1) {
+        return null;
+    }
+    const only = frame.link.tree.statementAt(items.at(0));
+    return is<Evaluate>(only) ? only.value : null;
+}
+
+// JavaScript gives each round a variable of its own, so a closure must not capture it.
+function headerVariable(frame: Frame, source: Source, id: StatementRef, items: IdList<Statement>): Variable | null {
+    let at = id;
+    while (true) {
+        const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(at).kind;
+        if (is<Sequence>(kind) && rowCount(kind.children) === 1) {
+            at = rowAt(kind.children, 0);
+            continue;
+        }
+        if (!is<Declare<Use>>(kind) || items.count() !== 1) {
+            return null;
+        }
+        const home = source.body.binding(kind.binding);
+        const only = frame.link.tree.statementAt(items.at(0));
+        return is<Variable>(only) && !home.storage.captured ? only : null;
+    }
 }
 
 export function writeTraversal(

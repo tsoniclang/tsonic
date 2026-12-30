@@ -21,7 +21,7 @@ import {
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
 import { createList, type List } from "@platform/list";
-import type { StatementRef } from "@core/bodies/structure";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Emission } from "@program/targets/control/bodies";
 import type { SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
@@ -51,7 +51,7 @@ export function receipt(link: mut<Link>, body: Block): Protect {
 // Each selected body owns one set of homes and one cleanup projection.
 export class Frame {
     link: mut<Link>;
-    readonly homes: Homes;
+    homes: Homes;
     emission: Emission;
     active: StatementRef | null;
     storing: StatementRef | null;
@@ -64,6 +64,12 @@ export class Frame {
     selectors: PairIndex;
     limits: Uint32Vector;
     labels: PairIndex;
+    // Loops with the step in the header.
+    steps: PairIndex;
+    // Uses that a consumer takes whole: one, or two if it also takes the original of a copy.
+    direct: PairIndex;
+    // A local that the next store declares.
+    unset: BindingRef | null;
     guards: PairIndex;
     samples: List<PairIndex>;
     depth: uint32;
@@ -94,6 +100,9 @@ export class Frame {
         this.selectors = new PairIndex();
         this.limits = move(limits);
         this.labels = new PairIndex();
+        this.steps = new PairIndex();
+        this.direct = new PairIndex();
+        this.unset = null;
         this.guards = new PairIndex();
         this.samples = createList<PairIndex>();
         this.depth = depth;

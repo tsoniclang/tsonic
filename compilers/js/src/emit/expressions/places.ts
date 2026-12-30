@@ -12,8 +12,18 @@ import { integer, list } from "../frame/expression.js";
 import { cell } from "../../layout/loans/forms.js";
 import { eventAt } from "../frame/events.js";
 import { declare, storeSlot } from "../frame/declarations.js";
-import { type borrow, Error, is, type mut } from "@platform/core";
-import { CopyValue, Deref, Lend, type Location, SelectOnly, type Use } from "@program/targets/control/events";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import type { Tree } from "../../tree/tree.js";
+import { load } from "./result.js";
+import {
+    CopyValue,
+    Deref,
+    Lend,
+    type Location,
+    MoveValue,
+    SelectOnly,
+    type Use,
+} from "@program/targets/control/events";
 import {
     ArrayShape,
     FunctionShape,
@@ -29,6 +39,10 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Address, Stored } from "../frame/address.js";
 import { content, passedKey, placeAddress } from "../values/place.js";
+
+// How a consumer takes an operand whole: its value, or for a copy also the original.
+export const takesValue: uint32 = 1;
+export const takesOriginal: uint32 = 2;
 
 export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selected: Stored): Address {
     const field = selected.field;
@@ -110,7 +124,8 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stor
         }
     }
     // Nobody receives a discarded value, so it needs no copy of its own.
-    if (!is<CopyValue>(use.access) || (use.discarded && use.save === null)) {
+    const original = frame.direct.lookup(use.expression.position, 0) === takesOriginal;
+    if (!is<CopyValue>(use.access) || original || (use.discarded && use.save === null)) {
         return loaded;
     }
     return new Stored(copied(frame.link, source.layout, type, loaded.value), null);
@@ -140,11 +155,62 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
     if (home.mode.owned()) {
         ready = represented(frame, source, source.body.expression(use.expression).type, home.type, ready);
     }
+    if (frame.homes.unnamed(id)) {
+        ready = lentName(frame, source, use, ready);
+        if (home.mode.owned() && ready.key === null && taken(frame, source, use, home.type)) {
+            return ready;
+        }
+        if (standsFor(frame, source, use, id, ready)) {
+            const loaded = load(frame, ready);
+            frame.homes.alias(id, ready.value, ready.key, loaded);
+            return ready;
+        }
+        frame.homes.restore(id);
+    }
     establish(frame, source, use, id, ready);
     if (boxed) {
         return new Stored(frame.homes.value(id), null);
     }
     return new Stored(frame.homes.base(id), value.key === null ? null : slot);
+}
+
+// The loan of a whole owned local forbids a replacement of it, so its name can be repeated.
+function lentName(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+    const place: borrow<Location | null> = use.place;
+    if (!is<Lend>(use.access) || place === null || rowCount(place.path) !== 0 || value.key !== null) {
+        return value;
+    }
+    const root = place.root;
+    if (!is<BindingRef>(root) || !source.body.binding(root).mode.owned() || !frame.link.tree.isName(value.value)) {
+        return value;
+    }
+    return new Stored(frame.link.tree.steady(value.value), null);
+}
+
+// The consumer uses the operand at once, and nothing else reads its home.
+function taken(frame: Frame, source: Source, use: Use, type: TypeId): boolean {
+    return (
+        (is<CopyValue>(use.access) || is<MoveValue>(use.access)) &&
+        frame.direct.lookup(use.expression.position, 0) !== null &&
+        !source.layout.releasing.has(type)
+    );
+}
+
+// Whether a value that can be repeated is as good as a declaration of the home.
+function standsFor(frame: Frame, source: Source, use: Use, id: BindingRef, value: Stored): boolean {
+    const home = source.body.binding(id);
+    const key = value.key;
+    const tree: borrow<Tree> = frame.link.tree;
+    if (!tree.repeatable(value.value) || (key !== null && !tree.repeatable(key))) {
+        return false;
+    }
+    if (pendingOperand(frame, source, use, id) || (frame.homes.key(id) === null) !== (key === null)) {
+        return false;
+    }
+    if (!home.mode.owned()) {
+        return is<Lend>(use.access);
+    }
+    return !home.mutable && (!is<MoveValue>(use.access) || !tree.isName(value.value));
 }
 
 function pendingOperand(frame: Frame, source: Source, use: Use, id: BindingRef): boolean {

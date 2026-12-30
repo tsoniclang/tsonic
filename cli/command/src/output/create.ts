@@ -2,7 +2,6 @@
 import { MakeDirectoryOptions, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join as joinPath, relative } from "node:path";
 import { libraryIn } from "../package/libraries";
-import { commonPackage, dependsOn } from "../package/npm";
 import type { Target } from "../target";
 import { Findings } from "./finding";
 import { quoted } from "./json";
@@ -14,13 +13,10 @@ const mainText = "export function main(): void {\n}\n";
 export class Created {
     written: string[];
     kept: string[];
-    // The new settings use the common library, and package.json does not name it.
-    lacksCommon: boolean;
 
     constructor() {
         this.written = [];
         this.kept = [];
-        this.lacksCommon = false;
     }
 }
 
@@ -133,7 +129,6 @@ export function newPackage<T extends Target>(folder: string, target: T, library:
     write(folder, source, library === null ? mainText : "");
     result.written.push(settingsName);
     result.written.push(source);
-    result.lacksCommon = !dependsOn(folder, commonPackage);
     editor(result, folder, target);
     return move(result);
 }

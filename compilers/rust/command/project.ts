@@ -52,6 +52,9 @@ export function setup(): string {
     const folder = cwd();
     return `Use Rust 1.98.1 or newer. In a new folder run cargo init --bin --name app
 for an application or cargo init --lib for a library.
+npm init -y
+npm install --save-dev tsonic @tsonic/rust
+npm install @tsonic/common
 Use only trusted dependencies. Even during check, Rustdoc can run their
 build scripts and procedural macros with your permissions.
 Move the unused src/main.rs outside src. Keep edition = "2024" in [package].

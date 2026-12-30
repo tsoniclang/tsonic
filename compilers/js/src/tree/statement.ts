@@ -115,7 +115,7 @@ export class ForOf implements ImplicitlyCopyable {
 }
 
 export class Repeat implements ImplicitlyCopyable {
-    readonly index: Id<Binding> | null;
+    readonly initial: Variable | null;
     readonly label: Id<Label> | null;
     readonly test: Id<Expression> | null;
     readonly step: Id<Expression> | null;
@@ -126,9 +126,9 @@ export class Repeat implements ImplicitlyCopyable {
         test: Id<Expression> | null,
         step: Id<Expression> | null,
         body: Block,
-        index: Id<Binding> | null,
+        initial: Variable | null,
     ) {
-        this.index = index;
+        this.initial = initial;
         this.label = label;
         this.test = test;
         this.step = step;

@@ -26,7 +26,7 @@ import {
 import { complete, quiet } from "../cleanup/entries.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
-import { directArgument, readOnlyArgument } from "../../layout/loans/forms.js";
+import { directArgument } from "../../layout/loans/forms.js";
 import {
     CopyValue,
     Deref,
@@ -99,7 +99,7 @@ import { eventAt } from "../frame/events.js";
 import { type ExpressionId, binary, integer, invoke2, list, member, reference, unary } from "../frame/expression.js";
 import { resume, suspend } from "../suspension/resume.js";
 import { emptyArray, emptyList, zeroArray } from "../values/array.js";
-import { constantValue } from "../values/constant.js";
+import { constantValue, readConstant } from "../values/constant.js";
 import { arithmetic, convert, relation, single } from "../values/number.js";
 import { formatted, joined } from "../values/text.js";
 import { active, present, untagged } from "../values/union.js";
@@ -107,7 +107,8 @@ import { buildView } from "../values/view.js";
 import { handoff, holdInputs, invoke } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, directList, directObject, installField } from "./construction.js";
-import { establish, observe, represented, save, wholeBinding } from "./places.js";
+import { inputAt, original } from "./inputs.js";
+import { establish, observe, represented, save, takesOriginal, takesValue, wholeBinding } from "./places.js";
 import { storedInput } from "./machine.js";
 import { zeros } from "@base/identity/uint32-vector";
 
@@ -141,6 +142,12 @@ export function writeExpression(frame: mut<Frame>, source: Source, use: Use, pas
 }
 
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
+    return operand(frame, source, use, true);
+}
+
+// The consumer uses the operand at once, so a value without an end needs no name.
+export function writeWhole(frame: mut<Frame>, source: Source, use: Use): Stored {
+    frame.direct.insert(use.expression.position, 0, takesValue);
     return operand(frame, source, use, true);
 }
 
@@ -222,7 +229,10 @@ function finishObservation(frame: mut<Frame>, source: Source, use: Use, value: S
     return completedValue(frame, source, use.convert, saved);
 }
 
-export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): Stored {
+export function writeLiteral(frame: mut<Frame>, source: Source, use: Use, node: Literal): Stored {
+    if (is<Lend>(use.access) && use.mode.read()) {
+        return new Stored(readConstant(frame.link, source.program, source.layout, node.constant), null);
+    }
     return new Stored(constantValue(frame.link, source.program, source.layout, node.constant), null);
 }
 
@@ -355,7 +365,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
     if (!is<Scalar<Use>>(first)) {
         throw new Error("Expected a scalar at the base of the operand chain");
     }
-    let left = writeUse(frame, source, first.left);
+    let left = writeWhole(frame, source, first.left);
     let height: uint32 = 0;
     while (true) {
         const row = source.body.expression(current);
@@ -397,6 +407,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
         if (!is<Scalar<Use>>(parent)) {
             throw new Error("Invalid scalar parent");
         }
+        frame.direct.insert(parent.left.expression.position, 0, takesValue);
         left = observedUse(frame, source, parent.left, left, true);
     }
 }
@@ -407,7 +418,7 @@ export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef
 }
 
 export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Compare<Use>): Stored {
-    const left = writeUse(frame, source, node.left);
+    const left = writeWhole(frame, source, node.left);
     const args = pair(frame, source, left.value, node.right);
     return new Stored(binary(frame.link.tree, relation(node.relation), args.at(0), args.at(1)), null);
 }
@@ -488,7 +499,7 @@ function initializer(frame: mut<Frame>, source: Source, type: TypeId, part: Init
         : is<ListShape>(shape)
           ? shape.element
           : fieldRow(source, type, part.position).type;
-    const input = writeUse(frame, source, part.value);
+    const input = writeWhole(frame, source, part.value);
     return writeAs(frame, source, part.value, target, input);
 }
 
@@ -571,7 +582,7 @@ export function writeInterpolate(frame: mut<Frame>, source: Source, id: Expressi
             firstString = source.program.types.kind(type).same(kindString);
         }
         frame.enter();
-        const value = writeUse(frame, source, part);
+        const value = writeWhole(frame, source, part);
         const text = formatted(frame, source, type, value.value);
         const prefix = frame.leave();
         if (prefix.count() !== 0) {
@@ -623,10 +634,7 @@ export function writeCall(frame: mut<Frame>, source: Source, use: Use, node: Cal
     const skip: uint32 = receiver === null ? 0 : 1;
     for (let i: uint32 = 0; i < rowCount(node.inputs) + skip; i += 1) {
         frame.enter();
-        const item =
-            i === 0 && receiver !== null
-                ? callInput(frame, source, node.target, receiver, i)
-                : callInput(frame, source, node.target, rowAt(node.inputs, i - skip), i);
+        const item = callInput(frame, source, node, i);
         const prefix = frame.leave();
         if (prefix.count() !== 0) {
             first = holdInputs(frame, args, first);
@@ -729,7 +737,7 @@ function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boo
     const row = source.body.expression(id);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     if (is<Literal>(kind)) {
-        return writeLiteral(frame, source, id, kind);
+        return writeLiteral(frame, source, use, kind);
     }
     if (is<Read>(kind)) {
         return writeRead(frame, source, id, kind);
@@ -790,7 +798,7 @@ function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boo
 
 function pair(frame: mut<Frame>, source: Source, left: ExpressionId, right: Use): IdList<Expression> {
     frame.enter();
-    const value = writeUse(frame, source, right);
+    const value = writeWhole(frame, source, right);
     const statements = frame.leave();
     let pair = new IdList<Expression>();
     pair.append(statements.count() === 0 ? left : frame.keep(left, null));
@@ -917,25 +925,10 @@ export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: Typ
     return represented(frame, source, from, target, value);
 }
 
-function constantInput(source: Source, invocation: Invocation, use: Use, index: uint32): boolean {
-    const target: borrow<Target> = invocation.target;
-    if (!is<Id<InstanceKey>>(target) || !is<Host>(invocation.domain) || !is<CopyValue>(use.access)) {
-        return false;
-    }
-    const row = source.body.expression(use.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
-    if (!is<Read>(kind) || source.layout.releasing.has(row.type)) {
-        return false;
-    }
-    const root = kind.root;
-    return (
-        !is<BindingRef>(root) &&
-        !source.layout.selection.constantLoanEscapes(root) &&
-        readOnlyArgument(source.layout.selection, target, index)
-    );
-}
-
-function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
+function callInput(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, index: uint32): Stored {
+    const invocation: borrow<Invocation> = node.target;
+    const use = inputAt(node, index);
+    frame.direct.insert(use.expression.position, 0, original(source, node, index) ? takesOriginal : takesValue);
     const target: borrow<Target> = invocation.target;
     if (is<MachineTarget>(target)) {
         const direct = is<Storage>(target.operation) || (index === 0 && is<ListAction | SliceAction>(target.operation));
@@ -951,13 +944,6 @@ function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, us
     if (use.mode.mutable() && is<Id<InstanceKey>>(target) && is<Host>(invocation.domain)) {
         pass = !directArgument(source.layout.shapes, source.layout.selection, target, index);
     }
-    let input: Stored;
-    if (constantInput(source, invocation, use, index)) {
-        const raw = writeExpression(frame, source, use, false);
-        const saved = save(frame, source, use, raw);
-        input = finishObservation(frame, source, use, saved);
-    } else {
-        input = operand(frame, source, use, pass);
-    }
+    const input = operand(frame, source, use, pass);
     return writeAs(frame, source, use, type, input);
 }
