@@ -19,6 +19,7 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import { Releases } from "../../signatures/relations/releases.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Types } from "../../types/formation/formation.js";
+import type { ExpressionId } from "../rows/expressions.js";
 import type { BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { Choices } from "./dependencies.js";
 import { Narrowing } from "./narrowing.js";
@@ -70,8 +71,14 @@ export class Context {
         design();
     }
 
-    /** [lld] The subject of a declared type in this lexical scope. Use flow.observed for a place. */
+    /** [lld] The subject of a declared type in this lexical scope. Use observed for a place. */
     declared(type: TypeId): Subject {
+        design();
+    }
+
+    // [lld] Use the expression's evaluated type and the scope recorded when
+    // [lld] that occurrence was read. A later arm can have a different fact.
+    observed(rows: TypedRows, id: ExpressionId): Subject {
         design();
     }
 

@@ -12,7 +12,7 @@
  * union split with no new predicate.
  */
 
-import type { ScopeId, Subject, SubjectId } from "../../types/formation/bounds.js";
+import type { Subject, SubjectId } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
@@ -106,7 +106,7 @@ export class Narrowing {
         design();
     }
 
-    observed(types: Types, rows: TypedRows, id: ExpressionId, scope: ScopeId | null): Subject {
+    atRead(types: Types, rows: TypedRows, id: ExpressionId): Subject | null {
         design();
     }
 
