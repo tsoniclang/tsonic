@@ -9,6 +9,36 @@ const folder = scratch("runtime"),
 cpSync("dist/mojo/tsonic_runtime", join(folder, "tsonic_runtime"), { recursive: true });
 cpSync("test/runtime", folder, { recursive: true });
 
+test("only an Interior grants raw access through the slots module", () => {
+    const path = join(folder, "cell.mojo");
+    writeFileSync(
+        path,
+        [
+            "from tsonic_runtime.slots import Interior, accesscell, inspectcell, exclusivecell",
+            "def main():",
+            "    var cell = Interior[UInt32](UInt32(11))",
+            "    accesscell(cell)[] += 2",
+            "    print(inspectcell(cell)[])",
+            "    exclusivecell(cell)[] += 4",
+            "    print(cell^.opencell())",
+        ].join("\n") + "\n",
+    );
+    const result = limited(buildMojo(path, options), []);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, "13\n17\n");
+    const invalid = join(folder, "notcell.mojo");
+    writeFileSync(
+        invalid,
+        [
+            "from tsonic_runtime.place import _lendinterior",
+            "def main():",
+            "    var n: UInt32 = 42",
+            "    _ = _lendinterior(n)",
+        ].join("\n") + "\n",
+    );
+    assert.throws(() => buildMojo(invalid, options), /invalid call to '_lendinterior'.*'UInt32'.*'Interior\[T\]'/);
+});
+
 test("an ordinary scalar cannot acquire interior write access", () => {
     const path = join(folder, "plain.mojo");
     writeFileSync(

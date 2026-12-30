@@ -38,6 +38,21 @@ def _lendstate[T: Movable & Deinitable](ref place: Atomic[T]) -> Pointer[Atomic[
     return Pointer(to=place).unsafe_mut_cast[True]()
 
 
+@fieldwise_init
+struct Interior[T: Movable](Movable, Deinitable where conforms_to(T, Deinitable)):
+    var value: Self.T
+
+    @always_inline
+    def opencell(deinit self) -> Self.T:
+        return self.value^
+
+
+@always_inline
+def _lendinterior[T: Movable](ref cell: Interior[T]) -> Pointer[T, Change]:
+    # The author of the raw access excludes conflicting grants until the last use.
+    return Pointer(to=cell.value).unsafe_mut_cast[True]()
+
+
 # The shared order codes are not the numbers used by std.atomic.
 comptime _order[code: Int] = (
     Ordering.relaxed if code == 0 else
