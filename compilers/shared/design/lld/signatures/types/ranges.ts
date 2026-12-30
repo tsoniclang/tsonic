@@ -12,6 +12,8 @@
  * visible captures. Register the false spine in written order. Name and form
  * both arms before demanding either. Do not store a branch answer as evidence
  * at the declaration or on a sibling.
+ * Exclude the static requirement marker from the value-parameter
+ * range. Keep the implementing self as the owner of its signature.
  * Excludes: Resolving the value of a local
  */
 

@@ -76,6 +76,14 @@ export function resolve(context: mut<Context>, site: NodeId, reports: mut<Report
     design();
 }
 
+// [lld] Resolve a use of a written type after supplying its static
+// [lld] arguments. Project the current application and reduce equations
+// [lld] under the use's own scope. Never overwrite a declaration with
+// [lld] an answer learned on one edge or in a candidate.
+export function resolvedType(context: mut<Context>, site: NodeId, reports: mut<Reports>): TypeId | null {
+    design();
+}
+
 export function writtenType(
     context: mut<Context>,
     site: NodeId,
