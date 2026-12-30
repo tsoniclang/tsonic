@@ -159,7 +159,6 @@ export class Collecting {
         const linux = plan.linux;
         nativeEnding(this.project, target.sourceEnding());
         nativeSlots(this.project, target.slots());
-        let typed = false;
         while (this.findings.none()) {
             const wanted = wantedModules(this.project);
             if (wanted.state === "stopped") {
@@ -177,16 +176,6 @@ export class Collecting {
             }
             if (!this.findings.none()) {
                 return;
-            }
-            // Only the description of a native module can name a source type. Its module can ask for others.
-            if (!typed && rowCount(wanted.rows) !== 0) {
-                typed = true;
-                for (let i: uint32 = 0; i < plan.imports.len() && this.findings.none(); i += 1) {
-                    if (!plan.imports[i].driver) {
-                        this.wrapperImport(plan.imports[i], target);
-                    }
-                }
-                continue;
             }
             if (linux === null) {
                 this.describe(wanted.rows, target, plan.build);

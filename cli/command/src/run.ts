@@ -209,9 +209,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         return done;
     }
     for (let i: uint32 = 0; i < plan.imports.len() && collecting.findings.none(); i += 1) {
-        if (plan.imports[i].driver) {
-            collecting.wrapperImport(plan.imports[i], target);
-        }
+        collecting.wrapperImport(plan.imports[i], target);
     }
     if (collecting.findings.none()) {
         collecting.run(target, plan);
