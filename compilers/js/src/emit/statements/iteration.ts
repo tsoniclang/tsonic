@@ -321,7 +321,13 @@ function opened(frame: mut<Frame>, source: Source, loop: Walk, iterable: Express
     if (owner === null) {
         return iterator.value;
     }
+    // The collection can stand for the owner without a declaration. The iterator needs one.
+    frame.homes.restore(owner);
     const home = frame.homes.value(owner);
+    if (iterable.position !== home.position) {
+        declare(frame, source, owner, new Stored(iterator.value, null));
+        return home;
+    }
     const install = frame.link.tree.addExpression(new Assign(home, iterator.value));
     frame.effect(install);
     return home;
