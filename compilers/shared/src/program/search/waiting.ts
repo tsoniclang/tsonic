@@ -174,6 +174,9 @@ export function waitingIn(
     progress: mut<Progress>,
     reports: mut<Reports>,
 ): List<Waiting> {
+    // A discovery round may instantiate a class before its static
+    // prerequisites run. Keep its speculative layouts local to the round.
+    const components = headers.types().layouts.components.count();
     let sizes = createList<Waiting>();
     const bindings: borrow<Bindings> = roots.bindings;
     let search = new Search(bindings);
@@ -249,7 +252,14 @@ export function waitingIn(
         }
         progress.texts.direct(id, inputs.templates.sources.at(id).rows());
     }
-    return rowCount(sizes) !== 0 || headers.types().calculations.waiting() ? ordered(sizes) : progress.takeTexts();
+    if (rowCount(sizes) !== 0 || headers.types().calculations.waiting()) {
+        let types = headers.editTypes();
+        while (types.layouts.components.count() > components) {
+            types.layouts.components.pop();
+        }
+        return ordered(sizes);
+    }
+    return progress.takeTexts();
 }
 
 function ordered(rows: List<Waiting>): List<Waiting> {

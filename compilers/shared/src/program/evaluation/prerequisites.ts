@@ -666,6 +666,10 @@ export class Order {
                 return false;
             }
         } else {
+            if (bindings.associated(need.constant) !== null && tasks.term(need.constant) === null) {
+                appendRow<Step>(this.work, new NeedType(need.site, need.constant));
+                return true;
+            }
             const term = tasks.constantInput(bindings, need);
             if (bindings.computedExtent(need.site) && term === null) {
                 if (this.answered.lookup(need.site.position, 0) !== null) {

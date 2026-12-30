@@ -634,9 +634,15 @@ export class HeaderTasks {
         if (input === null) {
             throw new Error("Missing static input");
         }
+        // The checked initializer fixes the domain. Only the surrounding
+        // input may request an exact value conversion.
+        const path = bindings.memberPath(need.site);
+        if (path === "") {
+            return this.term(need.constant);
+        }
         const domain = this.inputDomain(input);
         const receiver = this.signatures.annotations.get(bindings.definition(owner));
-        const operation = new SelectedCall(need.constant, receiver, noArguments, bindings.memberPath(need.site));
+        const operation = new SelectedCall(need.constant, receiver, noArguments, path);
         if (domain === null) {
             return null;
         }

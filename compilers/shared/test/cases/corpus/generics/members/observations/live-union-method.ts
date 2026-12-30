@@ -4,7 +4,7 @@ import { has } from "lang:comptime";
 class Token {}
 
 class Copier {
-    twice<U extends Clone>(v: U): U {
+    twice<U extends Clone>(v: U): origins<U, never> {
         return v.clone();
     }
 }
