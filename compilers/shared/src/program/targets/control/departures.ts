@@ -2,7 +2,6 @@ import {
     closings,
     coversSignals,
     prelude,
-    proofOnly,
     protect,
     Reachability,
     selectedStart,
@@ -135,7 +134,16 @@ import {
     Transfer,
     Waiting,
 } from "./events.js";
-import { Actions, ActionScope, Flags, frameOccupancy, lexical, replacementAt, type Retained } from "./exits.js";
+import {
+    Actions,
+    ActionScope,
+    Flags,
+    frameOccupancy,
+    lexical,
+    proofOnly,
+    replacementAt,
+    type Retained,
+} from "./exits.js";
 import {
     type AlternativesAt,
     commonLocal,

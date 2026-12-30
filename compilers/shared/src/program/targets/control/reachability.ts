@@ -35,14 +35,7 @@ import {
     Loop,
     Traversal,
 } from "../../../core/bodies/statements.js";
-import {
-    ExpressionRef,
-    type Occurrence,
-    Point,
-    ProofOnly,
-    StatementRef,
-    sameNode,
-} from "../../../core/bodies/structure.js";
+import { ExpressionRef, type Occurrence, Point, StatementRef, sameNode } from "../../../core/bodies/structure.js";
 import {
     Advance,
     Await,
@@ -67,7 +60,7 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "../../../pl
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import type { LoopId } from "../../../core/storage/marks.js";
 import type { Outline } from "../../rows/outline.js";
-import type { Actions } from "./exits.js";
+import { type Actions, proofOnly } from "./exits.js";
 import type { Landings } from "./signals.js";
 import type { Observations } from "./observations.js";
 
@@ -399,15 +392,6 @@ export class Reachability {
     }
 }
 
-export function proofOnly(code: Verified, point: Point): boolean {
-    const tree = code.body.structure();
-    const node = point.node;
-    if (is<ExpressionRef>(node)) {
-        return is<ProofOnly>(rowAt(rowAt(tree.expressions, node.position).site.phases, point.phase));
-    }
-    return is<ProofOnly>(rowAt(rowAt(tree.statements, node.position).site.phases, point.phase));
-}
-
 // Validate the link in the opposite direction as well. A missing failure
 // cannot be represented as a phase on which failure is inapplicable.
 export function coversSignals(code: Verified): boolean {
@@ -437,21 +421,6 @@ export function coversSignals(code: Verified): boolean {
         }
     }
     return true;
-}
-
-// A Protect is entered at its linked point. A normal exit from the
-// body or handler, including through a finalizer, completes at after.
-export function completionPoint(code: Verified, id: OperationId): Point {
-    const tree = code.body.structure();
-    const linked = tree.link(id).point;
-    const node = linked.node;
-    if (is<StatementRef>(node) && is<Protect>(code.body.row(id).operation)) {
-        const row = rowAt(tree.statements, node.position);
-        if (is<Protected>(row.kind)) {
-            return row.kind.after;
-        }
-    }
-    return linked;
 }
 
 function inputLoan(code: Verified, subject: Subject): boolean {

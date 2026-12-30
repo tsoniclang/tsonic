@@ -61,8 +61,8 @@ import {
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
 import { Breaking, Normal } from "../../../core/bodies/ways.js";
-import { completionPoint, proofOnly } from "./reachability.js";
-import { type Actions, arrives, completed, type Flags, replacementAt, sameEscape, sameExit } from "./exits.js";
+import type { Actions, Flags } from "./exits.js";
+import { arrives, completed, completionPoint, proofOnly, replacementAt, sameEscape, sameExit } from "./exits.js";
 
 export function carriesWork(code: Verified, actions: Actions, id: StartId): boolean {
     const answer = code.answer(id);
