@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { emit } from "../output/source.mjs";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { application, build, execute } from "../support/build.mjs";
 import { shared } from "../support/adapter.mjs";
@@ -90,6 +91,29 @@ test("the case launcher actually calls an asynchronous main", () => {
         [],
     );
     assert.deepEqual(result, { code: 0, output: "async entry\n", errors: "" });
+});
+
+// A function that a scope runs on another thread arrives as a job, written at the call or stored before.
+test("a scope runs written and stored functions on threads", () => {
+    const print = "export declare function print(text: string): void;";
+    const condition = new URL("../../../../libs/test/contracts/classes/condition/use.ts", import.meta.url);
+    const stored = `import { Atomic } from "common:atomic";
+import { scope } from "common:threads";
+export function main(): void {
+    const count = new Atomic<uint32>(0);
+    for (const more of [true, false]) {
+        scope(group => {
+            const job = more ? (): void => { count.fetchAdd(5); } : (): void => { count.fetchAdd(2); };
+            group.spawn(move(job));
+            group.spawn(() => { count.fetchAdd(1); });
+        });
+    }
+    if (count.load() !== 9) throw new Error("jobs");
+}`;
+    for (const text of [readFileSync(condition, "utf8"), stored]) {
+        const result = runProgram({ "console.ts": print, "main.ts": text }, []);
+        assert.deepEqual(result, { code: 0, output: "", errors: "" });
+    }
 });
 
 test("one million ended awaits and a thousand nested tasks", () => {
