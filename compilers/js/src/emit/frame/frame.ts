@@ -43,6 +43,8 @@ export class Frame {
     readonly homes: Homes;
     emission: Emission;
     active: StatementRef | null;
+    storing: StatementRef | null;
+    prefix: Id<Binding> | null;
     handlers: Uint32Vector;
     finalizerDepth: PairIndex;
     bypasses: PairIndex;
@@ -70,6 +72,8 @@ export class Frame {
         this.homes = move(homes);
         this.emission = move(emission);
         this.active = null;
+        this.storing = null;
+        this.prefix = null;
         this.handlers = new Uint32Vector(0xffff_ffff);
         this.finalizerDepth = new PairIndex();
         this.bypasses = new PairIndex();

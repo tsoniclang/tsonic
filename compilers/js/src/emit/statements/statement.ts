@@ -273,10 +273,23 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
     }
 }
 
-function replacementValue(frame: mut<Frame>, source: Source, node: Store<Use>): Stored {
+function storeValue(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>, destination: Address): void {
     const target = source.body.expression(node.place.expression).type;
+    frame.storing = id;
+    frame.enter();
     const input = writeUse(frame, source, node.value);
-    return writeAs(frame, source, node.value, target, input);
+    const value = writeAs(frame, source, node.value, target, input);
+    const items = frame.leave();
+    const prefix = frame.prefix;
+    if (prefix !== null) {
+        frame.statement(new Variable(prefix, null));
+    }
+    for (let i: uint32 = 0; i < items.count(); i += 1) {
+        frame.include(items.at(i));
+    }
+    replace(frame, source, node, destination, value);
+    frame.prefix = null;
+    frame.storing = null;
 }
 
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
@@ -292,8 +305,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     }
     const condition = node.condition;
     if (condition === null) {
-        const value = replacementValue(frame, source, node);
-        replace(frame, source, node, destination, value);
+        storeValue(frame, source, id, node, destination);
         return;
     }
     const old = content(frame.link.tree, destination);
@@ -304,8 +316,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     if (known !== null) {
         frame.effect(saved.value);
         if (known === condition.when) {
-            const value = replacementValue(frame, source, node);
-            replace(frame, source, node, destination, value);
+            storeValue(frame, source, id, node, destination);
         }
         complete(frame, source, condition.decision);
         return;
@@ -313,8 +324,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     const test = condition.presence ? present(frame.link.tree, saved.value) : saved.value;
     const branch = condition.when ? test : unary(frame.link.tree, operatorNot, test);
     frame.enterArm();
-    const value = replacementValue(frame, source, node);
-    replace(frame, source, node, destination, value);
+    storeValue(frame, source, id, node, destination);
     const items = frame.leaveArm();
     const yes = frame.link.tree.block(items);
     frame.statement(new If(branch, yes, null));

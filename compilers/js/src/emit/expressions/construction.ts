@@ -12,15 +12,16 @@ import {
     Literal,
     Read,
 } from "@core/bodies/expressions";
-import { ExpressionRef, type Point } from "@core/bodies/structure";
+import { ExpressionRef, sameNode, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { MoveValue, type Suspension, type Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 import { ArrayShape, ListShape } from "../../layout/model/shape.js";
 import { runtimeAddByte, runtimeAppendAll, runtimeAppendBytes } from "../../runtime/catalog.js";
 import { Assign, Element, type Expression } from "../../tree/expression.js";
-import { copierOf } from "../values/copy.js";
-import { type ExpressionId, integer, invokeMember, member, nothing } from "../frame/expression.js";
+import { Binding } from "../../tree/binding.js";
+import { copierOf, same } from "../values/copy.js";
+import { type ExpressionId, integer, invokeMember, member, nothing, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { fieldRow, keyField } from "../values/place.js";
@@ -92,6 +93,29 @@ export function appendRange(
     const packed = is<ListShape>(shape) ? shape.packed : shape.packed;
     const element = is<ListShape>(shape) ? shape.element : shape.element;
     const from = source.body.expression(part.source.expression).type;
+    const grant = eventAt(source.body, part.install).giveTo;
+    const store = frame.storing;
+    if (
+        grant !== null &&
+        store !== null &&
+        sameNode(grant, store) &&
+        part.whole &&
+        is<ListShape>(shape) &&
+        from.same(owner(source, part.install)) &&
+        same(source.layout, element) &&
+        !source.layout.releasing.has(from)
+    ) {
+        // The old list remains unchanged while the suffix is constructed.
+        let prefix = frame.prefix;
+        if (prefix === null) {
+            prefix = frame.link.tree.bindings.add(new Binding("prefix"));
+            frame.prefix = prefix;
+        }
+        const target = reference(frame.link.tree, prefix);
+        set(frame, target, value.value);
+        complete(frame, source, part.install);
+        return;
+    }
     const items = frame.keep(value.value, "items");
     const whole = new Whole(frame, source, from, items);
     let inputs = whole.behind(frame, receiver);
