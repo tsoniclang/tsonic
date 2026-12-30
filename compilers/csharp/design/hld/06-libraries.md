@@ -192,6 +192,8 @@ A direct parameter of the declaring type, passed by value, transfers
 its contents. A constructor, setter or Add(T) may keep that value even
 when it returns nothing. Apply the same rule to a direct method type
 parameter passed by value when a type parameter can be returned.
+Even a lookup such as Contains takes ownership of a class without Copy,
+because the metadata cannot prove that the method only looks at the value.
 Keep the specified loans for in and ref. These rules concern whole
 parameters. Do not infer a transfer for a nested type argument.
 
