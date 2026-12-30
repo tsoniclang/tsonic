@@ -26,7 +26,7 @@ import type {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import type { StatementRef } from "@core/bodies/structure";
+import type { Point, StatementRef } from "@core/bodies/structure";
 import type { uint32, mut } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
@@ -173,7 +173,13 @@ export function block(frame: mut<Frame>, source: Source, id: StatementRef): Bloc
     design();
 }
 
-/** [lld] Label the body only when a continue requested the route through the selected step, test or continuation work. Apply the same rule to traversals. */
-export function loopBody(frame: mut<Frame>, source: Source, id: StatementRef, body: StatementRef): void {
+/** [lld] Label the body only when a continue requested the route through the selected step or test. The ends of a completed body stand inside the label, because a continue leaves with its own. Apply the same rule to traversals. */
+export function loopBody(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    body: StatementRef,
+    onContinue: Point,
+): void {
     design();
 }

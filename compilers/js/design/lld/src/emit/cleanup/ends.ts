@@ -30,7 +30,7 @@ function endSequence(frame: mut<Frame>, value: ExpressionId): void {
     design();
 }
 
-/** [lld] Use endSequence only for EndValue.mayWait. Use the selected hook for EndValue and the held offer for EndOffer. EndRange uses the prepared operation in writeGeneral. Both a storageOnly EndValue and ReleaseStorage are inconsistent with the empty retained set. */
+/** [lld] Use endSequence only for EndValue.mayWait. Use the selected hook for EndValue. EndOffer writes nothing, because a native generator closes only after its request received the item. EndRange uses the prepared operation in writeGeneral. Both a storageOnly EndValue and ReleaseStorage are inconsistent with the empty retained set. */
 export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: SourceSite): void {
     design();
 }

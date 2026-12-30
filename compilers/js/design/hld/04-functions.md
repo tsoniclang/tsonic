@@ -4,44 +4,44 @@ Read the shared [typed body](../../../shared/design/hld/bodies.md) by domain and
 
 ## 1. Files
 
-| File | Responsibility |
-| --- | --- |
-| emit/body, emit/frame/source | one body and a direct read by its selected number |
-| emit/frame/bindings, emit/frame/events | native homes and direct context reads |
-| emit/expressions/expression | expression family and operand uses |
-| emit/expressions/places, bounds, construction | location, check and installation |
-| emit/expressions/calls, closures | transfer, invocation and capture |
-| emit/expressions/machine, instruction, list | [machine dispatch](10-machine.md) and native primitives |
-| emit/statements/statement | statement family and control constructs |
-| emit/statements/iteration, stores, exits | request, install and transfer |
-| emit/cleanup, emit/suspension | [remaining work](03-loans-and-releases.md) and [resumption](05-tasks-and-threads.md) |
-| emit/values, emit/adapters | [native values](02-values.md) and type-specific helpers |
+| File                                          | Responsibility                                                                       |
+| --------------------------------------------- | ------------------------------------------------------------------------------------ |
+| emit/body, emit/frame/source                  | one body and a direct read by its selected number                                    |
+| emit/frame/bindings, emit/frame/events        | native homes and direct context reads                                                |
+| emit/expressions/expression                   | expression family and operand uses                                                   |
+| emit/expressions/places, bounds, construction | location, check and installation                                                     |
+| emit/expressions/calls, closures              | transfer, invocation and capture                                                     |
+| emit/expressions/machine, instruction, list   | [machine dispatch](10-machine.md) and native primitives                              |
+| emit/statements/statement                     | statement family and control constructs                                              |
+| emit/statements/iteration, stores, exits      | request, install and transfer                                                        |
+| emit/cleanup, emit/suspension                 | [remaining work](03-loans-and-releases.md) and [resumption](05-tasks-and-threads.md) |
+| emit/values, emit/adapters                    | [native values](02-values.md) and type-specific helpers                              |
 
 ## 2. Typed forms
 
 Dispatch once by the supplied kind. The [expression](../lld/src/emit/expressions/expression.ts) and [statement](../lld/src/emit/statements/statement.ts) signatures name a writer for every form. Keep the mark on a child even when its text belongs inside the parent's statement.
 
-| Expression | Native form |
-| --- | --- |
-| Literal, Read, Projection | literal, reference, member or element |
-| TypeTest, Cast | discriminant, numeric conversion or selected delivery |
-| Scalar, Negate, Compare | selected operator with normalization and checks |
-| Prefix | ordered effects, then result at the same execution point |
+| Expression                          | Native form                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------- |
+| Literal, Read, Projection           | literal, reference, member or element                                     |
+| TypeTest, Cast                      | discriminant, numeric conversion or selected delivery                     |
+| Scalar, Negate, Compare             | selected operator with normalization and checks                           |
+| Prefix                              | ordered effects, then result at the same execution point                  |
 | Conditional, ShortCircuit, Coalesce | conditional, boolean operator or nullish test with unchosen work excluded |
-| Construct, Fill, Interpolate | [receiver, array or text](02-values.md) |
-| FunctionValue, Call | selected binding, lexical function or invocation |
-| Start, Wait | [task start, background handoff and wait](05-tasks-and-threads.md) |
+| Construct, Fill, Interpolate        | [receiver, array or text](02-values.md)                                   |
+| FunctionValue, Call                 | selected binding, lexical function or invocation                          |
+| Start, Wait                         | [task start, background handoff and wait](05-tasks-and-threads.md)        |
 
-| Statement | Native form |
-| --- | --- |
-| Sequence, Evaluate, Declare | block, expression statement, lexical declaration |
-| Destructure, PatternCheck, Split | bindings, conditional check, paired views |
-| Store, Update | selected location and [replacement](03-loans-and-releases.md#6-moves-stores-and-exchange) |
-| Branch, Choose | if, switch or ordered decisions |
-| Loop, Traversal | loop with selected phases, request or indexed access |
-| Protected | try, catch and finally |
-| ReturnValue, ThrowValue, BreakLoop, ContinueLoop, CloseBody | direct or pending transfer |
-| Offer | yield and the selected delivery |
+| Statement                                                   | Native form                                                                               |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Sequence, Evaluate, Declare                                 | block, expression statement, lexical declaration                                          |
+| Destructure, PatternCheck, Split                            | bindings, conditional check, paired views                                                 |
+| Store, Update                                               | selected location and [replacement](03-loans-and-releases.md#6-moves-stores-and-exchange) |
+| Branch, Choose                                              | if, switch or ordered decisions                                                           |
+| Loop, Traversal                                             | loop with selected phases, request or indexed access                                      |
+| Protected                                                   | try, catch and finally                                                                    |
+| ReturnValue, ThrowValue, BreakLoop, ContinueLoop, CloseBody | direct or pending transfer                                                                |
+| Offer                                                       | yield and the selected delivery                                                           |
 
 ## 3. Instances
 
@@ -150,7 +150,7 @@ For a producer use a single next per request, optionally awaited. On explicit it
 
 ### Loops
 
-Use `Loop.initial`, `test`, `testAfterBody` and `step` directly. Put an expression in a header only at its indicated phase. Keep a statement prefix inside the repeated test. A continue must run the selected step or post-test. Use a labelled block around the body if statements must precede that phase. A plain increment can omit wrapping only when the selected width cannot overflow. Never invert a comparison that admits NaN.
+Use `Loop.initial`, `test`, `testAfterBody` and `step` directly. Put an expression in a header only at its indicated phase. Keep a statement prefix inside the repeated test. A continue must run the selected step or post-test. Use a labelled block around the body if statements must precede that phase. A continue leaves with its own ends, so `onContinue` belongs to the completed body and stands inside that block. A plain increment can omit wrapping only when the selected width cannot overflow. Never invert a comparison that admits NaN.
 
 ### Characters
 
@@ -161,6 +161,7 @@ Visit the saved text by code point. A UTF-16 index advances by two for a code po
 Evaluate `Destructure.source` once. For a dense ordinary array with direct declarations, compatible native iteration, identical rest copying and no intervening work, use `const [a, ...rest] = xs`. Otherwise visit parts in order, preserving selectors, defaults, field positions, bindings and acquire events. A hole cannot acquire a value. Run a separate PatternCheck exactly at its statement position. An exclusive length fails for `i >= n`, an inclusive one for `i > n`. Always evaluate the bound and index once. Respect Proven, AlwaysCheck and TestOnly.
 
 For Split evaluate the boundary once. Deliver the two views with their prescribed mode, backing and offsets. For a shortened owned range publish the new length at the selected instant and end the detached interval in descending order.
+
 ## 11. Errors
 
 Apply [language errors](#language-errors). Throw the same Error subclass for a check and for `ErrorAction.Error`. Name the class Error so Node prints the P0 error line. `fault.mjs` maps every check to the language fault rules. Keep origin and span outside the message. `if (i >= n) bounds(op, site, start, end)` gives exactly “The index is out of range”.
@@ -177,20 +178,20 @@ Use the selected unary operation and its own check. For integer arithmetic only 
 
 Use the checked scalar operations rules in operand order. Never reassociate. Use separate multiply and add or subtract and native floating power within the permitted target differences.
 
-| Field | JS |
-| --- | --- |
-| Int8, Int16, Int32 | sign extension, including `x \| 0` at 32 bits |
-| UInt8, UInt16, UInt32 | masks, `x >>> 0` at 32 bits |
-| Int64, UInt64, Int128, UInt128 | [Modular chains](#modular-arithmetic) use bigint with `BigInt.asIntN` or `BigInt.asUintN` |
-| Float16, BFloat16, Float32, Float64 | binary16 rounding, rounded high 16 bits of binary32 with sticky bits retained, binary32 rounding, native number respectively |
-| Add, Subtract, Multiply | `+`, `-`, `*`. Use `Math.imul` for a low 32-bit product. |
-| Divide, Remainder, Power | truncated division, `%`, exponentiation by squaring for integers. Native `/`, `%`, `**` for floats. |
-| BitAnd, BitOr, BitXor, Complement | width-specific bit operations |
-| ShiftLeft, ShiftRight, ShiftRightUnsigned | shift after the count check. Sign or zero extend by P0 shift type. Mask to unsigned width first for logical right shift of signed values, including bigint. |
-| Positive, Negate | identity and unary minus |
-| Exact, Wrapping, IEEE | preserve the exact result, reduce modulo the integer width or round in the selected floating format |
-| Preserve, IntegerModulo | identity, or narrow by selected policy |
-| RoundInteger, TruncateOrFault, RoundFloat | round exact integer directly, test finite truncated value against exact bounds, or round from the actual input format |
+| Field                                                   | JS                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Int8, Int16, Int32                                      | sign extension, including `x \| 0` at 32 bits                                                                                                                                                                                                                                            |
+| UInt8, UInt16, UInt32                                   | masks, `x >>> 0` at 32 bits                                                                                                                                                                                                                                                              |
+| Int64, UInt64, Int128, UInt128                          | [Modular chains](#modular-arithmetic) use bigint with `BigInt.asIntN` or `BigInt.asUintN`                                                                                                                                                                                                |
+| Float16, BFloat16, Float32, Float64                     | binary16 rounding, rounded high 16 bits of binary32 with sticky bits retained, binary32 rounding, native number respectively                                                                                                                                                             |
+| Add, Subtract, Multiply                                 | `+`, `-`, `*`. Use `Math.imul` for a low 32-bit product.                                                                                                                                                                                                                                 |
+| Divide, Remainder, Power                                | truncated division, `%`, exponentiation by squaring for integers. Native `/`, `%`, `**` for floats.                                                                                                                                                                                      |
+| BitAnd, BitOr, BitXor, Complement                       | width-specific bit operations                                                                                                                                                                                                                                                            |
+| ShiftLeft, ShiftRight, ShiftRightUnsigned               | shift after the count check. Sign or zero extend by P0 shift type. Mask to unsigned width first for logical right shift of signed values, including bigint.                                                                                                                              |
+| Positive, Negate                                        | identity and unary minus                                                                                                                                                                                                                                                                 |
+| Exact, Wrapping, IEEE                                   | preserve the exact result, reduce modulo the integer width or round in the selected floating format                                                                                                                                                                                      |
+| Preserve, IntegerModulo                                 | identity, or narrow by selected policy                                                                                                                                                                                                                                                   |
+| RoundInteger, TruncateOrFault, RoundFloat               | round exact integer directly, test finite truncated value against exact bounds, or round from the actual input format                                                                                                                                                                    |
 | Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual | strict equality, strict inequality and native order operators. Numeric uses selected domain. Truth, Text, Identity and ExternalValue admit only equality and inequality. For ExternalValue compare the two values at the same checked closed external type using its specified equality. |
 
 Use exact bigint intermediates wherever JS number would lose an integer bit before a check. Limit power intermediates by reducing each product at the selected width. Normalize integer zero. For narrow floats use a direct rounding helper where double rounding can change the answer. Decompose the operands and retain guard and sticky bits, including subnormals. Preserve negative zero, infinities and NaN. No implicit conversion through a narrower format.

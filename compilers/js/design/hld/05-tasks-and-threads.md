@@ -6,29 +6,29 @@ Use the selected form, delivery and closing contexts. Native async functions and
 
 Use the selected body and its actual outcomes. Keep a reached call whose normal return is impossible. Locate a refusal at its supplied site, or at the owning declaration for an entry mismatch.
 
-| Files | Responsibility |
-| --- | --- |
-| `selection/diagnostic`, `selection/async`, `selection/exports`, `selection/links` | target errors for the selected closed bodies and their boundaries |
-| `selection/native`, `selection/conversion` | actual changes to the representation of an item or result, independent of ownership |
-| `tree/{expression,routine,statement}`, `printer/{code,module}` | native function forms, await, yield and iteration syntax |
-| `emit/body`, `emit/expressions/{expression,calls,closures}` | ordinary start, task, capture and invocation |
-| `emit/suspension/resume` | immediate, ready, pending and resumed deliveries |
-| `emit/suspension/close` | unopened input guard and paused close |
-| `emit/cleanup/{entries,ends,release,unwind}` | projected work, including displaced and late results |
-| `emit/adapters/convert`, `runtime/async/{library,iterable}.mjs` | observe an owned promise, convert an actual payload, release an abandoned result |
-| `project/{start,emission}`, `runtime/{catalog,files}` | enter the selected application and include only reached helpers |
+| Files                                                                             | Responsibility                                                                      |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `selection/diagnostic`, `selection/async`, `selection/exports`, `selection/links` | target errors for the selected closed bodies and their boundaries                   |
+| `selection/native`, `selection/conversion`                                        | actual changes to the representation of an item or result, independent of ownership |
+| `tree/{expression,routine,statement}`, `printer/{code,module}`                    | native function forms, await, yield and iteration syntax                            |
+| `emit/body`, `emit/expressions/{expression,calls,closures}`                       | ordinary start, task, capture and invocation                                        |
+| `emit/suspension/resume`                                                          | immediate, ready, pending and resumed deliveries                                    |
+| `emit/suspension/close`                                                           | unopened input guard and paused close                                               |
+| `emit/cleanup/{entries,ends,release,unwind}`                                      | projected work, including displaced and late results                                |
+| `emit/adapters/convert`, `runtime/async/{library,iterable}.mjs`                   | observe an owned promise, convert an actual payload, release an abandoned result    |
+| `project/{start,emission}`, `runtime/{catalog,files}`                             | enter the selected application and include only reached helpers                     |
 
 Use native promises and iterators. Include an observer or forwarding adapter only when an actual use requires it.
 
 ## 2. The frame
 
-| Form in the program | JavaScript |
-| --- | --- |
-| async function or method | `async function name(…){…}` with the ordinary inputs, including the receiver of a method |
-| async arrow | `async (…) => …` with its lexical captures and any release on the function value |
-| ordinary function returning a task | ordinary function returning the original promise |
-| async generator | unprimed `async function*` with the section 6 guard only for retained input ends |
-| synchronous generator | `function* name(…){…}` with the same unopened input rule as the async producer |
+| Form in the program                | JavaScript                                                                               |
+| ---------------------------------- | ---------------------------------------------------------------------------------------- |
+| async function or method           | `async function name(…){…}` with the ordinary inputs, including the receiver of a method |
+| async arrow                        | `async (…) => …` with its lexical captures and any release on the function value         |
+| ordinary function returning a task | ordinary function returning the original promise                                         |
+| async generator                    | unprimed `async function*` with the section 6 guard only for retained input ends         |
+| synchronous generator              | `function* name(…){…}` with the same unopened input rule as the async producer           |
 
 For an ordinary function that hands back a promise, a synchronous throw stays a synchronous throw. An async function runs its prefix during the call. A throw from its body rejects the promise even before the first wait.
 
@@ -44,7 +44,7 @@ There are only three reasons for assistance with native suspension.
 
 Expect native control throughout ordinary calls, producer loops and waits. The first two exceptions occur only at affected waits or offers. The third applies once per affected producer. Expect none for a scalar generator. These are design expectations, not measured rates. A retained task root or a rejection observer alone does not require a second activation.
 
-On close, apply the current case's closed path. End outstanding work in its prescribed order. Apply EndOffer only to an offer still held. A close failure follows the named residual entry with closing active, retaining skipped handlers. No close path begins a new body wait.
+On close, apply the current case's closed path. End outstanding work in its prescribed order. A native generator takes a close only after the request received the item, so the item belongs to the caller and EndOffer writes nothing. A close failure follows the named residual entry with closing active, retaining skipped handlers. No close path begins a new body wait.
 
 Act at actual close. A queued return cannot interrupt an await or next. Never dispose a delivery that resumption has consumed.
 
