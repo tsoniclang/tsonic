@@ -189,7 +189,9 @@ Part 10 covers empty claims and unfilled payload bytes.
 
 * `T[N]` has a closed unsigned extent carried by the generated type.
   A positive extent uses one generated `[InlineArray(N)] struct VN<T>`
-  for the width. Use the same closed form for parameters, results,
+  for the width. A row that takes its inline form because an address
+  reaches its element bytes has the struct of its width too, also above
+  the budget. Use the same closed form for parameters, results,
   locals, fields and nested rows. Index the actual variable with the
   built-in indexer and use its span conversion for a call. Never return
   a ref to the receiver of a struct instance method. Plain row copies
@@ -426,6 +428,9 @@ Use `Use.access`, `place`, `support`, `observe` and `save`. Neither a
 temporary nor the absence of a physical release permits replacing an
 observed copy with a delayed read. For `const n=x.n; edit(x); use(n)`
 emit a local n before editing x and use that value afterward.
+A copied input of a call with `Use.sourceUnchanged` and a read passing
+mode is lent as `in`: shared proves that the source stays as it is
+through the other inputs and the call. Without the proof the copy stays.
 
 Elide a copy only at the authorized observation. An owning call consumes its prepared owner even when it delegates directly to a reader.
 

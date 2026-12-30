@@ -78,6 +78,10 @@ export class Routine {
     gated: boolean;
     /** [lld] At least one offer must resume into a selected overriding finalizer on close. */
     resumeOnClose: boolean;
+    /** [lld] Set when a yield is added. C# takes a body for an iterator only when it contains one. */
+    yields: boolean;
+    /** [lld] The calls of native members, in the order in which they were added. */
+    nativeCalls: uint32[];
     result: Type;
     attributes: Attribute[];
     captures: uint32[];
