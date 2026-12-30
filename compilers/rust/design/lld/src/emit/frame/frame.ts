@@ -144,8 +144,12 @@ export class Frame {
     openChoice(this: mut<Frame>): void {
         design();
     }
-    /** [lld] Reserve an owned temporary outside the choice and assign it at the selected arm's save. */
-    saveOwner(this: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): ExpressionId {
+    /** [lld] Whether the anonymous save received a native occupancy slot for this choice. */
+    guardedSave(id: BindingRef): boolean {
+        design();
+    }
+    /** [lld] Reserve a plain declaration or empty occupancy slot outside the choice and assign it at the selected arm's save. Use a direct binding outside choices. */
+    saveOwner(this: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): void {
         design();
     }
     /** [lld] Emit the reserved declarations into the consuming block when leaving the outermost choice. */

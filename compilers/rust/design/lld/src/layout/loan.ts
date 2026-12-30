@@ -13,6 +13,6 @@ export function pointer(program: Program, type: TypeId, mode: PassingMode, layou
 }
 
 /** [lld] Whether a read union or sliced interface contains a native pointer in any selected alternative. */
-export function viewAddress(program: Program, layout: Layout, type: TypeId): boolean {
+export function viewAddress(program: Program, layout: Layout | null, type: TypeId): boolean {
     design();
 }
