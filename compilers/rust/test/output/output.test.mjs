@@ -78,7 +78,7 @@ test("list growth, bounds and element reads preserve operation order", () => {
         project,
         `assert_eq!(library::last(0)?, 1);
         assert_eq!(library::last(1)?, 2);
-        assert_eq!(library::last(2).unwrap_err().place(), "main.ts:1:81");`,
+        assert_eq!(library::last(2).unwrap_err().place(), "main.ts:1:82");`,
     );
 });
 
@@ -153,8 +153,8 @@ test("a conditional move leaves only one owner to release", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /if \w*live\w* \{[\s\S]*?Release::release\([^;]*\.read\(\)/);
-    assert.match(code, /\.write\(/);
+    assert.match(code, /let (_v\d+) = live\d+;\s*if \1 \{\s*\{ let _released = ticket\.take\(\)\.unwrap\(\); \};/);
+    checkClient(project, "library::run(true); library::run(false);");
 });
 
 test("failed construction releases only initialized fields", () => {
@@ -229,8 +229,8 @@ test("a finalizer intercepts loop exits before the step", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /match _ts0_route\d+ \{[\s\S]*break 'step/);
-    assert.match(code, /match _ts0_route\d+ \{[\s\S]*break 'outer/);
+    assert.match(code, /match _ts0_pending\d+ \{[\s\S]*break 'step/);
+    assert.match(code, /match _ts0_pending\d+ \{[\s\S]*break 'outer/);
 });
 
 test("fixed literals and zero fill preserve the extent without a Vec", () => {
@@ -243,7 +243,7 @@ test("fixed literals and zero fill preserve the extent without a Vec", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /\[i32; 2\]/);
+    assert.match(code, /let pair = \[part\d+, part\d+\];/);
     assert.match(code, /\[i32; 1024\]/);
     assert.match(code, /\[0i32; 1024\]/);
     assert.doesNotMatch(code, /Vec<|vec!\[/);
@@ -319,10 +319,10 @@ test("one split supplies two slice variables", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.equal(code.match(/slice::split\(/g)?.length, 1);
-    assert.match(code, /\*const \[i32\]/);
+    assert.match(code, /let \(first, last\) = tsonic_runtime::slice::split\(&pages, at, /);
 });
 
-test("positions are retained and text slicing passes the source location", () => {
+test("a found position is kept and slices the text", () => {
     const { project, diagnostic } = emitText(`
         export function tail(value: string): string {
             const found = value.find("😀");
@@ -331,8 +331,8 @@ test("positions are retained and text slicing passes the source location", () =>
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Option<tsonic_runtime::Position>/);
-    assert.match(code, /position::tail\(.*"main.ts:5:20"/);
+    assert.match(code, /Option<crate::tsonic_types::Position>/);
+    assert.match(code, /::slice\(value, match found \{/);
     checkClient(
         project,
         `assert_eq!(library::tail(&Text::literal("λ😀ok"))?.as_str(), "😀ok");
@@ -358,7 +358,7 @@ export function next(n: int32): int32 { return use(new Value(n)); }`);
     assert.doesNotMatch(code, /Box::new\(/);
 });
 
-test("a nonescaping scalar read uses the same typed capture as a stored arrow", () => {
+test("an arrow with a captured scalar is a typed value without an allocation", () => {
     const { project, diagnostic } = emit(`
 function apply(f: (x: int32) => int32, x: int32): int32 { return f(x); }
 export function add(n: int32, x: int32): int32 {
@@ -367,12 +367,9 @@ export function add(n: int32, x: int32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(
-        code,
-        /Function_\d+::new\(\{ let environment = Captures_\d+ .*move \|a0\| closure_\d+\(&environment, a0\)/,
-    );
-    assert.match(code, /TryRelease::try_release\(f\)/);
-    assert.doesNotMatch(code, /Space::<Captures_|function::end::<Captures_/);
+    assert.match(code, /let f = [\w:]+::Function_\d+::Captures0\([\w:]+::Captures0 \{ field0: n \}\);/);
+    assert.match(code, /match self \{ Self::Plain\(f\) => f\(a0\), Self::Captures0\(environment\) => /);
+    assert.doesNotMatch(code, /Box::new\(|Rc::new\(|dyn /);
 });
 
 test("a list rest takes the old buffer after a bounded drain", () => {
@@ -394,7 +391,7 @@ type B = { active: boolean, count: int32 };
 export function size(row: A | B): int32 { return row.count; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.equal(code.match(/=> &raw const \(\*payload\.as_ptr\(\)\)\.count\b/g)?.length, 2);
+    assert.equal(code.match(/\(ref payload\) => &payload\.count\b/g)?.length, 2);
 });
 
 test("an immediate wait uses the caller frame and propagates the result", () => {
@@ -405,7 +402,7 @@ test("an immediate wait uses the caller frame and propagates the result", () => 
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].waits, true);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /::first\([^)]*\)\.await/);
+    assert.match(code, /let (_v\d+) = crate::main::first\(n\);\s*let _v\d+ = tsonic_runtime::receive!\(\1, /);
     assert.doesNotMatch(code, /Box::pin|task::local\(|\.wait\(\)\.await/);
     checkClient(
         project,
@@ -425,7 +422,7 @@ test("a generator starts on request and advances through the verified end block"
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /sequence::relay\(&mut \w+, &mut \|ts0_item\|/);
+    assert.match(code, /\.next\(\) \{\s*tsonic_runtime::sequence::Advance::Item\(rest, ts0_item\) => \{/);
     checkClient(project, `assert_eq!(library::sum()?, 7);`);
 });
 
@@ -443,9 +440,7 @@ test("a named task starts before its wait and a detached task stays on the entry
     );
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    const calls = ["task::local(", "task::started(", "tsonic_driver::detach(", ".wait().await"].map(s =>
-        code.indexOf(s),
-    );
+    const calls = ["task::started(", "tsonic_driver::detach(", ".wait()"].map(s => code.indexOf(s));
     assert.ok(
         calls.every((n, i) => n >= 0 && (!i || n > calls[i - 1])),
         code,
@@ -501,7 +496,7 @@ test("only the acknowledged subscript loses its check, and only outside test mod
             project,
             `let xs = vec![3, 8];
         assert_eq!(library::read(&xs, 1, 0)?, 11);
-        assert_eq!(library::read(&xs, 0, 2).unwrap_err().place(), "main.ts:3:46");
+        assert_eq!(library::read(&xs, 0, 2).unwrap_err().place(), "main.ts:4:46");
         ${testBuild ? "assert!(library::read(&xs, 2, 0).is_err());" : ""}`,
         );
     }
@@ -516,7 +511,7 @@ test("a public loan binds only the provider named in its result", () => {
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /first<'a>\(a0: &'a Vec<[^>]+>, a1: & Vec<[^>]+>\)/);
     assert.match(root, /Result<&'a [^,]+, tsonic_runtime::Failure>/);
-    assert.match(root, /unsafe \{ crate::[^ ]+\(a0, a1\) \}\?; ::core::result::Result::Ok\(unsafe \{ &\*result \}\)/);
+    assert.match(root, /let result = crate::main::first\(a0, a1\)\?; ::core::result::Result::Ok\(result\)/);
 });
 
 test("text extension keeps the suffix ahead of the exclusive reference", () => {
@@ -526,7 +521,7 @@ test("text extension keeps the suffix ahead of the exclusive reference", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Clone::clone[\s\S]*let \(prefix, suffix\)[\s\S]*words::extend/);
+    assert.match(code, /tsonic_runtime::Text::extend\(&mut \*s, &\*other\);/);
     checkClient(
         project,
         `let mut s = Text::from("aλ");
@@ -607,8 +602,8 @@ function use(x: Holder): int32 { return x.value.number(); }
 export function run(): int32 { return use(new Holder(new Value())); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /\(&\(\*\(\*x\)\.value\)\)\.call_0\(/);
-    checkClient(project, `assert_eq!(library::run()?, 7);`);
+    assert.match(text, /\(&\*x\.value\)\.call_0\(\)/);
+    checkClient(project, `assert_eq!(library::run(), 7);`);
 });
 
 test("the client reads public input rows without looking at generated files", async () => {

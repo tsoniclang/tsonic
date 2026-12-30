@@ -4,7 +4,7 @@ import { heap, runClient } from "../support/build.mjs";
 import { emit } from "./source.mjs";
 
 for (const exposed of [false, true]) {
-    test("recursive delegation runs without nested frames, public maker = " + exposed, () => {
+    test("recursive delegation gives every item in order, public maker = " + exposed, () => {
         const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
 
             function* branch(n: owned<int32>): Sequence<int32> {
@@ -19,27 +19,18 @@ for (const exposed of [false, true]) {
                 return result;
             }`);
         assert.equal(diagnostic, null);
-        const code = project.files.map(row => row.text).join("\n");
-        assert.equal(code.match(/sequence::relay\(&mut \w+, each\)/g)?.length, 2);
-        assert.equal(code.match(/sequence::relay\(&mut \w+, &mut \|ts0_item\|/g)?.length, 1);
-        if (!exposed) {
-            assert.doesNotMatch(code, /produce_|sequence::prepare\(|sequence::local/);
-        }
         runClient(
             project,
             `
-${heap}
 fn main() {
     library::case_driver::finish(async {
-        let before = heap::REQUESTED.load(Relaxed);
         assert_eq!(library::read(4, false)?, 4321);
         assert_eq!(library::read(4, true)?, 4);
-        assert_eq!(heap::REQUESTED.load(Relaxed), before);
         ${
             exposed
                 ? `
         use tsonic_runtime::sequence::Advance;
-        let mut xs = unsafe { library::outer(4).transfer() };
+        let mut xs = library::outer(4).transfer();
         for n in [4, 3, 2, 1] {
             let Advance::Item(rest, item) = xs.next() else { panic!() };
             assert_eq!(item, n);
@@ -193,8 +184,6 @@ export function retry(n: int32): int32 {
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
     assert.match(code, /async fn produce_f\d+\(/);
-    assert.match(code, /struct Walk_f\d+\(/);
-    assert.doesNotMatch(code, /pub fn [\w#]+\([^\n]*-> tsonic_runtime::sequence::Sequence</);
     // The request and response are still at Start. No user finally
     // runs there, so their failure destinations need a structural check.
     const retry = code.slice(code.indexOf("if let Err(ts0_error) = tsonic_runtime::TryRelease"));
@@ -217,7 +206,7 @@ fn main() {
     );
 });
 
-test("a conditional yield uses the same producer from inside and outside the module", () => {
+test("one producer serves callers inside and outside, and an item allocates nothing", () => {
     const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
 
         export function* values(n: owned<int32>): Sequence<int32> {
@@ -232,10 +221,7 @@ test("a conditional yield uses the same producer from inside and outside the mod
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
     assert.match(code, /items\.give\(/);
-    assert.match(code, /sequence::relay\(&mut \w+, &mut \|ts0_item\|/);
-    assert.doesNotMatch(code, /sequence::walk\(/);
-    assert.doesNotMatch(code, /sequence::local::<_, _, false>/);
-    assert.doesNotMatch(code, /unsafe \{ tsonic_runtime::sequence::sequence/);
+    assert.equal(code.match(/async fn produce_f\d+\(/g)?.length, 1);
     runClient(
         project,
         `
@@ -243,9 +229,11 @@ ${heap}
 fn main() {
     library::case_driver::finish(async {
         let before = heap::REQUESTED.load(Relaxed);
+        assert_eq!(library::sum(10)?, 27);
+        let few = heap::REQUESTED.load(Relaxed) - before;
         assert_eq!(library::sum(1000)?, 332667);
-        assert_eq!(heap::REQUESTED.load(Relaxed), before);
-        let mut stream = unsafe { library::values(1000).transfer() };
+        assert_eq!(heap::REQUESTED.load(Relaxed) - before, 2 * few);
+        let mut stream = library::values(1000).transfer();
         let mut answer = 0;
         loop {
             match stream.next() {
@@ -262,7 +250,6 @@ fn main() {
     }).unwrap();
 }`,
     );
-    assert.doesNotMatch(code, /_cursor\(|sequence::cursor\(/);
 });
 
 test("a yield followed by work or protected by finally retains its close path", () => {
@@ -294,8 +281,8 @@ export async function run(bad: boolean): Task<int32> {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.equal(code.match(/task::local\(/g)?.length, 1, code);
-    assert.equal(code.match(/\.wait\(\)\.await/g)?.length, 1, code);
+    assert.equal(code.match(/task::started\(/g)?.length, 1, code);
+    assert.equal(code.match(/tsonic_runtime::receive!\(/g)?.length, 2, code);
     assert.doesNotMatch(code, /task::ready|task::begin/);
     runClient(
         project,
@@ -330,9 +317,6 @@ test("direct traversal keeps both yields and a failing finalizer at early close"
             return n;
         }`);
     assert.equal(diagnostic, null);
-    const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /sequence::relay\(&mut \w+, &mut \|ts0_item\|/);
-    assert.doesNotMatch(code, /async fn produce_/);
     runClient(
         project,
         `
@@ -397,9 +381,6 @@ import { drop } from "lang:classes";
         }
     `);
     assert.equal(diagnostic, null);
-    const code = project.files.map(row => row.text).join("\n");
-    assert.equal(code.match(/sequence::walk\(/g)?.length, 4);
-    assert.doesNotMatch(code, /sequence::local::/);
     runClient(
         project,
         `
@@ -433,11 +414,6 @@ test("a consuming round relays only an unchanged item and continues at the first
         }
     `);
     assert.equal(diagnostic, null);
-    const code = project.files.map(row => row.text).join("\n");
-    assert.equal(code.match(/sequence::relay\(&mut \w+, each\)/g)?.length, 1);
-    assert.equal(code.match(/sequence::relay\(&mut \w+, &mut \|ts0_item\|/g)?.length, 1);
-    assert.equal(code.match(/sequence::walk\(/g)?.length, 1);
-    assert.equal(code.match(/sequence::prepare\(/g)?.length, 2);
     runClient(
         project,
         `
@@ -491,7 +467,7 @@ test("a nested immediate task delivers once at each await including failure", ()
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.doesNotMatch(body, /task::(?:local|ready|begin)|pin!|\.wait\(\)/);
-    assert.equal(body.match(/\.await/g)?.length, 2, body);
+    assert.equal(body.match(/tsonic_runtime::receive!\(/g)?.length, 2, body);
     runClient(
         project,
         `

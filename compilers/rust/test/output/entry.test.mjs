@@ -279,16 +279,16 @@ import { Weak } from "common:rc";
 function alive<T>(source: Weak<T>): boolean { return source.upgrade() !== null; }
 export function weak(source: Weak<int32>): boolean { return alive<int32>(source); }`);
     assert.equal(diagnostic, null);
-    const file = project.files.find(f => f.path === "lib.rs");
-    assert.match(file.text, /pub fn weak\([^)]*: &/);
-    assert.doesNotMatch(file.text, /(?:TryRelease::try_release|Release::release)\(a0\)/);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /pub fn weak\(source: &/);
+    assert.doesNotMatch(code, /(?:let _released = |Release::release\(|try_release\()source\b/);
 });
 
 test("loan union inputs and their variant table use the same public path", () => {
     const { project, diagnostic } = emit("export function run(value: int32 | string): int32 { return 1; }");
     assert.equal(diagnostic, null);
     const type = project.manifest.exports[0].types[0];
-    const arms = project.files.flatMap(file => file.variants).filter(arm => type.includes(arm.owner + ">"));
+    const arms = project.files.flatMap(file => file.variants).filter(arm => type.includes(arm.owner + "<"));
     assert.equal(arms.length, 2, type);
     assert.match(arms[0].owner, /^crate::types::Union_[a-f0-9]{8}_Loan$/);
 });

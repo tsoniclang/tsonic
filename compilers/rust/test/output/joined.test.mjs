@@ -8,12 +8,12 @@ test("join keeps exactly one text claim per stored element", () => {
         ["s.clone()", "", 1],
         ["s", "parts.push(s);", 2],
     ]) {
-        const { project, diagnostic } = emitText(`
+        const { project, diagnostic } = emitText(`import { join as together } from "common:text";
 export function join(s: string): string {
     let parts: string[] = [];
     parts.push(${item});
     ${extra}
-    return parts.join(",");
+    return parts.together(",");
 }`);
         assert.equal(diagnostic, null);
         const code = project.files.map(f => f.text).join("\n");

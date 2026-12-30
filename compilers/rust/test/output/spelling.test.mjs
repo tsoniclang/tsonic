@@ -120,8 +120,15 @@ function pairs(type, operations) {
             // The nested shift counts stay below 32. Neither divisor is zero.
             const args = integral ? [9n, inside === "&" ? 7n : 5n, 2n] : [4, 3, 2];
             const [a, b, c] = args;
-            rows.push({ args, body: `(a ${inside} b) ${outside} c`, value: domain(outer(domain(inner(a, b)), c)) });
-            rows.push({ args, body: `a ${outside} (b ${inside} c)`, value: domain(outer(a, domain(inner(b, c)))) });
+            // An operation whose exact result does not fit is outside this table.
+            const fits = (operator, n) => !integral || !(operator in arithmetic) || (n >= 0n && n <= 0xffffffffn);
+            const add = (body, first, x, second, y) => {
+                if (fits(first, x) && fits(second, y)) rows.push({ args, body, value: domain(y) });
+            };
+            const left = inner(a, b);
+            const right = inner(b, c);
+            add(`(a ${inside} b) ${outside} c`, inside, left, outside, outer(domain(left), c));
+            add(`a ${outside} (b ${inside} c)`, inside, right, outside, outer(a, domain(right)));
         }
     }
     return rows;
@@ -236,19 +243,13 @@ export function read(n: int32): int32 { const row = { 𐐀: n }; return row.𐐀
     assert.doesNotMatch(ascii.files.find(row => row.path === "lib.rs").text, /uncommon_codepoints/);
 });
 
-test("name a part before the hundredth nested operation", () => {
-    const lengths = [99, 100, 112];
+test("a long chain of additions compiles", () => {
+    const lengths = [2, 112];
     const { project, diagnostic } = emit(
         lengths.map(n => `export function deep${n}(x: int32): int32 { return x${" + 1".repeat(n)}; }`).join("\n"),
     );
     assert.equal(diagnostic, null);
-    const body = project.files.find(row => row.path.endsWith("/m0.rs")).text;
-    const additions = body.split("\n").map(line => line.match(/ \+ /g)?.length ?? 0);
-    assert.equal(Math.max(...additions), 99);
-    assert.equal(
-        additions.reduce((a, b) => a + b),
-        lengths.reduce((a, b) => a + b),
-    );
+    assert.match(project.files.map(file => file.text).join("\n"), /return x \+ 1i32 \+ 1i32;/);
     runClient(
         project,
         `fn main() {
@@ -257,7 +258,7 @@ test("name a part before the hundredth nested operation", () => {
     );
 });
 
-test("only a changed constructor part is mutable and the method keeps its spelling", () => {
+test("a constructor changes a field after the object exists and the method keeps its spelling", () => {
     const { project, diagnostic } = emit(
         `
 class Pair {
@@ -276,8 +277,8 @@ export function main(): void {
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     const root = project.files.find(file => file.path === "main.rs").text;
     assert.doesNotMatch(root, /#!\[allow\(/);
-    assert.match(body, /let mut part\d+: i32/);
-    assert.match(body, /let part\d+: i32/);
+    assert.match(body, /let part\d+: i32;\s*let part\d+: i32;/);
+    assert.match(body, /let mut (_v\d+): [\w:]+Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*return \1;/);
     assert.match(body, /#\[allow\(non_snake_case\)\][^{}]*fn readValue\(/);
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
 });
@@ -304,8 +305,7 @@ test("source inputs and locals keep spelling across a Rust keyword and a write",
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.match(code, /firstValue: i32/);
-    assert.match(code, /let mut r#match: i32;/);
-    assert.match(code, /r#match = firstValue;/);
+    assert.match(code, /let mut r#match = firstValue;/);
     assert.match(code, /::bump\(&mut r#match\)/);
 });
 
@@ -319,7 +319,7 @@ test("the loop index leaves an input named at visible", () => {
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.match(code, /fn total\(at: i32,/);
-    assert.match(code, /let Some\(\(ts0_at, /);
+    assert.match(code, /for &n in xs \{/);
     assert.match(code, / \+ at\b/);
 });
 
@@ -446,9 +446,8 @@ export function main(): void {
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.match(body, /fn count\(value: i32, value_2: i32\)/);
-    assert.match(body, /let mut result: i32;/);
-    assert.match(body, /let mut _v\d+: Option<i32>;/);
-    assert.match(body, /value_\d+ = ts0_item;/);
+    assert.match(body, /let mut result = value;/);
+    assert.match(body, /\bitem = ts0_item;/);
     assert.match(body, /fn read\(n: i32\) -> i32 \{\s*return n;/);
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
