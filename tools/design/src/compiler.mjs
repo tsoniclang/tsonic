@@ -2,17 +2,29 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { fingerprint } from "../../../compilers/shared/bootstrap/integrity.mjs";
 
 const host = process.env.TSONIC_DESIGN_HOST ?? resolve(import.meta.dirname, "../../../compilers/shared");
+const command = "npm --prefix compilers/shared run build";
 const entries = JSON.parse(readFileSync(resolve(host, "package.json"), "utf8")).exports;
-function load(name) {
+
+// An older build reads the files by the rules of its own sources.
+async function current() {
+    const { sources } = JSON.parse(readFileSync(resolve(host, "dist/build.json"), "utf8"));
+    if (sources !== (await fingerprint([resolve(host, "src"), resolve(host, "bootstrap")]))) {
+        throw Error(
+            "The build in " + host + " is older than its sources. Build the shared compiler first with " + command,
+        );
+    }
+}
+
+async function load(name) {
     const entry = entries[name];
     const path = resolve(host, typeof entry === "string" ? entry : entry.import);
     if (!existsSync(path)) {
-        throw Error(
-            "Missing " + path + ". Build the shared compiler first with npm --prefix compilers/shared run build",
-        );
+        throw Error("Missing " + path + ". Build the shared compiler first with " + command);
     }
+    await current();
     return import(pathToFileURL(path));
 }
 
