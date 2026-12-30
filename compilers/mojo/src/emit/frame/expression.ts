@@ -19,6 +19,7 @@ import { IntegerLiteral, TextLiteral, TruthLiteral } from "../../tree/literal.js
 import type { BinaryOperator, UnaryOperator } from "../../tree/operator.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
+import { operatorIs, operatorIsNot, operatorNot } from "../../tree/operator.js";
 
 export type ExpressionId = Id<Expression>;
 
@@ -45,6 +46,21 @@ export function binary(
     right: ExpressionId,
 ): ExpressionId {
     return tree.addExpression(new Binary(operator, left, right));
+}
+
+// The opposite of a condition, without a second `not`.
+export function negated(tree: mut<Tree>, operand: ExpressionId): ExpressionId {
+    const row = tree.expressions.at(operand);
+    if (is<Unary>(row) && row.operator.same(operatorNot)) {
+        return row.operand;
+    }
+    if (is<Binary>(row) && (row.operator.same(operatorIs) || row.operator.same(operatorIsNot))) {
+        const opposite = row.operator.same(operatorIs) ? operatorIsNot : operatorIs;
+        const left = row.left;
+        const right = row.right;
+        return binary(tree, opposite, left, right);
+    }
+    return unary(tree, operatorNot, operand);
 }
 
 export function unary(tree: mut<Tree>, operator: UnaryOperator, operand: ExpressionId): ExpressionId {

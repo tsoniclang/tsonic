@@ -684,10 +684,7 @@ export function finishLoop(frame: mut<Frame>): void {
         const zero = integer(frame.link.tree, 0);
         frame.statement(new Inferred(boundary.signal, zero, false));
     }
-    for (let i: uint32 = 0; i < body.count; i += 1) {
-        const statement = frame.link.tree.statement(body, i);
-        frame.statement(statement);
-    }
+    frame.include(body);
     for (let i: uint32 = 0; i < rowCount(boundary.crossings); i += 1) {
         const edge = rowAt(boundary.crossings, i);
         const signal = reference(frame.link.tree, boundary.signal);
@@ -813,10 +810,7 @@ export function groupTransfer(reading: Reading, frame: mut<Frame>, event: Event,
         rest = frame.end();
     }
     if (rest !== null) {
-        for (let i: uint32 = 0; i < rest.count; i += 1) {
-            const part = frame.link.tree.statement(rest, i);
-            frame.statement(part);
-        }
+        frame.include(rest);
     }
 }
 

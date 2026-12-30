@@ -79,8 +79,11 @@ class Matching {
     chosen: Map<string, string>;
     required: Requirement[];
     input: uint32;
+    // The type of the result is compared.
+    result: boolean;
 
     constructor() {
+        this.result = false;
         this.chosen = new Map<string, string>();
         this.required = [];
         this.input = 0;
@@ -128,6 +131,13 @@ function same(
     }
     if (found.name !== wanted.name) {
         return false;
+    }
+    // Mojo gives a pointer that can write to an input that only reads.
+    if (found.name === "Pointer" && path.len() === 0 && !match.result && found.inputs.len() === 2) {
+        const reading = found.inputs[1].text() === "ImmUntrackedOrigin";
+        if (reading && wanted.inputs[1].text() === "MutUntrackedOrigin") {
+            return same(found.inputs[0], wanted.inputs[0], parameters, match, [0]);
+        }
     }
     for (let position: uint32 = 0; position < found.inputs.len(); position += 1) {
         if (!same(found.inputs[position], wanted.inputs[position], parameters, match, [...path, position])) {
@@ -310,6 +320,7 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, b
     }
     if (declaration.name !== "__init__") {
         match.input = declaration.resultPosition;
+        match.result = true;
         const result =
             row.result === ""
                 ? "NoneType"

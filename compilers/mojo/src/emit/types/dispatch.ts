@@ -414,6 +414,8 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         const first = dispatch.link.program.at(signature.inputs, 0);
         const consume = dispatch.link.program.input(first).content.owned();
         dispatch.incoming(type, memberName(position), consume, gives);
+    } else if (rowCount(rows) === 0) {
+        dispatch.nothing();
     }
     const requirement = dispatch.link.program.requirementAt(type, position);
     const fails = dispatch.link.layout.selected.facts.failures.requirement(requirement);
@@ -593,7 +595,7 @@ export function writeDispatch(link: mut<Link>, type: TypeId): void {
             const own = calling(link, type, true);
             methods.append(link.tree.methods.add(own));
         }
-    } else if (link.layout.outside.gives(type) || rowCount(link.names.callables.of(type)) !== 0) {
+    } else {
         for (let position: uint32 = 0; position < count; position += 1) {
             const signature = requirement(link, type, position);
             const method = requiring(link, type, position, signature);

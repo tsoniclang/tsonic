@@ -31,7 +31,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { FunctionItem } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
-import { operatorEqual, operatorIs, operatorNot } from "../../tree/operator.js";
+import { operatorEqual, operatorIs } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import {
     Evaluate,
@@ -48,7 +48,6 @@ import {
 import { Parameter, conventionChange, conventionOwn, Outcome } from "../../tree/type.js";
 import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import {
-    unary,
     binary,
     type ExpressionId,
     integer,
@@ -60,6 +59,7 @@ import {
     reference,
     take,
     typeValue,
+    negated,
 } from "../frame/expression.js";
 import { containerRelease, ending, hooked, released, releaseProducer, stepRelease } from "./ending.js";
 import { hidden } from "../adapters/hidden.js";
@@ -494,7 +494,7 @@ function writeRunner(link: mut<Link>, looped: boolean): void {
     add(link, inside, new Protect(rest, handler, null));
     let statements = new IdList<Statement>();
     const advance = method0(link.tree, list, "advance");
-    const done = unary(link.tree, operatorNot, advance);
+    const done = negated(link.tree, advance);
     let stop = new IdList<Statement>();
     add(link, stop, jumpBreak);
     const end = link.tree.block(stop);

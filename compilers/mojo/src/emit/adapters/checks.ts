@@ -11,7 +11,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { Choice, type Expression } from "../../tree/expression.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
-import { operatorEqual, operatorLess, operatorLessEqual, operatorNot } from "../../tree/operator.js";
+import { operatorEqual, operatorLess, operatorLessEqual } from "../../tree/operator.js";
 import { Assign, Evaluate, If, type Statement } from "../../tree/statement.js";
 import {
     binary,
@@ -26,7 +26,7 @@ import {
     reference,
     truth,
     typeValue,
-    unary,
+    negated,
 } from "../frame/expression.js";
 import { type Frame, heldChange, heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -70,7 +70,7 @@ export function deviceBound(
     const comparison = check.inclusive ? operatorLessEqual : operatorLess;
     const valid = binary(frame.link.tree, comparison, index, length);
     const test = frame.temporary(valid, false);
-    const invalid = unary(frame.link.tree, operatorNot, test);
+    const invalid = negated(frame.link.tree, test);
     const record = noted(frame, site, 1, "");
     const failure = block(frame.link, new Evaluate(record, true));
     frame.statement(new If(invalid, failure, null));
@@ -136,7 +136,7 @@ function scratch(frame: mut<Frame>, type: TypeId, test: ExpressionId): Expressio
     const storage = frame.temporary(empty, false);
     const value = deviceZero(frame.link, type);
     const fill = invoke1(frame.link.tree, home, value);
-    const invalid = unary(frame.link.tree, operatorNot, test);
+    const invalid = negated(frame.link.tree, test);
     const failure = block(frame.link, new Assign(storage, fill));
     frame.statement(new If(invalid, failure, null));
     return method0(frame.link.tree, storage, "value");

@@ -9,6 +9,7 @@ import type { Tree } from "../../tree/tree.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { type ExpressionId, method0, take, temporaryName } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+import { AbsentLiteral } from "../../tree/literal.js";
 
 // Whether Mojo follows what is in the place: a variable, a field of one, or one of the object that a constructor makes.
 export function followed(tree: Tree, value: ExpressionId): boolean {
@@ -29,7 +30,8 @@ export function movedOut(link: mut<Link>, type: TypeId, place: ExpressionId): Ex
     if (home !== null) {
         return method0(link.tree, home, "take");
     }
-    if (is<Take>(link.tree.expressions.at(place))) {
+    const row = link.tree.expressions.at(place);
+    if (is<Take>(row) || is<AbsentLiteral>(row)) {
         return place;
     }
     return followed(link.tree, place) ? take(link.tree, place) : runtimeCall(link, runtimeTakefrom, place);

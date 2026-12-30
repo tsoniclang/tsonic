@@ -3,7 +3,7 @@ import { type Point, type StatementRef } from "@core/bodies/structure";
 import { decide, handled, disposition } from "../frame/signals.js";
 import { signalLeft, Ordinary } from "@program/targets/control/bodies";
 import { kindNever, kindVoid } from "@types/domains/domains";
-import { reference, type ExpressionId, unary } from "../frame/expression.js";
+import { reference, type ExpressionId, negated } from "../frame/expression.js";
 import {
     type StatementKind,
     Sequence,
@@ -24,7 +24,6 @@ import { valueType } from "../types/typing.js";
 import { required, writeUse } from "../expressions/expression.js";
 import { Error, type borrow, is, type mut } from "@platform/core";
 import { outcomesAt, eventAt } from "../frame/events.js";
-import { operatorNot } from "../../tree/operator.js";
 import { rowAt, rowCount } from "@platform/list";
 import type { Reading } from "../frame/source.js";
 import { needsFrame } from "../../selection/frames.js";
@@ -38,7 +37,7 @@ export function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhaust
         throw new Error("Missing exit for a tested loop");
     }
     decide(reading, frame, test.decision);
-    const stop = unary(frame.link.tree, operatorNot, value);
+    const stop = negated(frame.link.tree, value);
     const event = eventAt(reading.body, exhausted);
     frame.begin();
     if (event.reachable) {

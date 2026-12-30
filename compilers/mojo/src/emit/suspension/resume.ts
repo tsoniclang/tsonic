@@ -22,18 +22,10 @@ import {
     runtimeStepends,
 } from "../../runtime/catalog.js";
 import type { Block } from "../../tree/block.js";
-import {
-    operatorNot,
-    operatorOr,
-    operatorGreater,
-    operatorLessEqual,
-    operatorEqual,
-    operatorAnd,
-} from "../../tree/operator.js";
+import { operatorOr, operatorGreater, operatorLessEqual, operatorEqual, operatorAnd } from "../../tree/operator.js";
 import { runtimeCalls, runtimeCall2, runtimeCall3, applied2 } from "../adapters/apply.js";
 import { stepFrames, closeFrames } from "../types/frames.js";
 import {
-    unary,
     method0,
     truth,
     invoke,
@@ -44,6 +36,7 @@ import {
     method1,
     reference,
     type ExpressionId,
+    negated,
 } from "../frame/expression.js";
 import { absent } from "../../tree/literal.js";
 import { driverClose, closePaused, closeUnopened } from "./close.js";
@@ -55,10 +48,12 @@ import type { Reading } from "../frame/source.js";
 import { ExpressionRef } from "@core/bodies/structure";
 import { Error, is, type uint32, type borrow, type mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { Assign, Return, Evaluate, If, Protect, Variable } from "../../tree/statement.js";
+import { Assign, Return, Evaluate, If, Protect, Variable, type Statement } from "../../tree/statement.js";
 import { Binding } from "../../tree/binding.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { valueType } from "../types/typing.js";
+import type { Id } from "@base/identity/id";
+import { kindNever, kindVoid } from "@types/domains/domains";
 
 export function suspend(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
     const next = frame.destination(wait.resume, active.context);
@@ -117,7 +112,12 @@ export function activeCase(frame: Frame, wait: Suspension): borrow<Resumption, w
     }
     throw new Error("No delivery in the selected suspension context");
 }
-export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension, task: ExpressionId): ExpressionId {
+export function awaitTask(
+    reading: Reading,
+    frame: mut<Frame>,
+    wait: Suspension,
+    task: ExpressionId,
+): ExpressionId | null {
     const active = activeCase(frame, wait);
     const state = headField(frame, "state");
     const loop = frame.loop;
@@ -162,6 +162,8 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     if (type === null) {
         throw new Error("Missing delivery type");
     }
+    const kind = reading.program.types.kind(type);
+    const nothing = kind.same(kindVoid) || kind.same(kindNever);
     const form = valueType(frame.link, type);
     const receiveBinding = frame.link.runtime(runtimeReceived);
     let types = new IdList<Type>();
@@ -186,22 +188,34 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
         (completed === null || !is<Path>(completed))
     ) {
         resume(reading, frame, wait, active);
+        if (nothing) {
+            frame.statement(new Evaluate(received, true));
+            return null;
+        }
         return received;
     }
-    const result = frame.link.tree.bindings.add(new Binding(null));
-    frame.statement(new Variable(result, form, null));
-    const value = reference(frame.link.tree, result);
+    const value = nothing ? null : resultVariable(frame, form);
+    let delivering: Statement = new Evaluate(received, true);
+    if (value !== null) {
+        delivering = new Assign(value, received);
+    }
     if (error !== null && is<Path>(error) && !passThrough(reading, frame, error.transfer)) {
         frame.begin();
-        frame.statement(new Assign(value, received));
+        frame.statement(delivering);
         const body = frame.end();
         const handler = onFailure(reading, frame, error.transfer, null);
         frame.statement(new Protect(body, handler, null));
     } else {
-        frame.statement(new Assign(value, received));
+        frame.statement(delivering);
     }
     resume(reading, frame, wait, active);
     return value;
+}
+
+function resultVariable(frame: mut<Frame>, form: Id<Type>): ExpressionId {
+    const name = frame.link.tree.bindings.add(new Binding(null));
+    frame.statement(new Variable(name, form, null));
+    return reference(frame.link.tree, name);
 }
 export function offer(reading: Reading, frame: mut<Frame>, wait: Suspension, item: ExpressionId): void {
     const active = activeCase(frame, wait);
@@ -304,10 +318,7 @@ export function returning(frame: mut<Frame>, before: uint32, after: uint32): Exp
 export function childBlock(frame: mut<Frame>, before: uint32, body: Block): void {
     const after = frame.mark();
     if (before === after) {
-        for (let i: uint32 = 0; i < body.count; i += 1) {
-            const part = frame.link.tree.statement(body, i);
-            frame.statement(part);
-        }
+        frame.include(body);
         return;
     }
     freshPrefix(frame);
@@ -336,7 +347,7 @@ export function branch(frame: mut<Frame>, first: uint32, middle: uint32, arms: I
 }
 
 export function advanceStep(frame: mut<Frame>, before: uint32, first: ExpressionId, next: Block): void {
-    let advance = unary(frame.link.tree, operatorNot, first);
+    let advance = negated(frame.link.tree, first);
     if (frame.body.canSuspend) {
         let active = atEntry(frame);
         const after = frame.mark();

@@ -19,12 +19,14 @@ import { createList, appendRow, replaceRow, rowAt, rowCount, type List } from "@
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import { contentType, keepType, storeType, runtime1 } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, type Point, type ScopeRef } from "@core/bodies/structure";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
 import type { ClosureId } from "@core/storage/key";
 import { captureCount, endsPlanned, environmentType } from "../types/environment.js";
 import { runtimeKeep } from "../../runtime/catalog.js";
+import { type Outcome, Outcomes, Path } from "@program/targets/control/events";
+import { eventAt, outcomesAt } from "./events.js";
 
 export class Home {
     readonly type: Id<Type> | null;
@@ -155,8 +157,46 @@ function markEnd(work: Work, marks: mut<Uint32Vector>): void {
     }
 }
 
+// The test of a loop leaves the scope of its operands on two ways. An absent operand has nothing to end on its way, and Mojo
+// asks for the end of every value that it follows.
+export function guardTest(link: mut<Link>, body: SelectedBody, decision: Point, storage: mut<List<Home>>): void {
+    const event = eventAt(body, decision);
+    if (!event.reachable) {
+        return;
+    }
+    const rows: borrow<Outcomes | List<Outcomes>> = event.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    let marks = zeros(rowCount(body.bindings));
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const row = outcomesAt(event, i);
+        markCrossed(link, body, row.completed, marks);
+        markCrossed(link, body, row.yes, marks);
+        markCrossed(link, body, row.no, marks);
+    }
+    guard(link, body, marks, storage);
+}
+
+function markCrossed(link: mut<Link>, body: SelectedBody, way: Outcome | null, marks: mut<Uint32Vector>): void {
+    if (way === null || !is<Path>(way)) {
+        return;
+    }
+    const crossed: borrow<List<ScopeRef>> = way.transfer.crossed;
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        const row = body.binding(new BindingRef(body.owner, i));
+        for (let j: uint32 = 0; j < rowCount(crossed); j += 1) {
+            if (row.name === null && row.scope.position === rowAt(crossed, j).position && union(link, row.type)) {
+                marks.replace(i, 1);
+            }
+        }
+    }
+}
+
 export function guardFlagged(link: mut<Link>, body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
     const marks = flagged(cleanup, rowCount(body.bindings));
+    guard(link, body, marks, storage);
+}
+
+function guard(link: mut<Link>, body: SelectedBody, marks: Uint32Vector, storage: mut<List<Home>>): void {
     for (let position: uint32 = 0; position < marks.count(); position += 1) {
         const field = rowAt(storage, position).field;
         const open = rowAt(storage, position).explicitEnd && !rowAt(storage, position).guarded;

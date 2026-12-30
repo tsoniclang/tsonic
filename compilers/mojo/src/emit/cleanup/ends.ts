@@ -10,7 +10,7 @@ import {
 import { dispatched } from "../../layout/union.js";
 import { runtimeUnreached, runtimeTakefrom } from "../../runtime/catalog.js";
 import { Handler, Protect, Assign, If, Evaluate } from "../../tree/statement.js";
-import { reference, invoke0, member, method0, truth, unary, type ExpressionId, take } from "../frame/expression.js";
+import { reference, invoke0, member, method0, truth, type ExpressionId, take, negated } from "../frame/expression.js";
 import { followed, still, movedOut } from "../slots/moved.js";
 import type { Installation } from "../statements/stores.js";
 import { receiver, type Expression } from "../../tree/expression.js";
@@ -23,7 +23,6 @@ import { IdList } from "@base/identity/list";
 import type { InstanceKey, ClosureId } from "@core/storage/key";
 import type { ConstantId } from "@core/storage/constant";
 import { rowAt, rowCount, type List } from "@platform/list";
-import { operatorNot } from "../../tree/operator.js";
 import { foreignCall } from "../adapters/foreign.js";
 import { location } from "../expressions/places.js";
 import { ending, hooked } from "../releases/ending.js";
@@ -188,7 +187,7 @@ export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
         if (change.unless === null) {
             frame.statement(new Assign(target, value));
         } else {
-            const test = unary(frame.link.tree, operatorNot, reads.at(position));
+            const test = negated(frame.link.tree, reads.at(position));
             position += 1;
             frame.begin();
             frame.statement(new Assign(target, value));

@@ -16,18 +16,18 @@ import { checkedOperation, complete, checkAt } from "../statements/exits.js";
 import { decide } from "../frame/signals.js";
 import { kindUnion, kindString, floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
 import { tagged, absence, onlyArm, scalar } from "../../layout/union.js";
-import { operatorNotEqual, operatorNot, operatorIsNot } from "../../tree/operator.js";
+import { operatorNotEqual, operatorIsNot } from "../../tree/operator.js";
 import {
     integer,
     list,
     take,
     binary,
-    unary,
     reference,
     member,
     method0,
     type ExpressionId,
     load,
+    negated,
 } from "../frame/expression.js";
 import { followed, movedOut } from "../slots/moved.js";
 import { Error, type borrow, is, move, type uint32, type mut } from "@platform/core";
@@ -98,7 +98,7 @@ import { fieldAt, identity } from "../../layout/class.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { type Expression, Subscript } from "../../tree/expression.js";
-import { absent } from "../../tree/literal.js";
+import { absent, AbsentLiteral } from "../../tree/literal.js";
 import { Assign, If, Evaluate, Variable } from "../../tree/statement.js";
 import { newObject, runtimeCall2 } from "../adapters/apply.js";
 import { nativeCallee } from "../adapters/foreign.js";
@@ -446,7 +446,7 @@ function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
 
 function writeNegate(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Negate<Use>): ExpressionId | null {
     const value = required(reading, frame, node.value);
-    return unary(frame.link.tree, operatorNot, value);
+    return negated(frame.link.tree, value);
 }
 
 // An operand that the operation only reads. It gets no copy of its own.
@@ -467,7 +467,7 @@ function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, no
     const right = inspected(reading, frame, node.right);
     if (identity(reading.program, reading.body.expression(node.left.expression).type)) {
         const same = runtimeCall2(frame.link, runtimeSameobject, left, right);
-        return node.relation.same(relationEqual) ? same : unary(frame.link.tree, operatorNot, same);
+        return node.relation.same(relationEqual) ? same : negated(frame.link.tree, same);
     }
     const op = relation(node.relation);
     const subject = node.subject;
@@ -553,7 +553,7 @@ function writeShortCircuit(
         return left;
     }
     const result = frame.temporary(left, false);
-    const condition = node.decisive ? unary(frame.link.tree, operatorNot, result) : result;
+    const condition = node.decisive ? negated(frame.link.tree, result) : result;
     const join = new Join(result, id);
     const other = branchValue(reading, frame, join, node.right, taken);
     frame.begin();
@@ -640,6 +640,15 @@ function writeCoalesce(
     reserveBackings(reading, frame, use);
     const result = joinPlace(reading, frame, id, node.fallback);
     const mode = heldAs(frame.link, target, node.fallback.mode);
+    if (is<AbsentLiteral>(frame.link.tree.expressions.at(first))) {
+        // The left side is the constant `null`.
+        const only = branchValue(reading, frame, new Join(result, id), node.fallback, node.installs.no);
+        frame.include(only);
+        if (decision !== null) {
+            complete(reading, frame, decision);
+        }
+        return result === null ? null : exposed(frame.link, result, mode);
+    }
     frame.begin();
     if (node.acquire !== null) {
         complete(reading, frame, node.acquire);
@@ -670,10 +679,7 @@ function afterEmpty(frame: mut<Frame>, value: ExpressionId, body: Block): Block 
     const owner = take(frame.link.tree, value);
     const end = method0(frame.link.tree, owner, "deinit_assert_empty");
     frame.statement(new Evaluate(end, true));
-    for (let i: uint32 = 0; i < body.count; i += 1) {
-        const part = frame.link.tree.statement(body, i);
-        frame.statement(part);
-    }
+    frame.include(body);
     return frame.end();
 }
 
@@ -995,7 +1001,7 @@ export function writeKeys(reading: Reading, frame: mut<Frame>, keys: List<Use>, 
     frame.statement(new Assign(found, hit));
     decide(reading, frame, key.decision);
     if (at + 1 < rowCount(keys)) {
-        const miss = unary(frame.link.tree, operatorNot, found);
+        const miss = negated(frame.link.tree, found);
         frame.begin();
         writeKeys(reading, frame, keys, at + 1, found);
         const rest = frame.end();

@@ -13,8 +13,18 @@ import {
     waitsFor,
 } from "../values/guard.js";
 import { kindVoid } from "@types/domains/domains";
-import { runtimeUnreached } from "../../runtime/catalog.js";
-import { take, invoke0, reference, type ExpressionId, integer, binary, unary, truth } from "../frame/expression.js";
+import { runtimeUnreached, runtimeFailure } from "../../runtime/catalog.js";
+import {
+    take,
+    invoke0,
+    reference,
+    type ExpressionId,
+    integer,
+    binary,
+    truth,
+    negated,
+    method0,
+} from "../frame/expression.js";
 import {
     Producer,
     type Handler as CatchSuite,
@@ -83,12 +93,12 @@ import { Read } from "@core/bodies/expressions";
 import { writeKeys, writeExpression, required, writeUse } from "../expressions/expression.js";
 import { Error, type borrow, is, type uint32, type mut, move } from "@platform/core";
 import { outcomesAt, eventAt } from "../frame/events.js";
-import { operatorOr, operatorEqual, operatorNot } from "../../tree/operator.js";
+import { operatorOr, operatorEqual } from "../../tree/operator.js";
 import type { ConstantId } from "@core/storage/constant";
 import { type List, rowAt, rowCount, appendRow, popRow } from "@platform/list";
 import type { Reading } from "../frame/source.js";
 import { needsFrame } from "../../selection/frames.js";
-import type { Block } from "../../tree/block.js";
+import { Block } from "../../tree/block.js";
 import { request } from "./iteration.js";
 import { writeDestructure, writePatternCheck, writeStore, writeUpdate, writeSplit } from "./updates.js";
 import {
@@ -104,6 +114,9 @@ import { constantChoice, discard, labelTest, lastDecision, settled } from "./cho
 import { IdList } from "@base/identity/list";
 import { movedOut } from "../slots/moved.js";
 import { declareArrow } from "./arrows.js";
+import { guardTest } from "../frame/bindings.js";
+import { absent } from "../../tree/literal.js";
+import { intrinsicOptional } from "../../tree/intrinsic.js";
 
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     if (!reading.body.statement(id).reachable) {
@@ -438,11 +451,14 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
     } else {
         freshPrefix(frame);
     }
+    const test: borrow<Use | null> = node.test;
+    if (test !== null && test.decision !== null) {
+        guardTest(frame.link, reading.body, test.decision, frame.storage);
+    }
     const before = frame.mark();
     frame.begin();
     openLoop(frame, id);
     const step = node.step;
-    const test: borrow<Use | null> = node.test;
     const post = node.testAfterBody;
     if (step === null && !post) {
         frame.begin();
@@ -593,10 +609,7 @@ function writeTry(reading: Reading, frame: mut<Frame>, id: StatementRef, node: P
     frame.pendingReturn = outer;
     if (loops) {
         frame.begin();
-        for (let i: uint32 = 0; i < code.count; i += 1) {
-            const part = frame.link.tree.statement(code, i);
-            frame.statement(part);
-        }
+        frame.include(code);
         if (frame.passes()) {
             frame.statement(jumpBreak);
         }
@@ -606,10 +619,7 @@ function writeTry(reading: Reading, frame: mut<Frame>, id: StatementRef, node: P
         code = frame.end();
     }
     if (finalizer === null || !finishes) {
-        for (let i: uint32 = 0; i < code.count; i += 1) {
-            const part = frame.link.tree.statement(code, i);
-            frame.statement(part);
-        }
+        frame.include(code);
         return;
     }
     const final = inside(reading, frame, finalizer);
@@ -703,23 +713,43 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
         return code;
     }
     const error = choice.error;
-    const name = error === null ? null : frame.name(error);
+    // A handler that waits stands behind the protected body, so the error goes there through a place of its own.
+    const pending = frame.link.tree.bindings.add(new Binding(null));
     const before = frame.mark();
-    const handler = inside(reading, frame, choice.body);
+    frame.begin();
+    const start = frame.written();
+    if (error !== null) {
+        const place = reference(frame.link.tree, pending);
+        const failure = method0(frame.link.tree, place, "take");
+        save(reading, frame, error, failure);
+    }
+    const receiving = frame.written() - start;
+    writeStatement(reading, frame, choice.body);
+    const handler = frame.end();
     const after = frame.mark();
     frame.begin();
     if (before === after) {
-        frame.statement(new Protect(code, new Handler(name, handler), null));
+        const name = error === null ? null : frame.name(error);
+        const suite = new Block(handler.first + receiving, handler.count - receiving);
+        frame.statement(new Protect(code, new Handler(name, suite), null));
         return frame.end();
+    }
+    const name = error === null ? null : frame.link.tree.bindings.add(new Binding("error"));
+    if (error !== null) {
+        const failure = frame.link.runtimeType(runtimeFailure);
+        const form = frame.link.typeOf1(intrinsicOptional, failure);
+        const none = frame.link.tree.addExpression(absent);
+        frame.statement(new Variable(pending, form, none));
     }
     const resumes = returning(frame, before, after);
     const handling = frame.temporary(resumes, false);
-    const protecting = unary(frame.link.tree, operatorNot, handling);
+    const protecting = negated(frame.link.tree, handling);
     frame.begin();
     if (error !== null && name !== null) {
         const caught = reference(frame.link.tree, name);
         const failure = take(frame.link.tree, caught);
-        save(reading, frame, error, failure);
+        const place = reference(frame.link.tree, pending);
+        frame.statement(new Assign(place, failure));
     }
     const yes = truth(frame.link.tree, true);
     frame.statement(new Assign(handling, yes));
@@ -827,18 +857,12 @@ function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         const guarded = frame.end();
         if (before !== last) {
             const resuming = returning(frame, before, last);
-            const start = unary(frame.link.tree, operatorNot, resuming);
+            const start = negated(frame.link.tree, resuming);
             frame.statement(new If(start, guarded, null));
         } else {
-            for (let i: uint32 = 0; i < guarded.count; i += 1) {
-                const part = frame.link.tree.statement(guarded, i);
-                frame.statement(part);
-            }
+            frame.include(guarded);
         }
-        for (let i: uint32 = 0; i < action.count; i += 1) {
-            const part = frame.link.tree.statement(action, i);
-            frame.statement(part);
-        }
+        frame.include(action);
     }
     const step = frame.end();
     childBlock(frame, before, step);
