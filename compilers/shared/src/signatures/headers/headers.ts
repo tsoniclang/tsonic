@@ -53,6 +53,7 @@ import type { Application, ConstructorUse } from "../inputs/kinds.js";
 import { checkApplications } from "../relations/constructor-bounds.js";
 import { coherent } from "../relations/outputs.js";
 import { reserveAlias } from "../types/ranges.js";
+import { checkCaptures } from "../relations/reduction.js";
 import { admitsMethod } from "../relations/conditions.js";
 import { declareLayouts, declareRecords } from "../inputs/origin-paths.js";
 import { typeOrder, type TypeStep } from "../../names/resolution/type-order.js";
@@ -774,6 +775,10 @@ export class HeaderTasks {
             if (!coherent(bindings, headers, bindings.declarationAt(i), reports)) {
                 return false;
             }
+        }
+        let checked = this.view();
+        if (!checkCaptures(bindings, checked, reports)) {
+            return false;
         }
         const count = this.members.conformance.count();
         for (let i: uint32 = 0; i < count; i += 1) {

@@ -419,3 +419,49 @@ for (const [name, source] of [
 ]) {
     test(name, () => assert.equal(client.checkReduction(Buffer.from(source)), "equal"));
 }
+
+for (const [name, text, expected] of [
+    [
+        "an unused opaque constructor pattern cannot determine a capture",
+        'import { typefn } from "lang:comptime"; type Peel<F extends typefn<1>, X> = X extends F<infer T> ? T : never;',
+        "KIND01",
+    ],
+    [
+        "a second injective position determines the same capture",
+        'import { typefn } from "lang:comptime"; class Both<A,B> {} type Peel<F extends typefn<1>, X> = X extends Both<F<infer T>, infer T> ? T : never;',
+        "accepted",
+    ],
+    [
+        "a fixed alternative cannot omit a capture",
+        'import { NonNull } from "lang:capabilities"; type Amb<X> = X extends (infer T extends NonNull) | null ? T : X;',
+        "KIND01",
+    ],
+    [
+        "an unconstrained residual might overlap a fixed arm",
+        "class Cell<X> {} type Amb<X> = Cell<X> extends Cell<infer T | null> ? T : X;",
+        "KIND01",
+    ],
+    [
+        "competing residuals have no unique binding",
+        "class Cell<X> {} type Amb<X> = Cell<X> extends Cell<infer T | infer U> ? T : X;",
+        "KIND01",
+    ],
+    [
+        "a constrained residual excludes the fixed arm",
+        'import { NonNull } from "lang:capabilities"; class Cell<X> {} type Amb<X> = Cell<X> extends Cell<(infer T extends NonNull) | null> ? T : X;',
+        "accepted",
+    ],
+    ["a field supplies a capture", "type Field<X> = X extends { n: infer T } ? T : boolean;", "accepted"],
+    [
+        "a determined output supplies a capture",
+        "interface Source<out T> { get(): T; } type Read<X> = X extends Source<infer T> ? T : boolean;",
+        "accepted",
+    ],
+    [
+        "an ordinary claim argument does not determine a capture",
+        "interface Source<T> { get(): T; } type Read<X> = X extends Source<infer T> ? T : boolean;",
+        "KIND01",
+    ],
+]) {
+    test(name, () => assert.equal(client.checkHeader(Buffer.from(text)), expected));
+}

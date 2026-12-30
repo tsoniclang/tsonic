@@ -1,8 +1,9 @@
+import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { TypeId, TypeRange } from "../rows/type-rows.js";
+import type { TypeId, TypeRange, TypeRow } from "../rows/type-rows.js";
 
 export class Equation implements ImplicitlyCopyable {
     readonly subject: TypeId;
@@ -50,6 +51,14 @@ export class Equations {
             throw new Error("Closed type equations");
         }
         return entry;
+    }
+
+    count(): uint32 {
+        return this.heads.count();
+    }
+
+    head(index: uint32): TypeId {
+        return new Id<TypeRow>(this.heads.leftAt(index));
     }
 
     append(this: mut<Equations>, head: TypeId, row: Equation): void {

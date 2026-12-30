@@ -1,3 +1,6 @@
+import type { Node } from "../../syntax/nodes/node.js";
+import { ConditionalType, Inferred } from "../../syntax/nodes/type-syntax.js";
+import { output } from "./outputs.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -18,6 +21,9 @@ import {
     Application,
     ConstructorType,
     children,
+    UnionType,
+    Claim,
+    Either,
     EquationHead,
     noArguments,
     SelectedCall,
@@ -30,6 +36,192 @@ import {
 } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 import { type Answer, Impossible, Invalid, prove, Proven, Question, Undecided } from "./conditions.js";
+
+class Gather implements ImplicitlyCopyable {
+    readonly begin: uint32;
+    readonly every: boolean;
+
+    constructor(begin: uint32, every: boolean) {
+        this.begin = begin;
+        this.every = every;
+    }
+}
+
+type Search = TypeId | Gather;
+
+// Prove disjointness using the same capability, claim and equality rules as a
+// use of the alias. Unknown does not rule a fixed arm out.
+function excludes(bindings: Bindings, headers: mut<Headers>, request: Question, reports: mut<Reports>): boolean {
+    const mark = headers.claimMark();
+    const answer = prove(bindings, headers, request, reports);
+    headers.rewindClaims(mark);
+    return is<Impossible>(answer);
+}
+
+class Positions {
+    private readonly bindings: borrow<Bindings, bindings>;
+    private headers: mut<Headers, headers>;
+    private reports: mut<Reports, reports>;
+    private equation: Equation;
+    private capture: TypeId;
+
+    constructor(bindings: Bindings, headers: mut<Headers>, row: Equation, capture: TypeId, reports: mut<Reports>) {
+        this.bindings = bindings;
+        this.headers = headers;
+        this.reports = reports;
+        this.equation = row;
+        this.capture = capture;
+    }
+
+    private residual(this: mut<Positions>, choices: TypeRange): boolean {
+        const count = rowCount(this.headers.types().bounds.conditions(this.capture));
+        if (count === 0) {
+            return false;
+        }
+        let found = false;
+        for (let i: uint32 = 0; i < choices.count; i += 1) {
+            const fixed = this.headers.types().argument(choices, i);
+            if (fixed.same(this.capture)) {
+                found = true;
+                continue;
+            }
+            for (let k: uint32 = 0; k < this.equation.captures.count; k += 1) {
+                if (fixed.same(this.headers.types().argument(this.equation.captures, k))) {
+                    return false;
+                }
+            }
+            let apart = false;
+            for (let j: uint32 = 0; !apart && j < count; j += 1) {
+                const test: TypeId = rowAt(this.headers.types().bounds.conditions(this.capture), j).predicate;
+                const question = new Question(fixed, test, noArguments, this.equation.site);
+                apart = excludes(this.bindings, this.headers, question, this.reports);
+            }
+            if (!apart) {
+                return false;
+            }
+        }
+        return found;
+    }
+
+    private descend(term: TypeId, pending: mut<List<Search>>): void {
+        const types = this.headers.types();
+        const shape = types.at(term).shape;
+        if (is<Claim>(shape)) {
+            const owner = types.nominalOwner(shape.contract);
+            for (let i: uint32 = 0; i < types.argumentCount(shape.contract); i += 1) {
+                if (output(this.bindings, owner, i)) {
+                    appendRow<Search>(pending, types.argument(shape.contract, i));
+                }
+            }
+            return;
+        }
+        if (is<Application | ConstructorType | StaticCalculation>(shape)) {
+            return;
+        }
+        const extra = singleChild(shape);
+        if (extra !== null) {
+            appendRow<Search>(pending, extra);
+        }
+        const parts = children(shape);
+        if (parts !== null) {
+            for (let i: uint32 = 0; i < parts.count; i += 1) {
+                appendRow<Search>(pending, types.argument(parts, i));
+            }
+        }
+    }
+
+    determined(this: mut<Positions>): boolean {
+        const site = this.bindings.syntax().span(this.equation.site);
+        let pending = createList<Search>();
+        let answers = createList<boolean>();
+        appendRow<Search>(pending, this.equation.predicate);
+        while (rowCount(pending) !== 0) {
+            if (!this.reports.admitWork(chargeRelation, 1, site)) {
+                return false;
+            }
+            const step = popRow(pending);
+            if (is<Gather>(step)) {
+                let result = step.every;
+                while (rowCount(answers) > step.begin) {
+                    const child = popRow(answers);
+                    result = step.every ? result && child : result || child;
+                }
+                appendRow(answers, result);
+                continue;
+            }
+            if (step.same(this.capture)) {
+                appendRow(answers, true);
+                continue;
+            }
+            const shape = this.headers.types().at(step).shape;
+            if (is<UnionType>(shape)) {
+                const choices: TypeRange = shape.alternatives;
+                const known = this.residual(choices);
+                appendRow(answers, known);
+            } else {
+                appendRow<Search>(pending, new Gather(rowCount(answers), is<Either>(shape)));
+                this.descend(step, pending);
+            }
+        }
+        return popRow(answers);
+    }
+}
+
+function occurrence(bindings: Bindings, headers: Headers, row: Equation, capture: TypeId): Span {
+    const syntax = bindings.syntax();
+    const entry = syntax.production(row.site);
+    if (is<ConditionalType>(entry)) {
+        const root = entry.condition.of(row.site);
+        for (let index = root.position; index < syntax.subtreeEnd(root); index += 1) {
+            const site = new Id<Node>(index);
+            const form = syntax.production(site);
+            if (is<Inferred>(form)) {
+                const actual = headers.typeAt(form.name.of(site));
+                if (actual !== null && actual.same(capture)) {
+                    return syntax.span(site);
+                }
+            }
+        }
+    }
+    return syntax.span(row.site);
+}
+
+// Before a use, require a determining position for each capture in
+// every alternative. Follow only injective positions, public fields
+// and determined claim outputs. A stored union can determine one
+// residual when every fixed arm is excluded by its restrictions.
+// Check exclusions through the normal proof entry without committing
+// trial obligations. Report KIND01 at the first undetermined capture.
+export function checkCaptures(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+    const count = headers.types().equations.count();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const head = headers.types().equations.head(i);
+        let position: uint32 = 0;
+        while (!reports.stopped()) {
+            const row = headers.types().equations.at(head, position);
+            if (row === null) {
+                break;
+            }
+            position += 1;
+            for (let j: uint32 = 0; j < row.captures.count; j += 1) {
+                const capture = headers.types().argument(row.captures, j);
+                let search = new Positions(bindings, headers, row, capture, reports);
+                if (search.determined()) {
+                    continue;
+                }
+                if (reports.stopped()) {
+                    return false;
+                }
+                const site = occurrence(bindings, headers, row, capture);
+                if (!reports.report(Finding.plain(issueKIND01, site, null))) {
+                    return false;
+                }
+                break;
+            }
+        }
+    }
+    return !reports.stopped();
+}
 
 class Build implements ImplicitlyCopyable {
     readonly key: TypeId;
@@ -318,7 +510,7 @@ export function reduce(
     reports: mut<Reports>,
 ): TypeId | null {
     const root = subjectType(application);
-    if (!headers.types().open(root)) {
+    if (!headers.types().open(root) || headers.types().equations.count() === 0) {
         return root;
     }
     let reduction = new Reduction(bindings, headers, subjectScope(application), site, reports);
