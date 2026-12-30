@@ -3,6 +3,8 @@ import { proceed } from "../statements/exits.js";
 import type { Source } from "../frame/source.js";
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { Error, is, type mut, type uint32 } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import { coercedItem } from "./places.js";
 import { array } from "../values/array.js";
 import { IdList } from "@base/identity/list";
 import { kindArray, kindList, kindNever } from "@types/domains/domains";
@@ -10,7 +12,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { type Expression, Field, Initializer as Named, ObjectValue, Variable } from "../../tree/expression.js";
 import { Assign, Declare, Grow, Hold, PushItem, ReserveList } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
-import { Forms, contentType } from "../types/typing.js";
+import { Forms, contentType, valueType } from "../types/typing.js";
 import { fieldPath } from "../../layout/packed.js";
 import { identity } from "../../layout/class.js";
 import { eventAt } from "../frame/events.js";
@@ -76,6 +78,24 @@ export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: b
     frame.assembled = true;
 }
 
+// An item of a list literal waits in a name until all items are there.
+export function heldItem(frame: mut<Frame>, page: Source, element: TypeId, value: ExpressionId): ExpressionId {
+    const name = frame.fresh();
+    let item = new Hold(name, value);
+    if (coercedItem(page, element)) {
+        item.annotation = valueType(frame.tree, new Forms(page.program, page.layout), element);
+    }
+    frame.statement(item);
+    return frame.tree.read(name);
+}
+
+// The value is the binding itself that keeps this use.
+export function savedOwner(frame: Frame, use: Use, value: ExpressionId): boolean {
+    const saved = use.save;
+    const actual = frame.tree.expressionAt(value);
+    return saved !== null && is<Variable>(actual) && actual.name.same(frame.name(saved));
+}
+
 export function installField(
     frame: mut<Frame>,
     page: Source,
@@ -95,15 +115,13 @@ export function installField(
         delivered = deliverUnion(frame, page, field.value, value, member.type);
     }
     const saved = field.value.save;
-    const actual = frame.tree.expressionAt(delivered);
     const form = page.body.form;
     if (kind.same(kindList)) {
         const target = frame.local(receiver);
         frame.statement(new PushItem(target, delivered));
     } else if (
         saved !== null &&
-        is<Variable>(actual) &&
-        actual.name.same(frame.name(saved)) &&
+        savedOwner(frame, field.value, delivered) &&
         rowAt(frame.storage, saved.position).explicitEnd &&
         !(is<ConstructorBody>(form) && form.receiver.position === receiver.position)
     ) {

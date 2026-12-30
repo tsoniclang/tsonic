@@ -103,6 +103,19 @@ export function moduleConstant(frame: mut<Frame>, page: Source, key: Id<ModuleCo
     return frame.expression(new Global(key.position, false, page.layout.lazyConstants.at(key.position) !== 0));
 }
 
+// A named constant stays its own pattern. Text has no constant that a pattern could name.
+export function namedConstant(frame: mut<Frame>, page: Source, key: Use): ExpressionId | null {
+    const source = page.body.expression(key.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    if (!is<Read>(kind) || is<BindingRef>(kind.root) || !page.program.types.kind(source.type).numeric()) {
+        return null;
+    }
+    if (page.layout.selection.constantLoanEscapes(kind.root)) {
+        return null;
+    }
+    return moduleConstant(frame, page, kind.root);
+}
+
 export function location(frame: mut<Frame>, page: Source, place: Location): ExpressionId {
     const root = place.root;
     const value = is<BindingRef>(root) ? frame.local(root) : moduleConstant(frame, page, root);

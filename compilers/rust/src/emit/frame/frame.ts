@@ -107,6 +107,7 @@ export class Frame {
     private choices: uint32;
     private reservations: IdList<Statement>;
     private guardedSaves: PairIndex;
+    private lentArms: PairIndex;
     private direct: PairIndex;
     private flags: PairIndex;
     private flagRows: PairIndex;
@@ -229,6 +230,7 @@ export class Frame {
         this.choices = 0;
         this.reservations = new IdList<Statement>();
         this.guardedSaves = new PairIndex();
+        this.lentArms = new PairIndex();
         this.direct = new PairIndex();
         this.flags = new PairIndex();
         this.flagRows = new PairIndex();
@@ -388,6 +390,17 @@ export class Frame {
         }
         // The declaration is evaluated afresh on each visit to the choice.
         this.pending.append(this.tree.addStatement(new Assign(name, value), 0));
+    }
+    // The owner that the arm of a choice saves is lent, because the other arm lends its value.
+    lendArm(this: mut<Frame>, owner: BindingRef): void {
+        this.lentArms.insert(owner.position, 0, 1);
+    }
+    lentArm(owner: BindingRef): boolean {
+        return this.lentArms.lookup(owner.position, 0) !== null;
+    }
+    // A name that stands before the outermost choice, whose arms give it its value.
+    reserve(this: mut<Frame>, parameter: Parameter): void {
+        this.reservations.append(this.tree.addStatement(new Declare(parameter), 0));
     }
     closeChoice(this: mut<Frame>): void {
         this.choices -= 1;

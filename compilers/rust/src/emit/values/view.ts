@@ -1,15 +1,68 @@
 import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
-import { Error } from "@platform/core";
+import { Error, is } from "@platform/core";
 import { kindSlice } from "@types/domains/domains";
-import { Address, Builtin, type Expression } from "../../tree/expression.js";
+import { Address, Builtin, type Expression, IfValue, TailValue } from "../../tree/expression.js";
+import { Assign } from "../../tree/statement.js";
+import { Parameter } from "../../tree/type.js";
+import { Forms, valueType } from "../types/typing.js";
+import type { TypeId } from "@types/rows/type-rows";
 import { readPath } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 
 import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import type { Use } from "@program/targets/control/events";
-import type { Cast } from "@core/bodies/expressions";
+import { Lend, type Use } from "@program/targets/control/events";
+import type { Cast, Conditional } from "@core/bodies/expressions";
+import { arrives } from "../expressions/construction.js";
+
+// One arm can lend its value while the other owns it. Then the owner is saved before the choice and is lent as well.
+export function lendArms(frame: mut<Frame>, node: Conditional<Use>): void {
+    const first = is<Lend>(node.yes.access);
+    if (first !== is<Lend>(node.no.access)) {
+        const owner = first ? node.no.save : node.yes.save;
+        const mode = first ? node.yes.mode : node.no.mode;
+        if (owner !== null && mode.read()) {
+            frame.lendArm(owner);
+        }
+    }
+}
+
+function lentArm(frame: mut<Frame>, page: Source, type: TypeId, value: ExpressionId): ExpressionId {
+    const name = frame.fresh();
+    const whole = valueType(frame.tree, new Forms(page.program, page.layout), type);
+    if (whole === null) {
+        throw new Error("Missing Rust type for a lent arm");
+    }
+    frame.reserve(new Parameter(name, whole));
+    frame.begin();
+    frame.statement(new Assign(name, value));
+    const block = frame.end();
+    const stored = frame.tree.read(name);
+    const loan = frame.expression(new Address(stored, false, true));
+    return frame.expression(new TailValue(block, loan));
+}
+
+// Both arms have one form: a loan as soon as one of them is a loan.
+export function sameForm(
+    frame: mut<Frame>,
+    page: Source,
+    node: Conditional<Use>,
+    type: TypeId,
+    arms: IfValue,
+): ExpressionId {
+    const first = arms.yes;
+    if (first === null) {
+        throw new Error("Missing first arm of a choice");
+    }
+    const lent = frame.tree.isReference(first);
+    if (lent === frame.tree.isReference(arms.no) || !arrives(page, node.yes) || !arrives(page, node.no)) {
+        return frame.expression(arms);
+    }
+    const yes = lent ? first : lentArm(frame, page, type, first);
+    const no = lent ? lentArm(frame, page, type, arms.no) : arms.no;
+    return frame.expression(new IfValue(arms.test, yes, no));
+}
 
 export function view(frame: mut<Frame>, page: Source, row: Cast<Use>, value: ExpressionId): ExpressionId {
     const key = row.delivery;

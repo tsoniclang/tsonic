@@ -98,7 +98,7 @@ import {
 } from "@program/targets/control/events";
 import { Evaluate, Hold } from "../../tree/statement.js";
 import { convertUnion, deliverUnion, readMember, storedView, test, widen } from "../values/union.js";
-import { view } from "../values/view.js";
+import { lendArms, sameForm, view } from "../values/view.js";
 import { zeroArray } from "../values/array.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -112,7 +112,7 @@ import { environmentName } from "../../layout/environment.js";
 import { arrowPath, closureName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { captureSlot } from "../types/environment.js";
-import { Forms, valueType } from "../types/typing.js";
+import { Forms } from "../types/typing.js";
 import { invocationEffect, plain } from "../adapters/plain.js";
 import { placeText } from "../frame/link.js";
 import { ArmSource, common, selectArm } from "../values/arm.js";
@@ -125,6 +125,8 @@ import {
     appendRange,
     completeReceiver,
     installField,
+    heldItem,
+    savedOwner,
     installGroup,
     arrives,
     openList,
@@ -133,7 +135,6 @@ import {
 import {
     bindValue,
     borrowPlace,
-    coercedItem,
     indexedPlace,
     observe,
     ownerValue,
@@ -230,11 +231,12 @@ function finishUse(
         }
     }
     let delivered = actual;
+    const lentArm = temporary !== null && frame.lentArm(temporary);
+    const lends = lentArm || (is<Lend>(use.access) && is<Immediate>(use.activation));
     if (temporary !== null) {
         const saved = page.body.binding(temporary);
         const saveOwner =
-            is<Lend>(use.access) &&
-            is<Immediate>(use.activation) &&
+            lends &&
             saved.mode.owned() &&
             saved.storage.conditional &&
             (page.layout.pointer(saved.type, use.mode) ||
@@ -256,7 +258,7 @@ function finishUse(
             proceed(frame, page, conversion);
         }
     }
-    if (temporary !== null && is<Lend>(use.access) && is<Immediate>(use.activation)) {
+    if (temporary !== null && lends) {
         const home = page.body.binding(temporary);
         if (home.mode.owned() && page.layout.pointer(home.type, use.mode)) {
             if (use.mode.mutable()) {
@@ -554,10 +556,12 @@ function writeConditional(
     const test = frame.crossValue(at, condition, false);
     testEdges(frame, page, at);
     frame.openChoice();
+    lendArms(frame, node);
     const yes = arm(frame, page, node.yes, node.installs.yes, id);
     const no = arm(frame, page, node.no, node.installs.no, id);
+    const type = page.body.expression(id).type;
+    const result = sameForm(frame, page, node, type, new IfValue(test, yes, no));
     frame.closeChoice();
-    const result = frame.expression(new IfValue(test, yes, no));
     return afterValue(frame, page, result, at);
 }
 
@@ -993,16 +997,12 @@ function listLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: C
             if (open) {
                 installField(frame, page, node.receiver, part, value);
             } else {
-                const saved = frame.fresh();
                 const type = page.body.binding(node.receiver).type;
                 const element = page.program.types.argument(type, 0);
                 const delivered = deliverUnion(frame, page, part.value, value, element);
-                let item = new Hold(saved, delivered);
-                if (coercedItem(page, element)) {
-                    item.annotation = valueType(frame.tree, new Forms(page.program, page.layout), element);
-                }
-                frame.statement(item);
-                prefix.append(frame.tree.read(saved));
+                // A later item that fails ends a saved owner itself, so the list takes that owner at the end.
+                const own = savedOwner(frame, part.value, delivered);
+                prefix.append(own ? delivered : heldItem(frame, page, element, delivered));
                 proceed(frame, page, part.install);
             }
         } else if (is<AppendRange<Use>>(part)) {
