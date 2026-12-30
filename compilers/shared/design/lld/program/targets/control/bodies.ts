@@ -572,7 +572,7 @@ export class Storage {
     readonly interfaceLoan: boolean;
     /** [lld] Aliases must observe the same mutable cell. Capturing a value alone does not require one. */
     readonly sharedCell: boolean;
-    /** [lld] A selected closure captures this binding. */
+    /** [lld] A selected closure holds a loan of this binding. Taking an owned value into a capture gives it independent storage. */
     readonly captured: boolean;
     /** [lld] A write to the same occupant can follow capture, including on another loop visit. */
     readonly changedAfterCapture: boolean;

@@ -34,6 +34,11 @@ import type { Initializations } from "./exits.js";
  * Mark the backing of a result as escaping.
  */
 export class SlotState {
+    /** [lld]
+     * A closure holds a loan of the binding. Owned capture inputs count
+     * their read or move at acquisition and do not share the source.
+     * A later owned capture cannot erase another closure's loan.
+     */
     captured: boolean;
     changed: boolean;
     conditional: boolean;

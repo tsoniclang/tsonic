@@ -53,7 +53,7 @@ Each row gives the guarantee that would be lost with an ordinary call.
 | `MustNotSuspend` | Reject every live marked owner at suspension, including during cleanup. A lint cannot enforce this. |
 | Scalar units and unfilled memory | Check constant one-unit conversions early and prove fill before observation. |
 | Native effects | Even bodyless calls require checked retention, callback, thread, failure and safety contracts. |
-| Place transfer | Exchange preserves separate old and new loan origins. A split grants disjoint mutable halves without general alias permission. |
+| Place transfer | Exchange combines the origins of the inputs for both outputs. A whole assignment installs the origins of its new value. A split grants disjoint mutable halves without general alias permission. |
 
 ## Level of the checked program
 
