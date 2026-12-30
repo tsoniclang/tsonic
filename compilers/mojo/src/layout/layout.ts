@@ -137,7 +137,7 @@ export class Layout {
             const number = order.at(i);
             if (number >= bodies.instances) {
                 const key = new Id<ClosureKey>(number - bodies.instances);
-                environments.capture(key, parameters.reads, parameters.changes, releasing);
+                environments.capture(program, key, parameters.reads, parameters.changes, releasing);
             }
         }
         this.parameters = move(parameters);

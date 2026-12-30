@@ -6,7 +6,7 @@ import { Read } from "@core/bodies/expressions";
 import { required } from "../expressions/expression.js";
 import { maybeValue } from "../values/arm.js";
 import { operatorLess } from "../../tree/operator.js";
-import { readInput, deliveredType, projectField, save } from "../expressions/places.js";
+import { readInput, deliveredType, projectField, settle } from "../expressions/places.js";
 import { unionInput } from "../values/union.js";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
@@ -266,7 +266,7 @@ export function splitOwner(
                 open = false;
             }
             const item = runtimeCall2(frame.link, part.rest ? runtimeTailof : runtimeTakeelement, view, index);
-            save(reading, frame, binding, item);
+            settle(reading, frame, binding, item);
         }
         if (part.rest) {
             rest = true;
@@ -283,7 +283,7 @@ export function splitOwner(
     const remainder = rest
         ? runtimeCall2(frame.link, runtimeSkippedof, view, intervals)
         : runtimeCall3(frame.link, runtimeSkippedfrom, view, intervals, end);
-    save(reading, frame, skipped, remainder);
+    settle(reading, frame, skipped, remainder);
     const moved = movedOut(frame.link, type, owner);
     const dynamic = reading.program.types.kind(type).same(kindList);
     const empty = runtimeCall(frame.link, dynamic ? runtimeSpentlist : runtimeForget, moved);
@@ -335,7 +335,7 @@ function bindOwnedParts(reading: Reading, frame: mut<Frame>, node: Destructure<U
         const field = part.field ?? i;
         if (binding !== null) {
             unnamed.replace(field, 0);
-            save(reading, frame, binding, values.at(field));
+            settle(reading, frame, binding, values.at(field));
         }
         complete(reading, frame, part.acquire);
     }
@@ -393,7 +393,7 @@ export function bindParts(reading: Reading, frame: mut<Frame>, node: Destructure
                 const target = reading.body.binding(binding).type;
                 item = maybeValue(frame, element, target, there, item);
             }
-            save(reading, frame, binding, item);
+            settle(reading, frame, binding, item);
         }
         complete(reading, frame, part.acquire);
     }

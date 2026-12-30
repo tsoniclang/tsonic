@@ -478,12 +478,20 @@ export class Code {
                     this.text.out.text(", ");
                 }
                 const binding = this.tree.bindings.item(row.bindings, i);
-                this.name(binding);
+                if (this.tree.used(binding)) {
+                    this.name(binding);
+                } else {
+                    this.text.out.text("_");
+                }
             }
             this.text.out.text(" = ");
             return this.expression(row.value, choiceStrength);
         }
         if (is<Inferred>(row)) {
+            if (!this.tree.used(row.binding)) {
+                this.text.out.text("_ = ");
+                return this.expression(row.value, choiceStrength);
+            }
             this.text.out.text(row.reference ? "ref " : "var ");
             this.name(row.binding);
             this.text.out.text(" = ");
@@ -505,7 +513,7 @@ export class Code {
             const mark = this.text.names.enter();
             const binding = row.binding;
             this.text.out.text("for ");
-            if (binding === null) {
+            if (binding === null || !this.tree.used(binding)) {
                 this.text.out.text("_");
             } else {
                 this.declare(binding);
@@ -533,6 +541,11 @@ export class Code {
     }
 
     private variable(this: mut<Code>, row: Variable): void {
+        const given = row.value;
+        if (given !== null && !this.tree.used(row.binding)) {
+            this.text.out.text("_ = ");
+            return this.expression(given, choiceStrength);
+        }
         this.text.out.text("var ");
         this.name(row.binding);
         this.text.out.text(": ");
@@ -639,7 +652,7 @@ export class Code {
             this.text.out.text("except");
             const mark = this.text.names.enter();
             const error = handler.error;
-            if (error !== null) {
+            if (error !== null && this.tree.used(error)) {
                 this.text.out.text(" ");
                 this.declare(error);
                 this.name(error);

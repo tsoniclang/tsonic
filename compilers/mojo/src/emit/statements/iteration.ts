@@ -57,7 +57,7 @@ import { operatorGreaterEqual, operatorAdd, operatorIs } from "../../tree/operat
 import { writeUse, required } from "../expressions/expression.js";
 import { loanForm } from "../../layout/loan.js";
 import { lentValue } from "../values/arm.js";
-import { save } from "../expressions/places.js";
+import { save, settle } from "../expressions/places.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { movedOut } from "../slots/moved.js";
 import { writeStatement } from "./statement.js";
@@ -215,7 +215,7 @@ export function deliver(
         const held = heldAs(frame.link, type, mode);
         value = exposed(frame.link, value, held);
     }
-    save(reading, frame, loop.item, value);
+    settle(reading, frame, loop.item, value);
     complete(reading, frame, loop.deliver.point);
 }
 

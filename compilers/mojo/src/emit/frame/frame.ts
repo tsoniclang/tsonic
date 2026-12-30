@@ -139,6 +139,10 @@ export class Frame {
     loop: ExpressionId | null;
     pendingReturn: ReturnSlot | null;
     aliasesUsed: Uint32Vector;
+    // By binding: one for a capture that stands in a Keep.
+    captured: Uint32Vector;
+    // By binding: one if its name is a native reference and not a pointer.
+    references: Uint32Vector;
     outer: Uint32Vector;
     environment: ExpressionId | null;
     private segments: Uint32Vector;
@@ -161,7 +165,7 @@ export class Frame {
     }
     kept(id: BindingRef): boolean {
         if (this.aliases.at(id.position) !== 0) {
-            return this.body.binding(id).storage.movesOutOfCapture;
+            return this.captured.at(id.position) !== 0;
         }
         return rowAt(this.storage, id.position).guarded || this.outer.at(id.position) !== 0;
     }
@@ -260,6 +264,8 @@ export class Frame {
         this.names = zeros(rowCount(body.bindings));
         this.aliases = zeros(rowCount(body.bindings));
         this.aliasesUsed = zeros(rowCount(body.bindings));
+        this.references = zeros(rowCount(body.bindings));
+        this.captured = zeros(rowCount(body.bindings));
         this.outer = zeros(rowCount(body.bindings));
         this.statements = new IdList<Statement>();
         this.prefix = new IdList<Statement>();
@@ -335,7 +341,7 @@ export class Frame {
             value = method0(this.link.tree, raw, "at");
             this.link.tree.markKept(value, raw);
         }
-        if (this.aliases.at(id.position) !== 0) {
+        if (this.aliases.at(id.position) !== 0 || this.references.at(id.position) !== 0) {
             return value;
         }
         const held = heldAs(this.link, row.type, row.mode);

@@ -14,7 +14,7 @@ import {
     type Pending,
 } from "@program/targets/control/events";
 import { type List, rowAt, rowCount } from "@platform/list";
-import { reserveHome, save } from "../expressions/places.js";
+import { reserveHome, settle } from "../expressions/places.js";
 import { is, type borrow, type uint32, Error, type mut } from "@platform/core";
 import { type StatementRef, sameNode, type Point } from "@core/bodies/structure";
 import { Sequence } from "@core/bodies/statements";
@@ -71,7 +71,7 @@ export function preserve(
             const type = reading.body.binding(payload).type;
             const held =
                 waiting.mode.owned() && followed(frame.link.tree, value) ? movedOut(frame.link, type, value) : value;
-            save(reading, frame, payload, held);
+            settle(reading, frame, payload, held);
         }
     }
     const context = integer(frame.link.tree, arrival.context + 1);

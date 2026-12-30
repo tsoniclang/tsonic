@@ -10,7 +10,7 @@ import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
 import { method0, integer, binary, negated } from "../frame/expression.js";
 import { Destructure, PatternCheck, Store, Update, Split } from "@core/bodies/statements";
 import { Impossible, type Outcome, type Suspension, type Use } from "@program/targets/control/events";
-import { save } from "../expressions/places.js";
+import { save, settle } from "../expressions/places.js";
 import { If } from "../../tree/statement.js";
 import { type Frame } from "../frame/frame.js";
 import { counted, viewed } from "../adapters/view.js";
@@ -36,7 +36,7 @@ export function writeDestructure(reading: Reading, frame: mut<Frame>, id: Statem
     const count = node.count;
     if (count !== null) {
         const size = counted(frame.link, base);
-        save(reading, frame, count, size);
+        settle(reading, frame, count, size);
     }
     const skipped = node.skipped;
     if (skipped !== null && node.source.mode.owned()) {
@@ -73,7 +73,7 @@ export function writePatternCheck(
         const target = reading.body.binding(delivery.binding).type;
         const taken = movedOut(frame.link, union, input);
         const value = union.same(target) ? taken : armOut(frame.link, union, target, taken);
-        save(reading, frame, delivery.binding, value);
+        settle(reading, frame, delivery.binding, value);
         complete(reading, frame, delivery.acquire);
     }
 }
@@ -94,7 +94,7 @@ export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef
         const row = reading.body.binding(previous.saved);
         const copy = row.mode.owned() && !plainType(reading.program, row.type);
         const old = copy ? method0(frame.link.tree, place, "copy") : place;
-        save(reading, frame, previous.saved, old);
+        settle(reading, frame, previous.saved, old);
         complete(reading, frame, previous.old);
     }
     const condition = node.condition;
@@ -182,8 +182,8 @@ export function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef
     checkSplit(reading, frame, node.begin, base, point);
     const view = viewed(frame.link, type, base);
     const left = runtimeCall2(frame.link, runtimeFirstpart, view, point);
-    save(reading, frame, node.left, left);
+    settle(reading, frame, node.left, left);
     const right = runtimeCall2(frame.link, runtimeSecondpart, view, point);
-    save(reading, frame, node.right, right);
+    settle(reading, frame, node.right, right);
     complete(reading, frame, node.end);
 }

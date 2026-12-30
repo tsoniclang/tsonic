@@ -11,6 +11,8 @@ import {
     save,
     projectField,
     backingOwner,
+    settle,
+    called,
 } from "./places.js";
 import { checkedOperation, complete, checkAt } from "../statements/exits.js";
 import { decide } from "../frame/signals.js";
@@ -174,7 +176,12 @@ function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: bool
     if (use.convert !== null) {
         complete(reading, frame, use.convert);
     }
-    return scalar(reading.program.types.kind(node.type)) ? frame.answered(start, result) : result;
+    if (scalar(reading.program.types.kind(node.type))) {
+        return frame.answered(start, result);
+    }
+    return is<Call<Use, Invocation>>(kind) && saved === null
+        ? called(frame, node.type, use.mode, start, result)
+        : result;
 }
 
 export function writeExpression(
@@ -707,7 +714,7 @@ function writeConstruct(
     let fields = new IdList<Expression>();
     if (collection) {
         const value = filled(frame, type);
-        save(reading, frame, node.receiver, value);
+        settle(reading, frame, node.receiver, value);
     } else {
         frame.link.initializers.append(type);
     }
@@ -920,9 +927,11 @@ function writeWait(
         const edges = outcomesAt(event, frame.contextAt(event));
         const pending = is<Path>(edges.completed);
         const child = pending ? frame.temporary(value, false) : value;
+        const start = frame.written();
         complete(reading, frame, node.task.observe);
         complete(reading, frame, node.task.handoff);
-        const given = pending ? take(frame.link.tree, child) : child;
+        const type = reading.body.expression(node.task.expression).type;
+        const given = pending ? take(frame.link.tree, child) : called(frame, type, node.task.mode, start, child);
         return awaitTask(reading, frame, node.waiting, given);
     }
     const task = required(reading, frame, node.task);

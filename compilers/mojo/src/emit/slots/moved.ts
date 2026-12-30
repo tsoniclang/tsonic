@@ -23,12 +23,12 @@ export function still(program: Program, type: TypeId): boolean {
 
 // `x^`, or the value out of a place that Mojo does not follow. The moves of a few types are not written.
 export function movedOut(link: mut<Link>, type: TypeId, place: ExpressionId): ExpressionId {
-    if (still(link.program, type)) {
-        return place;
-    }
     const home = link.tree.keptIn(place);
     if (home !== null) {
         return method0(link.tree, home, "take");
+    }
+    if (still(link.program, type)) {
+        return place;
     }
     const row = link.tree.expressions.at(place);
     if (is<Take>(row) || is<AbsentLiteral>(row)) {

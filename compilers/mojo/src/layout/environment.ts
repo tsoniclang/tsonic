@@ -2,7 +2,9 @@ import { Host } from "@program/targets/control/bodies";
 import type { Input } from "@core/storage/signature";
 import { Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { createList, appendRow, type List, rowAt, rowCount } from "@platform/list";
+import type { Program } from "@program/rows/program";
 import type { Releasing } from "./release.js";
+import { plainType } from "./shape.js";
 import { PairIndex } from "@base/identity/pair-index";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClosureId } from "@core/storage/key";
@@ -29,13 +31,17 @@ export class Environments {
     private readonly facts: borrow<Selection, selection>;
     private plans: List<CaptureConvention>;
     private positions: PairIndex;
+    // By closure and capture: what a call of a function that is called once takes. The function value can also end without a call.
+    private taken: PairIndex;
     constructor(selection: Selection) {
         this.plans = createList<CaptureConvention>();
         this.positions = new PairIndex();
+        this.taken = new PairIndex();
         this.facts = selection;
     }
     capture(
         this: mut<Environments>,
+        program: Program,
         key: ClosureId,
         reads: Uint32Vector,
         changes: Uint32Vector,
@@ -51,6 +57,11 @@ export class Environments {
             const slot = rowAt(captures, i);
             const type = slot.type;
             const own = slot.content.owned();
+            if (own && program.callableOnce(program.closure(key).type)) {
+                if (!plainType(program, type) || releasing.has(type)) {
+                    this.taken.insert(key.position, i, 1);
+                }
+            }
             if ((!own && !slot.content.mutable()) || reads.at(type.position) !== 0) {
                 read = true;
             }
@@ -79,6 +90,9 @@ export class Environments {
         return rowAt(this.plans, position);
     }
     kept(id: ClosureId, position: uint32): boolean {
+        if (this.taken.lookup(id.position, position) !== null) {
+            return true;
+        }
         const number = this.facts.facts.bodies.closure(id);
         if (!this.facts.facts.index.body(number)) {
             return false;

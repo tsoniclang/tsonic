@@ -5,7 +5,7 @@ import type { Reading } from "../frame/source.js";
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 import type { Use } from "@program/targets/control/events";
-import { save } from "../expressions/places.js";
+import { settle } from "../expressions/places.js";
 import type { Split } from "@core/bodies/statements";
 import type { mut } from "@platform/core";
 import { runtimeFirstpart, runtimePartbounds, runtimeSafepart } from "../../runtime/catalog.js";
@@ -60,7 +60,7 @@ export function deviceSplit(
     const range = deviceResult(frame, site, check, 1);
     const start = member(frame.link.tree, range, "start");
     const low = runtimeCall2(frame.link, runtimeFirstpart, view, start);
-    save(reading, frame, node.left, low);
+    settle(reading, frame, node.left, low);
     const high = runtimeCall2(frame.link, runtimeSafepart, view, range);
-    save(reading, frame, node.right, high);
+    settle(reading, frame, node.right, high);
 }

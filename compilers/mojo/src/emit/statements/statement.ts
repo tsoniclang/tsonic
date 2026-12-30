@@ -61,7 +61,7 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
-import { readInput, deliveredType, reserveHome, save } from "../expressions/places.js";
+import { readInput, deliveredType, reserveHome, settle } from "../expressions/places.js";
 import {
     Inferred,
     Assign,
@@ -297,7 +297,7 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
         const loan = !target.mode.owned() && !target.mode.mutable();
         const operand = loan ? readInput(reading, frame, initial, value) : value;
         const given = unionInput(frame, input, target.type, target.mode.owned(), operand);
-        save(reading, frame, node.binding, given);
+        settle(reading, frame, node.binding, given);
         if (!samePoint(initial.handoff, node.complete)) {
             complete(reading, frame, initial.handoff);
         }
@@ -721,7 +721,15 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
     if (error !== null) {
         const place = reference(frame.link.tree, pending);
         const failure = method0(frame.link.tree, place, "take");
-        save(reading, frame, error, failure);
+        const home = rowAt(frame.storage, error.position);
+        const type = home.type;
+        if (type === null || home.field !== null || frame.kept(error)) {
+            settle(reading, frame, error, failure);
+        } else {
+            // No statement outside of the handler reads the error, so its name stands in the handler.
+            const name = frame.name(error);
+            frame.statement(new Variable(name, type, failure));
+        }
     }
     const receiving = frame.written() - start;
     writeStatement(reading, frame, choice.body);

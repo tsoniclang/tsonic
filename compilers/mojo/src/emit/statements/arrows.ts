@@ -8,7 +8,7 @@ import { captureValues } from "../expressions/expression.js";
 import { captureCount, makeEnvironment } from "../types/environment.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
-import { save } from "../expressions/places.js";
+import { settle } from "../expressions/places.js";
 
 // An arrow whose every use is a direct call is its function and, for captures, the struct with them.
 export function declareArrow(
@@ -25,6 +25,6 @@ export function declareArrow(
     const values = captureValues(reading, frame, kind);
     if (captureCount(frame.link, arrow) !== 0) {
         const environment = makeEnvironment(frame, arrow, values);
-        save(reading, frame, node.binding, environment);
+        settle(reading, frame, node.binding, environment);
     }
 }

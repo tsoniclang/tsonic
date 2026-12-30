@@ -11,7 +11,7 @@ import {
     type Location,
     type Use,
 } from "@program/targets/control/events";
-import { heldValue, heldAs, holding, type Frame } from "../frame/frame.js";
+import { heldValue, heldAs, holding, type Frame, exposed } from "../frame/frame.js";
 import { type borrow, is, type uint32, type mut } from "@platform/core";
 import { CallSignature } from "@core/storage/signature";
 import { PackedValue, insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
@@ -34,7 +34,7 @@ import { kindUnion, kindArray, kindList } from "@types/domains/domains";
 import { widenValue, copiedArm, lentValue } from "../values/arm.js";
 import type { Reading } from "../frame/source.js";
 import { rowAt, rowCount } from "@platform/list";
-import type { TypeId } from "@types/rows/type-rows";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { fieldName, fieldAt } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { scalar } from "../../layout/union.js";
@@ -51,6 +51,7 @@ import {
     typeValue,
     invoke0,
     type ExpressionId,
+    take,
 } from "../frame/expression.js";
 import { BindingRef } from "@core/bodies/structure";
 import { storageType } from "../frame/bindings.js";
@@ -140,12 +141,51 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
 }
 
 export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
+    settle(reading, frame, id, value);
+    return frame.local(id);
+}
+
+// The call runs before the ends that follow it, so its result gets a name in front of them.
+export function called(
+    frame: mut<Frame>,
+    type: TypeId,
+    mode: PassingMode,
+    start: uint32,
+    value: ExpressionId,
+): ExpressionId {
+    if (frame.written() === start) {
+        return value;
+    }
+    const held = heldAs(frame.link, type, mode);
+    const given = holding(frame.link, value, held);
+    const name = frame.answered(start, given);
+    if (name.same(given)) {
+        return value;
+    }
+    const place = exposed(frame.link, name, held);
+    return mode.owned() && !still(frame.link.program, type) ? take(frame.link.tree, place) : place;
+}
+
+// The loan is never put anywhere else, and its place needs no new evaluation.
+function staysPlace(reading: Reading, frame: Frame, id: BindingRef, value: ExpressionId): boolean {
+    const row = reading.body.binding(id);
+    const form = frame.link.tree.form(value);
+    return (
+        !row.mutable &&
+        frame.outer.at(id.position) === 0 &&
+        !frame.link.inDevice() &&
+        (form.followed || form.projection !== null)
+    );
+}
+
+// Without the name that `save` gives, so that a local that nothing reads has no name in the output.
+export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     const binding = reading.body.binding(id);
     const form = rowAt(frame.storage, id.position);
     const type = form.type;
     if (type === null) {
         frame.bind(id, value);
-        return value;
+        return;
     }
     const held = heldAs(frame.link, binding.type, binding.mode);
     const given = holding(frame.link, value, held);
@@ -166,13 +206,17 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
         frame.statement(new Assign(place, given));
     } else {
         const name = frame.name(id);
-        if (!held.same(heldValue)) {
+        if (!held.same(heldValue) && staysPlace(reading, frame, id, value)) {
+            // Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. A reference does not do
+            // that.
+            frame.references.replace(id.position, 1);
+            frame.statement(new Inferred(name, value, true));
+        } else if (!held.same(heldValue)) {
             frame.statement(new Inferred(name, given, false));
         } else {
             frame.statement(new Variable(name, type, given));
         }
     }
-    return frame.local(id);
 }
 
 export function location(reading: Reading, frame: mut<Frame>, place: Location): ExpressionId {

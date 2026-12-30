@@ -37,16 +37,22 @@ struct Packed[T: Movable, alignment: Int, high: Int, low: Int](Copyable, Movable
         _store(placeas[Array[UInt8, Self.extent]](self.data), at, value)
 
 
-# A source can have unwritten padding between the fields of a record. Reflection gives the fields of the native type. Numbers
-# and arrays have no named fields, so their bytes go whole.
+# Mojo chooses an overload before it knows the type of a field, so one function asks reflection for the native type.
+comptime _whole[name: StaticString]: Bool = (
+    name == "std.builtin.bool.Bool" or name.startswith("std.simd.SIMD[")
+    or name.startswith("std.collections.array.Array[")
+)
+
+
+# A record can have unwritten padding between its fields, so its fields go one by one. A number has no padding. An array goes
+# whole, also the gaps between the fields of its records: the bytes are only stored, and nothing reads or compares a gap.
 @always_inline
 def _leaves[D: Int, S: Int, T: AnyType](
     mut dest: Array[UInt8, D], start: Int, source: Array[UInt8, S], offset: Int,
     shape: _Shape[T],
 ):
     comptime layout = reflect[T]
-    comptime name = layout.base_name()
-    comptime if name == "SIMD" or name == "Bool" or name == "Array":
+    comptime if _whole[layout.name[qualified_builtins=True]()]:
         comptime for i in range(size_of[T]()):
             dest[start + i] = source[offset + i]
     else:

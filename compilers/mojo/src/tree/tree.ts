@@ -44,6 +44,8 @@ export class Tree {
     private texts: PairIndex;
     // The Keep behind an expression that shows its content.
     private keeps: PairIndex;
+    // The names that an expression uses.
+    private uses: PairIndex;
     parameters: Rows<Parameter>;
     fields: Rows<StructField>;
     methods: Rows<Method>;
@@ -65,6 +67,7 @@ export class Tree {
         this.forms = new Arena<NativeForm>();
         this.texts = new PairIndex();
         this.keeps = new PairIndex();
+        this.uses = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.fields = new Rows<StructField>();
         this.methods = new Rows<Method>();
@@ -75,6 +78,9 @@ export class Tree {
         this.notes = new Rows<Deprecation>();
     }
 
+    used(binding: Id<Binding>): boolean {
+        return this.uses.lookup(binding.position, 0) !== null;
+    }
     markText(this: mut<Tree>, binding: Id<Binding>): void {
         this.texts.insert(binding.position, 0, 1);
     }
@@ -96,6 +102,7 @@ export class Tree {
         let projection: Load | null = null;
         if (is<Reference>(row)) {
             text = this.texts.lookup(row.binding.position, 0) !== null;
+            this.uses.insert(row.binding.position, 0, 1);
         } else if (is<Choice>(row)) {
             text = this.form(row.yes).staticText && this.form(row.no).staticText;
         } else if (is<Member>(row)) {

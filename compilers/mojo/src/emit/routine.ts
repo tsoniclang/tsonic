@@ -1,4 +1,4 @@
-import { save } from "./expressions/places.js";
+import { settle } from "./expressions/places.js";
 import { movedOut } from "./slots/moved.js";
 import { heldAs, exposed, type Frame } from "./frame/frame.js";
 import type { Reading } from "./frame/source.js";
@@ -108,6 +108,9 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
             const held = heldAs(frame.link, row.type, row.mode);
             const captured = exposed(frame.link, field, held);
             frame.bind(capture, captured);
+            if (is<Id<ClosureKey>>(identity) && frame.link.layout.environments.kept(identity, i)) {
+                frame.captured.replace(capture.position, 1);
+            }
         }
     }
     for (let i: uint32 = 0; i < rowCount(sig.parameters); i += 1) {
@@ -163,7 +166,7 @@ function parameter(reading: Reading, frame: mut<Frame>, id: BindingRef, inputs: 
     const value = reference(frame.link.tree, name);
     if (kept) {
         const incoming = movedOut(frame.link, row.type, value);
-        save(reading, frame, id, incoming);
+        settle(reading, frame, id, incoming);
     } else if (local) {
         const place = cellInput(frame.link, row.type, row.mode) ? load(frame.link.tree, value, false) : value;
         frame.bind(id, place);

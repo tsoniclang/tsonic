@@ -7,7 +7,7 @@ import { Binding } from "../tree/binding.js";
 import { take, reference, method0 } from "./frame/expression.js";
 import { rowAt, rowCount } from "@platform/list";
 import { plainType } from "../layout/shape.js";
-import { save } from "./expressions/places.js";
+import { settle } from "./expressions/places.js";
 import type { Program } from "@program/rows/program";
 import { needsFrame } from "../selection/frames.js";
 import { guardFlagged, homes, retained } from "./frame/bindings.js";
@@ -49,7 +49,7 @@ export function writeBody(
         const value = plainType(reading.program, body.binding(init.home).type)
             ? from
             : method0(frame.link.tree, from, "copy");
-        save(reading, frame, init.home, value);
+        settle(reading, frame, init.home, value);
     }
     writeStatement(reading, frame, body.root);
     frame.emission.check();

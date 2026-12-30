@@ -77,7 +77,7 @@ import type { ExternalKey } from "@core/storage/key";
 import { OrderedStart, EnterCleanup, PassOn, Handler as NativeHandler } from "@program/targets/control/cleanup";
 import { eagerAnswer, finishStep } from "../suspension/resume.js";
 import { counted } from "../adapters/view.js";
-import { reserveHome, save } from "../expressions/places.js";
+import { reserveHome, save, settle } from "../expressions/places.js";
 import type { Installation } from "../statements/stores.js";
 import { followed, movedOut } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
@@ -336,7 +336,7 @@ export function leaving(
             const kept = frame.kept(payload);
             const stored = kept || rowAt(frame.storage, payload.position).field !== null;
             if ((frame.route !== null && stored) || (!direct && kept)) {
-                save(reading, frame, payload, value);
+                settle(reading, frame, payload, value);
             } else {
                 const mode = transfer.transfer.pending.mode;
                 if (direct) {

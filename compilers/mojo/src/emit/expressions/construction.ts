@@ -11,7 +11,7 @@ import { viewed } from "../adapters/view.js";
 import type { Reading } from "../frame/source.js";
 import { Assign, Evaluate } from "../../tree/statement.js";
 import { complete } from "../statements/exits.js";
-import { save, projectField, deliveredType } from "./places.js";
+import { save, projectField, deliveredType, settle } from "./places.js";
 import type { Frame } from "../frame/frame.js";
 import type { BindingRef } from "@core/bodies/structure";
 import type { AppendRange, FieldGroup, Initializer } from "@core/bodies/expressions";
@@ -79,13 +79,13 @@ export function installGroup(reading: Reading, frame: mut<Frame>, group: FieldGr
     if (whole.mode.owned()) {
         const values = ownedParts(frame, whole.type, source);
         for (let i: uint32 = 0; i < rowCount(group.parts); i += 1) {
-            save(reading, frame, rowAt(group.parts, i), values.at(i));
+            settle(reading, frame, rowAt(group.parts, i), values.at(i));
         }
         leaveParts(frame, whole.type, source);
         return;
     }
     for (let i: uint32 = 0; i < rowCount(group.parts); i += 1) {
         const place = projectField(frame, whole.type, i, source);
-        save(reading, frame, rowAt(group.parts, i), place);
+        settle(reading, frame, rowAt(group.parts, i), place);
     }
 }

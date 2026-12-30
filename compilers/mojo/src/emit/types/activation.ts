@@ -1,3 +1,4 @@
+import type { ClosureKey } from "@core/storage/key";
 import { concreteField, heldAs, holding, fieldName, type Frame } from "../frame/frame.js";
 import { captureIndex, inputFor } from "../../selection/frames.js";
 import { storageType, type Home } from "../frame/bindings.js";
@@ -24,7 +25,7 @@ import { intrinsicBool } from "../../tree/intrinsic.js";
 import { type ImplicitlyCopyable, type borrow, is, type uint32, type mut } from "@platform/core";
 import { terminalScope, writeTerminal } from "../cleanup/ordered.js";
 import { plainType } from "../../layout/shape.js";
-import { save } from "../expressions/places.js";
+import { settle } from "../expressions/places.js";
 import {
     runtimeStartTask,
     runtimeBase,
@@ -208,7 +209,10 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
         const environment = frame.environment;
         const captured = captureIndex(sig, i);
         if (environment !== null && !field.guarded && captured !== null) {
-            const input = member(frame.link.tree, environment, captureName(captured));
+            const place = member(frame.link.tree, environment, captureName(captured));
+            const key = body.id;
+            const kept = is<Id<ClosureKey>>(key) && frame.link.layout.environments.kept(key, captured);
+            const input = kept ? method0(frame.link.tree, place, "take") : place;
             args.append(named(frame.link.tree, fieldName(field.field), input));
             continue;
         }
@@ -307,7 +311,7 @@ export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<
             const value = plainType(reading.program, body.binding(init.home).type)
                 ? from
                 : method0(frame.link.tree, from, "copy");
-            save(reading, frame, init.home, value);
+            settle(reading, frame, init.home, value);
         }
     }
     writeStatement(reading, frame, body.root);
