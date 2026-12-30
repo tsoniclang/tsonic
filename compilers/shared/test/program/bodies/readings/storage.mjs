@@ -370,6 +370,8 @@ export function entryHomes(api) {
         const from = api.textBinding(body, input.position);
         const to = api.textBinding(body, home.position);
         assert.equal(to.name, from.name);
+        assert.equal(from.storage.readOnlyInput, false);
+        assert.equal(to.storage.readOnlyInput, false);
         assert.equal(to.storage.suspended, true);
         assert.equal(to.mode.access.label, "Value");
     }
