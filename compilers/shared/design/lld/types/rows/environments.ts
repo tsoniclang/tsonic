@@ -77,6 +77,15 @@ export class Request implements ImplicitlyCopyable {
     }
 }
 
+export class CalculationMark implements ImplicitlyCopyable {
+    readonly requests: uint32;
+    readonly fits: uint32;
+
+    constructor(requests: uint32, fits: uint32) {
+        design();
+    }
+}
+
 export class Calculations {
     constructor() {
         design();
@@ -133,11 +142,23 @@ export class Calculations {
         design();
     }
 
-    mark(): uint32 {
+    // [lld] Fit locations are diagnostic metadata outside the term identity.
+    // [lld] Retain the location through partial projection. Withdraw entries
+    // [lld] from a rejected trial with the requests. If distinct sites share
+    // [lld] an open term, an unqualified projection cannot name either one.
+    recordFit(this: mut<Calculations>, term: TypeId, site: Span): void {
         design();
     }
 
-    rewind(this: mut<Calculations>, mark: uint32): void {
+    fitSite(term: TypeId): Span | null {
+        design();
+    }
+
+    mark(): CalculationMark {
+        design();
+    }
+
+    rewind(this: mut<Calculations>, mark: CalculationMark): void {
         design();
     }
 

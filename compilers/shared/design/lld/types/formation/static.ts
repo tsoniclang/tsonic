@@ -19,10 +19,10 @@ import { type TypeId } from "../rows/type-rows.js";
 import type { Types } from "./formation.js";
 
 export class FitSite implements ImplicitlyCopyable {
-    readonly written: Span;
+    readonly written: Span | null;
     readonly related: Span;
 
-    constructor(written: Span, related: Span) {
+    constructor(written: Span | null, related: Span) {
         design();
     }
 }
