@@ -69,6 +69,11 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, used:
             actions.insert(type.position);
         }
     }
+    for (const id of layout.nullable) {
+        if (layout.releasing.group(new Id<TypeRow>(id)) !== null) {
+            actions.insert(id);
+        }
+    }
     // Lists and arrays can themselves implement Indexed. They have no
     // generated record declaration to discover the box through.
     for (const id of layout.requests.boxes) {

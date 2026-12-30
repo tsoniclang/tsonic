@@ -2,7 +2,7 @@ import { type Frame, discard, stableHome } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { TypeTest, Cast } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
-import { tagged, armTag, absence } from "../../layout/union.js";
+import { tagged, armTag, absence, sameStruct } from "../../layout/union.js";
 import { rowCount, rowAt } from "@platform/list";
 import {
     type Expression,
@@ -46,15 +46,15 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
 
 export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
     const original = source.body.expression(node.value.expression).type;
-    if (original.position !== target.position && tagged(source.program, original) && tagged(source.program, target)) {
-        return deliverArms(frame, source, original, target, value);
+    if (original.position !== target.position && sameStruct(source.program, original, target)) {
+        return value;
     }
     return deliverValue(frame, source, original, target, value);
 }
 
 export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
     if (
-        from.position === to.position &&
+        sameStruct(source.program, from, to) &&
         frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan" &&
         tagged(source.program, to)
     ) {
@@ -65,7 +65,7 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
         frame.type = previous;
         return loaded;
     }
-    if (from.position === to.position || source.program.types.kind(from).same(kindNever)) {
+    if (sameStruct(source.program, from, to) || source.program.types.kind(from).same(kindNever)) {
         return value;
     }
     const outer = frame.type;
@@ -144,13 +144,7 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
     return result;
 }
 
-export function deliverArms(
-    frame: mut<Frame>,
-    source: Source,
-    selected: TypeId,
-    target: TypeId,
-    value: uint32,
-): uint32 {
+function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target: TypeId, value: uint32): uint32 {
     const outer = frame.type;
     const type = armType(source.layout.shapes, target);
     frame.type = type;

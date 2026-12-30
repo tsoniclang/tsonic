@@ -79,8 +79,8 @@ import { constantOperand, zeroArray } from "../values/constant.js";
 import { fieldAt } from "../../layout/class.js";
 import { fieldStorage } from "../types/struct.js";
 import { fieldOf, sharedField, armOf } from "../values/place.js";
-import { tagged, absence } from "../../layout/union.js";
-import { deliverValue, test, widenValue, unionRead, deliverArms } from "../values/union.js";
+import { tagged, absence, sameStruct } from "../../layout/union.js";
+import { deliverValue, test, widenValue, unionRead } from "../values/union.js";
 import { eventAt, nativeAt } from "../frame/events.js";
 import {
     type Fault,
@@ -933,11 +933,9 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     }
     const extracted = borrowed
         ? unionRead(frame, source, left, held)
-        : original.position === result.position
+        : tagged(source.program, result)
           ? deliverValue(frame, source, original, result, held)
-          : tagged(source.program, result)
-            ? deliverArms(frame, source, original, result, held)
-            : armOf(frame, source, held, result);
+          : armOf(frame, source, held, result);
     const live = finishValue(frame, source, node.installs.yes, extracted, "");
     frame.routine.leave();
     const liveType = frame.routine.expressionTypes[live];
@@ -990,7 +988,7 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     const held = is<Reference>(row) ? first : frame.hold(first, "ref ");
     const condition = frame.add(new Syntax(["", ".Tag == 0U"], [held]));
     const outer = frame.type;
-    const extracted = armOf(frame, source, held, result);
+    const extracted = sameStruct(source.program, original, result) ? held : armOf(frame, source, held, result);
     frame.type = outer;
     const block = frame.routine.child();
     frame.routine.enter(block);

@@ -3,6 +3,7 @@ import { Element, carrierType } from "./carrier.js";
 import { rolePointer, roleSimdPacked } from "@source/facts";
 import { qualified } from "./platform.js";
 import { distinct, reserveStorage } from "../tree/item.js";
+import { reserveRuntime } from "../tree/names.js";
 import { whole } from "@types/domains/integers";
 import { numeric, floating } from "@types/domains/domains";
 import type { Scalar } from "@types/domains/value";
@@ -189,13 +190,23 @@ export function prepareShapes(
     const shapes = new Shapes(program, table, selected, owners, declarations);
     let used = new Set<string>();
     reserveStorage(used);
+    reserveRuntime(used);
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) {
             continue;
         }
+        if (!program.types.withoutAbsence(type).same(type)) {
+            continue;
+        }
         aggregates.push(calculate(shapes, type, productName(shapes, type, used)));
         indices.replace(i, aggregates.len());
+    }
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const plain = program.types.withoutAbsence(new Id<TypeRow>(i));
+        if (plain.position !== i) {
+            indices.replace(i, indices.at(plain.position));
+        }
     }
     table.indices = move(indices);
     table.aggregates = move(aggregates);
@@ -596,7 +607,7 @@ function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): strin
         row !== null ? row.name : alias !== null && !shapes.program.types.kind(id).same(kindUnion) ? alias.name : "";
     const name = source.isEmpty() ? `T${id.position}` : source;
     // Only generated siblings or a product's own nested declarations
-    // share its declaration space. The runtime is a separate namespace.
+    // share its declaration space. The names of the runtime are taken already.
     if (
         name === "M0" ||
         name === "Start" ||

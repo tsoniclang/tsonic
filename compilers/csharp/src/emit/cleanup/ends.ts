@@ -86,6 +86,11 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             frame.emit(new Evaluate(code));
             return;
         }
+        // A struct whose parts own nothing has no End.
+        const owner = armType(source.layout.shapes, end.type);
+        if (owner.union && !owner.storage()) {
+            return;
+        }
         const call = frame.add(new Syntax(["", ".End()"], [value]));
         frame.emit(new Evaluate(call));
         return;
