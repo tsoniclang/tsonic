@@ -192,6 +192,17 @@ export class Headers {
         design();
     }
 
+    // [lld] Apply the constructor with the same substitutions as an ordinary written application.
+    openConstructor(
+        this: mut<Headers>,
+        constructor: TypeId,
+        actuals: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        design();
+    }
+
     project(
         this: mut<Headers>,
         environment: Environment,

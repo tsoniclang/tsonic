@@ -1,4 +1,8 @@
 /** [lld]
+ * Publish the binder domains and aliases before forming conditions. Seal their
+ * lexical evidence before using it to derive loanless layouts. Check agreement
+ * of outputs and method premises before publication. Submit each written
+ * application to the same check, including defaults and constructor arguments.
  * Data and work: `Headers` construction, declaration order and pass boundaries
  * Excludes: checking a function body
  * Reserve heads and all four kinds of input. Form scopes, default obligations, equations and

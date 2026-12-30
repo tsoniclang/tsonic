@@ -50,7 +50,9 @@ export function uniformSupplier(
     design();
 }
 
-export function checkConstructors(
+// [lld] Check a written application once after completing its omitted arguments.
+// [lld] Use the actual argument site, or the application for an omitted argument.
+export function checkApplications(
     bindings: Bindings,
     headers: mut<Headers>,
     applications: List<Application | ConstructorUse>,

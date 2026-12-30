@@ -66,8 +66,8 @@ export class OperatorUse implements ImplicitlyCopyable {
     readonly operator: NumericOperator;
     readonly left: TypeId;
     readonly right: TypeId;
-    readonly site: Span;
-    constructor(operator: NumericOperator, left: TypeId, right: TypeId, site: Span) {
+    readonly site: NodeId;
+    constructor(operator: NumericOperator, left: TypeId, right: TypeId, site: NodeId) {
         design();
     }
 
