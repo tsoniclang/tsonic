@@ -16,6 +16,7 @@ import type { InstanceKey } from "@core/storage/key";
 import { type borrow, Error, is, type uint32 } from "@platform/core";
 import { appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
 import { ConstructorBody, Host, type Invocation, Ordinary, type Target } from "@program/targets/control/bodies";
+import type { Selection } from "@program/targets/control/select";
 import {
     CopyValue,
     Deref,
@@ -39,7 +40,9 @@ export function inputAt(node: Call<Use, Invocation>, index: uint32): borrow<Use,
 }
 
 function count(node: Call<Use, Invocation>): uint32 {
-    return rowCount(node.inputs) + (node.receiver === null ? 0 : 1);
+    const receiver: borrow<Use | null> = node.receiver;
+    const inputs = rowCount(node.inputs);
+    return receiver === null ? inputs : inputs + 1;
 }
 
 // A place of this body that only its own names and loans reach.
@@ -138,7 +141,7 @@ export function original(source: Source, node: Call<Use, Invocation>, index: uin
     if (node.callee !== null || source.layout.releasing.has(type)) {
         return false;
     }
-    const selection = source.layout.selection;
+    const selection: borrow<Selection> = source.layout.selection;
     if (!readOnlyArgument(selection, target, index)) {
         return false;
     }

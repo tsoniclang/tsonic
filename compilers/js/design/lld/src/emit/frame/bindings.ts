@@ -38,8 +38,19 @@ export class Homes {
         design();
     }
 
-    /** [lld] Let an unnamed home stand for a value that can be repeated, with its key. The home then has no declaration. */
-    alias(this: mut<Homes>, id: BindingRef, value: ExpressionId, key: ExpressionId | null): void {
+    /** [lld] Let the base, key and value of a saved operand stand for an unnamed home. All of them can be repeated. The home then has no declaration. */
+    alias(
+        this: mut<Homes>,
+        id: BindingRef,
+        base: ExpressionId,
+        key: ExpressionId | null,
+        value: ExpressionId,
+    ): void {
+        design();
+    }
+
+    /** [lld] Return to the declaration of the home before it is written again. */
+    restore(this: mut<Homes>, id: BindingRef): void {
         design();
     }
 

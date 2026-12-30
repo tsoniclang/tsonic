@@ -76,7 +76,7 @@ export function install(frame: mut<Frame>, source: Source, destination: Address,
     frame.enter();
     const unset = frame.unset;
     const result = installedValue(frame, source, value.value);
-    if (unset !== null && destination.base.position === frame.homes.value(unset).position) {
+    if (unset !== null) {
         frame.unset = null;
         declare(frame, source, unset, new Stored(result, null));
         complete(frame, source, at);

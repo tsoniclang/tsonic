@@ -1,8 +1,8 @@
-import { Action, type Cleanup, type End, EndValue, Install, Ordered } from "@program/targets/control/cleanup";
+import { Action, type Cleanup, type End, EndValue, Install, Ordered, type Step } from "@program/targets/control/cleanup";
 import { BindingRef } from "@core/bodies/structure";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { is, move, type mut, type owned, type borrow, type uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
+import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
@@ -34,7 +34,7 @@ function endings(cleanup: Cleanup, count: uint32): Uint32Vector {
         }
     }
     for (let i: uint32 = 0; i < rowCount(cleanup.generals); i += 1) {
-        const steps = rowAt(cleanup.generals, i).steps;
+        const steps: borrow<List<Step>> = rowAt(cleanup.generals, i).steps;
         for (let j: uint32 = 0; j < rowCount(steps); j += 1) {
             const step = rowAt(steps, j);
             if (is<Action>(step) && !is<Install>(step.work)) {

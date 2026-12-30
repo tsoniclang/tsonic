@@ -9,8 +9,7 @@ import { Id } from "@base/identity/id";
 import type { Suspension } from "@program/targets/control/events";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
-import { Sequence } from "@core/bodies/statements";
-import { eventAt } from "./frame/events.js";
+import { continues } from "./statements/exits.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import {
@@ -200,8 +199,7 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
     if (frame.link.refusal(source.program) === null) {
         frame.emission.check();
     }
-    const root = body.statement(body.root);
-    if (made !== null && (!is<Sequence>(root.kind) || eventAt(body, root.kind.fallthrough).reachable)) {
+    if (made !== null && continues(source, body.root)) {
         frame.statement(new Return(made));
     }
     if (!wrap) {

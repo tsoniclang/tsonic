@@ -39,6 +39,27 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
     design();
 }
 
+/** [lld] Mark in Frame.direct for a consumer that takes the value of an operand whole. */
+export const takesValue: uint32 = 1;
+
+/** [lld] The same mark for a CopyValue input whose original can stand for the copy. */
+export const takesOriginal: uint32 = 2;
+
+/** [lld] The loan of a whole owned local forbids its replacement, so give its name as a value that can be repeated. */
+function lentName(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+    design();
+}
+
+/** [lld] Whether the consumer uses this copied or moved value at once and its type has no observable end. */
+function taken(frame: Frame, source: Source, use: Use, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] Whether a value that can be repeated replaces the declaration. A pending payload, a home that changes and the name of a moved owner keep theirs. */
+function standsFor(frame: Frame, source: Source, use: Use, id: BindingRef, value: Stored): boolean {
+    design();
+}
+
 /** [lld] Test whether this save is also the pending payload of the named Leave handoff. */
 function pendingOperand(frame: Frame, source: Source, use: Use, id: BindingRef): boolean {
     design();

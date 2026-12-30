@@ -201,7 +201,8 @@ export class Homes {
 
     // The local has its own declaration again.
     restore(this: mut<Homes>, id: BindingRef): void {
-        this.aliasBases.replace(this.index(id), 0);
+        const index = this.index(id);
+        this.aliasBases.replace(index, 0);
     }
 
     value(id: BindingRef): ExpressionId {

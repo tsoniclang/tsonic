@@ -60,6 +60,7 @@ import {
     Case,
     Caught,
     Constant,
+    Evaluate as Effect,
     Group,
     If,
     Protect,
@@ -123,8 +124,9 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const child = rowAt(node.children, i);
         const later = i + 1 < rowCount(node.children) ? rowAt(node.children, i + 1) : null;
-        if (later !== null) {
-            frame.unset = declaredLater(frame, source, child, later);
+        const unset = later === null ? null : declaredLater(frame, source, child, later);
+        if (unset !== null) {
+            frame.unset = unset;
         }
         writeStatement(frame, source, child);
         if (i + 1 < rowCount(node.children) && source.body.statement(rowAt(node.children, i + 1)).reachable) {
@@ -546,7 +548,7 @@ function headerStep(frame: Frame, items: IdList<Statement>): ExpressionId | null
         return null;
     }
     const only = frame.link.tree.statementAt(items.at(0));
-    return is<Evaluate>(only) ? only.value : null;
+    return is<Effect>(only) ? only.value : null;
 }
 
 // JavaScript gives each round a variable of its own, so a closure must not capture it.

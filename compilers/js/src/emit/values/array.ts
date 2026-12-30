@@ -99,7 +99,8 @@ function rows(tree: mut<Tree>, shape: ArrayShape, array: ExpressionId, inner: Ex
     const block = tree.block(body);
     let steps = new IdList<Statement>();
     steps.append(tree.addStatement(new Constant(result, array)));
-    steps.append(tree.addStatement(new Repeat(null, condition, null, block, new Variable(index, integer(tree, 0)))));
+    const first = new Variable(index, integer(tree, 0));
+    steps.append(tree.addStatement(new Repeat(null, condition, null, block, first)));
     steps.append(tree.addStatement(new Return(value)));
     const parameters = tree.bindings.run(new IdList<Binding>());
     const routine = new Routine(parameters, tree.block(steps));

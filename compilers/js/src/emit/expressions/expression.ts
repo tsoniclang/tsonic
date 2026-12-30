@@ -108,7 +108,7 @@ import { handoff, holdInputs, invoke } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, directList, directObject, installField } from "./construction.js";
 import { inputAt, original } from "./inputs.js";
-import { establish, observe, represented, save, takesOriginal, takesValue, wholeBinding } from "./places.js";
+import { establish, observe, represented, save, takes, takesOriginal, takesValue, wholeBinding } from "./places.js";
 import { storedInput } from "./machine.js";
 import { zeros } from "@base/identity/uint32-vector";
 
@@ -230,7 +230,8 @@ function finishObservation(frame: mut<Frame>, source: Source, use: Use, value: S
 }
 
 export function writeLiteral(frame: mut<Frame>, source: Source, use: Use, node: Literal): Stored {
-    if (is<Lend>(use.access) && use.mode.read()) {
+    const read = is<SelectOnly>(use.access) && takes(frame, use, takesOriginal);
+    if (read || (is<Lend>(use.access) && use.mode.read())) {
         return new Stored(readConstant(frame.link, source.program, source.layout, node.constant), null);
     }
     return new Stored(constantValue(frame.link, source.program, source.layout, node.constant), null);
@@ -743,6 +744,10 @@ function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boo
         return writeRead(frame, source, id, kind);
     }
     if (is<Projection<Use>>(kind)) {
+        // Nothing can change the literal at the root of a part that is copied.
+        if (is<SelectOnly>(kind.base.access) && (is<CopyValue>(use.access) || takes(frame, use, takesOriginal))) {
+            frame.direct.insert(kind.base.expression.position, 0, takesOriginal);
+        }
         return writeProjection(frame, source, id, kind);
     }
     if (is<TypeTest<Use>>(kind)) {

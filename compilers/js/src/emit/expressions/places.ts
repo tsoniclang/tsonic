@@ -44,6 +44,11 @@ import { content, passedKey, placeAddress } from "../values/place.js";
 export const takesValue: uint32 = 1;
 export const takesOriginal: uint32 = 2;
 
+export function takes(frame: Frame, use: Use, what: uint32): boolean {
+    const found = frame.direct.lookup(use.expression.position, 0);
+    return found !== null && found >= what;
+}
+
 export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selected: Stored): Address {
     const field = selected.field;
     if (field !== null) {
@@ -124,7 +129,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stor
         }
     }
     // Nobody receives a discarded value, so it needs no copy of its own.
-    const original = frame.direct.lookup(use.expression.position, 0) === takesOriginal;
+    const original = takes(frame, use, takesOriginal);
     if (!is<CopyValue>(use.access) || original || (use.discarded && use.save === null)) {
         return loaded;
     }
@@ -190,8 +195,8 @@ function lentName(frame: mut<Frame>, source: Source, use: Use, value: Stored): S
 // The consumer uses the operand at once, and nothing else reads its home.
 function taken(frame: Frame, source: Source, use: Use, type: TypeId): boolean {
     return (
-        (is<CopyValue>(use.access) || is<MoveValue>(use.access)) &&
-        frame.direct.lookup(use.expression.position, 0) !== null &&
+        !is<Lend>(use.access) &&
+        takes(frame, use, is<SelectOnly>(use.access) ? takesOriginal : takesValue) &&
         !source.layout.releasing.has(type)
     );
 }
