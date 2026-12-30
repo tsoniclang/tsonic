@@ -7,6 +7,8 @@
  * class grants and the existing structural rules. Preserve scope while descending. An alternative
  * grants only what holds on every path. The plain and copy queries are projections of those facts.
  * They never infer a new assumption.
+ * Dispatch an unscoped TypeId to the direct structural operation before any proof or scope work.
+ * Preserve the current constant cost for a primitive or a nominal grant.
  */
 
 import type { Subject } from "../formation/bounds.js";

@@ -6,7 +6,7 @@
  * Project equal operands through proved equality without altering type identity.
  * Conditions stored under P can discharge a request for P but imply no members.
  * Combine conjunctions consistently. For alternatives inherit only common rights.
- * A proof in one arm suffices for existence. A demanded binding or supplier must
+ * For a goal disjunction one proven alternative suffices. A demanded binding or supplier must
  * agree across possible successes. Wait when a remaining choice can change it.
  * Check well-formedness of all arms. Invalid work never selects a false branch.
  * Charge an explicit work list by subject, condition, scope and requested projection.
@@ -18,6 +18,21 @@
  * not evidence of impossibility on an open input. Preserve use sites when reusing a result. At
  * BOUND01 for V extends X where X has value kind, explain that a type parameter after extends asks
  * for the same type.
+ * Prove a goal from a stated alternative by proving that goal under every arm of the statement
+ * separately. A goal can pick a different proof under each arm. The proof is independent of predicate
+ * identity and source order. Preserve order only for findings. A | B entails B | A and A | B | C, but
+ * does not entail A or B | C. int32 | float64 entails float64 | int32 | string, but fails int32 |
+ * string.
+ * Split one stated alternative at a time. Other facts remain usable as wholes. With A | B and C | D,
+ * prove (B | A) & (D | C) one conjunct at a time. Refuse a demand for (A & C) | (A & D) | (B & C) |
+ * (B & D) requiring a Cartesian product. Lack of such a proof does not prove the negation. Refuse an
+ * unproved obligation or defer an open test.
+ * This file dispatches, combines answers, tracks dependencies and caches results. Delegate equality
+ * and apartness to types/relations/matching, claim records and conformance to contracts/interfaces,
+ * unique projections to outputs, public fields to shape-bounds, transfer and plain laws to
+ * types/relations/relations, capability classification to types/capabilities, thread laws to
+ * types/threads and slot selection to operator-bounds. Re-enter through the same work list for nested
+ * obligations. No leaf owns a second solver.
  */
 
 import { design } from "../../design.js";

@@ -2,6 +2,10 @@
  * Owns: Reserve the projected calls of a template, and in a second step materialize its closed rows
  * Use the inferred environment of the selected static operation for its instance arguments.
  * Excludes: Typing its syntax
+ * Retire the separate operators pass. Resolve each reachable requirement once through
+ * Projection.method. Intern an instance for a method or retain the selected primitive or dispatch
+ * slot directly. Keep copy handling and the ordinary relocation of module constants. Text has no
+ * numeric observation for the bounds pass.
  */
 
 import { design } from "../../design.js";

@@ -11,6 +11,9 @@
  * nominal rights and checked trust separate. No query requires kindVariable.
  * Replace kinds, entries and staticDomains with one recursively described domain.
  * Excludes: deciding satisfaction, collecting claims and determining value identity.
+ * Represent a subject without local evidence by its TypeId itself. subjectOf(null, t) returns t. Do
+ * not allocate a subject, intern a row, probe a parent or push a proof frame for this path. Only a
+ * changed region needs a fact id. Skip the scope chain entirely for a scope-free concrete type.
  */
 
 import type { Id } from "../../base/identity/id.js";
@@ -52,16 +55,21 @@ export class Scope implements ImplicitlyCopyable {
 
 export type ScopeId = Id<Scope>;
 
-export class Subject implements ImplicitlyCopyable {
-    readonly scope: ScopeId | null;
+export class ScopedSubject implements ImplicitlyCopyable {
+    readonly scope: ScopeId;
     readonly type: TypeId;
 
-    constructor(scope: ScopeId | null, type: TypeId) {
+    constructor(scope: ScopeId, type: TypeId) {
         design();
     }
 }
 
+export type Subject = TypeId | ScopedSubject;
 export type SubjectId = Id<Subject>;
+
+export function subjectOf(scope: ScopeId | null, type: TypeId): Subject {
+    design();
+}
 
 export class Assumption implements ImplicitlyCopyable {
     readonly predicate: TypeId;

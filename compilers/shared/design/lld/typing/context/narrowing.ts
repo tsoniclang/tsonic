@@ -7,6 +7,9 @@
  * guaranteed on every incoming path. Restore on fork rewind. Invalidate overlapping places on move,
  * replacement, escape for change or exclusive borrow. Do not propagate a place fact to an unrelated
  * input of the same type.
+ * An untouched place has no fact. Reading it with no lexical scope returns the existing TypeId.
+ * Allocate fact ids only on updates to the existing flow paths. Do not allocate a scope for a plain
+ * union split with no new predicate.
  */
 
 import type { ScopeId, Subject, SubjectId } from "../../types/formation/bounds.js";

@@ -201,7 +201,8 @@ notifyOne and notifyAll. Allow non_snake_case at each method alone.
 Their bodies still invoke the corresponding standard condition variable
 methods. The external contract permits no instance member alias.
 
-For SIMD and JSON, import TypeAst, TypeReference and FunctionAst
+The common prelude supplies TypeAst, TypeReference and FunctionAst.
+Only SIMD or JSON packages without that prelude need to import the three
 together from the common graph module. These three declarations
 identify one graph for ast and code requests under the syntax tree interface.
 

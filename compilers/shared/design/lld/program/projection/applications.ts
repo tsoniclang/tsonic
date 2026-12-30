@@ -1,12 +1,15 @@
 /** [lld]
  * Owns: Bind selected keys and project the owner and actuals of nested applications
  * Excludes: Source selection
+ * Project the actual supplier once. Return its InstanceKey, interface SlotTarget or the selected
+ * primitive witness. Carry the exact numeric domain and overflow policy when applicable. Never
+ * reconstruct the primitive from the name of a requirement.
  */
 
 import type { Quotes } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
-import { type RequirementTarget, SlotTarget } from "../../core/operations/call.js";
-import type { Projection } from "../../instances/witnesses.js";
+import type { RequirementTarget } from "../../core/operations/call.js";
+import type { Projection, ProjectedWitness } from "../../instances/witnesses.js";
 import { InstanceKey } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -94,7 +97,7 @@ export class Methods implements Projection {
         wanted: TypeList,
         actuals: TypeList,
         reports: mut<Reports>,
-    ): InstanceKey | SlotTarget | null {
+    ): ProjectedWitness | null {
         design();
     }
 }
