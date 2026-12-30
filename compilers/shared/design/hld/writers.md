@@ -109,7 +109,7 @@ record the directed edges, including cycles.
 | --- | --- |
 | Mojo | The selected `mojo doc` input, package contents, imports and their resolution beside the source and through the actual include paths, toolchain and standard modules. The same operation serves a single file, an installed package and std. |
 | Rust | Inspect core and std under the actual toolchain, sysroot and target. For crates preserve the part of the locked offline graph below the crate, package instances, features, Cargo configuration and native or generated inputs of [Rust part 6](../../../rust/design/hld/06-libraries.md). Inputs of the sources, of a build script and of a procedural macro are those that Cargo itself uses to decide whether it compiles a crate again. A build script that names none counts with every file of its package. |
-| C# | The reader reads the metadata of the assemblies itself and starts no inspection tool. It has nothing to store. Keep missing and stale assembly diagnostics. |
+| C# | The reader reads the metadata of the assemblies itself. The store has the report of the source inspector: its inputs are the properties and the `Using` items of the evaluated projects, the C# sources of these projects and of the program, the compile references, the inspector, and the compiler and the version of the SDK. The evaluation of a project by MSBuild is never stored. Its answer can depend on every file, folder and variable of the computer. Keep missing and stale assembly diagnostics. |
 | JavaScript | Apply the same rule to any reusable reader document. Keep dependency resolution and source locations specific to this installation. |
 
 **Place.** The store is `node_modules/.cache/tsonic` in the nearest

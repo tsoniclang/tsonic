@@ -1,7 +1,7 @@
 import { design } from "../design.js";
 import { Bindings } from "./bindings";
 import { ConditionEvidence } from "./conditions";
-import { DocFunction, DocModule } from "./document";
+import { DocFunction, DocModule, Documents } from "./document";
 import { Installation } from "./find";
 import { HandleLink, NativeLink } from "./links";
 import { Overload } from "./overloads";
@@ -111,7 +111,7 @@ export class Descriptions {
     readonly installation: Installation;
     modules: Map<string, DescribedModule>;
 
-    constructor(folder: string, inputs: mut<string[]>) {
+    constructor(folder: string, inputs: mut<string[]>, supplied: owned<Documents>) {
         design();
     }
 

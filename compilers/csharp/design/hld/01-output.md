@@ -117,6 +117,7 @@ Check the remaining files against this list in both directions.
         command.test.mjs
         common-step.test.mjs
         event-offer.test.mjs
+        inspection.test.mjs
         installation.test.mjs
         metadata.test.mjs
         native.test.mjs

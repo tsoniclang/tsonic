@@ -235,6 +235,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
     command/
       build.ts                the build line for an application
       describe.ts             the answers of the reader as calls of the shared command
+      inspection.ts           a printed document from the store, or from `mojo doc` on a miss
       links.ts                the links of the reader as calls of the backend
       main.ts                 `tsonic-mojo`: makes the target and runs the shared command
       manifest.ts             the text of `manifest.json`
@@ -294,6 +295,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         providers.mjs           driver, host and library provider tests in the same command run
         language-inputs.test.mjs  common language declarations and links
         contract.test.mjs       shared checks with the invented and actual targets
+        inspection.test.mjs   the store of the documents
         entry.mjs               native functions, methods and constructors with and without `raises`
       cost/
         cost.test.mjs           ours against Mojo written by hand

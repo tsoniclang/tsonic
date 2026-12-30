@@ -175,7 +175,7 @@ and reopening them around an escaped apostrophe. A relative path starting
 with a dash gets a leading `./` before quoting so it stays a path.
 A library build prints no command.
 
-**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the program and refusal rows in `@program/rows/program`, the types in `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. `store` also uses `common:text`, because its entries are bytes. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
+**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the program and refusal rows in `@program/rows/program`, the types in `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
 
 ## 4. The reader for settings
 

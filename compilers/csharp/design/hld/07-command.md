@@ -23,6 +23,7 @@ package folder, even when several paths identify the same installation.
 | `links.ts` | Publish assembly descriptions, omissions and their metadata to Answer. |
 | `native.ts` | Bind the selected native source and transfer assembly spellings and conversions. |
 | `providers.ts` | Own SDK evaluations, project references, package paths and supplier identities. |
+| `inspection.ts` | Take the report about the C# sources from the store, or start the inspector on a miss. |
 | `source.ts`, `images.ts`, `raw.ts` | Resolve source input, inspected images and the isolated raw compilation of explicit operations. |
 | `setup.ts` | Supply the XML block and https://tsonic.org/handbook/csharp/build/ for `new csharp`, `help csharp` and project findings. |
 | `build.ts` | Print the next command as text. |
@@ -229,6 +230,14 @@ stale signature or substitute another assembly with the same simple name.
 
 Regenerate after changing project inputs. For example, after replacing
 an assembly behind `File.ReadAllText(path)`, check and generate again.
+MSBuild evaluates the project in every command. The report of
+`inspection/Fields.dll` about the C# sources comes from the store of
+[Reusing native inspection documents](../../../shared/design/hld/writers.md#reusing-native-inspection-documents)
+while its inputs are the same. The request names all files that the
+inspector reads. Of an evaluation it has only the properties and the
+`Using` items that the inspector reads. Other items have the access times of
+files and the generated files, which would change the question alone.
+
 The SDK consumes the user's project directly. The module contract requires
 a record of the checked inputs in the manifest.
 
