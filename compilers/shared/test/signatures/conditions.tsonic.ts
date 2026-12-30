@@ -1,3 +1,6 @@
+import { reduce } from "../../src/signatures/relations/reduction.js";
+import { AliasHeader } from "../../src/signatures/types/publication.js";
+import { kindApplication } from "../../src/types/domains/domains.js";
 import { Forms } from "../../src/signatures/relations/form.js";
 import { Sides } from "../../src/signatures/relations/counterpart.js";
 import { spelling, type DeclarationId } from "../../src/names/declarations/declaration.js";
@@ -403,4 +406,45 @@ export function compareDeclarations(bytes: owned<InputBytes>): boolean {
         throw new Error("Comparison stopped");
     }
     return match;
+}
+
+export function checkReduction(bytes: owned<InputBytes>): string {
+    let input = readSource(move(bytes));
+    const bindings: borrow<Bindings> = input.bindings;
+    let tasks = resolveHeaders(bindings, input.reports);
+    if (tasks === null || !tasks.settle(bindings, input.reports) || input.reports.hasErrors()) {
+        return input.reports.hasErrors() ? input.reports.latestCode().name : "incomplete";
+    }
+    let headers = tasks.view();
+    let actual: TypeId | null = null;
+    let expected: TypeId | null = null;
+    for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+        const id = bindings.declarationAt(i);
+        const name = spelling(bindings.syntax(), bindings.nameNode(id));
+        if (name !== "Result" && name !== "Expected") {
+            continue;
+        }
+        const header = headers.at(id);
+        if (!is<AliasHeader>(header)) {
+            throw new Error("No type for the alias");
+        }
+        const template: TypeId = header.target;
+        if (name === "Expected") {
+            expected = template;
+        } else {
+            const site = bindings.nameNode(id);
+            const term = headers.subjectAt(bindings, site, template);
+            actual = reduce(bindings, headers, term, bindings.syntax().span(site), input.reports);
+        }
+    }
+    if (input.reports.hasErrors()) {
+        return input.reports.latestCode().name;
+    }
+    if (actual === null) {
+        throw new Error("Missing alias reduction without a finding");
+    }
+    if (headers.types().kind(actual).same(kindApplication)) {
+        return "open";
+    }
+    return expected !== null && actual.same(expected) ? "equal" : "different";
 }

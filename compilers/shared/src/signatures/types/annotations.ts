@@ -1024,7 +1024,7 @@ export class SignatureFormation {
         const result = is<TypeAlias>(kind)
             ? this.annotations.get(kind.target.of(definition))
             : callable(bindings, new CallableSite(definition, bindings.parent(id)), types, this.annotations, reports);
-        if (result !== null) {
+        if (result !== null && this.annotations.get(definition) === null) {
             this.annotations.assign(definition, result);
         }
         return result;

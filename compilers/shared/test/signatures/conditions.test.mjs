@@ -319,3 +319,48 @@ for (const [name, left, right, expected] of [
         assert.equal(client.compareDeclarations(Buffer.from(source)), expected);
     });
 }
+
+const choice = "type Pick<X> = X extends int32 ? string : X extends boolean ? char : X;";
+const wrap = "class Box<T> {} ";
+const deep = wrap + "type Deep<X> = X extends Box<infer V> ? Deep<V> : X; ";
+const repeated = "class Pair<A, B> {} type Both<X> = X extends Pair<infer A, infer A> ? A : boolean; ";
+const loop = "type Loop<X> = X extends int32 ? Loop<X> : X; ";
+for (const [name, text, expected = "equal"] of [
+    ["select the first matching alias row", choice + "type Result = Pick<int32>; type Expected = string;"],
+    ["advance only on impossibility", choice + "type Result = Pick<boolean>; type Expected = char;"],
+    ["reach the final fallback", choice + "type Result = Pick<uint8>; type Expected = uint8;"],
+    [
+        "hold an open row before a later definite match",
+        "type Result<T> = T extends int32 ? string : T extends T ? boolean : char;",
+        "open",
+    ],
+    [
+        "select a captured argument",
+        wrap +
+            "type Read<X> = X extends Box<infer V> ? V : boolean; type Result = Read<Box<char>>; type Expected = char;",
+    ],
+    [
+        "reduce a recursive alias on smaller arguments",
+        deep + "type Result = Deep<Box<Box<uint32>>>; type Expected = uint32;",
+    ],
+    ["a repeated capture agrees", repeated + "type Result = Both<Pair<int32, int32>>; type Expected = int32;"],
+    [
+        "incompatible repeated captures select the fallback",
+        repeated + "type Result = Both<Pair<int32, uint16>>; type Expected = boolean;",
+    ],
+    ["do not enter an unchosen recursion", loop + "type Result = Loop<boolean>; type Expected = boolean;"],
+    ["report selected recursion at the demand", loop + "type Result = Loop<int32>;", "BIND03"],
+    [
+        "normalize a choice inside a field type",
+        wrap + choice + "type Result = Box<Pick<int32>>; type Expected = Box<string>;",
+    ],
+    [
+        "separate a nested choice from its enclosing declaration",
+        wrap +
+            "type Get<T> = T extends Box<infer U> ? U extends int32 ? string : U : T; type Result = Get<Box<int32>>; type Expected = string;",
+    ],
+]) {
+    test(name, () => {
+        assert.equal(client.checkReduction(Buffer.from(text)), expected);
+    });
+}

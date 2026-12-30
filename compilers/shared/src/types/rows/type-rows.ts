@@ -277,6 +277,16 @@ export class ConstructorType implements ImplicitlyCopyable {
     }
 }
 
+export class EquationHead implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly inputs: TypeRange;
+
+    constructor(declaration: DeclarationId, inputs: TypeRange) {
+        this.declaration = declaration;
+        this.inputs = inputs;
+    }
+}
+
 export class Application implements ImplicitlyCopyable {
     readonly head: TypeId;
     readonly actuals: TypeRange;
@@ -392,6 +402,7 @@ export type Type =
     | InterfaceType
     | LibraryType
     | Application
+    | EquationHead
     | Signature
     | UnionType
     | RecordType;
@@ -562,7 +573,7 @@ export class TypeRow implements ImplicitlyCopyable {
         if (is<Variable>(shape)) {
             return kindVariable;
         }
-        if (is<ConstructorType>(shape)) {
+        if (is<ConstructorType | EquationHead>(shape)) {
             return kindTypeConstructor;
         }
         if (is<StaticValue | StaticCalculation>(shape)) {

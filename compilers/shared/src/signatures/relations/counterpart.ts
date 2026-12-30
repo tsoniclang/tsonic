@@ -24,6 +24,7 @@ import {
     Together,
     Either,
     conditionTerms,
+    EquationHead,
     BoundEntry,
     SelectedCall,
     type CalculationOp,
@@ -325,6 +326,13 @@ export class Comparison {
             return (
                 is<ConstructorType>(right) &&
                 left.entries.count === right.entries.count &&
+                this.declaration(sides, left.declaration, right.declaration)
+            );
+        }
+        if (is<EquationHead>(left)) {
+            return (
+                is<EquationHead>(right) &&
+                left.inputs.count === right.inputs.count &&
                 this.declaration(sides, left.declaration, right.declaration)
             );
         }

@@ -63,6 +63,7 @@ import {
     type CalculationOp,
     ClassType,
     ConstructorType,
+    EquationHead,
     InterfaceType,
     LibraryType,
     Primitive,
@@ -468,6 +469,9 @@ export class Types {
             const input = this.bounds.domain(shape.declaration, shape.position);
             return is<ConstructorInput>(input) ? input.entries.count : 0;
         }
+        if (is<EquationHead>(shape)) {
+            return shape.inputs.count;
+        }
         return is<ConstructorType>(shape) ? shape.entries.count : 0;
     }
 
@@ -504,10 +508,15 @@ export class Types {
         return shape;
     }
 
+    // Reserve a fresh equation head before reading any recursive use.
+    equation(this: mut<Types>, owner: DeclarationId, inputs: TypeRange): TypeId {
+        return this.rows.add(new TypeRow(new EquationHead(owner, inputs), false, false, null));
+    }
+
     application(this: mut<Types>, head: TypeId, argumentsList: TypeList): TypeId {
         if (
             !is<BoundEntry>(this.at(head).shape) &&
-            (!is<Variable | ConstructorType>(this.at(head).shape) ||
+            (!is<Variable | ConstructorType | EquationHead>(this.at(head).shape) ||
                 this.constructorArity(head) !== argumentsList.count())
         ) {
             throw new Error("Invalid abstract application");

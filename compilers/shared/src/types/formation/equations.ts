@@ -1,7 +1,6 @@
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
-import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypeId, TypeRange } from "../rows/type-rows.js";
 
@@ -40,7 +39,7 @@ export class Equations {
         this.entries = createList<Cases>();
     }
 
-    private extend(this: mut<Equations>, head: DeclarationId): mut<Cases> {
+    private extend(this: mut<Equations>, head: TypeId): mut<Cases> {
         const next = rowCount(this.entries);
         const known = this.heads.insert(head.position, 0, next);
         if (known === null) {
@@ -53,17 +52,17 @@ export class Equations {
         return entry;
     }
 
-    append(this: mut<Equations>, head: DeclarationId, row: Equation): void {
+    append(this: mut<Equations>, head: TypeId, row: Equation): void {
         let entry = this.extend(head);
         appendRow(entry.rows, row);
     }
 
-    finish(this: mut<Equations>, head: DeclarationId, fallback: TypeId): void {
+    finish(this: mut<Equations>, head: TypeId, fallback: TypeId): void {
         let entry = this.extend(head);
         entry.fallback = fallback;
     }
 
-    at(head: DeclarationId, position: uint32): Equation | null {
+    at(head: TypeId, position: uint32): Equation | null {
         const index = this.heads.lookup(head.position, 0);
         if (index === null) {
             return null;
@@ -72,7 +71,7 @@ export class Equations {
         return position < rowCount(entry.rows) ? rowAt(entry.rows, position) : null;
     }
 
-    fallback(head: DeclarationId): TypeId {
+    fallback(head: TypeId): TypeId {
         const index = this.heads.lookup(head.position, 0);
         const value = index === null ? null : rowAt(this.entries, index).fallback;
         if (value === null) {

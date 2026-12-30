@@ -3,6 +3,7 @@ import {
     Application,
     BoundEntry,
     ConstructorType,
+    EquationHead,
     Equal,
     Claim,
     Fields,
@@ -38,7 +39,16 @@ import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
-import { is, move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    is,
+    move,
+    Error,
+    type borrow,
+    type ImplicitlyCopyable,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, popRow, rowCount, type List } from "../../platform/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Environment } from "../rows/environments.js";
@@ -104,14 +114,12 @@ class Visit implements ImplicitlyCopyable {
 
 class Rebuild implements ImplicitlyCopyable {
     readonly target: Visit;
-    readonly parts: TypeRange;
 
     readonly scope: uint32;
 
-    constructor(target: Visit, parts: TypeRange, scope: uint32) {
+    constructor(target: Visit, scope: uint32) {
         this.scope = scope;
         this.target = target;
-        this.parts = parts;
     }
 }
 
@@ -188,6 +196,97 @@ export function assembledType(
         return types.predicate(is<Together>(shape) ? new Together(terms) : new Either(terms));
     }
     throw new Error("Unexpected substitution target");
+}
+
+// Rebuild a term from the known images of its children. Substitution
+// and ordered reduction share one reconstruction, including callable
+// origins, contracts, static operations and the selected receiver.
+// Each traversal owns its cache and its choice of which children to visit.
+export class Images {
+    private cache: borrow<PairIndex, cache>;
+    private items: mut<TypeList, items>;
+
+    constructor(cache: PairIndex, items: mut<TypeList>) {
+        this.cache = cache;
+        this.items = items;
+    }
+
+    rebuild(
+        this: mut<Images>,
+        types: mut<Types>,
+        type: TypeId,
+        scope: uint32,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        const result = this.base(types, type, scope, reports, site);
+        const contract = types.at(type).contract;
+        return result === null || contract === null
+            ? result
+            : types.qualify(result, contract.sends, contract.shares, contract.once);
+    }
+
+    private base(
+        this: mut<Images>,
+        types: mut<Types>,
+        type: TypeId,
+        scope: uint32,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        const shape = types.at(type).shape;
+        if (is<Equal>(shape)) {
+            const expected = mapped(this.cache, scope, shape.expected);
+            return types.predicate(new Equal(expected));
+        }
+        if (is<Claim>(shape)) {
+            const contract = mapped(this.cache, scope, shape.contract);
+            return types.predicate(new Claim(contract));
+        }
+        if (is<Fields>(shape)) {
+            const record = mapped(this.cache, scope, shape.record);
+            return types.predicate(new Fields(record));
+        }
+        if (is<ConstructorType>(shape)) {
+            const template = mapped(this.cache, scope, shape.template);
+            return types.constructorType(shape.declaration, shape.entries, template);
+        }
+        const parts = children(shape) ?? noArguments;
+        const width = parts.count;
+        if (is<Signature>(shape)) {
+            let parameters = new ParameterList();
+            for (let slot: uint32 = 0; slot < width; slot += 1) {
+                const original = types.input(type, slot);
+                parameters.append(mapped(this.cache, scope, original.type), original.access);
+            }
+            const result = mapped(this.cache, scope, shape.result);
+            const output = new ResultProjection(type, result);
+            const binding = projectedBinding(types, output, parameters, reports, site);
+            return binding === null ? null : types.callable(parameters, result, binding);
+        }
+        this.items.clear();
+        for (let index: uint32 = 0; index < width; index += 1) {
+            const child = types.argument(parts, index);
+            this.items.append(mapped(this.cache, scope, child));
+        }
+        if (is<StaticCalculation>(shape)) {
+            const operands = types.list(this.items);
+            const op = shape.operation;
+            let operation = op;
+            if (is<SelectedCall>(op)) {
+                const receiver = op.self === null ? null : mapped(this.cache, scope, op.self);
+                this.items.clear();
+                for (let i: uint32 = 0; i < op.actuals.count; i += 1) {
+                    this.items.append(mapped(this.cache, scope, types.argument(op.actuals, i)));
+                }
+                const actuals = types.list(this.items);
+                operation = new SelectedCall(op.target, receiver, actuals);
+            }
+            const result = types.computation(new StaticCalculation(operation, operands, shape.domain));
+            return types.calculations.answer(result) ?? result;
+        }
+        return assembledType(types, type, this.items, reports, site);
+    }
 }
 
 export class Substitutions {
@@ -484,7 +583,7 @@ export class Substitutions {
         reports: mut<Reports>,
         site: Span,
     ): Visit | TypeId | null {
-        if (types.kind(head).same(kindVariable) || is<BoundEntry>(types.at(head).shape)) {
+        if (types.kind(head).same(kindVariable) || is<BoundEntry | EquationHead>(types.at(head).shape)) {
             return types.application(head, actuals);
         }
         if (types.kind(head).same(kindWildcard)) {
@@ -506,73 +605,8 @@ export class Substitutions {
                 return null;
             }
         }
-        if (types.equations.at(target.declaration, 0) !== null) {
-            return types.application(head, actuals);
-        }
         const range = types.list(actuals);
         return new Visit(this.walk(range, 0), target.template);
-    }
-
-    private rebuild(
-        this: mut<Substitutions>,
-        types: mut<Types>,
-        step: Rebuild,
-        reports: mut<Reports>,
-        site: Span,
-    ): TypeId | null {
-        const type = step.target.type;
-        const scope = step.scope;
-        const shape = types.at(type).shape;
-        if (is<Equal>(shape)) {
-            const expected = mapped(this.cache, scope, shape.expected);
-            return types.predicate(new Equal(expected));
-        }
-        if (is<Claim>(shape)) {
-            const contract = mapped(this.cache, scope, shape.contract);
-            return types.predicate(new Claim(contract));
-        }
-        if (is<Fields>(shape)) {
-            const record = mapped(this.cache, scope, shape.record);
-            return types.predicate(new Fields(record));
-        }
-        if (is<ConstructorType>(shape)) {
-            const template = mapped(this.cache, scope, shape.template);
-            return types.constructorType(shape.declaration, shape.entries, template);
-        }
-        const width = step.parts.count;
-        if (is<Signature>(shape)) {
-            let parameters = new ParameterList();
-            for (let slot: uint32 = 0; slot < width; slot += 1) {
-                const original = types.input(type, slot);
-                parameters.append(mapped(this.cache, scope, original.type), original.access);
-            }
-            const result = mapped(this.cache, scope, shape.result);
-            const output = new ResultProjection(type, result);
-            const binding = projectedBinding(types, output, parameters, reports, site);
-            return binding === null ? null : types.callable(parameters, result, binding);
-        }
-        this.items.clear();
-        for (let index: uint32 = 0; index < width; index += 1) {
-            const child = types.argument(step.parts, index);
-            this.items.append(mapped(this.cache, scope, child));
-        }
-        if (is<StaticCalculation>(shape)) {
-            const operands = types.list(this.items);
-            const op = shape.operation;
-            let operation = op;
-            if (is<SelectedCall>(op)) {
-                const receiver = op.self === null ? null : mapped(this.cache, scope, op.self);
-                this.items.clear();
-                for (let i: uint32 = 0; i < op.actuals.count; i += 1) {
-                    this.items.append(mapped(this.cache, scope, types.argument(op.actuals, i)));
-                }
-                const actuals = types.list(this.items);
-                operation = new SelectedCall(op.target, receiver, actuals);
-            }
-            const result = types.computation(new StaticCalculation(operation, operands, shape.domain));
-            return types.calculations.answer(result) ?? result;
-        }
-        return assembledType(types, type, this.items, reports, site);
     }
 
     private descend(types: Types, context: Walk, range: TypeRange, pending: mut<List<Step>>): void {
@@ -603,7 +637,7 @@ export class Substitutions {
                 return false;
             }
             const body = is<ConstructorType>(shape) ? this.walk(context.action, context.depth + 1) : context;
-            appendRow<Step>(pending, new Rebuild(target, range, body.scope));
+            appendRow<Step>(pending, new Rebuild(target, body.scope));
             if (extra !== null) {
                 appendRow<Step>(pending, new Visit(body, extra));
             }
@@ -715,15 +749,11 @@ export class Substitutions {
                     }
                     continue;
                 }
-                const rebuilt = this.rebuild(types, step, reports, site);
-                if (rebuilt === null) {
+                let images = new Images(this.cache, this.items);
+                const result = images.rebuild(types, step.target.type, step.scope, reports, site);
+                if (result === null) {
                     return null;
                 }
-                const contract = types.at(step.target.type).contract;
-                const result =
-                    contract === null
-                        ? rebuilt
-                        : types.qualify(rebuilt, contract.sends, contract.shares, contract.once);
                 // Enclosing images can depend on field positions not yet available to a callable.
                 if (
                     keep === null &&

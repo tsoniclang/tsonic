@@ -458,7 +458,8 @@ export class NamedTypes {
             return null;
         }
         const supplied = writtenCount(syntax, node);
-        const binder = is<TypeBinder>(target) ? this.annotations.get(source) : null;
+        const bindingSite = is<Inferred>(declaration) ? declaration.name.of(source) : source;
+        const binder = is<TypeBinder>(target) ? this.annotations.get(bindingSite) : null;
         if (is<TypeBinder>(target) && binder === null) {
             return null;
         }
@@ -497,7 +498,7 @@ export class NamedTypes {
             );
             return null;
         }
-        const template = value ?? this.annotations.get(typeSource(target).site);
+        const template = value ?? this.annotations.get(bindingSite);
         if (template === null || required === 0) {
             return template;
         }

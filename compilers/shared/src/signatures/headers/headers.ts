@@ -52,6 +52,7 @@ import { endingTypes } from "../relations/growth.js";
 import type { Application, ConstructorUse } from "../inputs/kinds.js";
 import { checkApplications } from "../relations/constructor-bounds.js";
 import { coherent } from "../relations/outputs.js";
+import { reserveAlias } from "../types/ranges.js";
 import { admitsMethod } from "../relations/conditions.js";
 import { declareLayouts, declareRecords } from "../inputs/origin-paths.js";
 import { typeOrder, type TypeStep } from "../../names/resolution/type-order.js";
@@ -154,6 +155,9 @@ export class HeaderTasks {
                 }
             }
             this.signatures.binders(syntax, definition, id, this.table);
+            if (is<TypeAlias>(data)) {
+                reserveAlias(bindings, id, this.table, this.signatures.annotations);
+            }
             if (is<Aggregate>(data)) {
                 if (!this.signatures.declareAggregate(bindings, definition, id, this.table, reports)) {
                     return false;
