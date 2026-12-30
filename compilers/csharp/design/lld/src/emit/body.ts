@@ -20,6 +20,6 @@ export function writeBody(
 }
 
 /** [lld] At body entry initialize each Signature.homes destination from its incoming parameter or receiver. Copy the value once. A resume never executes this prefix. */
-function initializeInputs(frame: mut<Frame>, signature: Signature): void {
+function initializeInputs(frame: mut<Frame>, source: Source, signature: Signature): void {
     design();
 }

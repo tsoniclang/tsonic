@@ -261,6 +261,10 @@ to the enumerator. Preserve the same identity when a cursor moves.
    additional thread, pump, prefetch or eager body execution. Preserve
    the pending error, cancellation and owned offer through each gate.
 
+C# takes a body for an iterator only when it contains a `yield`. A
+generator that yields nothing ends with `yield break;`, so its body still
+starts at the first request.
+
 `yield*` drives its selected child until exhaustion before continuing.
 Early exit closes the active child exactly once. Reuse the ordinary
 [release rules](03a-departures.md) for the remaining owners. Do not

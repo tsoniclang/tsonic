@@ -14,8 +14,25 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import { FinalizeAt } from "@program/targets/control/events";
 
+/** [lld] The store that is written now, and what already belongs to its place. */
+export class Growing implements ImplicitlyCopyable {
+    readonly store: StatementRef;
+    /** [lld] The binding of a compound store that holds the old text, if the store may extend it. */
+    readonly old: BindingRef | null;
+    /** [lld] The replacement ends nothing, so it can add to the old list. */
+    readonly plain: boolean;
+
+    constructor(store: StatementRef, old: BindingRef | null, plain: boolean) {
+        design();
+    }
+}
+
 /** [lld] One native routine, its current lexical block and the exact selected cleanup context. */
 export class Frame {
+    /** [lld] Restored by each store after its value, so a nested store never sees the outer one. */
+    growing: Growing | null;
+    /** [lld] The value of the store holds only what comes after the old list. The installation consumes the mark. */
+    grown: boolean;
     /** [lld] Concrete union types required solely by native conversions in this routine. */
     variants: TypeId[];
     requests: Requirements;
@@ -148,6 +165,11 @@ export class OpenReader {
     constructor(selector: uint32, loops: uint32, joins: uint32) {
         design();
     }
+}
+
+/** [lld] The value behind a stored loan. Any other value, a returned reference and a performed call stay as they are. */
+export function loaded(frame: mut<Frame>, value: uint32): uint32 {
+    design();
 }
 
 /** [lld] Execute a discarded value exactly once. Use a discard assignment for a value and a call statement for void, respecting already performed calls. */

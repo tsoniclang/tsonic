@@ -75,6 +75,20 @@ run its hook but never ends a borrowed source.
    its uses. Each crossing carries its evaluated path, creator, cursor
    and live parts. Part 5 owns timing.
 
+A stored loan is a `Loan<T>`. Every use reads or passes `loan.Value`,
+which is a CLR reference to the place. Only three uses take the
+descriptor itself: an input, field, result or capture that stores the
+loan, the dereference step of a path, and a store that gives a loan field
+another location. A path from a stored input starts at its `Value`.
+
+`Loan.Of(() => ref place)` needs a place that a CLR lambda can name. An
+`in` input, the receiver of a struct member, a module constant and the
+result of a choice between values have none. For a read loan of these
+store the value with `Loan.Snapshot`: no write can reach the place while
+the loan lives, so both forms give the same observations. A choice
+between two places stays `c ? ref a : ref b`. A mutable loan of such an
+input uses the stored form of the input from entry.
+
 A plain record containing only scalar values and mutable scalar loans
 can itself be the stack context. Require that all occurrences fit a
 synchronous activation, every address field is initialized directly
@@ -155,6 +169,12 @@ departures decide whether the current transfer survives. A later escaping
 end failure replaces an earlier one. No initial flag, selector, displaced
 payload or installation can be discarded merely because a CLR exception
 is in flight. Keep the original fault site through unwinding.
+
+An ordered scope uses native `finally` blocks only if a failing end leads
+to nothing except the ends of enclosing `finally` blocks. A returned value
+that must end after a failing end has no such block, as in
+`finally { const last = f(); return new Item(8); }`. Then every departure of
+that scope writes its own ends and handlers.
 
 ### Collection release and partial results
 

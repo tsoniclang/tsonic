@@ -213,6 +213,10 @@ Part 10 covers empty claims and unfilled payload bytes.
   outermost. Use ArrayFill and the closed zero rules, including absence.
   The unfilled operation never exposes uninitialized managed references.
 
+An array literal without items for a backed class or record still creates
+its own backing object. The default value of such a type has no object and
+represents only a place that holds nothing.
+
 ### How storage is selected
 
 Use `Binding.storage.list` for the supplied whole-list decision.
@@ -365,6 +369,15 @@ copying along a growing chain, with an additional prefix copy per fork.
 For a permitted text extension use `Text.Extend(ref s,piece)` at the
 matching installation only after the suffix succeeds. Keep a separate
 prepared range whenever another action can observe the old value.
+
+A store that reads its own old value uses the grant as follows. For
+`s = s + part` and `s += part` copy the range of the old text into a
+local, join the remaining parts once and call `Text.Extend(ref t, rest)`.
+The place keeps the old range until the replacement, so a failing part
+leaves it unchanged. For `xs = [...xs, a]` with one whole leading spread,
+no element duty and a replacement that ends nothing, prepare only `[a]`
+and append it to the list in its place at the installation. A CLR array
+form or an unlike type constructs an independent list.
 
 For decimal integer output through 128 bits, count digits
 including any sign and write directly to the final span with invariant

@@ -197,6 +197,12 @@ and before subsequent effects. A missing site is a publication error.
 Never assign a caller's site to an error already carrying its origin.
 Preserve the host conversion site of [part 6](06-libraries.md).
 
+A lent union travels as `UnionLoan`. An input that shared gives a home of
+its own reads the union once into that home at entry. The discarded
+fallback of a coalescing call without a result is a statement in the empty
+arm. The header of a constructor declares its receiver, so no hoisted
+declaration repeats it.
+
 ## 6. Function values
 
 A function value carries an instance, closure or external key. Keep the
@@ -270,7 +276,9 @@ and bodies in supplied order. Use a C# switch for compatible keys and
 guards. For effectful or nonconstant tests use ordered comparisons
 against the saved subject, preserving first match and `miss`. Fallthrough
 and an impossible edge differ. Never read an unchosen operand or discard
-the effects of a constant subject.
+the effects of a constant subject. An arm with several keys whose checked
+type answers all of them has no joint decision. Evaluate each key once and
+go to the next arm.
 
 `Loop` writes `initial` once, tests at the phase designated by
 `testAfterBody`, visits the body, then the supplied step or repeat point.
@@ -309,7 +317,9 @@ failure route. Resume a waiting request without repeating it.
 | `Producer` | Request one item from the selected sequence and preserve its close route. Await only the supplied waiting request. |
 
 A read-only scalar loan with no required address or escape can use the
-`foreach` value directly. A retained item uses the selected supporting
+`foreach` value directly. An item of a span that is read through a loan is
+`foreach (ref readonly var x in span)`, so it is not copied and can be
+returned by reference. A retained item uses the selected supporting
 root and evaluated index. Do not use a CLR collection enumerator whose
 version check introduces a failure on a permitted source write.
 

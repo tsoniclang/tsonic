@@ -73,6 +73,8 @@ export class ForEach {
     readonly collection: uint32;
     readonly body: uint32;
     readonly asynchronous: boolean;
+    /** [lld] The item is a place of the traversed span and is read by reference. */
+    byRef: boolean;
     constructor(variable: uint32, collection: uint32, body: uint32, asynchronous: boolean) {
         design();
     }
