@@ -27,7 +27,7 @@ export function armPlace(link: mut<Link>, base: UnionBase, type: TypeId): Expres
     design();
 }
 
-/** [lld] Evaluate the carrier once. Select the original field address by tag or Variant test in SharedField.members order. Use each Member.field and the arm layout. Load the selected address with the requested mutability. A missing position is an incomplete shared answer. */
+/** [lld] Evaluate the carrier once. Select the original field address by tag or Variant test in SharedField.members order. Use each Member.field and the arm layout. Load the selected address with the requested mutability. A member without a position cannot be the value here, because the checked test of the shape excluded it. Leave it out. One remaining member needs no test. It is an error if none remains. */
 export function sharedPlace(frame: mut<Frame>, base: UnionBase, field: SharedField, change: boolean): ExpressionId {
     design();
 }
