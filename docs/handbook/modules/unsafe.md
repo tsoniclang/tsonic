@@ -274,3 +274,27 @@ without a condition can be called directly without it. A method with a
 condition cannot implement an interface method that has none. A function
 value cannot drop a condition, and an automatic hook has no call site
 where the caller could acknowledge one.
+
+## Tell your unsafe code from the compiler's
+
+Two things are called unsafe. They have different owners.
+
+| Where it is | Who is responsible |
+| --- | --- |
+| `unsafe(() => …)` in Tsonic source, an unsafe block in a native file, a raw pointer | The person who writes it |
+| The code that a Tsonic compiler generates for ordinary source, and the runtime and libraries it uses | The Tsonic project |
+
+`unsafe` in Tsonic turns off no check. Types, ownership and bounds are
+still checked inside the arrow. It says that you have met one condition
+which the compiler cannot verify. A call with a wrong condition can read
+or write memory that is no longer valid.
+
+| Target | Generated code for ordinary source |
+| --- | --- |
+| JavaScript | Has no raw memory access. Raw pointers are unavailable. |
+| C# | Is compiled with unsafe blocks turned off. Operations on raw storage are in separate files. |
+| Rust | Starts with `#![forbid(unsafe_code)]`. Raw storage and calls you mark as unsafe are in separate modules. |
+| Mojo | Can contain pointers whose origin Mojo does not check, such as `ImmUnsafeAnyOrigin`. The Tsonic compiler has checked the lifetime before it writes them. |
+
+To find your own unsafe code, search the source for `unsafe`, the native
+files and imports from `@tsonic/pointers`.

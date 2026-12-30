@@ -71,7 +71,7 @@ The [JSON package](json.md) stands on its own.
 | [`js:abort`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#abortts) | Signal cancellation |
 | [`js:base64`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#base64ts) | Convert binary strings to and from Base64 |
 | [`js:console`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#consolets) | Print, count and group messages |
-| [`js:crypto`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope/web.md#cryptots) | Get random values and hash data |
+| [`js:crypto`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope/web.md#cryptots) | Hash data with `crypto.subtle()` |
 | [`js:date`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#datets) | Read and format dates |
 | [`js:events`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#eventsts) | Send events to an event target |
 | [`js:fetch`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope/web.md#fetchts) | Send requests and read replies |
@@ -84,6 +84,37 @@ The [JSON package](json.md) stands on its own.
 | [`js:uri`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#urits) | Encode and decode URI text |
 | [`js:url`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#urlts) | Parse and edit web addresses |
 | [`js:websocket`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#websocketts) | Exchange messages over a WebSocket |
+
+## Choose a common module
+
+`@tsonic/common` is written once in Tsonic and compiled for every target.
+Install it with `npm install @tsonic/common`. The names of `common:prelude` need
+no import after you [turn on the library](../start/install.md#turn-on-the-common-library).
+Import the others from their module.
+
+| Module | Use |
+| --- | --- |
+| `common:prelude` | [Text](../basics/string-operations.md), [maps](../collections/maps.md), [sets](../collections/sets.md), [patterns](../basics/regular-expressions.md) and `Index` |
+| `common:collections`, `common:text`, `common:pattern`, `common:index` | Import single names of the prelude in a package that does not use it |
+| `common:checked` | [Report integer overflow](../basics/arithmetic.md#stop-on-overflow) |
+| `common:ownership` | [Replace a value](../ownership/replace.md) and keep the old one |
+| `common:rc`, `common:arc` | [Share ownership](../concurrency/shared.md) on one thread or between threads |
+| `common:cell` | [Change a value through a shared handle](../collections/blocks.md) |
+| `common:atomic` | [Read or write one value](../concurrency/atomic.md) in a single step |
+| `common:mutex` | [Lock a value](../concurrency/locks.md) and wait for a change |
+| `common:threads` | [Start threads and exchange values](../concurrency/threads.md) |
+| `common:ast` | [Describe types](../compile-time/ast.md) and [expressions](../compile-time/expressions.md) during compilation |
+| `common:interop` | Keep a [value of unknown type](../modules/unknown.md) |
+
+```ts {file="stock.ts" call="left()" gives="[7, 12]"}
+import { replace } from "common:ownership";
+
+export function left(): int32[] {
+    let boxes: int32 = 12;
+    const before = replace(boxes, 7);
+    return [boxes, before];
+}
+```
 
 ## Call a function to read a property
 

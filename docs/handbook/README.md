@@ -167,6 +167,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Writing a source library](modules/writing-libraries.md)
 - [Binding a platform operation](modules/platform-bindings.md)
 - [Declaring an outside function](modules/external.md)
+- [Choosing a native form](modules/native-forms.md)
 - [Writing a native file](modules/native-files.md)
 - [Classes from outside the program](modules/external-classes.md)
 - [Checking a condition before an unsafe call](modules/unsafe.md)
@@ -258,3 +259,4 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Compiler errors](reference/errors.md)
 - [Limits on programs and compilation](reference/limits.md)
 - [Compilation targets](reference/targets.md)
+- [Parameters and borrows in the generated code](reference/generated-code.md)

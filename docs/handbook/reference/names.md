@@ -7,19 +7,21 @@ spec: ["LANGUAGE.md", "OWNERSHIP.md", "GENERICS.md", "RESOURCES.md"]
 ## Find the declaration a name selects
 
 Local declarations come first, then declarations and imports of the file, then the [automatic imports](../modules/package-settings.md) of the package.
-The following tables assume the settings written by `init`. A name outside
-those settings needs an import.
+The following tables assume the [settings for the common library](../start/install.md#turn-on-the-common-library).
+A name outside those settings needs an import.
 
 | Module | Names |
 | --- | --- |
 | `lang:defaults` | Numbers except `bfloat16`, ownership operations and types, `char`, `is`, `Task`, `Error` and `Slice` |
 | `common:prelude` | Text, patterns, maps, sets, hashing and `Index` |
-| `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `Plain`, `ThreadBound`, `MustNotSuspend` and `NonNull` |
+| `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `Plain`, `ThreadBound`, `MustNotSuspend`, `NonNull`, `Add`, `Subtract`, `Multiply`, `Divide` and `Remainder` |
 | `lang:classes` | `reference`, `drop` and `finish` |
 | `lang:sequences` | `Sequence` and `AsyncSequence` |
 | `lang:arithmetic` | `operators`, `wrappingAdd`, `wrappingSubtract`, `wrappingMultiply`, `wrappingNegate`, `wrappingPower` |
 | `lang:comptime` | `typefn`, `comptime`, `code` and `has` |
 | `lang:ast` and `common:ast` | Import `ast` and `typeid` from the former and the description types from the latter |
+| `lang:attributes` | [`attr`, `inline`, `align`, `packed`, `cname`, `deprecated` and `native`](../compile-time/attributes.md) |
+| `lang:storage`, `lang:cell` and `lang:atomic` | Operations on [blocks, cells and words](../collections/blocks.md) for a collection of your own |
 | `lang:unsafe` | `unsafe` and `Unsafe` |
 
 Use `import { bfloat16 } from "lang:numbers"` for that number type.
@@ -52,8 +54,8 @@ The words `boolean`, `string`, `null`, `void` and `never` are part of the [type 
 
 | Names | Example | Meaning |
 | --- | --- | --- |
-| `int8`, `int16`, `int32`, `int64` | `int64(count)` | [Signed number types](../basics/numbers.md) and their conversions |
-| `uint8`, `uint16`, `uint32`, `uint64` | `uint32(code)` | [Unsigned number types](../basics/numbers.md) and their conversions |
+| `int8`, `int16`, `int32`, `int64`, `int128` | `int64(count)` | [Signed number types](../basics/numbers.md) and their conversions |
+| `uint8`, `uint16`, `uint32`, `uint64`, `uint128` | `uint32(code)` | [Unsigned number types](../basics/numbers.md) and their conversions |
 | `float16`, `bfloat16`, `float32`, `float64` | `float64(total)` | [Floating types and conversions](../basics/conversions.md) |
 | `add` from `common:wrapping` | `add(count, 1)` | [Keep the low bits](../basics/arithmetic.md#recognise-overflow) |
 | `Wrapping` from `common:wrapping` | `new Wrapping<uint32>(0)` | [An integer whose operators wrap](../basics/arithmetic.md#use-wrapping-values-with-operators) |
@@ -145,8 +147,8 @@ export function ticket(line: string): string {
     const ticket: RegExp = /AB[0-9]+/;
     const found: Match | null = ticket.find(line);
     if (found === null) { return ""; }
-    const start: Position = found.start();
-    return line.slice(start, found.end());
+    const from: Position = found.start();
+    return line.slice(from, found.end());
 }
 ```
 
