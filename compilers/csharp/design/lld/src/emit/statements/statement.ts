@@ -172,7 +172,7 @@ export function overriding(frame: mut<Frame>, source: Source, node: Protected, l
     design();
 }
 
-/** [lld] Keep the original source handler inside the outer fault boundary. Preserve the escaping Fault itself when a raise can enter this finalizer. Use a local reader around a yielding protected prefix when a pending failure has to be caught for the finalizer. Preserve a fault thrown by the handler as well. */
+/** [lld] Keep the original source handler inside the outer fault boundary. Preserve the escaping Fault itself when a raise can enter this finalizer. Use a local reader around a yielding protected prefix when a pending failure has to be caught for the finalizer. Preserve a fault thrown by the handler as well. Select the raised context of the open join directly from the published entry. Never construct a destination in the target. */
 function protectedBody(frame: mut<Frame>, source: Source, node: Protected, entry: Event): uint32 | null {
     design();
 }

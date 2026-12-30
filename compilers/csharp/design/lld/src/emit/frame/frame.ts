@@ -145,6 +145,11 @@ export function stableHome(frame: mut<Frame>, slot: uint32): void {
     design();
 }
 
+/** [lld] Assign the shared context number to a native join selector when present. A direct transfer has its published destination. A CLR catch already has the current join and the raised outcome of Sequence.enter. Neither writes a shared record. */
+export function selectContext(frame: mut<Frame>, selector: uint32 | null, context: uint32): void {
+    design();
+}
+
 /** [lld] An entering direct transfer saves the payload before cleanup and records FinalizeAt.context before leaving the protected block. The normal entry needs no jump. */
 export function redirect(
     frame: mut<Frame>,

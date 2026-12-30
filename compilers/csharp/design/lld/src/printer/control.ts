@@ -32,6 +32,11 @@ class Piece {
     }
 }
 
+/** [lld] Accept a single line containing at most 100 Unicode scalars, including indentation and keyword. Stop at a line break or the first scalar beyond the bound. The printer measures its proposed output independently of host source offsets. */
+function fitsLine(line: string): boolean {
+    design();
+}
+
 /** [lld] Drain the printer stack for a whole method, one release action, or an embedded control structure. A closing block catches only Closed. Rethrow after its residual work. If that work fails, carry the replacing Fault on Closed to bypass source handlers. */
 function render(
     symbols: mut<Symbols>,

@@ -556,6 +556,8 @@ of libs, globals-native and node-native. Resolve the same provider roots
 as the project checks. Record each pending line with its relative file,
 full trimmed source and multiplicity in test/architecture/pending.json.
 A line cannot move between files. Reject a new, changed or stale site.
+`test/programs/memory.test.mjs` checks native block behavior through
+the library. It has no permission to instrument NativeMemory calls.
 The C# platform owns descriptor access in native/Io.cs. No ordinary
 runtime or generated file may call a SafeHandle operation. Keep the
 separate inventory of the three SafeHandle operations
