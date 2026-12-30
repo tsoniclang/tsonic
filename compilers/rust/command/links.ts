@@ -9,7 +9,7 @@ import { External } from "@program/rows/boundary";
 import { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { optionalPayload } from "@program/types/type-contents";
-import { kindBoolean, kindSlice } from "@types/domains/domains";
+import { kindBoolean, kindCallable, kindSlice, kindUnion } from "@types/domains/domains";
 import { pointerClass } from "../src/layout/class";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
@@ -246,8 +246,20 @@ function rustText(program: Program, reader: Reader, type: TypeId): string {
             const parts = link.path.split("::");
             names.set(layout.name, parts[parts.len() - 1]);
         }
-        for (let i: uint32 = 0; i < program.types.argumentCount(next); i += 1) {
-            work.push(program.types.argument(next, i));
+        const kind = program.types.kind(next);
+        if (kind.same(kindUnion)) {
+            for (let i: uint32 = 0; i < program.types.alternativeCount(next); i += 1) {
+                work.push(program.types.alternative(next, i));
+            }
+        } else if (kind.same(kindCallable)) {
+            work.push(program.types.resultType(next));
+            for (let i: uint32 = 0; i < program.types.parameterCount(next); i += 1) {
+                work.push(program.types.parameterType(next, i));
+            }
+        } else if (program.types.applied(next)) {
+            for (let i: uint32 = 0; i < program.types.argumentCount(next); i += 1) {
+                work.push(program.types.argument(next, i));
+            }
         }
         next = work.pop();
     }
