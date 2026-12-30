@@ -34,6 +34,7 @@ import {
     Optional,
     Part,
     Payload,
+    Variable,
     Vector,
 } from "../../tree/expression.js";
 import { fieldPath } from "../../layout/packed.js";
@@ -547,7 +548,11 @@ export function bindValue(
             ((kind.same(kindArray) || kind.same(kindList)) &&
                 coercedItem(page, page.program.types.argument(binding.type, 0))));
     const changing = is<Variable>(source) && binding.mode.read() && frame.lentChange(page, source.name);
-    const held = changing ? frame.expression(new Address(frame.tree.dereference(value), false, true)) : value;
+    let held = value;
+    if (changing) {
+        const lent = frame.tree.dereference(value);
+        held = frame.expression(new Address(lent, false, true));
+    }
     let initialized = new Hold(frame.name(id), held);
     initialized.authored = authored;
     if (vector || callable || none || contract || is<Filled>(source) || (is<IfValue>(source) && kind.same(kindUnion))) {
