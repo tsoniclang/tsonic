@@ -95,11 +95,18 @@ import {
     StatementRef,
 } from "../../../core/bodies/structure.js";
 import { type Target as ProofTarget } from "../../../core/operations/call.js";
-import { Possible, type SupportId, Suspend } from "../../../core/bodies/release.js";
+import { Possible, Start as ProofStart, type SupportId, Suspend } from "../../../core/bodies/release.js";
 import { slotOf, type Subject, type Verified } from "../../../core/bodies/verified.js";
-import { Cursor as ProofCursor } from "../../../core/bodies/walk.js";
-import { Advance, Await, Choose as Decision, Scope } from "../../../core/operations/control.js";
-import type { OperationId } from "../../../core/operations/operation.js";
+import { blocksOf, Cursor as ProofCursor } from "../../../core/bodies/walk.js";
+import {
+    Advance,
+    Await,
+    Choose as Decision,
+    Loop as Repeat,
+    Protect,
+    Scope,
+} from "../../../core/operations/control.js";
+import { OperationRow } from "../../../core/operations/operation.js";
 import type { BodyId, ClosureKey, InstanceKey } from "../../../core/storage/key.js";
 import { roleImplicitCopy, roleResult } from "../../../core/storage/origin.js";
 import { type borrow, is, move, type owned, type uint32 } from "../../../platform/core.js";
@@ -763,22 +770,50 @@ function needsInput(code: Verified, prefix: Uint32Vector): boolean {
     return false;
 }
 
-function canPause(code: Verified, id: OperationId): boolean {
-    const starts = code.starts(id);
-    for (let i: uint32 = 0; i < starts.count; i += 1) {
-        const start = code.at(starts, i);
-        if (is<Suspend>(code.start(start).site) && is<Possible>(code.answer(start))) {
+// Mark each reached pause and its enclosing operations once. A completed
+// region can stay in the eager prefix even if it branches or repeats.
+function pausingRegions(view: Observations): Uint32Vector {
+    const code: borrow<Verified> = view.code;
+    let marked = zeros(code.body.operationCount());
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const start = new Id<ProofStart>(i);
+        const at = code.start(start).site;
+        if (!is<Suspend>(at) || !code.reached(at.operation) || !is<Possible>(code.answer(start))) {
+            continue;
+        }
+        let op = at.operation;
+        while (marked.at(op.position) === 0) {
+            marked.replace(op.position, 1);
+            const parent = view.homes.outline.owner(view.homes.outline.spot(op).block);
+            if (parent === 0) {
+                break;
+            }
+            op = new Id<OperationRow>(parent - 1);
+        }
+    }
+    return move(marked);
+}
+
+// The test scope and the choice it controls are siblings in the proof.
+// Use the named decision to include both arms in the statement boundary.
+function pausingChoice(view: Observations, marks: Uint32Vector, point: Point | null): boolean {
+    if (point === null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < view.points.count(point); i += 1) {
+        if (marks.at(view.points.operation(point, i).position) !== 0) {
             return true;
         }
     }
     return false;
 }
 
-// Blocks refer to rows in construction order. Descend the straight scopes
-// in execution order and stop before entering a control statement's test.
+// Walk reached operations in evaluation order. In a region without a
+// possible suspension every reached subtree is on the prefix side.
 function taskPrefix(view: Observations): StatementRef | Point | null {
     const code: borrow<Verified> = view.code;
     const tree = code.body.structure();
+    const marks = pausingRegions(view);
     let prefix = zeros(code.body.operationCount());
     let pending = createList<ProofCursor>();
     appendRow(pending, new ProofCursor(code.body.root, 0));
@@ -794,19 +829,28 @@ function taskPrefix(view: Observations): StatementRef | Point | null {
         }
         const point = tree.link(id).point;
         const node = point.node;
+        const pauses = marks.at(id.position) !== 0;
         if (is<StatementRef>(node)) {
             const kind: borrow<SourceStatement> = rowAt(tree.statements, node.position).kind;
-            if (is<Branch<Child> | Choose<Child> | Loop<Child> | Traversal<Child, Pause, Point> | Protected>(kind)) {
+            if (
+                (pauses && is<Choose<Child> | Loop<Child> | Traversal<Child, Pause, Point> | Protected>(kind)) ||
+                (is<Branch<Child>>(kind) && pausingChoice(view, marks, kind.test.decision))
+            ) {
                 return needsInput(code, prefix) ? null : ref(view, node);
             }
         }
         const op = code.body.row(id).operation;
-        if (is<Decision>(op) || (is<Await>(op) && canPause(code, id))) {
+        if (pauses && is<Decision | Await>(op)) {
             return needsInput(code, prefix) ? null : view.point(point);
         }
         prefix.replace(id.position, 1);
         if (is<Scope>(op)) {
             appendRow(pending, new ProofCursor(op.body, 0));
+        } else if (is<Decision | Repeat | Protect | Advance>(op)) {
+            const children = blocksOf(op);
+            for (let i = rowCount(children); i !== 0; i -= 1) {
+                appendRow(pending, new ProofCursor(rowAt(children, i - 1), 0));
+            }
         }
     }
     return null;
