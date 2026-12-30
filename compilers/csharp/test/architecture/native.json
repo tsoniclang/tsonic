@@ -43,7 +43,7 @@
     ["runtime/collections/TextArrays.cs", 43, "903526479cde826bfacd309ae6d58c6987074d862282fc31c44c92158e7bb73d"],
     ["runtime/numbers/NumberText.cs", 123, "ceca03343d585443ebbdeaec38d99e75f904aa5d1d304dd867a46df9ba0cd628"],
     ["runtime/numbers/SmallFloat.cs", 105, "04b335de39516f2e6ed6e047b8fa4ad091d9bf51f55a8300d7bc58557e8dee84"],
-    ["runtime/storage/Binding.cs", 144, "050bbb29728c34afcefbf11421922058c8be4c892efe7dda6e6a34bbdbf776f0"],
+    ["runtime/storage/Binding.cs", 134, "b69e1dd7f73d34f31d0fd48b676858ba11bbfdebd1affd63b1a11f88d8cd5a2d"],
     ["runtime/storage/Capacity.cs", 19, "df4b03ecf086cfe9bbed62c3c03847a872581e730d3ad1f93db2f95abaa48a83"],
     ["runtime/storage/Foreign.cs", 56, "502e1e16f23ac6390b3105ed20542e26b314f5343836d387d1e339467b94cf33"],
     ["runtime/storage/Handles.cs", 86, "7c894854cdf61bb3d62cd15f3f6c6ba6dc99e3fd472a345bbca61f68e7ca738a"],

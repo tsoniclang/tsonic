@@ -84,6 +84,7 @@ pub struct Grant<'a> {
 }
 
 impl Grant<'_> {
+    #[inline]
     pub fn leave(&mut self) {
         if let Some(held) = self.held.take() {
             self.lock.holder.store(0, Relaxed);
@@ -93,6 +94,7 @@ impl Grant<'_> {
 }
 
 impl Drop for Grant<'_> {
+    #[inline]
     fn drop(&mut self) { self.leave(); }
 }
 
