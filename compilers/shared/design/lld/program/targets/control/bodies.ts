@@ -220,7 +220,10 @@ export class DispatchSlot {
     /** [lld] Reached implementations under this selection. */
     readonly suppliers: List<BodyId | ExternalId>;
 
-    constructor(position: uint32, suppliers: owned<List<BodyId | ExternalId>>) {
+    /** [lld] Common result of the selected slot and its suppliers. */
+    readonly result: Result;
+
+    constructor(position: uint32, suppliers: owned<List<BodyId | ExternalId>>, result: Result) {
         design();
     }
 }
@@ -232,7 +235,10 @@ export class Callable implements ImplicitlyCopyable {
     /** [lld] Whether invoking the value requires exclusive access. */
     readonly exclusive: boolean;
 
-    constructor(known: BodyId | ExternalId | null, exclusive: boolean) {
+    /** [lld] Common result of the callable type and its suppliers. */
+    readonly result: Result;
+
+    constructor(known: BodyId | ExternalId | null, exclusive: boolean, result: Result) {
         design();
     }
 }
