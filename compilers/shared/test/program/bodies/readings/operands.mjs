@@ -208,6 +208,16 @@ export async function separatedFields(api) {
     assert.equal(wanted.size, 0);
 }
 
+export async function nestedFieldLoans(api) {
+    const cases = await readCases(["ownership/activation/hook-receivers"]);
+    const { content } = cases.find(row => row.name.endsWith(":drop-hook-field-mutation-observable"));
+    const assembly = checked(api, content);
+    const selected = api.textSelection(assembly, "run");
+    assert.equal(api.mutablePart(assembly, selected, "W", 0), "H");
+    assert.equal(api.mutablePart(assembly, selected, "H", 1), "Out");
+    assert.equal(api.mutablePart(assembly, selected, "H", 0), null);
+}
+
 export function foldedDecision(api) {
     const source = `
         import { Plain } from "lang:capabilities";
