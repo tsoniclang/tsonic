@@ -649,8 +649,8 @@ function positionLayout(bindings: Bindings, headers: Headers, type: TypeId): boo
         groups.same(global) &&
         threads !== null &&
         threads.same(global) &&
-        types.bounds.plainBound(types.nominalOwner(global), null) &&
-        types.bounds.plainBound(types.nominalOwner(grid), null) &&
+        types.bounds.plainClass(types.nominalOwner(global)) &&
+        types.bounds.plainClass(types.nominalOwner(grid)) &&
         coordinate(bindings, headers, global, 0, new Component("x", false)) &&
         coordinate(bindings, headers, global, 1, new Component("y", false)) &&
         coordinate(bindings, headers, global, 2, new Component("z", false)) &&

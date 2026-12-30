@@ -89,7 +89,18 @@
         },
         { "name": "other-order", "library": true, "refused": [{ "code": "SYN03", "at": "size", "start": 26, "end": 30 }] },
         { "name": "class-without-a-body", "library": true, "refused": [{ "code": "SYN06", "at": "readonly", "start": 25, "end": 33 }] },
-        { "name": "interface", "library": true, "refused": [{ "code": "SYN03", "at": "readonly", "start": 21, "end": 29 }] },
+        {
+          "name": "interface",
+          "library": true,
+          "refused": [
+            {
+              "code": "SYN03",
+              "at": "static",
+              "start": 14,
+              "end": 20
+            }
+          ]
+        },
         { "name": "decorator", "library": true, "refused": [{ "code": "SYN06", "at": "static", "start": 16, "end": 22 }] },
         { "name": "two-on-a-line", "library": true, "refused": [{ "code": "SYN03", "at": "static", "start": 39, "end": 45 }] }
       ]

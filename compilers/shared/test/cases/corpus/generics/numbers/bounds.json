@@ -12,27 +12,27 @@
         { "name": "a-bar-in-front", "library": true, "accepted": [] },
         {
           "name": "an-alias-that-becomes-one-type", "library": true,
-          "refused": [{ "code": "KIND01", "at": "Two<int32, int32>", "start": 128, "end": 145, "related": [] }]
+          "accepted": []
         }
       ]
     },
     {
-      "rule": "a bound needs at least two distinct scalars and excludes other unions",
+      "rule": "Conditions allow a single type, grouped conjunctions and alternatives outside the numeric domains",
       "cases": [
         {
           "name": "a-text-or-one-type", "library": true,
-          "refused": [{ "code": "SYN03", "at": "(", "start": 73, "end": 74, "related": [] }, { "code": "KIND01", "at": "int32 | int32", "start": 136, "end": 149, "related": [] }, { "code": "KIND01", "at": "int32", "start": 187, "end": 192, "related": [] }]
+          "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }]
         },
-        { "name": "null", "library": true, "refused": [{ "code": "KIND01", "at": "int32 | null", "start": 28, "end": 40, "related": [] }] },
+        { "name": "null", "library": true, "accepted": [] },
         {
-          "name": "two-interfaces", "library": true, "refused": [{ "code": "KIND01", "at": "A | B", "start": 82, "end": 87, "related": [] }]
+          "name": "two-interfaces", "library": true, "accepted": []
         },
         {
           "name": "two-records", "library": true,
-          "refused": [{ "code": "KIND01", "at": "{ a: int32 } | { b: int32 }", "start": 28, "end": 55, "related": [] }]
+          "accepted": []
         },
         {
-          "name": "with-another-bound", "library": true, "refused": [{ "code": "KIND01", "at": "Num", "start": 56, "end": 59, "related": [] }]
+          "name": "with-another-bound", "library": true, "accepted": []
         }
       ]
     },

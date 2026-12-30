@@ -308,7 +308,7 @@ class LiteralDecisions {
             return false;
         }
         const question = observedPresence(this.code, this.makers, parent, result);
-        if (question === null || question.shape !== null) {
+        if (question === null || question.predicate !== null) {
             return false;
         }
         const direct = wholeSlot(body, question.place);

@@ -17,11 +17,39 @@
         { "name": "equivalent-successes-count-once-no-1", "accepted": true },
         {
           "name": "equivalent-successes-count-once-no-2",
-          "refused": [{ "code": "BOUND01", "at": "value", "start": 402, "end": 407, "related": [{ "at": "Mark", "start": 76, "end": 80 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "value",
+              "start": 402,
+              "end": 407,
+              "related": [
+                {
+                  "at": "Mark<T>",
+                  "start": 76,
+                  "end": 83
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "equivalent-successes-count-once-no-3",
-          "refused": [{ "code": "BOUND01", "at": "first", "start": 493, "end": 498, "related": [{ "at": "Mapper", "start": 329, "end": 335 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "first",
+              "start": 493,
+              "end": 498,
+              "related": [
+                {
+                  "at": "Mapper<string>",
+                  "start": 329,
+                  "end": 343
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "equivalent-successes-count-once-result", "library": true, "accepted": ["run"],

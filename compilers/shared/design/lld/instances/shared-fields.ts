@@ -1,19 +1,17 @@
 /** [lld]
- * Owns: positions of shared steps, and the arms of a `has` in an instance
+ * Owns: positions of shared steps in an instance
  */
 
 import { design } from "../design.js";
-import { IdList } from "../base/identity/list.js";
 import type { Field, SharedField } from "../core/bodies/expressions.js";
 import type { BodyRows } from "../core/bodies/body.js";
 import { FieldStep, SharedStep } from "../core/storage/place.js";
 import { type borrow, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation/formation.js";
-import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
+import type { TypeId } from "../types/rows/type-rows.js";
 
 export interface Shapes {
     field(type: TypeId, name: string, content: TypeId): uint32 | null;
-    fits(type: TypeId, shape: TypeId): boolean;
 }
 
 export class SharedFields {
@@ -35,10 +33,6 @@ export class SharedFields {
 
     /** [lld] Use field for the same member decision, then store its result in the place's proof representation. */
     step(row: SharedStep, parent: TypeId | null, rows: mut<BodyRows>): FieldStep | SharedStep {
-        design();
-    }
-
-    arms(type: TypeId, shape: TypeId): IdList<TypeRow> {
         design();
     }
 }

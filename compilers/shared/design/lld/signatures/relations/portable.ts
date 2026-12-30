@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: Check every common export for a portable signature
+ * Follow domains, hidden entries, defaults, promises and each stated predicate.
+ * A selected computation contributes its target, receiver, specialization
+ * and operands even if its result has a portable primitive type.
  * Excludes: Choosing replacements
  */
 

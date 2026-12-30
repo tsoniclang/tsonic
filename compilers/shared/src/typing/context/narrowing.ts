@@ -1,3 +1,11 @@
+import {
+    Assumption,
+    type Subject,
+    type SubjectId,
+    subjectOf,
+    subjectScope,
+    subjectType,
+} from "../../types/formation/bounds.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
@@ -14,22 +22,22 @@ import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Types } from "../../types/formation/formation.js";
 import { partition } from "../../types/relations/patterns.js";
 import { kindNever } from "../../types/domains/domains.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { Either, Equal, Together, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { type ExpressionId, Negation, Read, Tested, View } from "../rows/expressions.js";
 
 // The place of the fact that nobody knows whether control gets here. No local has this number.
 const doubtRoot: uint32 = 0xffff_fffe;
 
-type States = Facts<Region, TypeRow>;
-export type Exits = Paths<Region, TypeRow>;
+type States = Facts<Region, Subject>;
+export type Exits = Paths<Region, Subject>;
 
 export function exits(mark: uint32): Exits {
-    return new Paths<Region, TypeRow>(mark);
+    return new Paths<Region, Subject>(mark);
 }
 
 // No fact means that every arm of the storage type is possible.
-export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
+export class Union implements Merge<Region, Subject>, Passage<Region, Subject> {
     private types: mut<Types, types>;
     private reports: mut<Reports, reports>;
     private readonly site: Span;
@@ -44,26 +52,90 @@ export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
         return this.reports.admitWork(chargeFlow, work, this.site);
     }
 
-    both(this: mut<Union>, _key: RegionId, path: TypeId, end: TypeId): TypeId {
-        const split = partition(this.types, path, end, this.reports, this.site);
-        return split === null || this.types.kind(split.matched).same(kindNever) ? end : split.matched;
+    narrow(this: mut<Union>, previous: SubjectId | null, type: TypeId): SubjectId {
+        const scope = previous === null ? null : subjectScope(this.types.bounds.subject(previous));
+        return this.types.bounds.identify(subjectOf(scope, type));
     }
 
-    merge(this: mut<Union>, _key: RegionId, left: TypeId | null, right: TypeId | null): TypeId | null {
-        if (left === null || right === null || this.reports.stopped()) {
+    both(this: mut<Union>, _key: RegionId, path: SubjectId, end: SubjectId): SubjectId {
+        const left = subjectType(this.types.bounds.subject(path));
+        const right = subjectType(this.types.bounds.subject(end));
+        const split = partition(this.types, left, right, this.reports, this.site);
+        return split === null || this.types.kind(split.matched).same(kindNever)
+            ? end
+            : this.types.bounds.join(path, end, split.matched, true, null);
+    }
+
+    private premise(this: mut<Union>, subject: Subject): TypeId | null {
+        const count = rowCount(this.types.bounds.conditions(subject));
+        if (count === 0) {
+            const type = subjectType(subject);
+            return this.types.open(type) || this.types.memberCount(type) !== 1
+                ? null
+                : this.types.predicate(new Equal(type));
+        }
+        if (count === 1) {
+            return rowAt(this.types.bounds.conditions(subject), 0).predicate;
+        }
+        if (!this.admit(count)) {
+            return null;
+        }
+        let predicates = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            predicates.append(rowAt(this.types.bounds.conditions(subject), i).predicate);
+        }
+        const terms = this.types.list(predicates);
+        return this.types.predicate(new Together(terms));
+    }
+
+    private alternative(this: mut<Union>, left: SubjectId, right: SubjectId): Assumption | null {
+        const a = this.types.bounds.subject(left);
+        const b = this.types.bounds.subject(right);
+        if (subjectScope(a) === null && subjectScope(b) === null) {
+            return null;
+        }
+        const first = this.types.bounds.conditions(a);
+        const second = this.types.bounds.conditions(b);
+        const site: NodeId | null =
+            rowCount(first) !== 0 ? rowAt(first, 0).site : rowCount(second) !== 0 ? rowAt(second, 0).site : null;
+        if (site === null) {
+            return null;
+        }
+        const one = this.premise(a);
+        const two = this.premise(b);
+        if (one === null || two === null || one.same(two)) {
             return null;
         }
         let arms = new IdList<TypeRow>();
-        arms.append(left);
-        arms.append(right);
-        return this.types.union(arms, this.reports, this.site);
+        arms.append(one);
+        arms.append(two);
+        const terms = this.types.list(arms);
+        return new Assumption(this.types.predicate(new Either(terms)), site);
+    }
+
+    merge(this: mut<Union>, _key: RegionId, left: SubjectId | null, right: SubjectId | null): SubjectId | null {
+        if (left === null || right === null || this.reports.stopped()) {
+            return null;
+        }
+        if (left.same(right)) {
+            return left;
+        }
+        let arms = new IdList<TypeRow>();
+        arms.append(subjectType(this.types.bounds.subject(left)));
+        arms.append(subjectType(this.types.bounds.subject(right)));
+        const type = this.types.union(arms, this.reports, this.site);
+        if (type === null) {
+            return null;
+        }
+        const alternative = this.alternative(left, right);
+        return this.types.bounds.join(left, right, type, false, alternative);
     }
 }
 
-export type Fork = Forked<Region, TypeRow>;
+export type Fork = Forked<Region, Subject>;
 
 export function forked(mark: uint32): Fork {
-    return new Forked<Region, TypeRow>(mark);
+    return new Forked<Region, Subject>(mark);
 }
 
 class Answer {
@@ -78,9 +150,9 @@ class Answer {
 
 // What a constant local has: its static term, or its type if the value is not known. Null if a move or a join has ended it.
 export class StaticFact implements ImplicitlyCopyable {
-    readonly term: TypeId | null;
+    readonly term: SubjectId | null;
 
-    constructor(term: TypeId | null) {
+    constructor(term: SubjectId | null) {
         this.term = term;
     }
 }
@@ -100,7 +172,7 @@ export class Narrowing {
     private watches: List<uint32>;
 
     constructor() {
-        this.facts = new Facts<Region, TypeRow>();
+        this.facts = new Facts<Region, Subject>();
         this.inputs = new PairIndex();
         this.outsides = new PairIndex();
         this.outside = createList<StaticFact>();
@@ -164,14 +236,28 @@ export class Narrowing {
         }
     }
 
-    current(rows: TypedRows, id: ExpressionId): TypeId | null {
+    private fact(rows: TypedRows, id: ExpressionId): SubjectId | null {
         const place = rows.places.stable(id);
         return place === null ? null : this.facts.get(place);
     }
 
+    atRead(types: Types, rows: TypedRows, id: ExpressionId): Subject | null {
+        const fact = this.fact(rows, id);
+        if (fact === null) {
+            return null;
+        }
+        const subject = types.bounds.subject(fact);
+        return types.staticDomain(subjectType(subject)) === null ? subject : null;
+    }
+
+    current(types: Types, rows: TypedRows, id: ExpressionId): TypeId | null {
+        const subject = this.atRead(types, rows, id);
+        return subject === null ? null : subjectType(subject);
+    }
+
     // Control goes on only if the function that was called gives something back, and its name has no meaning. This is a fact, so it
     // holds where ways meet only if it holds on all of them.
-    doubt(this: mut<Narrowing>, rows: mut<TypedRows>, never: TypeId): void {
+    doubt(this: mut<Narrowing>, rows: mut<TypedRows>, never: SubjectId): void {
         this.facts.set(rows.places.regions.root(doubtRoot), never);
     }
 
@@ -183,11 +269,23 @@ export class Narrowing {
     // The declared type can also arise from joining all arms of a union.
     // It stays true for the local (including a callable holder), but gives
     // no guarantee that a write preserves facts about any of its fields.
-    exclusive(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+    exclusive(
+        this: mut<Narrowing>,
+        types: Types,
+        rows: mut<TypedRows>,
+        id: ExpressionId,
+        site: Span,
+        reports: mut<Reports>,
+    ): void {
         rows.write(id);
         const view = rows.expressions.at(id).meaning;
-        const fact = is<Read>(view) ? this.current(rows, id) : null;
-        const declared = fact !== null && is<Read>(view) && fact.same(rows.locals.at(view.local).type);
+        const fact = is<Read>(view) ? this.fact(rows, id) : null;
+        const subject = fact === null ? null : types.bounds.subject(fact);
+        const declared =
+            subject !== null &&
+            subjectScope(subject) === null &&
+            is<Read>(view) &&
+            subjectType(subject).same(rows.locals.at(view.local).type);
         this.remove(rows, id, declared || (is<View>(view) && view.payload), site, reports);
     }
 
@@ -202,7 +300,7 @@ export class Narrowing {
         this: mut<Narrowing>,
         rows: mut<TypedRows>,
         id: ExpressionId,
-        fact: TypeId | null,
+        fact: SubjectId | null,
         site: Span,
         reports: mut<Reports>,
     ): void {
@@ -276,13 +374,15 @@ export class Narrowing {
         if (is<Tested>(meaning)) {
             const path = rows.places.stable(meaning.subject);
             if (path !== null) {
-                this.facts.set(path, answer ? meaning.split.matched : meaning.split.remaining);
+                const type = answer ? meaning.split.matched : meaning.split.remaining;
+                const fact = join.narrow(this.facts.get(path), type);
+                this.facts.set(path, fact);
             }
-            const shape = meaning.question.shape;
+            const shape = meaning.question.predicate;
             if (answer && shape !== null) {
                 for (let position: uint32 = 0; position < shape.count; position += 1) {
                     const lesson = rowAt(rows.lessons, shape.first + position);
-                    this.facts.set(lesson.place, lesson.type);
+                    this.facts.set(lesson.place, lesson.subject);
                 }
             }
         }

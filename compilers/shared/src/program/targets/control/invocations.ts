@@ -108,10 +108,12 @@ function callbacks(
     view: Observations,
     suppliers: Suppliers,
     id: OperationId,
-    count: uint32,
+    call: Call,
     offset: uint32,
-    native: ExternalId | null,
 ): List<List<CallbackSupplier> | null> | SelectionIssue {
+    const to = call.target;
+    const native = is<Id<ExternalKey>>(to) ? to : null;
+    const count = call.inputs.count - offset;
     let sets = createList<List<CallbackSupplier> | null>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const context = native === null ? null : view.program.external(native).rules.input(i + offset).executor;
@@ -243,7 +245,7 @@ export function invocation(
     if (target === null || contract === null) {
         return null;
     }
-    const supplied = callbacks(view, suppliers, id, count, offset, is<Id<ExternalKey>>(to) ? to : null);
+    const supplied = callbacks(view, suppliers, id, call, offset);
     if (is<SelectionIssue>(supplied)) {
         return supplied;
     }

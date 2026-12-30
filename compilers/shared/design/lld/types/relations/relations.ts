@@ -3,12 +3,25 @@
  *   walks only records and unions, charging each distinct composite once in field or arm order. Other types answer
  *   directly.
  * Excludes: implicit numeric promotion
+ * For a scoped subject derive storage and transfer rights from its normalized assumptions, checked
+ * class grants and the existing structural rules. Preserve scope while descending. An alternative
+ * grants only what holds on every path. The plain and copy queries are projections of those facts.
+ * They never infer a new assumption.
+ * Dispatch an unscoped TypeId to the direct structural operation before any proof or scope work.
+ * Preserve the current constant cost for a primitive or a nominal grant.
  */
 
+import type { Subject } from "../formation/bounds.js";
 import { design } from "../../design.js";
 import type { Types } from "../formation/formation.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
-import { type TransferCapability, copyable, implicitlyCopyable } from "../../names/declarations/standard.js";
+import {
+    type ThreadCapability,
+    type PlainCapability,
+    type TransferCapability,
+    copyable,
+    implicitlyCopyable,
+} from "../../names/declarations/standard.js";
 import { type TypeId } from "../rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
@@ -46,17 +59,28 @@ export function joinAbsence(
     design();
 }
 
-export function offersCopy(types: Types, type: TypeId, requirement: CopyRequirement): boolean {
+// [lld] Project a guaranteed capability from lexical facts, including the elementary storage
+// grants. Structural thread derivation, trusted classes and method obligations stay in
+// signatures/types/threads.
+export function assumes(
+    types: Types,
+    subject: Subject,
+    right: CopyRequirement | PlainCapability | ThreadCapability,
+): boolean {
     design();
 }
 
-export function supportsPlain(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean {
+export function offersCopy(types: Types, subject: Subject, requirement: CopyRequirement): boolean {
+    design();
+}
+
+export function supportsPlain(types: Types, subject: Subject, reports: mut<Reports>, site: Span): boolean {
     design();
 }
 
 export function supportsCopy(
     types: Types,
-    type: TypeId,
+    subject: Subject,
     requirement: CopyRequirement,
     reports: mut<Reports>,
     site: Span,

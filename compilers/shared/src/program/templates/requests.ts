@@ -189,7 +189,10 @@ export class AppliedOperand implements ImplicitlyCopyable {
     readonly root: InstanceId;
     readonly application: Applied;
 
-    constructor(site: NodeId, root: InstanceId, application: Applied) {
+    readonly term: TypeId | null;
+
+    constructor(site: NodeId, root: InstanceId, application: Applied, term: TypeId | null) {
+        this.term = term;
         this.site = site;
         this.root = root;
         this.application = application;
@@ -213,14 +216,21 @@ export class AppliedRequests {
         return rowAt(this.operands, position - this.first);
     }
 
-    add(this: mut<AppliedRequests>, group: mut<Demand>, owner: Applied, node: NodeId, type: TypeId): void {
+    add(
+        this: mut<AppliedRequests>,
+        group: mut<Demand>,
+        owner: Applied,
+        node: NodeId,
+        type: TypeId,
+        term: TypeId | null,
+    ): void {
         const key = answerKey(group.bindings, node, owner.key);
         if (group.answers.has(node, key)) {
             return;
         }
         const root = group.reserveFragment(owner.key, type, owner.site);
         group.answers.reserve(node, this.end(), root, key);
-        appendRow(this.operands, new AppliedOperand(node, root, owner));
+        appendRow(this.operands, new AppliedOperand(node, root, owner, term));
     }
 }
 

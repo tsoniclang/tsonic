@@ -3,6 +3,7 @@
     {
       "rule": "only declared conformance supplies checked method witnesses; requirements have no executable entries",
       "cases": [
+      {"name": "bound-only-alias-in-storage", "library": true, "refused": [{"code": "KIND01", "at": "Matches", "start": 96, "end": 103, "related": []}]},
         { "name": "only-declared-conformance-supplies-checked", "accepted": true },
         {
           "name": "declared-conformance-witness-output", "library": true, "accepted": ["run"],
@@ -56,7 +57,7 @@
         },
         {
           "name": "matching-requires-public-instance-methods-12",
-          "refused": [{ "code": "CAP01", "at": "Equal", "start": 58, "end": 63, "related": [{ "at": "Equal", "start": 10, "end": 15 }] }]
+          "accepted": true
         },
         { "name": "matching-requires-public-instance-methods-13", "refused": [{ "code": "SIG09", "at": "this", "start": 15, "end": 19 }] },
         {

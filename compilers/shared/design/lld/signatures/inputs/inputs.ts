@@ -1,8 +1,14 @@
 /** [lld]
+ * Schedule a function application in a signature as a value question in
+ * the enclosing declaration. Do not assume the first member of a family wins.
  * Data and work: Typed task identities, states, ordered prerequisites and validated answers
  * Excludes: evaluating a constant
+ * Schedule NeedCalculation with the original use and environment. Wait for the selected callable
+ * header before demanding evaluation. Keep the term separate from the answer of this header step. The
+ * same prerequisite may unblock multiple dependents.
  */
 
+import type { Request } from "../../types/rows/environments.js";
 import { design } from "../../design.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { Id } from "../../base/identity/id.js";
@@ -31,6 +37,7 @@ export class HeaderPart implements ImplicitlyCopyable {
 
 export const domainPart = new HeaderPart(0);
 export const defaultPart = new HeaderPart(1);
+export const conditionPart = new HeaderPart(3);
 
 export class Subject implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
@@ -50,6 +57,15 @@ export class NeedConstant implements ImplicitlyCopyable {
     }
 }
 
+export class NeedExpression implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly owner: DeclarationId;
+
+    constructor(site: NodeId, owner: DeclarationId) {
+        design();
+    }
+}
+
 export class NeedHeader implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly header: HeaderId;
@@ -59,7 +75,16 @@ export class NeedHeader implements ImplicitlyCopyable {
     }
 }
 
-export type Prerequisite = NeedConstant | NeedHeader;
+export class NeedCalculation implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly request: Request;
+
+    constructor(site: NodeId, request: Request) {
+        design();
+    }
+}
+
+export type Prerequisite = NeedExpression | NeedConstant | NeedHeader | NeedCalculation;
 
 export class Pending implements ImplicitlyCopyable {
     readonly task: HeaderId;
@@ -125,9 +150,10 @@ export class PrerequisiteAnswer implements ImplicitlyCopyable {
 export class HeaderTask {
     readonly subject: Subject;
     inputs: List<Prerequisite>;
-    state: HeaderState;
+    // A null state is internal to collection, waiting only for class loan layouts.
+    state: HeaderState | null;
 
-    constructor(id: HeaderId, subject: Subject, input: Prerequisite) {
+    constructor(subject: Subject) {
         design();
     }
 }
@@ -155,6 +181,20 @@ export class HeaderInputs {
         design();
     }
 
+    // [lld] Reserve a task for an early callable type before a client can
+    // [lld] read it. More inputs make it an ordinary pending task. Consume
+    // [lld] all layout-only tasks before exposing states to evaluation,
+    // [lld] including dependencies on earlier completed tasks. A new
+    // [lld] consumer of a finished header reads it directly. Keep each
+    // [lld] unfinished dependency in order, including value questions.
+    afterLayouts(position: uint32): HeaderId | null {
+        design();
+    }
+
+    formed(this: mut<HeaderInputs>, id: HeaderId): void {
+        design();
+    }
+
     state(id: HeaderId): HeaderState {
         design();
     }
@@ -178,6 +218,12 @@ export class HeaderInputs {
         design();
     }
 
+    // [lld] A closed application encountered while forming a header becomes the next prerequisite.
+    // [lld] Retain accepted inputs and earlier annotations. Resume only after checking the answer.
+    wait(this: mut<HeaderInputs>, prior: Pending, calculation: Request): Pending {
+        design();
+    }
+
     advance(this: mut<HeaderInputs>, request: Pending): Pending | null {
         design();
     }
@@ -198,6 +244,19 @@ export class HeaderInputs {
         design();
     }
 
+    // [lld] Collect prerequisites of ordinary bounds and result promises apart from
+    // [lld] static domains and defaults. Do not request the same expression from the body header.
+    // [lld] A declaration without a nonstatic bound has no conditions task.
+    conditions(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        design();
+    }
+
+    waitsForConditions(id: DeclarationId): boolean {
+        design();
+    }
+
+    // [lld] Only a written default can require a defaults task. Its first dependency is
+    // [lld] the delayed conditions or binder domain, before the dependencies of the defaults.
     defaults(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         design();
     }

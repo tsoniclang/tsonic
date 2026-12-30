@@ -1,6 +1,21 @@
 /** [lld]
+ * If a pending equation has a directly written class application
+ * with more inputs than the missing constructor takes, use its actual
+ * spelling to illustrate a partial application with independent holes.
+ * Point to the callee. A suggestion never fills a slot.
+ * Use the same equality projection as written applications before proposing a missing call input.
  * Owns: The solution of one call: functions that wait, unions and defaults, in their order
  * Excludes: Checking a contextual body
+ * Finish ordinary inference first. A tie stays CALL04. In the second choice take useful claim and
+ * equality evidence before proposing heads. Iterate only on a newly filled slot or dependency.
+ * Confirm all original applications and origin constraints. At CALL06 for see(new Pair<int32,
+ * string>()) suggest Pair<_, string> as an explicit argument, never as a selected solution. Build the
+ * hint from the actual class and a legal hole placement.
+ * When refreshing a direct input, attribute the substitution to the operand
+ * which supplied the slot. Use the call only if there is no such operand.
+ * For each inferred argument whose bound depends on an observation, retain the direct operand
+ * positions at that call. An occurrence in a nested type, a written type argument, or an untested
+ * operand cannot take a premise from another operand. The positions describe a use only.
  */
 
 import { design } from "../../design.js";
@@ -9,6 +24,7 @@ import { type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Subject } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import { Question } from "./claims.js";
@@ -30,6 +46,11 @@ export class Inference {
     readonly call: PartialCall;
 
     constructor(types: Types, call: PartialCall, inputs: owned<TypeList>) {
+        design();
+    }
+
+    /** [lld] For a bare formal, retain only premises shared by all the operands for that formal. */
+    observe(this: mut<Inference>, types: mut<Types>, position: uint32, operand: Subject): void {
         design();
     }
 

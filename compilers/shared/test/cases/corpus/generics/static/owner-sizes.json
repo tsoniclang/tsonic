@@ -9,14 +9,8 @@
       { "name": "function-returning-class-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
       { "name": "loan-of-class-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
       { "name": "class-record-overload", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
-      {
-        "name": "method-escape-local-array", "library": true,
-        "refused": [{ "code": "CONST03", "at": "make", "start": 87, "end": 91, "related": [{ "at": "const n = N + 1;", "start": 104, "end": 120 }] }]
-      },
-      {
-        "name": "method-escape-local-function", "library": true,
-        "refused": [{ "code": "CONST03", "at": "make", "start": 87, "end": 91, "related": [{ "at": "const n = N + 1;", "start": 104, "end": 120 }] }]
-      },
+      { "name": "method-escape-local-array", "library": true, "accepted": [] },
+      { "name": "method-escape-local-function", "library": true, "accepted": [] },
       { "name": "exact-local-int32", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
       { "name": "exact-module-int32", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
       { "name": "exact-nested-int32", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },

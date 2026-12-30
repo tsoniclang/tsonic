@@ -246,7 +246,7 @@ export function equality(
     const domain = numeric(subject);
     const type = first.same(kindNever) ? right.type : left.type;
     const comparison = classComparison(context, type);
-    const open = subject.same(kindVariable) && types.scalars(type) !== null;
+    const open = subject.same(kindVariable) && context.finite(type, false);
     if (first.same(kindChar) && second.same(kindChar)) {
         return domainUInt32;
     }

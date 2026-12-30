@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: the order of the members of a union
  * Must not: use the number of a type or of a file
+ * Compare static domains first, then exact scalar bits or the full decoded text in a stable order.
+ * Distinguish char and string. Keep constructor and conditional identities independent of source
+ * positions, proof order and rendering limits.
  */
 
 import { design } from "../../design.js";

@@ -3,6 +3,7 @@
  *   question about a body
  */
 
+import type { TypeId } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
 import type { Span } from "../../source/span.js";
 import type { IdList } from "../../base/identity/list.js";
@@ -109,6 +110,11 @@ export class PrivateGroup {
         design();
     }
     caller(site: NodeId): NodeId | null {
+        design();
+    }
+
+    /** [lld] An applied calculation publishes its value under this closed term. */
+    calculation(position: uint32): TypeId | null {
         design();
     }
 

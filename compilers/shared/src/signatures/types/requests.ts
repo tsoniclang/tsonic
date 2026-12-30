@@ -9,16 +9,25 @@ import {
     type uint32,
 } from "../../platform/core.js";
 import { type Syntax } from "../../syntax/tree/tree.js";
-import { sequenceRecordField } from "../../syntax/tokens/declaration-roles.js";
-import { TypeSequence, TypeApplication, GroupedType, FunctionType } from "../../syntax/nodes/type-syntax.js";
+import { sequenceEntries, sequenceRecordField } from "../../syntax/tokens/declaration-roles.js";
+import {
+    TypeSequence,
+    TypeApplication,
+    GroupedType,
+    IntersectionType,
+    FunctionType,
+} from "../../syntax/nodes/type-syntax.js";
 import { typeNameRole } from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { Parameter } from "../../syntax/nodes/declaration.js";
 import { Parts } from "../../syntax/nodes/parts.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type DeclaredType, TypeBinder } from "../../names/declarations/symbol.js";
+import { issueKIND01 } from "../../diagnostics/codes.js";
+import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Types } from "../../types/formation/formation.js";
+import { kindVariable } from "../../types/domains/domains.js";
 import { ConstructorUse, type Kinds } from "../inputs/kinds.js";
 import { isStaticLiteral } from "../inputs/static.js";
 import type { AnnotationUse } from "../../platform/vocabulary.js";
@@ -215,8 +224,13 @@ export class Preparation {
                 inputs.append(input);
             } else if (is<Parameter>(form)) {
                 this.annotations.authorize(bindings, input);
+            } else if (is<TypeSequence>(form) && form.role.same(sequenceEntries)) {
+                reports.report(Finding.plain(issueKIND01, syntax.span(input), null));
+                return false;
             } else if (is<TypeSequence>(form) && form.role.same(sequenceRecordField)) {
                 this.annotations.loans.authorize(bindings, syntax.child(input, 1), false);
+            } else if (is<IntersectionType>(form) && !this.kinds.condition(input)) {
+                this.kinds.qualify(syntax, input);
             } else if (is<FunctionType>(form)) {
                 this.annotations.loans.authorize(bindings, form.result.of(input), true);
             } else if (is<TypeApplication>(form)) {
@@ -228,7 +242,9 @@ export class Preparation {
                 if (!is<TypeBinder>(family) || constructor === null) {
                     continue;
                 }
-                const parameter = new Variable(family.declaration.owner, family.position, false);
+                const parameter = types.kind(constructor).same(kindVariable)
+                    ? types.variable(constructor)
+                    : new Variable(family.declaration.owner, family.position, false);
                 const use = new ConstructorUse(input, family.declaration.site, parameter);
                 if (!this.kinds.apply(syntax, types, use, constructor, reports)) {
                     return false;

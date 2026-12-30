@@ -20,7 +20,7 @@ import {
     GroupedType,
     TypeApplication,
     TypeSequence,
-    QualifiedType,
+    IntersectionType,
     UnionType,
 } from "../../syntax/nodes/type-syntax.js";
 import { insideAt, libraryKind } from "../../types/domains/domains.js";
@@ -72,7 +72,7 @@ export function meet(
     if (is<FunctionType>(data)) {
         return new CertainLoan(valueMode);
     }
-    if (is<GroupedType | QualifiedType>(data)) {
+    if (is<GroupedType | IntersectionType>(data)) {
         parts.append(syntax.child(node, 0));
     } else if (is<ArrayType>(data)) {
         parts.append(data.element.of(node));

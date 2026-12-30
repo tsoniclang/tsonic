@@ -2,6 +2,9 @@
  * Data and work: Preview of a parenthesized head, of `async` before an arrow, of a conditional colon, of an extent
  *   after `new`, of an assignment to parts, and of a loop over items
  * Excludes: keeping speculative events
+ * Skip an entire labelled tuple, constrained infer or conditional when probing a generic call.
+ * Balance conditional question marks and colons independently of label colons. No kinds or names are
+ * resolved by a probe.
  */
 
 import { design } from "../../design.js";

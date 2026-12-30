@@ -1,3 +1,4 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { WrappingOperator } from "../../names/declarations/core.js";
 import { shiftLimit } from "../rows/bounds.js";
 import { issueBODY03 } from "../../diagnostics/codes.js";
@@ -57,9 +58,8 @@ import { appendText, createText, finishText } from "../../platform/unicode.js";
 import type { NumericBits } from "../../platform/bits.js";
 import { Kind, kindApplication, kindVariable, kindNever, kindUInt32, numeric } from "../../types/domains/domains.js";
 import { arithmeticFails } from "../../types/builtins/faults.js";
-import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import { OpenOperation, type SelectedOperation } from "../../types/builtins/open-numbers.js";
+import { OpenOperation, ScalarSet, shifts, type SelectedOperation } from "../../types/builtins/open-numbers.js";
 import {
     NumericOperation,
     type Relation,
@@ -159,14 +159,15 @@ export function orderedRelation(operator: NumericOperator): Relation | null {
 }
 
 // What stands behind the operator: a count for a shift and for the power of an integer, otherwise a value of the same type.
-export function secondType(types: Types, operator: NumericOperator, first: TypeId): TypeId {
+export function secondType(context: Context, operator: NumericOperator, first: TypeId): TypeId {
+    const types = context.headers.types();
     if (shift(operator)) {
         return types.existingPrimitive(kindUInt32);
     }
     if (!operator.same(opPower)) {
         return first;
     }
-    const set = types.numbers(first);
+    const set = numericChoices(types, context.declared(first), false);
     return set !== null && set.first(false) !== null ? first : types.existingPrimitive(kindUInt32);
 }
 
@@ -190,15 +191,21 @@ export function shiftInRange(
     right: ExpressionId,
 ): Finding | null {
     const count = rows.known.constant(rows.expressions, right);
-    return shiftLimit(context.bindings.syntax(), context.headers.types(), site, operation, count);
+    if (!shifts(operation)) {
+        return null;
+    }
+    const domains = is<OpenOperation>(operation)
+        ? numericChoices(context.headers.types(), context.declared(operation.type), false)
+        : ScalarSet.of(operation.domain);
+    return domains === null ? null : shiftLimit(context.bindings.syntax(), site, domains, count);
 }
 
 // Whether the operation can fail with what is known about its operands. A value of a type parameter is never known.
-export function canFail(types: Types, operation: SelectedOperation, right: NumericBits | null): boolean {
+export function canFail(context: Context, operation: SelectedOperation, right: NumericBits | null): boolean {
     if (is<NumericOperation>(operation)) {
         return arithmeticFails(operation, right);
     }
-    const set = types.numbers(operation.type);
+    const set = numericChoices(context.headers.types(), context.declared(operation.type), false);
     if (set === null) {
         throw new Error("Expected numeric types");
     }
@@ -255,11 +262,15 @@ export function arithmetic(
             type = right.type;
         }
         const expected = request.expected;
-        if (types.numbers(type) === null && expected !== null && !comparison(operator)) {
+        if (
+            numericChoices(types, context.declared(type), false) === null &&
+            expected !== null &&
+            !comparison(operator)
+        ) {
             type = expected;
         }
     }
-    const set = types.numbers(type);
+    const set = numericChoices(types, context.declared(type), false);
     const wrong = set === null || !integers ? null : set.first(false);
     if (set === null || wrong !== null) {
         if (!is<WrappingOperator>(requested) && (first.same(kindVariable) || first.same(kindApplication))) {
@@ -279,7 +290,7 @@ export function arithmetic(
         }
         const expected = integers ? "Integer" : "Numeric";
         const actual =
-            wrong !== null && types.openNumbers(left.type) !== null
+            wrong !== null && numericChoices(types, context.declared(left.type), true) !== null
                 ? types.existingPrimitive(new Kind(wrong))
                 : left.type;
         reports.report(operandMismatch(context, left.node, actual, expected, null));
@@ -294,7 +305,7 @@ export function arithmetic(
         return null;
     }
     if (right !== null && !types.kind(right.type).same(kindNever)) {
-        const required = secondType(types, operator, type);
+        const required = secondType(context, operator, type);
         if (!right.type.same(required)) {
             const firstSite = left.node;
             reports.report(operandMismatch(context, right.node, right.type, term(context, required), firstSite));

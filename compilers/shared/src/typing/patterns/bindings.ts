@@ -57,7 +57,7 @@ import { refine } from "../places/places.js";
 import { checkExpression } from "../expressions/spine.js";
 import { halvesOf, Halving, splits } from "./splits.js";
 import { Expecting, type Sequence, Unpacking } from "../rows/statements.js";
-import { resolve } from "../inputs/static.js";
+import { resolvedType } from "../inputs/static.js";
 import { Grant } from "../places/transfers.js";
 
 // The locals for the fields of a value that is taken apart, and which of them the pattern has named.
@@ -222,7 +222,7 @@ export class Naming {
             const grant = Grant.binding(ownedPassing, row.type);
             if (
                 !separable(context, row.type, pattern, reports) ||
-                !grant.accepts(context, rows, row, reports) ||
+                !grant.accepts(context, rows, id, reports) ||
                 !settled(context, rows, id, reports)
             ) {
                 this.steps.sound = false;
@@ -407,7 +407,13 @@ export class Naming {
         const shared =
             !this.steps.taker.owning &&
             lends(context, rows, id) &&
-            !supportsCopy(context.headers.types(), row.type, implicitCopy, reports, syntax.span(name));
+            !supportsCopy(
+                context.headers.types(),
+                context.observed(rows, id),
+                implicitCopy,
+                reports,
+                syntax.span(name),
+            );
         if (reports.stopped()) {
             return;
         }
@@ -626,10 +632,10 @@ export function named(
     const annotation = data.annotation === null ? null : data.annotation.of(node);
     let naming = new Naming(rows, data.role.same(localLet) ? variableNames : constantNames);
     context.exits.openScope();
-    if (annotation !== null && !resolve(context, annotation, reports)) {
+    const required = annotation === null ? null : resolvedType(context, annotation, reports);
+    if (annotation !== null && required === null) {
         naming.steps.sound = false;
     } else {
-        const required = annotation === null ? null : context.headers.typeAt(annotation);
         const given = new Given(pattern, data.value.of(node), annotation, required);
         const call = halvesOf(context, pattern, given.source);
         if (call === null) {

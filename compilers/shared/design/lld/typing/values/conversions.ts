@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Scalar constructor and explicit conversion rules
  * Excludes: Implicit widening
+ * Retain conversions on open scalar choices and check the conversion on every allowed alternative. A
+ * choice containing a nonscalar cannot pass by dropping that alternative.
  */
 
 import { design } from "../../design.js";

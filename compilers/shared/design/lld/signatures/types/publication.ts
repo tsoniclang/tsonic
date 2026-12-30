@@ -250,16 +250,15 @@ export class Declarations {
     }
 }
 
+// [lld] Publish the concrete method selected for each nominal claim and required declaration.
+// [lld] An open bound supplies a predicate. Typing projects the member from the proved
+// [lld] contract and the receiver at the use, including observations at that site.
 export class MemberEvidence {
     constructor() {
         design();
     }
 
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
-        design();
-    }
-
-    requirement(head: NodeId, required: DeclarationId): TypeId | null {
         design();
     }
 
@@ -270,10 +269,6 @@ export class MemberEvidence {
         design();
     }
     supplier(pair: uint32): DeclarationId {
-        design();
-    }
-
-    recordRequirement(this: mut<MemberEvidence>, head: NodeId, required: DeclarationId, signature: TypeId): void {
         design();
     }
 

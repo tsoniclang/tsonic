@@ -1,4 +1,10 @@
 /** [lld]
+ * Follow the normalized conditions of each formal to its interface claims.
+ * Include all possible suppliers of a conjunction or alternative before
+ * executing a request. Signature and body dependencies use the ordinary
+ * checked implementation of each concrete claim.
+ * Traverse a concrete conversion by its claim. For an abstract conversion the
+ * enclosing application supplies dependencies through its bound arguments.
  * Responsibility: The code that checked rows can run, and that a release of their values can run
  */
 

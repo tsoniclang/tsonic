@@ -4,7 +4,6 @@ import type { Field, Element, ThroughLoan, ExpressionKind } from "../core/bodies
 import { ArmValue, Cast, FunctionValue, Projection, SharedField, TypeTest } from "../core/bodies/expressions.js";
 import { type Child, OpenScalar, type OpenQuotation } from "../core/bodies/links.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
-import { OperatorBound } from "../types/formation/bounds.js";
 import {
     Atomic,
     cloneOf,
@@ -100,16 +99,6 @@ export class RequirementUse implements ImplicitlyCopyable {
     }
 }
 
-export class OperatorUse implements ImplicitlyCopyable {
-    readonly bound: OperatorBound;
-    readonly origin: Origin;
-
-    constructor(bound: OperatorBound, origin: Origin) {
-        this.bound = bound;
-        this.origin = origin;
-    }
-}
-
 export class CopyUse implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly list: boolean;
@@ -130,7 +119,6 @@ export class References {
     asked: IdList<TypeRow>;
     calls: List<BodyUse>;
     copies: List<CopyUse>;
-    operators: List<OperatorUse>;
     externals: List<ExternalUse>;
     deliveries: IdList<DeliveryKey>;
     evaluations: List<EvaluationTarget>;
@@ -144,7 +132,6 @@ export class References {
         this.asked = new IdList<TypeRow>();
         this.calls = createList<BodyUse>();
         this.copies = createList<CopyUse>();
-        this.operators = createList<OperatorUse>();
         this.externals = createList<ExternalUse>();
         this.deliveries = new IdList<DeliveryKey>();
         this.evaluations = createList<EvaluationTarget>();
@@ -194,17 +181,12 @@ export class References {
                 }
             }
             const open = openTarget(target);
-            if (is<OperatorBound>(open)) {
-                this.type(open.left);
-                this.type(open.right);
-                this.type(open.result);
-                appendRow(this.operators, new OperatorUse(open, row.origin));
-            }
             if (is<CopyTarget>(open)) {
                 this.type(open.type);
                 appendRow(this.copies, new CopyUse(open.type, false, row.origin));
             }
             if (is<RequirementTarget>(open)) {
+                this.type(open.signature);
                 appendRow(this.requirements, new RequirementUse(open, row.origin));
             }
             if (is<EvaluationTarget>(open)) {
@@ -214,9 +196,9 @@ export class References {
             for (let i: uint32 = 0; i < op.arms.count; i += 1) {
                 this.asked.append(rows.pool.at(op.arms, i));
             }
-            const shape = op.shape;
-            if (shape !== null) {
-                this.asked.append(shape);
+            const predicate = op.predicate;
+            if (predicate !== null) {
+                this.asked.append(predicate);
             }
             this.asked.append(op.view);
         } else if (is<Borrow>(op)) {
@@ -477,7 +459,7 @@ export function select<Q extends Question, C extends Codes>(
         if (kept === null) {
             return null;
         }
-        if (kept.count !== body.rows.operations.count()) {
+        if (kept.count !== body.rows.operations.count() || kept.hasMatches()) {
             changed = true;
         }
         const uses = new Uses(body, kept);

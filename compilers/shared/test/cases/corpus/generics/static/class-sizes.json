@@ -38,7 +38,7 @@
         { "name": "class-size-return-generic", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
         {
           "name": "class-size-different", "library": true,
-          "refused": [{ "code": "CALL03", "at": "new Ring<B>().make()", "start": 294, "end": 314, "expected": "Array", "actual": "Array", "expectedSource": "int32[Ring.size]", "actualSource": "int32[Ring.size]", "related": [{ "at": "v: int32[Ring.size]", "start": 144, "end": 163 }] }]
+          "refused": [{ "code": "CALL03", "at": "new Ring<B>().make()", "start": 294, "end": 314, "expected": "Array", "actual": "Array", "expectedSource": "int32[Ring<A>.size]", "actualSource": "int32[Ring<B>.size]", "related": [{ "at": "v: int32[Ring.size]", "start": 144, "end": 163 }] }]
         },
         { "name": "class-size-generics-two", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] }
       ]

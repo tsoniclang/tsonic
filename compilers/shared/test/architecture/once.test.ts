@@ -48,8 +48,7 @@ const decisions = {
         "Order.headers",
         // all applications of types, then the table is closed / the new applications alone
         "HeaderTasks.settle",
-        "Applications.check",
-        "HeaderTasks.shapes",
+        "HeaderTasks.applications",
     ],
     afterLastRound: [
         // written attribute uses after the last round, including signatures and uses inside generated functions.
@@ -66,12 +65,16 @@ const decisions = {
         "Execution.requested",
         // the places of operations; a place in a text becomes that of `code`
         "sites",
+        // Published names include the sites of generated definitions.
+        "name",
         // after a finding
         "checkRemaining",
         "Intact.names",
         "Intact.after",
     ],
     cannotBeGenerated: [
+        // Generated functions add no module constants. A local quote is checked in its own body.
+        "moduleQuotes",
         // only classes, interfaces, their members and aliases
         "typeOrder",
         "declareContents",
@@ -89,7 +92,10 @@ const decisions = {
         "declareCapabilities",
         "preventsClaim",
         "checkCapabilities",
-        "Witnesses.check",
+        "HeaderTasks.membersReady",
+        "HeaderTasks.promises",
+        "Proof.structural",
+        "slotsOnly",
         "requirements",
         "headersOf",
         "reliedMethods",
@@ -104,7 +110,7 @@ const decisions = {
         "checkOverloads",
         // only the bound and the default of a written type parameter: the names of a text have neither, and the
         // parameters around it are closed
-        "declareNumbers",
+        "SignatureFormation.sealConditions",
         "expectDefaults",
         // only external declarations, and a text can name only those that are there
         "checkContents",
@@ -165,7 +171,7 @@ const decisions = {
         "waitingIn",
         // starts at the constants and the current question only. Leave all other definitions, including those from
         // generated text, to the project walk
-        "Early.sizes",
+        "Early.prerequisites",
     ],
 };
 

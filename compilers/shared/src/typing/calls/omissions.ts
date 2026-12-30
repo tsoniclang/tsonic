@@ -1,3 +1,4 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 // Whether a call could mean something that the target has left out. It only ever refuses a call. The choice between the
 // given overloads does not know what is missing.
 import { Id } from "../../base/identity/id.js";
@@ -21,7 +22,6 @@ import {
     type Omission,
     type OmittedInput,
 } from "../../source/items.js";
-import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import {
     kindAbsence,
@@ -34,7 +34,6 @@ import {
     kindVariable,
     hasElements,
 } from "../../types/domains/domains.js";
-import type { Types } from "../../types/formation/formation.js";
 import { accepts } from "../../types/relations/relations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
@@ -51,9 +50,10 @@ import { fitNumber } from "../values/literals.js";
 import type { Solution } from "./solutions.js";
 
 // Null for a type that can still be everything.
-function kindOf(types: Types, type: TypeId): InputForm | null {
+function kindOf(context: Context, type: TypeId): InputForm | null {
+    const types = context.headers.types();
     const kind = types.kind(type);
-    if (types.numbers(type) !== null) {
+    if (numericChoices(types, context.declared(type), false) !== null) {
         return inputNumber;
     }
     if (types.open(type) || kind.same(kindVariable) || kind.same(kindApplication) || kind.same(kindNever)) {
@@ -97,14 +97,15 @@ class Question {
     }
 
     // Whether the input takes something of this kind that has no type yet: a written number or an arrow.
-    waiting(types: Types, kind: InputForm): boolean {
+    waiting(context: Context, kind: InputForm): boolean {
+        const types = context.headers.types();
         const type = this.type;
         if (type === null) {
             return this.input.kindCount() === 0 || this.listed(kind);
         }
         const count: uint32 = types.kind(type).same(kindUnion) ? types.alternativeCount(type) : 1;
         for (let arm: uint32 = 0; arm < count; arm += 1) {
-            const own = kindOf(types, types.kind(type).same(kindUnion) ? types.alternative(type, arm) : type);
+            const own = kindOf(context, types.kind(type).same(kindUnion) ? types.alternative(type, arm) : type);
             if (own === null || own.same(kind)) {
                 return !types.kind(type).same(kindNever);
             }
@@ -116,7 +117,7 @@ class Question {
     lists(context: mut<Context>, rows: TypedRows, array: Brackets, reports: mut<Reports>): boolean {
         const types = context.headers.types();
         const type = this.type;
-        if (!this.waiting(types, inputList)) {
+        if (!this.waiting(context, inputList)) {
             return false;
         }
         if (type === null || types.open(type) || asked(types, type) === null) {
@@ -126,11 +127,11 @@ class Question {
         return array.fits(context, rows, type, grades, reports);
     }
 
-    private arm(context: mut<Context>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+    private arm(context: mut<Context>, type: TypeId, node: NodeId, reports: mut<Reports>): boolean {
         const types = context.headers.types();
         const wanted = this.type;
         if (wanted === null) {
-            return this.input.kindCount() === 0 || this.listed(kindOf(types, type));
+            return this.input.kindCount() === 0 || this.listed(kindOf(context, type));
         }
         if (types.kind(wanted).same(kindNever)) {
             return false;
@@ -138,7 +139,9 @@ class Question {
         if (types.open(type) || types.open(wanted)) {
             return true;
         }
-        return accepts(types, wanted, type, reports, site) || converts(context, wanted, type, site, reports);
+        const site = context.bindings.syntax().span(node);
+        const subject = context.declared(type);
+        return accepts(types, wanted, type, reports, site) || converts(context, wanted, subject, node, reports);
     }
 
     // Whether some arm of the argument fits. Only an argument without such an arm rules the input out.
@@ -153,12 +156,11 @@ class Question {
                 pending.append(is<Choice>(form) ? form.yes : form.yes);
                 continue;
             }
-            const site = context.bindings.syntax().span(value.node);
             const union = context.headers.types().kind(value.type).same(kindUnion);
             const count: uint32 = union ? context.headers.types().alternativeCount(value.type) : 1;
             for (let arm: uint32 = 0; arm < count; arm += 1) {
                 const type = union ? context.headers.types().alternative(value.type, arm) : value.type;
-                if (this.arm(context, type, site, reports) || reports.stopped()) {
+                if (this.arm(context, type, value.node, reports) || reports.stopped()) {
                     return true;
                 }
             }
@@ -186,7 +188,7 @@ class Question {
             return true;
         }
         const mark = reports.beginTrial();
-        const fitted = fitNumber(context.bindings.syntax(), context.headers.types(), site, type, reports);
+        const fitted = fitNumber(context, site, type, reports);
         reports.discardTrial(mark);
         return !is<Scalar>(fitted) || !this.excludes(fitted);
     }
@@ -232,7 +234,7 @@ function possible(
         } else if (value === null) {
             const number = inputs.number(place);
             const kind = number === null ? inputFunction : inputNumber;
-            if (!question.waiting(context.headers.types(), kind)) {
+            if (!question.waiting(context, kind)) {
                 return false;
             }
             if (

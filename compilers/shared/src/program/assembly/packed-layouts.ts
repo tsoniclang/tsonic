@@ -213,10 +213,7 @@ export class PlacementPlanner {
         if (!kind.same(kindRecord) && !kind.same(kindNominal)) {
             return null;
         }
-        if (
-            kind.same(kindNominal) &&
-            !this.program.types.bounds.plainBound(this.program.types.nominalOwner(type), null)
-        ) {
+        if (kind.same(kindNominal) && !this.program.types.bounds.plainClass(this.program.types.nominalOwner(type))) {
             return null;
         }
         return this.aggregate(type, site, reports);

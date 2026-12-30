@@ -51,12 +51,14 @@ export function beginOffer(frame: mut<Frame>): void {
     design();
 }
 
-/** [lld] Close the operand, suspend in the offer scope, then leave that scope on resumption. */
-export function offer(frame: mut<Frame>, origin: Origin, value: Taken): Offer<Child, Pause> {
+/** [lld] Acquire the item at its operand. Suspend at the statement and leave the offer scope on resumption. */
+export function offer(frame: mut<Frame>, origin: Origin, operand: Origin, value: Taken): Offer<Child, Pause> {
     design();
 }
 
 /** [lld]
+ * Use the delivered expression as the source of its acquisition so that a
+ * retained loan identifies the value offered. Keep the statement on its occurrence.
  * Require a delivered operand before recording the Yield at its pause. Close the operand
  * at Acquire for both direct and relayed offers. Any intervening failed end prevents
  * suspension. No close or resume edge repeats an end completed at acquisition.

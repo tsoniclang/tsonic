@@ -1,7 +1,7 @@
+import { checkRest, parameterList } from "../inputs/type-syntax.js";
 import { noSource } from "../inputs/origins.js";
-import { bodyOf } from "../../names/bindings/locals.js";
 import { fit } from "../../types/formation/static.js";
-import { routineRequirement, routineMethod, contractInterface } from "../../syntax/tokens/declaration-roles.js";
+import { routineMethod, contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { is, move, Error, type origins, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Headers, Members } from "../contracts/completed.js";
 import {
@@ -15,7 +15,12 @@ import {
     OpenFunction,
     type Header,
 } from "../types/publication.js";
-import { definitionName, spelling, type DeclarationId } from "../../names/declarations/declaration.js";
+import {
+    definitionName,
+    spelling,
+    type Declaration,
+    type DeclarationId,
+} from "../../names/declarations/declaration.js";
 import {
     ComputedFunction,
     Contract as Aggregate,
@@ -27,12 +32,21 @@ import {
     Field,
 } from "../../syntax/nodes/declaration.js";
 import { checkOverloads } from "../contracts/overloads.js";
-import { Input, type TypeId, type TypeList, type TypeRow, type PassingMode } from "../../types/rows/type-rows.js";
+import {
+    Input,
+    sameTypeId,
+    StaticCalculation,
+    SelectedCall,
+    noArguments,
+    type TypeId,
+    type TypeList,
+    type TypeRow,
+} from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeDependency, chargeHeaders } from "../../diagnostics/dimensions.js";
-import { issueSIG01 } from "../../diagnostics/codes.js";
-import { kindArray, kindList, kindSlice, kindVoid } from "../../types/domains/domains.js";
+import { issueBOUND01 } from "../../diagnostics/codes.js";
+import { kindVoid } from "../../types/domains/domains.js";
 import { parameters, takesRest } from "../../names/bindings/inputs.js";
 import { ThreadBounds, type ThreadClaim } from "../types/threads.js";
 import { checkCallbacks } from "../descriptions/callbacks.js";
@@ -41,15 +55,17 @@ import { ExternalHead } from "../inputs/bounded.js";
 import { contractOf } from "../inputs/external.js";
 import { endingTypes } from "../relations/growth.js";
 import type { Application, ConstructorUse } from "../inputs/kinds.js";
-import { checkConstructors } from "../relations/constructor-bounds.js";
-import { checkOperators, checkWrittenBounds } from "../relations/operator-bounds.js";
-import { declareNumbers } from "../inputs/numeric-bounds.js";
+import { admitsMethod, checkApplications } from "../relations/constructor-bounds.js";
+import { coherent } from "../relations/outputs.js";
+import { reserveAlias } from "../types/ranges.js";
+import { checkCaptures, reduce } from "../relations/reduction.js";
+import { binarySlot } from "../relations/operator-bounds.js";
+import { Proven, supplier } from "../relations/conditions.js";
 import { declareLayouts, declareRecords } from "../inputs/origin-paths.js";
 import { typeOrder, type TypeStep } from "../../names/resolution/type-order.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import type { StaticInput } from "../../names/declarations/symbol.js";
 import { suspensionOf } from "../../syntax/nodes/production.js";
-import { type NodeId } from "../../syntax/nodes/node.js";
+import { type Node, type NodeId } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { RulesId } from "../../source/external.js";
@@ -58,12 +74,14 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { Types } from "../../types/formation/formation.js";
 import {
     ConstantAnswer,
+    conditionPart,
     defaultPart,
     domainPart,
     Failed,
     Finished,
     HeaderInputs,
     NeedConstant,
+    NeedExpression,
     NeedHeader,
     Refused,
     type HeaderId,
@@ -76,30 +94,10 @@ import { checkSuppliers, Witnesses } from "../contracts/interfaces.js";
 import { CallableOrigins } from "../inputs/origins.js";
 import { inferable, inferred, inferredSignature, outcome, ReturnSource } from "../types/results.js";
 import { expectDefaults, formDefaults } from "../contracts/defaults.js";
-import { Applications } from "../contracts/applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "../types/capabilities.js";
-import { type InspectedHeaders, SignatureFormation } from "../types/annotations.js";
-
-const wholeArray =
-    "The type of an input with ... is Slice<T>, T[] or T[N], or owned<T[]> or owned<T[N]> to take the values.";
-
-// Whether the input for the remaining arguments has a type that a call can make of them.
-function checkRest(syntax: Syntax, definition: NodeId, types: Types, input: Input, reports: mut<Reports>): void {
-    const kind = types.kind(input.type);
-    const access = input.access;
-    if (
-        !access.mutable() &&
-        (kind.same(kindList) || kind.same(kindArray) || (kind.same(kindSlice) && !access.owned()))
-    ) {
-        return;
-    }
-    const list = parameters(syntax, definition);
-    if (list === null) {
-        throw new Error("Expected a function");
-    }
-    const parameter = syntax.child(definition, list.first + list.count - 1);
-    reports.report(Finding.hinted(issueSIG01, syntax.span(syntax.child(parameter, 1)), null, wholeArray));
-}
+import { Assumption, Scope, type ScopeId } from "../../types/formation/bounds.js";
+import { ConditionalType } from "../../syntax/nodes/type-syntax.js";
+import { type InspectedHeaders, Premises, SignatureFormation } from "../types/annotations.js";
 
 export class HeaderTasks {
     private rows: Declarations;
@@ -132,34 +130,7 @@ export class HeaderTasks {
         return this.signatures;
     }
 
-    // Index requests before a declaration can form the class of a later header.
-    private uses(this: mut<HeaderTasks>, bindings: Bindings): void {
-        const syntax = bindings.syntax();
-        const uses = bindings.memberUses();
-        for (let i: uint32 = 0; i < uses.count(); i += 1) {
-            const use = uses.at(i);
-            const site = bindings.memberSite(use);
-            const owner = bindings.ownerOf(use);
-            if (owner === null || site === null) {
-                continue;
-            }
-            const definition = bindings.definition(owner);
-            if (is<ModuleConstant>(syntax.production(definition))) {
-                continue;
-            }
-            const body = bodyOf(syntax, definition);
-            const member = bindings.memberAt(use);
-            const parent = member === null ? null : bindings.associated(member);
-            if (parent === null || member === null) {
-                continue;
-            }
-            const needs = body === null || use.position < body.position ? parent : owner;
-            this.table.calculations.demand(needs, site.position, member, syntax.span(use));
-        }
-    }
-
     declare(this: mut<HeaderTasks>, bindings: Bindings, order: List<TypeStep>, reports: mut<Reports>): boolean {
-        this.uses(bindings);
         const syntax = bindings.syntax();
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
@@ -172,18 +143,23 @@ export class HeaderTasks {
                     return false;
                 }
             }
-            this.signatures.binders(syntax, definition, id, this.table);
-            if (is<Aggregate>(data)) {
-                if (!this.signatures.declareAggregate(bindings, definition, id, this.table, reports)) {
-                    return false;
-                }
+            if (!this.signatures.binders(bindings, id, this.table, reports)) {
+                return false;
+            }
+            if (is<TypeAlias>(data)) {
+                reserveAlias(bindings, id, this.table, this.signatures.annotations);
+            }
+            if (
+                is<Aggregate>(data) &&
+                !this.signatures.declareAggregate(bindings, definition, id, this.table, reports)
+            ) {
+                return false;
             }
         }
-        expectDefaults(bindings, order, this.table);
-        // Layouts need to know which parameters cannot contain loans.
-        if (!declareNumbers(bindings, order, this.table, reports) || !declareLayouts(bindings, this.table, reports)) {
+        if (!declareRecords(bindings, this.table, 0, reports)) {
             return false;
         }
+        expectDefaults(bindings, order, this.table);
         // The contract of an external operation asks which classes are copied.
         this.claims = declareCapabilities(bindings, this.table, reports);
         if (this.claims === null) {
@@ -192,8 +168,13 @@ export class HeaderTasks {
         for (let position: uint32 = 0; position < rowCount(order); position += 1) {
             const step = rowAt(order, position);
             const id = step.declaration;
-            if (step.defaults) {
-                if (!this.inputs.defaults(bindings, id, reports)) {
+            if (step.completion) {
+                if (
+                    !this.inputs.conditions(bindings, id, reports) ||
+                    (!this.inputs.waitsForConditions(id) &&
+                        !this.signatures.declareConditions(bindings, id, this.table, reports)) ||
+                    !this.inputs.defaults(bindings, id, reports)
+                ) {
                     return false;
                 }
                 if (
@@ -210,35 +191,41 @@ export class HeaderTasks {
             if (!this.inputs.waitsForDomain(id) && !this.signatures.declareKinds(bindings, id, this.table, reports)) {
                 return false;
             }
-            if (!is<TypeAlias>(syntax.production(bindings.definition(id)))) {
-                continue;
-            }
-            if (!this.inputs.declaration(bindings, id, reports)) {
+            if (is<TypeAlias>(syntax.production(bindings.definition(id))) && !this.start(bindings, id, reports)) {
                 return false;
             }
-            if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) {
-                return false;
+        }
+        // Loanless domains are a consequence of the written conditions.
+        if (
+            !this.signatures.sealConditions(bindings, this.table, reports) ||
+            !declareLayouts(bindings, this.table, reports)
+        ) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < this.inputs.count(); i += 1) {
+            const key = this.inputs.afterLayouts(i);
+            if (key !== null) {
+                if (!this.resume(bindings, key, reports)) {
+                    return false;
+                }
+                this.inputs.formed(key);
             }
         }
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
-            if (is<TypeAlias>(syntax.production(bindings.definition(id))) || !bindings.whole(id).same(id)) {
+            const definition = bindings.definition(id);
+            const alias = syntax.production(definition);
+            if (is<TypeAlias>(alias)) {
+                if (!this.arms(bindings, id, alias.target.of(definition), reports)) {
+                    return false;
+                }
                 continue;
             }
-            if (!this.inputs.declaration(bindings, id, reports)) {
-                return false;
-            }
-            if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) {
+            if (bindings.whole(id).same(id) && !this.start(bindings, id, reports)) {
                 return false;
             }
         }
-        if (!this.collect(bindings, reports)) {
-            return false;
-        }
-        if (this.inputs.count() === 0 && !this.validate(bindings, reports)) {
-            return false;
-        }
-        return true;
+        return this.collect(bindings, reports) && (this.inputs.count() !== 0 || this.validate(bindings, reports));
     }
 
     // The header of a text of `code`, whose names stand for these types and whose signature is the closed function type. It can
@@ -275,16 +262,69 @@ export class HeaderTasks {
         const end = rowCount(this.signatures.work().kinds.applications);
         const first = this.settled;
         if (first < end) {
-            let applications = new Applications(bindings, this.members.contracts, this.claimed);
-            if (
-                !applications.check(this.table, this.signatures, first, reports) ||
-                !this.shapes(bindings, first, reports)
-            ) {
+            if (!this.applications(bindings, first, reports)) {
                 return false;
             }
             this.settled = end;
         }
         return this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
+    }
+
+    // The true arm starts after its pattern. Restore the parent before
+    // entering the false result, which may itself begin another equation.
+    private arms(
+        this: mut<HeaderTasks>,
+        bindings: Bindings,
+        owner: DeclarationId,
+        target: NodeId,
+        reports: mut<Reports>,
+    ): boolean {
+        const syntax = bindings.syntax();
+        let boundaries: PairIndex | null = null;
+        let current: ScopeId | null = null;
+        for (let i = target.position; i < syntax.subtreeEnd(target); i += 1) {
+            const node = new Id<Node>(i);
+            if (boundaries !== null) {
+                const entry = boundaries.lookup(i, 0);
+                if (entry !== null) {
+                    current = entry === 0 ? null : new Id<Scope>(entry - 1);
+                }
+                if (current !== null) {
+                    this.signatures.arm(node, current);
+                }
+            }
+            const data = syntax.production(node);
+            if (!is<ConditionalType>(data)) {
+                continue;
+            }
+            const application = this.signatures.annotations.get(node);
+            if (application === null) {
+                continue;
+            }
+            if (boundaries === null) {
+                boundaries = new PairIndex();
+            }
+            const head = this.table.applicationHead(application);
+            const index = boundaries.lookup(i, 1) ?? 0;
+            const row = this.table.equations.at(head, index);
+            if (row === null) {
+                continue;
+            }
+            const parent = current ?? this.signatures.scope(bindings, owner);
+            let branch = new Premises(new Scope(owner, parent), true);
+            const fact = new Assumption(row.predicate, data.condition.of(node));
+            if (!branch.add(this.table, row.subject, fact, syntax, reports)) {
+                return false;
+            }
+            const local = branch.finish(this.table);
+            if (local !== null) {
+                const no = data.no.of(node);
+                boundaries.insert(data.yes.of(node).position, 0, local.position + 1);
+                boundaries.insert(no.position, 0, current === null ? 0 : current.position + 1);
+                boundaries.insert(no.position, 1, index + 1);
+            }
+        }
+        return true;
     }
 
     private computed(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
@@ -308,6 +348,27 @@ export class HeaderTasks {
     private ownerType(bindings: Bindings, id: DeclarationId): TypeId | null {
         const parent = bindings.parent(id);
         return parent === null ? null : this.signatures.annotations.get(bindings.definition(parent));
+    }
+
+    private start(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        return (
+            this.inputs.declaration(bindings, id, reports) &&
+            (this.inputs.pending(id) || this.form(bindings, id, reports))
+        );
+    }
+
+    private normalize(this: mut<HeaderTasks>, bindings: Bindings, node: NodeId, reports: mut<Reports>): boolean {
+        const prior = this.signatures.annotations.get(node);
+        if (prior === null || !this.table.open(prior)) {
+            return true;
+        }
+        let headers = this.view();
+        const subject = headers.subjectAt(bindings, node, prior);
+        const type = reduce(bindings, headers, subject, bindings.syntax().span(node), reports);
+        if (type !== null && type.position !== prior.position) {
+            this.signatures.annotations.refine(node, prior, type);
+        }
+        return type !== null;
     }
 
     private form(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
@@ -336,6 +397,23 @@ export class HeaderTasks {
             return this.computed(bindings, id, reports);
         }
         const before = reports.findingCount();
+        if (is<Routine>(data) || is<Constructor>(data)) {
+            if (!this.signatures.written(bindings, id, this.table, reports)) {
+                return !reports.stopped();
+            }
+            const list = parameters(syntax, definition);
+            if (list !== null && this.table.equations.count() !== 0) {
+                for (let i: uint32 = 0; i < list.count; i += 1) {
+                    if (!this.normalize(bindings, syntax.child(definition, list.first + i), reports)) {
+                        return !reports.stopped();
+                    }
+                }
+                const output = is<Routine>(data) ? data.result : null;
+                if (output !== null && !this.normalize(bindings, output.of(definition), reports)) {
+                    return !reports.stopped();
+                }
+            }
+        }
         if (is<Routine>(data) && data.result === null) {
             return this.unwritten(bindings, id, data, reports);
         }
@@ -376,7 +454,7 @@ export class HeaderTasks {
             const input = this.table.input(type, this.table.parameterCount(type) - 1);
             checkRest(syntax, definition, this.table, input, reports);
         }
-        const receiver = is<Routine>(data) ? this.receiverOf(syntax, id, data) : null;
+        const receiver = this.signatures.annotations.receiver(bindings, definition);
         let external: RulesId | null = null;
         if (
             is<Routine>(data) &&
@@ -409,12 +487,6 @@ export class HeaderTasks {
         return !reports.stopped();
     }
 
-    // The access of `this`. Null for a function without it.
-    private receiverOf(syntax: Syntax, id: DeclarationId, data: Routine): PassingMode | null {
-        const role = data.modifiers.role;
-        return role.same(routineMethod) || role.same(routineRequirement) ? this.receiverAccess(syntax, id) : null;
-    }
-
     // A function that does not write its result. Without a value in a `return` the result is known at once.
     private unwritten(
         this: mut<HeaderTasks>,
@@ -424,7 +496,7 @@ export class HeaderTasks {
         reports: mut<Reports>,
     ): boolean {
         const before = reports.findingCount();
-        const inputs = this.signatures.openInputs(bindings, id, this.table, reports);
+        const inputs = parameterList(bindings, bindings.definition(id), this.signatures.annotations);
         if (inputs === null || reports.findingCount() !== before || !inferable(bindings, id, data, reports)) {
             return !reports.stopped();
         }
@@ -437,7 +509,7 @@ export class HeaderTasks {
                 return !reports.stopped();
             }
         }
-        const receiver = this.receiverOf(syntax, id, data);
+        const receiver = this.signatures.annotations.receiver(bindings, definition);
         this.rows.open(new OpenFunction(id, receiver, move(inputs)));
         if (inferred(syntax, bindings.definition(id))) {
             return true;
@@ -546,6 +618,12 @@ export class HeaderTasks {
         if (subject.part.same(domainPart)) {
             return this.signatures.declareKinds(bindings, id, this.table, reports);
         }
+        if (subject.part.same(conditionPart)) {
+            return (
+                this.signatures.declareConditions(bindings, id, this.table, reports) &&
+                this.signatures.sealDeclaration(bindings, id, this.table, reports)
+            );
+        }
         if (subject.part.same(defaultPart)) {
             return formDefaults(bindings, id, this.table, this.signatures, reports);
         }
@@ -569,29 +647,40 @@ export class HeaderTasks {
         if (input === null) {
             throw new Error("Missing static input");
         }
-        const domain = this.inputDomain(input);
-        const site = bindings.memberSite(need.site) ?? bindings.definition(need.constant);
-        this.table.calculations.member(site.position, true);
-        return domain === null ? null : this.table.computation(owner, site.position, domain);
+        // The checked initializer fixes the domain. Only the surrounding
+        // input may request an exact value conversion.
+        const path = bindings.memberPath(need.site);
+        if (path === "") {
+            return this.term(need.constant);
+        }
+        const domain = this.signatures.annotations.inputDomain(this.table, input);
+        const receiver = this.signatures.annotations.get(bindings.definition(owner));
+        const operation = new SelectedCall(need.constant, receiver, noArguments, path);
+        if (domain === null) {
+            return null;
+        }
+        const term = this.table.computation(new StaticCalculation(operation, noArguments, domain));
+        this.table.calculations.locate(term, bindings.memberSite(need.site) ?? need.site);
+        return term;
     }
 
     private acceptConstant(
         this: mut<HeaderTasks>,
         bindings: Bindings,
-        need: NeedConstant,
+        node: NodeId,
         answer: ConstantAnswer,
         reports: mut<Reports>,
     ): boolean {
-        const input = bindings.staticInput(need.site);
+        const input = bindings.staticInput(node);
         if (input === null) {
             throw new Error("Missing static input");
         }
-        const domain = this.inputDomain(input);
-        const term = fit(this.table, answer.term, domain, bindings.syntax().span(need.site), reports);
+        const domain = this.signatures.annotations.inputDomain(this.table, input);
+        const term = fit(this.table, answer.term, domain, bindings.syntax().span(node), reports);
         if (term === null) {
             return false;
         }
-        this.signatures.annotations.assign(need.site, term);
+        this.signatures.annotations.assign(node, term);
         return true;
     }
 
@@ -622,31 +711,47 @@ export class HeaderTasks {
             if (!is<Finished>(dependency)) {
                 throw new Error("Pending header dependency");
             }
+        } else if (is<NeedExpression>(need)) {
+            if (
+                !is<ConstantAnswer>(answer) ||
+                !answer.declaration.same(need.owner) ||
+                !sameTypeId(this.rows.learned(need.site), answer.term)
+            ) {
+                throw new Error("Wrong expression");
+            }
         } else if (is<NeedConstant>(need)) {
             if (!is<ConstantAnswer>(answer) || !answer.declaration.same(need.constant)) {
                 throw new Error("Wrong constant");
+            }
+        } else {
+            if (
+                !is<ConstantAnswer>(answer) ||
+                !answer.declaration.same(need.request.environment.owner) ||
+                !sameTypeId(this.table.calculations.answer(need.request.term), answer.term)
+            ) {
+                throw new Error("Wrong calculation");
             }
         }
         const site = bindings.syntax().span(request.site());
         if (!reports.admitWork(chargeDependency, 1, site)) {
             return this.failed(request, reports);
         }
-        if (
-            is<NeedConstant>(need) &&
-            is<ConstantAnswer>(answer) &&
-            !this.acceptConstant(bindings, need, answer, reports)
-        ) {
-            return this.failed(request, reports);
+        if (is<NeedConstant | NeedExpression>(need) && is<ConstantAnswer>(answer)) {
+            if (!this.acceptConstant(bindings, request.site(), answer, reports)) {
+                return this.failed(request, reports);
+            }
         }
         const next = this.inputs.advance(request);
         if (next !== null) {
             return next;
         }
         const before = reports.findingCount();
-        if (!this.resume(bindings, key, reports) || reports.findingCount() !== before) {
-            return this.failed(request, reports);
+        const done = this.resume(bindings, key, reports);
+        const pending = this.table.calculations.blocked;
+        if (pending !== null) {
+            return this.inputs.wait(request, pending);
         }
-        return this.inputs.finish(request);
+        return done && reports.findingCount() === before ? this.inputs.finish(request) : this.failed(request, reports);
     }
 
     private collect(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
@@ -668,21 +773,52 @@ export class HeaderTasks {
         reports: mut<Reports>,
     ): boolean | DeclarationId {
         const contract = this.members.contracts.atHead(head);
-        let witnesses = new Witnesses(bindings, this.members.contracts, this.members.conformance);
-        return witnesses.member(this.table, this.signatures, contract, required, reports);
+        let witnesses = new Witnesses(bindings, this.members.conformance);
+        const answer = witnesses.member(this.table, this.signatures, contract, required, reports);
+        if (!is<Id<TypeRow>>(answer)) {
+            return answer;
+        }
+        let headers = this.view();
+        const slot = binarySlot(bindings, headers, required, answer, contract.site);
+        const proof = slot === null ? null : supplier(bindings, headers, slot, bindings.definition(required), reports);
+        const method = is<Proven>(proof) && proof.supplier !== null ? bindings.ownerOf(proof.supplier) : null;
+        if (method === null || method.same(required)) {
+            const finding = Finding.plain(issueBOUND01, bindings.syntax().span(contract.site), null);
+            return this.members.conformance.refuse(head, required, move(finding), reports);
+        }
+        this.members.conformance.implement(head, required, method, false);
+        return true;
     }
 
     membersReady(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
-        let witnesses = new Witnesses(bindings, this.members.contracts, this.members.conformance);
-        return witnesses.check(this.table, this.signatures, reports);
+        const limit = bindings.count();
+        const groups = this.members.contracts.groupCount();
+        for (let index: uint32 = 0; index < groups; index += 1) {
+            const count = this.members.contracts.group(index).count();
+            for (let slot: uint32 = 0; slot < count; slot += 1) {
+                const contract = this.members.contracts.inGroup(this.members.contracts.group(index), slot);
+                const parent = contract.environment.owner.position;
+                for (let member = parent + 1; member < limit; member += 1) {
+                    if (!bindings.syntax().belongsTo(member, parent)) {
+                        break;
+                    }
+                    const required = bindings.declarationAt(member);
+                    const answer = this.member(bindings, contract.head, required, reports);
+                    if (!is<Id<Declaration>>(answer) && !answer) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     validate(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
         this.inputs.assertComplete();
         const verified =
             checkOverloads(bindings, this.table, this.signatures, reports) &&
-            this.operators(bindings, reports) &&
             this.membersReady(bindings, reports) &&
+            this.promises(bindings, reports) &&
             checkContents(bindings, this.table, this.signatures.annotations, reports) &&
             checkSuppliers(bindings, this.members.conformance.evidence, this.rows, reports) &&
             this.callbacks(bindings, reports);
@@ -704,9 +840,26 @@ export class HeaderTasks {
         return valid;
     }
 
-    private operators(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
-        let headers = this.view();
-        return checkOperators(bindings, headers, reports);
+    private promises(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+            let headers = this.view();
+            if (!coherent(bindings, headers, bindings.declarationAt(i), reports)) {
+                return false;
+            }
+        }
+        let checked = this.view();
+        if (!checkCaptures(bindings, checked, reports)) {
+            return false;
+        }
+        const count = this.members.conformance.count();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const pair = this.members.conformance.pair(i);
+            let headers = this.view();
+            if (!admitsMethod(bindings, headers, pair, reports)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private callbacks(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
@@ -714,18 +867,14 @@ export class HeaderTasks {
         return checkCallbacks(bindings, headers, reports);
     }
 
-    // The type arguments that are written for a parameter with a bound by shape or for a type constructor.
-    private shapes(this: mut<HeaderTasks>, bindings: Bindings, first: uint32, reports: mut<Reports>): boolean {
+    private applications(this: mut<HeaderTasks>, bindings: Bindings, first: uint32, reports: mut<Reports>): boolean {
         let written = createList<Application | ConstructorUse>();
         const applications: borrow<List<Application | ConstructorUse>> = this.signatures.work().kinds.applications;
         for (let index = first; index < rowCount(applications); index += 1) {
             appendRow(written, rowAt(applications, index));
         }
         let headers = this.view();
-        return (
-            checkWrittenBounds(bindings, headers, written, reports) &&
-            checkConstructors(bindings, headers, written, reports)
-        );
+        return checkApplications(bindings, headers, written, reports);
     }
 
     finishDomains(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
@@ -738,7 +887,7 @@ export class HeaderTasks {
             return false;
         }
         let values = this.signatures.substitutions.requirements();
-        if (!this.members.conformance.checkDomains(syntax, this.table, values, this.members.contracts, reports)) {
+        if (!this.members.conformance.checkDomains(syntax, this.table, values, reports)) {
             return false;
         }
         this.signatures.close();
@@ -862,10 +1011,6 @@ export class HeaderTasks {
         return this.declaredType(syntax, id);
     }
 
-    private receiverAccess(syntax: Syntax, id: DeclarationId): PassingMode {
-        return this.signatures.annotations.receiverAccess(syntax, syntax.definition(id.position));
-    }
-
     resultType(syntax: Syntax, id: DeclarationId): TypeId {
         return this.table.resultType(this.callableType(syntax, id));
     }
@@ -881,10 +1026,6 @@ export class HeaderTasks {
 
     private bodyResult(this: mut<HeaderTasks>, syntax: Syntax, id: DeclarationId, signature: TypeId): TypeId {
         return this.signatureResult(syntax, id, signature) ?? this.table.primitive(kindVoid);
-    }
-
-    private inputDomain(this: mut<HeaderTasks>, input: StaticInput): TypeId | null {
-        return this.signatures.annotations.inputDomain(this.table, input);
     }
 }
 

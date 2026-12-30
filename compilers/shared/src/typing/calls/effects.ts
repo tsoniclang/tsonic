@@ -157,7 +157,7 @@ function apply(
     const site = context.bindings.syntax().span(rows.expressions.at(id).node);
     const place = storage(rows, id);
     if (change.same(influenceWhole)) {
-        context.flow.exclusive(rows, place, site, reports);
+        context.flow.exclusive(context.headers.types(), rows, place, site, reports);
     } else if (change.same(influenceInside)) {
         context.flow.contents(rows, place, site, reports);
     }

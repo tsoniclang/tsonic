@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Source places, roots, projections and the rights of the last step
+ * Record a scoped read on the chosen expression before leaving its arm. A
+ * union view has its own narrowed type. A read without evidence needs no row.
  * Excludes: Which fields have values
  */
 

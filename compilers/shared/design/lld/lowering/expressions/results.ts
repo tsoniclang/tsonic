@@ -25,6 +25,9 @@
  * of the checked view and invokes that routine with the read argument.
  * Preserve the ordinary call handoff and invoke even for a symbolic
  * clone. A clone without a routine is a plain copy of the place.
+ * Lower every deferred member using RequirementTarget. Keep selected input modes, result rights,
+ * failure edge, owner and original site. Emit the normal concrete call or numeric operation when the
+ * supplier is already fixed.
  */
 
 import { design } from "../../design.js";

@@ -4,6 +4,9 @@
  * The checked task.suspend driver constructs the resume function locally.
  * No foreign supplier enters through its registration input.
  * Excludes: Discovery of new instances
+ * Use the selected requirement supplier and its closed arguments at the call site. Keep the existing
+ * treatment of closed interface values. For a static body use the exact domain to materialize the
+ * corresponding text or scalar constant. A type-only argument causes no emitted value.
  */
 
 import type { Quotes } from "../../types/rows/type-rows.js";

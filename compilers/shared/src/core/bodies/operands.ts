@@ -17,6 +17,7 @@ import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
 import {
     type Call,
     Coalesce,
+    Interpolate,
     Conditional,
     type ExpressionKind,
     Literal,
@@ -431,12 +432,20 @@ export class OperandSources {
     private supplies(code: Verified, edge: Child, slot: SlotId, loan: boolean): boolean {
         const tree = code.body.structure();
         const owner = edge.take.node;
-        if (
-            loan &&
-            (!is<ExpressionRef>(owner) ||
-                !is<Handoff>(rowAt(rowAt(tree.expressions, owner.position).site.phases, edge.take.phase)))
-        ) {
-            return false;
+        if (loan) {
+            if (!is<ExpressionRef>(owner)) {
+                return false;
+            }
+            const parent = rowAt(tree.expressions, owner.position);
+            const phase = rowAt(parent.site.phases, edge.take.phase);
+            if (!is<Handoff>(phase)) {
+                // Primitive witnesses keep the exact loan setup of the call.
+                // Its empty handoff now precedes the scalar or string operation.
+                const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = parent.kind;
+                if (!is<Complete>(phase) || !is<Scalar<Child> | Interpolate<Child>>(kind)) {
+                    return false;
+                }
+            }
         }
         // A prefix forwards only its result. Conversions in the caller
         // still belong to the original handoff, outside all prefixes.
@@ -633,6 +642,16 @@ export class OperandSources {
                         }
                     }
                 }
+            }
+            if (
+                slot === null &&
+                edge.mode.owned() &&
+                use.action.same(useRead) &&
+                use.access.read() &&
+                code.body.place(subject).steps.count === 1
+            ) {
+                const loan = behind(code.body, subject);
+                return loan !== null && this.supplies(code, edge, loan, true);
             }
             if (slot === null) {
                 return false;

@@ -258,7 +258,7 @@ export class Apply implements ImplicitlyCopyable {
         const receiver = target.receiver;
         const access = target.target.header.receiver;
         if (receiver !== null && access !== null && access.mutable()) {
-            context.flow.exclusive(rows, receiver, site, reports);
+            context.flow.exclusive(context.headers.types(), rows, receiver, site, reports);
         }
         for (let i: uint32 = 0; i < count; i += 1) {
             const argument = invocation.site(context.bindings, target.target.declaration, i);
@@ -346,7 +346,7 @@ export class Apply implements ImplicitlyCopyable {
             }
             callee = taken;
         } else if (rows.changes(callee)) {
-            context.flow.exclusive(rows, callee, site, reports);
+            context.flow.exclusive(context.headers.types(), rows, callee, site, reports);
         }
         for (let i: uint32 = 0; i < invocation.count(); i += 1) {
             const argument = invocation.argument(context.bindings, i);
@@ -403,14 +403,14 @@ export class Apply implements ImplicitlyCopyable {
         const valid = grant.mode.mutable()
             ? !is<Faulty>(value.meaning) &&
               given.input.fits(context, rows, source, value, reports) &&
-              grant.direct(context, rows, value, source, reports)
-            : grant.accepts(context, rows, value, reports) &&
+              grant.direct(context, rows, id, source, reports)
+            : grant.accepts(context, rows, id, reports) &&
               given.input.fits(context, rows, source, value, reports) &&
               (given.joined || settled(context, rows, id, reports));
         const site = context.bindings.syntax().span(this.invocation.call);
         if (grant.mode.mutable()) {
             if (given.exclusive) {
-                context.flow.exclusive(rows, id, site, reports);
+                context.flow.exclusive(context.headers.types(), rows, id, site, reports);
             } else {
                 rows.write(id);
             }

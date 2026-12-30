@@ -2,6 +2,9 @@
  * Data and work: Reached modules, parsed files, their requests, and the order of the files at the end
  * Displace private dependencies before requesting the imports of a common form. Selected files keep every field.
  * Excludes: reading rows of the caller
+ * Close requested catalog imports before name resolution. lang:all requests lang:capabilities,
+ * which requests lang:arithmetic. Resolve the ordinary edges to those files once. No other catalog
+ * depends on a project file. Keep AST withdrawal independent of this graph.
  */
 
 import { design } from "../../design.js";

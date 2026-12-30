@@ -1,22 +1,29 @@
 import { issueCALL03, issueSHAPE01, issueSHAPE02, issueSIG03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { kindAbsence, kindBoolean, kindNever, kindRecord, kindVoid } from "../../types/domains/domains.js";
+import {
+    kindAbsence,
+    kindBoolean,
+    kindInterface,
+    kindNever,
+    kindRecord,
+    kindVoid,
+} from "../../types/domains/domains.js";
 import { partition, partitionAbsence } from "../../types/relations/patterns.js";
-import type { Partition, TypeId } from "../../types/rows/type-rows.js";
-import { resolve } from "../inputs/static.js";
+import { Claim, Equal, Fields, type Partition, type TypeId } from "../../types/rows/type-rows.js";
+import { resolvedType } from "../inputs/static.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId, Faulty, Question, Tested } from "../rows/expressions.js";
-import { Asked, shapeTest } from "../places/shared-fields.js";
+import { Asked, conditionTest } from "../places/shared-fields.js";
 
 export class Pattern implements ImplicitlyCopyable {
     readonly callee: NodeId;
     readonly annotation: NodeId;
     readonly type: TypeId;
-    // Whether it asks for the fields of this record type, and not for the type.
+    // Whether this tests a condition on the subject.
     readonly shape: boolean;
 
     constructor(callee: NodeId, annotation: NodeId, type: TypeId, shape: boolean) {
@@ -52,25 +59,30 @@ export class Pattern implements ImplicitlyCopyable {
         shape: boolean,
         reports: mut<Reports>,
     ): Pattern | null {
-        if (!resolve(context, annotation, reports)) {
-            return null;
-        }
-        const type = context.headers.typeAt(annotation);
+        const type = resolvedType(context, annotation, reports);
         if (type === null) {
-            throw new Error("Missing type of a pattern");
+            return null;
         }
         const pattern = context.bindings.syntax().span(annotation);
-        if (!context.headers.requirePattern(type, pattern, reports)) {
-            return null;
-        }
-        if (shape && !context.headers.types().kind(type).same(kindRecord)) {
-            reports.report(Finding.plain(issueSHAPE02, pattern, null));
+        if (shape) {
+            const kind = context.headers.types().kind(type);
+            if (kind.same(kindRecord)) {
+                return new Pattern(callee, annotation, context.headers.editTypes().predicate(new Fields(type)), true);
+            }
+            if (kind.same(kindInterface)) {
+                return new Pattern(callee, annotation, context.headers.editTypes().predicate(new Claim(type)), true);
+            }
+            if (!context.headers.types().condition(type) || is<Equal>(context.headers.types().at(type).shape)) {
+                reports.report(Finding.plain(issueSHAPE02, pattern, null));
+                return null;
+            }
+        } else if (!context.headers.requireInput(type, pattern, reports)) {
             return null;
         }
         return new Pattern(callee, annotation, type, shape);
     }
 
-    // The test for the fields of a record type.
+    // The test for a condition.
     private fields(
         context: mut<Context>,
         rows: mut<TypedRows>,
@@ -78,7 +90,7 @@ export class Pattern implements ImplicitlyCopyable {
         id: ExpressionId,
         reports: mut<Reports>,
     ): ExpressionId | null {
-        const shape = shapeTest(context, rows, id, new Asked(this.annotation, this.type), reports);
+        const shape = conditionTest(context, rows, id, new Asked(this.annotation, this.type), reports);
         if (shape === null) {
             return null;
         }

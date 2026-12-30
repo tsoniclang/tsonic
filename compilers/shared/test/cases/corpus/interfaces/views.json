@@ -33,8 +33,34 @@
           "name": "another-element-type",
           "library": true,
           "refused": [
-            {"code": "BODY02", "at": "items", "start": 163, "end": 168, "related": [{"at": "borrow<Reading<string>>", "start": 137, "end": 160}], "expected": "Interface", "actual": "List"},
-            {"code": "BOUND01", "at": "items", "start": 291, "end": 296, "related": [{"at": "Reading", "start": 204, "end": 211}]}
+            {
+              "code": "BODY02",
+              "at": "items",
+              "start": 163,
+              "end": 168,
+              "related": [
+                {
+                  "at": "borrow<Reading<string>>",
+                  "start": 137,
+                  "end": 160
+                }
+              ],
+              "expected": "Interface",
+              "actual": "List"
+            },
+            {
+              "code": "BOUND01",
+              "at": "items",
+              "start": 291,
+              "end": 296,
+              "related": [
+                {
+                  "at": "Reading<string>",
+                  "start": 204,
+                  "end": 219
+                }
+              ]
+            }
           ]
         },
         {

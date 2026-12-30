@@ -1,3 +1,4 @@
+import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { modeName } from "../bindings/quoted.js";
 import { Local } from "../../syntax/nodes/statement.js";
 import { localConst } from "../../syntax/tokens/operation-roles.js";
@@ -122,6 +123,24 @@ export class Bindings {
     memberSite(node: NodeId): NodeId | null {
         const position = this.associations.dependent.lookup(node.position, 2);
         return position === null ? null : new Id<Node>(position);
+    }
+    memberPath(node: NodeId): string {
+        let names = new IdList<Node>();
+        let current = node;
+        while (!this.pointed(current)) {
+            const part = this.tree.production(current);
+            if (!is<Member>(part)) {
+                break;
+            }
+            names.append(part.name.of(current));
+            current = part.receiver.of(current);
+        }
+        let text = createText();
+        while (names.count() !== 0) {
+            appendText(text, ".");
+            appendText(text, spelling(this.tree, names.pop()));
+        }
+        return finishText(text);
     }
     memberUses(): borrow<IdList<Node>> {
         return this.associations.uses;
@@ -468,6 +487,10 @@ export class Bindings {
     ownerOf(node: NodeId): DeclarationId | null {
         return this.rows.owners.at(node);
     }
+    hole(site: NodeId): boolean {
+        return this.rows.inputs.hole(site);
+    }
+
     wildcardOwner(site: NodeId): NodeId | null {
         return this.rows.inputs.wildcard(site);
     }

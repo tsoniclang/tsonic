@@ -15,15 +15,8 @@ import type { Relocation } from "./relocate.js";
 import type { SharedFields } from "./shared-fields.js";
 
 // A type parameter can become a union, or coincide with another arm.
-// With a shape the closed members are asked again.
 export function test(fields: SharedFields, map: Relocation, row: Test, rows: mut<BodyRows>): Test {
     const types: borrow<Types> = fields.types;
-    const shape = row.shape;
-    if (shape !== null) {
-        const fitting = fields.arms(rows.places.at(row.place).type, map.type(shape));
-        return new Test(row.result, row.place, rows.pool.run(fitting), null, map.type(row.view));
-    }
-
     const result = map.matches.lookup(row.result.position, 0);
     if (result === null) {
         throw new Error("Missing closed test");

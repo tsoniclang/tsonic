@@ -7,24 +7,186 @@
         "calls": [{ "call": "lowerSigned", "with": [], "gives": -128 }, { "call": "higherSigned", "with": [], "gives": 127 }, { "call": "middleSigned", "with": [], "gives": 7 }, { "call": "lowerUnsigned", "with": [], "gives": 0 }, { "call": "higherUnsigned", "with": [], "gives": 255 }, { "call": "middleUnsigned", "with": [], "gives": 7 }]
       },
       {
-        "name": "width8-outside", "library": true,
-        "refused": [{ "code": "CONST03", "start": 158, "end": 170, "at": "wrong0Signed", "related": [] }, { "code": "CONST03", "start": 266, "end": 278, "at": "wrong1Signed", "related": [] }, { "code": "CONST03", "start": 452, "end": 466, "at": "wrong0Unsigned", "related": [] }, { "code": "CONST03", "start": 569, "end": 583, "at": "wrong1Unsigned", "related": [] }]
+        "name": "width8-outside",
+        "library": true,
+        "refused": [
+          {
+            "code": "CONST03",
+            "start": 158,
+            "end": 170,
+            "at": "wrong0Signed",
+            "related": [
+              {
+                "at": "N extends comptime<int8>",
+                "start": 20,
+                "end": 44
+              }
+            ]
+          },
+          {
+            "code": "CONST03",
+            "start": 266,
+            "end": 278,
+            "at": "wrong1Signed",
+            "related": [
+              {
+                "at": "N extends comptime<int8>",
+                "start": 20,
+                "end": 44
+              }
+            ]
+          },
+          {
+            "code": "CONST03",
+            "start": 452,
+            "end": 466,
+            "at": "wrong0Unsigned",
+            "related": [
+              {
+                "at": "N extends comptime<uint8>",
+                "start": 307,
+                "end": 332
+              }
+            ]
+          },
+          {
+            "code": "CONST03",
+            "start": 569,
+            "end": 583,
+            "at": "wrong1Unsigned",
+            "related": [
+              {
+                "at": "N extends comptime<uint8>",
+                "start": 307,
+                "end": 332
+              }
+            ]
+          }
+        ]
       },
       {
         "name": "width16", "library": true, "accepted": true,
         "calls": [{ "call": "lowerSigned", "with": [], "gives": -32768 }, { "call": "higherSigned", "with": [], "gives": 32767 }, { "call": "middleSigned", "with": [], "gives": 7 }, { "call": "lowerUnsigned", "with": [], "gives": 0 }, { "call": "higherUnsigned", "with": [], "gives": 65535 }, { "call": "middleUnsigned", "with": [], "gives": 7 }]
       },
       {
-        "name": "width16-outside", "library": true,
-        "refused": [{ "code": "CONST03", "start": 163, "end": 175, "at": "wrong0Signed", "related": [] }, { "code": "CONST03", "start": 274, "end": 286, "at": "wrong1Signed", "related": [] }, { "code": "CONST03", "start": 463, "end": 477, "at": "wrong0Unsigned", "related": [] }, { "code": "CONST03", "start": 583, "end": 597, "at": "wrong1Unsigned", "related": [] }]
+        "name": "width16-outside",
+        "library": true,
+        "refused": [
+          {
+            "code": "CONST03",
+            "start": 163,
+            "end": 175,
+            "at": "wrong0Signed",
+            "related": [
+              {
+                "at": "N extends comptime<int16>",
+                "start": 20,
+                "end": 45
+              }
+            ]
+          },
+          {
+            "code": "CONST03",
+            "start": 274,
+            "end": 286,
+            "at": "wrong1Signed",
+            "related": [
+              {
+                "at": "N extends comptime<int16>",
+                "start": 20,
+                "end": 45
+              }
+            ]
+          },
+          {
+            "code": "CONST03",
+            "start": 463,
+            "end": 477,
+            "at": "wrong0Unsigned",
+            "related": [
+              {
+                "at": "N extends comptime<uint16>",
+                "start": 315,
+                "end": 341
+              }
+            ]
+          },
+          {
+            "code": "CONST03",
+            "start": 583,
+            "end": 597,
+            "at": "wrong1Unsigned",
+            "related": [
+              {
+                "at": "N extends comptime<uint16>",
+                "start": 315,
+                "end": 341
+              }
+            ]
+          }
+        ]
       },
       {
         "name": "width32", "library": true, "accepted": true,
         "calls": [{ "call": "lowerSigned", "with": [], "gives": -2147483648 }, { "call": "higherSigned", "with": [], "gives": 2147483647 }, { "call": "middleSigned", "with": [], "gives": 7 }, { "call": "lowerUnsigned", "with": [], "gives": 0 }, { "call": "higherUnsigned", "with": [], "gives": 4294967295 }, { "call": "middleUnsigned", "with": [], "gives": 7 }]
       },
       {
-        "name": "width32-outside", "library": true,
-        "refused": [{ "code": "CONST03", "start": 168, "end": 180, "at": "wrong0Signed", "related": [] }, { "code": "CONST03", "start": 284, "end": 296, "at": "wrong1Signed", "related": [] }, { "code": "CONST03", "start": 473, "end": 487, "at": "wrong0Unsigned", "related": [] }, { "code": "CONST03", "start": 598, "end": 612, "at": "wrong1Unsigned", "related": [] }]
+        "name": "width32-outside",
+        "library": true,
+        "refused": [
+          {
+            "code": "CONST03",
+            "start": 168,
+            "end": 180,
+            "at": "wrong0Signed",
+            "related": [
+              {
+                "at": "N extends comptime<int32>",
+                "start": 20,
+                "end": 45
+              }
+            ]
+          },
+          {
+            "code": "CONST03",
+            "start": 284,
+            "end": 296,
+            "at": "wrong1Signed",
+            "related": [
+              {
+                "at": "N extends comptime<int32>",
+                "start": 20,
+                "end": 45
+              }
+            ]
+          },
+          {
+            "code": "CONST03",
+            "start": 473,
+            "end": 487,
+            "at": "wrong0Unsigned",
+            "related": [
+              {
+                "at": "N extends comptime<uint32>",
+                "start": 325,
+                "end": 351
+              }
+            ]
+          },
+          {
+            "code": "CONST03",
+            "start": 598,
+            "end": 612,
+            "at": "wrong1Unsigned",
+            "related": [
+              {
+                "at": "N extends comptime<uint32>",
+                "start": 325,
+                "end": 351
+              }
+            ]
+          }
+        ]
       },
       {
         "name": "width64", "library": true, "accepted": true,
@@ -38,18 +200,78 @@
         ]
       },
       {
-        "name": "width64-outside", "library": true,
-        "refused": [{ "code": "CONST03", "start": 177, "end": 189, "at": "wrong0Signed", "related": [] }, { "code": "CONST03", "start": 366, "end": 380, "at": "wrong0Unsigned", "related": [] }]
+        "name": "width64-outside",
+        "library": true,
+        "refused": [
+          {
+            "code": "CONST03",
+            "start": 177,
+            "end": 189,
+            "at": "wrong0Signed",
+            "related": [
+              {
+                "at": "N extends comptime<int64>",
+                "start": 20,
+                "end": 45
+              }
+            ]
+          },
+          {
+            "code": "CONST03",
+            "start": 366,
+            "end": 380,
+            "at": "wrong0Unsigned",
+            "related": [
+              {
+                "at": "N extends comptime<uint64>",
+                "start": 218,
+                "end": 244
+              }
+            ]
+          }
+        ]
       },
       {
         "name": "known-flag", "library": true, "accepted": true,
         "calls": [{ "call": "positive", "with": [], "gives": true }, { "call": "negative", "with": [], "gives": false }]
       },
       {
-        "name": "flag-at-integer", "library": true, "refused": [{ "code": "KIND03", "start": 135, "end": 140, "at": "wrong", "related": [] }]
+        "name": "flag-at-integer",
+        "library": true,
+        "refused": [
+          {
+            "code": "KIND03",
+            "start": 135,
+            "end": 140,
+            "at": "wrong",
+            "related": [
+              {
+                "at": "N extends comptime<uint32>",
+                "start": 16,
+                "end": 42
+              }
+            ]
+          }
+        ]
       },
       {
-        "name": "integer-at-flag", "library": true, "refused": [{ "code": "KIND03", "start": 143, "end": 148, "at": "wrong", "related": [] }]
+        "name": "integer-at-flag",
+        "library": true,
+        "refused": [
+          {
+            "code": "KIND03",
+            "start": 143,
+            "end": 148,
+            "at": "wrong",
+            "related": [
+              {
+                "at": "Enabled extends comptime<boolean>",
+                "start": 14,
+                "end": 47
+              }
+            ]
+          }
+        ]
       },
       { "name": "array-negative", "library": true, "refused": [{ "code": "CONST03", "start": 67, "end": 68, "at": "x", "related": [] }] },
       { "name": "array-too-large", "library": true, "refused": [{ "code": "CONST03", "start": 83, "end": 84, "at": "x", "related": [] }] }

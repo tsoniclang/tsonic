@@ -3,6 +3,8 @@
  *   including the owned task handoff and its ordinary, local stop action.
  * Both task.suspend signatures require any thread and the caller executor.
  * Excludes: Selecting a provider or a runtime implementation
+ * Use the declared domain and scoped rights when checking runtime roles. A predicate or constructor
+ * argument is not a runtime value and contributes no storage.
  */
 
 import type { RuntimeRole } from "../../source/facts.js";

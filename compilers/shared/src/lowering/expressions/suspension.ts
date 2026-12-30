@@ -68,7 +68,7 @@ export function give(
     if (value === null) {
         throw new Error("Lost the value of a converted offer");
     }
-    return offer(frame, new Origin(node, roleWritten), value);
+    return offer(frame, new Origin(node, roleWritten), new Origin(source.node, roleWritten), value);
 }
 
 // The suspended item outlives its operand. Keep the resumption inside the
@@ -78,10 +78,10 @@ export function beginOffer(frame: mut<Frame>): void {
     frame.beginExpression();
 }
 
-export function offer(frame: mut<Frame>, origin: Origin, value: Taken): Offer<Child, Pause> {
+export function offer(frame: mut<Frame>, origin: Origin, operand: Origin, value: Taken): Offer<Child, Pause> {
     const transfer = frame.builder.point(new Acquire());
     const child = frame.occurrences.child(transfer);
-    const held = frame.endOperand(origin, transfer, value);
+    const held = frame.endOperand(operand, transfer, value);
     if (held === null) {
         throw new Error("Missing acquired offer");
     }

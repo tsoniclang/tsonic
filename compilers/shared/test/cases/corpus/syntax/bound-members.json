@@ -1,15 +1,36 @@
 {
   "rules": [{
-    "rule": "a bound has no parentheses, and one sign in front",
+    "rule": "parentheses group a condition and one leading sign is allowed",
     "cases": [
+      {"name": "two-leading-signs-before-group", "library": true, "refused": [{"code": "SYN03", "at": "|", "start": 30, "end": 31, "related": []}]},
       { "name": "a-line-in-front", "library": true, "accepted": [] },
       { "name": "a-joint-in-front", "library": true, "accepted": [] },
       { "name": "both-in-front", "library": true, "refused": [{ "code": "SYN03", "at": "|", "start": 30, "end": 31, "related": [] }] },
-      { "name": "parentheses-1", "library": true, "refused": [{ "code": "SYN03", "at": "(", "start": 30, "end": 31, "related": [] }] },
-      { "name": "parentheses-2", "library": true, "refused": [{ "code": "SYN03", "at": "(", "start": 30, "end": 31, "related": [] }] },
-      { "name": "parentheses-3", "library": true, "refused": [{ "code": "SYN03", "at": "(", "start": 36, "end": 37, "related": [] }] },
-      { "name": "parentheses-4", "library": true, "refused": [{ "code": "SYN03", "at": "(", "start": 28, "end": 29, "related": [] }] },
-      { "name": "parentheses-5", "library": true, "refused": [{ "code": "SYN03", "at": "(", "start": 38, "end": 39, "related": [] }] },
+      {
+        "name": "parentheses-1",
+        "library": true,
+        "accepted": []
+      },
+      {
+        "name": "parentheses-2",
+        "library": true,
+        "accepted": []
+      },
+      {
+        "name": "parentheses-3",
+        "library": true,
+        "accepted": []
+      },
+      {
+        "name": "parentheses-4",
+        "library": true,
+        "accepted": []
+      },
+      {
+        "name": "parentheses-5",
+        "library": true,
+        "accepted": []
+      },
       { "name": "parentheses-in-an-argument", "library": true, "accepted": [] },
       { "name": "parentheses-in-a-shape", "library": true, "accepted": [] },
       { "name": "leading-line-bound-with-concrete-type", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] }

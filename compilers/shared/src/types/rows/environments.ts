@@ -1,10 +1,12 @@
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { rowAt, appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
-import type { Span } from "../../source/span.js";
+import { type Span, compareSpans } from "../../source/span.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
-import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { TypeId, TypeRange, TypeRow } from "./type-rows.js";
 
 export class Environment implements ImplicitlyCopyable {
@@ -101,156 +103,181 @@ export class Environments {
     }
 }
 
-// A projection that needs the answer before it can compare the enclosing types.
-export class RequiredSize implements ImplicitlyCopyable {
-    readonly site: uint32;
-    readonly actuals: TypeRange;
-    readonly use: Span;
+export class Request implements ImplicitlyCopyable {
+    readonly term: TypeId;
+    readonly environment: Environment;
+    readonly node: NodeId;
+    readonly site: Span;
 
-    constructor(site: uint32, actuals: TypeRange, use: Span) {
+    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span) {
+        this.term = term;
+        this.environment = environment;
+        this.node = node;
         this.site = site;
-        this.actuals = actuals;
-        this.use = use;
     }
 }
 
+export class CalculationMark implements ImplicitlyCopyable {
+    readonly requests: uint32;
+    readonly fits: uint32;
+
+    constructor(requests: uint32, fits: uint32) {
+        this.requests = requests;
+        this.fits = fits;
+    }
+}
+
+// A request belongs to its use. Only the closed answer belongs to the term.
 export class Calculations {
-    computations: PairIndex;
-    bySite: PairIndex;
-    conversions: PairIndex;
-    private applications: PairIndex;
+    private pending: List<Request>;
+    private fits: List<Span>;
+    private fitIndex: PairIndex;
+    private first: uint32;
+    private deferredUses: PairIndex;
+    private owners: PairIndex;
+    private counts: Uint32Vector;
+    private sites: PairIndex;
     private answers: PairIndex;
-    private members: PairIndex;
-    private projected: PairIndex;
-    private receivers: PairIndex;
-    private demands: PairIndex;
-    private uses: List<Span>;
-    private queue: List<RequiredSize>;
-    pending: RequiredSize | null;
+    private origins: PairIndex;
+    resolving: boolean;
+    blocked: Request | null;
 
     constructor() {
-        this.computations = new PairIndex();
-        this.bySite = new PairIndex();
-        this.conversions = new PairIndex();
-        this.applications = new PairIndex();
+        this.pending = createList<Request>();
+        this.fits = createList<Span>();
+        this.fitIndex = new PairIndex();
+        this.first = 0;
+        this.deferredUses = new PairIndex();
+        this.owners = new PairIndex();
+        this.counts = new Uint32Vector(0xffff_ffff);
+        this.sites = new PairIndex();
         this.answers = new PairIndex();
-        this.members = new PairIndex();
-        this.projected = new PairIndex();
-        this.receivers = new PairIndex();
-        this.pending = null;
-        this.demands = new PairIndex();
-        this.uses = createList<Span>();
-        this.queue = createList<RequiredSize>();
+        this.origins = new PairIndex();
+        this.resolving = false;
+        this.blocked = null;
     }
 
-    // Fields and signatures need their sizes at formation. A read in a body belongs to the method instead.
-    operand(this: mut<Calculations>, site: uint32): void {
-        this.members.insert(site, 2, 0);
+    // The node identifies the initializer path. It does not key a value.
+    locate(this: mut<Calculations>, term: TypeId, node: NodeId): void {
+        this.origins.insert(term.position, 0, node.position);
     }
-    required(site: uint32): boolean {
-        return this.members.lookup(site, 2) !== null;
-    }
-
-    input(site: uint32): Span | null {
-        const index = this.members.lookup(site, 3);
-        return index === null ? null : rowAt(this.uses, index);
+    origin(term: TypeId): NodeId | null {
+        const position = this.origins.lookup(term.position, 0);
+        return position === null ? null : new Id<Node>(position);
     }
 
-    declaration(site: uint32): DeclarationId | null {
-        const index = this.members.lookup(site, 1);
-        return index === null ? null : new Id<Declaration>(index);
+    request(this: mut<Calculations>, use: Request): void {
+        appendRow(this.pending, use);
     }
 
-    demand(this: mut<Calculations>, owner: DeclarationId, site: uint32, member: DeclarationId, location: Span): void {
-        this.members.insert(site, 1, member.position);
-        if (this.members.insert(site, 3, rowCount(this.uses)) === null) {
-            appendRow(this.uses, location);
-        }
-        let slot: uint32 = 0;
-        for (; ; slot += 1) {
-            const prior = this.demands.insert(owner.position, slot, site);
-            if (prior === null || prior === site) {
-                break;
+    // The most recent request is the one currently being fitted. A rolled
+    // back trial has already withdrawn its suffix. Never cache by syntax.
+    input(node: NodeId): TypeId | null {
+        for (let end = rowCount(this.pending); end > this.first; end -= 1) {
+            const request: Request = rowAt(this.pending, end - 1);
+            if (request.node.same(node)) {
+                return request.term;
             }
         }
+        const index = this.sites.lookup(node.position, 0);
+        return index === null ? null : rowAt(this.pending, index).term;
     }
 
-    require(this: mut<Calculations>, owner: DeclarationId, actuals: TypeRange, use: Span): void {
-        if (actuals.open || this.demands.count() === 0) {
+    at(index: uint32): Request {
+        return rowAt(this.pending, index);
+    }
+
+    defer(this: mut<Calculations>, index: uint32): void {
+        const use = this.at(index);
+        const owner = use.environment.owner.position;
+        this.origins.insert(use.term.position, owner + 1, use.node.position);
+        if (this.sites.insert(use.node.position, 0, index) !== null) {
             return;
         }
-        for (let i: uint32 = 0; ; i += 1) {
-            const site = this.demands.lookup(owner.position, i);
-            if (site === null) {
-                return;
-            }
-            if (!this.required(site) && this.calculated(site, null, actuals.domain) === null) {
-                appendRow(this.queue, new RequiredSize(site, actuals, use));
-            }
+        const next = this.counts.count();
+        const row = this.owners.insert(owner, 0, next) ?? next;
+        if (row === next) {
+            this.counts.append(0);
         }
+        const count = this.counts.at(row);
+        this.deferredUses.insert(owner, count, index);
+        this.counts.replace(row, count + 1);
     }
 
-    defer(this: mut<Calculations>): boolean {
-        const size = this.pending;
-        if (size === null) {
-            return false;
-        }
-        this.pending = null;
-        appendRow(this.queue, size);
-        return true;
+    deferred(owner: DeclarationId, position: uint32): Request | null {
+        const index = this.deferredUses.lookup(owner.position, position);
+        return index === null ? null : rowAt(this.pending, index);
+    }
+
+    // The initializer of a checked body, separate from the member path
+    // at key zero. Projection uses it only with the same formal owner.
+    definition(term: TypeId, owner: DeclarationId): NodeId | null {
+        const index = this.origins.lookup(term.position, owner.position + 1);
+        return index === null ? null : new Id<Node>(index);
+    }
+
+    hasDeferred(): boolean {
+        return this.deferredUses.count() !== 0;
     }
 
     waiting(): boolean {
-        return rowCount(this.queue) !== 0;
+        return this.first < rowCount(this.pending);
     }
 
-    next(this: mut<Calculations>): RequiredSize | null {
-        while (rowCount(this.queue) !== 0) {
-            const size = popRow(this.queue);
-            if (!this.required(size.site) && this.calculated(size.site, null, size.actuals.domain) === null) {
-                return size;
+    recordFit(this: mut<Calculations>, term: TypeId, site: Span): void {
+        const next = rowCount(this.fits);
+        const first = this.fitIndex.insert(term.position, 0, next);
+        if (first !== null) {
+            if (
+                compareSpans(rowAt(this.fits, first), site) === 0 ||
+                this.fitIndex.insert(term.position, 1, next) !== null
+            ) {
+                return;
             }
         }
-        return null;
+        appendRow(this.fits, site);
     }
 
-    member(this: mut<Calculations>, site: uint32, scalar: boolean): void {
-        this.members.insert(site, 0, 0);
-        if (!scalar) {
-            this.operand(site);
+    fitSite(term: TypeId): Span | null {
+        const first = this.fitIndex.lookup(term.position, 0);
+        return first === null || this.fitIndex.lookup(term.position, 1) !== null ? null : rowAt(this.fits, first);
+    }
+
+    mark(): CalculationMark {
+        return new CalculationMark(rowCount(this.pending), rowCount(this.fits));
+    }
+
+    rewind(this: mut<Calculations>, mark: CalculationMark): void {
+        if (mark.requests < this.first || mark.requests > rowCount(this.pending) || mark.fits > rowCount(this.fits)) {
+            throw new Error("Invalid calculation checkpoint");
+        }
+        while (rowCount(this.pending) > mark.requests) {
+            popRow(this.pending);
+        }
+        while (rowCount(this.fits) > mark.fits) {
+            this.fitIndex.pop();
+            popRow(this.fits);
         }
     }
-    associated(site: uint32): boolean {
-        return this.members.lookup(site, 0) !== null;
-    }
 
-    receiver(type: TypeId): TypeId | null {
-        const id = this.receivers.lookup(type.position, 0);
-        return id === null ? null : new Id<TypeRow>(id);
-    }
-
-    project(this: mut<Calculations>, term: TypeId, receiver: TypeId, next: uint32): TypeId | null {
-        const known = this.projected.insert(term.position, receiver.position, next);
-        if (known !== null) {
-            return new Id<TypeRow>(known);
-        }
-        this.receivers.insert(next, 0, receiver.position);
-        return null;
-    }
-
-    // An answer is local to the site, the applied receiver and the ordered arguments.
-    calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
-        const application = this.applications.lookup(owner === null ? 0 : owner.position + 1, domain);
-        if (application === null) {
+    next(this: mut<Calculations>): Request | null {
+        if (!this.waiting()) {
             return null;
         }
-        const known = this.answers.lookup(site, application);
-        return known === null ? null : new Id<TypeRow>(known);
+        const index = this.first;
+        this.first += 1;
+        return rowAt(this.pending, index);
     }
 
-    supply(this: mut<Calculations>, site: uint32, owner: TypeId | null, domain: uint32, term: TypeId): void {
-        const next = this.applications.count();
-        const prior = this.applications.insert(owner === null ? 0 : owner.position + 1, domain, next);
-        this.answers.insert(site, prior ?? next, term.position);
+    answer(term: TypeId): TypeId | null {
+        const index = this.answers.lookup(term.position, 0);
+        return index === null ? null : new Id<TypeRow>(index);
+    }
+
+    supply(this: mut<Calculations>, term: TypeId, value: TypeId): void {
+        const prior = this.answers.insert(term.position, 0, value.position);
+        if (prior !== null && prior !== value.position) {
+            throw new Error("Inconsistent static answer");
+        }
     }
 }

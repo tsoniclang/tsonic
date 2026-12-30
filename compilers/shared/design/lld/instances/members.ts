@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: The members that are left at a place, as facts of `flow`, how they join, and which operation ends them
  * Excludes: The edges of a body, which other places a change reaches
+ * Intersect each successor with its Division under the incoming place facts. Keep the complement on
+ * the false edge, merging surviving members at the ordinary join. Do not import lexical assumptions
+ * or recompute a condition.
  */
 
 import { design } from "../design.js";

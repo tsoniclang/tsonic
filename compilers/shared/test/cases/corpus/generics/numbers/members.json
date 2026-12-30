@@ -8,12 +8,32 @@
         { "name": "a-record-twice", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         { "name": "two-names-of-one-record", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         {
-          "name": "numbers-and-a-record", "library": true,
-          "refused": [{ "code": "KIND01", "at": "int32 | float64 | P", "start": 44, "end": 63, "related": [] }]
+          "name": "numbers-and-a-record",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "x",
+              "start": 83,
+              "end": 84,
+              "expected": "Copy",
+              "actual": "Variable",
+              "actualSource": "T",
+              "reason": "T can be a type that is not copied. Write <T extends Clone> and value.clone(), lend it with borrow<T>, or take it as owned<T>.",
+              "related": [
+                {
+                  "at": "x: T",
+                  "start": 65,
+                  "end": 69
+                }
+              ]
+            }
+          ]
         },
+        {"name": "another-bound-in-front", "library": true, "accepted": []},
         {
-          "name": "another-bound-in-front", "library": true,
-          "refused": [{ "code": "KIND01", "at": "N", "start": 55, "end": 56, "related": [] }]
+          "name": "clone-union-with-int16", "library": true,
+          "refused": [{"code": "BOUND01", "at": "int16", "start": 64, "end": 69, "related": [{"at": "(int32 | float64)", "start": 25, "end": 42}]}]
         }
       ]
     },
@@ -125,9 +145,16 @@
         },
         {
           "name": "a-form-with-one-member-less", "library": true,
-          "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true }, { "instance": "app", "module": "u.ts", "logical": "u.ts", "path": "src/u.ts" }],
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true}, {"instance": "app", "module": "u.ts", "logical": "u.ts", "path": "src/u.ts"}],
           "roots": [["app", "u.ts"]],
-          "refused": [{ "code": "LINK08", "module": ["app", "p.t.ts"], "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "narrow-union-bound", "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{"module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17}]}]
         },
         {
           "name": "a-form-with-another-kind-of-bound", "library": true,

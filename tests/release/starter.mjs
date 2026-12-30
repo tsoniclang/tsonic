@@ -186,6 +186,36 @@ function verifyInstall(folder) {
     }
 }
 
+// Exercise the installed modules under the actual ambient imports written by new.
+const genericPrograms = {
+    conditions: `import { condition } from "lang:comptime";
+import { Copy } from "lang:capabilities";
+type Holds<X, P extends condition> = X extends P ? int32 : string;
+export function main(): void { const n: Holds<int32, Copy> = 1; }`,
+    constructors: `import { typefn } from "lang:comptime";
+class Box<T> {}
+class App<F extends typefn<1> = Box> {}
+function take(x: App<Box>): void {}
+export function main(): void { take(new App()); }`,
+    computation: `import { comptime } from "lang:comptime";
+type Label<Text extends comptime<string>, X> = WithoutNull<X>;
+type Empty<X> = X extends never ? int32 : string;
+function retain<X>(input: X, value: WithoutNull<X>): void {}
+export function main(): void {
+    const n: Label<"m", int32 | null> = 1;
+    const plain: WithoutNull<int32> = n;
+    const none: Empty<WithoutNull<null>> = plain;
+    const residual: WithoutNull<int32 | string | null> = "m";
+    retain(n, plain);
+}`,
+    members: `import { Add } from "lang:capabilities";
+interface Zero { zero(this: void): this; }
+class Amount implements Zero { static zero(): Amount { return new Amount(); } }
+function make<T extends Zero>(): T { return T.zero(); }
+function twice<T extends Add>(x: T): T { return x + x; }
+export function main(): void { const amount = make<Amount>(); const n = twice(4); }`,
+};
+
 function starter(folder, key) {
     const launcher = join(folder, "node_modules/.bin/tsonic");
     assert.equal(run(folder, launcher, "--version").trim(), "tsonic " + version);
@@ -212,6 +242,16 @@ function starter(folder, key) {
     }
     if (key === "csharp") {
         assert.ok(first.includes("dotnet build -c Release"));
+    }
+    const starterSource = text("src/main.ts");
+    const file = join(folder, "src/main.ts");
+    try {
+        for (const [part, source] of Object.entries(genericPrograms)) {
+            writeFileSync(file, source + "\n");
+            assert.match(run(folder, launcher, "check", key), /Checked/, key + " " + part);
+        }
+    } finally {
+        writeFileSync(file, starterSource);
     }
     console.log(key, folder);
 }

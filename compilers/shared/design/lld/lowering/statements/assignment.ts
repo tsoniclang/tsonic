@@ -3,6 +3,9 @@
  * Hold a reserved receiver for the initializer with the same pin as a deferred mutable argument.
  * Release it before the store. Neither its selection nor its pin invokes the mutable accessor.
  * Excludes: Deciding releases
+ * Use the same selected place and read or exclusive slot evidence for an update. Evaluate base and
+ * index before the right side and once only. Keep the ends on intermediate failure. Do not search
+ * again by operator name.
  */
 
 import { design } from "../../design.js";

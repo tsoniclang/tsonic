@@ -1,10 +1,18 @@
 /** [lld]
+ * Require every pattern position even if a parameter has a default. Defer omitted ordinary arguments to completion.
+ * In a value position reject an interface requiring static dispatch with SIG05.
  * Data and work: Constructor arguments, built-in and declared type applications from a resolved head
  * Excludes: scheduling annotation ranges
+ * Normalize a pure forwarder only if all and only its own entries pass in order without stronger
+ * restrictions, re-arrangement, default change or capture. Preserve fixed arguments and distinct
+ * holes. Use declaration identity for every other head. Do not assume a general alias is injective.
  */
 
 import { design } from "../../design.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
+import type { DeclaredType } from "../../names/declarations/symbol.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
+import type { Span } from "../../source/span.js";
 import { type mut } from "../../platform/core.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
@@ -13,6 +21,24 @@ import type { Types } from "../../types/formation/formation.js";
 import { Kinds } from "../inputs/kinds.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { Annotations } from "../inputs/type-syntax.js";
+
+// Both written applications and calls use this path. Null supplies the whole
+// head, including defaulted slots. A partial has one entry per explicit hole.
+export class ConstructorHead {
+    constructor(syntax: Syntax, source: DeclaredType, template: TypeId) {
+        design();
+    }
+
+    abstract(
+        types: mut<Types>,
+        substitutions: mut<Substitutions>,
+        argumentsList: TypeList | null,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        design();
+    }
+}
 
 export class NamedTypes {
     constructor(

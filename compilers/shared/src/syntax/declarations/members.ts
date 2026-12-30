@@ -162,6 +162,9 @@ export class Members {
                 return false;
             }
             const self = firstSlot && receiver !== null;
+            if (!firstSlot && keyword(this.scanner, "this")) {
+                return failure(this.scanner, reports, "BindingName", "Parameters");
+            }
             if (self) {
                 events.text(receiverNameRole, name, null);
                 if (!this.scanner.scan(reports)) {
@@ -255,7 +258,7 @@ export class Members {
         if (!this.scanner.scan(reports)) {
             return false;
         }
-        const method = form.same(routineMethod) || form.same(routineRequirement);
+        const method = form.same(routineMethod) || form.same(routineRequirement) || form.same(routineStaticMethod);
         const receiver =
             (method || form.same(routineFunction)) && keyword(this.scanner, "this")
                 ? events.nextChild(mark.first)
@@ -623,6 +626,9 @@ export class Members {
         const first = events.count();
         const name = this.scanner.span();
         const mark = new Opening(name.start(), first, plain, false, null);
+        if (keyword(this.scanner, "static") && staticMember(this.scanner)) {
+            return failure(this.scanner, reports, "BindingName", "Interface");
+        }
         if (!reports.admitNodes(chargeInterface, 2, name)) {
             return false;
         }

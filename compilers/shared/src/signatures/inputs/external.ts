@@ -1,3 +1,4 @@
+import { StaticInput, ValueInput } from "../../types/formation/bounds.js";
 import { AboveMinimum, None, Required, Residual } from "../../source/conditions.js";
 import { beside } from "../../names/declarations/declaration.js";
 // The contract of an external operation: what is stated about its declaration, and the careful value for everything else.
@@ -673,12 +674,12 @@ function deviceRule(whole: Whole, head: ExternalHead, types: Types, arity: uint3
             head.receiver === null ||
             count !== 0 ||
             arity !== 2 ||
-            types.bounds.binderDomain(head.declaration, 0) !== null
+            !is<ValueInput>(types.bounds.domain(head.declaration, 0))
         ) {
             return false;
         }
-        const size = types.bounds.binderDomain(head.declaration, 1);
-        return size !== null && types.kind(size).same(kindUInt32);
+        const size = types.bounds.domain(head.declaration, 1);
+        return is<StaticInput>(size) && types.kind(size.domain).same(kindUInt32);
     }
     if (role === "atomic" || role === "atomicBits") {
         return head.receiver !== null && head.owner !== null && types.argumentCount(head.owner) !== 0;

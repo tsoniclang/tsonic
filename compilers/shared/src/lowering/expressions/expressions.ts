@@ -36,7 +36,6 @@ import {
     Tested,
     View,
     Transfer,
-    BoundCalculation,
     Calculation,
     Choice,
     Comparison,
@@ -253,8 +252,6 @@ class Expressions {
             this.choose(frame, rows, op, access, row.type);
         } else if (is<ShortCircuit>(op)) {
             this.push(Visit.test(op.left));
-        } else if (is<BoundCalculation>(op)) {
-            this.pair(op.left, op.right, readPassing);
         } else if (is<Calculation>(op)) {
             this.pair(op.left, op.right, ownedPassing);
         } else if (is<OpenCalculation>(op)) {
@@ -671,26 +668,19 @@ class Expressions {
 
     supplied(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, id: ExpressionId, first: Taken): Taken | null {
         const call = rows.expressions.at(id).meaning;
+        if (!is<DirectCall>(call)) {
+            throw new Error("Expected a call with its first input");
+        }
         open(frame, rows.expressions.at(id));
         if (is<Id<Slot>>(first)) {
             const slot = frame.builder.rows.slots.at(first);
             const mode = slot.content;
-            const operand = is<DirectCall>(call)
-                ? rows.argument(call.first, 0)
-                : is<BoundCalculation>(call)
-                  ? call.left
-                  : id;
+            const operand = rows.argument(call.first, 0);
             directRead(frame, rows.expressions.at(operand), first, mode);
         }
         this.results.put(first);
         this.push(new Finish(Visit.value(id, ownedPassing)));
-        if (is<BoundCalculation>(call)) {
-            this.push(Visit.value(call.right, readPassing));
-        } else if (is<DirectCall>(call)) {
-            this.inputs(frame, rows, call, true);
-        } else {
-            throw new Error("Expected a call with its first input");
-        }
+        this.inputs(frame, rows, call, true);
         return this.drain(frame, rows);
     }
 
@@ -720,7 +710,6 @@ class Expressions {
                 !is<
                     | DirectCall
                     | ValueCall
-                    | BoundCalculation
                     | ResourceCall
                     | ErrorValue
                     | Calculation

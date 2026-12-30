@@ -11,7 +11,14 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, move, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
-import { Finished, NeedConstant, NeedHeader, type Prerequisite } from "../../signatures/inputs/inputs.js";
+import {
+    Finished,
+    NeedExpression,
+    NeedCalculation,
+    NeedConstant,
+    NeedHeader,
+    type Prerequisite,
+} from "../../signatures/inputs/inputs.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -114,6 +121,12 @@ export function signatureNeeded(tasks: HeaderTasks, site: NodeId, id: Declaratio
 // A question has no use of its own to show, and a cleanup method that a type needs shows the place of the type.
 export function siteOf(step: Step): NodeId | null {
     if (is<NeedConstant>(step)) {
+        return step.site;
+    }
+    if (is<NeedExpression>(step)) {
+        return step.site;
+    }
+    if (is<NeedCalculation>(step)) {
         return step.site;
     }
     if (is<NeedHeader>(step)) {

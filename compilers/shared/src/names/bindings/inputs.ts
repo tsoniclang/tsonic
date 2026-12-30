@@ -23,7 +23,7 @@ import { receiverNameRole } from "../../syntax/tokens/leaves.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
 import type { NameId, Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { FunctionType, TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
+import { Entry, FunctionType, TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
 import type { CoreDeclaration } from "../declarations/core.js";
 import { beside, nameId, type DeclarationId } from "../declarations/declaration.js";
 import {
@@ -107,6 +107,9 @@ export function takesRest(syntax: Syntax, node: NodeId): boolean {
 
 function boundOf(syntax: Syntax, binder: NodeId): NodeId | null {
     const data = syntax.production(binder);
+    if (is<Entry>(data)) {
+        return data.domain.of(binder);
+    }
     if (!is<TypeParameter>(data) || data.bounds.count !== 1) {
         return null;
     }
@@ -133,6 +136,7 @@ export class Inputs {
     private extents: PairIndex;
     private expressions: PairIndex;
     required: NodeList;
+    private holes: PairIndex;
     private wildcards: PairIndex;
     // The type parameter around a text, by the node that stands for it there.
     private outer: PairIndex;
@@ -150,6 +154,7 @@ export class Inputs {
         this.extents = new PairIndex();
         this.expressions = new PairIndex();
         this.required = new IdList<Node>();
+        this.holes = new PairIndex();
         this.wildcards = new PairIndex();
         this.outer = new PairIndex();
     }
@@ -262,14 +267,27 @@ export class Inputs {
         this.wildcards.insert(site.position, 0, call.position);
     }
 
+    // Preserve holes for signature formation separately from pattern wildcards.
+    markHole(this: mut<Inputs>, site: NodeId): void {
+        this.holes.insert(site.position, 0, 0);
+    }
+
+    hole(site: NodeId): boolean {
+        return this.holes.lookup(site.position, 0) !== null;
+    }
+
     wildcard(site: NodeId): NodeId | null {
         const call = this.wildcards.lookup(site.position, 0);
         return call === null ? null : new Id<Node>(call);
     }
 
+    application(this: mut<Inputs>, site: NodeId, binder: NodeId): void {
+        this.formals.insert(site.position, 0, binder.position);
+    }
+
     add(this: mut<Inputs>, site: NodeId, source: InputSource, binder: NodeId | null): void {
         if (binder !== null) {
-            this.formals.insert(site.position, 0, binder.position);
+            this.application(site, binder);
         }
         if (is<LocalValue>(source)) {
             this.require(source.site, site);
@@ -319,7 +337,7 @@ export class Inputs {
     }
 
     staticInput(syntax: Syntax, site: NodeId): StaticInput | null {
-        if (this.computed(site)) {
+        if (this.computed(site) && !this.pending(site)) {
             return new StaticInput(null);
         }
         if (this.extent(site)) {

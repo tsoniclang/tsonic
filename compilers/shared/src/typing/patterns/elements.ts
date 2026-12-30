@@ -197,7 +197,7 @@ export class Elements implements ImplicitlyCopyable {
         }
         const count = rows.positions.count() - first;
         const element = types.argument(row.type, 0);
-        const owes = !supportsCopy(types, element, implicitCopy, reports, syntax.span(pattern));
+        const owes = !supportsCopy(types, context.declared(element), implicitCopy, reports, syntax.span(pattern));
         if (reports.stopped()) {
             return null;
         }

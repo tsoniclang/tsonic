@@ -67,7 +67,7 @@
       },
           {
         "name": "array-stays-unique",
-        "refused": [{ "code": "BOUND01", "at": "int32[2]", "start": 80, "end": 88, "related": [{ "at": "T extends Plain & Clone", "start": 14, "end": 37 }] }]
+        "refused": [{ "code": "BOUND01", "at": "int32[2]", "start": 80, "end": 88, "related": [{ "at": "Clone", "start": 32, "end": 37 }] }]
       }
     ]
   }]

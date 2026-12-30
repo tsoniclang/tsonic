@@ -36,7 +36,7 @@ export function ownInputs(context: Context, locals: mut<Locals>, site: Span, rep
         if (!input.content.read() || locals.isOmitted(id)) {
             continue;
         }
-        if (supportsCopy(context.headers.types(), input.type, implicitCopy, reports, site)) {
+        if (supportsCopy(context.headers.types(), context.declared(input.type), implicitCopy, reports, site)) {
             locals.keep(id);
         }
     }
@@ -93,7 +93,7 @@ export class AwaitSite implements ImplicitlyCopyable {
             reports.report(Finding.plain(issueSUSPEND02, context.bindings.syntax().span(this.source), word));
             return null;
         }
-        if (!Grant.binding(ownedPassing, value.type).accepts(context, rows, value, reports)) {
+        if (!Grant.binding(ownedPassing, value.type).accepts(context, rows, operand, reports)) {
             return null;
         }
         const result = types.argument(value.type, 0);
@@ -124,7 +124,7 @@ export class YieldSite implements ImplicitlyCopyable {
         const value: TypedExpression = rows.expressions.at(id);
         if (
             is<Faulty>(value.meaning) ||
-            !grant.accepts(context, rows, value, reports) ||
+            !grant.accepts(context, rows, id, reports) ||
             !Destination.value(element, this.annotation).fits(context, rows, value.node, value, reports) ||
             !settled(context, rows, id, reports)
         ) {

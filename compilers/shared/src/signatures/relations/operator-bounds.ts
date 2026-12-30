@@ -1,337 +1,130 @@
-import type { DiagnosticCode } from "../../diagnostics/detail.js";
+import { kindNominal } from "../../types/domains/domains.js";
+import { CallableHeader } from "../types/publication.js";
+import { chargeConformance } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import type { Span } from "../../source/span.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
-import type { OperatorBound } from "../../types/formation/bounds.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
-import { OperatorUse, type OperatorEvidence } from "../contracts/contracts.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { rowCount } from "../../platform/list.js";
 import type { Headers } from "../contracts/completed.js";
-import { Application, type ConstructorUse } from "../inputs/kinds.js";
-import { chargeConformance } from "../../diagnostics/dimensions.js";
-import { issueBOUND01, issueSEND01 } from "../../diagnostics/codes.js";
-import { Finding } from "../../diagnostics/finding.js";
-import { typeParameters } from "../../names/bindings/inputs.js";
-import { is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, popRow, rowCount, rowAt } from "../../platform/list.js";
-import { kindWildcard } from "../../types/domains/domains.js";
-import { Filled, permitsValue, ThreadInput } from "../contracts/applications.js";
-import { meetsShape } from "./shape-bounds.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import { expandOrigins } from "../../types/relations/origin-projection.js";
+import { OperatorUse } from "../contracts/contracts.js";
 
-// One ordered operation and the candidates still to try. An inner operation must
-// select its own unique candidate before its result can satisfy the parent.
-class OperatorTrial {
+// Project the two operand types and the required result through the
+// interface substitution. Selection sees only the operands. A result
+// check also requires a value unable to carry loans.
+export class BinarySlot implements ImplicitlyCopyable {
     readonly use: OperatorUse;
-    readonly expected: TypeId | null;
-    readonly mark: uint32;
-    candidates: List<OperatorEvidence>;
-    needs: List<OperatorBound>;
-    attempt: uint32;
-    pending: OperatorEvidence | null;
-    chosen: OperatorEvidence | null;
-
-    constructor(use: OperatorUse, expected: TypeId | null, mark: uint32, candidates: owned<List<OperatorEvidence>>) {
+    readonly result: TypeId;
+    readonly method: DeclarationId;
+    constructor(use: OperatorUse, result: TypeId, method: DeclarationId) {
         this.use = use;
-        this.expected = expected;
-        this.mark = mark;
-        this.candidates = move(candidates);
-        this.needs = createList<OperatorBound>();
-        this.attempt = mark;
-        this.pending = null;
-        this.chosen = null;
-    }
-
-    asks(bound: OperatorBound): boolean {
-        return (
-            this.use.operator.same(bound.requirement.operator) &&
-            this.use.left.same(bound.left) &&
-            this.use.right.same(bound.right)
-        );
-    }
-
-    reject(this: mut<OperatorTrial>): void {
-        this.pending = null;
-        while (rowCount(this.needs) !== 0) {
-            popRow(this.needs);
-        }
+        this.result = result;
+        this.method = method;
     }
 }
 
-function active(stack: List<OperatorTrial>, bound: OperatorBound): boolean {
-    for (let i: uint32 = 0; i < rowCount(stack); i += 1) {
-        if (rowAt(stack, i).asks(bound)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-export function checkOperators(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
-    for (let index: uint32 = 0; ; index += 1) {
-        const bound = headers.operatorClaim(index);
-        if (bound === null) {
-            return true;
-        }
-        const site = bindings.syntax().span(bound.requirement.site);
-        if (!proves(bindings, headers, bound, site, reports)) {
-            if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, null))) {
-                return false;
-            }
-        }
-    }
-}
-
-function proves(
+export function binarySlot(
     bindings: Bindings,
-    headers: mut<Headers>,
-    bound: OperatorBound,
-    site: Span,
-    reports: mut<Reports>,
-): boolean {
-    const evidence = selectOperator(
-        bindings,
-        headers,
-        new OperatorUse(bound.requirement.operator, bound.left, bound.right, site),
-        reports,
-    );
-    return evidence !== null && evidence.result.same(bound.result);
-}
-
-// The non-operator part of a filled parameter, shared by type constructors and
-// inferred static methods. Operator requirements are checked on the work list.
-function argumentError(
-    bindings: Bindings,
-    headers: mut<Headers>,
-    filled: Filled,
-    site: Span,
-    reports: mut<Reports>,
-): DiagnosticCode | null {
-    if (!permitsValue(headers.types(), filled.parameter, filled.actual, reports, site)) {
-        return issueBOUND01;
-    }
-    const input = new ThreadInput(filled.actual, site);
-    if (!headers.permitsThreads(bindings.syntax(), filled.parameter, input, reports)) {
-        return issueSEND01;
-    }
-    if (headers.missingInterface(filled, site, reports) !== null || reports.stopped()) {
-        return issueBOUND01;
-    }
-    return meetsShape(bindings, headers, filled, site, reports) ? null : issueBOUND01;
-}
-
-export function unmet(
-    bindings: Bindings,
-    headers: mut<Headers>,
-    filled: Filled,
-    site: Span,
-    reports: mut<Reports>,
-): DiagnosticCode | null {
-    const issue = argumentError(bindings, headers, filled, site, reports);
-    if (issue !== null) {
-        return issue;
-    }
-    return missingOperator(bindings, headers, filled, site, reports) === null && !reports.stopped()
-        ? null
-        : issueBOUND01;
-}
-
-// A nested application appends its requirements to the pending candidate.
-// A written application checks the same requirements directly.
-function obligations(
-    headers: mut<Headers>,
-    filled: Filled,
-    site: Span,
-    pending: mut<List<OperatorBound>>,
-    reports: mut<Reports>,
-): NodeId | null {
-    const variable = headers.editTypes().parameter(filled.parameter.declaration, filled.parameter.position);
-    for (let index: uint32 = 0; ; index += 1) {
-        const bound = headers.types().bounds.operatorAt(variable, index);
-        if (bound === null) {
-            return null;
-        }
-        const applied = headers.applyBound(bound, filled, site, reports);
-        if (applied === null) {
-            return bound.requirement.site;
-        }
-        appendRow(pending, applied);
-    }
-}
-
-function missingOperator(
-    bindings: Bindings,
-    headers: mut<Headers>,
-    filled: Filled,
-    site: Span,
-    reports: mut<Reports>,
-): NodeId | null {
-    const variable = headers.editTypes().parameter(filled.parameter.declaration, filled.parameter.position);
-    if (headers.types().bounds.operatorAt(variable, 0) === null) {
+    headers: Headers,
+    method: DeclarationId,
+    signature: TypeId,
+    site: NodeId,
+): BinarySlot | null {
+    const group = bindings.operatorMethod(method);
+    const types = headers.types();
+    if (group === null || group.slot.operation === null || types.parameterCount(signature) !== 2) {
         return null;
     }
-    let requirements = createList<OperatorBound>();
-    const missing = obligations(headers, filled, site, requirements, reports);
-    if (missing !== null) {
-        return missing;
-    }
-    for (let i: uint32 = 0; i < rowCount(requirements); i += 1) {
-        const bound: OperatorBound = rowAt(requirements, i);
-        if (!proves(bindings, headers, bound, site, reports)) {
-            return bound.requirement.site;
-        }
-    }
-    return null;
+    const left = types.parameterType(signature, 0);
+    const right = types.parameterType(signature, 1);
+    const use = new OperatorUse(group.slot.operation, left, right, site);
+    return new BinarySlot(use, types.resultType(signature), method);
 }
 
-function applicable(
+// Select by projected key and receiver. Check the complete signature,
+// including returned access and origins, after finding one supplier.
+export function accessSupplier(
     bindings: Bindings,
     headers: mut<Headers>,
-    evidence: OperatorEvidence,
-    trial: mut<OperatorTrial>,
+    subject: TypeId,
+    slot: AccessSlot,
     reports: mut<Reports>,
-): boolean {
-    const site = trial.use.site;
-    const scope = evidence.scope;
-    if (scope === null) {
-        return true;
+): DeclarationId | null {
+    const group = bindings.operatorMethod(slot.method);
+    const requirement = headers.at(slot.method);
+    if (
+        group === null ||
+        group.slot.operation !== null ||
+        !is<CallableHeader>(requirement) ||
+        requirement.receiver === null ||
+        !headers.types().kind(subject).same(kindNominal)
+    ) {
+        return null;
     }
-    for (let i: uint32 = 0; i < scope.count; i += 1) {
-        const filled = Filled.at(headers.types(), scope, null, i);
+    const family = bindings.operatorFamily(headers.types().nominalOwner(subject), group.slot);
+    const at = bindings.syntax().span(slot.site);
+    if (family === null || !reports.admitWork(chargeConformance, family.count(), at)) {
+        return null;
+    }
+    const receiver = headers.receiver(subject, reports, at);
+    if (receiver === null) {
+        return null;
+    }
+    const count = headers.types().parameterCount(slot.signature);
+    let chosen: DeclarationId | null = null;
+    let complete = false;
+    for (let i: uint32 = 0; i < family.count(); i += 1) {
+        const method = bindings.overload(family, i);
+        const candidate = headers.at(method);
         if (
-            argumentError(bindings, headers, filled, site, reports) !== null ||
-            obligations(headers, filled, site, trial.needs, reports) !== null
+            !is<CallableHeader>(candidate) ||
+            candidate.receiver === null ||
+            !candidate.receiver.same(requirement.receiver)
         ) {
-            return false;
+            continue;
         }
-    }
-    return true;
-}
-
-export function selectOperator(
-    bindings: Bindings,
-    headers: mut<Headers>,
-    use: OperatorUse,
-    reports: mut<Reports>,
-): OperatorEvidence | null {
-    const site = use.site;
-    const initial = headers.operatorMatches(bindings, use, reports);
-    let current = new OperatorTrial(use, null, headers.claimMark(), move(initial));
-    let stack = createList<OperatorTrial>();
-    while (!reports.stopped()) {
-        if (rowCount(current.needs) !== 0) {
-            const need = popRow(current.needs);
-            if (!reports.admitWork(chargeConformance, rowCount(stack) + 1, site)) {
+        const projected = headers.project(receiver, candidate.signature, reports, at);
+        if (projected === null || headers.types().parameterCount(projected) !== count) {
+            continue;
+        }
+        let same = true;
+        for (let j: uint32 = 0; j < count; j += 1) {
+            if (!headers.types().parameterType(slot.signature, j).same(headers.types().parameterType(projected, j))) {
+                same = false;
+            }
+        }
+        if (same) {
+            if (chosen !== null) {
                 return null;
             }
-            if (current.asks(need) || active(stack, need)) {
-                headers.rewindClaims(current.attempt);
-                current.reject();
-                continue;
-            }
-            const op = need.requirement.operator;
-            const nested = new OperatorUse(op, need.left, need.right, site);
-            const choices = headers.operatorMatches(bindings, nested, reports);
-            appendRow(stack, move(current));
-            current = new OperatorTrial(nested, need.result, headers.claimMark(), move(choices));
-            continue;
-        }
-        const ambiguous = current.pending !== null && current.chosen !== null;
-        if (!ambiguous && current.pending !== null) {
-            current.chosen = current.pending;
-            current.pending = null;
-        }
-        if (!ambiguous && rowCount(current.candidates) !== 0) {
-            current.attempt = headers.claimMark();
-            const choice = popRow(current.candidates);
-            if (applicable(bindings, headers, choice, current, reports)) {
-                current.pending = choice;
-            } else {
-                headers.rewindClaims(current.attempt);
-                current.reject();
-            }
-            continue;
-        }
-        const expected = current.expected;
-        const chosen = current.chosen;
-        const valid = !ambiguous && chosen !== null && (expected === null || chosen.result.same(expected));
-        if (!valid) {
-            headers.rewindClaims(current.mark);
-        }
-        if (rowCount(stack) === 0) {
-            return valid ? chosen : null;
-        }
-        current = popRow(stack);
-        if (!valid) {
-            headers.rewindClaims(current.attempt);
-            current.reject();
+            chosen = method;
+            complete = projected.same(slot.signature);
         }
     }
-    return null;
+    return complete ? chosen : null;
 }
 
-// The first operator or interface in the bounds that the type does not implement.
-export function missingBound(
-    bindings: Bindings,
-    headers: mut<Headers>,
-    filled: Filled,
-    site: Span,
-    reports: mut<Reports>,
-): NodeId | null {
-    const missing = missingOperator(bindings, headers, filled, site, reports);
-    return missing ?? headers.missingInterface(filled, site, reports);
+export class AccessSlot implements ImplicitlyCopyable {
+    readonly method: DeclarationId;
+    readonly signature: TypeId;
+    readonly site: NodeId;
+    constructor(method: DeclarationId, signature: TypeId, site: NodeId) {
+        this.method = method;
+        this.signature = signature;
+        this.site = site;
+    }
 }
 
-// The applications that are written in declarations and in bodies. False if the work is refused or no finding is taken any more.
-export function checkWrittenBounds(
+export function independentResult(
+    headers: Headers,
+    type: TypeId,
+    site: NodeId,
     bindings: Bindings,
-    headers: mut<Headers>,
-    applications: List<Application | ConstructorUse>,
     reports: mut<Reports>,
 ): boolean {
-    const syntax = bindings.syntax();
-    for (let index: uint32 = 0; index < rowCount(applications); index += 1) {
-        const application = rowAt(applications, index);
-        if (!is<Application>(application)) {
-            continue;
-        }
-        const owner = application.owner;
-        const target = application.target;
-        const parameters = typeParameters(syntax, syntax.definition(owner.position));
-        const count = application.last(syntax);
-        if (!reports.admitWork(chargeConformance, count, syntax.span(target))) {
-            return false;
-        }
-        const actuals = headers.actuals(syntax, application, reports);
-        if (reports.stopped()) {
-            return false;
-        }
-        if (parameters === null || actuals === null) {
-            continue;
-        }
-        const scope = headers.editTypes().environment(owner, actuals, null);
-        for (let slot = application.first(); slot < count; slot += 1) {
-            const site = syntax.span(application.site(syntax, slot));
-            if (headers.types().kind(actuals.at(slot)).same(kindWildcard)) {
-                continue;
-            }
-            const filled = Filled.at(headers.types(), scope, null, slot);
-            const missing = missingOperator(bindings, headers, filled, site, reports);
-            if (
-                reports.stopped() ||
-                (missing !== null && !reports.report(Finding.plain(issueBOUND01, site, syntax.span(missing))))
-            ) {
-                return false;
-            }
-            if (meetsShape(bindings, headers, filled, site, reports)) {
-                continue;
-            }
-            if (
-                reports.stopped() ||
-                !reports.report(Finding.plain(issueBOUND01, site, syntax.span(syntax.child(parameters, slot))))
-            ) {
-                return false;
-            }
-        }
-    }
-    return true;
+    const paths = expandOrigins(headers.types(), type, true, reports, bindings.syntax().span(site));
+    return paths !== null && rowCount(paths) === 0;
 }

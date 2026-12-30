@@ -5,6 +5,13 @@
  * the deciding operation for its own checks. Never demand a call to decide an arm.
  * Owns: Walk the blocks of a template with the closed types: which operations can run
  * Excludes: Asking about a type, writing rows, joining paths
+ * Follow the only inhabited edge of a closed constant test, otherwise both. Keep evaluation of the
+ * subject, loans, moves and ends on all retained paths. A failure while observing the subject
+ * precedes either branch.
+ * At a retained call with observed operands capture their live members in the same place walk as
+ * the enclosing test, before taking the inputs or invalidating a loan. At a join include every
+ * feasible incoming arm. An unreachable occurrence contributes no request. Preserve the occurrence
+ * across compaction. Do not select a callee here.
  */
 
 import { design } from "../design.js";
