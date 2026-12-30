@@ -26,7 +26,7 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
-import { ending } from "../releases/ending.js";
+import { ending, fieldEnding } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
 import { launchName } from "../types/dispatch.js";
 import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
@@ -43,8 +43,7 @@ function abandoned(link: mut<Link>, operation: TypeId): Method | null {
     let body = new IdList<Statement>();
     if (link.layout.releasing.requiresPlan(operation)) {
         const action = field(link, "operation");
-        const moved = movedOut(link, operation, action);
-        const end = ending(link, operation, moved, null);
+        const end = fieldEnding(link, operation, action, null);
         add(link, body, end);
     }
     if (body.count() === 0) {
@@ -103,8 +102,7 @@ function perform(link: mut<Link>, operation: TypeId, result: Id<Type>, id: Exter
 
     let cleanup = new IdList<Statement>();
     if (link.layout.releasing.requiresPlan(operation)) {
-        const moved = movedOut(link, operation, action);
-        const release = ending(link, operation, moved, null);
+        const release = fieldEnding(link, operation, action, null);
         add(link, cleanup, release);
     }
     const block = link.tree.block(body);

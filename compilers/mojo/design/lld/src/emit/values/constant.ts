@@ -46,6 +46,7 @@ export function inMemory(link: mut<Link>, name: Id<Binding>): ExpressionId {
     design();
 }
 
+/** [lld] The object of a constant or a check. Give every field through `fieldInput` and call `newObject`, which selects the constructor. */
 export function objectValue(link: mut<Link>, type: TypeId, parts: IdList<Expression>): ExpressionId {
     design();
 }

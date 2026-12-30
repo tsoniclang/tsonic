@@ -82,6 +82,7 @@ For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows
 - Prepare disjoint projected addresses from the granted supports before using `mut`. Never lend a whole base instead of its two disjoint parts.
 - Use the selected executor loan after the environment or constructor selector and before source inputs, including a call with no source arguments. See [part 10 §4](10-machine.md#4-closed-selection-and-instruction-dispatch).
 - Follow an inline marker when supported. Part 5 §7 covers generator helpers.
+- The type and the access of an input come from the signature of a function, or from the function type of a called value. A callback gets the same conversion and the same loan as a function: `notice.call(lendmaybe(reason))` for an input `borrow<string | null>`.
 - Prepare all inputs by G1–G7 in part 3, including the receiver. For `fn(row[i],row[j])` evaluate the indices and checks in order, then pass the separately prepared places. A known closure, interface entry or native wrapper must use that same preparation. Keep the prepared function value live through inputs and the call. Never take its environment to invoke it. A known target may omit only the dispatch.
 
 Use Call.target's selected Invocation. Its target, signature and domain fix the direct, dispatch, machine, known callable, dynamic or external invocation. Handle an Expression.kernel Forward on either Call or FunctionValue by its host number. Use Submissions.launches at formal positions. Bind device calls by Invocation.device. Never scan callee bodies to find suppliers.
@@ -269,6 +270,24 @@ giving any one of them to the checked destinations. Reserve the method
 name in the same scope as the user's methods and fields. Plain scalar
 reads and the separate plan for explicit ends stay unchanged. Only a
 complete unpack may call the consuming method.
+
+A destructuring of an owned record or object and the spread of an owned
+value into a construction are complete unpacks: the shared compiler
+names a binding for every field. Both use the same writer. If the type
+has a planned release, holds loans or stands in device code, there is no
+consuming method. Then move each field that is not plain out of its place,
+read the plain ones, and forget the empty object after the last field.
+A record with plain fields only is read, because nothing remains to end.
+
+```typescript
+const { handle, count } = move(row);
+```
+
+```mojo
+var t_1, t_2 = row^.unpack()
+var handle: Handle = t_1^
+var count: Int32 = t_2
+```
 
 ## 11. Errors
 

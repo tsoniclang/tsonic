@@ -80,9 +80,10 @@ function stepName(number: uint32): string {
 }
 
 // Whether the output releases values of the type by steps.
-// A type in a signature can have layout alone, with no consuming site.
+// A type in a signature can have layout alone, with no consuming site. The adapter
+// of a native function ends the function value that it got.
 function used(link: Link, type: TypeId): boolean {
-    return link.layout.demand.release(type) && link.names.structs.uses(type);
+    return (link.layout.demand.release(type) || link.layout.handed(type)) && link.names.structs.uses(type);
 }
 
 // The fields that Mojo would release by itself end before the last planned one.

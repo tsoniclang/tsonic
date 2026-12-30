@@ -1,6 +1,6 @@
 import { rowCount, rowAt } from "@platform/list";
 import { type uint32, is, type mut } from "@platform/core";
-import { movedOut } from "../slots/moved.js";
+import { leaveParts, ownedParts } from "../slots/parts.js";
 import { unionInput } from "../values/union.js";
 import { kindArray, kindList } from "@types/domains/domains";
 import { MoveValue, type Use } from "@program/targets/control/events";
@@ -72,12 +72,20 @@ export function installGroup(reading: Reading, frame: mut<Frame>, group: FieldGr
         saved !== null && saved.position === group.binding.position
             ? frame.local(saved)
             : save(reading, frame, group.binding, value);
-    const type = reading.body.binding(group.binding).type;
+    if (rowCount(group.parts) === 0) {
+        return;
+    }
+    const whole = reading.body.binding(group.binding);
+    if (whole.mode.owned()) {
+        const values = ownedParts(frame, whole.type, source);
+        for (let i: uint32 = 0; i < rowCount(group.parts); i += 1) {
+            save(reading, frame, rowAt(group.parts, i), values.at(i));
+        }
+        leaveParts(frame, whole.type, source);
+        return;
+    }
     for (let i: uint32 = 0; i < rowCount(group.parts); i += 1) {
-        const binding = rowAt(group.parts, i);
-        const place = projectField(frame, type, i, source);
-        const part = reading.body.binding(binding);
-        const item = part.mode.owned() ? movedOut(frame.link, part.type, place) : place;
-        save(reading, frame, binding, item);
+        const place = projectField(frame, whole.type, i, source);
+        save(reading, frame, rowAt(group.parts, i), place);
     }
 }

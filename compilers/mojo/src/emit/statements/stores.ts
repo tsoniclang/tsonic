@@ -11,7 +11,7 @@ import { unionInput } from "../values/union.js";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt } from "../../layout/class.js";
+import { fieldAt, ownStruct } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { updatePart } from "../values/packed.js";
 import { binary, integer, list, method0, method1, invoke1, typeValue, type ExpressionId } from "../frame/expression.js";
@@ -35,6 +35,7 @@ import { ActiveRow, type Frame, heldAs, holding } from "../frame/frame.js";
 import { type Use, type Location, Deref } from "@program/targets/control/events";
 import { type ImplicitlyCopyable, type uint32, is, type borrow, Error, type mut } from "@platform/core";
 import { followed, movedOut } from "../slots/moved.js";
+import { leaveParts, ownedParts } from "../slots/parts.js";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import type { Reading } from "../frame/source.js";
@@ -133,9 +134,11 @@ function replaceAt(
                 }
             } else if (is<BindingRef>(input)) {
                 const type = reading.body.binding(input).type;
-                if (reading.body.binding(input).mode.owned() && frame.link.layout.releasing.has(type)) {
-                    const incoming = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
-                    given = movedOut(frame.link, type, incoming);
+                if (reading.body.binding(input).mode.owned()) {
+                    const named = followed(frame.link.tree, value);
+                    const planned = frame.link.layout.releasing.has(type);
+                    const incoming = named || !planned ? value : frame.temporary(value, false);
+                    given = named || planned ? movedOut(frame.link, type, incoming) : incoming;
                 }
             }
         }
@@ -278,8 +281,28 @@ function copiedPart(frame: mut<Frame>, type: TypeId, value: ExpressionId): Expre
         : method0(frame.link.tree, value, "copy");
 }
 
+// const { handle, count } = move(row);
+function bindOwnedParts(reading: Reading, frame: mut<Frame>, node: Destructure<Use>, object: ExpressionId): void {
+    const type = reading.body.expression(node.source.expression).type;
+    const values = ownedParts(frame, type, object);
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        const binding = part.binding;
+        if (binding === null || part.rest) {
+            throw new Error("An owned record is taken apart into all its fields");
+        }
+        save(reading, frame, binding, values.at(part.field ?? i));
+        complete(reading, frame, part.acquire);
+    }
+    leaveParts(frame, type, object);
+}
+
 export function bindParts(reading: Reading, frame: mut<Frame>, node: Destructure<Use>, base: ExpressionId): void {
     const type = reading.body.expression(node.source.expression).type;
+    if (node.source.mode.owned() && node.count === null && ownStruct(reading.program, type)) {
+        bindOwnedParts(reading, frame, node, base);
+        return;
+    }
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         const key: borrow<Use | null> = part.selector;

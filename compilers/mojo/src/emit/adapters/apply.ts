@@ -190,9 +190,18 @@ export function whichConstructor(link: mut<Link>, number: uint32): ExpressionId 
     return invoke0(link.tree, callee);
 }
 
-// Point(x=a, y=b), an object with all its fields
+// Point(x=a, y=b), an object with all its fields. A class with written constructors has one more that takes them.
 export function newObject(link: mut<Link>, type: TypeId, fields: owned<IdList<Expression>>): ExpressionId {
     const form = valueType(link, type);
     const callee = typeValue(link.tree, form);
-    return invoke(link.tree, callee, fields);
+    const whole = link.names.constructors.whole(type);
+    if (whole === null) {
+        return invoke(link.tree, callee, fields);
+    }
+    let inputs = new IdList<Expression>();
+    inputs.append(whichConstructor(link, whole));
+    for (let position: uint32 = 0; position < fields.count(); position += 1) {
+        inputs.append(fields.at(position));
+    }
+    return invoke(link.tree, callee, inputs);
 }

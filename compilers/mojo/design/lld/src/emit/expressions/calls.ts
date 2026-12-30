@@ -3,7 +3,7 @@
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 
-import type { ImplicitlyCopyable, mut } from "@platform/core";
+import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { SourceSite } from "@program/rows/program";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
@@ -13,6 +13,7 @@ import type { Call } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import type { Expression as SelectedExpression, Invocation } from "@program/targets/control/bodies";
 import type { IdList } from "@base/identity/list";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import type { Expression } from "../../tree/expression.js";
 
 /** [lld] One evaluated invocation. Retain a native callee only for direct routines and callable values. Intrinsic, foreign, dispatch and device adapters own their invocation and take no synthetic callee. Retain the evaluated callee, original site and selected device diagnostic independently of child calls. */
@@ -27,6 +28,21 @@ export class PreparedCall implements ImplicitlyCopyable {
         this.site = site;
         this.diagnostic = diagnostic;
     }
+}
+
+/** [lld] The type and the access that a call wants for one input. */
+export class Formal implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly owned: boolean;
+    readonly lent: boolean;
+    constructor(type: TypeId, access: PassingMode) {
+        design();
+    }
+}
+
+/** [lld] The input at `position` of `Call.inputs`. A CallSignature has its inputs in the program, after the receiver if it is a separate operand. A called value has them in its function type. Null for a machine operation, whose signature is only its result type. */
+export function formalInput(reading: Reading, call: Call<Use, Invocation>, position: uint32): Formal | null {
+    design();
 }
 
 /** [lld] Bind a direct native destination and prepare the observed arguments. Null delegates to the selected adapter without requesting a module function, a struct for an intrinsic operand or an unused receiver. Take Forward.number or Submissions.launches from expression.kernel. Perform all fallible adapter preparation while the caller still owns the values. */

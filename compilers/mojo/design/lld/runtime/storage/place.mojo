@@ -31,8 +31,8 @@ def _lendinterior[T: Movable](ref cell: Interior[T]) -> Pointer[T, Change]:
     """Grant only the existing occupant of Interior. Keep the address and origin. An ordinary field is not an Interior."""
     ...
 
-def lendmaybe[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[T]) -> Optional[Pointer[T, origin_of(place.value())]]:
-    """Lend a present payload through its immutable projected origin. Construct the optional explicitly."""
+def lendmaybe[T: Movable](ref place: Optional[T]) -> Optional[Pointer[T, Read]]:
+    """Lend a present payload as the wildcard loan that every function of the program takes, or give None. The compiler has proven that the owner outlives the loan."""
     ...
 
 def copymaybe[T: Copyable, //, O: ImmOrigin](loan: Optional[Pointer[T, O]]) -> Optional[T]:

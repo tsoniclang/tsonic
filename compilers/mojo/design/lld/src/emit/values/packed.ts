@@ -14,6 +14,11 @@ export function packedInput(link: mut<Link>, owner: TypeId, logical: uint32, val
     design();
 }
 
+/** [lld] `x=a`, one input of `newObject`. A struct without a written constructor stores the input as it is, so a packed field gets its wrapper here. The constructor that takes every field wraps it itself. */
+export function fieldInput(link: mut<Link>, type: TypeId, position: uint32, value: ExpressionId): ExpressionId {
+    design();
+}
+
 export class PackedValue implements ImplicitlyCopyable {
     readonly root: ExpressionId;
     readonly offset: ExpressionId;

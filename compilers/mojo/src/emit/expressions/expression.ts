@@ -25,7 +25,6 @@ import {
     reference,
     member,
     method0,
-    named,
     type ExpressionId,
 } from "../frame/expression.js";
 import { followed, movedOut } from "../slots/moved.js";
@@ -33,10 +32,9 @@ import { Error, type borrow, is, move, type uint32, type mut } from "@platform/c
 import { constantLoan, kept, inMemory, textPlace, constantOperand } from "../values/constant.js";
 import { homeKept, homeStatic } from "../../layout/constant.js";
 import { loanForm } from "../../layout/loan.js";
-import { insideArray } from "../values/packed.js";
+import { insideArray, fieldInput } from "../values/packed.js";
 import { UnionBase, armPlace, sharedPlace } from "./unions.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { CallSignature } from "@core/storage/signature";
 import { unionInput, test, widen } from "../values/union.js";
 import { typedAs, single, convert, arithmetic, relation, operands } from "../values/number.js";
 import { valueType, contentType } from "../types/typing.js";
@@ -55,7 +53,7 @@ import { exposed, heldAs, holding, type Frame } from "../frame/frame.js";
 import { activeCase, awaitTask } from "../suspension/resume.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { deviceLoan, deviceRead, division } from "../adapters/checks.js";
-import { callInput, PreparedCall, prepareCall, handoff, invoke } from "./calls.js";
+import { callInput, PreparedCall, prepareCall, handoff, invoke, formalInput } from "./calls.js";
 import { Device, type Target, type Submissions, Forward, type Invocation } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
@@ -94,7 +92,7 @@ import { deviceNumber } from "../adapters/numeric.js";
 import { opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { IdList } from "@base/identity/list";
 import { NumericDomain } from "@names/declarations/standard";
-import { fieldAt, fieldName } from "../../layout/class.js";
+import { fieldAt } from "../../layout/class.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { type Expression, Subscript } from "../../tree/expression.js";
@@ -818,17 +816,14 @@ function writeCall(
         const value = required(reading, frame, receiver);
         args.append(callInput(reading, frame, node, receiver, value));
     }
-    const signature = node.target.signature;
     for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
         const input = rowAt(node.inputs, i);
         const value = required(reading, frame, input);
-        if (is<CallSignature>(signature)) {
-            const offset = signature.receiver && receiver !== null ? i + 1 : i;
-            const formal = reading.program.input(reading.program.at(signature.inputs, offset));
+        const formal = formalInput(reading, node, i);
+        if (formal !== null) {
             const actual = deliveredType(reading, input);
-            const loan = !formal.content.owned() && !formal.content.mutable();
-            const operand = loan ? readInput(reading, frame, input, value) : value;
-            const delivered = unionInput(frame, actual, formal.type, formal.content.owned(), operand);
+            const operand = formal.lent ? readInput(reading, frame, input, value) : value;
+            const delivered = unionInput(frame, actual, formal.type, formal.owned, operand);
             args.append(actual.same(formal.type) ? callInput(reading, frame, node, input, delivered) : delivered);
         } else {
             args.append(callInput(reading, frame, node, input, value));
@@ -894,10 +889,9 @@ function recordField(
     fields: mut<IdList<Expression>>,
 ): void {
     const row = fieldAt(frame.link.program, type, field.position);
-    const name = fieldName(frame.link.program, type, row.name);
     const held = heldAs(frame.link, row.type, row.content);
     const given = holding(frame.link, value, held);
-    fields.append(named(frame.link.tree, name, given));
+    fields.append(fieldInput(frame.link, type, field.position, given));
 }
 function joinPlace(reading: Reading, frame: mut<Frame>, id: ExpressionRef, arm: Use): ExpressionId | null {
     const type = reading.body.expression(id).type;

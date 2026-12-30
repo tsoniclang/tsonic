@@ -29,6 +29,8 @@ import { viewCall } from "../values/view.js";
 import { heldRead, holding, type Frame } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
+import { CallSignature } from "@core/storage/signature";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
 
 export class PreparedCall implements ImplicitlyCopyable {
     readonly target: ExpressionId | null;
@@ -41,6 +43,33 @@ export class PreparedCall implements ImplicitlyCopyable {
         this.site = site;
         this.diagnostic = diagnostic;
     }
+}
+
+// The type and the access that a call wants for one input.
+export class Formal implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly owned: boolean;
+    readonly lent: boolean;
+    constructor(type: TypeId, access: PassingMode) {
+        this.type = type;
+        this.owned = access.owned();
+        this.lent = !access.owned() && !access.mutable();
+    }
+}
+
+// The signature of a machine operation is only its result type, so it names no inputs.
+export function formalInput(reading: Reading, call: Call<Use, Invocation>, position: uint32): Formal | null {
+    const signature = call.target.signature;
+    if (is<CallSignature>(signature)) {
+        const offset = signature.receiver && call.receiver !== null ? position + 1 : position;
+        const input = reading.program.input(reading.program.at(signature.inputs, offset));
+        return new Formal(input.type, input.content);
+    }
+    if (is<MachineTarget>(call.target.target)) {
+        return null;
+    }
+    const type = reading.program.types.parameterType(signature, position);
+    return new Formal(type, reading.program.types.parameterAccess(signature, position));
 }
 
 export function prepareCall(

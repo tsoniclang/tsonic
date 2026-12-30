@@ -119,11 +119,12 @@ A loan for reading that can be missing is a loan of a union with `null`. Mojo ne
 | Union | Loan for reading |
 | --- | --- |
 | `int32 \| null` | `Optional[Int32]`, the value |
-| `V \| null` | `Optional[Pointer[V, r]]` with the backing read origin |
+| `V \| null` | `Optional[Pointer[V, wildcard]]`. A struct that stores one names the origin of its field |
 | `Shape \| null` with an interface, or a function type | `Optional` of its loan |
 | other host choices | retain the selected typed payload under [part 2A](02a-alternatives.md) with its actual origin, tag and access |
 
 - **From a stored union**, read the tag and lend that arm in its own form. The tag cannot change while the read loan lives. A loan for change points at the whole union. Lending it for reading follows the same rule.
+- **The wildcard of an optional loan.** The loan of `V | null` can be made from an owned optional, from `null` or from another arm, and a function takes all of them with one type. Mojo 1.3.0 refuses to infer the origin of such an input from `None`. So `lendmaybe` and `lendmaybebox` give the wildcard at once, and every function names it. Mojo keeps the values that a wildcard can point at until the end of their scope. The shared compiler has proven that the owner outlives the loan.
 - Widen a loan by the checked arm correspondence. Keep the original storage alive and preserve identity of every addressable arm.
 - **After a test for scalar arms**, the destination may store the number and tag by value even though the source is a loan. Read the selected typed payload with its original width and tag. For a scalar or function beside `null`, use the optional loan of the arm. Only an owned union or a loan already represented by its value has an `open` method.
 - A test compares the discriminator before projecting a field.
@@ -284,11 +285,14 @@ Release through fields, lists, unions, interface values and captures uses typed 
 
 **Which types.** Take recursive groups from shared TypeContents, including plain ends. Use iterative steps for cyclic groups with retained work.
 
+**One answer for call and definition.** A numbered release function is written if the program ends an owner of the type, or if an owned function value of the type goes to a selected native function. In the second case the adapter around the native function ends the value and the program itself names no end. The layout collects these function types from the signatures of the selected native functions.
+
 **Traversal.** `layout/step` numbers the concrete steps. Keep a stack of continuation numbers and per-type stacks of live owners and pending parents. A continuation records the next field or detached interval. On entry take its parent once, advance before each hook, and store the next continuation before descending to a child. If the child still borrows a parent, retain that parent in stable typed storage. No continuation can outlive its backing. Carry the last failure separately. A failed hook changes the pending error and the loop continues until the work is empty.
 
 For a Node, push its remaining fields before its hook. Take each child from its typed optional, queue the box release before the child and visit the child first. Empty optionals enqueue nothing. A nested traversal entered by a hook owns a separate work list. Test both a deep chain and a mixed recursive group with failures in the parent and the last child.
 
 - **Order.** The entry for the rest of a value is under the entries of the active part. So a part is complete before the next one begins, and a block is freed after what is in it. That is the order of nested calls.
+- **The value in an adapter.** A struct that holds an owned function value for a job or an entry names the origins of its field as parameters. The release function takes the wildcards. So each end of such a field converts the value first, at a refusal, after the call and in the destructor.
 - For a list use a UInt32 cursor with zero for entry and the one-based saved index for the next step. Detach before ending and keep capacity. For a complete transfer the step must accept the exact field origins. Never replace one by a guessed wildcard.
 - **A part with no step number** ends by a call, as everywhere else. A release that a hook starts comes from outside of the group and has a list of its own.
 - **A container in a container**, such as a list of lists of values with a hook, has numbers and steps too, also outside of a group. A container whose element can end by a direct call to `release` uses the runtime helper unless it needs steps.
