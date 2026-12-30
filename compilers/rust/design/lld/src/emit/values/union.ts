@@ -53,7 +53,7 @@ export function widen(
     design();
 }
 
-/** [lld] The selected Rust representation of a union place, before any conversion for its consumer. */
+/** [lld] The selected Rust representation of a union place, before any conversion for its consumer. A built-in read of a cell or of storage gives the stored union, not a loan of its arms, so deliverUnion still makes that loan. */
 export function storedView(page: Source, use: Use): boolean {
     design();
 }

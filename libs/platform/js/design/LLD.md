@@ -90,6 +90,8 @@ entries in publication order, including nested initializers. On close
 or endthread, close admission first and remove each entry before
 calling its end in reverse publication order. Run all ends and propagate
 the last escaping failure. Closing one executor leaves thread slots live.
+An executor passes itself to each of its jobs. The end of a thread passes
+nothing, because a checked job of a thread never reads that input.
 
 ## Machine boundary
 

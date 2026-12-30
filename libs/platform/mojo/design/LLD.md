@@ -481,6 +481,9 @@ The caller supplies the UInt32 key to reserve under a raw premise that
 one key denotes one closed H and T in that scope. Keep the addresses of
 entries stable as the registry grows. Reserve cleanup capacity before the
 initializer. Publish in completion order even for nested initializers.
+Each cleanup job is an Entry, which takes the executor as its one input.
+Executor.close passes itself. The thread exit hook passes a new unused
+Executor, which a job of a thread never reads.
 A driver owns one Executor with slot storage alone. Close its slots
 before retiring its thread. Foreign threads use the thread exit hook.
 Process roots have no cleanup job or shutdown. Detached threads may still

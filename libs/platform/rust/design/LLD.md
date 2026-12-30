@@ -145,6 +145,10 @@ The native `Executor` in `src/native/loop.rs` may clone its existing
 `Rc` to retain the caller's slot table across a Rust suspension. Every
 reference sees the same entries on the same thread. The source owner
 remains noncopyable. Only the driver closes it, once, after retirement.
+A reservation of a thread or an executor publishes one cleanup job that
+takes the executor as its one input. Closing an executor passes that
+executor to each job after it refuses new initializations. The end of a
+thread passes a new unused executor, which a job of a thread never reads.
 Check that a native clone sees a slot published through the original
 and that a single close retires that slot once.
 

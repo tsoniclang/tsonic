@@ -1,11 +1,17 @@
-import type { Frame, FinalizerJoin } from "../frame/frame.js";
-import type { Source } from "../frame/source.js";
-import type { Departure, Use, Event, Waiting } from "@program/targets/control/events";
 import { design } from "../../../design.js";
-import type { ReturnValue, ThrowValue, BreakLoop, ContinueLoop, CloseBody } from "@core/bodies/statements";
+import { type Frame, FinalizerJoin } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { type Departure, type Use, type Event, type Waiting } from "@program/targets/control/events";
+import { Reader } from "../../tree/statement.js";
+import {
+    ReturnValue,
+    type ThrowValue,
+    type BreakLoop,
+    type ContinueLoop,
+    type CloseBody,
+} from "@core/bodies/statements";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { StatementRef } from "@core/bodies/structure";
-import type { Reader } from "../../tree/statement.js";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
 
 /** [lld] Sample the entry before applying its own changes and use the selected cleanup start once. Keep a displaced payload live until its residual end. */
 export function depart(frame: mut<Frame>, source: Source, departure: Departure): void {
@@ -25,6 +31,26 @@ export function leaving(
     payload: uint32 | null,
     mode: string,
 ): WrittenExit {
+    design();
+}
+
+/**
+ * [lld] Name the binding that owns the returned value while the owners of the body end. A return of an owned value
+ * names it as the payload of its Departure. An end that fails then releases the value: the cleanup selected for that
+ * failure ends this binding, so the writer adds no catch of its own. Null for a loan, for a transfer to a finalizer
+ * (openJoin and reservePending own that storage) and for a payload that an enclosing join has already reserved.
+ */
+function resultBinding(frame: Frame, event: Event, mode: string): BindingRef | null {
+    design();
+}
+
+/**
+ * [lld] Store the returned value before the first end that is written after it. With a binding from resultBinding the
+ * value goes into the local of this departure. leaving takes that local with Frame.departureLocal before it writes the
+ * groups, and gives the binding its former home back after the last group. Without a binding, and for a loan, the value
+ * stays in an unnamed held local that no cleanup releases. A return without any written end keeps its expression in place.
+ */
+function holdResult(frame: mut<Frame>, local: uint32 | null, value: uint32, mode: string): uint32 {
     design();
 }
 

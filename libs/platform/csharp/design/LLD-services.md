@@ -109,7 +109,8 @@ registry has no close state, shutdown, retirement list or cleanup job.
 
 Thread and executor slots are confined to their owner. Use a ThreadStatic
 registry for the present thread and one ScopeSlots on each executor.
-On publication link an owned void job to the preceding publication.
+On publication link an owned job to the preceding publication. The job
+takes the closing executor.
 Seal admission before draining. Clear the lookup and run all jobs in
 reverse publication order. Detach each job before invoking it. After
 all jobs have run, propagate the last escaping failure, which replaces

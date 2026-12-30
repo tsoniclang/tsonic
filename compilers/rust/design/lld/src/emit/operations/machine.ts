@@ -16,7 +16,7 @@ import { MachineTarget } from "@core/operations/machine";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Types } from "@types/formation/formation";
 
-/** [lld] Use prepared native arguments at invoke. Apply only the admitted operation and premise. Preserve the site for instruction failure. */
+/** [lld] Use prepared native arguments at invoke. Apply only the admitted operation and premise. Preserve the site for instruction failure. The native read of a union gives a reference to the whole stored value. Return the place behind it, from which the consumer selects or lends the arms. */
 export function machineCall(
     frame: mut<Frame>,
     page: Source,

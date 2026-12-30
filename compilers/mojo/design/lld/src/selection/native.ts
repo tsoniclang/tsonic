@@ -5,6 +5,7 @@ import { type List } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
+import { SuppliedLinks } from "./links.js";
 
 export class ExternalInput implements ImplicitlyCopyable {
     readonly convention: string;
@@ -35,7 +36,12 @@ export class ExternalSite {
     readonly providers: List<uint32>;
     readonly rawSpan: boolean;
 
-    constructor(program: Program, external: External) {
+    /**
+     * [lld] Give each input and the result the form that a native file has to declare. A class without a body appears
+     * under the name of the struct that names links to its id, because two classes can bind one struct. A class that no
+     * file supplies keeps its declared name.
+     */
+    constructor(program: Program, names: SuppliedLinks, external: External) {
         design();
     }
 }
@@ -65,7 +71,8 @@ export class ExternalType {
     readonly receiver: string;
     fields: List<ExternalField>;
 
-    constructor(program: Program, id: string, layout: ClassLayout) {
+    /** [lld] Name the receiver after the linked struct, as in ExternalSite. */
+    constructor(program: Program, names: SuppliedLinks, id: string, layout: ClassLayout) {
         design();
     }
 }

@@ -1,18 +1,18 @@
+import { design } from "../../../design.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Requirements } from "../../layout/requirements.js";
 import type { SourceSite, Program } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
-import type { Routine } from "../../tree/routine.js";
+import { type Routine } from "../../tree/routine.js";
 import type { Emission } from "@program/targets/control/bodies";
 import type { Refusal } from "@program/targets/refusal";
-import type { Line, Statement } from "../../tree/statement.js";
-import type { Type } from "../../tree/type.js";
-import { design } from "../../../design.js";
-import type { Expression } from "../../tree/expression.js";
+import { Line, type Statement } from "../../tree/statement.js";
+import { Type } from "../../tree/type.js";
+import { type Expression } from "../../tree/expression.js";
 import type { Layout } from "../../layout/layout.js";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { StatementRef } from "@core/bodies/structure";
-import type { FinalizeAt } from "@program/targets/control/events";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
+import { FinalizeAt } from "@program/targets/control/events";
 
 /** [lld] One native routine, its current lexical block and the exact selected cleanup context. */
 export class Frame {
@@ -21,7 +21,7 @@ export class Frame {
     requests: Requirements;
     /** [lld] Current expression or statement origin, saved across recursive calls for accurate dispatch diagnostics. */
     site: SourceSite;
-    readonly homes: Homes;
+    homes: Homes;
     routine: Routine;
     emission: Emission;
     finalizers: uint32[];
@@ -86,6 +86,20 @@ export class Frame {
         design();
     }
 
+    /**
+     * [lld] Add a routine variable of the binding's type and make it the binding's home. All returns of a body share one
+     * payload binding, and C# rejects two declarations of one name in overlapping scopes, so each written departure
+     * needs its own. The caller restores the first home with Homes.rebind.
+     */
+    departureLocal(this: mut<Frame>, binding: BindingRef): uint32 {
+        design();
+    }
+
+    /** [lld] Name a reserved local, declare it with the value and return a reference to it. The name is distinct in the routine. */
+    declare(this: mut<Frame>, local: uint32, value: uint32): uint32 {
+        design();
+    }
+
     /** [lld] Evaluate a pending result before a native statement prefix. Preserve a returned reference and its access. */
     hold(this: mut<Frame>, value: uint32, mode: string): uint32 {
         design();
@@ -109,6 +123,7 @@ export class FinalizerJoin {
     readonly selector: uint32 | null;
     results: Set<uint32>;
     jumped: boolean;
+
     constructor(body: uint32, label: uint32, selector: uint32 | null) {
         design();
     }

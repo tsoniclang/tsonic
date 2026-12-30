@@ -1848,7 +1848,13 @@ spelling and a privileged version of a public operation play no role.
   A detached reader can still be between lookup and clone when main ends.
   Keep this root for process lifetime. Thread and executor reservations
   publish an identity with one ets cleanup job. Run their jobs in reverse
-  publication order when the respective scope ends.
+  publication order when the respective scope ends. An executor hands
+  its living self to each job while it closes, after it refuses new
+  initializations and outside every lock. The slots of a thread outlive
+  its last executor. Their jobs can neither need an executor nor fail,
+  which the compiler checks at the call of slot. Both kinds of job have
+  the same native form, one input for the executor, and the job of a
+  thread leaves that input unread.
   threads/jobs.ts sends a one-shot job with no result to the provider.
   A failed start leaves cleanup with ets. The job publishes its outcome
   in an Arc over an exclusive cell. A join consumes the native handle

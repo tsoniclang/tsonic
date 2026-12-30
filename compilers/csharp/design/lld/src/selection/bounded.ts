@@ -5,6 +5,7 @@ import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
 import type { Supplier } from "./names.js";
 
+/** [lld] A call takes the platform form if one input has a rule for its executor, if the call itself needs one, or if its owner or result is a platform type. The input rule alone suffices: a submitted job has neither owner nor result. A job that a scope keeps takes that executor, a job for a new thread takes none. */
 export function providerCall(program: Program, row: External, link: Supplier): boolean {
     design();
 }

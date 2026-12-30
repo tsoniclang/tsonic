@@ -1,13 +1,13 @@
-import type { SelectedBody, Binding } from "@program/targets/control/bodies";
-import type { BindingRef } from "@core/bodies/structure";
+import { type Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
+import { type SelectedBody, type Binding } from "@program/targets/control/bodies";
+import { BindingRef } from "@core/bodies/structure";
 import type { Layout } from "../../layout/layout.js";
-import type { Type } from "../../tree/type.js";
-import type { List } from "@platform/list";
+import { Type } from "../../tree/type.js";
+import { type List } from "@platform/list";
 import type { Refusal } from "@program/targets/refusal";
-import type { Routine, Variable } from "../../tree/routine.js";
+import { type Routine, Variable } from "../../tree/routine.js";
 import type { PassingMode } from "@types/rows/type-rows";
-import type { Use } from "@program/targets/control/events";
 
 /** [lld] Read the binding by its own body reference. No numbering relationship to a native local is assumed. */
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
@@ -47,6 +47,11 @@ export class Homes {
 
     /** [lld] Read the precise borrowed capture, excluding stack-only values, byref parameters, projections, saved or transferred values and temporaries. Only capture a local directly if the lexical function will use the same representation as its caller. A concrete union cannot stand in for a UnionLoan capture. Use the normal closure environment when representations differ. Translate the captured binding with this.local before reading its native variable. */
     private capturedName(body: SelectedBody, row: Routine, use: Use): string | null {
+        design();
+    }
+
+    /** [lld] Replace the variable of one binding while a departure is written. It changes no other binding and no captured field. */
+    rebind(this: mut<Homes>, id: BindingRef, local: uint32): void {
         design();
     }
 }
