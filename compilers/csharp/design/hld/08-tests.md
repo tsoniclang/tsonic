@@ -625,6 +625,14 @@ unsafe blocks disabled.
 
 [Part 8a](08a-dependencies.md) owns dependency and native-file checks.
 
+## Stored handle access
+
+In the shared payload and collections example in `programs/owners`,
+read the record through both the original Arc and its clone before
+either is released. Require the constructor argument through each
+accessor. The C# compiler must bind the generic byref result even
+when its closed payload is a user record with a release duty.
+
 ## Typed body writer gate
 
 Enforce the [file inventory](writer/inventory.md) and the [shared outline](../../../shared/design/hld/writers.md#common-writer-outline).
