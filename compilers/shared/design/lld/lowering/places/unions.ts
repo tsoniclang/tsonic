@@ -32,6 +32,8 @@ export function widen(
 }
 
 /** [lld]
+ * The source type is the operand's type, including the projected field
+ * of a spread whose source node denotes the whole record.
  * Widen a completed operand for its consumer. On an actual conversion
  * pass the same point to Occurrences.convert and the Widen operation.
  * This applies to receivers and arguments, constructed elements and
@@ -40,7 +42,13 @@ export function widen(
  * missing input or unchanged representation creates no new phase.
  * A conversion internal to producing a value stays on its producer.
  */
-export function widenInput(frame: mut<Frame>, row: TypedExpression, to: TypeId, value: Taken | null): Taken | null {
+export function widenInput(
+    frame: mut<Frame>,
+    row: TypedExpression,
+    from: TypeId,
+    to: TypeId,
+    value: Taken | null,
+): Taken | null {
     design();
 }
 

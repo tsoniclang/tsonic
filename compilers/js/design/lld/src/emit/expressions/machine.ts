@@ -3,11 +3,10 @@ import { type List } from "@platform/list";
 import type { Use } from "@program/targets/control/events";
 import { type MachineTarget } from "@core/operations/machine";
 import type { TypeId } from "@types/rows/type-rows";
-import { type mut, type uint32 } from "@platform/core";
+import { type mut } from "@platform/core";
 import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Stored } from "../frame/address.js";
-import type { Types } from "@types/formation/formation";
 
 /** [lld] Admit direct list length and single-read pop. Keep a fixed receiver and a pop requiring a separate presence test. */
 export function directMachine(source: Source, target: MachineTarget, result: TypeId): boolean {
@@ -23,10 +22,5 @@ export function emitMachine(
     inputs: List<Stored>,
     use: Use,
 ): Stored {
-    design();
-}
-
-/** [lld] The type of the storage that a built-in operation fills with this input, or null. */
-export function storedInput(types: Types, target: MachineTarget, index: uint32): TypeId | null {
     design();
 }
