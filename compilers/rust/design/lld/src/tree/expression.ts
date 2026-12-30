@@ -285,6 +285,7 @@ export class RuntimeOperation implements ImplicitlyCopyable {
 export type Expression =
     | Fallible
     | IfValue
+    | Chosen
     | TailValue
     | Absurd
     | Excluded
@@ -472,6 +473,9 @@ export class Indirect implements ImplicitlyCopyable {
     readonly fails: boolean | null;
 
     form: ArrowForm | null;
+    /** [lld] The callee is a shared loan of a value whose type also has changing closures. The call reaches only the reading ones.
+     * Set by expressions/calls, printed as call_ref. */
+    reads: boolean;
     constructor(callee: Id<Expression>, inputs: Run<Expression>, fails: boolean | null) {
         design();
     }
@@ -493,6 +497,8 @@ export class ClosureCase implements ImplicitlyCopyable {
     readonly name: string;
     readonly local: boolean;
     readonly borrowed: boolean;
+    /** [lld] The closure changes what it holds. Such a case is absent from call_ref. Set by types/arrow. */
+    mutates: boolean;
     constructor(entry: FunctionValue, name: string, local: boolean, borrowed: boolean) {
         design();
     }
@@ -622,8 +628,14 @@ export class TailValue implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] The payload that the enclosing IfValue has matched. Valid only inside its applied value. */
+export class Chosen implements ImplicitlyCopyable {}
+
 /** [lld] Evaluate just one selected Rust expression. A null yes arm unwraps Some in a match. */
 export class IfValue implements ImplicitlyCopyable {
+    /** [lld] What stands for a matched payload, null for the payload itself. It can call the payload through Chosen.
+     * Set by expressions/calls, so that each arm makes its own call. */
+    applied: Id<Expression> | null;
     /** [lld] Keep the original option on a present bare coalescence with unchanged result type. */
     keepOption: boolean;
     /** [lld] Acquisition at the selected present arm of a coalescence, before returning the match binding. */

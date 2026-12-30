@@ -9,7 +9,9 @@ import { type Location, type Use } from "@program/targets/control/events";
 import type { Source } from "../frame/source.js";
 import { type borrow, type mut, type uint32 } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Id } from "@base/identity/id";
 import { BindingRef } from "@core/bodies/structure";
+import type { ModuleConstantKey } from "@core/storage/key";
 
 export function receiverField(
     frame: mut<Frame>,
@@ -18,6 +20,12 @@ export function receiverField(
     index: uint32,
     write: boolean,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] Read a module constant by its name. Records the use of that name, so the printer omits a home that no code names.
+ * Called by reads and stores of module storage in expressions/expression and statements/statement. */
+export function moduleConstant(frame: mut<Frame>, page: Source, key: Id<ModuleConstantKey>): ExpressionId {
     design();
 }
 

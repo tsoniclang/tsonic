@@ -108,6 +108,12 @@ export class Tree {
         design();
     }
 
+    /** [lld] A value without an effect, a move or a failure, or one that the program cannot reach. Nothing is lost when it is not
+     * calculated. Asked by Frame.discard and for the parts of an object that is never complete. */
+    quiet(id: Id<Expression>): boolean {
+        design();
+    }
+
     observedName(id: Id<Binding>): boolean {
         design();
     }
@@ -162,7 +168,9 @@ export class Tree {
         design();
     }
 
-    addStatement(this: mut<Tree>, statement: Statement, loop: boolean): Id<Statement> {
+    /** [lld] Append a statement and record each write to a local. The depth counts the enclosing loops of the current routine.
+     * A write inside a loop that does not contain the declaration is repeated, so its local is mutable. */
+    addStatement(this: mut<Tree>, statement: Statement, depth: uint32): Id<Statement> {
         design();
     }
 

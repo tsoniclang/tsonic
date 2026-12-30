@@ -13,6 +13,11 @@ export class BinaryOperator implements ImplicitlyCopyable {
         this.text = text;
         this.method = method;
     }
+    /** [lld] The operator compares two numbers or booleans and cannot fail. Tree.quiet asks it. */
+    compares(): boolean {
+        const text = this.text;
+        return text === "<" || text === "<=" || text === ">" || text === ">=" || text === "==" || text === "!=";
+    }
 }
 
 export const rustLess = new BinaryOperator("<", false);

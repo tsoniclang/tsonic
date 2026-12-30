@@ -217,6 +217,8 @@ At a projection or split, emit the supplied BoundCheck at its own event before f
 
 For a machine list operation the selected MachineTarget.type names the list. At handoff use its element type for the inserted value of push and insert. Apply the same union delivery as at a typed constructor element. Receiver, indices and source ranges keep their own types. A null-producing call runs once at observation. Use None of the destination type when publishing its absence instead of giving the later consumer an Option<Infallible>.
 
+A choice of a decided coalescence keeps the stored view of its left operand, because no arm was built. A binding whose value never arrives has no declaration. The parts of an object that never becomes complete keep their effects and get no name where they have none.
+
 ### Native coercion sites
 
 The native interface object has one representation chosen in typing.ts. An unsliced owned value uses Box<dyn View>. A read uses &dyn View. When Layout.lifetime names storage that can contain a loan, bound the trait object too. The box owns the implementation, which can still refer to its input. A return from make(row) that may hold a borrowed row is Box<dyn View + 'a> with row: &'a Row. An independent local uses Box<dyn View + '_>. The release implementation accepts the same object with any such lifetime. A borrowed object uses &(dyn View + '_) or the corresponding named lifetime. Keep the static bound where there is no carried address.

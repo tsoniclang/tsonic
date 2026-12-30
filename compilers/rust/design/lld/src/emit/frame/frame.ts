@@ -62,6 +62,8 @@ export class Frame {
     prefixExits: boolean;
     /** [lld] The current native path has assembled the selected constructor receiver. */
     assembled: boolean;
+    /** [lld] Every way through this body passes a call of the body itself. Set by recurse, read by emit/body for the attribute of the function. */
+    callsSelf: boolean;
     /** [lld] Stack of guard snapshots by entry and native binding. */
     sample: PairIndex;
     /** [lld] Finalizer labels and continuations in registration order. */
@@ -88,6 +90,21 @@ export class Frame {
     }
     /** [lld] Native local identifier for a stamped binding. */
     name(id: BindingRef): Id<Binding> {
+        design();
+    }
+    /** [lld] The checked program holds a shared loan at this name. A native local that is no checked binding gives false.
+     * Asked by expressions/calls before it calls a function value whose type also has changing closures. */
+    lentRead(page: Source, name: Id<Binding>): boolean {
+        design();
+    }
+    /** [lld] Keep the effects of a value that nothing reads. A quiet value gives no statement.
+     * Called for evaluated statements, ignored results and tests with a fixed answer. */
+    discard(this: mut<Frame>, value: ExpressionId): void {
+        design();
+    }
+    /** [lld] Record a call of this body itself at the current place. It counts only outside a block and before the first exit.
+     * Called by expressions/calls at a direct call. */
+    recurse(this: mut<Frame>): void {
         design();
     }
     /** [lld] Append a typed Rust expression. */

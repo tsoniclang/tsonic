@@ -12,7 +12,7 @@ import type { Expression } from "../../tree/expression.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 /** [lld] Build the text from the prepared parts with shared formatting. Respect ownership and keep the observed prefix alive. */
-export function join(frame: mut<Frame>, parts: IdList<Expression>): ExpressionId {
+export function join(frame: mut<Frame>, given: IdList<Expression>): ExpressionId {
     design();
 }
 

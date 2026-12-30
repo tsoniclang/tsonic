@@ -1257,3 +1257,10 @@ and failure. A failure of endthread supersedes the job failure just as
 a failing finally does. Preserve that result in the existing join handle.
 The generated adapter owns the rejection path of a failed spawn.
 Test a successful job and a failing job with a failing slot retirement.
+
+A job of the pool reports nothing. Its caller has gone on, and the
+completion callback inside the job takes the result and the error of the
+work. The binding still admits a job that fails, because a checked void
+function can fail. Such a failure has no receiver. The worker panics with
+its text inside `tsonic_runtime::native`, which aborts the process. No
+program and no driver may rely on it.

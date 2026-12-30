@@ -4,7 +4,8 @@
  */
 
 import { design } from "../../design.js";
-import type { ClosureId } from "@core/storage/key";
+import type { ClosureId, ClosureKey } from "@core/storage/key";
+import type { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import type { Selection } from "@program/targets/control/select";
 import type { TypeId } from "@types/rows/type-rows";
@@ -75,6 +76,11 @@ export class Environments {
         design();
     }
 
+    /** [lld] This closure itself changes what it holds. Another closure of its type can do so while this one only reads.
+     * Read by routine for its receiver, by types/arrow for its case and by expressions/calls for a direct call. */
+    mutates(closure: Id<ClosureKey>): boolean {
+        design();
+    }
     /** [lld] Read the mutable capture requirement of this arrow. */
     changes(type: TypeId): boolean {
         design();

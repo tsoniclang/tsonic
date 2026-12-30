@@ -36,7 +36,11 @@ or GC reachability test decides a language end.
   covers every idle worker. Refuse on start failure only if no worker
   exists. Enqueue the owned Action once, wake one waiter and return void.
   Run each job outside the monitor. The ets job owns completion,
-  including failure. Each job receives fresh executor evidence. Thread
+  including failure. A checked void job can still fail outside its
+  completion callback. Nobody can receive that failure, so the worker
+  lets the exception leave its thread and .NET ends the process with its
+  text. No program and no driver may rely on it.
+  Each job receives fresh executor evidence. Thread
   slots survive between jobs. Only the worker's outer finally retires
   them on exit. The concurrency contract requires a scoped group to join every
   worker and propagate the first failed join in registration order,

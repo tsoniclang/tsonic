@@ -418,7 +418,11 @@ In selection/once use the selected Invocation.suppliers at each ordinary argumen
 Construct the typed capture record once at its supplier. Store real Rust references for loans
 that cross the worker boundary. The job erases the record type behind a Send interface with
 separate invocation and consuming end operations. Invoke through a shared reference for ordinary
-calls. A record with exclusive loans needs exclusive access during each call. Only that case
+calls. A record with exclusive loans needs exclusive access during each call. A type with such
+a record gets `call` with an exclusive receiver, and `call_ref` with a shared one for the plain
+functions and the records that change nothing. The checker lends a changing function exclusively,
+so a shared loan never reaches the excluded records. Where the arms of a choice lend both, each
+arm makes its own call. For a job only the exclusive case
 needs a RefCell. Handoff consumes the job and runs its end after the worker call, including
 failure. Refusal runs just the end. Bind job inputs and the receiving group to the same scope
 lifetime. A containing capture record must carry that lifetime.

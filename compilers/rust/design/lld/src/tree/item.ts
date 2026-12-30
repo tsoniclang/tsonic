@@ -166,6 +166,9 @@ export class Notice implements ImplicitlyCopyable {
 }
 
 export class StaticValue implements ImplicitlyCopyable {
+    /** [lld] The home of a constant of one body, always printed. Every other home is a module constant and is printed only when
+     * its name is used. Set by values/constant. */
+    local: boolean;
     /** [lld] A non-lazy bitwise module constant with no escaping address can be a native const. */
     readonly constant: boolean;
     readonly index: uint32;

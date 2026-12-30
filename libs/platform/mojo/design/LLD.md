@@ -501,6 +501,10 @@ and retires thread slots at exit. It does not wrap or inspect the job.
 
 The process pool only accepts void jobs. Publish a job to the queue
 once a worker is available. On refusal the caller still owns cleanup.
+The completion callback inside the job takes the result and the error of
+the work. A checked void job can still fail outside that callback. Nobody
+can receive such a failure, so the worker reports its text and place and
+ends the process with code 1. No program and no driver may rely on it.
 The ets broker owns result posting and the single shared timer. There
 is no native timer or executor wake. End all detached elements even on
 failure, after committing the smaller length. The last escaping error wins.
