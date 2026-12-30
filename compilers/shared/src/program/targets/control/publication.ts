@@ -1031,11 +1031,6 @@ export function publishBody(
         move(locals),
         taskLoss(view, fields),
     );
-    return new SelectedBody(
-        identity,
-        move(execution),
-        move(name),
-        signature(view, id, move(homes), storage),
-        move(rows),
-    );
+    const declared = signature(view, id, move(homes), storage);
+    return new SelectedBody(identity, move(execution), move(name), move(declared), move(rows));
 }
