@@ -3,7 +3,8 @@
     {
       "rule": "a once function ends an owner that it holds exactly once, called or not",
       "cases": [
-        { "name": "called-and-never-called", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 51111 }] }
+        { "name": "called-and-never-called", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 51111 }] },
+        { "name": "argument-and-invocation", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11811 }] }
       ]
     }
   ]

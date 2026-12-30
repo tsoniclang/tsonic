@@ -730,6 +730,48 @@ test("a whole input owes cleanup even on early failure, a moved input has no pro
     }
 });
 
+test("only an exit before invocation ends the prepared once callee", () => {
+    const body = compile(`
+        class Token {
+            constructor() {}
+            @drop end(this: mut<Token>): void {}
+        }
+        function consume(token: owned<Token>, n: int32): int32 {
+            if (n < 0) throw new Error("invocation");
+            return n;
+        }
+        function argument(n: int32): int32 {
+            if (n === 0) throw new Error("argument");
+            return n;
+        }
+        export function run(n: int32): int32 {
+            const token = new Token();
+            const job: once<(v: int32) => int32> = move((v: int32): int32 => consume(move(token), v));
+            return move(job)(argument(n));
+        }
+    `)();
+    const call = body.named("call").find(row => row.value.callee !== null);
+    const saved = call.value.callee.save;
+    assert.ok(saved);
+    const argument = body.expression(call.value.inputs[0]).value;
+    const preparation = body.event(argument.invoke).outcomes.value;
+    const invocation = body.event(call.value.invoke).outcomes.value;
+    const plan = api.cleanupOf(body.sample, false);
+    for (const [exit, expected] of [
+        [preparation.failed, 1],
+        [invocation.completed, 0],
+        [invocation.failed, 0],
+    ]) {
+        const ended = [];
+        followCleanup(api, plan, exit.value.transfer.entry, null, {
+            end: work => {
+                ended.push(work.value.root.value.position);
+            },
+        });
+        assert.equal(ended.filter(id => id === saved.position).length, expected);
+    }
+});
+
 test("a saved predicate ends its temporary at handoff before either branch", () => {
     const select = compile(`
         class Log {

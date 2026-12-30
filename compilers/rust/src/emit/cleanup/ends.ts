@@ -29,7 +29,7 @@ import { fieldPlace } from "../values/storage.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
-import { type End, EndOffer, EndRange, EndValue, ReleaseStorage } from "@program/targets/control/cleanup";
+import { type End, EndOffer, EndRange, EndValue } from "@program/targets/control/cleanup";
 import { BindingRef, samePoint } from "@core/bodies/structure";
 import { location, ownerValue } from "../expressions/places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -157,14 +157,6 @@ function pendingValue(frame: mut<Frame>, page: Source, id: BindingRef): Expressi
 
 // The end of one selected value.
 export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndFailure, input: CleanupInput): void {
-    const owner = is<ReleaseStorage>(end)
-        ? end.binding
-        : is<EndValue>(end) && rowCount(end.value.path) === 0
-          ? end.value.root
-          : null;
-    if (is<BindingRef>(owner) && frame.spent(owner)) {
-        return;
-    }
     if (is<EndValue>(end)) {
         const child = input;
         const root = end.value.root;

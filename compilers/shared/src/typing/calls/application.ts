@@ -1,3 +1,4 @@
+import { readPassing, mutablePassing, ownedPassing } from "../../types/rows/type-rows.js";
 import { boundFresh, boundReceiver } from "../../source/facts.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueACCESS02 } from "../../diagnostics/codes.js";
@@ -336,6 +337,7 @@ export class Apply implements ImplicitlyCopyable {
         let inputs = new IdList<TypedExpression>();
         let valid = true;
         let callee = target.callee;
+        let mode = readPassing;
         if (context.headers.types().callableOnce(target.type)) {
             const taken = takeCallee(context, rows, callee, reports);
             if (taken === null) {
@@ -345,7 +347,9 @@ export class Apply implements ImplicitlyCopyable {
                 emptied(context, rows, callee, site, reports);
             }
             callee = taken;
+            mode = ownedPassing;
         } else if (rows.changes(callee)) {
+            mode = mutablePassing;
             context.flow.exclusive(context.headers.types(), rows, callee, site, reports);
         }
         for (let i: uint32 = 0; i < invocation.count(); i += 1) {
@@ -368,7 +372,7 @@ export class Apply implements ImplicitlyCopyable {
             return faulty(context, rows, node);
         }
         const result = context.headers.types().resultType(target.type);
-        const call = rows.valueCall(callee, inputs);
+        const call = rows.valueCall(callee, inputs, mode);
         const id = rows.expression(node, result, call);
         return noteFunction(context, rows, id);
     }

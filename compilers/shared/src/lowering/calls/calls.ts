@@ -134,7 +134,7 @@ export function invokeValue(
     }
     const mode = frame.targets.output(type);
     const result = run === null ? null : resultOfExpression(frame, row.type, mode);
-    const target = new ValueTarget(callee, knownOf(frame, call.known), call.exclusive);
+    const target = new ValueTarget(callee, knownOf(frame, call.known), call.mode);
     return invocation(
         frame,
         new Origin(row.node, roleWritten),

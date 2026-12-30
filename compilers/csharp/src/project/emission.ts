@@ -133,7 +133,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (is<Refusal>(adapters)) {
         return refused(adapters);
     }
-    const choices = new Alternatives(program, selected);
+    const choices = new Alternatives(selected);
     let tree = reserveModule(program, choices, layout, options, selection.main);
     if (is<Refusal>(tree)) {
         return refused(tree);

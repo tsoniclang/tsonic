@@ -414,16 +414,15 @@ export class TypedRows {
         return rowAt(this.captures, arrow.first + position);
     }
 
-    valueCall(this: mut<TypedRows>, callee: ExpressionId, inputs: IdList<TypedExpression>): ValueCall {
+    valueCall(
+        this: mut<TypedRows>,
+        callee: ExpressionId,
+        inputs: IdList<TypedExpression>,
+        mode: PassingMode,
+    ): ValueCall {
         const first = this.arguments.count();
         this.append(inputs);
-        return new ValueCall(
-            callee,
-            first,
-            inputs.count(),
-            this.changes(callee),
-            this.known.body(this.expressions, callee),
-        );
+        return new ValueCall(callee, first, inputs.count(), mode, this.known.body(this.expressions, callee));
     }
 
     fails(id: ExpressionId): boolean {

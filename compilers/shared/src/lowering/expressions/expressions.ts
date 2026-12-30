@@ -335,11 +335,7 @@ class Expressions {
             const id = rows.argument(call.first, i - 1);
             this.input(frame, rows, new ConvertInput(id, input.type, input.access));
         }
-        this.push(
-            frame.targets.callableOnce(type)
-                ? Visit.value(call.callee, ownedPassing)
-                : Visit.callee(rows, call.callee, call.exclusive),
-        );
+        this.push(Visit.callee(rows, call.callee, call.mode));
     }
 
     private choose(

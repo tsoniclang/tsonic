@@ -63,9 +63,6 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         `    ${automatic(row, false)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})${backing}`,
     );
     lines.push("    {");
-    if (row.consumesEnvironment) {
-        lines.push(`        context.Data<E${row.method}>().entered = true;`);
-    }
     const form: borrow<Execution> = row.execution;
     if (is<ReadyTask>(form)) {
         const result = symbols.spelling(typeName(row.outcome));
@@ -391,9 +388,6 @@ function environment(lines: mut<string[]>, row: Routine): void {
     const name = `E${row.method}`;
     lines.push(`    internal partial struct ${name}`);
     lines.push("    {");
-    if (row.consumesEnvironment) {
-        lines.push("        internal bool entered;");
-    }
     for (let i: uint32 = 0; i < row.captures.len(); i += 1) {
         const slot = row.variables[row.captures[i]];
         const type = typeName(slot.type);

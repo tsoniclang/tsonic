@@ -211,7 +211,7 @@ export function invocation(
             view.program.types.resultBindingId(type),
             loans,
         );
-        target = new Callable(known, to.exclusive, result);
+        target = new Callable(known, to.mode.mutable(), result);
         contract = type;
         if (host) {
             const closure = view.selected.dispatch.directClosure(view.number, to);
