@@ -168,6 +168,11 @@ same(
     { [three]: "yes no" },
 );
 same(
+    "a loop back edge may strengthen the original fact on either branch",
+    `${head} if (!has<A>(x)) { return; } while (n > 0) { if (n > 1) { if (has<B>(x)) { continue; } } else if (has<C>(x)) { continue; } if (has<A>(x)) { Y0; } else { N0; } } if (has<B>(x)) { Y1; } else { N1; } }`,
+    { [three]: "yes no", [four]: "yes no" },
+);
+same(
     "the way out of a loop",
     `${head} while (true) { if (has<A>(x)) { break; } if (n > 1) { return; } } if (has<A>(x)) { Y0; } else { N0; } }`,
     { [three]: "yes", A: "yes" },

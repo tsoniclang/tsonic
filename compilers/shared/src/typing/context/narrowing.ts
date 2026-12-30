@@ -120,6 +120,10 @@ export class Union implements Merge<Region, Subject>, Passage<Region, Subject> {
         if (left.same(right)) {
             return left;
         }
+        const covering = this.types.bounds.covering(left, right);
+        if (covering !== null) {
+            return covering;
+        }
         let arms = new IdList<TypeRow>();
         arms.append(subjectType(this.types.bounds.subject(left)));
         arms.append(subjectType(this.types.bounds.subject(right)));
