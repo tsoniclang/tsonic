@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readCases } from "../../../cases/read.mjs";
 import { selection } from "../readings.mjs";
 
 function statement(api, body, index) {
@@ -52,6 +53,48 @@ export function directOperands(api) {
         assert.equal(api.variantExpression(call.kind), "Call");
         assert.equal(operand.save, null);
         assert.deepEqual(operand.handoff, compute);
+    }
+}
+
+export async function earlierOperand(api) {
+    const cases = await readCases(["functions/arguments/operand-order"]);
+    const shapes = {
+        addition: "Scalar",
+        comparison: "Compare",
+        text: "Interpolate",
+        call: "Call",
+        record: "Construct",
+        array: "Construct",
+    };
+    const checked = new Set();
+    for (const { name, content } of cases) {
+        const [place, operation] = name.split(":")[1].split("-");
+        const selected = selection(api, content, "run");
+        const loan = place === "loan";
+        const body = api.textBody(selected, loan ? "observe" : "run", null);
+        const parent = statement(api, body, loan ? 0 : 1).kind.value;
+        const child = shapes[operation] === "Construct" ? parent.initial : parent.value;
+        const row = api.textExpression(body, child.expression).kind;
+        assert.equal(api.variantExpression(row), shapes[operation], name);
+        const value = row.value;
+        const first =
+            operation === "call"
+                ? value.inputs[0]
+                : operation === "text"
+                  ? value.parts[0]
+                  : shapes[operation] === "Construct"
+                    ? value.parts[0].value.value
+                    : value.left;
+        assert.equal(api.variantAccess(first.access), "CopyValue", name);
+        assert.ok(first.save, name);
+        assert.notDeepEqual(first.save, first.place.root.value, name);
+        assert.notDeepEqual(first.observe, first.handoff, name);
+        checked.add(place + "-" + operation);
+    }
+    for (const place of ["local", "field", "element", "loan"]) {
+        for (const operation of Object.keys(shapes)) {
+            assert.ok(checked.has(place + "-" + operation));
+        }
     }
 }
 

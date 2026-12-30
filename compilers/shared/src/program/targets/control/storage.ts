@@ -49,7 +49,7 @@ import { type borrow, is, move, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 
 import { Unpack } from "../../../core/operations/parts.js";
-import type { Transfers } from "../selection/transfers.js";
+import { stableRead, type Transfers } from "../selection/transfers.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { type Outline, Spot } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
@@ -667,6 +667,7 @@ export function requiresSave(
     if (from.block !== to.block || to.position <= from.position) {
         return true;
     }
+    let crossed = false;
     for (let i = from.position + 1; i < to.position; i += 1) {
         const next = outline.operation(code.body, new Spot(from.block, i));
         if (!code.reached(next)) {
@@ -682,6 +683,9 @@ export function requiresSave(
         if (operands === null || !laterSibling(code, operands, maker, site, next)) {
             return true;
         }
+        crossed = true;
     }
-    return false;
+    // Strict ordering fixes when a child runs. A read still needs its old
+    // value if a later argument can change the place through a loan.
+    return crossed && is<Copy>(code.body.row(maker).operation) && !stableRead(code, outline, maker, site);
 }
