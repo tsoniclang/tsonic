@@ -132,7 +132,7 @@ pixi add "mojo==${pinned}"
 pixi run mojo --version
 npm init -y
 npm install --save-dev tsonic @tsonic/mojo
-npm install @tsonic/globals-mojo @tsonic/node-mojo
+npm install @tsonic/common @tsonic/globals-native @tsonic/node-native
 npx tsonic new mojo`;
     }
     handbook(): string {

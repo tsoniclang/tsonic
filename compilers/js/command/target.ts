@@ -131,7 +131,7 @@ export class JavaScript implements Target {
     setup(): string {
         return `npm init -y
 npm install --save-dev tsonic @tsonic/javascript
-npm install @tsonic/globals-js @tsonic/node-js
+npm install @tsonic/common @tsonic/globals-js @tsonic/node-js
 npx tsonic new js`;
     }
     handbook(): string {
