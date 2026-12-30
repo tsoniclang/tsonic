@@ -337,7 +337,7 @@ export class Inputs {
     }
 
     staticInput(syntax: Syntax, site: NodeId): StaticInput | null {
-        if (this.computed(site)) {
+        if (this.computed(site) && !this.pending(site)) {
             return new StaticInput(null);
         }
         if (this.extent(site)) {

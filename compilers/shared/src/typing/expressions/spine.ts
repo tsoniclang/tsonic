@@ -1,3 +1,5 @@
+import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
+import { argumentStart } from "../../names/bindings/arguments.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
@@ -385,9 +387,15 @@ class Spine {
             }
             this.calls.stack.push(new SelectField(node, data.name.of(node), request.changing));
             this.calls.stack.push(request.receiver(receiver));
-        } else if (is<Call | Construct>(data)) {
+        } else if (is<Call | TypeApplication | Construct>(data)) {
             if (is<Construct>(data)) {
                 sizes(context, rows, data.target.of(node), reports);
+            } else if (is<TypeApplication>(data)) {
+                if (!context.headers.callInputs(context.bindings, node, reports)) {
+                    this.calls.stack.results.append(faulty(context, rows, node));
+                    return;
+                }
+                argumentsOf(context, rows, node, reports);
             } else if (data.typeArguments !== null) {
                 argumentsOf(context, rows, data.typeArguments.of(node), reports);
             }
@@ -704,7 +712,7 @@ export function checkExpression(
 
 function argumentsOf(context: mut<Context>, rows: mut<TypedRows>, list: NodeId, reports: mut<Reports>): void {
     const count = context.bindings.syntax().childCount(list);
-    for (let i: uint32 = 0; i < count; i += 1) {
+    for (let i = argumentStart(context.bindings.syntax(), list); i < count; i += 1) {
         const item = context.bindings.syntax().child(list, i);
         sizes(context, rows, item, reports);
     }

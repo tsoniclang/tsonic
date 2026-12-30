@@ -20,7 +20,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import { NeedHeader } from "../../signatures/inputs/inputs.js";
 import { Binary, Call, Conditional, Construct, Index, Member } from "../../syntax/nodes/expression.js";
-import { ArrayType } from "../../syntax/nodes/type-syntax.js";
+import { ArrayType, TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { ModuleConstant, Routine } from "../../syntax/nodes/declaration.js";
 import { Literal, literalThis, typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
@@ -403,7 +403,7 @@ export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId, ne
             !bindings.computedExtent(site) &&
             (data.role.same(typeNameRole) || data.role.same(typeHeadName))
         ) {
-            if (is<TypeBinder>(bindings.typeTarget(site))) {
+            if (!is<TypeApplication>(source) && is<TypeBinder>(bindings.typeTarget(site))) {
                 return running;
             }
             if (bindings.inputSource(site) === null) {

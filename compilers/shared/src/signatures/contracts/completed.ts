@@ -158,6 +158,10 @@ export class Headers {
     rewindAnnotations(this: mut<Headers>, mark: uint32): void {
         this.formation.rewind(mark, this.table);
     }
+    callInputs(this: mut<Headers>, bindings: Bindings, site: NodeId, reports: mut<Reports>): boolean {
+        return this.formation.callInputs(bindings, this.table, site, reports);
+    }
+
     inputs(root: NodeId): uint32 {
         return this.formation.inputs(root);
     }

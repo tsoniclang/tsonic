@@ -1,3 +1,4 @@
+import { argumentStart } from "../../names/bindings/arguments.js";
 import { reduce } from "../../signatures/relations/reduction.js";
 import { appliedPromise, Proven, Question as ProofQuestion, prove } from "../../signatures/relations/conditions.js";
 import { arbitraryApplication, checkArgument, independent } from "../../signatures/relations/constructor-bounds.js";
@@ -61,7 +62,7 @@ import { Selected, Requirement } from "../rows/targets.js";
 import { BinderValue, ClassValue, type ValueBinding } from "../../names/declarations/symbol.js";
 import { Advice } from "../../diagnostics/detail.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import type { Child, Siblings } from "../../syntax/nodes/children.js";
+import type { Siblings } from "../../syntax/nodes/children.js";
 import { Spread } from "../../syntax/nodes/expression.js";
 
 export class Argument implements ImplicitlyCopyable {
@@ -113,19 +114,20 @@ export class Argument implements ImplicitlyCopyable {
 export class WrittenArguments implements ImplicitlyCopyable {
     private readonly declaration: DeclarationId;
     private readonly supplied: NodeId;
-    private readonly first: uint32;
+    private readonly constructing: boolean;
 
-    constructor(declaration: DeclarationId, supplied: NodeId, first: uint32) {
+    constructor(declaration: DeclarationId, supplied: NodeId, constructing: boolean) {
         this.declaration = declaration;
         this.supplied = supplied;
-        this.first = first;
+        this.constructing = constructing;
     }
 
     // Whether the declaration has a parameter for each argument. A call can leave out the last ones, and a class those with a default.
     admitted(context: Context, reports: mut<Reports>): boolean {
         const syntax = context.bindings.syntax();
         const expected = typeParameterCount(syntax, context.bindings.definition(this.declaration));
-        const count = syntax.childCount(this.supplied) - this.first;
+        const first: uint32 = this.constructing ? 1 : argumentStart(syntax, this.supplied);
+        const count = syntax.childCount(this.supplied) - first;
         if (count <= expected) {
             return true;
         }
@@ -165,11 +167,12 @@ export class WrittenArguments implements ImplicitlyCopyable {
         }
         const syntax = context.bindings.syntax();
         const parameters = typeParameters(syntax, context.bindings.definition(this.declaration));
-        const count = syntax.childCount(this.supplied) - this.first;
+        const first: uint32 = this.constructing ? 1 : argumentStart(syntax, this.supplied);
+        const count = syntax.childCount(this.supplied) - first;
         let actuals = new IdList<TypeRow>();
         if (parameters !== null) {
             for (let slot: uint32 = 0; slot < count; slot += 1) {
-                const node = context.bindings.syntax().child(this.supplied, slot + this.first);
+                const node = context.bindings.syntax().child(this.supplied, slot + first);
                 const binder = context.bindings.syntax().child(parameters, slot);
                 const type = this.argument(context, slot, node, binder, reports);
                 if (type === null) {
@@ -178,7 +181,7 @@ export class WrittenArguments implements ImplicitlyCopyable {
                 actuals.append(type);
             }
         }
-        if (this.first === 0) {
+        if (!this.constructing) {
             return move(actuals);
         }
         const site = context.bindings.syntax().span(this.supplied);
@@ -192,7 +195,7 @@ export class WrittenArguments implements ImplicitlyCopyable {
         }
         const before = reports.findingCount();
         for (let i: uint32 = 0; i < scope.count; i += 1) {
-            const origin = i < count ? context.bindings.syntax().child(this.supplied, i + this.first) : this.supplied;
+            const origin = i < count ? context.bindings.syntax().child(this.supplied, i + first) : this.supplied;
             const filled = Filled.at(context.headers.types(), scope, null, i);
             if (
                 !checkArgument(context.bindings, context.headers, filled, origin, reports) ||
@@ -216,7 +219,7 @@ export function constructed(
     if (syntax.childCount(target) === 1 && !context.headers.types().open(type)) {
         return type;
     }
-    const actuals = new WrittenArguments(id, target, 1).read(context, reports);
+    const actuals = new WrittenArguments(id, target, true).read(context, reports);
     if (actuals === null) {
         return null;
     }
@@ -435,7 +438,9 @@ export class Callee implements ImplicitlyCopyable {
             return new Selected(id, this.owner, noArguments, this.header, this.bound);
         }
         let actuals =
-            supplied === null ? new IdList<TypeRow>() : new WrittenArguments(id, supplied, 0).read(context, reports);
+            supplied === null
+                ? new IdList<TypeRow>()
+                : new WrittenArguments(id, supplied, false).read(context, reports);
         if (actuals === null) {
             return null;
         }
@@ -491,7 +496,10 @@ export class Callee implements ImplicitlyCopyable {
                 actuals.replace(slot, argument);
             } else if (!previous.same(argument)) {
                 const supplied = this.supplied;
-                const wrong = supplied !== null && slot < written ? syntax.child(supplied, slot) : node;
+                const wrong =
+                    supplied !== null && slot < written
+                        ? syntax.child(supplied, slot + argumentStart(syntax, supplied))
+                        : node;
                 reports.report(Finding.plain(issueBOUND01, syntax.span(wrong), syntax.span(site)));
                 return false;
             }
@@ -510,7 +518,8 @@ export class Callee implements ImplicitlyCopyable {
             return true;
         }
         const supplied = this.supplied;
-        const written: uint32 = supplied === null ? 0 : context.bindings.syntax().childCount(supplied);
+        const first: uint32 = supplied === null ? 0 : argumentStart(context.bindings.syntax(), supplied);
+        const written: uint32 = supplied === null ? 0 : context.bindings.syntax().childCount(supplied) - first;
         if (inferred === null && written < scope.count) {
             return true;
         }
@@ -518,7 +527,11 @@ export class Callee implements ImplicitlyCopyable {
         for (let i: uint32 = 0; i < scope.count; i += 1) {
             const origin: Inferred | null = inferred !== null && i >= written ? rowAt(inferred, i - written) : null;
             const node =
-                origin !== null ? origin.site : supplied === null ? null : context.bindings.syntax().child(supplied, i);
+                origin !== null
+                    ? origin.site
+                    : supplied === null
+                      ? null
+                      : context.bindings.syntax().child(supplied, i + first);
             if (node === null) {
                 throw new Error("Missing origin of a type argument");
             }
@@ -649,7 +662,7 @@ export class SuppliedReceiver implements ImplicitlyCopyable {
 // A call with a supplied receiver, quoted arguments, or both.
 export class CallArguments implements ImplicitlyCopyable {
     readonly inputs: Siblings;
-    readonly supplied: Child | null;
+    readonly supplied: NodeId | null;
     // A function whose `ast` parameters are at the places of the arrows.
     readonly like: DeclarationId | null;
     readonly base: SuppliedReceiver | null;
@@ -657,7 +670,7 @@ export class CallArguments implements ImplicitlyCopyable {
 
     constructor(
         inputs: Siblings,
-        supplied: Child | null,
+        supplied: NodeId | null,
         like: DeclarationId | null,
         quoted: uint32,
         base: SuppliedReceiver | null,

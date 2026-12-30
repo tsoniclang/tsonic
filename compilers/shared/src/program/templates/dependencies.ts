@@ -13,6 +13,7 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../..
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import {
     Finished,
+    NeedExpression,
     NeedCalculation,
     NeedConstant,
     NeedHeader,
@@ -120,6 +121,9 @@ export function signatureNeeded(tasks: HeaderTasks, site: NodeId, id: Declaratio
 // A question has no use of its own to show, and a cleanup method that a type needs shows the place of the type.
 export function siteOf(step: Step): NodeId | null {
     if (is<NeedConstant>(step)) {
+        return step.site;
+    }
+    if (is<NeedExpression>(step)) {
         return step.site;
     }
     if (is<NeedCalculation>(step)) {

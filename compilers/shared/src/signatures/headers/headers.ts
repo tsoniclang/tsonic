@@ -34,6 +34,7 @@ import {
 import { checkOverloads } from "../contracts/overloads.js";
 import {
     Input,
+    sameTypeId,
     StaticCalculation,
     SelectedCall,
     noArguments,
@@ -81,6 +82,7 @@ import {
     Finished,
     HeaderInputs,
     NeedConstant,
+    NeedExpression,
     NeedHeader,
     Refused,
     type HeaderId,
@@ -657,20 +659,20 @@ export class HeaderTasks {
     private acceptConstant(
         this: mut<HeaderTasks>,
         bindings: Bindings,
-        need: NeedConstant,
+        node: NodeId,
         answer: ConstantAnswer,
         reports: mut<Reports>,
     ): boolean {
-        const input = bindings.staticInput(need.site);
+        const input = bindings.staticInput(node);
         if (input === null) {
             throw new Error("Missing static input");
         }
         const domain = this.inputDomain(input);
-        const term = fit(this.table, answer.term, domain, bindings.syntax().span(need.site), reports);
+        const term = fit(this.table, answer.term, domain, bindings.syntax().span(node), reports);
         if (term === null) {
             return false;
         }
-        this.signatures.annotations.assign(need.site, term);
+        this.signatures.annotations.assign(node, term);
         return true;
     }
 
@@ -701,6 +703,14 @@ export class HeaderTasks {
             if (!is<Finished>(dependency)) {
                 throw new Error("Pending header dependency");
             }
+        } else if (is<NeedExpression>(need)) {
+            if (
+                !is<ConstantAnswer>(answer) ||
+                !answer.declaration.same(need.owner) ||
+                !sameTypeId(this.rows.learned(need.site), answer.term)
+            ) {
+                throw new Error("Wrong expression");
+            }
         } else if (is<NeedConstant>(need)) {
             if (!is<ConstantAnswer>(answer) || !answer.declaration.same(need.constant)) {
                 throw new Error("Wrong constant");
@@ -720,12 +730,10 @@ export class HeaderTasks {
         if (!reports.admitWork(chargeDependency, 1, site)) {
             return this.failed(request, reports);
         }
-        if (
-            is<NeedConstant>(need) &&
-            is<ConstantAnswer>(answer) &&
-            !this.acceptConstant(bindings, need, answer, reports)
-        ) {
-            return this.failed(request, reports);
+        if (is<NeedConstant | NeedExpression>(need) && is<ConstantAnswer>(answer)) {
+            if (!this.acceptConstant(bindings, request.site(), answer, reports)) {
+                return this.failed(request, reports);
+            }
         }
         const next = this.inputs.advance(request);
         if (next !== null) {

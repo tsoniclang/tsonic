@@ -1,3 +1,4 @@
+import { argumentStart } from "../../names/bindings/arguments.js";
 import { Request as CalculationRequest } from "../../types/rows/environments.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Advice } from "../../diagnostics/detail.js";
@@ -531,10 +532,11 @@ function originalTerm(context: Context, site: NodeId): TypeId | null {
 
 export function staticGrades(context: Context, list: NodeId, actuals: TypeRange, grades: mut<Uint32Vector>): void {
     const syntax = context.bindings.syntax();
-    const count = syntax.childCount(list);
+    const first = argumentStart(syntax, list);
+    const count = syntax.childCount(list) - first;
     const types = context.headers.types();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const site = syntax.child(list, i);
+        const site = syntax.child(list, i + first);
         const original = originalTerm(context, site);
         const domain = original === null ? null : types.staticDomain(original);
         const target = i < actuals.count ? types.staticDomain(types.argument(actuals, i)) : null;

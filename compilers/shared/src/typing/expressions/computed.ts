@@ -85,7 +85,7 @@ export function madeForm(
     callee: NodeId,
     reports: mut<Reports>,
 ): MadeForm | null {
-    const supplied = invocation.supplied === null ? null : invocation.supplied.of(invocation.call);
+    const supplied = invocation.supplied;
     const form = written(context, callee, supplied, reports);
     if (form === null) {
         return null;

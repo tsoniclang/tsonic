@@ -1,3 +1,4 @@
+import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { fit } from "../../types/formation/static.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import { chargeBodies } from "../../diagnostics/dimensions.js";
@@ -340,7 +341,11 @@ export function ask(
     const body = is<ModuleConstant>(data)
         ? initializer(context, node, data, reports)
         : question(context, node, reports);
-    traces.drop(headers, reports);
+    if (step.needed && is<TypeApplication>(data) && !is<Unresolved>(body)) {
+        traces.keep(headers, reports);
+    } else {
+        traces.drop(headers, reports);
+    }
     if (is<Unresolved>(body)) {
         return body;
     }

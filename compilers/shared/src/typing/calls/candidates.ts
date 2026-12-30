@@ -102,7 +102,7 @@ class Grades {
         }
         const supplied = inputs.invocation.supplied;
         if (supplied !== null) {
-            staticGrades(context, supplied.of(inputs.invocation.call), this.call.target.actuals, this.values);
+            staticGrades(context, supplied, this.call.target.actuals, this.values);
         }
         for (let i: uint32 = 0; i < this.offered.count(); i += 1) {
             const type = this.type(i);
@@ -586,8 +586,7 @@ class Ranking implements ImplicitlyCopyable {
         let winners = createList<DeclaredCall>();
         let representative = this.first;
         const outer = context.trials.scalar;
-        const supplied = inputs.invocation.supplied;
-        const list = supplied === null ? null : supplied.of(inputs.invocation.call);
+        const list = inputs.invocation.supplied;
         while (true) {
             const attempt = new Attempt(context, rows, reports);
             const members = context.headers.editTypes().list(substitutions.members);

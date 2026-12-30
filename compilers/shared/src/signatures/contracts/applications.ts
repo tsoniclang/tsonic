@@ -4,6 +4,7 @@ import { type TypeId, type TypeRange, type TypeList, type TypeRow, Variable } fr
 import { type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
+import { writtenCount, requiredCount } from "../../names/bindings/arguments.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -77,6 +78,13 @@ export function actualsOf(
     reports: mut<Reports>,
 ): TypeList | null {
     const owner = application.owner;
+    if (
+        application.first() === 0 &&
+        formation.annotations.get(application.target) === null &&
+        writtenCount(syntax, application.target) < requiredCount(syntax, syntax.definition(owner.position))
+    ) {
+        return null;
+    }
     let actuals = new IdList<TypeRow>();
     for (let slot: uint32 = 0; slot < application.first(); slot += 1) {
         actuals.append(types.parameter(owner, slot));

@@ -1,5 +1,5 @@
 import type { Request } from "../../types/rows/environments.js";
-import { TypeParameter } from "../../syntax/nodes/type-syntax.js";
+import { TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
 import { typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
 import { Call } from "../../syntax/nodes/expression.js";
 import { Identifier } from "../../syntax/nodes/production.js";
@@ -63,6 +63,16 @@ export class NeedConstant implements ImplicitlyCopyable {
     }
 }
 
+export class NeedExpression implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly owner: DeclarationId;
+
+    constructor(site: NodeId, owner: DeclarationId) {
+        this.site = site;
+        this.owner = owner;
+    }
+}
+
 export class NeedHeader implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly header: HeaderId;
@@ -83,7 +93,7 @@ export class NeedCalculation implements ImplicitlyCopyable {
     }
 }
 
-export type Prerequisite = NeedConstant | NeedHeader | NeedCalculation;
+export type Prerequisite = NeedExpression | NeedConstant | NeedHeader | NeedCalculation;
 
 export class Pending implements ImplicitlyCopyable {
     readonly task: HeaderId;
@@ -98,6 +108,9 @@ export class Pending implements ImplicitlyCopyable {
 
     site(): NodeId {
         const input = this.input;
+        if (is<NeedExpression>(input)) {
+            return input.site;
+        }
         if (is<NeedConstant>(input)) {
             return input.site;
         }
@@ -255,6 +268,10 @@ export class HeaderInputs {
             ) {
                 throw new Error("Stale header answer");
             }
+        } else if (is<NeedExpression>(expected)) {
+            if (!is<NeedExpression>(supplied) || !expected.owner.same(supplied.owner)) {
+                throw new Error("Stale expression answer");
+            }
         } else if (!is<NeedConstant>(supplied) || !expected.constant.same(supplied.constant)) {
             throw new Error("Stale header answer");
         }
@@ -400,6 +417,10 @@ export class HeaderInputs {
                 return false;
             }
             if (!runs && bindings.computedExtent(site)) {
+                if (is<TypeApplication>(form)) {
+                    this.add(subject, new NeedExpression(site, id));
+                    continue;
+                }
                 const member = bindings.selectedConstant(site);
                 if (member !== null) {
                     this.add(subject, new NeedConstant(site, member));

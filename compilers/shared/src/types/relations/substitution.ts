@@ -401,13 +401,17 @@ export class Images {
             if (answer !== null) {
                 return answer;
             }
-            if (is<SelectedCall>(operation) && operation.self !== null && operation.selection !== null) {
+            if (is<SelectedCall>(operation)) {
                 const origin = types.calculations.origin(type);
                 if (origin !== null) {
                     types.calculations.locate(result, origin);
                     if (types.calculations.resolving && !types.open(result) && reports.suspend()) {
-                        const receiver = types.receiverEnvironment(operation.self);
-                        types.calculations.blocked = new Request(result, receiver, origin, site);
+                        const receiver = operation.self;
+                        const scope =
+                            receiver === null
+                                ? types.environment(operation.target, this.items, null)
+                                : types.receiverEnvironment(receiver);
+                        types.calculations.blocked = new Request(result, scope, origin, site);
                         return null;
                     }
                 }

@@ -1,3 +1,4 @@
+import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { wordCall, wordInit } from "../resources/words.js";
 import {
     type Primitive,
@@ -152,7 +153,7 @@ export class Calls {
         context: mut<Context>,
         rows: mut<TypedRows>,
         request: Request,
-        data: Call | Construct,
+        data: Call | TypeApplication | Construct,
         reports: mut<Reports>,
     ): void {
         const syntax = context.bindings.syntax();
@@ -162,6 +163,9 @@ export class Calls {
         const invocation = new Invocation(request.node, request.node, data, request.expected);
         if (is<Construct>(data)) {
             this.construct(context, rows, invocation, data, reports);
+        } else if (is<TypeApplication>(data)) {
+            const selected = invocation.select(context, data.head.of(request.node), reports);
+            this.arguments(context, rows, invocation, selected, reports);
         } else {
             this.invoke(context, rows, invocation, data, reports);
         }
@@ -281,7 +285,7 @@ export class Calls {
             reports.report(Finding.difference(issueSIG03, syntax.span(invocation.call), syntax.span(head), count, 0));
             return null;
         }
-        return wordCall(context, supplied.of(invocation.call), head, op, reports);
+        return wordCall(context, supplied, head, op, reports);
     }
 
     private invoke(

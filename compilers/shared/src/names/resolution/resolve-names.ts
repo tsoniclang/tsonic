@@ -304,7 +304,6 @@ export class Resolver {
             ) {
                 const value = this.names.moduleValue(site);
                 if (is<Family>(value)) {
-                    this.names.rows.values.exchange(site, value);
                     const formals = typeParameters(
                         this.names.syntax,
                         this.names.syntax.definition(value.first.position),
@@ -314,6 +313,8 @@ export class Resolver {
                         this.names.rows.inputs.extent(use) ||
                         this.names.rows.inputs.staticInput(this.names.syntax, use) !== null
                     ) {
+                        this.names.rows.behind(site, value);
+                        this.names.rows.inputs.expression(this.names.syntax, use);
                         return true;
                     }
                     if (this.names.typeMeaning(owner, site) === null) {

@@ -317,6 +317,28 @@ export class SignatureFormation {
         this.pending.requests.rewind(mark, this.annotations, types);
     }
 
+    callInputs(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        types: mut<Types>,
+        site: NodeId,
+        reports: mut<Reports>,
+    ): boolean {
+        const syntax = bindings.syntax();
+        for (let i: uint32 = 1; i < syntax.childCount(site); i += 1) {
+            const argument = syntax.child(site, i);
+            if (this.annotations.get(argument) !== null || this.inputs(argument) !== 0) {
+                continue;
+            }
+            const range = WrittenRange.argument(syntax, argument, null, false, false);
+            let reader = this.reader();
+            if (!reader.resolveRange(bindings, types, range, reports)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     inputs(root: NodeId): uint32 {
         if (this.pending === null || this.annotations.get(root) !== null) {
             return 0;

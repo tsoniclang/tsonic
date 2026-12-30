@@ -23,6 +23,7 @@ import {
     type HeaderTask,
     NeedCalculation,
     NeedConstant,
+    NeedExpression,
     NeedHeader,
     PrerequisiteAnswer,
 } from "../../signatures/inputs/inputs.js";
@@ -657,6 +658,16 @@ export class Order {
             if (is<Finished>(tasks.state(need.header))) {
                 answer = need.header;
             }
+        } else if (is<NeedExpression>(need)) {
+            const term = tasks.view().learned(need.site);
+            if (term !== null) {
+                answer = new ConstantAnswer(need.owner, term);
+            } else if (this.answered.lookup(need.site.position, 0) !== null) {
+                if (reports.findingCount() === 0) {
+                    reports.report(Finding.plain(issueKIND03, bindings.syntax().span(need.site), null));
+                }
+                return false;
+            }
         } else if (is<NeedCalculation>(need)) {
             const term = tasks.types().calculations.answer(need.request.term);
             if (term !== null) {
@@ -702,6 +713,11 @@ export class Order {
         entering: boolean,
         reports: mut<Reports>,
     ): boolean {
+        if (is<NeedExpression>(next)) {
+            popRow(this.work);
+            appendRow<Step>(this.work, new Question(next.site, next.owner, true, null));
+            return true;
+        }
         if (is<NeedCalculation>(next)) {
             popRow(this.work);
             appendRow<Step>(this.work, Question.required(bindings, next.request));
