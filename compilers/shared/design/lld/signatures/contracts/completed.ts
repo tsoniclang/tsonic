@@ -389,10 +389,6 @@ export class Headers {
         design();
     }
 
-    requirement(head: NodeId, required: DeclarationId): TypeId | null {
-        design();
-    }
-
     receiverAccess(id: DeclarationId): PassingMode | null {
         design();
     }

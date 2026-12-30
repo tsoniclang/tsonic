@@ -228,6 +228,8 @@ export class HeaderInputs {
         design();
     }
 
+    // [lld] Only a written default can require a defaults task. Its first dependency is
+    // [lld] the delayed binder domain, before any dependencies of the defaults themselves.
     defaults(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         design();
     }

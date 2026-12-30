@@ -51,7 +51,7 @@ export class Conformance {
         design();
     }
 
-    answered(head: NodeId, required: DeclarationId, concrete: boolean): boolean {
+    answered(head: NodeId, required: DeclarationId): boolean {
         design();
     }
 
