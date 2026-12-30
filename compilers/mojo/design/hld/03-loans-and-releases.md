@@ -492,3 +492,17 @@ A part of an object is ended when a later part fails. Such a part gets its name 
 ### The first value of a place in a frame
 
 Whether a field of a frame is occupied comes from Event.frameOccupancy and InstallValue.frameOccupancy of selectWithFrameStorage. An occupied field is replaced, a vacant field is filled, and a guard decides at run time. The writer does not conclude the answer from the mode of a binding.
+
+### The last use of a value and its replacement
+
+A read whose access moves takes the whole value from its home, also where the home has a wider type: `Keep.take`, `takeoption` and `^` give the value of the home, and the arm is taken from it afterwards. A local that a `Read` names without a place follows the same rule. It never becomes `var t = left`.
+
+A value that a comparison, a test or a call only reads gets no name, no copy and no `^` of its own. A constant in static storage is bound and not copied into a local, if nobody owns the value.
+
+A store into a place that may hold an old owner takes the old value first and ends it after the store: `var old = exchangeplace(place, next)` and then the end of `old`. `fillplace` forgets the old bytes, so it stands only where the shared compiler says `FrameVacant` or where the place was vacated on every way.
+
+A `Never` value has no local, no copy and no `^`. A `try` stands only around statements that can raise or that leave the block; otherwise the finalizer follows them.
+
+### Constructor bodies
+
+The receiver of a constructor is `self`. A return in the body, also one inside of a `try`, is a plain `return`. Fields that are set only on some ways lie in homes of their own until the last of them is set, because Mojo gives no end to a partly initialized `self`.

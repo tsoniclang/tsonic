@@ -1,12 +1,13 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
+import { scalar } from "./union.js";
 import { type borrow, move, type origins, type uint32 } from "@platform/core";
 import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import { Releasing as Owners } from "@program/targets/releasing";
 import { categoryOwner } from "@source/facts";
-import { kindCallable, kindInterface, produces } from "@types/domains/domains";
+import { kindAbsence, kindCallable, kindInterface, kindUnion, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // A type of a Mojo library.
@@ -53,6 +54,22 @@ function countedTypes(program: Program, selection: Selection): Uint32Vector {
     return move(own);
 }
 
+// A class, a record or a union of such types that copies implicitly.
+function copiesItself(program: Program, type: TypeId): boolean {
+    if (!program.types.kind(type).same(kindUnion)) {
+        const laid = program.classLayout(type) !== null || program.recordLayout(type) !== null;
+        return laid && program.implicit(type);
+    }
+    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+        const arm = program.types.member(type, i);
+        const kind = program.types.kind(arm);
+        if (!scalar(kind) && !kind.same(kindAbsence) && !copiesItself(program, arm)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Which types have a planned release. Mojo releases all others by itself.
 export class Releasing {
     // What the choice of the releases in the shared compiler asks.
@@ -79,7 +96,7 @@ export class Releasing {
                 continue;
             }
             // A type that copies implicitly has no end, whatever its address leads to.
-            if (!program.types.at(type).open && program.implicit(type)) {
+            if (!program.types.at(type).open && copiesItself(program, type)) {
                 deep.replace(position, 0);
             } else {
                 own.replace(position, 1);

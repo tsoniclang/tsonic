@@ -291,6 +291,10 @@ revoked ticket cannot invalidate a separately retained outcome.
 | `async/pool` 417–419, 431–434, 442, 445 | 9 | The closed type selects its own cell. The package records successful publications in order, including nested initializers. Roll back an abandoned claim. Drain in reverse publication order on true exit with the §10 failure rule. |
 | `async/inbox` 5, 25, 26, 34, 52, 53, 61 | 7 | Use an owned sleeping lock and condition with a stable identity. Keep both alive while any waiter can use them. Never allocate guessed native storage, adopt its layout or free it under a waiter. |
 
+### Captures of a suspended closure
+
+A capture that the plan keeps in the frame has a field there. If at least one capture has none, the frame holds the address of the environment in the field `captured`, and each step reads those captures through it. The wrapper fills the field when it creates the frame.
+
 ### Replacing the 14 direct calls
 
 Apply [the platform boundary](08a-dependencies.md#platform-boundary)

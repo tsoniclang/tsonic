@@ -148,3 +148,19 @@ the owner lifetime, cast a loan or add a heap allocation.
   the child in that order, so the child runs first. The read type
   follows the actual field through the same projection. Device words
   carry only the approved device layout.
+
+### The conversions of a read
+
+One rule decides each step between an owned union, its read and one of its arms. The type in front of the value names the origin, because Mojo converts an origin only where the target type is written.
+
+| From | To | Form |
+| --- | --- | --- |
+| owned union with fields | its read | `Union_aRead[…](tag, Optional[Pointer[T, ImmUnsafeAnyOrigin]](lend(self.item_1.value())), None)`. The method `lent` writes the type of each optional, also where only one origin exists. |
+| read of a union | a smaller or larger read | the fields that both have, one by one. A nullable loan of one arm needs a test first: `Read(tag, x, None) if x is not None else Read(0, None, None)`. |
+| read of a union | owned union or owned arm | `copied()` of the read, or `copy()` of the arm. A value that is a read by itself never becomes an owner without it. |
+| view of an interface or a function | nullable view | `Optional[S[ImmUnsafeAnyOrigin]](view)` |
+| owned union | one arm | the arm is taken once, after its tag is known. A type test on an owned union reads the tag of the place and copies nothing. |
+
+A label test and a comparison use the arm: `x.value()[] == "one"`. If no earlier test excludes the absent arm, the tag is tested first.
+
+A union whose arms hold no loan has a read without a place of its own to name, so `lent` answers it with `ImmUnsafeAnyOrigin` and not with an origin parameter that the owned type does not have.

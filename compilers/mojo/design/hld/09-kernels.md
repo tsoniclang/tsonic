@@ -108,6 +108,12 @@ the printer. The backend never writes an unparsed source fragment.
 | `src/emit/adapters/device.ts`, `src/emit/types/device.ts` | Device calls, positions and projected device forms |
 | `src/emit/types/fixed.ts`, `src/emit/frame/bindings.ts`, `src/emit/values/constant.ts` | Concrete device environments and captures |
 
+### Several host uses of one body
+
+The number of a selected host names its writer. A number below the count of the bodies is the body itself, written as an ordinary function under its own name. Each further number is one more function of the same body with the kernels of its own call. The module of the body writes all of them.
+
+A constant test in device code writes only the chosen arm, because the other one can use what the device does not have.
+
 ## Functions on the device
 
 For a function-valued device capture read `body.binding(body.signature.captures[i]).supplier`.
