@@ -166,7 +166,8 @@ test("the common registry offers failures once on the owner and retires subscrip
     check(cwd, "accept", "ordinary/original/after/");
     check(cwd, "refuse", "after/", "original");
     check(cwd, "throw", "ordinary/original/after/", "replacement");
-    check(cwd, "main", "", "original");
+    // endMain offers the error to the ordinary listener before draining the sibling.
+    check(cwd, "main", "ordinary/original/saved/");
     check(cwd, "task", "after/task/original/saved/");
     check(cwd, "join", "task/original/saved/after/");
     check(cwd, "stop", "", "original");

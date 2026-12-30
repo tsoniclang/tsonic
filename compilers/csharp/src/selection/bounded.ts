@@ -23,6 +23,11 @@ export function providerCall(program: Program, row: External, link: Supplier): b
             return true;
         }
     }
+    for (let i: uint32 = 0; i < row.signature.inputs.count; i += 1) {
+        if (platformOwner(program, program.input(program.at(row.signature.inputs, i)).type)) {
+            return true;
+        }
+    }
     // A job for a worker or for a scope has its own native form, also without a platform type beside it.
     for (let i: uint32 = 0; i < row.rules.parameterCount(); i += 1) {
         if (row.rules.parameter(i).executor !== null) {

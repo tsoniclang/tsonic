@@ -17,7 +17,7 @@ public struct Grant${contract}
     public readonly int Uses() => uses;
     public static void Twice(ref Grant grant) { grant.Use(); grant.Use(); }
     public static int Read(in Grant grant) => grant.uses;
-    public static int Keep(Grant grant) { End(ref grant); return grant.uses; }
+    public static int Keep(int offset, Grant grant) { End(ref grant); return offset + grant.uses; }
     private static void End<T>(ref T item) where T : struct, System.IDisposable => item.Dispose();
     public void Dispose() 
     {
@@ -41,15 +41,15 @@ attr(native({ binds: NativeGrant.Open, thread: "any", requires: "nothing", fails
 export declare function open(id: int32): Grant;
 attr(native({ binds: NativeGrant.Balance, thread: "any", requires: "nothing", fails: false }));
 export declare function balance(): int32;
-attr(native({ binds: NativeGrant.Twice, thread: "any", requires: "nothing", fails: false }), { grant: native({ escapes: "no", writes: ["contents", "contents"] }) });
+attr(native({ binds: NativeGrant.Twice, thread: "any", requires: "nothing", fails: false }), { grant: native({ escapes: "no", writes: ["contents", "none"] }) });
 export declare function twice(grant: mut<Grant>): void;
 attr(native({ binds: NativeGrant.Read, thread: "any", requires: "nothing", fails: false }), { grant: native({ escapes: "no" }) });
 export declare function read(grant: Grant): int32;
 attr(native({ binds: NativeGrant.Keep, thread: "any", requires: "nothing", fails: false }));
-export declare function keep(grant: owned<Grant>): int32;
+export declare function keep(offset: int32, grant: owned<Grant>): int32;
 `;
 
-const program = `import { mut } from "lang:ownership";
+const program = `import { mut, owned } from "lang:ownership";
 import { balance, Grant, keep, open, read, twice } from "./grant";
 class Holder { grant: Grant; constructor(grant: owned<Grant>) { this.grant = move(grant); } }
 function check(actual: int32, expected: int32): void { if (actual !== expected) { throw new Error("grant"); } }
@@ -87,7 +87,7 @@ export function main(): void {
     check(local(false), 4); check(balance(), 202);
     check(field(), 3); check(balance(), 303);
     try { failing(); } catch (error) { check(balance(), 404); }
-    check(keep(open(4)), 0); check(balance(), 505);
+    check(keep(13, open(4)), 13); check(balance(), 505);
     refused(replaced); check(balance(), 707);
     refused(() => {
         let holder = new Holder(open(9));
@@ -101,7 +101,10 @@ function project(name, contract, explicit = false) {
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
-    const text = supplier(contract);
+    // The negative case must compile as CLR source. A method named Dispose alone
+    // does not satisfy the interface constraint checked by the linker.
+    const source = supplier(contract);
+    const text = contract ? source : source.replace("End(ref grant);", "grant.Dispose();");
     const hidden = text.replace("public void Dispose()", "void System.IDisposable.Dispose()");
     writeFileSync(join(cwd, "src/grant.cs"), explicit ? hidden : text);
     writeFileSync(join(cwd, "src/grant.ts"), declarations);
@@ -115,7 +118,7 @@ test("a native struct owner stays inline, is lent by reference and ends once on 
     const { cwd, status, report } = project("struct owner ", " : global::Tsonic.Native.Owner");
     assert.equal(status, 0, report);
     const text = moduleSource(cwd) + readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
-    assert.match(text, /ForeignValue<global::probe\.Grant>/);
+    assert.match(text, /ForeignValue<global::@?probe\.@?Grant>/);
     assert.doesNotMatch(text, /Runtime\.Foreign\b|\(global::System\.IDisposable\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
         cwd,
@@ -163,9 +166,9 @@ import { FileStream } from "System.IO";
 import { AsyncFlowControl } from "System.Threading";
 import { Native } from "./system.cs";
 attr(native({ binds: FileStream, category: "owner", release: "platform" }));
-export declare class Stream { private constructor(); }
+export declare class Stream {}
 attr(native({ binds: AsyncFlowControl, category: "owner", release: "platform" }));
-export declare class Suppression { private constructor(); }
+export declare class Suppression {}
 attr(native({ binds: Native.Open, thread: "any", requires: "nothing", fails: true }));
 export declare function open(path: string): Stream;
 attr(native({ binds: Native.Size, thread: "any", requires: "nothing", fails: true }), { file: native({ escapes: "no" }) });
@@ -207,7 +210,7 @@ export function main(): void {
     const result = spawnSync(process.execPath, [entry, "build"], { cwd, encoding: "utf8", timeout: 60000 });
     assert.equal(result.status, 0, result.stdout + result.stderr);
     const text = moduleSource(cwd) + readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
-    assert.match(text, /ForeignValue<global::System\.Threading\.AsyncFlowControl>/);
+    assert.match(text, /ForeignValue<global::@?System\.@?Threading\.@?AsyncFlowControl>/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,

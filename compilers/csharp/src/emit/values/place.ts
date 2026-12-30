@@ -10,7 +10,15 @@ import { rowAt, rowCount } from "@platform/list";
 import { armType } from "../../layout/shape.js";
 import { discard, loaded } from "../frame/frame.js";
 import { absence, armTag } from "../../layout/union.js";
-import { type Expression, Reference, Syntax, FieldAccess, Conditional } from "../../tree/expression.js";
+import {
+    type Expression,
+    Literal,
+    Reference,
+    placeStep,
+    Syntax,
+    FieldAccess,
+    Conditional,
+} from "../../tree/expression.js";
 import { constantOperand } from "./constant.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -50,14 +58,14 @@ export function projection(
     }
     if (frame.routine.expressionTypes[base].address) {
         frame.type = armType(source.layout.shapes, part.type);
-        return frame.add(new Syntax(["", ".Value"], [base]));
+        return frame.add(placeStep(["", ".Value"], [base]));
     }
     return base;
 }
 
 export function fieldOf(frame: mut<Frame>, receiver: uint32, position: uint32): uint32 {
     const owner = frame.routine.expressionTypes[receiver];
-    const base = owner.indirect ? frame.add(new Syntax(["", `.Data<${owner.keyword}>()`], [receiver])) : receiver;
+    const base = owner.indirect ? frame.add(placeStep(["", `.Data<${owner.keyword}>()`], [receiver])) : receiver;
     return frame.add(new FieldAccess(base, owner.keyword, position));
 }
 
@@ -74,10 +82,10 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     if (owner.keyword === "global::Tsonic.Runtime.UnionLoan") {
         const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
         const method = type.scalar ? "Read" : "As";
-        return frame.add(new Syntax(["", `.${method}<${spelling}>()`], [receiver]));
+        return frame.add(placeStep(["", `.${method}<${spelling}>()`], [receiver]));
     }
     const tag = armTag(source.program, arm);
-    return frame.add(new Syntax(["", `.Data.a${tag}`], [receiver]));
+    return frame.add(placeStep(["", `.Data.a${tag}`], [receiver]));
 }
 
 export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32, part: SharedField): uint32 {
@@ -162,13 +170,13 @@ function originOf(frame: mut<Frame>, value: uint32): Origin | null {
             }
             return type.indirect || type.listForm === "array" ? new Origin(at, false, at, index) : null;
         }
-        if (!is<Syntax>(row) || row.children.len() === 0 || !row.parts[0].isEmpty()) {
+        if (!is<Syntax>(row) || !row.projection) {
             return null;
         }
         const base = row.children[0];
         const type = frame.routine.expressionTypes[base];
         if (row.children.len() === 1) {
-            if (type.address && row.parts[1] === ".Value") {
+            if (type.address && type.refReturn.isEmpty()) {
                 return new Origin(base, true, at, index);
             }
             if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
@@ -182,8 +190,8 @@ function originOf(frame: mut<Frame>, value: uint32): Origin | null {
         } else {
             const key = row.children[1];
             const item: borrow<Expression> = frame.routine.expressions[key];
-            if (is<Reference>(item) && !item.constant) {
-                if (index !== null || row.children.len() !== 2) {
+            if (!is<Literal>(item) && !(is<Reference>(item) && item.constant)) {
+                if (index !== null) {
                     return null;
                 }
                 index = key;

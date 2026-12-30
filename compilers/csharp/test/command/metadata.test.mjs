@@ -686,7 +686,7 @@ export function main(): void { if(next() !== 3) throw new Error('next'); }`;
     execFileSync("dotnet", ["run", "--project", file, "-c", "Release", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
-test("a source library checks the framework before requiring the installed driver graph", () => {
+test("source libraries check the framework and require restore only for assembly imports", () => {
     const cwd = project({ targets: ["csharp"] }, { restore: false });
     writeFileSync(join(cwd, "src/area.ts"), "export function area(): int32 { return 1; }");
     const file = join(cwd, "Example.csproj");
@@ -702,8 +702,15 @@ test("a source library checks the framework before requiring the installed drive
     assert.equal(bad.status, 1);
     assert.match(bad.stdout + bad.stderr, new RegExp("CSHARP_VERSION.*net8.0.*" + process.arch));
     writeFileSync(file, projectFile);
+    const plain = check();
+    assert.equal(plain.status, 0, plain.stdout + plain.stderr);
+    assert.ok(!existsSync(join(cwd, "obj/project.assets.json")));
+    writeFileSync(
+        join(cwd, "src/area.ts"),
+        'import { Environment } from "System"; export function area(): int32 { return Environment.CurrentManagedThreadId(); }',
+    );
     const missing = check();
-    assert.equal(missing.status, 1);
+    assert.equal(missing.status, 1, missing.stdout + missing.stderr);
     assert.match(missing.stdout + missing.stderr, /CSHARP_PROJECT.*project\.assets\.json.*dotnet restore/);
     assert.ok(!existsSync(join(cwd, "obj/project.assets.json")));
     assert.ok(!existsSync(join(cwd, "out/csharp")));

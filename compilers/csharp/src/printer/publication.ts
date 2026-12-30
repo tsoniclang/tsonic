@@ -55,7 +55,7 @@ class Arguments {
             this.leases.push(`        global::System.ArgumentNullException.ThrowIfNull(a${i});`);
             this.leases.push(`        using var lease${i} = a${i}.Encoded_Cell.Acquire(${slot.mode !== "in "});`);
             const place = slot.kept
-                ? `global::Tsonic.Runtime.Loan.Of(() => ref lease${i}.Value)`
+                ? `global::Tsonic.Runtime.Loan.From(lease${i}, static place => ref place.Value)`
                 : `${passed}lease${i}.Value`;
             this.args.push(slot.mode === "" ? `lease${i}.Take()` : place);
             if (mutable && slot.type.indirect) {

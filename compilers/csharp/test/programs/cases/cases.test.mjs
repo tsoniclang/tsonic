@@ -153,9 +153,6 @@ test("the SDK builds the original uncalled libraries including complete module p
         ["functions/remaining/declared:a-class", "Log.new"],
         ["functions/remaining/declared:as-a-value", "join"],
         ["modules/descriptions/libraries:external-operation-beside-function", "read"],
-        ["unknown/libraries:result", "get"],
-        ["unknown/libraries:input", "put"],
-        ["unknown/libraries:shareable", "put"],
     ]);
     let reported = 0;
     let modules = 0;
@@ -237,7 +234,10 @@ test("the SDK compiles all additional shared roots as internal functions", async
                 // A declaration-only case or open generic can have no closed roots.
                 // A case with a requested call must still supply an entry.
                 if (!positions.length) {
-                    assert.deepEqual(row.content.accepted, [], row.name);
+                    assert.equal(row.content.calls?.length ?? 0, 0, row.name);
+                    if (row.content.accepted !== true) {
+                        assert.deepEqual(row.content.accepted, [], row.name);
+                    }
                     return null;
                 }
                 return selected(program, positions);

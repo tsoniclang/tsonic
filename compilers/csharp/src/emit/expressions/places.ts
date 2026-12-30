@@ -13,6 +13,8 @@ import {
 import { BindingRef } from "@core/bodies/structure";
 import { rowCount, rowAt } from "@platform/list";
 import { projection, armOf, partLoan } from "../values/place.js";
+import type { TypeId } from "@types/rows/type-rows";
+import { tagged } from "../../layout/union.js";
 import { armType } from "../../layout/shape.js";
 import { Conditional as NativeConditional, Syntax, type Expression, Reference } from "../../tree/expression.js";
 import {
@@ -66,6 +68,32 @@ export function requireLocation(frame: mut<Frame>, source: Source, use: Use): vo
         const owner = source.body.expression(node.base.expression).type;
         frame.requests.required.requireField(owner.position, part.position);
     }
+}
+
+export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: TypeId, value: uint32): uint32 {
+    if (use.mode.read() && tagged(source.program, type)) {
+        return unionRead(frame, source, use, value);
+    }
+    const native = frame.routine.expressionTypes[value];
+    if (use.mode.read() && (native.union || native.keyword === "global::Tsonic.Runtime.UnionLoan")) {
+        const outer = frame.type;
+        const arm = armOf(frame, source, value, type);
+        frame.type = outer;
+        return arm;
+    }
+    if (
+        use.save === null &&
+        use.mode.read() &&
+        is<CopyValue>(use.access) &&
+        use.place !== null &&
+        !native.scalar &&
+        !native.view &&
+        !native.borrowed &&
+        !(native.storage() && native.copyMethod())
+    ) {
+        return frame.keep(value);
+    }
+    return value;
 }
 
 export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
@@ -303,6 +331,16 @@ export function addressable(source: Source, use: Use): boolean {
     return is<Read | Projection<Use> | Conditional<Use>>(node);
 }
 
+// Selecting a payload of a temporary union by ref does not give the
+// getter a place that survives the selection.
+function snapshotChoice(kind: ExpressionKind<Use, Invocation, Suspension>, row: Expression, use: Use): boolean {
+    return (
+        is<Coalesce<Use>>(kind) &&
+        (!(is<NativeConditional>(row) && row.byRef) ||
+            (use.mode.read() && kind.left.place === null && kind.left.wholeBacking === null))
+    );
+}
+
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const native = frame.routine.expressionTypes[value];
     if (native.address) {
@@ -340,7 +378,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         const input = frame.routine.variables[row.slot];
         independent = !input.localStorage && input.mode.isEmpty() && input.backing.isEmpty();
     }
-    const choice = is<Coalesce<Use>>(kind) && !named && !(is<NativeConditional>(row) && row.byRef);
+    const choice = !named && snapshotChoice(kind, row, use);
     const constant = is<Reference>(row) && row.constant && use.mode.read();
     if (independent || constant || is<CopyValue>(use.access) || (whole === null && !named && (temporary || choice))) {
         const initial = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]));

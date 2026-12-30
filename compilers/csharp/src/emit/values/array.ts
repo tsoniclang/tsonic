@@ -3,7 +3,16 @@ import type { Source } from "../frame/source.js";
 import { type Construct, AppendRange, Initializer } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import { rowCount, rowAt } from "@platform/list";
-import { Syntax, Aggregate, Child, Allocate, DefaultValue, type Expression, Reference } from "../../tree/expression.js";
+import {
+    placeStep,
+    Syntax,
+    Aggregate,
+    Child,
+    Allocate,
+    DefaultValue,
+    type Expression,
+    Reference,
+} from "../../tree/expression.js";
 import { kindArray, kindList } from "@types/domains/domains";
 import { Type } from "../../tree/type.js";
 import { spanType } from "../frame/bindings.js";
@@ -87,16 +96,16 @@ export function elementOf(
 ): uint32 {
     const type = frame.routine.expressionTypes[collection];
     if (type.listForm === "array" || type.listForm === "list") {
-        return frame.add(new Syntax(["", "[(int)", "]"], [collection, index]));
+        return frame.add(placeStep(["", "[(int)", "]"], [collection, index]));
     }
     if (take && type.block) {
         return frame.add(new Syntax(["", ".TakeAt((uint)", ")"], [collection, index]));
     }
     if (!type.inlineStorage.isEmpty()) {
         const member = writable || type.writableView ? ".Part()" : ".ReadPart()";
-        return frame.add(new Syntax(["", member + "[(int)", "]"], [collection, index]));
+        return frame.add(placeStep(["", member + "[(int)", "]"], [collection, index]));
     }
-    return frame.add(new Syntax(["", ".Element((uint)", ")"], [collection, index]));
+    return frame.add(placeStep(["", ".Element((uint)", ")"], [collection, index]));
 }
 
 export function beginAggregate(frame: mut<Frame>, source: Source, node: Construct<Use>): uint32 {

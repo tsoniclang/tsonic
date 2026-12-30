@@ -122,6 +122,7 @@ export function declareGuards(frame: mut<Frame>, region: Region): void {
 }
 
 export function freshGuards(frame: mut<Frame>, source: Source): void {
+    const departs = frame.routine.blocks[0].departs;
     let code = replace(frame.routine.blocks[0].nodes, []);
     for (let slot: uint32 = 0; slot < frame.routine.variables.len(); slot += 1) {
         if (frame.routine.variables[slot].conditional) {
@@ -134,6 +135,7 @@ export function freshGuards(frame: mut<Frame>, source: Source): void {
             declareGuards(frame, region);
         }
     }
+    frame.routine.blocks[0].departs = departs;
     for (const node of code) {
         frame.routine.blocks[0].nodes.push(node);
     }
