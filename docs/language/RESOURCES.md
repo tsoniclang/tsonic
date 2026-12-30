@@ -466,9 +466,9 @@ release.
 On JavaScript, call `return` once if present. Never open an unread iterator
 to do so. If the method is absent there is no wait. Where waiting is
 allowed, wait for the call to finish before the next release. A throw or
-an awaited rejection is an ordinary release failure. The last failure wins.
-Only the iterator close of a `for await` loop preserves a body error over a
-close error. Where waiting is forbidden, a synchronous throw still fails
+an awaited rejection is an ordinary release failure. The last failure wins,
+also when the body of a `for await` loop failed and closing its iterator
+fails too. Where waiting is forbidden, a synchronous throw still fails
 the release. Leave a later rejection unhandled so the host can report it.
 This rule does not change how a task observes a late result.
 

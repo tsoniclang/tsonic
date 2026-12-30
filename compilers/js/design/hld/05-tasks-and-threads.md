@@ -133,11 +133,16 @@ Use `for (const x of numbers(n))` when the supplied request, delivery and early 
 
 For a waiting producer traversal use `for await (const x of s) { use(x) }` when implicit return implements the supplied source end. Use the Traversal source for the iterator. Expand the request as in part 4 when a rejected next must select outer work before the body can run. Run remaining actions in order. Exhaustion and failed next consume the producer. Continue finishes the round. Close once on early exit, after the item end.
 
-For this native async iterator action only, if the body and close both fail, bind the body error to the failure transfer’s error binding. On break or return use the close error. Keep later cleanup, loss of any pending result and the destination. A subsequent failure has its own route. Even with explicit iteration keep this same precedence.
+The last failure wins, as in every release: if the body and the close both fail, the loop fails with the close error, given by `Traversal.close.failed`. JavaScript's own `for await` keeps the body error instead. So write it only when the body and the close cannot both fail. An awaited rejection counts as a failure on both sides. Example:
+
+```ts
+async function* rows(): AsyncSequence<int32> { try { yield 1; } finally { throw new Error("closing"); } }
+for await (const row of rows()) { throw new Error("body"); } // fails with "closing"
+```
 
 Otherwise use the [explicit loop](04-functions.md#9-loops-over-values). Await return on early exit from a waiting loop. A queued return may wait indefinitely. Never force cancellation.
 
-For an ordinary `AsyncSequence` end use `EndValue.mayWait`. Call return once on the current iterator or, before opening, on the unread iterable itself. Never open it for release. If return is absent, continue immediately without an await. When permitted, await the public return before the next action. A synchronous throw or an awaited rejection takes the supplied failed-end route and replaces any pending error. The loop exception above applies only to the traversal's own iterator close.
+For an ordinary `AsyncSequence` end use `EndValue.mayWait`. Call return once on the current iterator or, before opening, on the unread iterable itself. Never open it for release. If return is absent, continue immediately without an await. When permitted, await the public return before the next action. A synchronous throw or an awaited rejection takes the supplied failed-end route and replaces any pending error. The iterator close of a loop has the same rule.
 
 In a synchronous body or during an actual close use the private synchronous end where available. Otherwise start return without waiting. A synchronous throw follows the same failure route. Leave a late rejection of return unhandled so Node can report it. Do not attach a rejection observer to that return. Keep the task observers in sections 4 and 6.
 
