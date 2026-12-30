@@ -9,7 +9,14 @@ import {
 import { type TypeId, type TypeRow, Variable } from "../../types/rows/type-rows.js";
 import { IdList } from "../../base/identity/list.js";
 import { is, Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { Entry, GroupedType, TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
+import {
+    Entry,
+    UnionType,
+    IntersectionType,
+    GroupedType,
+    TypeApplication,
+    TypeParameter,
+} from "../../syntax/nodes/type-syntax.js";
 import { type StaticAtom, staticIntegerArgument, typeNameRole } from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import {
@@ -135,6 +142,7 @@ export class Kinds {
     private restricted: PairIndex;
     private requests: PairIndex;
     private statics: PairIndex;
+    private predicates: PairIndex;
 
     constructor() {
         this.applications = createList<Application | ConstructorUse>();
@@ -144,6 +152,7 @@ export class Kinds {
         this.restricted = new PairIndex();
         this.requests = new PairIndex();
         this.statics = new PairIndex();
+        this.predicates = new PairIndex();
     }
 
     // The overload key contains the full tree of input kinds, without local names
@@ -346,7 +355,9 @@ export class Kinds {
         while (is<GroupedType>(syntax.production(site))) {
             site = syntax.child(site, 0);
         }
-        if (is<StaticDomain>(input)) {
+        if (is<ConditionInput>(input)) {
+            this.expectCondition(syntax, site);
+        } else if (is<StaticDomain>(input)) {
             this.statics.insert(site.position, 0, binder.position);
         } else if (is<ConstructorInput>(input)) {
             const form = syntax.production(site);
@@ -369,7 +380,9 @@ export class Kinds {
         while (is<GroupedType>(syntax.production(site))) {
             site = syntax.child(site, 0);
         }
-        if (is<StaticDomain>(input)) {
+        if (is<ConditionInput>(input)) {
+            this.expectCondition(syntax, site);
+        } else if (is<StaticDomain>(input)) {
             this.statics.insert(site.position, 0, binder.position);
         } else if (is<ConstructorInput>(input)) {
             this.requests.insert(site.position, 0, binder.position);
@@ -377,6 +390,23 @@ export class Kinds {
         if (this.restricted.lookup(application.owner.position, 0) !== null) {
             appendRow<Application | ConstructorUse>(this.applications, application);
         }
+    }
+
+    // Grouping, conjunction and choice preserve a requested condition role.
+    // Arguments of an atom retain their own declared roles.
+    expectCondition(this: mut<Kinds>, syntax: Syntax, root: NodeId): void {
+        let next = root.position;
+        const end = syntax.subtreeEnd(root);
+        while (next < end) {
+            const node = new Id<Node>(next);
+            this.predicates.insert(next, 0, 0);
+            const item = syntax.production(node);
+            next = is<GroupedType | UnionType | IntersectionType>(item) ? next + 1 : syntax.subtreeEnd(node);
+        }
+    }
+
+    condition(node: NodeId): boolean {
+        return this.predicates.lookup(node.position, 0) !== null;
     }
 
     staticBinder(node: NodeId): StaticInput | null {

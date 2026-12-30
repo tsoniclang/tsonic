@@ -1,4 +1,4 @@
-import { parameters as inputRange } from "../../names/bindings/inputs.js";
+import { parameters as inputRange, headOf } from "../../names/bindings/inputs.js";
 import { fit } from "../../types/formation/static.js";
 import { is, type mut, type uint32, Error } from "../../platform/core.js";
 import { WrittenRange, Preparation, Requests, argumentRole, localRole } from "./requests.js";
@@ -6,10 +6,19 @@ import { NamedTypes } from "./named-types.js";
 import { isStaticLiteral, staticLiteral } from "../inputs/static.js";
 import {
     sequenceRecordField,
+    contractInterface,
     sequenceConstructorTarget,
     sequenceTypeArguments,
 } from "../../syntax/tokens/declaration-roles.js";
-import { TypeApplication, TypeSequence, ArrayType } from "../../syntax/nodes/type-syntax.js";
+import {
+    TypeApplication,
+    TypeSequence,
+    ArrayType,
+    GroupedType,
+    UnionType,
+    IntersectionType,
+    FunctionType,
+} from "../../syntax/nodes/type-syntax.js";
 import {
     type Primitive,
     type StaticAtom,
@@ -23,7 +32,19 @@ import {
     primitiveSelfType,
 } from "../../syntax/tokens/leaves.js";
 import { Identifier, type Production } from "../../syntax/nodes/production.js";
-import { sameTypeId, type TypeId, type TypeList } from "../../types/rows/type-rows.js";
+import { IdList } from "../../base/identity/list.js";
+import {
+    sameTypeId,
+    Capability,
+    Claim,
+    Equal,
+    Fields,
+    Together,
+    Either,
+    type TypeId,
+    type TypeList,
+    type TypeRow,
+} from "../../types/rows/type-rows.js";
 import {
     type TypeBinder,
     typeSource,
@@ -31,9 +52,9 @@ import {
     type BinderValue,
     type ClassValue,
 } from "../../names/declarations/symbol.js";
-import { kindVariable, kindNominal } from "../../types/domains/domains.js";
+import { kindVariable, kindNominal, kindRecord, kindInterface, kindCallable } from "../../types/domains/domains.js";
 import { Id } from "../../base/identity/id.js";
-import { issueKIND03, issueSIG09, issueSIG07 } from "../../diagnostics/codes.js";
+import { issueKIND01, issueSIG03, issueKIND03, issueSIG09, issueSIG07 } from "../../diagnostics/codes.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { NodeId, Node } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -56,7 +77,7 @@ import { bodyOf } from "../../names/bindings/locals.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { ArrowInputs } from "./computed.js";
-import { Parameter, TypeAlias, Routine } from "../../syntax/nodes/declaration.js";
+import { Parameter, TypeAlias, Routine, Contract as Aggregate } from "../../syntax/nodes/declaration.js";
 
 // A name, a field of a record type or a number that only its parent reads. It is no type of its own.
 function partOnly(kind: Production): boolean {
@@ -144,6 +165,171 @@ export class Ranges {
         return this.annotations.loans.access(site).value() ? storagePosition : lentPosition;
     }
 
+    private condition(
+        this: mut<Ranges>,
+        bindings: Bindings,
+        node: NodeId,
+        types: mut<Types>,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        const syntax = bindings.syntax();
+        const data = syntax.production(node);
+        if (is<GroupedType>(data)) {
+            return this.annotations.get(data.inner.of(node));
+        }
+        if (is<UnionType | IntersectionType>(data)) {
+            let items = new IdList<TypeRow>();
+            for (let i: uint32 = 0; i < syntax.childCount(node); i += 1) {
+                const item = this.annotations.get(syntax.child(node, i));
+                if (item === null) {
+                    return null;
+                }
+                items.append(item);
+            }
+            const terms = types.list(items);
+            return is<UnionType>(data) ? types.predicate(new Either(terms)) : types.predicate(new Together(terms));
+        }
+        const head = headOf(syntax, node);
+        const role = bindings.coreType(head);
+        if (role !== null && role.isCapability() && head.same(node)) {
+            return types.predicate(new Capability(role));
+        }
+        const source = bindings.sourceType(head);
+        if (source !== null) {
+            const target = typeSource(source);
+            const declaration = syntax.production(target.site);
+            if (is<Aggregate>(declaration) && declaration.role.same(contractInterface)) {
+                let args = new IdList<TypeRow>();
+                for (let i: uint32 = 1; i < syntax.childCount(node); i += 1) {
+                    const item = this.annotations.get(syntax.child(node, i));
+                    if (item === null) {
+                        return null;
+                    }
+                    args.append(item);
+                }
+                const arity = bindings.typeCount(target.owner);
+                if (args.count() > arity) {
+                    reports.report(
+                        Finding.difference(
+                            issueSIG03,
+                            syntax.span(node),
+                            syntax.span(bindings.nameNode(target.owner)),
+                            arity,
+                            args.count(),
+                        ),
+                    );
+                    return null;
+                }
+                if (!this.substitutions.complete(types, target.owner, args, reports, syntax.span(node))) {
+                    return null;
+                }
+                const claim = types.nominal(target.owner, args, kindInterface);
+                return types.predicate(new Claim(claim));
+            }
+        }
+        const type = is<Identifier | TypeApplication>(data)
+            ? this.named(bindings, types, node, null, reports)
+            : this.translate(bindings, node, types, reports);
+        if (type === null || types.condition(type)) {
+            return type;
+        }
+        if (types.staticDomain(type) !== null || types.constructorArity(type) !== 0) {
+            reports.report(Finding.plain(issueKIND01, syntax.span(node), null));
+            return null;
+        }
+        if (types.kind(type).same(kindRecord)) {
+            return types.predicate(new Fields(type));
+        }
+        if (source !== null && is<TypeAlias>(syntax.production(typeSource(source).site))) {
+            if (types.kind(type).same(kindInterface)) {
+                return types.predicate(new Claim(type));
+            }
+            const count = types.memberCount(type);
+            if (count > 1) {
+                let choices = new IdList<TypeRow>();
+                for (let i: uint32 = 0; i < count; i += 1) {
+                    const member = types.member(type, i);
+                    choices.append(types.predicate(new Equal(member)));
+                }
+                const terms = types.list(choices);
+                return types.predicate(new Either(terms));
+            }
+        }
+        return types.predicate(new Equal(type));
+    }
+
+    // A function or interface qualified solely by thread capabilities
+    // can describe a stored value. Other conjunctions denote predicates.
+    private valueBase(bindings: Bindings, types: Types, root: NodeId): boolean {
+        const syntax = bindings.syntax();
+        let base = root;
+        while (is<GroupedType>(syntax.production(base))) {
+            base = syntax.child(base, 0);
+        }
+        if (is<FunctionType>(syntax.production(base))) {
+            return true;
+        }
+        const target = bindings.sourceType(headOf(syntax, base));
+        if (target === null) {
+            return false;
+        }
+        const source = typeSource(target);
+        if (this.annotations.interfaceType(source.owner) !== null && is<Aggregate>(syntax.production(source.site))) {
+            return true;
+        }
+        const known = this.annotations.get(source.site);
+        return known !== null && (types.kind(known).same(kindInterface) || types.kind(known).same(kindCallable));
+    }
+
+    private predicateAlias(bindings: Bindings, types: Types, root: NodeId): boolean {
+        const syntax = bindings.syntax();
+        let next = root.position;
+        const end = syntax.subtreeEnd(root);
+        while (next < end) {
+            const site = new Id<Node>(next);
+            const data = syntax.production(site);
+            if (is<UnionType | GroupedType>(data)) {
+                next += 1;
+                continue;
+            }
+            if (is<IntersectionType>(data)) {
+                if (!this.valueBase(bindings, types, syntax.child(site, 0))) {
+                    return true;
+                }
+                for (let i: uint32 = 1; i < syntax.childCount(site); i += 1) {
+                    const role = bindings.coreType(syntax.child(site, i));
+                    if (role === null || role.threadRequirement() === null) {
+                        return true;
+                    }
+                }
+            } else {
+                const head = headOf(syntax, site);
+                const core = bindings.coreType(head);
+                if (core !== null && core.isCapability()) {
+                    return true;
+                }
+                const source = bindings.sourceType(head);
+                if (source !== null) {
+                    const target = typeSource(source);
+                    const known = this.annotations.get(target.site);
+                    if (known !== null && types.condition(known)) {
+                        return true;
+                    }
+                    const decl = syntax.production(target.site);
+                    if (
+                        is<Aggregate>(decl) &&
+                        decl.role.same(contractInterface) &&
+                        this.annotations.interfaceType(target.owner) === null
+                    ) {
+                        return true;
+                    }
+                }
+            }
+            next = syntax.subtreeEnd(site);
+        }
+        return false;
+    }
+
     form(
         this: mut<Ranges>,
         bindings: Bindings,
@@ -167,7 +353,20 @@ export class Ranges {
             }
             const node = new Id<Node>(after - 1);
             const kind = syntax.production(node);
-            if (bindings.originTerm(node) || partOnly(kind)) {
+            if (bindings.originTerm(node)) {
+                continue;
+            }
+            if (this.kinds.condition(node) && !(is<Primitive>(kind) && kind.same(primitiveSelfType))) {
+                const test = this.condition(bindings, node, types, reports);
+                if (reports.stopped()) {
+                    return false;
+                }
+                if (test !== null) {
+                    this.annotations.assign(node, test);
+                }
+                continue;
+            }
+            if (partOnly(kind)) {
                 continue;
             }
             if (bindings.hole(node)) {
@@ -513,7 +712,11 @@ export class Ranges {
         const inputs = inputRange(syntax, definition);
         let start = end;
         if (is<TypeAlias>(kind)) {
-            start = kind.target.of(definition).position;
+            const target = kind.target.of(definition);
+            if (this.predicateAlias(bindings, types, target)) {
+                this.kinds.expectCondition(syntax, target);
+            }
+            start = target.position;
         }
         if (is<Routine>(kind) && kind.result !== null) {
             const result = kind.result.of(definition);

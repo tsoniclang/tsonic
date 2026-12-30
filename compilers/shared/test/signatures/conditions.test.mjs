@@ -111,6 +111,46 @@ const declarations = [
         "type Has<T extends { n: int32 }> = T; type Use = Has<{ n: boolean }>;",
         "BOUND01",
     ],
+    [
+        "a condition parameter accepts a direct capability",
+        'import { condition } from "lang:comptime"; import { Copy } from "lang:capabilities"; type Use<P extends condition, T extends P> = T; type A = Use<Copy, int32>;',
+        "accepted",
+    ],
+    [
+        "a condition argument is not an ordinary input",
+        'import { condition } from "lang:comptime"; type Use<P extends condition, T extends P> = T; type A = Use<int32, boolean>;',
+        "BOUND01",
+    ],
+    [
+        "a predicate alias supplies a condition",
+        'import { Copy } from "lang:capabilities"; type NumberCopy = Copy & (int32 | boolean); type Has<T extends NumberCopy> = T; type R = Has<boolean>;',
+        "accepted",
+    ],
+    [
+        "a predicate alias preserves its conjuncts",
+        'import { Copy } from "lang:capabilities"; type NumberCopy = Copy & (int32 | boolean); type Has<T extends NumberCopy> = T; type R = Has<float64>;',
+        "BOUND01",
+    ],
+    [
+        "a predicate alias cannot be used as storage",
+        'import { Copy } from "lang:capabilities"; type NumberCopy = Copy & int32; class Storage { field: NumberCopy; }',
+        "KIND01",
+    ],
+    [
+        "an argument of a type inside a condition keeps its stored union",
+        "class Box<T> {} type Only<T extends Box<int32 | boolean>> = T; type A = Only<Box<int32 | boolean>>;",
+        "accepted",
+    ],
+    [
+        "an interface is a claim when written directly",
+        "interface Tag { tag(): int32; } class Item {} type Has<T extends Tag> = T; type A = Has<Item>;",
+        "BOUND01",
+    ],
+    [
+        "a class supplies its written interface claim",
+        "interface Tag { tag(): int32; } class Item implements Tag { tag(): int32 { return 1; } } type Has<T extends Tag> = T; type A = Has<Item>;",
+        "accepted",
+    ],
 ];
 for (const [name, text, expected] of declarations) {
     test(name, () => {

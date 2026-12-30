@@ -2,7 +2,7 @@ import { beside, nameId, spelling, type DeclarationId } from "../../names/declar
 import { is, Error, move, type mut, type uint32 } from "../../platform/core.js";
 import { Constructor, Routine } from "../../syntax/nodes/declaration.js";
 import { typeParameterCount } from "../../names/bindings/inputs.js";
-import { type TypeId } from "../../types/rows/type-rows.js";
+import { SelfType, type TypeId } from "../../types/rows/type-rows.js";
 import { issueAST05, issueBIND01, issueOP02, issueOP03 } from "../../diagnostics/codes.js";
 import { kindAbsence, kindNominal, kindUnion, kindVoid } from "../../types/domains/domains.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -46,8 +46,9 @@ function validSlot(
     if (!is<Routine>(routine)) {
         throw new Error("Expected operator method");
     }
+    const required = routine.modifiers.role.same(routineRequirement);
     if (
-        !routine.modifiers.role.same(routineStaticMethod) ||
+        (!required && !routine.modifiers.role.same(routineStaticMethod)) ||
         routine.modifiers.restricted ||
         types.parameterCount(signature) !== 2 ||
         types.hasNonReadInput(signature)
@@ -56,7 +57,11 @@ function validSlot(
     }
     for (let slot: uint32 = 0; slot < 2; slot += 1) {
         const type = types.parameterType(signature, slot);
-        if (types.kind(type).same(kindNominal) && types.nominalOwner(type).position === owner.position) {
+        const shape = types.at(type).shape;
+        if (required && is<SelfType>(shape) && shape.owner.same(owner)) {
+            return true;
+        }
+        if (!required && types.kind(type).same(kindNominal) && types.nominalOwner(type).position === owner.position) {
             return true;
         }
     }

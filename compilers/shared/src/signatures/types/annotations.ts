@@ -5,9 +5,9 @@ import { Requests, WrittenRange, type BodyAnnotation } from "./requests.js";
 import { isStaticLiteral } from "../inputs/static.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { beside, type Declaration, type DeclarationId } from "../../names/declarations/declaration.js";
-import { Entry, TypeApplication, IntersectionType, UnionType, GroupedType } from "../../syntax/nodes/type-syntax.js";
+import { Entry, TypeApplication, GroupedType } from "../../syntax/nodes/type-syntax.js";
 import { type Primitive, primitiveSelfType } from "../../syntax/tokens/leaves.js";
-import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
+import { contractInterface, routineRequirement } from "../../syntax/tokens/declaration-roles.js";
 import {
     ComputedFunction,
     Contract as Aggregate,
@@ -19,18 +19,18 @@ import {
 import { boundAt, boundCount, defaultOf, nextBinder } from "../../names/bindings/arguments.js";
 import { headOf, typeNames, typeParameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import {
-    Capability,
-    Claim,
     Equal,
-    Fields,
+    Claim,
     Either,
+    conditionTerms,
+    Variable,
     Together,
     type ParameterList,
     type TypeId,
     type TypeRow,
     type TypeList,
 } from "../../types/rows/type-rows.js";
-import { typeSource } from "../../names/declarations/symbol.js";
+import { typeSource, TypeBinder } from "../../names/declarations/symbol.js";
 import { scalarChoices } from "../../types/formation/scalar-choices.js";
 import { assumes } from "../../types/relations/relations.js";
 import { plainStorage } from "../../names/declarations/standard.js";
@@ -45,7 +45,7 @@ import {
     ValueInput,
     StaticInput,
 } from "../../types/formation/bounds.js";
-import { staticKind, kindRecord, kindInterface, kindNominal } from "../../types/domains/domains.js";
+import { staticKind, kindInterface, kindNominal } from "../../types/domains/domains.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { chargeHeaders, chargePublication } from "../../diagnostics/dimensions.js";
@@ -56,6 +56,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId, type Node } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
+import type { Span } from "../../source/span.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Application, Kinds } from "../inputs/kinds.js";
@@ -408,13 +409,19 @@ export class SignatureFormation {
         if (bindings.staticBound(binder) !== null && types.staticDomain(parameter) === null) {
             return false;
         }
+        const definition = bindings.definition(owner);
+        const declaration = syntax.production(definition);
+        const self =
+            is<Aggregate>(declaration) && declaration.role.same(contractInterface)
+                ? this.annotations.get(definition)
+                : this.self(bindings, owner);
         this.editWork().kinds.expectDefault(bindings, types, binder, new Application(owner, written, slot));
         let reader = this.reader();
         if (
             !reader.resolveRange(
                 bindings,
                 types,
-                new WrittenRange(written.position, syntax.subtreeEnd(written), null, null, null),
+                new WrittenRange(written.position, syntax.subtreeEnd(written), self, null, null),
                 reports,
             )
         ) {
@@ -520,67 +527,6 @@ export class SignatureFormation {
         );
     }
 
-    // Read a leaf in condition position. A binder which denotes a value
-    // type stays an equality even if a later substitution gives an interface.
-    private atom(
-        this: mut<SignatureFormation>,
-        bindings: Bindings,
-        types: mut<Types>,
-        bound: NodeId,
-        self: TypeId | null,
-        reports: mut<Reports>,
-    ): TypeId | null {
-        const syntax = bindings.syntax();
-        const head = headOf(syntax, bound);
-        const core = bindings.coreType(head);
-        if (core !== null && core.isCapability() && bound.same(head)) {
-            return types.predicate(new Capability(core));
-        }
-        const source = bindings.sourceType(head);
-        if (source !== null) {
-            const target = typeSource(source);
-            const data = syntax.production(target.site);
-            if (is<Aggregate>(data) && data.role.same(contractInterface)) {
-                const args = this.constraintArguments(bindings, types, bound, self, reports);
-                if (args === null) {
-                    return null;
-                }
-                const contract = types.nominal(target.owner, args, kindInterface);
-                return types.predicate(new Claim(contract));
-            }
-        }
-        const written = new WrittenRange(bound.position, syntax.subtreeEnd(bound), self, null, null);
-        let reader = this.reader();
-        if (!reader.resolveRange(bindings, types, written, reports)) {
-            return null;
-        }
-        const type = this.annotations.get(bound);
-        if (type === null || types.condition(type)) {
-            return type;
-        }
-        if (types.kind(type).same(kindRecord)) {
-            return types.predicate(new Fields(type));
-        }
-        if (source !== null && is<TypeAlias>(syntax.production(typeSource(source).site))) {
-            if (types.kind(type).same(kindInterface)) {
-                return types.predicate(new Claim(type));
-            }
-            const count = types.memberCount(type);
-            if (count > 1) {
-                let choices = new IdList<TypeRow>();
-                for (let i: uint32 = 0; i < count; i += 1) {
-                    const member = types.member(type, i);
-                    choices.append(types.predicate(new Equal(member)));
-                }
-                const terms = types.list(choices);
-                return types.predicate(new Either(terms));
-            }
-        }
-        return types.predicate(new Equal(type));
-    }
-
-    // The operators of a condition do not change the role of arguments
-    // inside a leaf. Visit only the condition spine, without host recursion.
     // Read a condition in its own role. Keep equality on ordinary type parameters even when
     // substituted by an interface value. Keep type arguments in their declared roles.
     condition(
@@ -592,48 +538,76 @@ export class SignatureFormation {
         reports: mut<Reports>,
     ): TypeId | null {
         const syntax = bindings.syntax();
-        let pending = new IdList<Node>();
-        let order = new IdList<Node>();
-        pending.append(bound);
-        while (pending.count() !== 0) {
-            const current = pending.pop();
-            const data = syntax.production(current);
-            if (is<GroupedType>(data)) {
-                pending.append(data.inner.of(current));
-                continue;
-            }
-            order.append(current);
-            if (is<UnionType | IntersectionType>(data)) {
-                for (let n = syntax.childCount(current); n > 0; n -= 1) {
-                    pending.append(syntax.child(current, n - 1));
-                }
-            }
-        }
-        if (!reports.admitWork(chargeHeaders, order.count(), syntax.span(bound))) {
+        this.editWork().kinds.expectCondition(syntax, bound);
+        const written = new WrittenRange(bound.position, syntax.subtreeEnd(bound), self, null, null);
+        let reader = this.reader();
+        if (!reader.resolveRange(bindings, types, written, reports)) {
             return null;
         }
-        let results = new IdList<TypeRow>();
-        while (order.count() !== 0) {
-            const node = order.pop();
-            const data = syntax.production(node);
-            if (is<UnionType | IntersectionType>(data)) {
-                let args = new IdList<TypeRow>();
-                for (let i: uint32 = 0; i < syntax.childCount(node); i += 1) {
-                    args.append(results.pop());
+        return this.annotations.get(bound);
+    }
+
+    // Complete an interface default relative to the subject of a bound.
+    // An empty list changes only interface self, never an enclosing argument.
+    private relative(
+        this: mut<SignatureFormation>,
+        types: mut<Types>,
+        formal: TypeId,
+        predicate: TypeId,
+        site: Span,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        let pending = new IdList<TypeRow>();
+        pending.append(predicate);
+        let result = predicate;
+        while (pending.count() !== 0) {
+            const shape = types.at(pending.pop()).shape;
+            if (is<Together | Either>(shape)) {
+                const group = conditionTerms(shape);
+                for (let i: uint32 = 0; i < group.count; i += 1) {
+                    pending.append(types.argument(group, i));
                 }
-                const terms = types.list(args);
-                results.append(
-                    is<UnionType>(data) ? types.predicate(new Either(terms)) : types.predicate(new Together(terms)),
-                );
-            } else {
-                const atom = this.atom(bindings, types, node, self, reports);
-                if (atom === null) {
-                    return null;
+            } else if (is<Claim>(shape)) {
+                const owner = types.nominalOwner(shape.contract);
+                if (types.argumentCount(shape.contract) !== 0) {
+                    const env = types.environment(owner, new IdList<TypeRow>(), formal);
+                    const applied = this.substitutions.project(types, env, result, reports, site);
+                    if (applied === null) {
+                        return null;
+                    }
+                    result = applied;
                 }
-                results.append(atom);
             }
         }
-        return results.pop();
+        return result;
+    }
+
+    // A requirement constrains just the result formal of its binary slot.
+    private binaryResult(bindings: Bindings, id: DeclarationId, types: mut<Types>): void {
+        const group = bindings.operatorMethod(id);
+        if (group === null || group.slot.instance) {
+            return;
+        }
+        const syntax = bindings.syntax();
+        const method = bindings.definition(id);
+        const routine = syntax.production(method);
+        const owner = bindings.parent(id);
+        if (
+            owner === null ||
+            !is<Routine>(routine) ||
+            !routine.modifiers.role.same(routineRequirement) ||
+            routine.result === null
+        ) {
+            return;
+        }
+        let result = routine.result.of(method);
+        while (is<GroupedType>(syntax.production(result))) {
+            result = syntax.child(result, 0);
+        }
+        const binder = bindings.sourceType(result);
+        if (is<TypeBinder>(binder) && binder.declaration.owner.same(owner)) {
+            types.layouts.declareLoanless(owner, binder.position);
+        }
     }
 
     // Form each written requirement on its unique formal once, retaining its site.
@@ -679,7 +653,9 @@ export class SignatureFormation {
                     if (bindings.hole(site)) {
                         continue;
                     }
-                    const predicate = this.condition(bindings, types, site, self, reports);
+                    const term = this.condition(bindings, types, site, self, reports);
+                    const predicate =
+                        term === null ? null : this.relative(types, formal, term, syntax.span(site), reports);
                     if (predicate !== null) {
                         types.bounds.assume(formal, new Assumption(predicate, site));
                     }
@@ -723,6 +699,9 @@ export class SignatureFormation {
     ): boolean {
         types.bounds.seal(null);
         const syntax = bindings.syntax();
+        for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+            this.binaryResult(bindings, bindings.declarationAt(i), types);
+        }
         for (let p: uint32 = 0; p < bindings.count(); p += 1) {
             const id = bindings.declarationAt(p);
             const list = typeParameters(syntax, bindings.definition(id));
@@ -748,6 +727,17 @@ export class SignatureFormation {
                         if (is<Together>(shape)) {
                             for (let k: uint32 = 0; k < shape.terms.count; k += 1) {
                                 pending.append(types.argument(shape.terms, k));
+                            }
+                        } else if (is<Claim>(shape)) {
+                            const contract: TypeId = shape.contract;
+                            const owner = types.nominalOwner(contract);
+                            for (let k: uint32 = 0; k < types.argumentCount(contract); k += 1) {
+                                if (types.layouts.loanless(owner, k)) {
+                                    const argument = types.at(types.argument(contract, k)).shape;
+                                    if (is<Variable>(argument) && argument.declaration.same(id)) {
+                                        types.layouts.declareLoanless(id, argument.position);
+                                    }
+                                }
                             }
                         } else if (is<Equal>(shape) && !shape.expected.same(formal)) {
                             const other: TypeId = shape.expected;
