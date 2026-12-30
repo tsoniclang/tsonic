@@ -36,6 +36,7 @@ import {
     errorMessage,
     errorNativeError,
 } from "@core/operations/machine";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Carrier } from "@types/rows/carrier";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { ListShape } from "../../layout/model/shape.js";
@@ -293,6 +294,21 @@ function scalar(
     const name = scalarCode8.same(op.action) ? "code8" : scalarCode16.same(op.action) ? "code16" : "char";
     frame.locate(parts, new FaultSite(name, event.site));
     return frame.link.invoke(helper, parts);
+}
+
+export function directMachine(source: Source, target: MachineTarget, result: TypeId): boolean {
+    const op = target.operation;
+    if (!is<ListAction>(op)) {
+        return false;
+    }
+    const shape = source.layout.shapes.at(target.type);
+    if (!is<ListShape>(shape)) {
+        return false;
+    }
+    if (listLen.same(op.action)) {
+        return true;
+    }
+    return listPop.same(op.action) && (shape.packed || !source.layout.shapes.encloses(result, shape.element));
 }
 
 export function emitMachine(

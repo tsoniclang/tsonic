@@ -357,3 +357,30 @@ test("a guarded old end rejoins at one installation and keeps the failure depart
     const body = sourceOf(output).match(/^function run\([^]*?^}/m)[0];
     assert.equal(body.match(/^\s*item = /gm)?.length, 1, body);
 });
+
+test("single-use list and text operands stay direct without crossing later writes", () => {
+    const output = traced(
+        `
+        function rows(): int32[] { note(1); return [1, 2]; }
+        function hello(s: string): string { note(2); return s; }
+        function change(n: mut<int32>): int32 { note(3); n = 9; return n; }
+        export function size(): uint32 { let xs: int32[] = [11]; return xs.len(); }
+        export function once(): uint32 { return rows().len(); }
+        export function words(s: string): string { return \`a\${hello(s)}b\${hello(s)}\`; }
+        export function numbers(): string { let n: int32 = 2; return \`\${n}\${change(n)}\${n}\`; }
+        `,
+        ["size", "once", "words", "numbers"],
+        `
+        assert.equal(api.size(), 1);
+        assert.equal(api.once(), 2);
+        events(1);
+        assert.equal(api.words("!"), "a!b!");
+        events(2, 2);
+        assert.equal(api.numbers(), "299");
+        events(3);
+        `,
+    );
+    const source = sourceOf(output);
+    assert.match(source, /return xs\.length;/);
+    assert.match(source, /return "a" \+ hello\(s\) \+ "b" \+ hello\(s\);/);
+});

@@ -1,4 +1,4 @@
-import type { IdList } from "@base/identity/list";
+import { type List, rowAt, rowCount } from "@platform/list";
 import { domainFloat16, domainBFloat16, domainFloat32 } from "@names/declarations/standard";
 import { floating, kindChar } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -11,7 +11,7 @@ import {
     runtimeShowDouble,
     runtimeShowSingle,
 } from "../../runtime/catalog.js";
-import type { Expression } from "../../tree/expression.js";
+import type { Stored } from "../frame/address.js";
 import { intrinsicFromCodePoint } from "../../tree/intrinsic.js";
 import { operatorAdd } from "../../tree/operator.js";
 import { binary, type ExpressionId, intrinsic1, text } from "../frame/expression.js";
@@ -41,10 +41,11 @@ export function formatted(frame: mut<Frame>, source: Source, type: TypeId, value
     return show === null ? value : frame.link.invoke1(show, value);
 }
 
-export function joined(frame: mut<Frame>, parts: IdList<Expression>): ExpressionId {
-    let result = text(frame.link.tree, "");
-    for (let i: uint32 = 0; i < parts.count(); i += 1) {
-        result = binary(frame.link.tree, operatorAdd, result, parts.at(i));
+export function joined(frame: mut<Frame>, parts: List<Stored>, firstString: boolean): ExpressionId {
+    const direct = firstString && rowCount(parts) !== 0;
+    let result = direct ? rowAt(parts, 0).value : text(frame.link.tree, "");
+    for (let i: uint32 = direct ? 1 : 0; i < rowCount(parts); i += 1) {
+        result = binary(frame.link.tree, operatorAdd, result, rowAt(parts, i).value);
     }
     return result;
 }

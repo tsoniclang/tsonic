@@ -35,7 +35,7 @@ import { declare } from "../frame/declarations.js";
 import { MachineTarget, Storage, ListAction, SliceAction } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
-import { kindNever, kindTask, kindVoid } from "@types/domains/domains";
+import { kindNever, kindString, kindTask, kindVoid } from "@types/domains/domains";
 import { TruthLiteral, keywordEmpty } from "../../tree/literal.js";
 import type { Fault } from "@types/domains/operators";
 import {
@@ -111,6 +111,7 @@ import { active, present, untagged } from "../values/union.js";
 import { buildView } from "../values/view.js";
 import { checkBound } from "./bounds.js";
 import { invoke } from "./calls.js";
+import { directMachine } from "./machine.js";
 import { closure } from "./closures.js";
 import { appendRange, directList, installField } from "./construction.js";
 import { establish, observe, represented, save, wholeBinding } from "./places.js";
@@ -541,15 +542,28 @@ export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, 
 }
 
 export function writeInterpolate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Interpolate<Use>): Stored {
-    let parts = new IdList<Expression>();
+    let parts = createList<Stored>();
+    let first: uint32 = 0;
+    let firstString = false;
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         const type = source.body.expression(part.expression).type;
+        if (i === 0) {
+            firstString = source.program.types.kind(type).same(kindString);
+        }
+        frame.enter();
         const value = writeUse(frame, source, part);
         const text = formatted(frame, source, type, value.value);
-        parts.append(frame.keep(text, null));
+        const prefix = frame.leave();
+        if (prefix.count() !== 0) {
+            first = holdInputs(frame, parts, first);
+            for (let j: uint32 = 0; j < prefix.count(); j += 1) {
+                frame.include(prefix.at(j));
+            }
+        }
+        appendRow(parts, new Stored(text, null));
     }
-    return new Stored(joined(frame, parts), null);
+    return new Stored(joined(frame, parts, firstString), null);
 }
 
 export function writeFunctionValue(
@@ -628,7 +642,7 @@ export function writeCall(
         constraint !== null ||
         !quiet(frame, source, node.handoff) ||
         is<DispatchSlot>(target) ||
-        is<MachineTarget>(target) ||
+        (is<MachineTarget>(target) && !directMachine(source, target, source.body.expression(id).type)) ||
         is<Submissions>(kernel) ||
         (callee !== null && is<Forward>(kernel));
     if (!barrier && event.reachable) {
