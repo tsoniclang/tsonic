@@ -1,3 +1,4 @@
+import { Substitutions } from "../../types/relations/substitution.js";
 import { checkRest, parameterList } from "../inputs/type-syntax.js";
 import { noSource } from "../inputs/origins.js";
 import { fit } from "../../types/formation/static.js";
@@ -937,10 +938,11 @@ export class HeaderTasks {
             const replacement = new Declarations(0);
             const declarations = move(this.rows);
             this.rows = move(replacement);
-            const emptyFormation = new SignatureFormation(0);
-            const formation = move(this.signatures);
-            this.signatures = move(emptyFormation);
-            inspected.retain(move(declarations), move(formation));
+            const fresh = new Substitutions(null);
+            const projections = move(this.signatures.substitutions);
+            this.signatures.substitutions = move(fresh);
+            inspected.rows = move(declarations);
+            inspected.substitutions = move(projections);
         }
         const empty = new Types();
         const table = move(this.table);

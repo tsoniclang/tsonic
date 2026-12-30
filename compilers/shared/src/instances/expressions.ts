@@ -102,7 +102,7 @@ function projection(ids: Occurrences, value: Projection<Child>): Projection<Chil
 function test(ids: Occurrences, rows: BodyRows, id: ExpressionRef, value: TypeTest<Child>): TypeTest<Child> {
     const number = ids.computation(id);
     let types = createList<TypeId>();
-    if (number !== null && is<Specialization>(ids.change)) {
+    if (number !== null) {
         const op = rows.operations.at(number).operation;
         if (!is<Test>(op)) {
             throw new Error("A typed test did not close to its selected alternatives");
