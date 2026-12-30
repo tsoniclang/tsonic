@@ -40,13 +40,7 @@ export function writeUse(frame: mut<Frame>, source: Source, use: Use): uint32 {
 }
 
 /** [lld] The place of a use without a demand for a CLR location. A store assigns the whole value, so a property serves it as well as a field (HLD 10 §2). `writable` and `stored` have the meaning of the other uses. */
-export function writeTarget(
-    frame: mut<Frame>,
-    source: Source,
-    use: Use,
-    writable: boolean,
-    stored: boolean,
-): uint32 {
+export function writeTarget(frame: mut<Frame>, source: Source, use: Use, writable: boolean, stored: boolean): uint32 {
     design();
 }
 
