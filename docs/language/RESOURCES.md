@@ -453,6 +453,23 @@ waits it holds a task, and after a `yield` it holds an item until somebody takes
 Closing ends the waiting, or releases the item, and then runs the cleanup of the body. A result
 that arrives later is ignored. Nobody could finish an item that is left behind, so an item
 that has to be finished is refused (`FINISH02`).
+
+When a task or an async sequence releases an `AsyncSequence`, it may wait
+for the release, even if it never asked for an item. This is a possible
+suspension at that end in the release order on a target whose protocol
+can wait. A protocol that ends immediately adds no suspension. A synchronous
+body and code running because the body is being closed never wait for a
+release.
+
+On JavaScript, call `return` once if present. Never open an unread iterator
+to do so. If the method is absent there is no wait. Where waiting is
+allowed, wait for the call to finish before the next release. A throw or
+an awaited rejection is an ordinary release failure. The last failure wins.
+Only the iterator close of a `for await` loop preserves a body error over a
+close error. Where waiting is forbidden, a synchronous throw still fails
+the release. Leave a later rejection unhandled so the host can report it.
+This rule does not change how a task observes a late result.
+
 Await a task for its completion result or error; yield transfers an item
 and resumes at the following continuation. Starting an async body executes
 to its first suspension or terminal exit; a generator body begins at first

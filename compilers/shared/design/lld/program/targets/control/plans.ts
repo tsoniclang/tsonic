@@ -37,6 +37,14 @@ import type { CleanupPlan } from "./projection.js";
  * destination, the displaced type, no hook and storageOnly set. End
  * only that part before installing the replacement. Never promote
  * its root to the value being ended.
+ *
+ * Set EndValue.mayWait exactly for a semantic AsyncSequence end in a
+ * Task or AsyncSequence body outside active close. Use the verified
+ * closing chain at the end, including in a finalizer or a failed
+ * end's residual. A pending error alone is not a close. Do not test
+ * canSuspend or the producer's origin. Split shared work where the
+ * permission differs. An immediate protocol adds no suspension.
+ *
  * Bind InstallValue.source to the selected saved value or constant.
  * Use null only for a result computed within this same operation and
  * consumed solely by its install. This includes the unique Store.value

@@ -1,7 +1,15 @@
 /** [lld]
  * Owns: The third walk, for bodies with a suspension. The per-operation heads extend only as far as a recorded
  *   crossing. A missing head means an empty chain. The walk finds values that live across one, and a suspension while
- *   the body is being closed
+ *   the body is being closed.
+ *
+ * On a target whose AsyncSequence end can wait, check a permitted wait
+ * at the end itself, even in a body with no explicit wait. Follow each
+ * reachable guard outcome in release order. Earlier ends have run and
+ * the current duty is consumed. Preserve pending results, errors,
+ * replacements, later ends and their backing on success and failure.
+ * A live MustNotSuspend value here gives SUSPEND03. A skipped end,
+ * active close or an immediate protocol adds no crossing.
  * Excludes: Loans
  */
 
