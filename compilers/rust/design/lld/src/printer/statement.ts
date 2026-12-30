@@ -10,6 +10,11 @@ import { type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
+/** [lld] Print an outer routine block. An ordinary unit routine needs no trailing empty return. */
+export function routineBlock(out: mut<Writer>, tree: Tree, body: Block, unit: boolean): void {
+    design();
+}
+
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
     design();
 }
