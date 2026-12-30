@@ -69,6 +69,8 @@ export class Link {
     readonly names: borrow<OutputNames, names>;
     // Whether the types belong to a struct, whose fields cannot name a wildcard.
     inside: boolean;
+    // The first field that leaves a hole in storage that Mojo does not follow.
+    hole: SourceSite | null;
     // Null for a module that is none of the program.
     private readonly module: ModuleId | null;
     // Whether this is the module with the records and unions.
@@ -113,6 +115,7 @@ export class Link {
         this.variant = null;
         this.program = program;
         this.layout = layout;
+        this.hole = null;
         this.inside = false;
         this.names = names;
         this.module = is<string>(module) ? null : module;

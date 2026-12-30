@@ -1,6 +1,6 @@
 import { Host } from "@program/targets/control/bodies";
 import type { Facts } from "@program/targets/selection/facts";
-import { siteOf } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { writeBody } from "./body.js";
@@ -163,7 +163,7 @@ export function emitModule(
     names: OutputNames,
     file: uint32,
     descriptors: mut<Descriptors>,
-): Tree {
+): Tree | Refusal {
     const module: borrow<OutputModule> = names.modules.at(file);
     let link = new Link(program, layout, names, module.module, descriptors.test);
     for (let i: uint32 = 0; i < module.aliases.count(); i += 1) {
@@ -190,6 +190,11 @@ export function emitModule(
             ? writeBody(link, program, layout.selected, index, new Host())
             : null;
         writeClosure(link, id, routine);
+    }
+    if (link.hole !== null) {
+        const reason =
+            "Mojo cannot follow a field that is moved out of a value which lives over a wait. Move the field before the first wait, or keep it in a variable of its own.";
+        return new Refusal("MOJO_MOVE", reason, link.hole);
     }
     writeSubmissions(link, program, layout);
     descriptors.collect(link);
