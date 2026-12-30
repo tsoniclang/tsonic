@@ -20,7 +20,10 @@ export class InputSupplier implements ImplicitlyCopyable {
     readonly callExecutor: boolean;
     readonly endExecutor: boolean;
 
-    constructor(supplier: Supplier, invocation: uint32, callExecutor: boolean, endExecutor: boolean) {
+    readonly endFails: boolean;
+
+    constructor(supplier: Supplier, invocation: uint32, callExecutor: boolean, endExecutor: boolean, endFails: boolean) {
+        this.endFails = endFails;
         this.supplier = supplier;
         this.invocation = invocation;
         this.callExecutor = callExecutor;
@@ -32,20 +35,21 @@ function evidence(program: Program, selection: Facts, supplier: Supplier): Input
     const invocation = supplier.invocation(program, selection.bodies);
     const source = supplier.source;
     if (is<Id<InstanceKey>>(source)) {
-        return new InputSupplier(supplier, invocation, selection.needsExecutor(invocation), false);
+        return new InputSupplier(supplier, invocation, selection.needsExecutor(invocation), false, false);
     }
     const creator: borrow<Body> = selection.bodies.code(program, supplier.body).body;
     const build = buildAt(creator.rows, source);
     let end = false;
+    let fails = false;
     for (let i: uint32 = 0; i < build.captures.count; i += 1) {
         const capture = creator.capture(creator.at(build.captures, i));
         const value = creator.slot(capture.value);
-        if (value.content.owned() && selection.needsExecutorRelease(value.type)) {
-            end = true;
-            break;
+        if (value.content.owned()) {
+            end = end || selection.needsExecutorRelease(value.type);
+            fails = fails || selection.failures.release(value.type);
         }
     }
-    return new InputSupplier(supplier, invocation, selection.needsExecutor(invocation), end);
+    return new InputSupplier(supplier, invocation, selection.needsExecutor(invocation), end, fails);
 }
 
 export class Suppliers {

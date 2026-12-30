@@ -2,6 +2,7 @@
  * Preserve each staged pattern delivery and its checked destination together.
  * Close a selected body's executable rows over the verified facts.
  * Only Selection.body and the four reads on SelectedBody expose those rows.
+ * Return a failed local callback proof at the selected call with its specific reason. Never publish the unproved invocation.
  */
 
 import { design } from "../../../design.js";

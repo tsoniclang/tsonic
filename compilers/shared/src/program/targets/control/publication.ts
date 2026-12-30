@@ -604,7 +604,7 @@ function expression(
     op: SourceExpression,
     suppliers: Suppliers,
     storage: StorageUses,
-): ClosedExpression | null {
+): ClosedExpression | SelectionIssue | null {
     const view: borrow<Observations> = exits.view;
     if (is<OpenQuotation | OpenScalar>(op)) {
         return null;
@@ -686,8 +686,8 @@ function expression(
     }
     if (is<InvocationNode<Child, ProofTarget>>(op)) {
         const call = invocation(view, id, suppliers, storage);
-        if (call === null) {
-            return null;
+        if (call === null || is<SelectionIssue>(call)) {
+            return call;
         }
         return new InvocationNode<Use, Invocation>(
             move(call),
@@ -920,6 +920,9 @@ export function publishBody(
             return new SelectionIssue(null, "Mismatched result installation on a choice arm", site, null);
         }
         const kind = expression(exits, key, form, suppliers, storage);
+        if (is<SelectionIssue>(kind)) {
+            return kind;
+        }
         if (kind === null) {
             return new SelectionIssue(null, "Open expression or unresolved invocation in selected body", site, null);
         }

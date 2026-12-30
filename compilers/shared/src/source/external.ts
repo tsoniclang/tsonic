@@ -116,7 +116,13 @@ export class ParameterRule {
     sameExecutor(other: ParameterRule): boolean {
         const a = this.executor;
         const b = other.executor;
-        return a === null ? b === null : b !== null && a.fresh === b.fresh;
+        if (a === null || b === null) {
+            return a === null && b === null;
+        }
+        if (a.owner === null || b.owner === null) {
+            return a.owner === null && b.owner === null && a.fresh === b.fresh;
+        }
+        return a.owner === b.owner;
     }
 
     constructor(

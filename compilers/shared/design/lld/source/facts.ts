@@ -388,9 +388,12 @@ export const boundReceiver = new BoundedInput("receiver");
 export class NoResultCalls implements ImplicitlyCopyable {}
 export class CallerExecutor implements ImplicitlyCopyable {}
 
+/** [lld] Fresh is a foreign worker. A local retirement can have an owner executor or none. */
 export class CallbackExecutor implements ImplicitlyCopyable {
     readonly fresh: boolean;
-    constructor(fresh: boolean) {
+    /** [lld] Null for entry or fresh, true for owner and false for none. */
+    readonly owner: boolean | null;
+    constructor(fresh: boolean, owner: boolean | null) {
         design();
     }
 }

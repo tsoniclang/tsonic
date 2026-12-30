@@ -397,7 +397,7 @@ the same input once and have the same immediate effects. Neither may
 fail, suspend, invoke the job or leave an additional completion duty.
 If a later argument fails, retire the returned value in its normal place.
 
-For a retained one-shot native input, inspect the possible suppliers at
+For a fresh worker input, inspect the possible suppliers at
 the selected call and input through its attached supplier answer. Keep each
 supplier's source, its invoked body and the executor demands of invoking
 it and of ending the owned captures without invocation. An unresolved
@@ -428,6 +428,31 @@ contributes no demand or edges at this site. Keep verified rows immutable.
 The writer passes the supplied value on unchanged. Rejection must retire
 it once. Close only the executor made by launch. End thread slots at
 thread exit.
+
+For retained one-shot local actions the declaration distinguishes two
+contracts. Both consume an owned once-only action with no arguments
+and no result, keep it and invoke it once later on this thread. Neither
+uses a worker wrapper, borrows the submitting stack or supplies a reason
+to give the publication call an executor. Check the actual suppliers at
+the selected call, including the independent end of each environment.
+Refuse an unresolved set. Never decide from the function type alone.
+
+* With `executor: "owner"` and `accepts: "native"`, the native owner
+  supplies its live executor at retirement exactly when
+  `Invocation.ownerExecutor(i)` holds. The index counts written inputs,
+  excluding the receiver. An ordinary action runs without that argument.
+  The reservation itself is not the executor.
+* With `executor: "none"` and `accepts: "no"`, the owner has no executor
+  and cannot accept a failure. Refuse a supplier whose invocation or
+  captured end needs an executor or can fail. The finding identifies
+  the call and directs the author to an executor scope.
+
+On every platform, distinguish executor and thread publication by these
+declarations. Stop initialization before removing entries in reverse
+publication order. Remove each before running its job outside the lock.
+A lookup during close may fail. Continue on failure and preserve normal
+cleanup precedence. Destroy the executor only after its actions. Drain
+thread slots at actual thread exit. No process action is scheduled.
 
 Supply the calling executor as a hidden argument exactly on selected
 calls with `needsExecutor`. Read that Boolean on the closed external

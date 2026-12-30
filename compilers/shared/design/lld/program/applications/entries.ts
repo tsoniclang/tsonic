@@ -2,6 +2,7 @@
  * Owns: Application main and library exports
  * Validate report as an ordinary closed driver function and reserve its private instance.
  * Resolve a wrapper by its checked module and export. Reserve its instance in the requesting demand.
+ * Only a synchronous receiver callback identifies the registered executor class. A local retained action cannot identify the class that supplies its context.
  * Excludes: Repeating name resolution
  */
 

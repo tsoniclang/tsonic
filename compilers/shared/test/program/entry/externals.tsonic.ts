@@ -1,3 +1,10 @@
+import { ExpressionRef } from "../../../src/core/bodies/structure.js";
+import { Call as InvocationNode } from "../../../src/core/bodies/expressions.js";
+import { Host, type Invocation } from "../../../src/program/targets/control/bodies.js";
+import type { Use } from "../../../src/program/targets/control/events.js";
+import { select } from "../../../src/program/targets/control/select.js";
+import type { Assembly } from "../../../src/program/rows/program.js";
+import type { mut } from "../../../src/platform/core.js";
 import { selectedFacts } from "../selected-facts.tsonic.js";
 import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
 import { Possible, RunEnd } from "../../../src/core/bodies/release.js";
@@ -323,6 +330,34 @@ export function typeCount(program: Program): uint32 {
 export function countInput(program: Program, slot: uint32): uint32 | null {
     return at(program, 0).rules.parameter(slot).byteCount;
 }
+export function retirement(assembly: mut<Assembly>): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(assembly, choices);
+    if (is<SelectionIssue>(selected)) {
+        return selected.reason;
+    }
+    const id = assembly.program.entry(0).instance;
+    const number = selected.facts.bodies.instance(id);
+    if (selected.facts.needsExecutor(number)) {
+        return "Caller needs an executor";
+    }
+    const body = selected.body(number, new Host());
+    const tree = assembly.program.instance(id).code.body.structure();
+    let result = createText();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = body.expression(new ExpressionRef(body.owner, i));
+        if (is<InvocationNode<Use, Invocation>>(row.kind)) {
+            const call: borrow<Invocation> = row.kind.target;
+            if (call.requiresExecutor || call.ownerExecutor(0)) {
+                return "Wrong executor argument";
+            }
+            appendText(result, call.ownerExecutor(1) ? "O" : "P");
+        }
+    }
+    return finishText(result);
+}
+
 export function callbackContext(program: Program, name: string): string {
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const external = at(program, i);

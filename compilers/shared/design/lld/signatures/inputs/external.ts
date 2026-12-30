@@ -6,6 +6,7 @@
  * The same call premise applies to an ordinary authored external with no condition.
  * Record statedRequires only for an explicit operation requires fact, before
  * supplying a default premise or applying any special marker rule.
+ * Admit accepts no for a local action with executor none only. Its no-failure proof is a demand on the closed suppliers at selection. Preserve ordinary callback refusals.
  * Excludes: loading providers
  */
 

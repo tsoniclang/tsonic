@@ -6,11 +6,17 @@
 import { design } from "../../../design.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
 import type { StorageUses } from "../selection/storage.js";
+import type { SelectionIssue } from "../selection/facts.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import type { Invocation } from "./bodies.js";
 import type { Observations } from "./observations.js";
 
 /** [lld]
+ * Resolve each local retirement input once through its own selected suppliers.
+ * Require a nonempty closed set. Refuse a none action with a possible
+ * failure or executor demand from invocation or the end of owned captures.
+ * Report the call with a direction to the executor scope. For owner mark
+ * exactly the suppliers requiring its executor. Keep caller demand separate.
  * Check the expression owner and position. Its invoke point must name
  * this same call expression and its Invoke phase, with one call operation.
  * Check that the proof inputs match the formal inputs plus any receiver.
@@ -53,6 +59,6 @@ export function invocation(
     expression: ExpressionRef,
     suppliers: Suppliers,
     storage: StorageUses,
-): Invocation | null {
+): Invocation | SelectionIssue | null {
     design();
 }
