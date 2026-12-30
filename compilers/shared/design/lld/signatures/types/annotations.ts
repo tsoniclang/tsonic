@@ -19,7 +19,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import type { ScopeId } from "../../types/formation/bounds.js";
+import type { Scope, ScopeId, Assumption } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Kinds } from "../inputs/kinds.js";
 import type { Declarations } from "./publication.js";
@@ -47,6 +47,31 @@ export class InspectedHeaders {
 
     // [lld] Consume formation after the last body and retain its checked cache.
     retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: owned<SignatureFormation>): void {
+        design();
+    }
+}
+
+// [lld] At a declaration the written facts already belong to its own formals.
+// Add only unconditional reverse equalities to a child. In a trial put the
+// projected premises and their reverse equalities in that child. A trial
+// cannot change a declaration's layout or publish caller obligations.
+export class Premises {
+    constructor(scope: Scope, trial: boolean) {
+        design();
+    }
+
+    add(
+        this: mut<Premises>,
+        types: mut<Types>,
+        formal: TypeId,
+        fact: Assumption,
+        syntax: Syntax,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    finish(this: mut<Premises>, types: mut<Types>): ScopeId | null {
         design();
     }
 }

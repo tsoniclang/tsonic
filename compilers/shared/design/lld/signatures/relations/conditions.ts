@@ -67,6 +67,11 @@ export function missingBound(
 
 // [lld] Entail the implementation's domain from the interface's promises.
 // Keep the class substitution and the method renaming distinct.
+// Compare both methods at one arbitrary tuple distinct from either
+// declaration's written formals. Project the requirement through the claim
+// before renaming its method parameters. Assume those premises in a child of
+// the implementing class. Never import the candidate's assumptions, including
+// its reverse equalities. Entail each candidate demand in that sealed child.
 export function admitsMethod(
     bindings: Bindings,
     headers: mut<Headers>,
