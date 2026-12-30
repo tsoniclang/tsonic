@@ -170,7 +170,7 @@
               "end": 230,
               "related": [
                 {
-                  "at": "T extends (A & C) | (A & D) | (B & C) | (B & D)",
+                  "at": "T extends (A & C) | (A & D) | (B & C) | …",
                   "start": 77,
                   "end": 124
                 }
