@@ -22,8 +22,12 @@ function selected(api, source, name, expected) {
         .sort((a, b) => positions.get(a[1]) - positions.get(b[1]))
         .map(m => {
             assert.ok(positions.has(m[1]));
-            if (m[2] === moved) assert.equal(m[5], "true", source);
-            if (m[2] === lend) return m[3];
+            if (m[2] === moved) {
+                assert.equal(m[5], "true", source);
+            }
+            if (m[2] === "Lend") {
+                return m[3];
+            }
             return m[2];
         });
     assert.deepEqual(answers, expected, source);
