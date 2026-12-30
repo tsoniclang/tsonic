@@ -31,6 +31,13 @@ For nested waiting transfers and partly constructed objects, separately record s
 flags, actions and native code size. Swap two backing roots across branches with simultaneous
 mutable arguments. Accept distinct roots and reject a duplicated root.
 
+A run of all shared cases can be divided among processes. `part` in
+[the case runner](../../test/cases/runner.mjs) takes its share from
+`TSONIC_CASE_PART`, for example `2/8`. Every case is in exactly one part,
+and a run without the variable has all cases. A check over the complete
+list, such as the count of forms, always reads the complete list. The
+program that starts the parts must run all of them.
+
 ## Final review
 
 Record the exact commits, what was read fully, sampled or left unread, and all deviations.

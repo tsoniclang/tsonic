@@ -17,7 +17,10 @@ export function equalStep(a: Step, b: Step): boolean {
  * Trace a borrowing append to the direct read of a whole list or to the
  * underlying read of an unbounded read-only range. Bounded ranges and
  * consuming appends do not establish this prefix. All intervening uses
- * and cleanups still have to preserve the source.
+ * and cleanups still have to preserve the source. Refuse a construction
+ * whose later part lends from the destination: compare the place of the
+ * part, and the backing of every loan it reads through, with the
+ * destination by the same comparison that finds a changing use.
  */
 export function fillPrefixes(body: Body, facts: mut<Facts>): void {
     design();

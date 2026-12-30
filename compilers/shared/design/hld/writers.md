@@ -53,7 +53,8 @@ or the promise is insufficient.
 ## Reusing native inspection documents
 
 The [shared command](../../../../cli/command/design/21-command.md#5-what-a-target-gives)
-owns one per-user cache of successful native inspection documents.
+owns one store of successful native inspection documents. It stands
+beside the installed packages.
 Apply the same rule to every reader, installation and package, including
 the standard libraries. A target determines what its tool reads and how
 to interpret its document. Shared owns the key, reuse decision, storage
@@ -63,7 +64,10 @@ document to reuse needs no cache entry.
 
 **Unit of reuse.** At the normal point of demand, resolve the selected
 module and package instance for the current request. Ask the reader for
-the inputs to one tool result. Reuse only that result. Bind it afresh
+the inputs to one tool result. Reuse only that result. Keep it in the form
+that the reader works with, without the fields that it never reads. A hit
+then neither starts the tool nor reads, parses and indexes what the tool
+printed. Bind it afresh
 under the current request, including qualification, version and format
 checks, input registration, diagnostics and original source sites.
 Never persist a Program id, a checked binding, a selection or a release
@@ -71,7 +75,10 @@ decision. A hit cannot make an absent installation available, avoid a
 required tool or restore check, authorize an invocation, or start a tool
 for an unused module.
 
-**Identity.** Use a versioned, unambiguous encoding of the following
+**Identity.** An entry has a question and inputs. The question is everything
+that is known before the tool runs. The inputs are the files and variables
+that the tool used, each with its contents. An entry applies if the question
+is the same text and every input has the same contents. Use a versioned, unambiguous encoding of the following
 inputs and a content digest. Preserve ordered lists. Sort sets and graph
 rows by their complete identities. Visit each resolved node once and
 record the directed edges, including cycles.
@@ -90,16 +97,38 @@ record the directed edges, including cycles.
   when neither original file changed. A complete conservative input set
   is sufficient. If the reader cannot account for the inputs, do the
   ordinary inspection without reading or publishing a reusable entry.
+- An entry keeps the digest of each input file, and its state: device, file
+  number, size, modification time and change time. A file in the recorded
+  state has the recorded contents and is not read again, because a write sets
+  the change time and no program can choose it. A file in another state is
+  read and its digest compared. Record no state whose change time is less
+  than two seconds old. For a folder compare the names in it. A file that
+  was absent is an input too. An entry stops to apply when it appears.
 
 | Reader | Inputs that must be accounted for |
 | --- | --- |
 | Mojo | The selected `mojo doc` input, package contents, imports and their resolution beside the source and through the actual include paths, toolchain and standard modules. The same operation serves a single file, an installed package and std. |
-| Rust | Inspect core and std under the actual toolchain, sysroot and target. For crates preserve the locked offline graph, package instances, features, Cargo configuration and native or generated inputs of [Rust part 6](../../../rust/design/hld/06-libraries.md). An unaccounted build script or procedural macro prevents reuse. |
-| C# | When reusing a metadata document, first validate the effective SDK project and restore state. Include the selected framework, assemblies and resolved reference closure. Keep missing and stale assembly diagnostics. |
+| Rust | Inspect core and std under the actual toolchain, sysroot and target. For crates preserve the part of the locked offline graph below the crate, package instances, features, Cargo configuration and native or generated inputs of [Rust part 6](../../../rust/design/hld/06-libraries.md). Inputs of the sources, of a build script and of a procedural macro are those that Cargo itself uses to decide whether it compiles a crate again. A build script that names none counts with every file of its package. |
+| C# | The reader reads the metadata of the assemblies itself. The store has the report of the source inspector: its inputs are the properties and the `Using` items of the evaluated projects, the C# sources of these projects and of the program, the compile references, the inspector, and the compiler and the version of the SDK. The evaluation of a project by MSBuild is never stored. Its answer can depend on every file, folder and variable of the computer. Keep missing and stale assembly diagnostics. |
 | JavaScript | Apply the same rule to any reusable reader document. Keep dependency resolution and source locations specific to this installation. |
 
-**Read and publication.** Keep the store private to the user, outside
-project inputs, generated output and published packages. A lookup checks
+**Place.** The store is `node_modules/.cache/tsonic` in the nearest
+`node_modules` at or above the folder of `tsonic.json` that contains
+`@tsonic/common`. Take the real folder of that `node_modules`. The packages of
+one workspace share it, and a project below uses that of its parent. Tsonic
+makes no other folder for it and writes nothing to the home folder of the
+user. The store is outside project inputs, generated output and published
+packages. It goes when `node_modules` goes. Any part of it can be deleted at
+any time. There is no command and no setting for it. Without such a
+`node_modules`, inspect without a store.
+
+An entry has the place `<target>/<package>/<version>/<digest>`. The digest is
+that of the package source, features and platform. A changed input or
+toolchain thereby replaces the entry in its place. On publication remove the
+versions of the same package that the current project does not use, so that
+the folder does not grow with each update.
+
+**Read and publication.** A lookup checks
 the complete identity, schema, length and content digest and validates
 the document through the normal reader. A missing, partial, incompatible
 or corrupt entry is a miss. Do not replay cached paths or diagnostics
@@ -108,7 +137,7 @@ effective inputs and a document independent of the old location.
 
 On a miss use the ordinary reader and its existing trust, execution and
 workspace limits. Rust probes and build products remain under
-`target/tsonic/read`. The shared store is the sole persistent reuse
+`target/tsonic/read`, which holds work in progress only. The shared store is the sole persistent reuse
 decision for the document. Do not maintain a second target index that
 can accept it independently. Cache no failure, incomplete output or
 answer with unreproducible diagnostics. Preserve the original tool failure
@@ -127,7 +156,7 @@ hosts. Count actual tool runs and compare selected declarations, registered
 inputs, findings with locations and output bytes. Include a fresh project
 using the same installation, two versions, an import cycle, a changed
 transitive file with preserved timestamps, a nearer import, removal,
-toolchain and std changes, changed flags, incomplete dependency knowledge,
+toolchain and std changes, a deleted store, changed flags, incomplete dependency knowledge,
 a failing tool, corrupt and interrupted writes and concurrent readers.
 An unchanged complete hit skips the expensive inspection. A changed
 dependency invalidates every affected document. An independent document

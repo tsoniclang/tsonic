@@ -190,7 +190,8 @@ export class Departures {
      * Keep the answer independent of projection and context sharing.
      *
      * Project each verified canGive prefix through its recorded links to the
-     * matching AppendRange.install and Store. Follow the proven direct or
+     * matching AppendRange.install, or to the copy of the first part of an
+     * Interpolate, and to its Store. Follow the proven direct or
      * conditional sources, including nested arms, without authorizing another
      * arm or a suffix. Give the store's selected reference only where certified.
      * Missing, conflicting or foreign links invalidate publication.
