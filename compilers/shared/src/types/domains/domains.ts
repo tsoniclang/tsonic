@@ -120,9 +120,9 @@ export const kindNominal = new Kind(new Builtin(12));
 export const kindInterface = new Kind(new Builtin(13));
 export const kindWildcard = new Kind(new Builtin(14));
 export const kindVariable = new Kind(new Builtin(15));
+export const kindApplication = new Kind(new Builtin(16));
 export const kindCondition = new Kind(new Builtin(17));
 export const kindBoundEntry = new Kind(new Builtin(18));
-export const kindApplication = new Kind(new Builtin(16));
 
 export function numeric(kind: Kind): NumericDomain | null {
     return kind.domain();

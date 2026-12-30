@@ -6,7 +6,6 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { defaultOf } from "../../names/bindings/arguments.js";
 import { headOf, typeParameters } from "../../names/bindings/inputs.js";
-import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type ImplicitlyCopyable, type borrow, type mut, type uint32, is, Error } from "../../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../../platform/list.js";

@@ -202,7 +202,6 @@ export class LiteralInput implements ImplicitlyCopyable {
     }
 
     fit(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId | null {
-        const syntax = context.bindings.syntax();
         const types = context.headers.types();
         const mark = reports.beginTrial();
         const value = fitNumber(context, this.node, this.destination.type, reports);

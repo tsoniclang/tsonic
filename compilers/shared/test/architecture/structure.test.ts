@@ -165,7 +165,10 @@ test("each syntax choice has a unique reader label", () => {
         }
     }
     assert.equal(labels.has("Using"), false);
-    assert.equal(labels.size, 121);
+    // Each entry is an Entry node. Only the list has a sequence label.
+    assert.equal(labels.has("ConstructorEntries"), true);
+    assert.equal(labels.has("ConstructorEntry"), false);
+    assert.equal(labels.size, 120);
 });
 
 test("standard spellings and their public domain labels are unique", () => {

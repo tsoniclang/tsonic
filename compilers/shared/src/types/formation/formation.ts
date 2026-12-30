@@ -21,7 +21,6 @@ import {
     kindInterface,
     kindNever,
     kindNominal,
-    kindStaticValue,
     kindString,
     kindSlice,
     kindUnsafeCell,
@@ -114,7 +113,12 @@ export class Types {
     private constants: PairIndex;
     equations: Equations;
     calculations: Calculations;
-    private predicates: PairIndex;
+    private equalities: PairIndex;
+    private claims: PairIndex;
+    private fieldSets: PairIndex;
+    private capabilities: PairIndex;
+    private conjunctions: PairIndex;
+    private alternativesOf: PairIndex;
     private texts: Names;
     private prefixes: PairIndex;
     private computations: PairIndex;
@@ -150,7 +154,12 @@ export class Types {
         this.constants = new PairIndex();
         this.equations = new Equations();
         this.calculations = new Calculations();
-        this.predicates = new PairIndex();
+        this.equalities = new PairIndex();
+        this.claims = new PairIndex();
+        this.fieldSets = new PairIndex();
+        this.capabilities = new PairIndex();
+        this.conjunctions = new PairIndex();
+        this.alternativesOf = new PairIndex();
         this.texts = createNames();
         this.prefixes = new PairIndex();
         this.computations = new PairIndex();
@@ -318,36 +327,34 @@ export class Types {
     }
 
     predicate(this: mut<Types>, condition: Predicate): TypeId {
-        let tag: uint32 = 0;
-        let key: uint32 = 0;
+        const index = this.count();
+        let known: uint32 | null;
         let term: TypeId | null = null;
         let open = false;
         let patterned = false;
         if (is<Equal>(condition)) {
             term = condition.expected;
+            known = this.equalities.insert(term.position, 0, index);
         } else if (is<Claim>(condition)) {
-            tag = 1;
             term = condition.contract;
+            known = this.claims.insert(term.position, 0, index);
         } else if (is<Fields>(condition)) {
-            tag = 2;
             term = condition.record;
+            known = this.fieldSets.insert(term.position, 0, index);
         } else if (is<Capability>(condition)) {
-            tag = 3;
-            key = condition.declaration.id.position;
+            known = this.capabilities.insert(condition.declaration.id.position, 0, index);
         } else {
-            tag = is<Together>(condition) ? 4 : 5;
             const terms = conditionTerms(condition);
-            key = terms.domain;
+            known = is<Together>(condition)
+                ? this.conjunctions.insert(terms.domain, terms.count, index)
+                : this.alternativesOf.insert(terms.domain, terms.count, index);
             open = terms.open;
             patterned = terms.patterned;
         }
         if (term !== null) {
-            key = term.position;
             open = this.open(term);
             patterned = this.patterned(term);
         }
-        const index = this.count();
-        const known = this.predicates.insert(tag, key, index);
         if (known !== null) {
             return new Id<TypeRow>(known);
         }

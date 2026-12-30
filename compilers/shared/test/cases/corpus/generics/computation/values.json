@@ -55,6 +55,75 @@
       ]
     },
     {
+      "rule": "A closed function application in an extent preserves argument order, domain, and result at every use.",
+      "cases": [
+        {
+          "name": "ordered-static-demands",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 55
+            }
+          ]
+        },
+        {
+          "name": "repeated-equal-demand",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 10
+            }
+          ]
+        },
+        {
+          "name": "boolean-static-domain",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "true",
+              "start": 162,
+              "end": 166,
+              "related": [
+                {
+                  "at": "A extends comptime<uint32>",
+                  "start": 55,
+                  "end": 81
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "extent-mismatch-negative",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "six",
+              "start": 463,
+              "end": 466,
+              "related": [
+                {
+                  "at": "values: float32[5]",
+                  "start": 245,
+                  "end": 263
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "rule": "A numeric argument cannot supply a static string parameter.",
       "cases": [
         {

@@ -254,7 +254,6 @@ export class Steps {
             return;
         }
         const site = context.bindings.syntax().span(value);
-        const row: TypedExpression = rows.expressions.at(id);
         const single = this.taker.writes && !nested;
         const copied =
             !nested &&
