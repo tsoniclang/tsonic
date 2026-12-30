@@ -84,6 +84,12 @@ export function literal(pattern: string, flags: string): Result {
 export function pairs(n: uint32): uint32 { return n / 2; }
 ```
 
+Check the library in its folder.
+
+```sh {project="marks"}
+npx tsonic check
+```
+
 Use a synchronous, nongeneric function that can run at compile time.
 Both inputs are read-only strings. The success value must be non-null
 constant data. `flags: true` selects the flag text for the diagnostic.
