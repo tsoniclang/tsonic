@@ -92,6 +92,11 @@ export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>)
         out.text("#[allow(unused_variables)]");
         out.line();
     }
+    // The author gives a first value that every path replaces before a read.
+    if (tree.unreadStart(id)) {
+        out.text("#[allow(unused_assignments)]");
+        out.line();
+    }
     functionSpelling(out, source.word);
 }
 

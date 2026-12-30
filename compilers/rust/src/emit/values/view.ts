@@ -2,7 +2,7 @@ import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
 import { Error, is } from "@platform/core";
 import { kindSlice } from "@types/domains/domains";
-import { Address, Builtin, type Expression, IfValue, TailValue } from "../../tree/expression.js";
+import { Address, Builtin, type Expression, IfValue, Method, TailValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 import { Forms, valueType } from "../types/typing.js";
@@ -30,7 +30,7 @@ export function lendArms(frame: mut<Frame>, node: Conditional<Use>): void {
     }
 }
 
-function lentArm(frame: mut<Frame>, page: Source, type: TypeId, value: ExpressionId): ExpressionId {
+function namedArm(frame: mut<Frame>, page: Source, type: TypeId, value: ExpressionId, optional: boolean): ExpressionId {
     const name = frame.fresh();
     const whole = valueType(frame.tree, new Forms(page.program, page.layout), type);
     if (whole === null) {
@@ -41,8 +41,12 @@ function lentArm(frame: mut<Frame>, page: Source, type: TypeId, value: Expressio
     frame.statement(new Assign(name, value));
     const block = frame.end();
     const stored = frame.tree.read(name);
-    const loan = frame.expression(new Address(stored, false, true));
+    const loan = frame.expression(optional ? new Method(stored, "as_ref") : new Address(stored, false, true));
     return frame.expression(new TailValue(block, loan));
+}
+
+function lentArm(frame: mut<Frame>, page: Source, type: TypeId, value: ExpressionId): ExpressionId {
+    return namedArm(frame, page, type, value, false);
 }
 
 // The present arm of a lent union gives a loan, so the fallback that owns its value lends it as well.
@@ -64,7 +68,12 @@ export function lentFallback(
     ) {
         return value;
     }
-    return lentArm(frame, page, type, value);
+    const fallback = page.body.expression(node.fallback.expression).type;
+    if (optionalPayload(page.program, fallback) === null) {
+        return lentArm(frame, page, type, value);
+    }
+    // The fallback can be null too. A stored loan already has the form of the present arm.
+    return storedView(page, node.fallback) ? value : namedArm(frame, page, fallback, value, true);
 }
 
 // Both arms have one form: a loan as soon as one of them is a loan.

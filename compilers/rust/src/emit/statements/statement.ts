@@ -135,7 +135,7 @@ import { assembleReceiver } from "../expressions/construction.js";
 import { enterRegion } from "../cleanup/entries.js";
 import { suspend, terminalAwait } from "../suspension/resume.js";
 import { bindValue, ownerValue, save, namedConstant } from "../expressions/places.js";
-import { extendPlace, replace } from "./stores.js";
+import { divides, extendPlace, replace } from "./stores.js";
 import { TraversalInput, close, deliver, loopTest, request, starts } from "./iteration.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constant } from "../values/constant.js";
@@ -151,7 +151,10 @@ export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef
         return;
     }
     frame.cross(id);
+    const inside = divides(page.body.statement(id).kind);
+    frame.enterBranch(inside);
     dispatch(frame, page, id);
+    frame.leaveBranch(inside);
 }
 
 function dispatch(frame: mut<Frame>, page: Source, id: StatementRef): void {
@@ -285,6 +288,7 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
         frame.statement(home);
     } else if (value !== null) {
         bindValue(frame, page, node.binding, value, true);
+        frame.startValue(node.binding);
     } else {
         const parameter = new Parameter(name, frame.type(page, node.binding));
         let declaration = new Local(parameter);
@@ -400,10 +404,13 @@ function writePatternCheck(frame: mut<Frame>, page: Source, id: StatementRef, no
 }
 
 function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Store<Use>): void {
+    const start = frame.unreadStart(node.place);
     const place = operand(frame, page, node.place);
     const condition = node.condition;
     if (condition === null) {
+        const reads: uint32 = start === null ? 0 : frame.tree.reads(start);
         testStore(frame, page, id, node, place);
+        frame.replaceStart(start, reads);
         return;
     }
     point(frame, page, condition.old);

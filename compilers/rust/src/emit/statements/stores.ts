@@ -1,14 +1,23 @@
 import { eventAt, handled, outcomesAt } from "../frame/events.js";
 import { signalReplacement, writtenSignal } from "@program/targets/control/bodies";
 import { proceed, splitSignal } from "./exits.js";
-import type { Location, Use } from "@program/targets/control/events";
+import type { ItemDelivery, Location, Suspension, Use } from "@program/targets/control/events";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { Optional, Part, Variable, type Grown } from "../../tree/expression.js";
 import { Prepared, entryBlock, onlyInstalls } from "../cleanup/entries.js";
 import { rowCount } from "@platform/list";
 import { type InstallValue } from "@program/targets/control/cleanup";
 import type { Source } from "../frame/source.js";
-import type { Store as WrittenStore, Update as WrittenUpdate } from "@core/bodies/statements";
+import {
+    Branch,
+    Choose,
+    Loop,
+    Protected,
+    type StatementKind,
+    Traversal,
+    type Store as WrittenStore,
+    type Update as WrittenUpdate,
+} from "@core/bodies/statements";
 import { BindingRef } from "@core/bodies/structure";
 import { location, markPlace } from "../expressions/places.js";
 import { Forms } from "../types/typing.js";
@@ -16,6 +25,11 @@ import { constant } from "../values/constant.js";
 import { Evaluate, Hold, Store } from "../../tree/statement.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { writeStored } from "../values/storage.js";
+
+// Whether parts of the statement run on some paths only.
+export function divides(node: StatementKind<Use, Suspension, ItemDelivery>): boolean {
+    return is<Branch<Use> | Choose<Use> | Loop<Use> | Traversal<Use, Suspension, ItemDelivery> | Protected>(node);
+}
 
 // A bare same-home transfer has no native store. Its installation
 // event is still consumed, including when it belongs to a general plan.

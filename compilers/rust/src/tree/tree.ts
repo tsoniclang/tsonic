@@ -161,6 +161,9 @@ export class Tree {
         this.enters(slot);
         if (this.bindings.at(slot).local !== null || this.liveFlag(slot)) {
             this.observed.insert(slot.position, 0, 1);
+            this.readCounts.extend(slot.position + 1);
+            const before = this.readCounts.at(slot.position);
+            this.readCounts.replace(slot.position, before + 1);
         }
         return this.expressions.add(new Variable(slot));
     }
@@ -222,6 +225,21 @@ export class Tree {
     reachThrough(this: mut<Tree>, place: Id<Expression>, loan: Id<Expression>): void {
         const whole = this.expressions.add(new Load(loan, true));
         this.lentPlaces.insert(place.position, 0, whole.position);
+    }
+
+    reads(id: Id<Binding>): uint32 {
+        return id.position < this.readCounts.count() ? this.readCounts.at(id.position) : 0;
+    }
+
+    private readCounts: Uint32Vector;
+    private unreadStarts: PairIndex;
+
+    leaveStart(this: mut<Tree>, id: Id<Binding>): void {
+        this.unreadStarts.insert(id.position, 0, 1);
+    }
+
+    unreadStart(id: Id<Binding>): boolean {
+        return this.unreadStarts.lookup(id.position, 0) !== null;
     }
 
     observedName(id: Id<Binding>): boolean {
@@ -415,6 +433,8 @@ export class Tree {
         this.declaredDepths = new Uint32Vector(0xffff_ffff);
         this.placeWrites = new Uint32Vector(0xffff_ffff);
         this.observed = new PairIndex();
+        this.readCounts = new Uint32Vector(0xffff_ffff);
+        this.unreadStarts = new PairIndex();
         this.references = new Uint32Vector(0xffff_ffff);
         this.receivers = new Uint32Vector(0xffff_ffff);
         this.elements = new Uint32Vector(0xffff_ffff);

@@ -1,4 +1,4 @@
-import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import {
     Assign,
     Declare,
@@ -25,7 +25,7 @@ import { environmentName } from "../../layout/environment.js";
 import { concat } from "../../platform/format.js";
 import { Forms, contentType } from "../types/typing.js";
 import type { Source } from "./source.js";
-import type { FinalizeAt, Guard, Location } from "@program/targets/control/events";
+import type { FinalizeAt, Guard, Location, Use } from "@program/targets/control/events";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
 import {
     type BindingRef,
@@ -105,6 +105,8 @@ export class Frame {
     private blocks: Uint32Vector;
     private pending: IdList<Statement>;
     private choices: uint32;
+    private branches: uint32;
+    private starts: PairIndex;
     private reservations: IdList<Statement>;
     private guardedSaves: PairIndex;
     private lentArms: PairIndex;
@@ -235,6 +237,8 @@ export class Frame {
         this.blocks = new Uint32Vector(0xffff_ffff);
         this.pending = new IdList<Statement>();
         this.choices = 0;
+        this.branches = 0;
+        this.starts = new PairIndex();
         this.reservations = new IdList<Statement>();
         this.guardedSaves = new PairIndex();
         this.lentArms = new PairIndex();
@@ -375,6 +379,42 @@ export class Frame {
     local(this: mut<Frame>, id: BindingRef): ExpressionId {
         const name = this.name(id);
         return this.tree.read(name);
+    }
+    enterBranch(this: mut<Frame>, inside: boolean): void {
+        if (inside) {
+            this.branches += 1;
+        }
+    }
+    leaveBranch(this: mut<Frame>, inside: boolean): void {
+        if (inside) {
+            this.branches -= 1;
+        }
+    }
+    startValue(this: mut<Frame>, id: BindingRef): void {
+        this.starts.insert(id.position, 0, this.branches);
+    }
+    // The local that this whole store reaches on every path from its declaration, before any read.
+    unreadStart(this: mut<Frame>, place: Use): Id<Binding> | null {
+        const location: borrow<Location | null> = place.place;
+        if (location === null || rowCount(location.path) !== 0) {
+            return null;
+        }
+        const root = location.root;
+        if (!is<BindingRef>(root)) {
+            return null;
+        }
+        const depth = this.starts.lookup(root.position, 0);
+        if (depth === null || depth !== this.branches) {
+            return null;
+        }
+        const name = this.name(root);
+        return this.tree.reads(name) === 0 ? name : null;
+    }
+    // A value or an ending that read the start after all leaves it as it is.
+    replaceStart(this: mut<Frame>, start: Id<Binding> | null, reads: uint32): void {
+        if (start !== null && this.tree.reads(start) === reads) {
+            this.tree.leaveStart(start);
+        }
     }
     openChoice(this: mut<Frame>): void {
         this.choices += 1;
