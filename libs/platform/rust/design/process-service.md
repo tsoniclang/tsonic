@@ -11,8 +11,8 @@ restoration attempt as normal slot teardown.
 
 TerminalState promises Send and Sync through Unsafe. The saved terminal
 record contains plain data. Every update enters the same lock, rejects a
-recursive entry, keeps the borrow within the grant and calls leave on
-the returned Grant in finally. Only the boolean result escapes. Final restoration has
+recursive entry and keeps the borrow within a named Grant. Its ordinary
+scope end releases the lock on either exit. Only the boolean result escapes. Final restoration has
 exclusive ownership after the last lease ends.
 
 In Rust keep a TerminalState in `slot(executor, make)` for rawMode. The service runs

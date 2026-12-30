@@ -23,8 +23,9 @@ travels by move and is disposed in place without interface conversion.
   orders both ends and owns failure cleanup. No empty check on read.
 * Threads.cs uses a non-reentrant grant over System.Threading.Lock.
   Return a Grant struct with one nullable reference to the Lock and
-  fail on reentry. Pass it by reference to wait. Clear the reference
-  on leave so disposing the grant cannot release a later acquisition.
+  fail on reentry. Pass it by reference to wait. Only Dispose releases
+  the grant. Clear the reference there so a repeated Dispose on the same
+  slot cannot release a later acquisition.
   Each WaitSet uses its own monitor. Bind it
   under that monitor on first wait to the held lock's stable identity.
   A lock starts with identity zero. Under its grant, assign a nonzero

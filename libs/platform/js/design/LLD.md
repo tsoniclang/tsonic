@@ -54,9 +54,13 @@ Applications use [`common:threads`](../../../common/README.md#running-work-on-an
 Use the bounded inputs in the external contract. The writer refuses a
 reachable start, submit, scope, spawn or join. The provider supplies
 no parallel operations. On the single executing thread, Lock.enter
-returns a Grant tied to this lock and throws on reentry. The mutable
-grant reaches WaitSet.wait as its base and key. Read the grant there
-without replacing it. A WaitSet remembers the first lock. A wait with
+throws on reentry before changing the lock. Reuse one private native
+grant per lock and track whether the lock is held. Each successful
+entry gives the caller a new noncopyable Grant tied to the lock. Its
+compiler-invoked drop hook alone releases the native grant. Keep the
+native grant and its release operation private so no earlier caller
+can release the next acquisition. WaitSet.wait lends the native grant
+exclusively by base and key without replacing it. A WaitSet remembers the first lock. A wait with
 another lock returns false. No other execution could notify a
 blocked waiter, so report this at wait with the grant still held.
 Notifications have no current waiter and save no signal.

@@ -1841,8 +1841,10 @@ spelling and a privileged version of a public operation play no role.
   lock. Grant declares a private read loan of Lock. The result of enter
   ties that loan to its receiver and the guard ties both loans to the state.
   Reentry fails with "The lock is already held" before a second
-  grant exists. Only the guard lends the grant exclusively to WaitSet.wait
-  and ends it once on the acquiring thread. Each threaded provider starts
+  grant exists. The grant has no public release operation. Its end is
+  the only release, including on failure or when a grant is used directly.
+  The guard owns it as a field and needs no release hook. WaitSet.wait
+  borrows the live grant exclusively and returns it to the same thread. Each threaded provider starts
   a lock with a zero identity word. On first wait, while holding the grant,
   assign it a nonzero identity from a process-wide 64-bit sequence advanced
   by compare and exchange. Never recycle a number. On exhaustion fail

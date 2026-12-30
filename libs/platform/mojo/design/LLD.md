@@ -428,8 +428,8 @@ replaces a pending body failure. Without one, resume the body exit.
 A Lock holds its gate and identity inline. Test the calling thread for
 reentry before returning a Grant that points to the borrowed lock.
 Fail on reentry. The pointer has the origin of the receiver and the
-loan keeps the lock in place. Release once, at leave or destruction,
-and wake only a registered waiter. No uncontended operation needs
+loan keeps the lock in place. Only destruction releases a grant.
+A moved grant transfers this obligation. Wake only a registered waiter. No uncontended operation needs
 a system call.
 The identity word starts at zero. On first wait use the process
 counter and compare and exchange to install a permanent nonzero number.

@@ -174,14 +174,10 @@ identity check retains the guard. Before taking the guard, resolve the
 lock identity under its grant. Reuse an installed number even when the
 process sequence has reached its last value. If no new number remains,
 return a failure without changing the grant or enrolling the waiter.
-Grant.leave releases once, and dropping a live grant must also relinquish
-its acquisition on the same thread.
-Mark small native functions called on every guard or cursor operation
-inline across the provider crate boundary. This includes both leave and
-the Drop implementation's drop method. A normal release takes the held guard and clears
-the holder exactly once. The subsequent drop observes the empty option.
-Keeping both bodies visible lets a release build remove that empty check
-without removing the live-grant fallback or the reentry check.
+Only Drop releases the acquisition, on the acquiring thread. When the
+guard is present, clear the holder under the lock and set the option
+to None in place. Avoid moving the guard out to end it. Mark the drop
+method inline across the provider crate boundary.
 
 For the scalar credential queries call the matching libc getuid,
 geteuid, getgid or getegid from a safe Tsonic function. Each accepts
