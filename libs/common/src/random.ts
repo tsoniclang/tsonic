@@ -39,8 +39,9 @@ class Samples {
 
     next(): uint64 {
         let guard = this.state.lock();
-        guard.value = wrappingAdd(guard.value, 0x9e37_79b9_7f4a_7c15);
-        return guard.value;
+        const next = wrappingAdd(guard.value, 0x9e37_79b9_7f4a_7c15);
+        guard.value = next;
+        return next;
     }
 }
 
