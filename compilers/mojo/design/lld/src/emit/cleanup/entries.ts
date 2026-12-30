@@ -3,6 +3,7 @@
  * Excludes: Determining liveness, invasively modifying the plan or rebuilding entry chains.
  */
 
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../../design.js";
 import { type Point, type BindingRef, samePoint } from "@core/bodies/structure";
 import { type Departure, EntryKey } from "@program/targets/control/events";
@@ -15,8 +16,8 @@ import { type uint32, type mut, is } from "@platform/core";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import { guard } from "./ends.js";
 
-/** [lld] Use body.cleanup(retained) once after choosing storage. Keep distinct replacement plans even in a scope with a null region. */
-export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
+/** [lld] Project once using retained bindings and the types requiring a planned end through a loan. Keep distinct replacement plans even in a scope with a null region. */
+export function projectCleanup(body: SelectedBody, retained: List<BindingRef>, through: Uint32Vector): Cleanup {
     design();
 }
 

@@ -9,7 +9,7 @@ import type { Block } from "../../tree/block.js";
 import type { Event, Arrival, Outcome, Departure, EntryKey, Outcomes } from "@program/targets/control/events";
 
 /** [lld] Select native protected regions by their supplied entries. For shared work emit one lexical copy per distinct native context. */
-/** [lld] Call body.cleanup(retained()) once. Preserve null regions, nonempty scope entries, local installations and all successors. */
+/** [lld] Call body.cleanup(retained(), null) once. Preserve null regions, nonempty scope entries, local installations and all successors. */
 export function projectCleanup(body: SelectedBody): Cleanup {
     design();
 }

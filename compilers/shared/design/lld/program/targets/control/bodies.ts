@@ -3,6 +3,7 @@
  * Excludes: Operation ids, a second call graph or target-specific control recovery
  */
 
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { design } from "../../../design.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
@@ -838,8 +839,8 @@ export class SelectedBody {
         design();
     }
 
-    /** [lld] Project the required native storage while preserving every semantic exit. */
-    cleanup(retained: List<BindingRef>): Cleanup {
+    /** [lld] Project native storage by binding and explicit ends of displaced values behind loans by closed type. Preserve every semantic exit. */
+    cleanup(retained: List<BindingRef>, through: Uint32Vector | null): Cleanup {
         design();
     }
 
