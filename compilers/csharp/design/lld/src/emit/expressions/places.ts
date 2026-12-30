@@ -28,6 +28,14 @@ export function addressable(source: Source, use: Use): boolean {
     design();
 }
 
+/** [lld]
+ * C# has no lambda over a member of a struct, or over an input that is a reference. A loan that such a holder stores
+ * leaves the holder first, and the lambda takes the copy. A place inside the holder itself is not changed here.
+ */
+export function outsideHolder(frame: mut<Frame>, source: Source, place: Location, value: uint32): uint32 {
+    design();
+}
+
 /** [lld] Use the existing loan or the selected backing for an already evaluated operand. Stabilize its owning slot when necessary. Snapshot only an independent value. The access to a cell or a block gives a reference and no place. Project it again at each use of the loan, because a copy would lose every later change. Never recreate a loan from lifetime evidence alone. */
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
