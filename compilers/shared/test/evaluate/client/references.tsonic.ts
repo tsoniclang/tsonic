@@ -253,6 +253,9 @@ class BoundSites implements Sites {
         this.site = new Span(new ModuleKey("app", "bounds", 0), 0, 1);
     }
 
+    operation(at: Origin): Span {
+        throw new Error("Unexpected arithmetic operation");
+    }
     index(row: Bound, at: Origin): Locations {
         return new Locations(this.site, this.site);
     }
