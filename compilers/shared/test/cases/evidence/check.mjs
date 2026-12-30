@@ -12,6 +12,11 @@ import { checkBodyForms } from "../../program/bodies.mjs";
 import { checkCatalog, checkingForms, definitions } from "./definitions.mjs";
 
 export function checkForms(cases) {
+    // The check looks at all cases together, so only the first part of a divided run does it.
+    const share = process.env.TSONIC_CASE_PART;
+    if (share && !share.startsWith("1/")) {
+        return "The first part checks the forms.";
+    }
     const input = JSON.stringify(cases.map(row => row.name));
     return execFileSync(process.execPath, [fileURLToPath(import.meta.url)], {
         cwd: fileURLToPath(new URL("../../../", import.meta.url)),
