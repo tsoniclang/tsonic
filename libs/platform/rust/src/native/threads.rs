@@ -83,19 +83,14 @@ pub struct Grant<'a> {
     held: Option<MutexGuard<'a, ()>>,
 }
 
-impl Grant<'_> {
-    #[inline]
-    pub fn leave(&mut self) {
-        if let Some(held) = self.held.take() {
-            self.lock.holder.store(0, Relaxed);
-            drop(held);
-        }
-    }
-}
-
 impl Drop for Grant<'_> {
     #[inline]
-    fn drop(&mut self) { self.leave(); }
+    fn drop(&mut self) {
+        if self.held.is_some() {
+            self.lock.holder.store(0, Relaxed);
+            self.held = None;
+        }
+    }
 }
 
 impl Lock {
@@ -166,12 +161,11 @@ mod tests {
         let granted = lock.enter().unwrap();
         assert!(lock.enter().is_err());
         drop(granted);
-        let mut granted = lock.enter().unwrap();
-        granted.leave();
         let next = lock.enter().unwrap();
-        drop(granted);
+        let moved = next;
         assert!(lock.enter().is_err());
-        drop(next);
+        drop(moved);
+        assert!(lock.enter().is_ok());
     }
 
     #[test]
@@ -180,13 +174,13 @@ mod tests {
         let first = Lock::new();
         let second = Lock::new();
         let _first = first.enter().unwrap();
-        let mut grant = second.enter().unwrap();
+        let grant = second.enter().unwrap();
         assert_eq!(first.identity(&counter).unwrap(), u64::MAX);
         assert!(second.identity(&counter).is_err());
         assert_eq!(second.identity.load(Relaxed), 0);
         assert_eq!(first.identity(&counter).unwrap(), u64::MAX);
         assert!(second.enter().is_err());
-        grant.leave();
+        drop(grant);
         assert!(second.enter().is_ok());
     }
 

@@ -67,9 +67,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Threads.cs",
-        229,
-        "b73c5a77e6bbe6a000c368db0ad62a5435f9e5f2c31e0c987e7ac20593ea8276",
-        "Claude and Ada, 31 December 2026, native owner interface and lock grant.",
+        227,
+        "9d53aebb1ee2d4c2ede57ac62a00ad44eaea84aa950126ee42d91c0fc659dd48",
+        "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant.",
     ],
     [
         "platform/csharp/src/native/WordAccess.cs",
@@ -122,8 +122,8 @@ const approved = [
     [
         "platform/js/src/native/threads.js",
         32,
-        "8161d5e7434a0f5ba3571375026a298d39fd2dbf1db50c65e60893eb10a94c7b",
-        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
+        "d22ea906a9d2a5c665ce3ad70cea63c154ecf89e7afaba86a0b21029b584cc84",
+        "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant.",
     ],
     [
         "platform/js/src/native/words.js",
@@ -187,9 +187,9 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/threads.mojo",
-        328,
-        "f4dc11c1c6f55faf37876b39211bd4f06234e32e9bfbc15bdeb60c739d2bfe35",
-        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
+        319,
+        "4c3fdcdc8bb9393c5c6fb85b1a44991a0c6350418b589c2779441e5f4c4fd9f8",
+        "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant.",
     ],
     [
         "platform/mojo/src/native/word_ops.mojo",
@@ -271,9 +271,9 @@ const approved = [
     ],
     [
         "platform/rust/src/native/threads.rs",
-        211,
-        "a9cce54a16c599cb1508c065b4619c4ddcf241f259719255e5844a7af7b86cbf",
-        "Claude and Ada, 31 December 2026, B-2872. Inline explicit and fallback releases of a grant.",
+        205,
+        "277270db5e037da411cea91c48a8801996a59872177f74bee83df79c96893798",
+        "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant.",
     ],
     [
         "platform/rust/src/native/word_ops.rs",

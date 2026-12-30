@@ -63,18 +63,9 @@ export declare class Lock implements Unsafe<Send>, Unsafe<Sync> {
     enter(): origins<Grant, this>;
 }
 
-attr(native({ binds: nativeGrant, category: "owner", release: "platform" }), {
-    leave: native({
-        receiver: { escapes: "no", writes: ["contents", "none"] },
-        thread: "any",
-        fails: false,
-        reenters: false,
-        requires: "nothing",
-    }),
-});
+attr(native({ binds: nativeGrant, category: "owner", release: "platform" }));
 export declare class Grant implements ThreadBound, MustNotSuspend {
     private readonly lock: borrow<Lock>;
-    leave(this: mut<Grant>): void;
 }
 
 // The first wait fixes the lock identity. A foreign lock returns false
