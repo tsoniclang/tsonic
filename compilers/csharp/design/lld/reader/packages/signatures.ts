@@ -8,7 +8,11 @@ export class Type {
     reference: boolean;
     value: boolean;
     definition: uint32;
-    parameter: boolean;
+    /** [lld] Keep the metadata distinction between a declaring type variable (VAR), a method variable (MVAR) and a concrete type, independently of the projected name. */
+    variable: string;
+    parameter(): boolean {
+        design();
+    }
     constructor(name: string) {
         design();
     }

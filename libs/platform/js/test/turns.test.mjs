@@ -120,22 +120,39 @@ test("beforeExit retires an unsupported wait and reports unfinished main only", 
     }
 });
 
-test("a wait keeps its grant and only the current grant can release a lock", () => {
+test("a failed wait keeps its grant and each lock reuses its own grant", () => {
     const waitSet = new WaitSet();
     const lock = new Lock();
     const first = lock.enter();
+
     assert.throws(() => lock.enter(), /already held/);
     assert.throws(() => waitSet.wait([first], 0), /only JavaScript thread/);
     assert.throws(() => lock.enter(), /already held/);
+
     const other = new Lock();
     const otherGrant = other.enter();
+    assert.notEqual(otherGrant, first);
     assert.equal(waitSet.wait([otherGrant], 0), false);
-    first.leave();
-    const second = lock.enter();
-    first.leave();
     assert.throws(() => lock.enter(), /already held/);
-    second.leave();
-    otherGrant.leave();
+    assert.throws(() => other.enter(), /already held/);
+
+    first.release();
+    const reacquired = lock.enter();
+    assert.equal(reacquired, first);
+    assert.throws(() => lock.enter(), /already held/);
+    assert.throws(() => other.enter(), /already held/);
+
+    reacquired.release();
+    const last = lock.enter();
+    assert.equal(last, first);
+    assert.throws(() => other.enter(), /already held/);
+
+    last.release();
+    otherGrant.release();
+
+    const otherReacquired = other.enter();
+    assert.equal(otherReacquired, otherGrant);
+    otherReacquired.release();
 });
 
 test("a cancelled claim can be retried and an occupied slot cannot be republished", () => {

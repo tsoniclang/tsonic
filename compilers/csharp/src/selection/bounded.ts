@@ -23,6 +23,11 @@ export function providerCall(program: Program, row: External, link: Supplier): b
             return true;
         }
     }
+    for (let i: uint32 = 0; i < row.signature.inputs.count; i += 1) {
+        if (platformOwner(program, program.input(program.at(row.signature.inputs, i)).type)) {
+            return true;
+        }
+    }
     // A job for a worker or for a scope has its own native form, also without a platform type beside it.
     for (let i: uint32 = 0; i < row.rules.parameterCount(); i += 1) {
         if (row.rules.parameter(i).executor !== null) {
@@ -199,7 +204,7 @@ function parameter(
         adapter.inputs.push(error);
         return token;
     }
-    if (clrHandle(program, id)) {
+    if (clrHandle(program, id) || (!isReceiver && transport(program, id) !== null)) {
         const handle = clrField(program, layout, id, input.content);
         if (handle === null || input.content.mutable()) {
             return null;
@@ -225,12 +230,7 @@ function parameter(
         // A lent struct needs a parameter by reference. By value the callee would hold a second owner.
         return (type.foreignValue && !input.content.owned() ? "&" : "") + owner.signature;
     }
-    const scalar = transport(program, id);
-    if (isReceiver || input.content.mutable() || scalar === null || !scalar.scalar) {
-        return null;
-    }
-    adapter.inputs.push(move(slot));
-    return metadata(scalar);
+    return null;
 }
 
 function resultOf(program: Program, layout: mut<Layout>, row: External): Transport | null {

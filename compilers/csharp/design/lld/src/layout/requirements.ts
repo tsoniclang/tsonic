@@ -25,6 +25,8 @@ export class Requirements {
     callbacks: DispatchRequest[];
     imported: Set<uint32>;
     required: NativeFields;
+    /** [lld] Count native invocations by adapter id when recording expressions. Discount a call-local use once. Only raw View and Edit consume the remaining count. */
+    retained: Map<uint32, uint32>;
     /** [lld] Element types needed by native operations and their actual load or store directions. */
     raw: Set<uint32>;
     loads: Set<uint32>;

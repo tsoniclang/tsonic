@@ -8,6 +8,8 @@ import type { Type } from "./type.js";
 /** [lld] Lexical C# block. Children are appended directly by the statement writer. */
 export class Block {
     readonly parent: uint32;
+    /** [lld] Whether the last appended statement leaves on every C# path. Empty blocks fall through. */
+    departs: boolean;
     nodes: uint32[];
     /** [lld] Targets are allocated only for nonlocal exits or a continue that must reach an explicit step. */
     label: string;
@@ -79,8 +81,6 @@ export class Routine {
     resumeOnClose: boolean;
     /** [lld] Set when a yield is added. C# takes a body for an iterator only when it contains one. */
     yields: boolean;
-    /** [lld] The calls of native members, in the order in which they were added. */
-    nativeCalls: uint32[];
     result: Type;
     attributes: Attribute[];
     captures: uint32[];
@@ -95,6 +95,7 @@ export class Routine {
     blocks: Block[];
     current: uint32;
 
+    /** [lld] Record the incoming statement's C# departure before moving it. Inspect only its direct child block facts. */
     add(this: mut<Routine>, item: owned<Statement>, site: Line): void {
         design();
     }
@@ -107,13 +108,8 @@ export class Routine {
         design();
     }
 
-    /** [lld] Append a finished operand prefix at the current evaluation point after preserving the earlier operands. Keep lexical compound statements intact. */
+    /** [lld] Append a finished operand prefix at the current evaluation point after preserving the earlier operands. Keep lexical compound statements intact. Transfer the departure fact for a nonempty prefix. */
     appendPrefix(this: mut<Routine>, child: uint32): void {
-        design();
-    }
-
-    /** [lld] Whether the last statement of the block leaves it on every way, by the rules of C#: a transfer, or a nested block, choice or try whose parts all leave. */
-    departs(block: uint32): boolean {
         design();
     }
 

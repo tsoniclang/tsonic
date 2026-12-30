@@ -18,12 +18,14 @@ import type { Type } from "./type.js";
 
 export class Block {
     readonly parent: uint32;
+    departs: boolean;
     nodes: uint32[];
     label: string;
     advance: string;
     advanceAt: uint32 | null;
     constructor(parent: uint32) {
         this.parent = parent;
+        this.departs = false;
         this.nodes = [];
         this.label = "";
         this.advance = "";
@@ -78,7 +80,6 @@ export class Routine {
     resumeOnClose: boolean;
     // C# takes a body for an iterator only when it contains a yield.
     yields: boolean;
-    nativeCalls: uint32[];
     result: Type;
     attributes: Attribute[];
     captures: uint32[];
@@ -98,6 +99,18 @@ export class Routine {
         if (is<Yield>(item)) {
             this.yields = true;
         }
+        let departs = is<Return | Raise | Break | Continue | Goto>(item);
+        if (is<BlockStatement>(item)) {
+            departs = this.blocks[item.block].departs;
+        } else if (is<If>(item)) {
+            departs = item.no !== null && this.blocks[item.yes].departs && this.blocks[item.no].departs;
+        } else if (is<Try>(item) && item.reader === null) {
+            const handled = item.handler === null || this.blocks[item.handler].departs;
+            departs =
+                (item.finalizer !== null && this.blocks[item.finalizer].departs) ||
+                (handled && this.blocks[item.body].departs);
+        }
+        this.blocks[this.current].departs = departs;
         this.statements.push(move(item));
         this.sites.push(site);
         this.blocks[this.current].nodes.push(index);
@@ -114,33 +127,13 @@ export class Routine {
     }
 
     appendPrefix(this: mut<Routine>, child: uint32): void {
+        if (this.blocks[child].nodes.len() !== 0) {
+            this.blocks[this.current].departs = this.blocks[child].departs;
+        }
         for (let i: uint32 = 0; i < this.blocks[child].nodes.len(); i += 1) {
             const index = this.blocks[child].nodes[i];
             this.blocks[this.current].nodes.push(index);
         }
-    }
-
-    // Whether control never reaches the end of the block, as C# itself decides it.
-    departs(block: uint32): boolean {
-        const nodes: borrow<uint32[]> = this.blocks[block].nodes;
-        if (nodes.len() === 0) {
-            return false;
-        }
-        const last: borrow<Statement> = this.statements[nodes[nodes.len() - 1]];
-        if (is<Return | Raise | Break | Continue | Goto>(last)) {
-            return true;
-        }
-        if (is<BlockStatement>(last)) {
-            return this.departs(last.block);
-        }
-        if (is<If>(last)) {
-            return last.no !== null && this.departs(last.yes) && this.departs(last.no);
-        }
-        if (!is<Try>(last) || last.reader !== null) {
-            return false;
-        }
-        const handled = last.handler === null || this.departs(last.handler);
-        return (last.finalizer !== null && this.departs(last.finalizer)) || (handled && this.departs(last.body));
     }
 
     leave(this: mut<Routine>): void {
@@ -172,7 +165,6 @@ export class Routine {
         this.gated = false;
         this.resumeOnClose = false;
         this.yields = false;
-        this.nativeCalls = [];
         this.attributes = [];
         this.captures = [];
         this.inputs = [];

@@ -183,6 +183,12 @@ a direct receiver is an address, an explicit parameter needs it
 and the result aliases the receiver. Suppress `in` for a Binding
 dispatch. Mutable views carry their address in the view itself.
 
+A proof can select a narrower generic instance than the expression
+that receives its result. For a single live arm project that arm at the
+argument. For a live subset accepted as a lent sum keep its descriptor.
+Invoke and protect the selected result in its own representation. Widen
+an owned result once on success before assigning the wider destination.
+
 Use the closed signature to choose a destination before writing
 arguments. Read-only sum inputs take `UnionLoan`. A typed place
 supplies the actual arm, an existing descriptor passes unchanged,

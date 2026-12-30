@@ -1,3 +1,7 @@
+import { kindNever } from "@types/domains/domains";
+import { sameStruct, tagged } from "../../layout/union.js";
+import { armType } from "../../layout/shape.js";
+import { deliverValue } from "../values/union.js";
 import { type Frame, loaded, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Call, type ExpressionKind, Read, Construct } from "@core/bodies/expressions";
@@ -44,7 +48,7 @@ import { Arrive } from "@program/targets/control/cleanup";
 import { ContentCall } from "../cleanup/general.js";
 import { Evaluate, Raise, Declare, Assign, Try, If } from "../../tree/statement.js";
 import { closePaused } from "../suspension/close.js";
-import { BindingRef, Observe, samePoint, type Point } from "@core/bodies/structure";
+import { BindingRef, Observe, samePoint, type ExpressionRef, type Point } from "@core/bodies/structure";
 import type { Selection } from "@program/targets/control/select";
 import { observe, save } from "./places.js";
 
@@ -66,6 +70,40 @@ export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invoc
 }
 
 export function invoke(
+    frame: mut<Frame>,
+    source: Source,
+    call: Call<Use, Invocation>,
+    values: uint32[],
+    id: ExpressionRef,
+): uint32 {
+    const entry = source.body.expression(id);
+    const destination = entry.type;
+    const kernel: borrow<Forward | Submissions | null> = entry.kernel;
+    const signature = call.target.signature;
+    // The closed instance can return just the members selected by a proof.
+    // Its result must survive the invocation cleanup in its own representation.
+    const narrow =
+        is<CallSignature>(signature) &&
+        signature.content.owned() &&
+        tagged(source.program, destination) &&
+        !sameStruct(source.program, signature.result, destination) &&
+        !source.program.types.kind(signature.result).same(kindNever)
+            ? signature.result
+            : null;
+    const home = frame.resultHome;
+    if (narrow !== null) {
+        frame.resultHome = null;
+        frame.type = armType(source.layout.shapes, narrow);
+    }
+    const ready = writeInvocation(frame, source, call, values, kernel);
+    frame.resultHome = home;
+    if (narrow !== null) {
+        return deliverValue(frame, source, narrow, destination, ready);
+    }
+    return ready;
+}
+
+function writeInvocation(
     frame: mut<Frame>,
     source: Source,
     call: Call<Use, Invocation>,

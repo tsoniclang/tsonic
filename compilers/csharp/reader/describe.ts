@@ -79,15 +79,17 @@ export class Library {
             this.items.push(head(source, path, scope.names, ownership));
             this.known.insert(path);
         }
-        const project = source.project && !dependency && !inherited;
-        if (project) {
+        const direct = !dependency && !inherited;
+        const project = source.project && direct;
+        // An explicit owner can bind the CLR identity without importing project members.
+        if (project || (direct && !ownership.isEmpty())) {
             const name = scope.names.name(path);
             let link = new Link(source.id, path, "", 0);
             link.unmanaged = scope.names.unmanaged(path);
             link.result = ownership;
             let definition = new SourceBinding(null, name, "class", 0, move(link));
             const stop = source.doc.limit(2, row, 4, 4);
-            for (let i = source.doc.get(2, row, 4); i < stop; i += 1) {
+            for (let i = source.doc.get(2, row, 4); project && i < stop; i += 1) {
                 if ((source.doc.get(4, i, 0) & 23) === 6) {
                     const field = source.doc.text(4, i, 1);
                     try {

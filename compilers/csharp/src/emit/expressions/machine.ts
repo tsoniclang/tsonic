@@ -10,7 +10,7 @@ import {
     OptionalElement,
     CollectionCall,
     Child,
-    Syntax,
+    placeStep,
     MachineUnit,
 } from "../../tree/expression.js";
 import { rowAt } from "@platform/list";
@@ -93,7 +93,7 @@ export function emitMachine(
     const place: borrow<Location | null> = rowAt(call.inputs, 0).place;
     const base = reached && place !== null ? outsideHolder(frame, source, place, values[0]) : values[0];
     if (method.owner === "Interior" && method.name === "Value") {
-        return frame.add(new Syntax(["", ".Value"], [base]));
+        return frame.add(placeStep(["", ".Value"], [base]));
     }
     let code = new MachineUnit(
         method,

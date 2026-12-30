@@ -26,6 +26,7 @@ export class Requirements {
     callbacks: DispatchRequest[];
     imported: Set<uint32>;
     required: NativeFields;
+    retained: Map<uint32, uint32>;
     raw: Set<uint32>;
     loads: Set<uint32>;
     stores: Set<uint32>;
@@ -38,6 +39,7 @@ export class Requirements {
         this.callbacks = [];
         this.imported = new Set<uint32>();
         this.required = new NativeFields();
+        this.retained = new Map<uint32, uint32>();
         this.raw = new Set<uint32>();
         this.loads = new Set<uint32>();
         this.stores = new Set<uint32>();
@@ -45,6 +47,10 @@ export class Requirements {
 
     record(this: mut<Requirements>, value: Expression, site: SourceSite, descriptor: boolean): void {
         this.runtime.expression(value);
+        if (is<Invoke>(value) && value.native) {
+            const count: uint32 = this.retained.get(value.method) ?? 0;
+            this.retained.set(value.method, count + 1);
+        }
         if (is<Reference>(value) && value.constant) {
             this.constants.insert(value.slot);
         } else if (is<View>(value) && value.own && !value.type.view) {

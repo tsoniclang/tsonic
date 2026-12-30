@@ -1,19 +1,19 @@
 export class Lock {
-    #held = null;
+    #grant = new Grant(this);
 
     enter() {
-        if (this.#held !== null) throw new Error("The lock is already held");
-        return this.#held = new Grant(this);
-    }
-
-    release(grant) {
-        if (this.#held === grant) this.#held = null;
+        if (this.#grant.held) throw new Error("The lock is already held");
+        this.#grant.held = true;
+        return this.#grant;
     }
 }
 
+// Only the provider can reach this object. The source owner calls
+// release at its end and cannot survive the next acquisition.
 export class Grant {
+    held = false;
     constructor(lock) { this.lock = lock; }
-    leave() { this.lock.release(this); }
+    release() { this.held = false; }
 }
 
 export class WaitSet {

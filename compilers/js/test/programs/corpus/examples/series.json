@@ -48,11 +48,6 @@
       ],
       "bindings": [
         {
-          "id": "4d9c3e192c3a48e5640fec77ccc39887",
-          "name": "reserve",
-          "specifier": "@tsonic/platform-js/src/native/loop.js"
-        },
-        {
           "id": "27b764e331bd0f66b538144518eceeea",
           "name": "changed",
           "specifier": "@tsonic/platform-js/src/native/loop.js"
@@ -60,6 +55,11 @@
         {
           "id": "1f3f2c5002c5378a19a9a802d0436e2c",
           "name": "watch",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "4d9c3e192c3a48e5640fec77ccc39887",
+          "name": "executorSlot",
           "specifier": "@tsonic/platform-js/src/native/loop.js"
         },
         {

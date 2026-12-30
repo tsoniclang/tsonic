@@ -384,7 +384,7 @@ class Probe : AsyncIterator<int>
     static async Task<int> Loop(Flow owner, Cursor<int> cursor, bool stop)
     {
         int total = 0;
-        await foreach (int item in cursor.ReadAsync(owner))
+        await foreach (int item in cursor.Take().ReadAsync(owner))
         {
             if (cursor.Live) throw new Exception("still owned");
             total += item;

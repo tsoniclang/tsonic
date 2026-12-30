@@ -308,8 +308,11 @@ original allocator and one release after all element ends. A view
 cannot free its owner. A call-local heap view uses the provider span.
 Only a range live across suspension borrows through a private MemoryManager<T>.
 It keeps the checked address and extent, exposes only the granted access and
-never frees the block. The bodies are written first. A call that keeps such
-a range marks its adapter with retainedRange, before the raw storage is printed. Its private manager pins through the original owner at the checked
+never frees the block. During construction count native invocations by adapter.
+Discount each call-local use once. A raw View or Edit with any remaining
+use sets retainedRange before the raw storage is printed. Read the count
+directly, without inspecting finished methods. Its private manager pins
+through the original owner at the checked
 byte displacement, releases that handle on failure or unpin, and owns no
 heap allocation. A managed view uses a slice of the retained memory.
 Check the byte interval in native width against the original memory before
