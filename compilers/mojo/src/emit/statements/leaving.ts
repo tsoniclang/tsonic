@@ -18,7 +18,7 @@ import { readInput, deliveredType } from "../expressions/places.js";
 import { Evaluate as Discard, If, Raise, Return, Variable, jumpBreak } from "../../tree/statement.js";
 import { ReturnSlot, holding, heldAs, type Frame } from "../frame/frame.js";
 import { finishStep } from "../suspension/resume.js";
-import { unionInput } from "../values/union.js";
+import { typedInput } from "../values/union.js";
 import { Binding } from "../../tree/binding.js";
 import { valueType } from "../types/typing.js";
 import { required, writeUse } from "../expressions/expression.js";
@@ -119,7 +119,7 @@ export function writeReturnValue(reading: Reading, frame: mut<Frame>, id: Statem
             const loan = !output.mode.owned() && !output.mode.mutable();
             const operand = loan ? readInput(reading, frame, result, observed) : observed;
             const given = is<Ordinary>(reading.body.form)
-                ? unionInput(frame, source, output.type, output.mode.owned(), operand)
+                ? typedInput(frame, source, output.type, output.mode.owned(), operand)
                 : observed;
             const held = heldAs(frame.link, output.type, output.mode);
             value = holding(frame.link, given, held);

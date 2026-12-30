@@ -16,7 +16,7 @@ import { type borrow, is, type uint32, type mut } from "@platform/core";
 import { CallSignature } from "@core/storage/signature";
 import { PackedValue, insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
 import { UnionBase, sharedPlace, armPlace } from "./unions.js";
-import { unionInput } from "../values/union.js";
+import { typedInput } from "../values/union.js";
 import {
     type ExpressionKind,
     Read,
@@ -31,13 +31,13 @@ import {
 import type { Invocation, Storage } from "@program/targets/control/bodies";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { kindUnion, kindArray, kindList } from "@types/domains/domains";
-import { widenValue, copiedArm, lentValue } from "../values/arm.js";
+import { copiedArm, lentValue } from "../values/arm.js";
 import type { Reading } from "../frame/source.js";
 import { rowAt, rowCount } from "@platform/list";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { fieldName, fieldAt } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
-import { scalar } from "../../layout/union.js";
+import { scalar, dispatched } from "../../layout/union.js";
 import { Reference, Subscript } from "../../tree/expression.js";
 import { constantOperand } from "../values/constant.js";
 import { movedOut, onward, still } from "../slots/moved.js";
@@ -363,14 +363,14 @@ export function savedOperand(
     if (fresh && (!held.same(heldValue) || sum)) {
         place = loanBacking(reading, frame, use, value);
     }
-    if (sum) {
+    if (sum || (!binding.mode.owned() && dispatched(reading.program.types.kind(binding.type)))) {
         const owner = backingOwner(reading, use);
         const source = owner === null ? reading.body.expression(use.expression).type : reading.body.binding(owner).type;
         if (reading.program.types.kind(source).same(kindUnion) && (fresh || !readCarrier(reading, use))) {
             const form = loanForm(reading.program, source, false);
             place = lentValue(frame.link, source, form, place);
         }
-        place = unionInput(frame, source, binding.type, false, place);
+        place = typedInput(frame, source, binding.type, false, place);
     }
     return save(reading, frame, id, place);
 }
@@ -408,10 +408,7 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
     }
     const type = reading.body.expression(use.expression).type;
     const target = reading.body.binding(owner).type;
-    const place =
-        !type.same(target) && reading.program.types.kind(target).same(kindUnion)
-            ? widenValue(frame.link, type, target, value)
-            : value;
+    const place = typedInput(frame, type, target, true, value);
     return save(reading, frame, owner, place);
 }
 
@@ -462,18 +459,18 @@ export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: 
     return movedOut(frame.link, node.type, value);
 }
 
-export function savedUnion(reading: Reading, use: Use): TypeId | null {
+export function savedType(reading: Reading, use: Use): TypeId | null {
     const saved = use.save === null ? backingOwner(reading, use) : use.save;
     if (saved === null) {
         return null;
     }
     const storage = reading.body.binding(saved);
-    return reading.program.types.kind(storage.type).same(kindUnion) ? storage.type : null;
+    const kind = reading.program.types.kind(storage.type);
+    return kind.same(kindUnion) || dispatched(kind) ? storage.type : null;
 }
 
 export function deliveredType(reading: Reading, use: Use): TypeId {
-    const sum = savedUnion(reading, use);
-    return sum === null ? reading.body.expression(use.expression).type : sum;
+    return savedType(reading, use) ?? reading.body.expression(use.expression).type;
 }
 
 export function deliveredRead(reading: Reading, use: Use): boolean {

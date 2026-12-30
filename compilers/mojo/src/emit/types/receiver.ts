@@ -4,7 +4,7 @@ import { IdList } from "@base/identity/list";
 import type { DeliveryKey } from "@core/storage/key";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { kindSlice } from "@types/domains/domains";
+import { kindCallable, kindSlice } from "@types/domains/domains";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import { type Expression, receiver, Subscript } from "../../tree/expression.js";
@@ -92,24 +92,57 @@ export function readView(
         subject = invoke1(link.tree, optional, subject);
         fields.append(integer(link.tree, number));
     }
+    const rows = link.names.callables.of(type);
     for (let i: uint32 = 0; i < count; i += 1) {
-        fields.append(i === number ? subject : link.tree.addExpression(absent));
+        fields.append(rowAt(rows, i).number === number ? subject : link.tree.addExpression(absent));
     }
     return invoke(link.tree, constructor, fields);
 }
 
+export function subject(
+    link: mut<Link>,
+    input: ExpressionId,
+    count: uint32,
+    number: uint32,
+    concrete: TypeId,
+): ExpressionId {
+    const slot = member(link.tree, input, field(count, number));
+    const view = count === 1 ? slot : method0(link.tree, slot, "value");
+    return link.program.types.kind(concrete).same(kindSlice) ? view : load(link.tree, view, true);
+}
+
 export function readSubject(link: mut<Link>, count: uint32, number: uint32, concrete: TypeId): ExpressionId {
     const self = link.tree.addExpression(receiver);
-    const slot = member(link.tree, self, field(count, number));
-    const view = count === 1 ? slot : method0(link.tree, slot, "value");
-    if (link.program.types.kind(concrete).same(kindSlice)) {
-        return view;
-    }
-    const value = load(link.tree, view, true);
+    const value = subject(link, self, count, number, concrete);
     return link.layout.loans.cell(concrete) ? holding(link, value, heldRead) : value;
 }
 
-// Function_a1b2c3d4(1, object): the value of a function type or of an interface. If a slice can be behind it, a count follows.
+// Rebuild the descriptor without changing its supplier or the lifetime of its payload.
+export function descriptor(
+    link: mut<Link>,
+    type: TypeId,
+    code: ExpressionId,
+    object: ExpressionId | null,
+    count: ExpressionId | null,
+): ExpressionId {
+    const form = valueType(link, type);
+    const callee = typeValue(link.tree, form);
+    if (link.program.types.kind(type).same(kindCallable) && !link.layout.functionObject(type)) {
+        return invoke1(link.tree, callee, code);
+    }
+    let payload = object;
+    if (payload === null) {
+        const binding = link.runtime(runtimeNoobject);
+        const empty = reference(link.tree, binding);
+        payload = invoke0(link.tree, empty);
+    }
+    if (!link.layout.views.counts(type)) {
+        return invoke2(link.tree, callee, code, payload);
+    }
+    const length = count ?? integer(link.tree, 0);
+    return invoke3(link.tree, callee, code, payload, length);
+}
+
 export function valueOf(
     link: mut<Link>,
     type: TypeId,
@@ -117,26 +150,11 @@ export function valueOf(
     object: ExpressionId,
     count: ExpressionId | null,
 ): ExpressionId {
-    const form = valueType(link, type);
-    const callee = typeValue(link.tree, form);
     const code = integer(link.tree, number);
-    if (!link.layout.views.counts(type)) {
-        return invoke2(link.tree, callee, code, object);
-    }
-    const zero = integer(link.tree, 0);
-    return invoke3(link.tree, callee, code, object, count ?? zero);
+    return descriptor(link, type, code, object, count);
 }
 
-// A function that has captured nothing.
 export function plainFunction(link: mut<Link>, type: TypeId, number: uint32): ExpressionId {
-    if (!link.layout.functionObject(type)) {
-        const form = valueType(link, type);
-        const callee = typeValue(link.tree, form);
-        const code = integer(link.tree, number);
-        return invoke1(link.tree, callee, code);
-    }
-    const binding = link.runtime(runtimeNoobject);
-    const callee = reference(link.tree, binding);
-    const nothing = invoke0(link.tree, callee);
-    return valueOf(link, type, number, nothing, null);
+    const code = integer(link.tree, number);
+    return descriptor(link, type, code, null, null);
 }

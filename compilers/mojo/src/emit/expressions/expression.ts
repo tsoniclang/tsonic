@@ -40,7 +40,7 @@ import { loanForm, loanValue } from "../../layout/loan.js";
 import { insideArray, fieldInput } from "../values/packed.js";
 import { UnionBase, armPlace, sharedPlace } from "./unions.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { unionInput, test, widen } from "../values/union.js";
+import { typedInput, test, widen } from "../values/union.js";
 import { typedAs, single, convert, arithmetic, relation, operands } from "../values/number.js";
 import { valueType, contentType } from "../types/typing.js";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -162,12 +162,7 @@ function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: bool
     }
     if (saved !== null) {
         const storage = reading.body.binding(saved);
-        const received =
-            storage.mode.owned() &&
-            !node.type.same(storage.type) &&
-            reading.program.types.kind(storage.type).same(kindUnion)
-                ? unionInput(frame, node.type, storage.type, true, observed)
-                : observed;
+        const received = storage.mode.owned() ? typedInput(frame, node.type, storage.type, true, observed) : observed;
         result = savedOperand(reading, frame, use, saved, received);
         if (is<Call<Use, Invocation>>(kind) && !samePoint(kind.invoke, use.observe)) {
             complete(reading, frame, kind.invoke);
@@ -869,7 +864,7 @@ function writeCall(
         if (formal !== null) {
             const actual = deliveredType(reading, input);
             const operand = formal.lent ? readInput(reading, frame, input, value) : value;
-            const delivered = unionInput(frame, actual, formal.type, formal.owned, operand);
+            const delivered = typedInput(frame, actual, formal.type, formal.owned, operand);
             args.append(actual.same(formal.type) ? callInput(reading, frame, node, input, delivered) : delivered);
         } else {
             args.append(callInput(reading, frame, node, input, value));
@@ -1026,7 +1021,7 @@ function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>,
             return null;
         }
         const source = deliveredType(reading, part.value);
-        const item = unionInput(frame, source, element, true, value);
+        const item = typedInput(frame, source, element, true, value);
         const name = frame.link.tree.bindings.add(new Binding(null));
         frame.statement(new Variable(name, form, item));
         const place = reference(frame.link.tree, name);

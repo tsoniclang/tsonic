@@ -1,14 +1,14 @@
+import type { Dispatch } from "@program/targets/selection/dispatch";
 import type { BodyList } from "@program/rows/body-list";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import type { SelectedKernels } from "@program/targets/control/select";
 import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { CallableConstant, type Constant, type ConstantId } from "@core/storage/constant";
+import { CallableConstant, type ConstantId } from "@core/storage/constant";
 import type {
     ClosureId,
     ClosureKey,
     DeliveryId,
-    DeliveryKey,
     ExternalId,
     ExternalKey,
     InstanceId,
@@ -61,14 +61,14 @@ function calledArrows(program: Program, order: OutputOrder): Uint32Vector {
     return move(result);
 }
 
-// What the values of each function type and of each interface can be. Within one type the numbers begin with 0.
+// What the values of each function type and of each interface can be. A supplier keeps its number across types.
 export class Callables {
     private rows: List<Callable>;
     // By type one more than its first and its last row, and by row one more than the next one of the same type.
     private heads: Uint32Vector;
     private ends: Uint32Vector;
     private rest: Uint32Vector;
-    // By closure, by constant and by delivery one more than its row.
+    // By closure, by constant and by delivery one more than its number.
     private closures: Uint32Vector;
     private constants: Uint32Vector;
     private deliveries: Uint32Vector;
@@ -89,36 +89,39 @@ export class Callables {
         this.readArms = zeros(program.types.count());
         const bodies: borrow<BodyList> = order.selection.facts.bodies;
         const called = calledArrows(program, order);
-        for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
-            const body = order.bodies.at(i);
-            if (body < bodies.instances) {
+        const dispatch: borrow<Dispatch> = order.selection.facts.dispatch;
+        for (let i: uint32 = 0; i < dispatch.count(); i += 1) {
+            const link = dispatch.callable(i);
+            if (link === null) {
                 continue;
             }
-            const id = new Id<ClosureKey>(body - bodies.instances);
-            if (called.at(id.position) !== 0) {
-                continue;
+            const supplier = link.supplier;
+            if (is<Id<ExternalKey>>(supplier)) {
+                if (order.selection.facts.index.external(supplier)) {
+                    this.add(link.type, supplier, bodies.count + supplier.position);
+                }
+            } else if (supplier < bodies.instances) {
+                if (order.selection.facts.index.body(supplier) || program.kernels.deviceOnly(supplier)) {
+                    this.add(link.type, new Id<InstanceKey>(supplier), supplier);
+                }
+            } else {
+                const id = new Id<ClosureKey>(supplier - bodies.instances);
+                if (called.at(id.position) === 0) {
+                    this.add(link.type, id, supplier);
+                    this.closures.replace(id.position, supplier + 1);
+                }
             }
-            this.add(program.closure(id).type, id);
-            this.closures.replace(id.position, rowCount(this.rows));
         }
-        for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
-            const id = new Id<DeliveryKey>(i);
-            if (!order.selection.facts.index.delivery(id)) {
-                continue;
-            }
-            this.add(program.delivery(id).seen, id);
-            this.deliveries.replace(i, rowCount(this.rows));
+        for (let edge: uint32 = 0; edge < dispatch.deliveryCount(); edge += 1) {
+            const id = dispatch.deliveryId(edge);
+            const type = dispatch.deliveryType(edge);
+            const position = id.position;
+            this.add(type, id, position);
+            this.deliveries.replace(position, position + 1);
             if (order.selection.facts.index.ownsDelivery(id)) {
-                this.owners.replace(i, 1);
+                this.owners.replace(position, 1);
             }
-        }
-        // Each selected delivery contributes once, after all its builds have supplied their access.
-        for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
-            if (this.deliveries.at(position) === 0) {
-                continue;
-            }
-            const delivery = program.delivery(new Id<DeliveryKey>(position));
-            const type = delivery.seen;
+            const delivery = program.delivery(id);
             const previous = this.readArms.at(type.position);
             if (previous === 0xffff_ffff) {
                 continue;
@@ -131,37 +134,24 @@ export class Callables {
             }
             this.readArms.replace(type.position, reads ? previous + 1 : 0xffff_ffff);
         }
-        for (let position: uint32 = 0; position < program.values(); position += 1) {
-            const key = new Id<Constant>(position);
-            if (!order.selection.facts.index.constant(key)) {
-                continue;
-            }
+        for (let i: uint32 = 0; i < order.selection.facts.index.constantCount(); i += 1) {
+            const key = order.selection.facts.index.constantAt(i);
             const constant = program.value(key);
-            if (!is<CallableConstant>(constant)) {
-                continue;
+            if (is<CallableConstant>(constant)) {
+                const target = constant.target;
+                const number = is<Id<InstanceKey>>(target) ? bodies.instance(target) : bodies.count + target.position;
+                this.constants.replace(key.position, number + 1);
             }
-            const target = constant.target;
-            if (
-                is<Id<InstanceKey>>(target) &&
-                !order.selection.facts.index.body(bodies.instance(target)) &&
-                !program.kernels.deviceOnly(target.position)
-            ) {
-                continue;
-            }
-            if (is<Id<ExternalKey>>(target) && !order.selection.facts.index.external(target)) {
-                continue;
-            }
-            this.add(constant.type, target);
-            this.constants.replace(position, rowCount(this.rows));
         }
     }
 
-    private add(this: mut<Callables>, type: TypeId, target: ClosureId | InstanceId | DeliveryId | ExternalId): void {
+    private add(
+        this: mut<Callables>,
+        type: TypeId,
+        target: ClosureId | InstanceId | DeliveryId | ExternalId,
+        number: uint32,
+    ): void {
         const last = this.ends.at(type.position);
-        let number: uint32 = 0;
-        if (last !== 0) {
-            number = rowAt(this.rows, last - 1).number + 1;
-        }
         appendRow(this.rows, new Callable(target, number));
         this.rest.append(0);
         const row = rowCount(this.rows);
@@ -173,11 +163,11 @@ export class Callables {
         this.ends.replace(type.position, row);
     }
 
-    private number(row: uint32): uint32 {
-        if (row === 0) {
+    private number(encoded: uint32): uint32 {
+        if (encoded === 0) {
             throw new Error("A function that was not found before");
         }
-        return rowAt(this.rows, row - 1).number;
+        return encoded - 1;
     }
 
     closure(id: ClosureId): uint32 {
@@ -217,7 +207,7 @@ export class Callables {
         return move(result);
     }
 
-    // The functions of a type, in the order of their numbers.
+    // The functions of a type, in selected link order.
     of(type: TypeId): List<Callable> {
         let result = createList<Callable>();
         for (let link = this.heads.at(type.position); link !== 0; link = this.rest.at(link - 1)) {

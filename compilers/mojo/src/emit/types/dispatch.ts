@@ -82,7 +82,7 @@ export const codeName = "code";
 // The call on a thread of its own, without the executor of a caller.
 export const launchName = "launch";
 // Beside the first element of a slice.
-const countName = "count";
+export const countName = "count";
 
 // A slot has a contract even when the output has no dispatch destination.
 export function requirement(link: Link, type: TypeId, position: uint32): CallSignature {
