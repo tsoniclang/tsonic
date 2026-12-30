@@ -1,9 +1,10 @@
+import { Host } from "@program/targets/control/bodies";
 import type { Input } from "@core/storage/signature";
 import { Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { createList, appendRow, type List, rowAt, rowCount } from "@platform/list";
 import type { Releasing } from "./release.js";
 import { PairIndex } from "@base/identity/pair-index";
-import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClosureId } from "@core/storage/key";
 import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/control/select";
@@ -26,11 +27,9 @@ export class CaptureConvention implements ImplicitlyCopyable {
 
 export class Environments {
     private readonly facts: borrow<Selection, selection>;
-    private ends: Uint32Vector;
     private plans: List<CaptureConvention>;
     private positions: PairIndex;
     constructor(selection: Selection) {
-        this.ends = zeros(selection.facts.bodies.count);
         this.plans = createList<CaptureConvention>();
         this.positions = new PairIndex();
         this.facts = selection;
@@ -52,9 +51,6 @@ export class Environments {
             const slot = rowAt(captures, i);
             const type = slot.type;
             const own = slot.content.owned();
-            if (own && this.facts.facts.index.release(type)) {
-                this.ends.replace(key.position, 1);
-            }
             if ((!own && !slot.content.mutable()) || reads.at(type.position) !== 0) {
                 read = true;
             }
@@ -82,8 +78,14 @@ export class Environments {
         }
         return rowAt(this.plans, position);
     }
-    needsEnd(id: ClosureId): boolean {
-        return this.ends.at(id.position) !== 0;
+    kept(id: ClosureId, position: uint32): boolean {
+        const number = this.facts.facts.bodies.closure(id);
+        if (!this.facts.facts.index.body(number)) {
+            return false;
+        }
+        const body = this.facts.body(number, new Host());
+        const capture = rowAt(body.signature.captures, position);
+        return body.binding(capture).storage.movesOutOfCapture;
     }
     functionObject(type: TypeId, outside: Outside): boolean {
         return outside.gives(type) || !this.facts.facts.environmentFree(type);

@@ -74,7 +74,7 @@ function environment(step: mut<Step>, statements: mut<IdList<Statement>>, id: Cl
         const pointer = applied(step.link, runtimeKnown, form, from);
         const all = load(step.link.tree, pointer, true);
         const field = member(step.link.tree, all, captureName(position));
-        if (step.link.layout.environments.needsEnd(id)) {
+        if (step.link.layout.environments.kept(id, position)) {
             const present = method0(step.link.tree, field, "there");
             let inside = new IdList<Statement>();
             if (numbered) {

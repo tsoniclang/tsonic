@@ -21,6 +21,7 @@ import {
     type Parameter,
     InteriorOrigin,
     readOrigin,
+    originChange,
     Type,
 } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
@@ -42,7 +43,7 @@ import type { Link } from "../frame/link.js";
 import { choiceArm, choiceType, makeChoice, readChoice, recordChoice, testChoice } from "../values/choice.js";
 import { boxedType, fieldValue, itemName, makeFields, readField, scheduledBox, takeName } from "../values/fields.js";
 import { ending, structForm } from "../releases/ending.js";
-import { loanType, loopParameter, valueType } from "./typing.js";
+import { changesLoans, loanType, loopParameter, valueType } from "./typing.js";
 
 // Lowering §30.1. Native optionals own each arm and its empty state.
 
@@ -181,6 +182,7 @@ function convert(link: mut<Link>, type: TypeId, result: Id<Type>, read: boolean)
 function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, companion: Id<Binding>, read: boolean): void {
     let fields = new IdList<StructField>();
     const native = !read && recordChoice(link, type);
+    const changes = changesLoans(link, type);
     const payload = native ? choiceType(link, type) : link.plain(intrinsicUInt32);
     fields.append(link.tree.fields.add(new StructField(native ? "payload" : "tag", payload)));
     let methods = new IdList<Method>();
@@ -201,6 +203,9 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
             if (pointer) {
                 const child = choiceArm(link, type, arm);
                 origins.append(link.plain(new InteriorOrigin("payload", false, false, child)));
+                if (count === 0 && changes) {
+                    origins.append(link.plain(originChange));
+                }
                 count += 1;
             }
             continue;
@@ -218,6 +223,9 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
             if (!read) {
                 const scheduled = boxed && scheduledBox(link, type);
                 origins.append(link.plain(new InteriorOrigin(itemName(arm), boxed, scheduled, null)));
+                if (count === 0 && changes) {
+                    origins.append(link.plain(originChange));
+                }
             }
             count += 1;
         }
@@ -237,6 +245,9 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     if (!read && count === 0) {
         const from = link.plain(readOrigin(0));
         origins.append(from);
+        if (changes) {
+            origins.append(link.plain(originChange));
+        }
     }
     const params = link.tree.types.run(origins);
     const result = read ? valueType(link, type) : link.tree.types.add(new Type(companion, params));
@@ -245,7 +256,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         methods.append(link.tree.methods.add(conversion));
     }
     const copies = link.program.implicit(type) ? copyWritten : copyNever;
-    let form = read ? new StructForm(true, false, copySilent, null, null) : structForm(link, type, copies);
+    let form = read ? new StructForm(true, changes, copySilent, null, null) : structForm(link, type, copies);
     if (read && count > 1) {
         form.readOrigins = count;
     }

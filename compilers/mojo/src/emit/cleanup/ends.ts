@@ -202,3 +202,13 @@ export function orderedEnd(
     const handler = frame.end();
     frame.statement(new Protect(body, new Handler(null, handler), null));
 }
+
+export function sampled(frame: Frame, key: Guard): ExpressionId {
+    for (let i = rowCount(frame.samples); i !== 0; i -= 1) {
+        const snapshot = rowAt(frame.samples, i - 1);
+        if (snapshot.key.scope.position === key.scope.position && snapshot.key.position === key.position) {
+            return snapshot.value;
+        }
+    }
+    return guard(frame, key);
+}

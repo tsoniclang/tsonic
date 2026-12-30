@@ -16,17 +16,17 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
         if (form.readOrigins !== 0) {
             parameter(text, originRead);
         }
-        for (let i: uint32 = 1; i < form.readOrigins; i += 1) {
-            text.out.text(", ");
-            parameter(text, readOrigin(i));
-            text.out.text(" = ");
-            text.out.text(originRead.name);
-        }
         if (form.readOrigins !== 0 && form.changes) {
             text.out.text(", ");
         }
         if (form.changes) {
             parameter(text, originChange);
+        }
+        for (let i: uint32 = 1; i < form.readOrigins; i += 1) {
+            text.out.text(", ");
+            parameter(text, readOrigin(i));
+            text.out.text(" = ");
+            text.out.text(originRead.name);
         }
         text.out.text("]");
     }

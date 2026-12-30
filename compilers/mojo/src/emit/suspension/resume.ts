@@ -307,3 +307,20 @@ export function childBlock(frame: mut<Frame>, before: uint32, body: Block): void
     frame.statement(new If(runs, body, null));
     frame.seal();
 }
+
+export function branch(frame: mut<Frame>, first: uint32, middle: uint32, arms: If): void {
+    if (first === frame.mark()) {
+        frame.statement(arms);
+        return;
+    }
+    const choice = frame.choice(arms.test);
+    let test = choice;
+    if (first !== middle) {
+        const resumeYes = returning(frame, first, middle);
+        test = binary(frame.link.tree, operatorOr, resumeYes, choice);
+    }
+    frame.begin();
+    frame.statement(new If(test, arms.yes, arms.no));
+    const body = frame.end();
+    childBlock(frame, first, body);
+}

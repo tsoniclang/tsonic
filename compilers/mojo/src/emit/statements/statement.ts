@@ -101,7 +101,7 @@ import {
     jumpBreak,
 } from "../../tree/statement.js";
 import { ActiveRow, FinalRoute, ReturnSlot, holding, heldAs, type Frame } from "../frame/frame.js";
-import { childBlock, returning, atEntry, freshPrefix, finishStep, offer } from "../suspension/resume.js";
+import { branch, childBlock, returning, atEntry, freshPrefix, finishStep, offer } from "../suspension/resume.js";
 import { unionInput } from "../values/union.js";
 import { counted, viewed } from "../adapters/view.js";
 import { Binding } from "../../tree/binding.js";
@@ -466,7 +466,6 @@ function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
 function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Branch<Use>): void {
     const test = required(reading, frame, node.test);
     const other = node.no;
-    const yesLive = reading.body.statement(node.yes).reachable;
     let noLive = other === null || reading.body.statement(other).reachable;
     const decision = node.test.decision;
     if (decision === null || !samePoint(decision, node.test.handoff)) {
@@ -478,17 +477,19 @@ function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node
         const branch: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).no;
         noLive = branch === null || !is<Impossible>(branch);
     }
-    if (!yesLive || !noLive) {
+    if (!reading.body.statement(node.yes).reachable || !noLive) {
         frame.statement(new Discard(test, false));
-        if (yesLive) {
+        if (reading.body.statement(node.yes).reachable) {
             writeStatement(reading, frame, node.yes);
         } else if (other !== null) {
             writeStatement(reading, frame, other);
         }
     } else {
+        const first = frame.mark();
         const yes = inside(reading, frame, node.yes);
+        const middle = frame.mark();
         const no = other === null ? null : inside(reading, frame, other);
-        frame.statement(new If(test, yes, no));
+        branch(frame, first, middle, new If(test, yes, no));
     }
     if (decision !== null) {
         complete(reading, frame, decision);

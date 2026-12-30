@@ -402,7 +402,7 @@ function endOf(dispatch: mut<Dispatch>, target: ClosureId | InstanceId | Deliver
         }
         const object = dispatch.part(objectName);
         const loop = dispatch.loop;
-        return endObject(dispatch.link, target, object, loop, false);
+        return endObject(dispatch.link, target, object, loop);
     }
     if (!is<Id<DeliveryKey>>(target) || !dispatch.link.names.callables.owns(target)) {
         return null;

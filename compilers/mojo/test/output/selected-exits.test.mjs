@@ -296,3 +296,64 @@ export function main(): void {
 `,
     );
 });
+
+test("a second yield resumes its own arm without repeating the branch test", () => {
+    check(
+        "resume-arm",
+        `
+import { record, notes } from "./boundary";
+function again(code: uint32): boolean { record(4); return code === 98; }
+function* values(s: owned<string>): Sequence<int32> {
+    for (const c of s) {
+        yield 1;
+        if (again(c.code)) yield 2;
+        else yield 3;
+    }
+}
+export function main(): void {
+    let all: int32 = 0;
+    for (const n of values("abé")) {
+        if (all > 13121) throw new Error("replayed");
+        all = all * 10 + n;
+    }
+    if (all !== 131213 || notes().len() !== 3) throw new Error("resumption");
+}
+`,
+    );
+});
+
+test("an old owner and the bypass arm share the prepared install", () => {
+    const source = `
+import { record, notes } from "./boundary";
+class Piece {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Piece>): void {
+        record(this.n);
+        if (this.n === 3) throw new Error("old");
+    }
+}
+function change(taken: boolean, n: int32): void {
+    let piece = new Piece(n);
+    if (taken) { const old = move(piece); }
+    record(8);
+    piece = new Piece(2);
+    record(piece.n + 10);
+}
+export function main(): void {
+    change(true, 1);
+    change(false, 1);
+    try { change(false, 3); }
+    catch (e) { if (e.message === "old") record(9); }
+    const log = notes();
+    if (log.len() !== 12 || log[0] !== 1 || log[1] !== 8 || log[2] !== 12 || log[3] !== 2 ||
+        log[4] !== 8 || log[5] !== 1 || log[6] !== 12 || log[7] !== 2 ||
+        log[8] !== 8 || log[9] !== 3 || log[10] !== 2 || log[11] !== 9) throw new Error("order");
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const code = files.find(file => file.path === "tsonic_program/app/entry.mojo").text;
+    const change = code.split("def change(")[1].split("\ndef ")[0];
+    assert.equal(change.match(/\bpiece = /g)?.length, 1, change);
+    assert.equal(runOutput(files, "shared-install"), "");
+});

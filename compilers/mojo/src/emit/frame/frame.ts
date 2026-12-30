@@ -4,7 +4,17 @@ import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import { samePoint, type ScopeRef, StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
 import { intrinsicRebind } from "../../tree/intrinsic.js";
-import { typeValue, load, integer, binary, type ExpressionId, member, method0, reference } from "./expression.js";
+import {
+    typeValue,
+    load,
+    integer,
+    binary,
+    truth,
+    type ExpressionId,
+    member,
+    method0,
+    reference,
+} from "./expression.js";
 import { wildcard } from "../types/typing.js";
 import { type Expression, Invoke, receiver } from "../../tree/expression.js";
 import { eventAt } from "./events.js";
@@ -19,7 +29,7 @@ import {
     type borrow,
     type owned,
 } from "@platform/core";
-import { If, type Statement, Variable, Inferred } from "../../tree/statement.js";
+import { Assign, If, type Statement, Variable, Inferred } from "../../tree/statement.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
@@ -122,10 +132,10 @@ export class Frame {
         return true;
     }
     kept(id: BindingRef): boolean {
-        return (
-            this.aliases.at(id.position) === 0 &&
-            (rowAt(this.storage, id.position).guarded || this.outer.at(id.position) !== 0)
-        );
+        if (this.aliases.at(id.position) !== 0) {
+            return this.body.binding(id).storage.movesOutOfCapture;
+        }
+        return rowAt(this.storage, id.position).guarded || this.outer.at(id.position) !== 0;
     }
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {
         const row = this.body.binding(id);
@@ -159,6 +169,14 @@ export class Frame {
         }
         const name = this.name(id);
         return reference(this.link.tree, name);
+    }
+    choice(this: mut<Frame>, test: ExpressionId): ExpressionId {
+        const name = this.link.tree.bindings.add(new Binding(null));
+        const initial = truth(this.link.tree, false);
+        this.prefix.append(this.link.tree.addStatement(new Inferred(name, initial, false)));
+        const selected = reference(this.link.tree, name);
+        this.statement(new Assign(selected, test));
+        return selected;
     }
     temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
         const name = this.link.tree.bindings.add(new Binding(null));

@@ -15,7 +15,7 @@ import { fixedCapture } from "./types/fixed.js";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { Binding } from "../tree/binding.js";
 import { conventionRead, Outcome, Parameter } from "../tree/type.js";
-import { load, method0, member, reference, type ExpressionId } from "./frame/expression.js";
+import { load, member, reference, type ExpressionId } from "./frame/expression.js";
 import { capturedInput, captureName } from "./types/environment.js";
 import { whichType, cellInput, inputForm, loopParameter, resultType } from "./types/typing.js";
 import { Id } from "@base/identity/id";
@@ -105,13 +105,8 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
             }
             const field = member(frame.link.tree, environment, captureName(i));
             const row = reading.body.binding(capture);
-            const closure = reading.body.id;
-            const value =
-                is<Id<ClosureKey>>(closure) && row.mode.owned() && frame.link.layout.environments.needsEnd(closure)
-                    ? method0(frame.link.tree, field, "at")
-                    : field;
             const held = heldAs(frame.link, row.type, row.mode);
-            const captured = exposed(frame.link, value, held);
+            const captured = exposed(frame.link, field, held);
             frame.bind(capture, captured);
         }
     }

@@ -17,7 +17,7 @@ import { passThrough, onFailure } from "../statements/exits.js";
 import type { Reading } from "../frame/source.js";
 import { rowAt, rowCount } from "@platform/list";
 import { If, Protect } from "../../tree/statement.js";
-import { applyChanges, orderedEnd, guard } from "./ends.js";
+import { applyChanges, orderedEnd, sampled } from "./ends.js";
 import type { Frame } from "../frame/frame.js";
 
 export function writeOrdered(
@@ -72,7 +72,7 @@ function suffix(
         orderedEnd(reading, frame, end, installation);
         if (flag !== null) {
             const body = frame.end();
-            const condition = guard(frame, flag);
+            const condition = sampled(frame, flag);
             frame.statement(new If(condition, body, null));
         }
         if (protect) {

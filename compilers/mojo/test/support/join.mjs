@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { cpSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { constants } from "node:os";
 import { fileURLToPath } from "node:url";
 import { buildMojo, limited, memoryCheck, scratch } from "./build.mjs";
 import { write } from "./program.mjs";
@@ -77,12 +78,14 @@ def blocks() -> Int:
 
 def left(before: Int):
     """Says how many blocks of the heap a call has left behind."""
+    _ = external_call["alarm", UInt32](UInt32(0))
     if blocks() != before:
         print("left", blocks() - before, flush=True)
 
 
 def begin(position: Int):
     print("call", position, flush=True)
+    _ = external_call["alarm", UInt32](UInt32(20))
 
 
 @no_inline
@@ -298,7 +301,8 @@ function given(value, type, name, unions) {
     if (!type.startsWith("UnionLoan")) {
         return {
             before: "var " + name + " = " + own + "(" + literal(value, own) + ")",
-            input: "Optional(lend(" + name + "))",
+            // The local owner lives through the call. Match its view to the exported ABI.
+            input: "rebind[" + type + "](Optional(lend(" + name + ")))",
             union: null,
         };
     }
@@ -580,6 +584,16 @@ function builtWithout(folder, rows, refused, options, outputs = []) {
                     refused.set(Number(i), "Mojo refuses it: " + text);
                 }
             }
+            // A failed generic expansion reports the error at main and the
+            // instantiating case in its diagnostic chain. Attribute only
+            // explicit instantiation failures in that chain.
+            if (refused.size === before && failure.output?.includes(": error: function instantiation failed")) {
+                for (const [, i] of failure.output.matchAll(
+                    /\/case_(\d+)(?:_(?:types|frames|constants)\.mojo|\/).*? note: function instantiation failed/g,
+                )) {
+                    refused.set(Number(i), "Mojo refuses it: function instantiation failed");
+                }
+            }
             if (refused.size === before) {
                 throw failure;
             }
@@ -619,7 +633,11 @@ function runEach(program, rows, refused, check) {
             throw new Error("the program ended with " + code + " before a call\n" + errors.slice(0, 4000));
         }
         const { i } = used[first - 1];
-        refused.set(i, "the program ended with " + code + " " + errors.slice(0, 300));
+        const reason =
+            code === 128 + constants.signals.SIGALRM
+                ? "call " + used[first - 1].position + " exceeded 20 seconds"
+                : "the program ended with " + code + " " + errors.slice(0, 300);
+        refused.set(i, reason);
         while (first < used.length && used[first].i === i) {
             first += 1;
         }

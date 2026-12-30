@@ -32,7 +32,6 @@ import type { Link } from "../frame/link.js";
 import { contentType, loopParameter, origin, pointerTo, storeType } from "./typing.js";
 
 export const objectName = "object";
-const provedName = "release_known";
 
 // The same capture position names a field at construction, on access and at release.
 export function captureName(position: uint32): string {
@@ -82,27 +81,20 @@ export function endsThrowing(link: Link, id: ClosureId): boolean {
 }
 
 // The same end of a block in a dispatch branch and at a known release.
-export function endObject(
-    link: mut<Link>,
-    id: ClosureId,
-    object: ExpressionId,
-    loop: ExpressionId | null,
-    proved: boolean,
-): Statement {
+export function endObject(link: mut<Link>, id: ClosureId, object: ExpressionId, loop: ExpressionId | null): Statement {
     const form = environmentType(link, id);
     const value = applied(link, runtimeTakeobject, form, object);
     if (!endsPlanned(link, id)) {
         return new Evaluate(value, false);
     }
-    const method = proved && endsThrowing(link, id) ? provedName : releaseName;
     if (loop === null || !endsLooped(link, id)) {
-        return new Evaluate(method0(link.tree, value, method), true);
+        return new Evaluate(method0(link.tree, value, releaseName), true);
     }
-    return new Evaluate(method1(link.tree, value, method, loop), true);
+    return new Evaluate(method1(link.tree, value, releaseName, loop), true);
 }
 
 // def release(deinit self): the captures with a planned release, the last one first.
-function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
+function releasing(link: mut<Link>, id: ClosureId): Method {
     let endings = new Endings();
     let inputs = new IdList<Parameter>();
     const loop = endsLooped(link, id) ? loopParameter(link, inputs) : null;
@@ -113,7 +105,7 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
             continue;
         }
         const name = captureName(position - 1);
-        if (link.layout.environments.needsEnd(id)) {
+        if (link.layout.environments.kept(id, position - 1)) {
             const self = link.tree.addExpression(receiver);
             const field = member(link.tree, self, name);
             const present = method0(link.tree, field, "there");
@@ -130,10 +122,10 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
     }
     const statements = endings.finish(link);
     const body = link.tree.block(statements);
-    const error = !proved && endsThrowing(link, id) ? link.runtimeType(runtimeFailure) : null;
+    const error = endsThrowing(link, id) ? link.runtimeType(runtimeFailure) : null;
     const parameters = link.tree.parameters.run(inputs);
     return new Method(
-        proved ? provedName : releaseName,
+        releaseName,
         conventionEnd,
         null,
         new Routine(parameters, new Outcome(null, error), body, false, null),
@@ -149,7 +141,7 @@ export function writeEnvironment(link: mut<Link>, id: ClosureId): void {
         const fieldType = slot.type;
         const mode = slot.content;
         const type = contentType(link, fieldType, mode);
-        const tracked = mode.owned() && link.layout.environments.needsEnd(id);
+        const tracked = mode.owned() && link.layout.environments.kept(id, position);
         const form = tracked ? storeType(link, type, true) : type;
         rows.append(link.tree.fields.add(new StructField(captureName(position), form)));
     }
@@ -158,12 +150,8 @@ export function writeEnvironment(link: mut<Link>, id: ClosureId): void {
     let methods = new IdList<Method>();
     const planned = endsPlanned(link, id);
     if (planned) {
-        const method = releasing(link, id, false);
+        const method = releasing(link, id);
         methods.append(link.tree.methods.add(method));
-        if (link.layout.environments.needsEnd(id) && endsThrowing(link, id)) {
-            const known = releasing(link, id, true);
-            methods.append(link.tree.methods.add(known));
-        }
     }
     const form = new StructForm(
         lends(link, id, false),
@@ -198,7 +186,7 @@ export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<
         const mode = row.content;
         const held = heldAs(frame.link, fieldType, mode);
         let value = holding(frame.link, values.at(i), held);
-        if (mode.owned() && frame.link.layout.environments.needsEnd(id)) {
+        if (mode.owned() && frame.link.layout.environments.kept(id, i)) {
             const form = contentType(frame.link, fieldType, mode);
             const kept = storeType(frame.link, form, true);
             const make = typeValue(frame.link.tree, kept);

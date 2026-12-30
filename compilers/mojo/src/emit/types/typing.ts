@@ -285,6 +285,10 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
         const name = link.names.structs.at(type).readName;
         if (name !== null && !link.inDevice()) {
             const binding = link.common(name);
+            if (changesLoans(link, type)) {
+                const changes = origin(link, true);
+                return link.typeOf2(binding, from, changes);
+            }
             return link.typeOf1(binding, from);
         }
     }
