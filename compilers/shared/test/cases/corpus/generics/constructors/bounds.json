@@ -191,17 +191,17 @@
           {"name": "comptime-and-typefn", "library": true, "accepted": []},
         {
           "name": "typefn-comptime-uint32-box", "library": true,
-          "refused": [{"code": "KIND02", "at": "Box", "start": 81, "end": 84, "related": [{"at": "F extends typefn<[comptime<uint32>]>", "start": 23, "end": 59}]}]
+          "refused": [{"code": "KIND02", "at": "Box", "start": 81, "end": 84, "related": [{"at": "Box", "start": 6, "end": 9}]}]
         },
           {"name": "a-type-parameter", "library": true, "accepted": []},
         {
           "name": "typefn-eq-stricter-string", "library": true,
-          "refused": [{"code": "KIND02", "at": "Stricter", "start": 145, "end": 153, "related": [{"at": "F extends typefn<[Eq<T>]>", "start": 90, "end": 115}]}]
+          "refused": [{"code": "KIND02", "at": "Stricter", "start": 145, "end": 153, "related": [{"at": "Eq<int32>", "start": 66, "end": 75}]}]
         },
           {"name": "a-class-and-one-number", "library": true, "accepted": []},
         {
           "name": "typefn-union-only-int32", "library": true,
-          "refused": [{"code": "KIND02", "at": "Only", "start": 100, "end": 104, "related": [{"at": "F extends typefn<[int32 | C]>", "start": 49, "end": 78}]}]
+          "refused": [{"code": "KIND02", "at": "Only", "start": 100, "end": 104, "related": [{"at": "X extends int32", "start": 22, "end": 37}]}]
         },
           {
           "name": "twice-the-same", "library": true,

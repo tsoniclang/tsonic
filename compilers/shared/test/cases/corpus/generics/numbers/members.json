@@ -14,7 +14,7 @@
         {"name": "another-bound-in-front", "library": true, "accepted": []},
         {
           "name": "clone-union-with-int16", "library": true,
-          "refused": [{"code": "BOUND01", "at": "int16", "start": 64, "end": 69, "related": [{"at": "Clone & (int32 | float64)", "start": 17, "end": 42}]}]
+          "refused": [{"code": "BOUND01", "at": "int16", "start": 64, "end": 69, "related": [{"at": "F extends Clone & (int32 | float64)", "start": 7, "end": 42}]}]
         }
       ]
     },

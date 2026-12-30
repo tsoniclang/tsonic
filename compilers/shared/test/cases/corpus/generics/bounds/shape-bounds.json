@@ -34,7 +34,7 @@
         {"name": "alias-of-no-record", "library": true, "accepted": []},
         {
           "name": "alias-int32-wrong-type", "library": true,
-          "refused": [{"code": "BOUND01", "at": "int16", "start": 56, "end": 61, "related": [{"at": "I", "start": 5, "end": 6}]}]
+          "refused": [{"code": "BOUND01", "at": "int16", "start": 56, "end": 61, "related": [{"at": "F extends I", "start": 23, "end": 34}]}]
         },
         {
           "name": "method-that-asks-for-more-fields", "library": true,

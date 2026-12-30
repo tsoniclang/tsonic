@@ -22,7 +22,7 @@
         {"name": "a-class-beside-a-number", "library": true, "accepted": []},
         {
           "name": "neither-class-nor-number", "library": true,
-          "refused": [{"code": "BOUND01", "at": "B", "start": 117, "end": 118, "related": [{"at": "A | int32", "start": 43, "end": 52}]}]
+          "refused": [{"code": "BOUND01", "at": "B", "start": 117, "end": 118, "related": [{"at": "T extends A | int32", "start": 33, "end": 52}]}]
         },
         {
           "name": "a-parameter-with-a-bound-is-no-constructor-for-every-type", "library": true,
@@ -87,7 +87,7 @@
         {"name": "two-shapes", "library": true, "accepted": []},
         {
           "name": "shape-choice-nonmatching-field", "library": true,
-          "refused": [{"code": "BOUND01", "at": "BadShape", "start": 97, "end": 105, "related": [{"at": "{ n: int32 } | { n: string }", "start": 17, "end": 45}]}]
+          "refused": [{"code": "BOUND01", "at": "BadShape", "start": 97, "end": 105, "related": [{"at": "F extends { n: int32 } | { n: string }", "start": 7, "end": 45}]}]
         }
       ]
     }
