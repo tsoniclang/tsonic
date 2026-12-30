@@ -47,7 +47,7 @@ import { Use, slotOf, useEnd, usePut, useRead, useTake, type Verified } from "..
 import { ClosureBuild } from "../../../core/operations/build.js";
 import { type Target } from "../../../core/operations/call.js";
 import { Compare, Compute } from "../../../core/operations/compute.js";
-import { Advance, Choose, Element, Scalar } from "../../../core/operations/control.js";
+import { Advance, Choose, Element, Loop, Scalar } from "../../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
 import { ElementStep, Place, type PlaceId } from "../../../core/storage/place.js";
@@ -661,6 +661,31 @@ export class Homes {
                 }
             }
         }
+    }
+
+    lastSupport(code: Verified, points: PointUses, key: Id<Use>): boolean {
+        const use = code.use(key);
+        const site = use.site;
+        if (!is<Id<OperationRow>>(site) || use.until.count !== 0) {
+            return false;
+        }
+        let block = this.outline.spot(site).block;
+        while (block !== 0) {
+            const parent = new Id<OperationRow>(this.outline.owner(block) - 1);
+            if (is<Loop>(code.body.row(parent).operation)) {
+                return false;
+            }
+            block = this.outline.spot(parent).block;
+        }
+        const support = points.supporting(key);
+        for (let i: uint32 = 0; i < support.count(); i += 1) {
+            const slot = support.at(i);
+            const state = this.state(slot);
+            if (state.demands !== 1 || state.suspended || state.captured || state.escapes || state.partial) {
+                return false;
+            }
+        }
+        return true;
     }
 
     state(slot: SlotId): borrow<SlotState, this> {

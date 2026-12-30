@@ -9,12 +9,23 @@ function selected(api, source, name, expected) {
     const binding = text.split("\n").find(line => /^b\d+ /.test(line) && line.includes(' name="' + name + '" '));
     assert.ok(binding, source);
     const root = binding.split(" ")[0];
+    // Handler and finalizer rows need not be numbered in source order.
+    const positions = new Map(
+        Array.from(text.matchAll(/^x(\d+) \{site=\{[^}]* start=(\d+)/gm), m => [m[1], Number(m[2])]),
+    );
     const answers = Array.from(
-        text.matchAll(/expression=x(\d+) access=(CopyValue|Lend|MoveValue) mode=\{[^}]*\} place=\{root=(b\d+) path=/g),
+        text.matchAll(
+            /expression=x(\d+) access=(CopyValue|Lend|MoveValue) mode=\{access=(\w+)\} place=\{root=(b\d+) path=.*? last=(true|false)/g,
+        ),
     )
-        .filter(m => m[3] === root)
-        .sort((a, b) => Number(a[1]) - Number(b[1]))
-        .map(m => m[2]);
+        .filter(m => m[4] === root)
+        .sort((a, b) => positions.get(a[1]) - positions.get(b[1]))
+        .map(m => {
+            assert.ok(positions.has(m[1]));
+            if (m[2] === moved) assert.equal(m[5], "true", source);
+            if (m[2] === lend) assert.equal(m[3], "Read", source);
+            return m[2];
+        });
     assert.deepEqual(answers, expected, source);
     return api.textBinding(body, Number(root.slice(1))).storage;
 }

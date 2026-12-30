@@ -43,7 +43,7 @@ import { Widen } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
 import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
-import { Advance, Element, Loop, Scalar } from "../../../core/operations/control.js";
+import { Advance, Element, Scalar } from "../../../core/operations/control.js";
 import type { OperationRow } from "../../../core/operations/operation.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
@@ -560,31 +560,6 @@ export class Observations {
         return new ExpressionRef(this.owner, id.position);
     }
 
-    private finalUse(key: Id<Use>): boolean {
-        const use = this.code.use(key);
-        const site = use.site;
-        if (!is<Id<OperationRow>>(site) || use.until.count !== 0) {
-            return false;
-        }
-        let block = this.homes.outline.spot(site).block;
-        while (block !== 0) {
-            const parent = new Id<OperationRow>(this.homes.outline.owner(block) - 1);
-            if (is<Loop>(this.code.body.row(parent).operation)) {
-                return false;
-            }
-            block = this.homes.outline.spot(parent).block;
-        }
-        const support = this.points.supporting(key);
-        for (let i: uint32 = 0; i < support.count(); i += 1) {
-            const slot = support.at(i);
-            const state = this.homes.state(slot);
-            if (state.demands !== 1 || state.suspended || state.captured || state.escapes || state.partial) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     // A new value needs an address before it can be lent. A mutable
     // loan itself prevents Fillers from treating this home as unchanged.
     private producedHome(ref: ExpressionRef, slot: SlotId | null): BindingRef | null {
@@ -884,6 +859,19 @@ export class Observations {
         return keys.count() === 0;
     }
 
+    private timing(child: Child, saved: BindingRef | null, discarded: boolean): UsePoints {
+        const ref = child.expression;
+        const observed = this.point(this.observation(ref, saved, discarded));
+        const test = child.decision;
+        return new UsePoints(
+            observed,
+            saved,
+            this.point(child.take),
+            test === null ? null : this.point(test),
+            child.convert === null ? null : this.point(child.convert),
+        );
+    }
+
     use(child: Child): ChildUse {
         const ref = child.expression;
         const keys = this.points.takes(ref);
@@ -901,7 +889,7 @@ export class Observations {
             if (use.action.same(useTake)) {
                 mode = use.access;
             }
-            const final = this.finalUse(key);
+            const final = this.homes.lastSupport(this.code, this.points, key);
             last = last && final;
             for (let j: uint32 = 0; j < use.support.count; j += 1) {
                 const right = this.code.support(this.code.at(use.support, j));
@@ -986,15 +974,13 @@ export class Observations {
             last = last && rowCount(support) === 0;
         }
         const discarded = this.discarded(ref);
-        const observed = this.point(this.observation(ref, saved, discarded));
-        const test = child.decision;
-        const times = new UsePoints(
-            observed,
-            saved,
-            this.point(child.take),
-            test === null ? null : this.point(test),
-            child.convert === null ? null : this.point(child.convert),
-        );
+        const times = this.timing(child, saved, discarded);
+        if (is<Lend>(action) && mode.owned()) {
+            mode = readPassing;
+        }
+        if (is<MoveValue>(action) && place !== null && mode.owned() && rowCount(support) === 0) {
+            last = true;
+        }
         const locations = new Backing(
             this.place(ref),
             this.selectors(place),
