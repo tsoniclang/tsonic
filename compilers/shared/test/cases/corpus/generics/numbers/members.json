@@ -11,9 +11,10 @@
           "name": "numbers-and-a-record", "library": true,
           "refused": [{ "code": "KIND01", "at": "int32 | float64 | P", "start": 44, "end": 63, "related": [] }]
         },
+        {"name": "another-bound-in-front", "library": true, "accepted": []},
         {
-          "name": "another-bound-in-front", "library": true,
-          "refused": [{ "code": "KIND01", "at": "N", "start": 55, "end": 56, "related": [] }]
+          "name": "clone-union-with-int16", "library": true,
+          "refused": [{"code": "BOUND01", "at": "int16", "start": 64, "end": 69, "related": [{"at": "Clone & (int32 | float64)", "start": 17, "end": 42}]}]
         }
       ]
     },

@@ -80,12 +80,13 @@
       ]
     },
     {
-      "rule": "constructor identities survive equal expanded signatures; inference cannot invert an erased alias or guess a head",
+      "rule": "Forwarding aliases preserve a constructor. Inference needs one whole nominal head and cannot invert an erased alias.",
       "cases": [
         { "name": "constructor-identities-survive-equal-expanded-1", "accepted": true },
+        {"name": "constructor-identities-survive-equal-expanded-2", "accepted": true},
         {
-          "name": "constructor-identities-survive-equal-expanded-2",
-          "refused": [{ "code": "CALL06", "at": "consume(value)", "start": 128, "end": 142, "related": [{ "at": "F extends typefn<1>", "start": 51, "end": 70 }] }]
+          "name": "different-inferred-heads", "library": true,
+          "refused": [{"code": "CALL06", "at": "new Cell<int32>()", "start": 174, "end": 191, "related": [{"at": "new Box<int32>()", "start": 156, "end": 172}]}]
         },
         {
           "name": "constructor-identities-survive-equal-expanded-3",
@@ -96,8 +97,12 @@
           "refused": [{ "code": "KIND02", "at": "Narrow", "start": 164, "end": 170, "related": [{ "at": "X extends Clone", "start": 103, "end": 118 }] }]
         },
         {
-          "name": "distinguish-constructor-arguments-with-identical-bodies", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 121 }]
+          "name": "distinguish-constructor-arguments-with-identical-bodies", "library": true,
+          "refused": [{"code": "BIND01", "at": "pick", "start": 213, "end": 217, "related": [{"at": "pick", "start": 165, "end": 169}]}]
+        },
+        {
+          "name": "different-nominal-heads", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 121}]
         }
       ]
     },

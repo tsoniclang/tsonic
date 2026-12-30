@@ -21,13 +21,21 @@
       ]
     },
     {
-      "rule": "A type constructor is found as it is written in a claim.",
+      "rule": "A claim fixes the constructor first. Otherwise a whole nominal head of the promised arity can supply it.",
       "cases": [
         { "name": "constructor", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
         { "name": "constructor-of-another-class", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }] },
         {
-          "name": "never-from-the-value", "library": true,
-          "refused": [{ "code": "CALL06", "at": "made(new Box<int32>(4))", "start": 188, "end": 211, "related": [{ "at": "F extends typefn<1>", "start": 96, "end": 115 }] }]
+          "name": "never-from-the-value", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "cannot-infer-which-hole", "library": true,
+          "refused": [{"code": "CALL06", "at": "made(new Pair<int32, string>())", "start": 126, "end": 157, "related": [{"at": "F extends typefn<1>", "start": 34, "end": 53}]}]
+        },
+        {
+          "name": "explicit-hole-determines-head", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
         }
       ]
     },

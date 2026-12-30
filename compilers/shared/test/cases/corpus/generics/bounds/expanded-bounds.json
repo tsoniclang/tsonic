@@ -19,9 +19,10 @@
           "name": "only-one-number-is-left", "library": true,
           "refused": [{ "code": "KIND01", "at": "N", "start": 119, "end": 120, "related": [] }]
         },
+        {"name": "a-class-beside-a-number", "library": true, "accepted": []},
         {
-          "name": "a-class-beside-a-number", "library": true,
-          "refused": [{ "code": "KIND01", "at": "N", "start": 188, "end": 189, "related": [] }]
+          "name": "neither-class-nor-number", "library": true,
+          "refused": [{"code": "BOUND01", "at": "B", "start": 117, "end": 118, "related": [{"at": "A | int32", "start": 43, "end": 52}]}]
         },
         {
           "name": "a-parameter-with-a-bound-is-no-constructor-for-every-type", "library": true,
@@ -83,9 +84,10 @@
       "rule": "a record that is left after the expansion is a shape",
       "cases": [
         { "name": "two-equal-shapes", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+        {"name": "two-shapes", "library": true, "accepted": []},
         {
-          "name": "two-shapes", "library": true,
-          "refused": [{ "code": "KIND01", "at": "P | { n: string }", "start": 44, "end": 61, "related": [] }]
+          "name": "shape-choice-nonmatching-field", "library": true,
+          "refused": [{"code": "BOUND01", "at": "BadShape", "start": 97, "end": 105, "related": [{"at": "{ n: int32 } | { n: string }", "start": 17, "end": 45}]}]
         }
       ]
     }
