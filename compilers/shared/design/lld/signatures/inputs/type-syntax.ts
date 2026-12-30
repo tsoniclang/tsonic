@@ -22,6 +22,12 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ValueRequirements } from "../../types/relations/requirements.js";
 
+// [lld] Only the literal this: void marker on a named interface requirement
+// drops the receiver. It leaves the implementing self type in the result.
+export function staticRequirement(syntax: Syntax, definition: NodeId): boolean {
+    design();
+}
+
 export class Annotations {
     loans: LoanPositions;
 
