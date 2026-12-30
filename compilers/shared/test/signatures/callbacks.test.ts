@@ -32,6 +32,9 @@ function operation(text: string, ...rows: ReturnType<typeof overlaps>[]) {
     assert.ok(admitAttributes(bindings, reports));
     const headers = resolveHeaders(bindings, reports);
     assert.ok(headers, text);
+    if (!reports.hasErrors() && headers.taskCount() !== 0) {
+        assert.ok(headers.validate(bindings, reports) || reports.hasErrors());
+    }
     if (reports.hasErrors()) {
         return reports.rejection(bindings.syntax()).diagnostics.map(row => row.code);
     }

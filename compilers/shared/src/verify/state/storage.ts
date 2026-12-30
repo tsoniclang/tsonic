@@ -486,17 +486,20 @@ export class Storage {
         return is<InputSlot | CaptureSlot>(role);
     }
 
-    // Whether the region is behind a loan that the caller has provided.
-    behind(region: RegionId): boolean {
+    container(region: RegionId): RegionId | null {
         let at: RegionId | null = region;
         while (at !== null) {
             const row = this.regions.at(at);
             if (row.refers()) {
-                return true;
+                return at;
             }
             at = row.parent;
         }
-        return false;
+        return null;
+    }
+
+    behind(region: RegionId): boolean {
+        return this.container(region) !== null;
     }
 
     // Exactly one place, and not more than that.

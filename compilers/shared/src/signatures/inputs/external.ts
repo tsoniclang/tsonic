@@ -829,11 +829,7 @@ function fixedMember(whole: Whole, bindings: Bindings, head: ExternalHead, types
 
 function operationEffects(whole: Whole, ends: boolean | null, link: ForeignLink | null): OperationRule {
     const unsupported: string | null =
-        whole.thread !== null
-            ? "a function that belongs to the thread of an input is not supported yet"
-            : whole.independent === null
-              ? "the native declaration does not state a calling thread"
-              : null;
+        whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet" : null;
     // Project a premise for the call only. The reader's evidence stays
     // unknown for provider comparison and cannot validate a platform role.
     const condition = (whole.requires ?? new Requires(new Required())).premise();
@@ -933,8 +929,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         return invalidContract(reports, site);
     }
     if (whole.independent === null && item.place.start === null) {
-        reports.report(Finding.plain(issueEXTERNAL01, site, null));
-        return null;
+        return invalidContract(reports, site);
     }
     const result = types.resultType(signature);
     const ends = types.open(result) ? whole.ends : !types.kind(result).same(kindNever);

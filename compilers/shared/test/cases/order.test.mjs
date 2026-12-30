@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
 import ts from "typescript";
 import { current } from "./current.mjs";
 import { projectOf, readCases } from "./read.mjs";
@@ -83,6 +84,70 @@ test("each order gives the same order of the same rows", () => {
             moved(source, orders.reversed).replaceAll("\n", ""),
             "const b = 1;" + directive + "function a(): void {}",
         );
+    }
+});
+
+// Exercise the forward binder even when this file falls outside the sample.
+test("a computed argument reports the same domain mismatch before and after its formal", async () => {
+    const file = new URL("./corpus/generics/instances/combined-conditions/width-cannot-use-text.ts", import.meta.url);
+    const text = await readFile(file, "utf8");
+    for (const source of [text, ...Object.values(orders).map(order => moved(text, order))]) {
+        const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
+        const { refused } = current.check(project);
+        assert.equal(refused.length, 1, source);
+        const [{ code, start, end, related }] = refused;
+        assert.equal(code, "KIND03");
+        assert.equal(source.slice(start, end), "label<A>");
+        assert.deepEqual(related, []);
+    }
+});
+
+test("a static field resolves its local before or after the callee and the record alias", async () => {
+    const names = ["static-field-argument", "static-open-record-field-argument", "open-checked-field", "nested-fields"];
+    const folders = ["computed", "open-sizes", "required-values"].map(name => "generics/static/" + name);
+    const seen = new Set();
+    for (const { name, content } of await readCases(folders)) {
+        const id = name.split(":")[1];
+        if (!names.includes(id)) {
+            continue;
+        }
+        const project = projectOf(content);
+        const expected = current.check(project);
+        assert.ok(expected.accepted, name);
+        for (const order of Object.values(orders)) {
+            const modules = project.modules.map(row => {
+                const text = row.text === null ? null : moved(row.text, order);
+                return text === null ? row : { ...row, text, bytes: Buffer.from(text) };
+            });
+            assert.equal(summary(current.check({ ...project, modules })), summary(expected), name);
+        }
+        seen.add(id);
+    }
+    assert.deepEqual(seen, new Set(names));
+});
+
+test("a refused initializer gives one finding in either order of a shift and its count", async () => {
+    const cases = await readCases(["constants/requests/dependencies"]);
+    for (const [suffix, code, span] of [
+        [":bad-value-in-a-shift", "BODY02", "16"],
+        [":missing-shift-count", "BIND04", "missing"],
+    ]) {
+        const row = cases.find(item => item.name.endsWith(suffix));
+        const project = projectOf(row.content);
+        for (const order of [rows => rows, orders.reversed]) {
+            const modules = project.modules.map(row => {
+                const text = moved(row.text, order);
+                assert.ok(text);
+                return { ...row, text, bytes: Buffer.from(text) };
+            });
+            const { refused } = current.check({ ...project, modules });
+            assert.deepEqual(
+                refused.map(issue => issue.code),
+                [code],
+            );
+            const { start, end } = refused[0];
+            assert.equal(modules[0].text.slice(start, end), span);
+        }
     }
 });
 

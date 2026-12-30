@@ -13,7 +13,8 @@
           "calls": [
             {
               "call": "run",
-              "gives": [1, 2, 0, 10, 5, 50, 9]
+              "gives": [1, 2, 0, 10, 5, 50, 9],
+              "evaluation": "CONST03"
             }
           ]
         }

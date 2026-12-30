@@ -1,5 +1,11 @@
 /** [lld]
  * Owns: Resolve producers and prove task consumption and completion before selecting root frames
+ * Follow the sole taking use of each temporary from the producer to its await.
+ * Every completed path must reach that use directly or by finishing enclosing scopes.
+ * Require a quiet route at each step, including scope exits. A first installation
+ * may only install its own transfer. Disallow intervening ends, changes to flags
+ * or waiting context, named storage, other consumers and unrelated operations.
+ * Failure before the call returns a task is outside this proof.
  * Excludes: Choosing the platform resumption order
  */
 

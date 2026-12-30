@@ -1,3 +1,4 @@
+import type { Slot } from "../../core/storage/slot.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import { Ways } from "../../core/bodies/ways.js";
@@ -8,7 +9,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
-import { type EvaluationTarget, type RequirementTarget } from "../../core/operations/call.js";
+import { Call, type EvaluationTarget, type RequirementTarget } from "../../core/operations/call.js";
 import type { Body } from "../../core/bodies/body.js";
 import { CallableConstant, type Constant, ScalarConstant } from "../../core/storage/constant.js";
 import type { BodyRows } from "../../core/bodies/body.js";
@@ -27,11 +28,11 @@ import type { Run, DirectRows } from "../../core/storage/run.js";
 import { chargeSpecialization } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { checks, Dimensions } from "../../instances/checks.js";
-import { Relocation } from "../../instances/relocate.js";
+import { ProjectedCall, Relocation } from "../../instances/relocate.js";
 import { type ProjectedWitness, type SelectedWitness, witness } from "../../instances/witnesses.js";
 import { SharedFields, type Shapes } from "../../instances/shared-fields.js";
 import { substitute } from "../../instances/substitute.js";
-import type { BodyUse, CopyUse, ExternalUse, Part, References, RequirementUse } from "../../instances/part.js";
+import type { CallSite, DeclaredUse, CopyUse, Part, References, RequirementUse } from "../../instances/part.js";
 import { Conversion, type Template } from "../../instances/template.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
 import type { Quotation } from "../../types/formation/quotations.js";
@@ -46,7 +47,7 @@ import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { Selected } from "../../typing/rows/targets.js";
-import { bind, Methods, NestedCalls, signature } from "../projection/applications.js";
+import { bind, Methods, NestedCalls, ObservedCall, CallProjection, signature } from "../projection/applications.js";
 import { Decisions } from "../projection/decisions.js";
 import type { Demand } from "./demand.js";
 import { Externals } from "../rows/externals.js";
@@ -110,6 +111,52 @@ class Filling {
         return origin === null ? this.site : demand.span(origin.node);
     }
 
+    private projected(
+        headers: mut<Headers>,
+        bindings: Bindings,
+        key: InstanceKey,
+        site: CallSite | null,
+        reports: mut<Reports>,
+    ): CallProjection | null {
+        if (site === null) {
+            return new CallProjection(key, false, null);
+        }
+        const rows: borrow<BodyRows> = this.part.body(site.body).rows;
+        const row = rows.operations.at(site.operation);
+        const call = row.operation;
+        if (!is<Call>(call)) {
+            throw new Error("Expected observed call");
+        }
+        return new ObservedCall(bindings, rows, call, row.origin.node, this.site).project(headers, key, reports);
+    }
+
+    private prepared(
+        types: Types,
+        map: mut<Relocation>,
+        site: CallSite,
+        projection: CallProjection,
+        target: InstanceId | ExternalId,
+    ): void {
+        const rows: borrow<BodyRows> = this.part.body(site.body).rows;
+        const op = rows.operations.at(site.operation).operation;
+        if (!is<Call>(op)) {
+            throw new Error("Expected retained invocation");
+        }
+        map.select(site.body, site.operation.position, new ProjectedCall(target, projection.widen));
+        for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
+            const id = rows.pool.at(op.inputs, i);
+            const binder = rows.binder(id);
+            const slot = rows.taken.at(id);
+            if (binder === null || !is<Id<Slot>>(slot)) {
+                continue;
+            }
+            const type = types.argument(projection.key.actuals, binder);
+            if (!map.type(rows.slots.at(slot).type).same(type)) {
+                map.prepare(site.body, slot.position, type);
+            }
+        }
+    }
+
     private calls(
         headers: mut<Headers>,
         nested: NestedCalls,
@@ -117,43 +164,48 @@ class Filling {
         map: mut<Relocation>,
         reports: mut<Reports>,
     ): boolean {
-        const calls: borrow<List<BodyUse>> = this.part.references.calls;
+        const calls: borrow<List<DeclaredUse>> = this.part.references.calls;
         for (let i: uint32 = 0; i < rowCount(calls); i += 1) {
-            const use: BodyUse = rowAt(calls, i);
+            const use: DeclaredUse = rowAt(calls, i);
             const id = use.target;
-            if (map.targets.lookup(id.position, 0) !== null) {
+            // The two Id specializations occupy different union arms. Select the
+            // payload before reading its position in the corresponding table.
+            const position = is<Id<InstanceKey>>(id) ? id.position : id.position;
+            const observed = use.observed;
+            const defined = is<Id<InstanceKey>>(id);
+            if (
+                observed === null &&
+                (defined ? map.targets.lookup(position, 0) : map.externals.lookup(position, 0)) !== null
+            ) {
                 continue;
             }
-            const key = nested.project(headers, this.shared.applications.at(id), reports);
-            if (key === null) {
+            const template = is<Id<InstanceKey>>(id) ? this.shared.applications.at(id) : this.shared.externals.at(id);
+            const ordinary = nested.project(headers, template, reports);
+            if (ordinary === null) {
                 return false;
             }
+            const projected = this.projected(headers, demand.bindings, ordinary, observed, reports);
+            if (projected === null) {
+                return false;
+            }
+            const key = projected.key;
             if (key.actuals.open || (key.owner !== null && headers.types().open(key.owner))) {
                 throw new Error("Open application in a closed body");
             }
             const place = this.place(demand, use.origin);
-            const target = demand.requestAt(key, this.site, place, reports);
+            const target: InstanceId | ExternalId | null = defined
+                ? demand.requestAt(key, this.site, place, reports)
+                : this.external(headers, demand, key, use.origin, reports);
             if (target === null) {
                 return false;
             }
-            map.targets.insert(id.position, 0, target.position);
-        }
-        const externals: borrow<List<ExternalUse>> = this.part.references.externals;
-        for (let i: uint32 = 0; i < rowCount(externals); i += 1) {
-            const use: ExternalUse = rowAt(externals, i);
-            const id = use.target;
-            if (map.externals.lookup(id.position, 0) !== null) {
-                continue;
+            if (observed !== null && projected.changed) {
+                this.prepared(headers.types(), map, observed, projected, target);
+            } else if (is<Id<InstanceKey>>(target)) {
+                map.targets.insert(position, 0, target.position);
+            } else {
+                map.externals.insert(position, 0, target.position);
             }
-            const key = nested.project(headers, this.shared.externals.at(id), reports);
-            if (key === null) {
-                return false;
-            }
-            const target = this.external(headers, demand, key, use.origin, reports);
-            if (target === null) {
-                return false;
-            }
-            map.externals.insert(id.position, 0, target.position);
         }
         return true;
     }
@@ -481,7 +533,7 @@ class Filling {
             if (!reports.admitWork(chargeSpecialization, body.rows.operations.count(), this.site)) {
                 return null;
             }
-            map.begin(i === 0 ? null : this.part.closures.at(i - 1));
+            map.begin(i === 0 ? null : this.part.closures.at(i - 1), i);
             this.read(headers, body.rows, map);
             if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) {
                 const shapes = new ClosedShapes(demand.bindings, headers);

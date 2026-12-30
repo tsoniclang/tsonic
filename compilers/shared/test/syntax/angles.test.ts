@@ -101,6 +101,13 @@ test("generic call lookahead keeps labelled entries, nested tests and literal in
     }
 });
 
+test("a constructor entry list occupies one argument node even when empty", () => {
+    for (const entries of ["[]", "[_]", "[X: _, Y: F<X>]", "[A & B, _]"]) {
+        const { syntax, node } = expression("take<K<" + entries + ">>(x)");
+        assert.ok(syntax.typeArguments(node));
+    }
+});
+
 test("conditional results associate to the right and an intersection binds before an alternative", () => {
     const { syntax, node, text } = expression("take<X extends A & B | C ? D : Y extends E ? F : G>(x)");
     const list = syntax.typeArguments(node);

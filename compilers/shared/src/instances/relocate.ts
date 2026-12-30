@@ -43,7 +43,7 @@ import {
 import type { Operand, Taken } from "../core/storage/place.js";
 import { Scalar } from "../types/domains/value.js";
 import type { NumericBits } from "../platform/bits.js";
-import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, type mut, type uint32, type ImplicitlyCopyable } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Types } from "../types/formation/formation.js";
 import { OpenNumber } from "../types/builtins/open-numbers.js";
@@ -54,10 +54,23 @@ import type { Quotation, QuoteRef } from "../types/formation/quotations.js";
 const ofOperand: uint32 = 0;
 const ofModule: uint32 = 1;
 
+export class ProjectedCall implements ImplicitlyCopyable {
+    readonly target: InstanceId | ExternalId;
+    readonly widen: TypeId | null;
+    constructor(target: InstanceId | ExternalId, widen: TypeId | null) {
+        this.target = target;
+        this.widen = widen;
+    }
+}
+
 // From the ids of a template to those of an instance. Calls and types may coalesce.
 // `matches` and `safe` have the numbers of slots and operations, which every body counts from zero, so `begin` empties them.
 // The keys of all other fields are ids of the whole template or of the program, and `begin` leaves them.
 export class Relocation {
+    private body: uint32;
+    private sites: PairIndex;
+    private projected: List<ProjectedCall>;
+    private views: PairIndex;
     types: PairIndex;
     copies: PairIndex;
     targets: PairIndex;
@@ -80,6 +93,10 @@ export class Relocation {
     quotes: IdList<Quotation>;
 
     constructor() {
+        this.body = 0;
+        this.sites = new PairIndex();
+        this.projected = createList<ProjectedCall>();
+        this.views = new PairIndex();
         this.constants = new PairIndex();
         this.closures = new PairIndex();
         this.types = new PairIndex();
@@ -96,6 +113,27 @@ export class Relocation {
         this.captures = new PairIndex();
         this.arrow = null;
         this.quotes = new IdList<Quotation>();
+    }
+
+    select(this: mut<Relocation>, body: uint32, position: uint32, call: ProjectedCall): void {
+        if (this.sites.insert(body, position, rowCount(this.projected)) !== null) {
+            throw new Error("Duplicate application at one call");
+        }
+        appendRow(this.projected, call);
+    }
+    selected(position: uint32): ProjectedCall | null {
+        const index = this.sites.lookup(this.body, position);
+        return index === null ? null : rowAt(this.projected, index);
+    }
+    prepare(this: mut<Relocation>, body: uint32, slot: uint32, type: TypeId): void {
+        const earlier = this.views.insert(body, slot, type.position);
+        if (earlier !== null && earlier !== type.position) {
+            throw new Error("Conflicting types of a prepared input");
+        }
+    }
+    view(slot: uint32): TypeId | null {
+        const index = this.views.lookup(this.body, slot);
+        return index === null ? null : new Id<TypeRow>(index);
     }
 
     prove(this: mut<Relocation>, position: uint32): void {
@@ -118,7 +156,8 @@ export class Relocation {
         return is<Id<Quotation>>(id) ? id : this.quotes.at(id.position);
     }
 
-    begin(this: mut<Relocation>, arrow: ClosureId | null): void {
+    begin(this: mut<Relocation>, arrow: ClosureId | null, body: uint32): void {
+        this.body = body;
         this.arrow = arrow;
         this.matches = new PairIndex();
         this.safe = new PairIndex();

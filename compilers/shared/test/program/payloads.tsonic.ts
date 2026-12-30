@@ -34,7 +34,6 @@ import { Deliveries, taskLoss } from "../../src/program/targets/control/delivery
 import { Observations } from "../../src/program/targets/control/observations.js";
 import { select as publish, ById, type Choice, SelectionIssue } from "../../src/program/targets/control/select.js";
 import type { Slot } from "../../src/core/storage/slot.js";
-import { storage } from "../../src/program/targets/selection/storage.js";
 import { Facts } from "../../src/program/targets/selection/facts.js";
 import { Suppliers } from "../../src/program/targets/selection/suppliers.js";
 import { TaskFields } from "../../src/program/targets/selection/task-fields.js";
@@ -58,8 +57,8 @@ export function callbackTrace(program: Program, owner: BodyStamp): string {
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const row = rowAt(tree.expressions, i);
         if (is<Call<Child, Target>>(row.kind)) {
-            const call = invocation(view, new ExpressionRef(tree.owner, i), suppliers);
-            if (call === null) {
+            const call = invocation(view, new ExpressionRef(tree.owner, i), suppliers, facts.storage);
+            if (call === null || is<SelectionIssue>(call)) {
                 throw new Error("Missing selected invocation");
             }
             appendText(trace, call.retainsTask ? "root(" : "(");
@@ -111,7 +110,6 @@ export function deliveryTrace(program: Program, owner: BodyStamp): string {
 
 export function requirements(program: Program, name: string): string {
     const facts = select(program);
-    const uses = storage(program, facts);
     for (let i: uint32 = 0; i < facts.bodies.count; i += 1) {
         if (!facts.index.body(i)) {
             continue;
@@ -126,9 +124,9 @@ export function requirements(program: Program, name: string): string {
                 continue;
             }
             const node = facts.loans.nodes.slot(i, slot);
-            const needs = uses.needs(i, node);
+            const needs = facts.storage.needs(i, node);
             let trace = createText();
-            if (uses.requiresBacking(node)) {
+            if (facts.storage.requiresBacking(node)) {
                 appendText(trace, "backing ");
             }
             if (facts.contents.hasRestrictedField(row.type)) {

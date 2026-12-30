@@ -20,8 +20,11 @@ export function run(n: int32): int32 {
     const fields = api.fields(sample, record.position);
     assert.deepEqual([...fields], [1, 0]);
     const parts = record.value.parts.map(part => part.value);
-    const [first, second] = parts;
-    assert.ok(first.install.phase < second.install.phase);
+    // Field evaluation is ordered. Ownership changes once all initializers have succeeded.
+    for (const part of parts) {
+        assert.deepEqual(part.install, record.value.complete);
+        assert.deepEqual(part.value.handoff, record.value.complete);
+    }
     assert.deepEqual(
         parts.map(part => {
             const expression = body.expression(part.value);

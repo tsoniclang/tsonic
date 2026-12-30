@@ -1,13 +1,16 @@
 /** [lld]
  * Owns: The bodies of a group that an instance has, and what they refer to: types, selected targets, constants, arrows
+ * Collect direct and external applications in encounter order. Both share the same projection and fit rules.
  * Excludes: Which blocks run
  * Index the unresolved requirement once per call occurrence. Remove parallel operator slots. The
  * closed part refers only to selected members, built-ins, constants and concrete types.
  * Carry the direct operand positions and their closed live types from each retained call to its
- * own BodyUse. Preserve separate occurrences of a shared open target until application projection.
+ * own DeclaredUse. Preserve separate occurrences of a shared open target until application projection.
  * An ordinary use needs no additional entry.
+ * Identify an observed occurrence by its retained body and operation. A function value or an ordinary call needs no such identity.
  */
 
+import type { OperationId } from "../core/operations/operation.js";
 import { design } from "../design.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Arena } from "../base/identity/arena.js";
@@ -28,20 +31,20 @@ import type { Kept } from "./retention/kept.js";
 import type { Question } from "./question.js";
 import { Uses } from "./retention/uses.js";
 
-export class BodyUse implements ImplicitlyCopyable {
-    readonly target: InstanceId;
-    readonly origin: Origin | null;
-
-    constructor(target: InstanceId, origin: Origin | null) {
+export class CallSite implements ImplicitlyCopyable {
+    readonly body: uint32;
+    readonly operation: OperationId;
+    constructor(body: uint32, operation: OperationId) {
         design();
     }
 }
 
-export class ExternalUse implements ImplicitlyCopyable {
-    readonly target: ExternalId;
+export class DeclaredUse implements ImplicitlyCopyable {
+    readonly target: InstanceId | ExternalId;
     readonly origin: Origin | null;
 
-    constructor(target: ExternalId, origin: Origin | null) {
+    readonly observed: CallSite | null;
+    constructor(target: InstanceId | ExternalId, origin: Origin | null, observed: CallSite | null) {
         design();
     }
 }
@@ -68,9 +71,8 @@ export class CopyUse implements ImplicitlyCopyable {
 export class References {
     types: IdList<TypeRow>;
     asked: IdList<TypeRow>;
-    calls: List<BodyUse>;
+    calls: List<DeclaredUse>;
     copies: List<CopyUse>;
-    externals: List<ExternalUse>;
     deliveries: IdList<DeliveryKey>;
     evaluations: List<EvaluationTarget>;
     requirements: List<RequirementUse>;
@@ -85,7 +87,7 @@ export class References {
      * existing reference sets. Literal and arrow marks come from Uses. Keep question-only types separate from layout
      * demands. A call and its linked operation are one demand with the original diagnostic site.
      */
-    collect(this: mut<References>, body: Body): void {
+    collect(this: mut<References>, body: Body, position: uint32): void {
         design();
     }
 

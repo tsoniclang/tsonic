@@ -24,6 +24,7 @@ import type { Binding, Domain, InputHome } from "./bodies.js";
 import type { ItemDelivery, Location, MeasuredLength, Resumption, Use } from "./events.js";
 
 /** [lld]
+ * Establish transfer and home requirements before publishing any child access.
  * Carry outstanding observations forward over the checked paths. At a write,
  * move, call, end or pause, save a value at its observation if delaying the read
  * can change its value, rights or fault. At a join intersect permissions and
@@ -263,6 +264,9 @@ export class Observations {
      * jointly at call handoff using the verified jointActivation proof. An
      * absent permission preserves the original grant and required saves.
      *
+     * A transferred occupant with no supporting loan has its last use at
+     * acquisition even if a new occupant is installed before a back edge.
+     * A lend chosen for a value input publishes the read convention.
      * Compute last from all reachable continuations, including later loop
      * visits, dependent conversions, cleanup and resumes. Count reached
      * observations of PointUses.supporting in the existing per-binding

@@ -356,6 +356,24 @@ test("finalizers and handlers participate even when the main path has no wait", 
     assert.equal(at("app", 2), null);
 });
 
+test("an await cannot skip cleanup of its call arguments", () => {
+    const assembly = compile(`
+        class Token {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            @drop end(this: mut<Token>): void { this.n = 0; }
+        }
+        async function read(x: Token): Task<int32> { return x.n; }
+        async function leaf(): Task<int32> { return 1; }
+        export async function run(): Task<int32> {
+            const a = await read(new Token(2));
+            return a + await leaf();
+        }`);
+    const at = immediate(assembly);
+    assert.equal(at("run", 0), null);
+    assert.deepEqual(at("run", 1), ["leaf", false]);
+});
+
 test("a waiting producer prevents proof and a background call supplies no await", () => {
     const assembly = compile(`
         async function* items(): AsyncSequence<int32> { yield 1; }

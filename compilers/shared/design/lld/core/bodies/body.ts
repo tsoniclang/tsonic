@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: `BodyRows`, which lowering fills, and `Body`, which owns them afterwards
  * Excludes: facts found by verify
+ * Only a template associates an inferred binder with a prepared input row. During selection the same row can also carry the closed members still live. Do not copy either into a published body.
  */
 
 import { design } from "../../design.js";
@@ -52,6 +53,19 @@ export class BodyRows {
      * supplies its translated ordinal instead. The same counter checks both.
      * Discard the construction counters at seal.
      */
+    supply(this: mut<BodyRows>, input: Id<Taken>, binder: uint32, live: TypeId | null): void {
+        design();
+    }
+    binder(input: Id<Taken>): uint32 | null {
+        design();
+    }
+    live(input: Id<Taken>): TypeId | null {
+        design();
+    }
+    hasSupplies(): boolean {
+        design();
+    }
+
     nextOrdinal(point: Point): uint32 {
         design();
     }

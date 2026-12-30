@@ -331,7 +331,7 @@ test("class thread claims use the imported declaration and check every legal app
     }
     claim("class Job implements Trust<S>, Trust<R> {}");
     claim("function f(x: Trust<S>):void {}", "CAP01");
-    claim("function f<T extends Trust<S>>(x:T):void {}", "KIND01");
+    claim("function f<T extends Trust<S>>(x:T):void {}", "CAP01");
 });
 
 function checkTied(source, expected) {
@@ -452,7 +452,7 @@ function contract(source, expected) {
 }
 
 test("qualified interfaces retain only the guarantees proved at delivery", () => {
-    contract(`interface A {} interface B {} type X = A & B; export function f(x:X):void {}`, "BOUND01");
+    contract(`interface A {} interface B {} type X = A & B; export function f(x:X):void {}`, "KIND01");
     contract(shape + `export function make():Mobile { return new Box(); }`);
     contract(shape + `export function read(s:Mobile):int32 {return s.area();}`);
     contract(shape + `export function make():Mobile { return new Local(); }`, "SEND01");
@@ -531,7 +531,7 @@ test("native evidence uses the directive, marker, member and parameter identitie
     );
     contract('attr(native({thread:"any"})); declare function f():void; export function run():void {f();}', "UNSAFE01");
     contract('attr(native({thread:"any",requires:"nothing"})); export function f():void {}', "EXTERNAL02");
-    contract('attr(native({requires:"nothing"})); declare function f():void;', "EXTERNAL01");
+    contract('attr(native({requires:"nothing"})); declare function f():void;', "EXTERNAL02");
     contract('attr(native({thread:"any",fails:1})); declare function f():void;', "ATTR03");
     contract(
         'attr(native({thread:"any",requires:"nothing"})); export declare function f(a: uint32[]):void;',
@@ -581,12 +581,12 @@ test("a binding keeps the reader identity and checks the provider before use", (
     check(input(count.replace("binds:", "fails:false, binds:"), { thread: undefined }));
     const direct = `import { size as provider } from "./x.rs";
         export function read():uint32 { return provider(); }`;
-    check(input(direct, unknown), "LINK10");
-    check(input(direct, { thread: undefined }), "LINK10");
+    check(input(direct, unknown), "UNSAFE01");
+    check(input(direct, { thread: undefined }));
     check(input(direct, { requires: undefined }), "UNSAFE01");
     const acknowledged = direct.replace("return provider()", "return unsafe(() => provider())");
     check(input(acknowledged, { requires: undefined }));
-    check(input(acknowledged, unknown), "LINK10");
+    check(input(acknowledged, unknown));
     check(input(count, { thread: "program", requires: undefined }), "EXTERNAL02");
     check(input(count, { thread: undefined, requires: { text: "Hold the lock" } }), "EXTERNAL02");
     check(input(count.replace("binds:", "reenters:false, binds:"), { ...unknown, reenters: true }), "EXTERNAL02");
@@ -642,7 +642,8 @@ test("a direct SDK member with no stated premise needs unsafe and still checks i
     check(receive(call), "UNSAFE01");
     check(receive(checked));
     check(receive(call, { requires: "nothing" }));
-    check(receive(checked, { thread: undefined }), "LINK10");
+    check(receive(checked, { thread: undefined }));
+    check(receive(call, { thread: undefined }), "UNSAFE01");
     check(receive(checked, { inputs: [] }), "invalid");
     check(receive(checked, {}, "Slice<uint8>"), "ACCESS01");
 });
@@ -878,7 +879,7 @@ test("a failed thread proof points to the type of the matching overload", () => 
             );
             const { site, related } = result.diagnostics[0];
             assert.equal((prefix + call).slice(site.start, site.end), at);
-            assert.equal(prefix.slice(related[0].start, related[0].end), "T extends Send & Sync");
+            assert.deepEqual([related[0].start, related[0].end], [prefix.indexOf("Send"), prefix.indexOf("Send") + 4]);
         }
         check(probe("slot<Local>(new Thread(),()=>new Local());"));
         check(probe("slot<Free>(new Process(),()=>new Free());"));

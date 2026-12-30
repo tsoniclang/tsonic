@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Write a body with the kept rows only, in their old order and with new numbers
  * Excludes: Types, targets
+ * When expanding a call output emit the invocation into a fresh result of its projected type. Widen it once to the original slot on normal completion.
  */
 
 import { design } from "../design.js";

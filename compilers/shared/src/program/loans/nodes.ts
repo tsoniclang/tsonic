@@ -22,6 +22,7 @@ export class LoanNodes {
     private functions: Uint32Vector;
     private views: Uint32Vector;
     private releases: Uint32Vector;
+    private releaseTypes: PairIndex;
     private members: PairIndex;
     private total: uint32;
 
@@ -35,6 +36,7 @@ export class LoanNodes {
         this.functions = zeros(types);
         this.views = zeros(types);
         this.releases = zeros(types);
+        this.releaseTypes = new PairIndex();
         this.members = new PairIndex();
         this.addTypes(program);
         this.addInterfaces(program);
@@ -62,6 +64,7 @@ export class LoanNodes {
             const type = program.rows.cleanups.at(new Id<Cleanup>(position)).type;
             const release = this.reserve(1);
             this.releases.replace(type.position, release + 1);
+            this.releaseTypes.insert(release, 0, type.position);
         }
     }
 
@@ -119,6 +122,10 @@ export class LoanNodes {
     // The object that a value of an interface shows, or the loan of it.
     view(seen: TypeId): uint32 | null {
         return known(this.views, seen);
+    }
+    // Recognize a destination registered for cleanup without assumptions about the numbering of nodes.
+    isRelease(node: uint32): boolean {
+        return this.releaseTypes.lookup(node, 0) !== null;
     }
     // A value of the type while it is released.
     released(type: TypeId): uint32 | null {

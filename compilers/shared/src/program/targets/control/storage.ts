@@ -19,21 +19,14 @@ import {
     SelectPlace,
     StatementRef,
     sameNode,
+    samePoint,
 } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
 import { Widen } from "../../../core/operations/build.js";
 import { Id } from "../../../base/identity/id.js";
 import { filled, type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
-import {
-    type ActionId,
-    EndRemaining,
-    Install,
-    Lose,
-    Possible,
-    RunEnd,
-    type SupportId,
-} from "../../../core/bodies/release.js";
+import { type ActionId, EndRemaining, Install, Lose, Possible, RunEnd } from "../../../core/bodies/release.js";
 import {
     slotOf,
     type Use,
@@ -47,30 +40,22 @@ import {
 import { Call, type Target } from "../../../core/operations/call.js";
 import { Arithmetic, Compare, Convert, Not, Test, Unary } from "../../../core/operations/compute.js";
 import { Choose as Branch, Loop, Protect, Scope } from "../../../core/operations/control.js";
-import type { Operation, OperationId } from "../../../core/operations/operation.js";
+import type { Operation, OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import { Value } from "../../../core/bodies/ways.js";
 import type { Block } from "../../../core/storage/block.js";
-import {
-    ArmStep,
-    ElementStep,
-    FieldStep,
-    TargetStep,
-    Place,
-    type PlaceId,
-    selector,
-} from "../../../core/storage/place.js";
-import { InputSlot, type Slot, type SlotId, isTemporary } from "../../../core/storage/slot.js";
+import { ArmStep, ElementStep, FieldStep, TargetStep, Place, type PlaceId } from "../../../core/storage/place.js";
+import { type Slot, type SlotId, isTemporary } from "../../../core/storage/slot.js";
 import { type borrow, is, move, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 
 import { Unpack } from "../../../core/operations/parts.js";
-import { roleImplicitCopy } from "../../../core/storage/origin.js";
+import { stableRead, type Transfers } from "../selection/transfers.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { type Outline, Spot } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
-import { type Access, CopyValue, Lend, MoveValue, SelectOnly } from "./events.js";
+import { type Access, Separation, CopyValue, Lend, MoveValue, SelectOnly } from "./events.js";
 
 // A widened loan retains its backing. Compare storage with the type actually
 // delivered, never with the narrowed view at the original borrow.
@@ -438,13 +423,21 @@ function retainedTake(code: Verified, makers: Fillers, ref: ExpressionRef, slot:
     );
 }
 
+function acquisition(transfers: Transfers, id: OperationId): Access {
+    if (transfers.lends(id)) {
+        return new Lend();
+    }
+    return transfers.moves(id) ? new MoveValue() : new CopyValue();
+}
+
 export function modeOf(
     program: Program,
-    code: Verified,
+    transfers: Transfers,
     points: PointUses,
     makers: Fillers,
     child: Child,
 ): Access | null {
+    const code: borrow<Verified> = transfers.code;
     const tree = code.body.structure();
     const ref = child.expression;
     const take = child.take;
@@ -478,7 +471,7 @@ export function modeOf(
             const id = points.operation(point, i);
             const op = code.body.row(id).operation;
             if (is<Copy>(op)) {
-                return new CopyValue();
+                return acquisition(transfers, id);
             }
             if (is<Move>(op)) {
                 return consumesPlace(code, id, op) ? new MoveValue() : null;
@@ -493,9 +486,9 @@ export function modeOf(
         const use = code.use(ids.at(0));
         const subject = use.subject;
         if (is<Id<Slot>>(subject)) {
-            const maker = makers.only(subject);
-            if (is<Copy>(maker)) {
-                return new CopyValue();
+            const maker = makers.source(subject);
+            if (maker !== null && is<Copy>(code.body.row(maker).operation)) {
+                return isTemporary(code.body.slot(subject)) ? acquisition(transfers, maker) : new CopyValue();
             }
         }
         const action = useAccess(code, use, program, expression.type);
@@ -608,141 +601,6 @@ export function borrowedCopy(
     return null;
 }
 
-function preserved(code: Verified, slot: SlotId, id: OperationId): boolean {
-    const op = code.body.row(id).operation;
-    const uses = code.uses(id);
-    for (let i: uint32 = 0; i < uses.count; i += 1) {
-        const use = code.use(code.at(uses, i));
-        const transfer = use.action.same(useTake) || use.action.same(usePut);
-        const changes = use.action.same(useChange) || use.access.mutable();
-        if (changes || transfer) {
-            const changed = slotOf(code, use.subject);
-            if (changed !== null && changed.same(slot)) {
-                return false;
-            }
-        }
-        // A read loan can enter or leave its slot without changing its backing.
-        const indirect = changes || (transfer && !(use.access.read() && is<Id<Slot>>(use.subject)));
-        if (!indirect && !is<Call>(op)) {
-            continue;
-        }
-        for (let j: uint32 = 0; j < use.support.count; j += 1) {
-            const first = code.at(use.support, j);
-            // A call may receive a change loan inside another input.
-            if (!indirect && !code.support(first).access.mutable()) {
-                continue;
-            }
-            let next: SupportId | null = first;
-            while (next !== null) {
-                const right = code.support(next);
-                const backing = slotOf(code, right.backing);
-                if (backing !== null && backing.same(slot)) {
-                    return false;
-                }
-                next = right.parent;
-            }
-        }
-    }
-    return true;
-}
-
-// The copy may read through the incoming right. It cannot keep a local
-// reborrow alive, or carry a loan in the value produced by the copy.
-function protectedRoot(code: Verified, from: OperationId, place: PlaceId): boolean {
-    const view = code.body.place(place);
-    const root = view.root;
-    const inputs = code.uses(from);
-    let supported = false;
-    let read = false;
-    for (let j: uint32 = 0; j < inputs.count; j += 1) {
-        const use = code.use(code.at(inputs, j));
-        if (use.until.count !== 0) {
-            return false;
-        }
-        if (use.support.count === 0) {
-            continue;
-        }
-        if (!is<Id<Slot>>(root) || !use.action.same(useRead) || !use.access.read()) {
-            return false;
-        }
-        for (let k: uint32 = 0; k < use.support.count; k += 1) {
-            const right = code.support(code.at(use.support, k));
-            const baseSlot = wholeSlot(code.body, right.backing);
-            if (!right.at.same(place) || baseSlot === null || !baseSlot.same(root)) {
-                return false;
-            }
-            if (right.parent !== null || right.needsParent || right.through.count !== 0) {
-                return false;
-            }
-            supported = true;
-            if (right.access.read()) {
-                read = true;
-            }
-        }
-    }
-    if (!is<Id<Slot>>(root)) {
-        return true;
-    }
-    const slot = code.body.slot(root);
-    if (slot.content.owned()) {
-        return !supported;
-    }
-    if (!is<InputSlot>(slot.role) || view.steps.count === 0) {
-        return false;
-    }
-    if (!slot.content.read() && !supported) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < view.steps.count; i += 1) {
-        const step = code.body.step(code.body.at(view.steps, i));
-        if (i === 0) {
-            if (!is<TargetStep>(step)) {
-                return false;
-            }
-        } else if (!is<ArmStep | FieldStep>(step) && !(read && is<TargetStep | ElementStep>(step))) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// Include the handoff itself. A sibling can have obtained a mutable
-// right earlier and activate it only when the call begins.
-export function stableRead(code: Verified, outline: Outline, source: OperationId, handoff: OperationId): boolean {
-    const row = code.body.row(source);
-    const copy = row.operation;
-    if (!is<Copy>(copy) || !row.origin.role.same(roleImplicitCopy) || !protectedRoot(code, source, copy.place)) {
-        return false;
-    }
-    const first = outline.spot(source);
-    const last = outline.spot(handoff);
-    if (first.block !== last.block || first.position >= last.position) {
-        return false;
-    }
-    const view = code.body.place(copy.place);
-    const root = view.root;
-    for (let i = first.position + 1; i <= last.position; i += 1) {
-        const by = outline.operation(code.body, new Spot(first.block, i));
-        if (!code.reached(by)) {
-            continue;
-        }
-        const op = code.body.row(by).operation;
-        if (suspends(op) || is<Branch | Loop | Scope | Protect>(op)) {
-            return false;
-        }
-        if (is<Id<Slot>>(root) && !preserved(code, root, by)) {
-            return false;
-        }
-        for (let k: uint32 = 0; k < view.steps.count; k += 1) {
-            const index = selector(code.body.step(code.body.at(view.steps, k)));
-            if (index !== null && !preserved(code, index, by)) {
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
 // Find the immediate child containing this operation. A call nested in a
 // later argument belongs to that argument, not to the enclosing call.
 function containingChild(points: PointUses, owner: ExpressionRef, at: ExpressionRef): ExpressionRef | null {
@@ -810,6 +668,7 @@ export function requiresSave(
     if (from.block !== to.block || to.position <= from.position) {
         return true;
     }
+    let crossed = false;
     for (let i = from.position + 1; i < to.position; i += 1) {
         const next = outline.operation(code.body, new Spot(from.block, i));
         if (!code.reached(next)) {
@@ -825,6 +684,44 @@ export function requiresSave(
         if (operands === null || !laterSibling(code, operands, maker, site, next)) {
             return true;
         }
+        crossed = true;
     }
-    return false;
+    // Strict ordering fixes when a child runs. A read still needs its old
+    // value if a later argument can change the place through a loan.
+    return crossed && is<Copy>(code.body.row(maker).operation) && !stableRead(code, outline, maker, site);
+}
+
+// The operation that observes the place can belong to the child's own
+// phases or to the operation that takes the child directly.
+export function separated(code: Verified, points: PointUses, ref: ExpressionRef): Separation | null {
+    if (code.cutCount() === 0) {
+        return null;
+    }
+    const tree = code.body.structure();
+    const place = points.place(ref);
+    const keys = points.takes(ref);
+    for (let i: uint32 = 0; i < code.cutCount(); i += 1) {
+        const cut = code.cut(i);
+        for (let j: uint32 = 0; j < cut.reads.count(); j += 1) {
+            const read = cut.reads.at(j);
+            let refers = sameNode(tree.link(read).point.node, ref);
+            for (let k: uint32 = 0; !refers && place !== null && k < keys.count(); k += 1) {
+                const use = code.use(keys.at(k));
+                const subject = use.subject;
+                const site = use.site;
+                refers = is<Id<OperationRow>>(site) && site.same(read) && is<Id<Place>>(subject) && subject.same(place);
+            }
+            if (refers) {
+                const at = tree.link(cut.boundary).point;
+                let index: uint32 = 0;
+                for (let prior: uint32 = 0; prior < i; prior += 1) {
+                    if (samePoint(tree.link(code.cut(prior).boundary).point, at)) {
+                        index += 1;
+                    }
+                }
+                return new Separation(at, index);
+            }
+        }
+    }
+    return null;
 }

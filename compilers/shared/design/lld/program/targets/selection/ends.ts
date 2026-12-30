@@ -11,12 +11,13 @@
 import { design } from "../../../design.js";
 import { type Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Graph } from "../../../base/order/graph.js";
-import { type borrow, type mut } from "../../../platform/core.js";
+import { type borrow, type mut, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
-import type { DemandIndex } from "../../rows/demand.js";
-import type { Outside } from "../../types/outside.js";
+import type { ClosureId } from "../../../core/storage/key.js";
+import type { Program } from "../../rows/program.js";
+import type { SlotId } from "../../../core/storage/slot.js";
+import type { StorageScope, StorageUses } from "./storage.js";
 import type { Context } from "./cycles.js";
-import type { Dispatch } from "./dispatch.js";
 
 export class SelectedEnds {
     /** [lld]
@@ -24,7 +25,22 @@ export class SelectedEnds {
      * a loan from an owned delivery. Only the latter transfers the
      * concrete value's release obligation to the interface.
      */
-    constructor(context: Context, index: DemandIndex, dispatch: Dispatch, outside: Outside) {
+    constructor(context: Context, scope: StorageScope, storage: StorageUses) {
+        design();
+    }
+
+    /** [lld] Apply one owned-capture test to verified suppliers and selected local suppliers. */
+    captures(program: Program, closure: ClosureId): boolean {
+        design();
+    }
+
+    /** [lld]
+     * Only one construction, no replacement through a loan, no explicit
+     * hook and no visible end among the closure's owned captures justify
+     * omitting the local end. Use the same decision in the failure graph
+     * and the action projection. Never apply it to another value of the type.
+     */
+    emptyLocal(body: uint32, slot: SlotId): boolean {
         design();
     }
 

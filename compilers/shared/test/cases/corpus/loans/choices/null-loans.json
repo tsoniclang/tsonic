@@ -3,6 +3,11 @@
     {
       "rule": "A read loan may refer to null itself or to a real place. Its written origin applies on every return path.",
       "cases": [
+        {
+          "name": "local-optional-cannot-escape", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "local", "start": 162, "end": 167, "related": [{ "at": "let local:Item|null=flag?new Item(9):nul…", "start": 113, "end": 155 }] }]
+        },
+        { "name": "optional-return-borrows-the-input", "library": true, "accepted": ["run"] },
         { "name": "a-local-loan-of-null", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         {
           "name": "null-and-an-owner-through-one-input", "library": true, "accepted": ["run"],

@@ -224,7 +224,7 @@ allow(
 );
 allow(
     "program/targets/control/events",
-    `FieldPath SavedIndex ArmPath Deref Component Location Support CopyValue MoveValue Lend SelectOnly
+    `FieldPath SavedIndex ArmPath Deref Component Location Separation Support CopyValue MoveValue Lend SelectOnly
     Access ItemDelivery Immediate Deferred Simultaneous Activation Use Normal ReturnResult Raise BreakTo
     ContinueAt Closing Reason Pending CatchAt FinalizeAt Finish Arrival Waiting Context Guard Change
     EntryKey Departure Impossible Path ContinueHere Outcome Outcomes Proven AlwaysCheck TestOnly
@@ -311,7 +311,10 @@ const fields = new Map([
     ["Emission", words("handle labels check")],
     ["Signal", words("outcome replacing")],
     ["Disposition", words("")],
-    ["Dispatch", words("count callable callableCount supplierType seenType")],
+    [
+        "Dispatch",
+        words("count callable callableCount supplierType seenType interfaceCount interfaceSupplier interfaceSeen"),
+    ],
     ["CallableLink", words("type supplier")],
     ["Supply", words("at repeated")],
     [

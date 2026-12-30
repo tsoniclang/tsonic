@@ -4,11 +4,20 @@ import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Table } from "../../base/identity/table.js";
-import { type ImplicitlyCopyable, is, move, Error, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    Error,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import type { Body } from "./body.js";
 import { wholeSlot } from "./fillers.js";
 import type { ClosureId, ClosureKey } from "../storage/key.js";
-import type { Place, PlaceId } from "../storage/place.js";
+import type { FieldStep, Place, PlaceId } from "../storage/place.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { ConstantId } from "../storage/constant.js";
 import type { Block } from "../storage/block.js";
@@ -235,6 +244,20 @@ export class OperationFacts implements ImplicitlyCopyable {
     }
 }
 
+export class FieldCut {
+    readonly boundary: OperationId;
+    readonly root: SlotId;
+    readonly field: FieldStep;
+    readonly reads: IdList<OperationRow>;
+
+    constructor(boundary: OperationId, root: SlotId, field: FieldStep, reads: owned<IdList<OperationRow>>) {
+        this.boundary = boundary;
+        this.root = root;
+        this.field = field;
+        this.reads = move(reads);
+    }
+}
+
 // The last installation at a read of storage that can change. A null write
 // denotes the original value. A field store itself reads the other fields.
 export class ReachingWrite implements ImplicitlyCopyable {
@@ -285,13 +308,13 @@ export class FunctionEnds {
 
 // Part 8 §5. A local implication in the proof of an escaping error.
 // 0 is entry, 1 an escape. A second premise is another local fact,
-// failure of an invocation, or failure of an end of the given type.
+// failure of an invocation, or failure of an end of a whole local or type.
 export class FailureStep implements ImplicitlyCopyable {
     readonly from: uint32;
-    readonly also: uint32 | OperationId | TypeId | null;
+    readonly also: uint32 | OperationId | TypeId | SlotId | null;
     readonly to: uint32;
 
-    constructor(from: uint32, also: uint32 | OperationId | TypeId | null, to: uint32) {
+    constructor(from: uint32, also: uint32 | OperationId | TypeId | SlotId | null, to: uint32) {
         this.from = from;
         this.also = also;
         this.to = to;
@@ -316,6 +339,7 @@ export class Facts {
     readonly fails: boolean;
     pool: Pool<VerifiedPool>;
     ends: FunctionEnds;
+    cuts: Arena<FieldCut>;
     writes: Arena<ReachingWrite>;
     blocks: Arena<Block>;
     starts: Arena<Start>;
@@ -361,6 +385,7 @@ export class Facts {
         this.fails = !effect.same(neverFails);
         this.pool = new Pool<VerifiedPool>();
         this.ends = new FunctionEnds();
+        this.cuts = new Arena<FieldCut>();
         this.writes = new Arena<ReachingWrite>();
         this.blocks = new Arena<Block>();
         this.starts = new Arena<Start>();
@@ -667,6 +692,14 @@ export class Verified {
             }
         }
         return null;
+    }
+
+    cutCount(): uint32 {
+        return this.facts.cuts.count();
+    }
+
+    cut(position: uint32): borrow<FieldCut, this> {
+        return this.facts.cuts.at(new Id<FieldCut>(position));
     }
 
     writeCount(): uint32 {

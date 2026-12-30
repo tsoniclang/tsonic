@@ -94,6 +94,9 @@ function strikeCell(ledger: mut<Ledger>, held: mut<Lending>, cell: RegionId, at:
             continue;
         }
         conflicts.append(ledger.supports.entryId(support, position));
+        if (ledger.observing !== null) {
+            ledger.brokenFields.insert(cell.position, by, 0);
+        }
         ledger.makers.broken(cell, by, entry);
     }
     if (conflicts.count() === 0) {

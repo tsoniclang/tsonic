@@ -34,7 +34,7 @@ A device number identifies one selected kernel instance with its supplier bindin
 
 Read `binding.storage.list` for the selected whole list. Its lengthChange, capacity, removal, readProjection and changeProjection describe separate obligations. A reserve can change capacity without changing length. A synchronous reader need not change either. readInput records a read formal in this body sharing the whole owner. A null answer permits no private specialization. A target chooses a list, array or view only when it can meet all obligations, including element ends and the calling convention.
 
-`Storage.storedLoan` marks each loan binding that supplies a field or closure environment. This includes a saved loan whose projection is captured. Preserve the loan for the stored use even when the binding itself is never captured. A binding that owns the referent has separate address and lifetime requirements.
+`Storage.storedLoan` marks each loan binding that supplies a field or closure environment or stays in a frame across a wait. This includes a saved loan whose projection is captured. Preserve the loan for the stored use even when the binding itself is never captured. A binding that owns the referent has separate address and lifetime requirements.
 
 `Storage.requiresBacking` covers a list, fixed array or slice whose backing must survive a projection. Returning a subslice can require this of the input slice and its backing collection even when their names do not escape. Keep that backing even for a list with unknown requirements. A writer that needs one layout for all occurrences of a type honors all their requirements. It never traces loan edges or compares private group numbers. `Use.wholeBacking` separately authorizes the whole owner at a particular use.
 
@@ -116,6 +116,40 @@ A writer receives typed nodes and attached answers only. The operation tables, b
 
 A use states whether this is the last requirement on all continuations, including ends and support of other loans. Last use alone gives no right to move. Activate immediately, after the supplied child, or simultaneously at the common handoff of the supplied arguments. A null activation needs no right. Use the exact backing, part and reborrow permission. Never infer an alias relation from two paths that happen to look alike.
 
+Shared selects the access for each occurrence. Keep the verified body as the proof of the source program. A plain scalar keeps its checked access. For other implicitly copyable values apply these rules at the original acquisition point.
+
+* For an owned use transfer an initialized, independently movable owned value if all continuations allow it. Count outstanding rights, captures, saved selectors, backing and observable ends. Never take from a loan, a dynamic index or a capture that another invocation needs. A field may transfer while a disjoint sibling is still needed if no hook or later use needs the owner or an overlapping part. The source is empty on that path until the next complete installation. No selected end, release or frame may read it in the meantime.
+* For a read lend the source if it remains available, stable and unchanged from observation through the last use by that operation. Include remaining arguments, deferred activation and handoff. Otherwise acquire the independent snapshot at the original point.
+* A materialized result used solely for a read may use an equivalent borrowed result supplied by its producer when the same interval is valid. Preserve argument evaluation, bounds and character boundary checks, failure sites and cleanup order. An escaping owned result still owns its value. Neither shared nor a writer may identify this opportunity by a library name.
+
+Compute demand backwards on the verified continuations. At a join keep every requirement from any successor. Include loop back edges, catches, finalizers, release, return, suspension, resume and close. Only a definite complete installation kills demand for the previous occupant. A failing replacement still needs the old occupant on any departure that observes it. A loop that installs a fresh value before its next read has no demand on the earlier value from that read.
+
+Publish one answer through the existing child access and storage information to all writers. Record why a copy remains in the audit, including a required snapshot, a later demand or a source that cannot move. Verify selection against execution and inspect generated copies with the same programs and target inputs.
+
+When an access would conflict with a loan held in a value, use the checked
+loan facts to decide whether independent fields can be taken out. The loan
+checker records the access at which the loan would be invalidated. Keep the
+whole holder through the last use of that loan. Include loop back edges,
+failure paths, waiting continuations and all releases. Do nothing when no
+field of the holder is needed after the conflict.
+
+For a necessary separation, choose the event immediately before the first
+conflicting access if it dominates every affected use. If different arms
+meet again or an access repeats, try the boundary after the last use of the
+loan that precedes every conflict. It must dominate the affected uses too.
+A later use of the loan or the whole holder, a release hook on the holder,
+or paths that cannot be separated require the same loan finding on every
+target. A distinct loan in another field may still be used.
+
+At that boundary `Event.separations` lists each selected `Location` once,
+before the event's access. A later read through that path names its entry
+in `Use.separated` by the event's `Point` and the position in that list.
+Both belong to this selected body. Read a scalar, move an owned field or
+copy a shared right without evaluating an index again. A writer with
+independent native storage can keep the fields in their current locations.
+An unaffected event has an empty list and an unaffected use has a null
+reference. A writer never searches for conflicts or decides separability.
+
 The binding states whether an address must stay stable and whether aliases must observe the same cell. It also states capture, later change, conditional or partial occupancy, escape and survival across suspension. The particular suspension gives its own live bindings, supports and selectors. Keep a value live through every supplied end. A writer chooses how to implement these requirements, including when a native local already meets them.
 
 A bound check names the already evaluated index and length, comparison and policy. Proven requires no test. AlwaysCheck applies in every build. TestOnly applies in a test build. The writer cannot drop an input evaluation when omitting the comparison or replace the supplied failure site. A different checked fault uses the supplied fault and event site.
@@ -168,6 +202,24 @@ Use native waiting or iteration only when start timing, suspension, resumption, 
 | Mojo | Native bindings, moves, loops, calls and raising functions where applicable. Form a typed frame for a pending request or resumable producer that the native construct cannot express. Keep origin lifetimes and consume each offered value once. |
 
 For `use(first(), await second())`, save the first value before starting the second. On immediate delivery continue once. On suspension carry the first value with its support. Failure or close before handoff ends it in the caller. Success transfers it once. No state machine is a second input language for writers.
+
+### Replacement in explicit frame storage
+
+A writer that manages initialized storage in a frame may request the prior
+occupancy of a store or update. Limit the answer to bindings live at a
+resumption. It covers the exact destination, including a field. Each install
+of that write in cleanup gives the same decision for its incoming path.
+
+Use the ownership checker's state before replacement. For a vacant place
+initialize it directly. For an occupied place end the old value on assignment.
+Only when the incoming paths disagree, sample a presence guard before changing
+the place. Use the same subject and flag changes as the release proof. Reserve
+the guard before publishing transfers so it includes earlier moves and
+installations, through loops, failure and suspension.
+
+The ordinary selection exposes no additional guards or changes. An explicit
+frame request preserves the normal release order and never schedules a second
+end of a value already released by the plan.
 
 ### Deliveries and contexts
 

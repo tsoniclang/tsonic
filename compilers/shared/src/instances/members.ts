@@ -187,6 +187,18 @@ export class Members {
         return region;
     }
 
+    supplied<Q extends Question>(
+        this: mut<Members>,
+        question: mut<Q>,
+        slot: SlotId,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        const loan = this.fillers.lent(slot);
+        const region =
+            loan === null ? this.regions.rootAt(slot.position * 2) : this.place(question, loan.place, reports);
+        return region === null ? null : this.facts.get(region);
+    }
+
     // An element whose index is not known has no entry.
     certain(region: RegionId): boolean {
         return !this.regions.at(region).uncertain;

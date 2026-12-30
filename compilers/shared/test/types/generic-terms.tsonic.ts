@@ -1,7 +1,7 @@
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { is, move, type uint32 } from "../../src/platform/core.js";
-import { rowCount } from "../../src/platform/list.js";
+import { rowAt, rowCount } from "../../src/platform/list.js";
 import type { Declaration } from "../../src/names/declarations/declaration.js";
 import { CoreDeclaration } from "../../src/names/declarations/core.js";
 import { domainUInt8, domainUInt32, sendable, shareable, plainStorage } from "../../src/names/declarations/standard.js";
@@ -43,6 +43,9 @@ import { Apart, Blocked, match, Pattern, consistent, Mapping } from "../../src/t
 import { Substitutions } from "../../src/types/relations/substitution.js";
 import { assumes, implicitCopy, offersCopy } from "../../src/types/relations/relations.js";
 
+import type { Region } from "../../src/flow/regions.js";
+import { Union } from "../../src/typing/context/narrowing.js";
+
 const owner = new Id<Declaration>(0);
 const other = new Id<Declaration>(1);
 const node = new Id<Node>(2);
@@ -77,6 +80,52 @@ export function unsealed(global: boolean): void {
     }
     const parent = types.bounds.enter(new Scope(owner, null));
     types.bounds.enter(new Scope(other, parent));
+}
+
+export function loopAlternatives(): boolean {
+    let types = new Types();
+    let log = reports();
+    const x = types.parameter(owner, 0);
+    const integer = types.primitive(kindInt32);
+    const text = types.primitive(kindString);
+    const a = types.predicate(new Equal(integer));
+    const b = types.predicate(new Equal(text));
+    const absence = types.primitive(kindAbsence);
+    const c = types.predicate(new Equal(absence));
+    let broad = pair(a, b);
+    broad.append(c);
+    const all = types.list(broad);
+    const common = types.predicate(new Either(all));
+    types.bounds.seal(null);
+    const root = types.bounds.enter(new Scope(owner, null));
+    types.bounds.assume(subjectOf(root, x), new Assumption(common, node));
+    types.bounds.seal(root);
+    const entry = types.bounds.enter(new Scope(owner, root));
+    types.bounds.assume(subjectOf(entry, x), new Assumption(a, node));
+    types.bounds.seal(entry);
+    let head = types.bounds.identify(subjectOf(entry, x));
+    const place = new Id<Region>(0);
+    for (let i: uint32 = 0; i < 3; i += 1) {
+        const round = types.bounds.enter(new Scope(owner, root));
+        types.bounds.assume(subjectOf(round, x), new Assumption(b, node));
+        types.bounds.seal(round);
+        const incoming = types.bounds.identify(subjectOf(round, x));
+        let merge = new Union(types, log, site);
+        const result = merge.merge(place, head, incoming);
+        if (result === null || (i > 0 && !head.same(result))) {
+            return false;
+        }
+        head = result;
+        const facts = types.bounds.conditions(types.bounds.subject(head));
+        if (rowCount(facts) !== 2 || !rowAt(facts, 0).predicate.same(common)) {
+            return false;
+        }
+        const choice = types.at(rowAt(facts, 1).predicate).shape;
+        if (!is<Either>(choice) || choice.terms.count !== 2) {
+            return false;
+        }
+    }
+    return !log.stopped();
 }
 
 export function scopes(): boolean {

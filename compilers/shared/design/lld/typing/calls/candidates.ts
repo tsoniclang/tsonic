@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: Compare the applicable candidates and explain a failure
+ * If no candidate applies, prefer the failed premise of a signature
+ * matching every operand to a different overload's parameter mismatch.
+ * Reject a trial with any finding regardless of its argument grades.
  * Excludes: Checking a body
  */
 

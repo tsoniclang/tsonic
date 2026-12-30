@@ -8,7 +8,7 @@
           "library": true,
           "refused": [
             {
-              "code": "EXTERNAL01",
+              "code": "EXTERNAL02",
               "at": "export declare function size(path: strin…",
               "start": 101,
               "end": 151

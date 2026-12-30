@@ -212,6 +212,7 @@ export class Admitted {
     private routes: PairIndex;
     private round: uint32;
     private modules: uint32;
+    private includes: uint32;
     private mappings: uint32;
     private targets: uint32;
     private refusals: uint32;
@@ -232,6 +233,7 @@ export class Admitted {
         this.routes = new PairIndex();
         this.round = 0;
         this.modules = 0;
+        this.includes = 0;
         this.mappings = 0;
         this.targets = 0;
         this.refusals = 0;
@@ -301,15 +303,17 @@ export class Admitted {
         if (!this.readModules(input.inputs, problems)) {
             return false;
         }
-        if (first) {
-            if (
-                !this.selectRoots(input.roots, true, problems) ||
-                !problems.admitRows(rowCount(input.includes), reports) ||
-                !this.selectRoots(input.includes, false, problems)
-            ) {
-                return false;
-            }
+        if (first && !this.selectRoots(input.roots, true, problems)) {
+            return false;
         }
+        const includes = rowCount(input.includes);
+        if (
+            !problems.admitRows(includes - this.includes, reports) ||
+            !this.selectRoots(input.includes, false, problems)
+        ) {
+            return false;
+        }
+        this.includes = includes;
         // The description of a target is read once, and a mapping can lead to one of its modules.
         if (last) {
             appendRow(this.items, admitDescriptions(input, this.catalog, this.described, problems, reports));
@@ -408,7 +412,7 @@ export class Admitted {
         entries: boolean,
         problems: mut<Problems>,
     ): boolean {
-        for (let position: uint32 = 0; position < rowCount(keys); position += 1) {
+        for (let position: uint32 = entries ? 0 : this.includes; position < rowCount(keys); position += 1) {
             const key = rowAt(keys, position);
             if (!entries && !key.valid()) {
                 return this.refused(InputIssue.row("include"), problems);

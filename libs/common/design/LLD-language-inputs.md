@@ -173,6 +173,13 @@ scalarAt returns null. Keep the failure paths of sliceUnits and
 scalarText, which construct text. Bind the four functions directly to
 the existing native/text.rs exports.
 
+For byteCount, ask the selected text units implementation for utf8Length.
+Rust and Mojo use their existing UTF-8 unit length. C# binds its native
+UTF-8 count. JavaScript and evaluation add the UTF-8 widths of the
+scalars in one pass. Share the width calculation with the encoder.
+Positions continue to use native units. Counting never constructs an
+encoded buffer and introduces no compiler knowledge of library names.
+
 In the Unicode client, evaluate a parse or decode once and test the
 result for absence before comparing its payload. For example, for
 `const n = parseInt32("+0010")`, reject `n === null || n !== 10`.

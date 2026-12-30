@@ -1,3 +1,4 @@
+import type { TypedRows } from "../../typing/rows/body.js";
 import { IdList } from "../../base/identity/list.js";
 import { Call, EvaluationTarget, ValueTarget } from "../../core/operations/call.js";
 import { Origin, roleAcknowledged, roleWritten } from "../../core/storage/origin.js";
@@ -60,13 +61,14 @@ export function required(frame: mut<Frame>, row: TypedExpression, target: Evalua
 // A call past an input that never returns has no operation.
 export function invoke(
     frame: mut<Frame>,
+    rows: TypedRows,
     row: TypedExpression,
     call: DirectCall,
     values: mut<List<Taken | null>>,
 ): Invoked {
     const run = argumentsOf(frame, call.count, values);
     if (run !== null) {
-        return directed(frame, row, call, run);
+        return directed(frame, rows, row, call, run);
     }
     const target = frame.targets.call(call.target, call.quotes);
     return invocation(frame, new Origin(row.node, roleWritten), target, null);
@@ -74,12 +76,21 @@ export function invoke(
 
 export function directed(
     frame: mut<Frame>,
+    rows: TypedRows,
     row: TypedExpression,
     call: DirectCall,
     run: Run<Taken, BodyPool>,
 ): Invoked {
     const selected = call.target;
     const quotes = call.quotes;
+    const observed = selected.observed;
+    if (observed !== null) {
+        for (let i: uint32 = 0; i < observed.count; i += 1) {
+            const input = rowAt(rows.directInputs, observed.first + i);
+            const taken = frame.builder.rows.pool.at(run, input.position);
+            frame.builder.rows.supply(taken, input.binder, null);
+        }
+    }
     const mode = frame.targets.resultAccess(selected);
     const result = resultOfExpression(frame, row.type, mode);
     const target = frame.targets.call(selected, quotes);

@@ -241,6 +241,30 @@ function nativeStorageTests(compile, client, whole) {
 }
 
 function callbackExecutorTests(compile, client, whole) {
+    test("a retained callback needs the executor of the handoff exactly when its body does", () => {
+        const native = `export declare function wait():void;
+            export declare function register(work:owned<()=>void>):void;`;
+        const named = [
+            { name: "wait", id: "wait", facts: { ...whole, executor: "caller" } },
+            {
+                name: "register",
+                id: "register",
+                facts: { ...whole, inputs: [{ accepts: "native", calls: ["later", "foreign"], keeps: true }] },
+            },
+        ];
+        for (const needs of [true, false]) {
+            const source = `import { wait, register } from "./native.ts";
+                function submit(work: owned<() => void>): void { register(move(work)); }
+                export function run(): void {
+                    submit((): void => { ${needs ? "wait();" : ""} });
+                }`;
+            const program = compile(source, { native, named, executor: true });
+            assert.equal(client().callbackContext(program, "register"), "caller");
+            assert.equal(client().needsExecutor(program), needs);
+            assert.equal(client().needsExecutorValue(program), needs);
+        }
+    });
+
     test("a fresh job or receiver supplies the callback executor without requiring one for submission", () => {
         const native = `export declare function wait():void;
             export declare function submit(job:owned<once<()=>void> & Send>):void;

@@ -46,7 +46,7 @@ import {
     Selection,
     SelectionIssue,
 } from "../../../src/program/targets/control/select.js";
-import { Actions, type Retained } from "../../../src/program/targets/control/exits.js";
+import { Actions, ActionScope, type Retained } from "../../../src/program/targets/control/exits.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { Callers } from "../../../src/program/targets/callers.js";
 import { Frames } from "../../../src/program/targets/control/frames.js";
@@ -349,7 +349,7 @@ export function selectedEnd(program: Program, selection: Selection, instance: ui
     }
     const releasing = new Releasing(program, selection.facts, own);
     const conservative = new Actions(program, code, kept, null);
-    const selected = new Actions(program, code, kept, selection.facts);
+    const selected = new Actions(program, code, kept, new ActionScope(selection.facts, instance));
     let result = createList<boolean>();
     appendRow(result, selection.facts.environmentFree(type));
     appendRow(result, releasing.has(type));

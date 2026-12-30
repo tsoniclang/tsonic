@@ -56,6 +56,7 @@ import { appendRow, createList, rowAt, rowCount } from "../../src/platform/list.
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
 import { ModuleKey } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
+import { QuoteSlot } from "../../src/types/formation/quotations.js";
 import type { Node, NodeId } from "../../src/syntax/nodes/node.js";
 import { opAdd } from "../../src/syntax/tokens/operators.js";
 import {
@@ -83,6 +84,7 @@ import {
     readPassing,
     type TypeId,
     type TypeRow,
+    type Quotes,
 } from "../../src/types/rows/type-rows.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../../src/typing/rows/body.js";
 import {
@@ -136,7 +138,7 @@ class Types implements Targets {
     resize(list: TypeId): InstanceId | null {
         throw new Error("Unexpected resize");
     }
-    call(target: Selected, quotes: NodeId | null): Target {
+    call(target: Selected, quotes: Quotes | null): Target {
         throw new Error("Unexpected call");
     }
     target(target: Selected): InstanceId | ExternalId {
@@ -226,7 +228,7 @@ function sample(names: boolean): TypedBody {
     const current = rows.expression(site, output, new Read(result));
     const value = rows.expression(site, element, new Read(item));
     let children = new IdList<TypedStatement>();
-    children.append(rows.statement(site, new Declaration(result, initial)));
+    children.append(rows.statement(site, new Declaration(result, initial, null)));
     const test = names ? rows.expression(site, text, "bcd") : zero;
     const comparison = names
         ? new Comparison(relationEqual, compareText, value, test)
@@ -358,7 +360,7 @@ function keyed(written: boolean): TypedBody {
     const arms = rows.switches.add(move(cases));
     let children = new IdList<TypedStatement>();
     const array = rows.expression(site, list, new ArrayValue(integer, 0, 0, true));
-    const quotation = rows.expression(site, text, new QuotedRead(3));
+    const quotation = rows.expression(site, text, new QuotedRead(new QuoteSlot(3), site));
     children.append(rows.statement(site, new Evaluation(array)));
     children.append(rows.statement(site, new Evaluation(quotation)));
     children.append(rows.statement(site, new SwitchChoice(subject, arms)));
@@ -418,7 +420,12 @@ export function grouped(written: boolean): boolean {
     }
     const fill = rowAt(tree.expressions, 0);
     const quote = rowAt(tree.expressions, 1);
-    if (!is<Fill>(fill.kind) || !is<OpenQuotation>(quote.kind) || quote.kind.quotation.position !== 3) {
+    if (
+        !is<Fill>(fill.kind) ||
+        !is<OpenQuotation>(quote.kind) ||
+        !is<QuoteSlot>(quote.kind.quotation) ||
+        quote.kind.quotation.position !== 3
+    ) {
         return false;
     }
     const choice = rowAt(tree.statements, rowAt(root.kind.children, 2).position);
@@ -551,7 +558,9 @@ export function producers(): boolean {
                 last.position === 0 &&
                 is<Projection<Child>>(projected.kind) &&
                 field.install.phase === field.value.take.phase &&
-                field.install.phase < last.install.phase;
+                field.install.phase === row.kind.complete.phase &&
+                last.install.phase === row.kind.complete.phase &&
+                last.value.take.phase === row.kind.complete.phase;
         }
     }
     let linked: uint32 = 0;

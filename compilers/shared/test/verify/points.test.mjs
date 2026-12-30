@@ -136,4 +136,6 @@ test("a join or array build consumes each operand exactly once at its own ordina
         }
     }
     assert.equal(points.groupedOperands(true, 5), false);
+    assert.equal(points.groupedOperands(true, 6), false);
+    assert.equal(points.groupedOperands(true, 7), false);
 });

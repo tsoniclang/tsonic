@@ -49,6 +49,10 @@ preconditions of that call. The same rule applies when the reader
 requires a check but gives no wording. Keep those two kinds of
 evidence distinct.
 
+When an ordinary target description omits the calling thread, the
+operation is available only on the program thread. This default gives
+no evidence for binding comparison or a special platform contract.
+
 No acknowledgement supplies a missing thread, storage guarantee,
 loan origin, implementation or overload. Keep all checks for operations
 with a special contract. An implicit operation with no acknowledgement

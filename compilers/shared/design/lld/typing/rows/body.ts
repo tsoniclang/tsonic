@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Body arenas, lists, parameters and locals
  * Excludes: Program storage
+ * Rewind the direct input positions along with the expressions of a discarded trial.
  */
 
 import { design } from "../../design.js";
@@ -40,7 +41,7 @@ import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
 import { type Action, type CaseArm, Sequence, type StatementId, TypedStatement } from "./statements.js";
 import type { Returned, Way } from "./returned.js";
-import type { Requirement, Selected } from "./targets.js";
+import type { DirectInput, Requirement, Selected } from "./targets.js";
 
 export class Boundary implements ImplicitlyCopyable {
     readonly locals: uint32;
@@ -60,6 +61,7 @@ export class Boundary implements ImplicitlyCopyable {
     readonly members: uint32;
     readonly lessons: uint32;
     readonly ways: uint32;
+    readonly directInputs: uint32;
     readonly positions: uint32;
     readonly quotations: uint32;
 
@@ -87,6 +89,7 @@ export class TypedRows {
     members: List<SharedMember>;
     lessons: List<Lesson>;
     ways: List<Way>;
+    directInputs: List<DirectInput>;
     positions: Uint32Vector;
     quotations: Quotations;
 

@@ -7,6 +7,9 @@ before(async () => {
     client = await compileClient("test/types/generic-terms.tsonic.ts");
 });
 
+test("the second and third back edges keep the same subject and two alternatives", () => {
+    assert.equal(client.loopAlternatives(), true);
+});
 test("a scope inherits and coalesces facts without changing a sibling", () => {
     assert.equal(client.scopes(), true);
 });

@@ -65,7 +65,7 @@ The last column names the test folder relative to `test`.
 | lowering/statements | Turns a typed statement into control edges and storage effects | lower | program/typing |
 | verify/state | Defines the facts that a verification step receives and leaves behind | arms entries evidence inside makers recording remainder returns scopes state storage subjects supports | verify |
 | verify/effects | Computes the ways a body can finish, escape or wait | callers course crossings effects escapes frames outcome rule suppliers waiting | verify |
-| verify/places | Determines the storage an access reaches and the loans it can affect | access chains conditions conflicts demands journal lists origins overlap pins prefixes records splits supply uses | verify |
+| verify/places | Determines the storage an access reaches and the loans it can affect | access chains conditions conflicts demands holders journal lists origins overlap pins prefixes records splits supply uses | verify |
 | verify/obligations | Determines which values must remain available or be discharged on a path | arrival blame closing fallible holdings installing known parts quiet threads unfinished | verify |
 | verify/releases | Determines how control edges discharge the obligations of a scope | handover publish release retention routes standing suspension | verify |
 | verify/checks | Runs the verification rules over a body and commits the resulting facts | coverage occupancy scan verify ways | verify |
@@ -78,7 +78,7 @@ The last column names the test folder relative to `test`.
 | program/projection | Interprets a choice in a template under a particular application | answers applications decisions deliveries | program |
 | program/types | Calculates layouts and type contents used by the closed program | contents declarations layouts outside placement public-names type-contents type-text | program |
 | program/targets | Determines which operations and storage a target must retain | refusal releasing reliances supply | program/ownership |
-| program/targets/selection | Select entries and close their demands over checked rows | cycles demand dispatch ends facts invocations jobs kernel-links ready storage suppliers task-fields | program/ownership |
+| program/targets/selection | Select entries and close their demands over checked rows | cycles demand dispatch ends facts invocations jobs kernel-links ready storage suppliers task-fields transfers | program/ownership |
 | program/targets/control | Delivers selected typed bodies, projects scoped cleanup and proves where frames may live | bodies cleanup events exits frames select stays storage | program/ownership |
 | program/loans | Projects loan positions, referents and dependencies through the closed bodies | flow nodes promises sources table | program/ownership |
 | program/applications | Reserves each needed instance and resolves its concrete call targets | clones demand entries instantiate pending requirements sites targets translation | program/entry |

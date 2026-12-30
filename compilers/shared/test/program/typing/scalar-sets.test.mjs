@@ -395,18 +395,20 @@ test("a literal must fit every member and is stored with the selected width", ()
     refused(source.replace("127", "128"), "CALL03", "pick(x,128)", "K = int8");
 });
 
-test("a scalar bound excludes a union value and a singleton declaration", () => {
+test("scalar alternatives exclude a stored union and a singleton requires equality", () => {
     refused(
         family + generic + "export function run(x:boolean|string):void{forward<boolean|string>(x);}",
         "BOUND01",
         "boolean|string",
     );
-    refused("function f<K extends boolean>(x:K):void{} export function run():void{}", "KIND01", "boolean");
-    refused(
-        "type One = int32 | int32; function f<K extends One>(x:K):void{} export function run():void{}",
-        "KIND01",
-        "One",
-    );
+    for (const [declaration, bound, value] of [
+        ["", "boolean", "true"],
+        ["type One = int32 | int32; ", "One", "1"],
+    ]) {
+        const head = declaration + "function f<K extends " + bound + ">(x:K):void{} ";
+        accepted(head + "export function run():void{f<" + bound + ">(" + value + ");}", 2);
+        refused(head + 'export function run():void{f<string>("x");}', "BOUND01", "string");
+    }
 });
 
 test("the same rule for an overloaded method keeps its receiver", () => {

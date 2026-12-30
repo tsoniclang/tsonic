@@ -313,8 +313,8 @@ class Plan {
             ordinal += 1;
             if (size === 2) {
                 planned.append(new Convert(), new Id<OperationRow>(first.position + 1));
-                // A take of the base names the access, before the converted result.
-                if (!is<Acquire>(phase)) {
+                // Keep the original access or invocation before its result conversion.
+                if (!is<Acquire | Invoke>(phase)) {
                     this.numbered.replace(slot, position + 1);
                 }
                 ordinal = 0;

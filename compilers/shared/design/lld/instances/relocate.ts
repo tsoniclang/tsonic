@@ -4,6 +4,7 @@
  * Map selected targets through the same requirement list, retaining specialization and operand order.
  * Materialize a string as a TextConstant and a numeric, boolean or character value as a
  * ScalarConstant. Never reinterpret a payload according to its printed text.
+ * Index the projected target and result conversion by retained body and operation. Track each prepared temporary view in that body. Translation of an ordinary target remains independent of both.
  */
 
 import { IdList } from "../base/identity/list.js";
@@ -21,11 +22,19 @@ import {
 } from "../core/storage/key.js";
 import type { Operand, Taken } from "../core/storage/place.js";
 import type { NumericBits } from "../platform/bits.js";
-import { type mut, type uint32 } from "../platform/core.js";
+import { type mut, type uint32, type ImplicitlyCopyable } from "../platform/core.js";
 import type { Types } from "../types/formation/formation.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { Witnesses } from "./witnesses.js";
 import type { QuoteRef, Quotation } from "../types/formation/quotations.js";
+
+export class ProjectedCall implements ImplicitlyCopyable {
+    readonly target: InstanceId | ExternalId;
+    readonly widen: TypeId | null;
+    constructor(target: InstanceId | ExternalId, widen: TypeId | null) {
+        design();
+    }
+}
 
 export class Relocation {
     types: PairIndex;
@@ -40,6 +49,19 @@ export class Relocation {
     quotes: IdList<Quotation>;
 
     constructor() {
+        design();
+    }
+
+    select(this: mut<Relocation>, body: uint32, position: uint32, call: ProjectedCall): void {
+        design();
+    }
+    selected(position: uint32): ProjectedCall | null {
+        design();
+    }
+    prepare(this: mut<Relocation>, body: uint32, slot: uint32, type: TypeId): void {
+        design();
+    }
+    view(slot: uint32): TypeId | null {
         design();
     }
 
@@ -58,7 +80,7 @@ export class Relocation {
         design();
     }
 
-    begin(this: mut<Relocation>, arrow: ClosureId | null): void {
+    begin(this: mut<Relocation>, arrow: ClosureId | null, body: uint32): void {
         design();
     }
 

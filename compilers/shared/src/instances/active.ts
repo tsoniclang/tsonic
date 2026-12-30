@@ -1,3 +1,4 @@
+import { Call } from "../core/operations/call.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Table } from "../base/identity/table.js";
 import { Id } from "../base/identity/id.js";
@@ -386,11 +387,26 @@ class Walk<Q extends Question> {
         last.answers.reverse();
     }
 
+    private supplies(this: mut<Walk<Q>>, call: Call): void {
+        for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
+            const input = this.rows.pool.at(call.inputs, i);
+            if (this.rows.binder(input) === null) {
+                continue;
+            }
+            const value = this.rows.taken.at(input);
+            const live = is<Id<Slot>>(value) ? this.members.supplied(this.question, value, this.reports) : null;
+            this.kept.supply(input.position, live, this.rows.taken.count());
+        }
+    }
+
     // What the operation takes is gone, also if it fails afterwards.
     private takes(this: mut<Walk<Q>>, operation: Operation): void {
         this.carried = null;
         let inputs = new Inputs();
         inputs.read(this.rows, operation);
+        if (this.asks && this.rows.hasSupplies() && is<Call>(operation)) {
+            this.supplies(operation);
+        }
         this.members.begins(operation, inputs);
         for (let i: uint32 = 0; i < this.members.begun.count(); i += 1) {
             const lent = wholeSlot(this.rows, this.members.begun.at(i));

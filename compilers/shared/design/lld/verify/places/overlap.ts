@@ -19,6 +19,10 @@ export function internal(storage: Storage, target: RegionId, backing: RegionId):
     design();
 }
 
+/** [lld]
+ * A change invalidates a projection that depends on an overlapping shared
+ * origin, including after a test or join. Keep direct fields disjoint.
+ */
 export function cuts(ledger: Ledger, cell: RegionId, entry: Entry, region: RegionId, touch: Touch): boolean {
     design();
 }

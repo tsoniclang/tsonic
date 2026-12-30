@@ -145,6 +145,11 @@ export class Storage {
         design();
     }
 
+    /** [lld] The nearest enclosing loan target, or null in independent storage. */
+    container(region: RegionId): RegionId | null {
+        design();
+    }
+
     behind(region: RegionId): boolean {
         design();
     }

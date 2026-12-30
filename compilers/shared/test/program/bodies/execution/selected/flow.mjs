@@ -133,12 +133,14 @@ class SelectedFlow {
                 return absent;
             }
             case "Scalar": {
-                assert.equal(op.operation.policy.label, "Wrapping");
+                assert.equal(op.operation.policy.label, "Target");
                 const operator = op.operation.operator.label;
                 assert.ok(["Add", "Subtract"].includes(operator));
                 const left = this.expression(op.left),
                     right = this.expression(op.right);
-                return (operator === "Add" ? left + right : left - right) | 0;
+                const value = operator === "Add" ? left + right : left - right;
+                assert.equal(value, value | 0, "fixture must not rely on target overflow");
+                return value;
             }
             case "Projection": {
                 if (this.api.variantPart(op.part) === "ArmValue") {
@@ -289,13 +291,14 @@ class SelectedFlow {
                 const destination = this.api.textExpression(this.body, op.place.expression).kind;
                 assert.equal(this.api.variantExpression(destination), "Read");
                 assert.equal(op.operation.operator.label, "Add");
-                assert.equal(op.operation.policy.label, "Wrapping");
+                assert.equal(op.operation.policy.label, "Target");
                 const binding = destination.value.root.value;
                 this.event(op.old);
                 const prior = this.get(binding);
                 const right = this.expression(op.right);
                 this.event(op.compute);
-                const value = (prior + right) | 0;
+                const value = prior + right;
+                assert.equal(value, value | 0, "fixture must not rely on target overflow");
                 this.event(op.replace);
                 assert.equal(this.api.phaseName(this.event(op.install).phase), "Install");
                 this.values.set(binding.position, value);

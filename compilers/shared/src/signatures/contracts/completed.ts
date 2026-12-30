@@ -1,5 +1,4 @@
 import type { Omitted } from "../../types/relations/substitution.js";
-import { ConstructorHead } from "../types/named-types.js";
 import { subjectOf, subjectScope, subjectType, type ScopeId, type Subject } from "../../types/formation/bounds.js";
 import type { OperatorUse, OperatorEvidence } from "./contracts.js";
 import { ScalarCalls } from "./scalar-calls.js";
@@ -12,7 +11,6 @@ import type { NumericBits } from "../../platform/bits.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
-import { typeParameterCount } from "../../names/bindings/inputs.js";
 import { DeclaredType } from "../../names/declarations/symbol.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
@@ -229,15 +227,7 @@ export class Headers {
         if (is<InterfaceHeader>(this.at(owner))) {
             return null;
         }
-        const syntax = bindings.syntax();
-        const target = new DeclaredType(owner, bindings.definition(owner));
-        const count = typeParameterCount(syntax, target.site);
-        const template = this.typeAt(target.site);
-        if (count === 0 || template === null) {
-            return null;
-        }
-        const head = new ConstructorHead(syntax, target, template);
-        return head.abstract(this.table, this.formation.substitutions, null, reports, syntax.span(written));
+        return this.formation.constructorType(bindings, owner, this.table, written, reports);
     }
 
     answers(

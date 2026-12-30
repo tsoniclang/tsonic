@@ -9,12 +9,15 @@ import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Fillers } from "../../../core/bodies/fillers.js";
 import type { Support } from "../../../core/bodies/release.js";
+import type { Transfers } from "../selection/transfers.js";
+import type { Id } from "../../../base/identity/id.js";
+import type { Verified, Use } from "../../../core/bodies/verified.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { BindingRef, BodyStamp, ScopeRef } from "../../../core/bodies/structure.js";
 import type { Program } from "../../rows/program.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
-import type { borrow, uint32 } from "../../../platform/core.js";
+import type { borrow, mut, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Facts } from "../selection/facts.js";
 import type { Outline } from "../../rows/outline.js";
@@ -31,6 +34,11 @@ import type { Initializations } from "./exits.js";
  * Mark the backing of a result as escaping.
  */
 export class SlotState {
+    /** [lld]
+     * A closure holds a loan of the binding. Owned capture inputs count
+     * their read or move at acquisition and do not share the source.
+     * A later owned capture cannot erase another closure's loan.
+     */
     captured: boolean;
     changed: boolean;
     conditional: boolean;
@@ -103,6 +111,14 @@ export class Homes {
     }
 
     /** [lld] Read the closed facts at this slot in the indexed body. */
+    /** [lld]
+     * Require a unique use of each supporting slot outside repeated
+     * activations, with no pending right, escape or suspended reference.
+     */
+    lastSupport(code: Verified, points: PointUses, key: Id<Use>): boolean {
+        design();
+    }
+
     state(slot: SlotId): borrow<SlotState, this> {
         design();
     }
@@ -130,6 +146,14 @@ export class Homes {
      * source on all routes if any one needs it, including after a failed end.
      */
     computed(write: OperationId): boolean {
+        design();
+    }
+
+    /** [lld]
+     * Account for selected transfers exactly as for destructive loads.
+     * An input must own its value and moving a field leaves a partial owner.
+     */
+    transferred(this: mut<Homes>, transfers: Transfers): void {
         design();
     }
 

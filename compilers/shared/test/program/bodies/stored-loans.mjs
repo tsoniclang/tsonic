@@ -22,6 +22,45 @@ const edit = `
     }
 `;
 
+export function suspendedCallResults(api) {
+    const source = `
+        class Count {
+            value: int32;
+            constructor() { this.value = 0; }
+        }
+        function change(x: mut<Count>): mut<Count, x> { return x; }
+        function watch(x: Count): borrow<Count, x> { return x; }
+        async function pause(): Task<void> {}
+        export async function run(): Task<int32> {
+            let root = new Count();
+            let value: mut<Count> = change(root);
+            value.value = 1;
+            await pause();
+            value.value += 2;
+            const view: borrow<Count> = watch(root);
+            const before = view.value;
+            await pause();
+            return before + view.value;
+        }
+    `;
+    for (const wait of [true, false]) {
+        const chosen = example(api, wait ? source : source.replaceAll("await pause();", ""));
+        const run = api.textBody(chosen, "run", null);
+        for (const [name, lender] of [
+            ["value", "change"],
+            ["view", "watch"],
+        ]) {
+            const loan = fieldOf(run, name);
+            assert.equal(loan.suspended, wait, name);
+            assert.equal(loan.storedLoan, wait, name);
+            const body = api.textBody(chosen, lender, null);
+            assert.equal(body.signature.result.storedLoan, wait, lender);
+            assert.equal(fieldOf(body, "x").storedLoan, wait, lender);
+        }
+        assert.equal(fieldOf(run, "root").storedLoan, false);
+    }
+}
+
 export async function storedFields(api) {
     const input = await readFile("test/cases/corpus/closures/calls/arguments/closure-release-5.ts", "utf8");
     const selected = example(api, input, "f");
@@ -39,7 +78,7 @@ export async function storedFields(api) {
         ["unions/copies/a-loan-for-change", "go", "v"],
         ["unions/copies/a-loan-for-change-inside-of-a-record", "go", "v"],
         ["unions/copies/a-loan-for-change-inside-of-a-class", "go", null],
-        ["maps/loans/clear-a-list-of-loans", "run", "n"],
+        ["maps/loans/fresh-list-ends-the-loans", "run", "n"],
     ]) {
         const source = await readFile("test/cases/corpus/" + file + ".ts", "utf8");
         const program = example(api, source, entry);
@@ -176,7 +215,44 @@ export function storedExternal(api) {
     }
 }
 
+function releaseBacking(api) {
+    // The array itself can be live at a wait without any projection
+    // surviving it. Only the last case keeps an element loan in the frame.
+    for (const [hook, wait, view] of [
+        ["this.data.n = 0;", false, false],
+        ["observe(this.data);", false, false],
+        ["observe(this.data);", true, false],
+        ["observe(this.data);", true, true],
+    ]) {
+        const source = `
+            ${wait ? 'import { later } from "./turn";' : ""}
+            class Data {
+                n: int32;
+                constructor(n: int32) { this.n = n; }
+            }
+            function observe(data: Data): int32 { return data.n; }
+            class Ticket {
+                data: Data;
+                constructor(n: int32) { this.data = new Data(n); }
+                @drop end(this: mut<Ticket>): void { ${hook} }
+            }
+            export ${wait ? "async " : ""}function run(): ${wait ? "Task<int32>" : "int32"} {
+                let row: Ticket[2] = [new Ticket(1), new Ticket(2)];
+                row[1] = new Ticket(3);
+                ${view ? "const data: borrow<Data> = row[1].data;" : ""}
+                ${wait ? "await later();" : ""}
+                return ${view ? "data" : "row[1].data"}.n;
+            }
+        `;
+        const chosen = selection(api, { library: true, turn: wait, source }, "run");
+        const row = fieldOf(api.textBody(chosen, "run", null), "row");
+        assert.equal(row.suspended, wait, source);
+        assert.equal(row.requiresBacking, view, source);
+    }
+}
+
 export async function sliceBacking(api) {
+    releaseBacking(api);
     for (const file of ["a-half-is-returned", "a-half-is-returned-for-change"]) {
         const source = await readFile("test/cases/corpus/slices/split/loops/" + file + ".ts", "utf8");
         const selected = example(api, source);

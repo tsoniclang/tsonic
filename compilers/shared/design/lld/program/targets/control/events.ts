@@ -212,7 +212,21 @@ export class UsePoints implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Address one entry in Event.separations by the event point and the
+ * zero-based position within it. Both refer to the selected body.
+ */
+export class Separation implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly index: uint32;
+
+    constructor(point: Point, index: uint32) {
+        design();
+    }
+}
+
 /** [lld] Locations and evaluated selectors which must survive the use. */
+
 export class Backing {
     /** [lld] Supply `Use.place` at construction. */
     place: Location | null;
@@ -220,12 +234,15 @@ export class Backing {
     selectors: List<BindingRef>;
     /** [lld] Supply `Use.support` at construction. */
     support: List<Support>;
+    /** [lld] Supply the verified reference when constructing the child use. */
+    separated: Separation | null;
     /** [lld] Supply `Use.wholeBacking` at construction. */
     wholeBacking: Location | null;
     constructor(
         place: owned<Location | null>,
         selectors: owned<List<BindingRef>>,
         support: owned<List<Support>>,
+        separated: Separation | null,
         wholeBacking: owned<Location | null>,
     ) {
         design();
@@ -273,6 +290,8 @@ export class Use {
      * For a return these are its concrete result alternatives.
      */
     readonly support: List<Support>;
+    /** [lld] Read this field from the named separation, or from its ordinary location when null. */
+    readonly separated: Separation | null;
     /** [lld] Direct whole-slot backing certified for the delivered type, or null without that permission. */
     readonly wholeBacking: Location | null;
     /** [lld] Null when no right is activated. Activation never changes when an index or value is observed. */
@@ -784,6 +803,8 @@ export class Event {
     readonly check: Fault | BoundCheck | null;
     /** [lld] One row directly. Distinct entries can have the same context. Keep two or more entries as a list. */
     readonly outcomes: Outcomes | List<Outcomes>;
+    /** [lld] Before this access, take these fields once in list order. Keep previously evaluated selectors. */
+    readonly separations: List<Location>;
     /** [lld]
      * At AppendRange.install, and at the event that copies the first part of an
      * Interpolate, the matching destination store when the verified prefix can be
@@ -795,6 +816,7 @@ export class Event {
         source: EventSite,
         check: owned<Fault | BoundCheck | null>,
         outcomes: owned<Outcomes | List<Outcomes>>,
+        separations: owned<List<Location>>,
         giveTo: StatementRef | null,
     ) {
         design();

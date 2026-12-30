@@ -31,8 +31,10 @@
  * fails SEND01. Other unmet predicates fail BOUND01. A probe reports neither.
  * A failed projection or reduction already has a finding.
  * Excludes: syntax recognition, sampling a finite subset or guessing an inverse
+ * Use the same missing-bound proof for written applications and for closed direct inputs of an observed call. The caller owns the diagnostic at the use.
  */
 
+import type { Assumption } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -102,6 +104,16 @@ export function independent(
     site: Span,
     reports: mut<Reports>,
 ): boolean {
+    design();
+}
+
+export function missingBound(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    filled: Filled,
+    site: NodeId,
+    reports: mut<Reports>,
+): Assumption | null {
     design();
 }
 

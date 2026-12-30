@@ -30,8 +30,17 @@ import type { Facts } from "../selection/facts.js";
 
 export type Retained = TypeId | PlaceId | RemainingPartsId | ActionId;
 
+/** [lld] Use the body number of this selection for slot-specific decisions. */
+export class ActionScope {
+    readonly selected: borrow<Facts, selected>;
+    readonly number: uint32;
+    constructor(selected: Facts, number: uint32) {
+        design();
+    }
+}
+
 export class Actions {
-    constructor(program: Program, code: Verified, kept: List<Retained>, selected: Facts | null) {
+    constructor(program: Program, code: Verified, kept: List<Retained>, scope: ActionScope | null) {
         design();
     }
 

@@ -1,7 +1,8 @@
+import { Call } from "../core/operations/call.js";
 import type { DirectRows, Run } from "../core/storage/run.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../core/storage/constant.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
-import { Occurrences } from "./occurrences.js";
+import { type Specialization, Occurrences } from "./occurrences.js";
 import { sealStructure } from "./structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
@@ -40,6 +41,21 @@ function filled<Row extends ImplicitlyCopyable>(marks: Uint32Vector, count: mut<
 // Apply exactly the same storage read and Widen as for a multi-arm
 // narrowing known before instantiation. Keep the original destination.
 function converted(rows: mut<BodyRows>, origin: Origin, op: Operation, ids: Occurrences, id: OperationId): void {
+    if (is<Call>(op)) {
+        const change: borrow<Specialization | Renumbering> = ids.change;
+        const storage = is<Renumbering>(change) ? change.kept.result(id) : null;
+        const output = op.result;
+        if (storage === null || output === null) {
+            throw new Error("Expected a projected call result");
+        }
+        const target: Slot = rows.slots.at(output);
+        const input = rows.slots.add(new Slot(temporarySlot, storage, target.content, null, target.scope));
+        const invocation = new Call(input, op.target, op.inputs);
+        rows.record(new OperationRow(origin, invocation), ids.link(id, 0));
+        const result = new Widen(output, storage, target.type, input);
+        rows.record(new OperationRow(new Origin(origin.node, roleWritten), result), ids.link(id, 1));
+        return;
+    }
     const place = is<Borrow>(op) ? op.place : is<Copy>(op) ? op.place : is<Move>(op) ? op.place : null;
     const output = is<Borrow>(op) ? op.result : is<Copy>(op) ? op.result : is<Move>(op) ? op.result : null;
     if (output === null || place === null) {
@@ -142,7 +158,12 @@ export function tidy(
     }
     for (let i: uint32 = 0; i < rows.taken.count(); i += 1) {
         if (uses.taken.at(i) !== 0) {
-            result.taken.add(numbers.input(rows.taken.at(new Id<Taken>(i))));
+            const input = new Id<Taken>(i);
+            const next = result.taken.add(numbers.input(rows.taken.at(input)));
+            const binder = rows.binder(input);
+            if (binder !== null) {
+                result.supply(next, binder, kept.supplied(i) ?? rows.live(input));
+            }
         }
     }
     for (let i: uint32 = 0; i < rows.captures.count(); i += 1) {

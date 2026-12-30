@@ -245,7 +245,7 @@ function templateArithmeticTests(check, accepted) {
         }
     });
 
-    test("an index computed from a static operand is checked at the original subscript", () => {
+    test("a static subscript checks arithmetic before its array bound", () => {
         const source = n => `
             import { comptime } from "lang:comptime";
             function last<N extends comptime<uint32>>(a: int32[N]): int32 { return a[N - 1]; }
@@ -257,7 +257,14 @@ function templateArithmeticTests(check, accepted) {
         assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
-            [["INDEX01", text.indexOf("N - 1"), [text.indexOf("a[N"), text.indexOf("last<0>")], 0, 4294967295]],
+            [["CONST03", text.indexOf("N - 1"), [text.indexOf("last<0>")], "uint32", null]],
+        );
+        const outside = source(1).replace("N - 1", "N + 1");
+        const bounded = check({ "entry.ts": outside });
+        assert.equal(bounded.assembly, null);
+        assert.deepEqual(
+            bounded.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
+            [["INDEX01", outside.indexOf("N + 1"), [outside.indexOf("a[N"), outside.indexOf("last<1>")], 1, 2]],
         );
     });
 }

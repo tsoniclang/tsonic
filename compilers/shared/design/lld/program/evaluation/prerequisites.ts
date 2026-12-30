@@ -9,6 +9,9 @@
  * if possible. Otherwise report KIND01 at the circular requirement.
  * A prerequisite replaced by a question leaves the path before the question
  * enters, so the question always schedules its own dependencies.
+ * An optional constant value may be unavailable even with a checked
+ * initializer. A refused initializer with no checked body still blocks
+ * its consumers. Keep its own diagnostic regardless of declaration order.
  * Responsibility: Run the steps, submit each answer once, give up what is only useful, report a cycle and propagate
  *   the original failure
  * Drain one Calculations queue for header and body uses. Wait for each required signature, then

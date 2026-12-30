@@ -1,16 +1,22 @@
+import { chargeSpecialization } from "../../diagnostics/dimensions.js";
+import { Filled } from "../../signatures/contracts/applications.js";
+import { accepts } from "../../types/relations/relations.js";
+import type { Types } from "../../types/formation/formation.js";
+import type { BodyRows } from "../../core/bodies/body.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { issueBOUND01 } from "../../diagnostics/codes.js";
-import { uniformSupplier } from "../../signatures/relations/constructor-bounds.js";
+import { missingBound, uniformSupplier } from "../../signatures/relations/constructor-bounds.js";
 import { Id } from "../../base/identity/id.js";
 import { NumericOperation } from "../../types/domains/operators.js";
 import { Proven, Question, supplier } from "../../signatures/relations/conditions.js";
 import { IdList } from "../../base/identity/list.js";
-import { type RequirementTarget, SlotTarget } from "../../core/operations/call.js";
+import { type RequirementTarget, SlotTarget, type Call } from "../../core/operations/call.js";
 import { type Projection, type ProjectedWitness, StringJoin } from "../../instances/witnesses.js";
 import { InstanceKey } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import { Application, Specialization } from "../../signatures/headers/specialize.js";
@@ -129,6 +135,169 @@ function closedTypes(
         map.add(types.at(i), type);
     }
     return move(map);
+}
+
+export class CallProjection implements ImplicitlyCopyable {
+    readonly key: InstanceKey;
+    readonly changed: boolean;
+    readonly widen: TypeId | null;
+    constructor(key: InstanceKey, changed: boolean, widen: TypeId | null) {
+        this.key = key;
+        this.changed = changed;
+        this.widen = widen;
+    }
+}
+
+export class ObservedCall {
+    private readonly bindings: borrow<Bindings, bindings>;
+    private readonly rows: borrow<BodyRows, rows>;
+    private readonly call: Call;
+    private readonly node: NodeId;
+    private readonly enclosing: Span;
+
+    constructor(bindings: Bindings, rows: BodyRows, call: Call, node: NodeId, enclosing: Span) {
+        this.bindings = bindings;
+        this.rows = rows;
+        this.call = call;
+        this.node = node;
+        this.enclosing = enclosing;
+    }
+    private members(headers: mut<Headers>, key: InstanceKey, reports: mut<Reports>): InstanceKey | null {
+        const site = this.bindings.syntax().span(this.node);
+        let actuals = new IdList<TypeRow>();
+        let changed = false;
+        const inputs = this.call.inputs;
+        if (!reports.admitWork(chargeSpecialization, key.actuals.count, site)) {
+            return null;
+        }
+        for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+            const full = headers.types().argument(key.actuals, i);
+            let arms = new IdList<TypeRow>();
+            if (!reports.admitWork(chargeSpecialization, inputs.count, site)) {
+                return null;
+            }
+            for (let j: uint32 = 0; j < inputs.count; j += 1) {
+                const input = this.rows.pool.at(inputs, j);
+                const binder = this.rows.binder(input);
+                if (binder !== null && binder === i) {
+                    const current = this.rows.live(input);
+                    if (current === null || current.same(full)) {
+                        arms.clear();
+                        break;
+                    }
+                    arms.append(current);
+                }
+            }
+            const type =
+                arms.count() === 0
+                    ? full
+                    : arms.count() === 1
+                      ? arms.at(0)
+                      : headers.editTypes().union(arms, reports, site);
+            if (type === null) {
+                return null;
+            }
+            if (!type.same(full)) {
+                changed = true;
+            }
+            actuals.append(type);
+        }
+        if (!changed) {
+            return key;
+        }
+        const result = new Application(key.declaration(), key.owner).bind(headers, actuals, site, reports);
+        return result === null ? null : new InstanceKey(key.declaration(), key.owner, result.actuals(), key.quotes);
+    }
+
+    private fits(types: Types, old: CallableHeader, next: CallableHeader, reports: mut<Reports>): boolean {
+        const site = this.bindings.syntax().span(this.node);
+        const a = old.signature;
+        const b = next.signature;
+        const receiver = old.receiver;
+        const current = next.receiver;
+        if (receiver === null ? current !== null : current === null || !receiver.same(current)) {
+            return false;
+        }
+        const offset: uint32 = receiver === null ? 0 : 1;
+        const inputs = this.call.inputs;
+        const count = types.parameterCount(a);
+        if (count !== types.parameterCount(b) || count + offset !== inputs.count) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const supplied = types.input(a, i);
+            const wanted = types.input(b, i);
+            if (!supplied.access.same(wanted.access)) {
+                return false;
+            }
+            if (supplied.type.same(wanted.type)) {
+                continue;
+            }
+            const input = this.rows.pool.at(inputs, i + offset);
+            const live = this.rows.live(input);
+            if (live === null || wanted.access.mutable() || !accepts(types, wanted.type, live, reports, site)) {
+                return false;
+            }
+        }
+        return (
+            types.resultBindingId(a).same(types.resultBindingId(b)) &&
+            accepts(types, types.resultType(a), types.resultType(b), reports, site)
+        );
+    }
+
+    private valid(headers: mut<Headers>, key: InstanceKey, reports: mut<Reports>): boolean {
+        const site = this.bindings.syntax().span(this.node);
+        const applied = bind(headers, key, site, reports);
+        if (applied === null) {
+            return false;
+        }
+        const scope = applied.callable;
+        if (scope === null) {
+            return true;
+        }
+        for (let i: uint32 = 0; i < scope.count; i += 1) {
+            const filled = Filled.at(headers.types(), scope, applied.enclosing, i);
+            if (missingBound(this.bindings, headers, filled, this.node, reports) !== null) {
+                return false;
+            }
+        }
+        return !reports.stopped();
+    }
+    project(headers: mut<Headers>, ordinary: InstanceKey, reports: mut<Reports>): CallProjection | null {
+        const before = reports.findingCount();
+        if (this.valid(headers, ordinary, reports)) {
+            return new CallProjection(ordinary, false, null);
+        }
+        if (reports.stopped() || reports.findingCount() !== before) {
+            return null;
+        }
+        const key = this.members(headers, ordinary, reports);
+        if (key === null) {
+            return null;
+        }
+        const site = this.bindings.syntax().span(this.node);
+        const same = key.actuals.start === ordinary.actuals.start && key.actuals.domain === ordinary.actuals.domain;
+        if (same || !this.valid(headers, key, reports)) {
+            if (!reports.stopped() && reports.findingCount() === before) {
+                reports.report(Finding.plain(issueBOUND01, site, this.enclosing));
+            }
+            return null;
+        }
+        const old = signature(this.bindings, headers, ordinary, site, reports);
+        const next = signature(this.bindings, headers, key, site, reports);
+        if (old === null || next === null) {
+            return null;
+        }
+        if (!this.fits(headers.types(), old, next, reports)) {
+            if (!reports.stopped()) {
+                reports.report(Finding.plain(issueBOUND01, site, this.enclosing));
+            }
+            return null;
+        }
+        const result = headers.types().resultType(next.signature);
+        const widen = result.same(headers.types().resultType(old.signature)) ? null : result;
+        return new CallProjection(key, true, widen);
+    }
 }
 
 export class NestedCalls {

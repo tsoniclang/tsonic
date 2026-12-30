@@ -7,6 +7,7 @@ import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { type Fillers } from "../../../core/bodies/fillers.js";
 import type { ActionId } from "../../../core/bodies/release.js";
+import type { Transfers } from "../selection/transfers.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Use, Verified } from "../../../core/bodies/verified.js";
 import type { OperationId } from "../../../core/operations/operation.js";
@@ -19,7 +20,8 @@ import type { Outline } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
 import type { Child } from "../../../core/bodies/links.js";
 import type { Facts } from "../selection/facts.js";
-import type { Access } from "./events.js";
+import type { Access, Separation } from "./events.js";
+import type { ExpressionRef } from "../../../core/bodies/structure.js";
 
 /** [lld]
  * Establish the access of a child from its own acquisition and operand
@@ -28,11 +30,12 @@ import type { Access } from "./events.js";
  * operand's take. A destructive load must consume the place there.
  * Distinguish passing a result from consuming its source. Follow
  * a retained take through its exact binding or unpacked field only.
+ * Obtain the access of each implicit acquisition from Transfers.
  * Return null on missing evidence. Observations publishes the answer.
  */
 export function modeOf(
     program: Program,
-    code: Verified,
+    transfers: Transfers,
     points: PointUses,
     makers: Fillers,
     child: Child,
@@ -69,16 +72,6 @@ export function borrowedCopy(
     counts: Uint32Vector,
     maker: OperationId,
 ): OperationId | null {
-    design();
-}
-
-/** [lld]
- * Permit the original input through handoff only for an implicit copy whose
- * checked backing, selectors and loans remain stable. Include changes made
- * by simultaneous arguments and their parent rights. An explicit clone,
- * a crossing suspension or uncertain protection requires a saved value.
- */
-export function stableRead(code: Verified, outline: Outline, source: OperationId, handoff: OperationId): boolean {
     design();
 }
 
@@ -127,6 +120,12 @@ export function directSubjects(code: Verified, points: PointUses, counts: Uint32
  * in order. Prove that relation from the checked operands and their
  * actual consumers. Do not apply it to work outside those siblings,
  * a repeated or conditional use, or a value needed on a sibling's exit.
+ * A single direct use does not guarantee a stable place. For a copy
+ * crossing work by later siblings, require stableRead through the
+ * consumer. Otherwise supply Use.save at the original observation.
+ * Apply this rule to scalar and comparison inputs, interpolations and
+ * calls as well as initializers. A computed value with no source place
+ * still follows ordinary strict evaluation.
  * Keep a snapshot when the order or the consumer is uncertain.
  * The caller keeps suspended homes unconditionally. Supply the point
  * index only for a single operand with no separate storage duty.
@@ -139,5 +138,14 @@ export function requiresSave(
     site: OperationId,
     operands: PointUses | null,
 ): boolean {
+    design();
+}
+
+/** [lld]
+ * Map the verified read of an independent holder field to the boundary
+ * point and its index among the fields at that same event. Return null
+ * for an unrelated expression, including a new value of the same slot.
+ */
+export function separated(code: Verified, points: PointUses, ref: ExpressionRef): Separation | null {
     design();
 }

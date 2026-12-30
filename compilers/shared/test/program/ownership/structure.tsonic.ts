@@ -16,7 +16,7 @@ import { appendRow, createList } from "../../../src/platform/list.js";
 import { Loans } from "../../../src/program/loans/positions.js";
 import { type Entry } from "../../../src/program/rows/boundary.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { Actions, type Retained } from "../../../src/program/targets/control/exits.js";
+import { Actions, ActionScope, type Retained } from "../../../src/program/targets/control/exits.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { ById, type Choice, type Facts, SelectionIssue } from "../../../src/program/targets/selection/facts.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
@@ -111,7 +111,7 @@ export function taskClose(): boolean {
     const end = new Releasing(program, selected, zeros(program.types.count()));
     const code = selected.bodies.code(program, 0);
     const conservative = new Actions(program, code, createList<Retained>(), null);
-    const active = new Actions(program, code, createList<Retained>(), selected);
+    const active = new Actions(program, code, createList<Retained>(), new ActionScope(selected, 0));
     const close = new Id<Action>(0);
     return (
         end.throws(task) &&

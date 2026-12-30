@@ -21,6 +21,18 @@ import type { ClassRule } from "../inputs/categories.js";
 import type { ReturnSource } from "./results.js";
 import { type ParameterList, type PassingMode, type TypeId, TypeRow } from "../../types/rows/type-rows.js";
 
+import type { Substitutions } from "../../types/relations/substitution.js";
+
+export class InspectedHeaders {
+    substitutions: Substitutions | null;
+    rows: Declarations | null;
+
+    constructor() {
+        this.substitutions = null;
+        this.rows = null;
+    }
+}
+
 export class CallableHeader implements ImplicitlyCopyable {
     readonly signature: TypeId;
     readonly receiver: PassingMode | null;

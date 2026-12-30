@@ -10,6 +10,9 @@
  * Start with TypeBounds.conditions(subject). Consult declarations and structural
  * derivations as needed. Equality matches whole types, claim uses the checked
  * implementation, fields use public access, capabilities use their existing laws.
+ * Resolve interface self in default arguments at the claim's actual subject. Every member
+ * of a stored union tested separately supplies its own self. Decide absence using this
+ * projected claim, keeping unrelated free arguments pending.
  * Project equal operands through proved equality without altering type identity.
  * Conditions stored under P can discharge a request for P but imply no members.
  * Combine conjunctions consistently. For alternatives inherit only common rights.

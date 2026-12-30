@@ -32,6 +32,31 @@
           "calls": [{ "call": "run", "with": [0], "gives": "15,20,30:7,9" }, { "call": "run", "with": [1], "gives": "10,25,30:7,9" }, { "call": "run", "with": [2], "gives": "10,20,35:7,9" }]
         }
       ]
+    },
+    {
+      "rule": "A common boundary after the last use of a loan preserves another field across arms and loops",
+      "cases": [
+        {
+          "name": "tag-after-arms", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0, 0], "gives": 18 }, { "call": "run", "with": [1, 1], "gives": 28 }]
+        },
+        {
+          "name": "tag-after-loop", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0, 0], "gives": 7 }, { "call": "run", "with": [0, 12], "gives": 29 }]
+        },
+        {
+          "name": "hook-needs-holder", "library": true,
+          "refused": [{"code": "LOAN02", "at": "return holder.tag + observed;", "start": 394, "end": 423, "related": [{"at": "let holder = new Holder(row[index], 7);", "start": 316, "end": 355}]}]
+        },
+        {
+          "name": "hook-follows-tag", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": [17, 7], "evaluation": "CONST03" }]
+        },
+        {
+          "name": "tag-no-common-cut", "library": true,
+          "refused": [{"code": "LOAN02", "at": "row[0]", "start": 453, "end": 459, "related": [{"at": "holder.tag", "start": 538, "end": 548}]}]
+        }
+      ]
     }
   ]
 }

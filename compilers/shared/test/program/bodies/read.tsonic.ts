@@ -253,6 +253,16 @@ export function callablePairs(selection: Selection): List<uint32> {
     return move(pairs);
 }
 
+export function interfacePairs(selection: Selection): List<uint32> {
+    const dispatch: borrow<Dispatch> = selection.facts.dispatch;
+    let pairs = createList<uint32>();
+    for (let i: uint32 = 0; i < dispatch.interfaceCount(); i += 1) {
+        appendRow(pairs, dispatch.interfaceSupplier(i).position);
+        appendRow(pairs, dispatch.interfaceSeen(i).position);
+    }
+    return move(pairs);
+}
+
 export function captureMutability(selection: Selection): List<boolean> {
     let values = createList<boolean>();
     for (let i: uint32 = 0; i < selection.facts.bodies.count; i += 1) {

@@ -1,3 +1,4 @@
+import { stableRead, Transfers } from "../selection/transfers.js";
 import type { StorageUses } from "../selection/storage.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
@@ -42,7 +43,7 @@ import { Widen } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
 import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
-import { Advance, Element, Loop, Scalar } from "../../../core/operations/control.js";
+import { Advance, Element, Scalar } from "../../../core/operations/control.js";
 import type { OperationRow } from "../../../core/operations/operation.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
@@ -87,6 +88,7 @@ import {
     Deref,
     ErrorDelivery,
     ExhaustedDelivery,
+    Separation,
     FieldPath,
     Immediate,
     ItemDelivery,
@@ -112,8 +114,8 @@ import {
     directSubjects,
     jointActivation,
     modeOf,
-    stableRead,
     unchangedSource,
+    separated,
     wholeBacking,
 } from "./storage.js";
 
@@ -259,13 +261,16 @@ export class Observations {
         this.code = code;
         const makers = new Fillers(code.body);
         const points = new PointUses(code, makers);
+        let homes = new Homes(program, selected, number, points, makers);
+        const transfers = new Transfers(program, code, homes.outline, points);
+        homes.transferred(transfers);
         const tree = code.body.structure();
         let modes = createList<Access>();
         let unresolved: ExpressionRef | null = null;
         if (points.valid) {
             for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
                 const ref = new ExpressionRef(tree.owner, i);
-                const action = modeOf(program, code, points, makers, points.edge(ref));
+                const action = modeOf(program, transfers, points, makers, points.edge(ref));
                 if (action === null) {
                     unresolved = ref;
                     break;
@@ -275,7 +280,7 @@ export class Observations {
         }
         this.unresolved = unresolved;
         this.modes = move(modes);
-        this.homes = new Homes(program, selected, number, points, makers);
+        this.homes = move(homes);
         this.subjects = directSubjects(code, points, this.homes.consumers);
         this.points = move(points);
         this.makers = move(makers);
@@ -555,31 +560,6 @@ export class Observations {
 
     private local(id: ExpressionRef): ExpressionRef {
         return new ExpressionRef(this.owner, id.position);
-    }
-
-    private finalUse(key: Id<Use>): boolean {
-        const use = this.code.use(key);
-        const site = use.site;
-        if (!is<Id<OperationRow>>(site) || use.until.count !== 0) {
-            return false;
-        }
-        let block = this.homes.outline.spot(site).block;
-        while (block !== 0) {
-            const parent = new Id<OperationRow>(this.homes.outline.owner(block) - 1);
-            if (is<Loop>(this.code.body.row(parent).operation)) {
-                return false;
-            }
-            block = this.homes.outline.spot(parent).block;
-        }
-        const support = this.points.supporting(key);
-        for (let i: uint32 = 0; i < support.count(); i += 1) {
-            const slot = support.at(i);
-            const state = this.homes.state(slot);
-            if (state.demands !== 1 || state.suspended || state.captured || state.escapes || state.partial) {
-                return false;
-            }
-        }
-        return true;
     }
 
     // A new value needs an address before it can be lent. A mutable
@@ -881,6 +861,19 @@ export class Observations {
         return keys.count() === 0;
     }
 
+    private timing(child: Child, saved: BindingRef | null, discarded: boolean): UsePoints {
+        const ref = child.expression;
+        const observed = this.point(this.observation(ref, saved, discarded));
+        const test = child.decision;
+        return new UsePoints(
+            observed,
+            saved,
+            this.point(child.take),
+            test === null ? null : this.point(test),
+            child.convert === null ? null : this.point(child.convert),
+        );
+    }
+
     use(child: Child): ChildUse {
         const ref = child.expression;
         const keys = this.points.takes(ref);
@@ -898,7 +891,7 @@ export class Observations {
             if (use.action.same(useTake)) {
                 mode = use.access;
             }
-            const final = this.finalUse(key);
+            const final = this.homes.lastSupport(this.code, this.points, key);
             last = last && final;
             for (let j: uint32 = 0; j < use.support.count; j += 1) {
                 const right = this.code.support(this.code.at(use.support, j));
@@ -983,19 +976,19 @@ export class Observations {
             last = last && rowCount(support) === 0;
         }
         const discarded = this.discarded(ref);
-        const observed = this.point(this.observation(ref, saved, discarded));
-        const test = child.decision;
-        const times = new UsePoints(
-            observed,
-            saved,
-            this.point(child.take),
-            test === null ? null : this.point(test),
-            child.convert === null ? null : this.point(child.convert),
-        );
+        const times = this.timing(child, saved, discarded);
+        if (is<Lend>(action) && mode.owned()) {
+            mode = readPassing;
+        }
+        if (is<MoveValue>(action) && place !== null && mode.owned() && rowCount(support) === 0) {
+            last = true;
+        }
+        const cut = separated(this.code, this.points, ref);
         const locations = new Backing(
             this.place(ref),
             this.selectors(place),
             move(support),
+            cut === null ? null : new Separation(this.point(cut.point), cut.index),
             backing === null ? null : this.location(backing),
         );
         const input = new Operand(this.local(ref), action, mode, last, discarded);

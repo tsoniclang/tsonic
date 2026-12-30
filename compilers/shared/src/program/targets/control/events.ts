@@ -169,20 +169,33 @@ export class UsePoints implements ImplicitlyCopyable {
     }
 }
 
+export class Separation implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly index: uint32;
+
+    constructor(point: Point, index: uint32) {
+        this.point = point;
+        this.index = index;
+    }
+}
+
 export class Backing {
     place: Location | null;
     selectors: List<BindingRef>;
     support: List<Support>;
+    separated: Separation | null;
     wholeBacking: Location | null;
     constructor(
         place: owned<Location | null>,
         selectors: owned<List<BindingRef>>,
         support: owned<List<Support>>,
+        separated: Separation | null,
         wholeBacking: owned<Location | null>,
     ) {
         this.place = move(place);
         this.selectors = move(selectors);
         this.support = move(support);
+        this.separated = separated;
         this.wholeBacking = move(wholeBacking);
     }
 }
@@ -196,6 +209,7 @@ export class Use {
     readonly save: BindingRef | null;
     readonly selectors: List<BindingRef>;
     readonly support: List<Support>;
+    readonly separated: Separation | null;
     readonly wholeBacking: Location | null;
     readonly activation: Activation | null;
     readonly literalLoanEscapes: boolean;
@@ -225,6 +239,7 @@ export class Use {
         backing.selectors = move(emptySelectors);
         this.support = move(backing.support);
         backing.support = move(emptySupport);
+        this.separated = backing.separated;
         this.wholeBacking = move(backing.wholeBacking);
         backing.wholeBacking = null;
         this.activation = move(activation);
@@ -685,12 +700,14 @@ export class Event {
     readonly resumesWaiting: boolean;
     readonly check: Fault | BoundCheck | null;
     readonly outcomes: Outcomes | List<Outcomes>;
+    readonly separations: List<Location>;
     readonly giveTo: StatementRef | null;
 
     constructor(
         source: EventSite,
         check: owned<Fault | BoundCheck | null>,
         outcomes: owned<Outcomes | List<Outcomes>>,
+        separations: owned<List<Location>>,
         giveTo: StatementRef | null,
     ) {
         this.point = source.point;
@@ -701,6 +718,7 @@ export class Event {
         this.resumesWaiting = source.proof.resumesWaiting;
         this.check = move(check);
         this.outcomes = move(outcomes);
+        this.separations = move(separations);
         this.giveTo = giveTo;
     }
 
