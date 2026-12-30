@@ -343,8 +343,12 @@ export class Resolver {
             }
         }
         if (this.names.rows.inputs.computed(site)) {
-            const base = this.names.rows.inputs.source(this.names.syntax, site);
-            this.names.rows.behind(site, base);
+            if (this.names.rows.inputs.pending(site)) {
+                appendRow(this.deferred, new DeferredName(site, null));
+            } else {
+                const base = this.names.rows.inputs.source(this.names.syntax, site);
+                this.names.rows.behind(site, base);
+            }
             return true;
         }
         if (site.position < this.patternEnd && label === "_") {
@@ -827,6 +831,9 @@ export class Resolver {
                     this.names.rows.inputs.types.exchange(name, null);
                     this.names.rows.behind(name, family);
                     this.names.rows.inputs.expression(this.names.syntax, site);
+                } else if (this.names.rows.inputs.computed(site)) {
+                    const base = this.names.rows.inputs.source(this.names.syntax, site);
+                    this.names.rows.behind(site, base);
                 }
             } else if (this.names.rows.inputs.types.at(name) === null && !this.unknown(name)) {
                 return false;

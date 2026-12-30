@@ -78,7 +78,7 @@ export async function storedFields(api) {
         ["unions/copies/a-loan-for-change", "go", "v"],
         ["unions/copies/a-loan-for-change-inside-of-a-record", "go", "v"],
         ["unions/copies/a-loan-for-change-inside-of-a-class", "go", null],
-        ["maps/loans/clear-a-list-of-loans", "run", "n"],
+        ["maps/loans/fresh-list-ends-the-loans", "run", "n"],
     ]) {
         const source = await readFile("test/cases/corpus/" + file + ".ts", "utf8");
         const program = example(api, source, entry);

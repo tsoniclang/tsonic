@@ -102,6 +102,30 @@ test("a computed argument reports the same domain mismatch before and after its 
     }
 });
 
+test("a static field resolves its local before or after the callee and the record alias", async () => {
+    const names = ["static-field-argument", "static-open-record-field-argument", "open-checked-field", "nested-fields"];
+    const folders = ["computed", "open-sizes", "required-values"].map(name => "generics/static/" + name);
+    const seen = new Set();
+    for (const { name, content } of await readCases(folders)) {
+        const id = name.split(":")[1];
+        if (!names.includes(id)) {
+            continue;
+        }
+        const project = projectOf(content);
+        const expected = current.check(project);
+        assert.ok(expected.accepted, name);
+        for (const order of Object.values(orders)) {
+            const modules = project.modules.map(row => {
+                const text = row.text === null ? null : moved(row.text, order);
+                return text === null ? row : { ...row, text, bytes: Buffer.from(text) };
+            });
+            assert.equal(summary(current.check({ ...project, modules })), summary(expected), name);
+        }
+        seen.add(id);
+    }
+    assert.deepEqual(seen, new Set(names));
+});
+
 test("a project with its declarations and modules in another order has the same outcome", async () => {
     const wrong = [];
     let count = 0;
