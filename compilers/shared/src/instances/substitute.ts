@@ -160,7 +160,7 @@ function prepared(fields: SharedFields, map: Relocation, op: Borrow | Copy | Mov
         return is<Borrow>(op) ? new Borrow(op.result, op.place, op.access, map.type(op.view)) : op;
     }
     let place = is<Borrow>(op) ? op.place : is<Copy>(op) ? op.place : op.place;
-    const stored = rows.places.at(place);
+    const stored: Place = rows.places.at(place);
     if (!stored.type.same(type) && !fields.types.kind(type).same(kindUnion)) {
         let steps = new IdList<Step>();
         for (let i: uint32 = 0; i < stored.steps.count; i += 1) {

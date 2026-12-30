@@ -159,9 +159,7 @@ export class References {
                     }
                 }
             }
-            if (is<Id<InstanceKey>>(target)) {
-                appendRow(this.calls, new DeclaredUse(target, row.origin, observed));
-            } else if (is<Id<ExternalKey>>(target)) {
+            if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) {
                 appendRow(this.calls, new DeclaredUse(target, row.origin, observed));
             } else if (is<MachineTarget>(target)) {
                 this.type(target.type);
@@ -262,9 +260,7 @@ export class References {
                 this.type(op.operation.type);
             } else if (is<FunctionValue<Child>>(op)) {
                 const key = op.functionId;
-                if (is<Id<InstanceKey>>(key)) {
-                    appendRow(this.calls, new DeclaredUse(key, row.site.origin, null));
-                } else if (is<Id<ExternalKey>>(key)) {
+                if (is<Id<InstanceKey> | Id<ExternalKey>>(key)) {
                     appendRow(this.calls, new DeclaredUse(key, row.site.origin, null));
                 }
             }

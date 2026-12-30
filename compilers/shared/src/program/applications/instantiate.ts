@@ -191,7 +191,7 @@ class Filling {
                 throw new Error("Open application in a closed body");
             }
             const place = this.place(demand, use.origin);
-            const target = defined
+            const target: InstanceId | ExternalId | null = defined
                 ? demand.requestAt(key, this.site, place, reports)
                 : this.external(headers, demand, key, use.origin, reports);
             if (target === null) {
@@ -199,10 +199,10 @@ class Filling {
             }
             if (observed !== null && projected.changed) {
                 this.prepared(headers.types(), map, observed, projected, target);
-            } else if (defined) {
-                map.targets.insert(position, 0, is<Id<InstanceKey>>(target) ? target.position : target.position);
+            } else if (is<Id<InstanceKey>>(target)) {
+                map.targets.insert(position, 0, target.position);
             } else {
-                map.externals.insert(position, 0, is<Id<InstanceKey>>(target) ? target.position : target.position);
+                map.externals.insert(position, 0, target.position);
             }
         }
         return true;
