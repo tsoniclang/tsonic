@@ -118,7 +118,7 @@ function operation(site) {
     }
     // The only class of these modules is the handle `Cell`, and a function `get` gives a callback.
     if (site.source === "native.ts" && (site.name === "get" || site.name === "constructor")) {
-        return site.name === "constructor" ? "Cell.constructor" : site.method ? "Cell.echo" : "consumer";
+        return site.name === "constructor" ? "Cell.constructor" : site.method ? "Cell.echo" : "forward";
     }
     if (site.name === "abs") {
         const type = site.inputs[0].type;
@@ -221,7 +221,7 @@ export function boundary(program, options) {
         if (target === "cell" && !site.inputs.length) {
             target = "blank";
         }
-        if (target === "consumer" && site.name === "get" && site.source !== "native.ts") {
+        if (target === "consumer" && site.name === "get") {
             target = "generic_consumer";
         }
         if (!providers.has(target)) {
@@ -230,7 +230,8 @@ export function boundary(program, options) {
                 if (!providers.size) {
                     source += callbackOutcomes;
                 }
-                source += "\n" + provider + "\n";
+                // One recipe serves callbacks that change their storage and those that only read it.
+                source += "\n#[allow(unused_mut)]\n" + provider + "\n";
                 providers.add(target);
             }
         }

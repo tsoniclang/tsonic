@@ -303,6 +303,8 @@ export function callResult(
     const fault = eventAt(reading.body, faultAt);
     const failure: borrow<Outcome | null> = fault.at(frame.contextAt(fault)).failed;
     let result = value;
+    // Whether the result already has a local of its own.
+    let named = false;
     if (value !== null && (is<MachineTarget>(target) || is<Id<ExternalKey>>(target))) {
         result = holding(frame.link, value, held);
     }
@@ -319,6 +321,7 @@ export function callResult(
             const form = contentType(frame.link, type, mode);
             frame.statement(new Variable(name, form, null));
             result = reference(frame.link.tree, name);
+            named = true;
         } else {
             result = null;
         }
@@ -346,6 +349,7 @@ export function callResult(
     const replacement = outcomes.replacement;
     if (
         result !== null &&
+        !named &&
         (replacement !== null ||
             (outcomes.completed !== null &&
                 is<Path>(outcomes.completed) &&

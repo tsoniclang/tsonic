@@ -166,7 +166,9 @@ The library owns the error. Never recycle an exhausted number.
 Process slots serialize publication and roll back abandoned reservations.
 Published process roots remain live for detached readers. Only thread
 and executor slots run retirement jobs, once in reverse publication order.
-The executor holds slots only. Start and submit take a void job. Only
+The executor holds slots only. Start and submit take a void job that
+can fail. The handle of start reports the failure. A submitted job has
+nobody left to tell, so its failure ends the process with its text. Only
 jobs that need an executor get a fresh one. No executor passes between
 threads. The library owns driving, monotonic timers and idle work.
 

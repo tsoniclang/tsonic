@@ -24,7 +24,7 @@ pub fn start(job: impl FnOnce() -> Result<(), Failure> + Send + 'static) -> Resu
 
 // The worker pool moves here from runtime/async/pool.rs at the library cut.
 // Completion belongs to the submitted job. It carries no local executor.
-type Job = Box<dyn FnOnce() + Send>;
+type Job = Box<dyn FnOnce() -> Result<(), Failure> + Send>;
 struct Pool {
     workers: usize,
     idle: usize,
@@ -44,11 +44,12 @@ fn worker() {
         }
         let job = pool.jobs.pop_front().unwrap();
         drop(pool);
-        tsonic_runtime::native(job);
+        // No caller is left for a failure. A panic here ends the process with its text.
+        tsonic_runtime::native(|| if let Err(error) = job() { panic!("{error}") });
     }
 }
 
-pub fn submit(job: impl FnOnce() + Send + 'static) -> Result<(), Failure> {
+pub fn submit(job: impl FnOnce() -> Result<(), Failure> + Send + 'static) -> Result<(), Failure> {
     let mut pool = POOL.lock().unwrap();
     if pool.jobs.len() >= pool.idle && pool.workers < 4 {
         match thread::Builder::new().spawn(worker) {

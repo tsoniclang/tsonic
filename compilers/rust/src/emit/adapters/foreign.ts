@@ -1,4 +1,4 @@
-import { kindCallable, kindList } from "@types/domains/domains";
+import { kindCallable, kindList, kindUnion } from "@types/domains/domains";
 import type { RustOptions } from "../../selection/options.js";
 import { satisfies } from "../../selection/arguments.js";
 import { callerParameter, externalExecutor } from "../../layout/driver.js";
@@ -12,6 +12,8 @@ import type { Run } from "../../tree/run.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
+import type { Types } from "@types/formation/formation";
+import type { TypeId } from "@types/rows/type-rows";
 import { rowAt, rowCount } from "@platform/list";
 import { findUnits, lastUnits, sliceUnits, unitLength } from "@platform/strings";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
@@ -76,6 +78,7 @@ export function foreign(
     if (program.types.kind(signature.result).same(kindCallable)) {
         tree.usage.store(arrowPath(signature.result));
     }
+    exposes(tree, program, signature.result, false);
     const result = contentType(tree, forms, signature.result, signature.content, boundResult);
     if (result === null) {
         return internal("native result", site);
@@ -231,6 +234,32 @@ function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm): Id<E
     return tree.expressions.add(new Callback(variable, callback, bindings, result, false));
 }
 
+// The functions that native code calls through a value of this type. It calls a function that it is given and gives the
+// inputs of that function. A function from native code reverses both.
+function exposes(tree: mut<Tree>, program: Program, type: TypeId, given: boolean): void {
+    const types: borrow<Types> = program.types;
+    const kind = types.kind(type);
+    if (kind.same(kindList)) {
+        return exposes(tree, program, types.argument(type, 0), given);
+    }
+    if (kind.same(kindUnion)) {
+        for (let i: uint32 = 0; i < types.memberCount(type); i += 1) {
+            exposes(tree, program, types.member(type, i), given);
+        }
+        return;
+    }
+    if (!kind.same(kindCallable)) {
+        return;
+    }
+    if (given) {
+        tree.usage.invoke(arrowPath(type));
+    }
+    for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
+        exposes(tree, program, types.parameterType(type, i), !given);
+    }
+    exposes(tree, program, types.resultType(type), given);
+}
+
 class Arguments {
     readonly worker: ArrowForm | null;
     readonly inputs: Run<Parameter>;
@@ -317,16 +346,7 @@ function argumentsOf(
             argumentsList.append(variable);
             continue;
         }
-        const kind = program.types.kind(input.type);
-        if (kind.same(kindCallable)) {
-            tree.usage.invoke(arrowPath(input.type));
-        }
-        if (kind.same(kindList)) {
-            const item = program.types.argument(input.type, 0);
-            if (program.types.kind(item).same(kindCallable)) {
-                tree.usage.invoke(arrowPath(item));
-            }
-        }
+        exposes(tree, program, input.type, true);
         let side = new Side(input.type, type, true, !signatureLoan(program, forms.layout, signature, i).bound, null);
         side.executor = external.rules.input(i).executor;
         side.retained = external.rules.input(i).retained;
