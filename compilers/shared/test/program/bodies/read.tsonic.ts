@@ -4,9 +4,9 @@ import type { ClosureKey, ExternalKey, InstanceId, ModuleConstantId } from "../.
 import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodies/structure.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
-import { FieldPart } from "../../../src/program/types/type-contents.js";
+import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
-import type { Assembly } from "../../../src/program/rows/program.js";
+import type { Assembly, Program } from "../../../src/program/rows/program.js";
 import {
     type Binding,
     type Emission,
@@ -98,8 +98,8 @@ export function selectedCircle(selection: Selection, body: uint32): uint32 | nul
 
 // Follow a selected support edge without consulting source syntax or a target layout.
 export function mutablePart(assembly: Assembly, selection: Selection, owner: string, position: uint32): string | null {
-    const contents = selection.facts.contents;
-    const program = assembly.program;
+    const contents: borrow<TypeContents> = selection.facts.contents;
+    const program: borrow<Program> = assembly.program;
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         const layout = program.classLayout(type);
