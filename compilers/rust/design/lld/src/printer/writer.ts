@@ -17,6 +17,8 @@ export class Writer {
     surface: boolean;
     direct: boolean;
     ownsExecutor: boolean;
+    /** [lld] A Finish here breaks out of the eager prefix with its ready delivery. */
+    inPrefix: boolean;
 
     constructor() {
         design();

@@ -51,6 +51,10 @@ export class RoutineName implements ImplicitlyCopyable {
 }
 
 export class Routine implements ImplicitlyCopyable {
+    /** [lld] The outer part of a task using borrowed caller inputs, with a separate continuation in body. */
+    prefix: Block | null;
+    /** [lld] Return the already completed delivery when the prefix leaves early. */
+    prefixExits: boolean;
     scoped: boolean;
     /** [lld] The last native input is the supplied executor. A task takes ownership and a synchronous routine borrows. */
     hasExecutor: boolean;

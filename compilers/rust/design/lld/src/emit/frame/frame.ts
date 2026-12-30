@@ -15,7 +15,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Type } from "../../tree/type.js";
 import type { FinalizeAt, Guard } from "@program/targets/control/events";
 import type { ClosureId } from "@core/storage/key";
-import type { BindingRef, ExpressionRef, Point, ScopeRef } from "@core/bodies/structure";
+import type { BindingRef, ExpressionRef, Point, ScopeRef, StatementRef } from "@core/bodies/structure";
 import type { mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Cleanup } from "@program/targets/control/cleanup";
@@ -46,6 +46,23 @@ export class FinalizerRoute implements ImplicitlyCopyable {
 
 /** [lld] Writer state for one Rust routine, independent of the runtime frame choice. */
 export class Frame {
+    /** [lld] Shared boundary for ending caller loans. Null when no split is needed or the cut was consumed. */
+    boundary: StatementRef | Point | null;
+    /** [lld] Native statements already run before the task's first possible suspension. */
+    prefix: Block | null;
+    /** [lld] A Finish was emitted before the supplied boundary. */
+    prefixExits: boolean;
+
+    /** [lld] At a matching boundary hand over the preceding statements to the caller and continue in the future. */
+    cross(this: mut<Frame>, at: StatementRef | Point): void {
+        design();
+    }
+
+    /** [lld] Complete the operand before a selected point. A child requiring an address inside the future stays there. */
+    crossValue(this: mut<Frame>, at: Point | null, value: ExpressionId, inPlace: boolean): ExpressionId {
+        design();
+    }
+
     /** [lld] Independent record required before this routine can be sealed. */
     emission: Emission;
     /** [lld] Output tree of the selected module. */
