@@ -341,6 +341,22 @@ export type Type =
     | UnionType
     | RecordType;
 
+/** [lld] Row traversal belongs to this module. The ordered range excludes the single child
+ * (result, head, template, predicate operand or selected receiver) and selected call actuals.
+ * A constructor closes over free variables of its template, excluding its own entries.
+ */
+export function children(shape: Type): TypeRange | null {
+    design();
+}
+
+export function singleChild(shape: Type): TypeId | null {
+    design();
+}
+
+export function conditionTerms(condition: Together | Either): TypeRange {
+    design();
+}
+
 export class ValueContract implements ImplicitlyCopyable {
     readonly base: TypeId;
     readonly sends: boolean;

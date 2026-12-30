@@ -8,7 +8,7 @@
  */
 
 import { design } from "../../design.js";
-import { type Type, type TypeRange, type TypeId, type TypeList } from "../rows/type-rows.js";
+import { type TypeId, type TypeList } from "../rows/type-rows.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
@@ -37,10 +37,6 @@ export class Implementation implements ImplicitlyCopyable {
 }
 
 export function sameHead(types: Types, pattern: TypeId, actual: TypeId): boolean {
-    design();
-}
-
-export function children(shape: Type): TypeRange | null {
     design();
 }
 
