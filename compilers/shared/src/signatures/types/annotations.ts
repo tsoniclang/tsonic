@@ -2,7 +2,7 @@ import type { Span } from "../../source/span.js";
 import { fit, FitSite } from "../../types/formation/static.js";
 import { Ranges, reserveAlias } from "./ranges.js";
 import { ConstructorHead } from "./named-types.js";
-import { is, move, Error, type borrow, type origins, type mut, type uint32 } from "../../platform/core.js";
+import { is, move, Error, type borrow, type origins, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Requests, WrittenRange, type BodyAnnotation } from "./requests.js";
 import { isStaticLiteral } from "../inputs/static.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -175,7 +175,7 @@ export class SignatureFormation {
         this.pending = new SignatureWork();
     }
 
-    takeSubstitutions(this: mut<SignatureFormation>): Substitutions {
+    takeSubstitutions(this: owned<SignatureFormation>): Substitutions {
         const empty = new Substitutions(null);
         const checked = move(this.substitutions);
         this.substitutions = move(empty);

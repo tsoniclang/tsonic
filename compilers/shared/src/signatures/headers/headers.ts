@@ -938,7 +938,10 @@ export class HeaderTasks {
             const declarations = move(this.rows);
             this.rows = move(replacement);
             inspected.rows = move(declarations);
-            inspected.substitutions = this.signatures.takeSubstitutions();
+            const emptyFormation = new SignatureFormation(0);
+            const formation = move(this.signatures);
+            this.signatures = move(emptyFormation);
+            inspected.substitutions = formation.takeSubstitutions();
         }
         const empty = new Types();
         const table = move(this.table);
