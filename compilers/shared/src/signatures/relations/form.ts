@@ -95,6 +95,11 @@ function width(syntax: Syntax, list: NodeId): uint32 {
     return count;
 }
 
+function mismatch(syntax: Syntax, site: NodeId, related: NodeId | null): Finding {
+    const other = related === null ? null : syntax.span(related);
+    return Finding.named(issueLINK08, syntax.span(site), spelling(syntax, site), other);
+}
+
 export class Forms {
     private comparison: Comparison;
     private reports: mut<Reports, reports>;
@@ -113,15 +118,7 @@ export class Forms {
     }
 
     private differs(this: mut<Forms>, sides: Sides, site: NodeId, related: NodeId | null): void {
-        const other = related === null ? null : sides.bindings.syntax().span(related);
-        this.reports.report(
-            Finding.named(
-                issueLINK08,
-                sides.bindings.syntax().span(site),
-                spelling(sides.bindings.syntax(), site),
-                other,
-            ),
-        );
+        this.reports.report(mismatch(sides.bindings.syntax(), site, related));
     }
 
     private same(this: mut<Forms>, sides: Sides, left: TypeId, right: TypeId, site: NodeId): boolean {
@@ -265,8 +262,8 @@ export class Forms {
     }
 
     // Release the read view of the two signatures before forming the projections.
-    // Return the first implementation whose domain excludes a promised input.
-    excluded(this: mut<Forms>, bindings: Bindings, headers: mut<Headers>): DeclarationId | null {
+    // Locate the first excluded input at the implementation and relate the common declaration.
+    excluded(this: mut<Forms>, bindings: Bindings, headers: mut<Headers>): Finding | null {
         const mark = headers.claimMark();
         for (let i: uint32 = 0; i < rowCount(this.demands); i += 1) {
             const demand: Demand = rowAt(this.demands, i);
@@ -285,7 +282,7 @@ export class Forms {
                 )
             ) {
                 headers.rewindClaims(mark);
-                return demand.target;
+                return mismatch(bindings.syntax(), bindings.nameNode(demand.target), site);
             }
         }
         return null;
@@ -951,8 +948,7 @@ export function compareForms(bindings: Bindings, headers: mut<Headers>, reports:
     forms.mentioned(sides);
     const failed = forms.excluded(bindings, headers);
     if (failed !== null && !reports.stopped()) {
-        const name = bindings.nameNode(failed);
-        return reports.report(Finding.named(issueLINK08, syntax.span(name), spelling(syntax, name), null));
+        return reports.report(move(failed));
     }
     return !reports.stopped();
 }

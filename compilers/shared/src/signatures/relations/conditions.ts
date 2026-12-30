@@ -563,7 +563,11 @@ class Proof {
         for (let i = owner.position + 1; i < end; i += 1) {
             const method = this.bindings.declarationAt(i);
             const written = this.headers.typeAt(this.bindings.definition(method));
-            const signature = written === null ? null : this.headers.project(scope, written, this.reports, this.site);
+            if (written === null) {
+                this.submit(new Undecided(contract));
+                continue;
+            }
+            const signature = this.headers.project(scope, written, this.reports, this.site);
             if (signature === null) {
                 this.submit(invalid);
                 continue;
