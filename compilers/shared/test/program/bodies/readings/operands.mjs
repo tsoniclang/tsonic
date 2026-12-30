@@ -169,7 +169,9 @@ export async function separatedFields(api) {
     ]);
     for (const { name, content } of cases) {
         const id = name.split(":")[1];
-        if (!wanted.has(id)) continue;
+        if (!wanted.has(id)) {
+            continue;
+        }
         const body = api.textBody(selection(api, content, "run"), "run", null);
         const sequence = api.textStatement(body, body.root).kind.value;
         const result = api.textStatement(body, sequence.children.at(-1)).kind.value.value;
