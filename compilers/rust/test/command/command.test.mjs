@@ -153,8 +153,7 @@ test("an installed package accepts a detached future but refuses one capturing i
     write(root + "src/native.rs", "pub mod left; pub mod right;");
     const future = (name, fails) =>
         markers +
-        `import { attr, native } from "lang:attributes";
-attr(native({ fails: ${fails}, thread: "program", requires: "nothing", reenters: false }));
+        `attr(native({ fails: ${fails}, thread: "program", requires: "nothing", reenters: false }));
 export declare function ${name}(text: string): Task<void>;`;
     for (const name of ["left", "right"]) {
         write(root + "src/" + name + ".ts", future(name, false));
@@ -225,7 +224,6 @@ function nativeFiles(write) {
         "src/data.ts",
         markers +
             `import { Copy } from "lang:capabilities";
-import { attr, native } from "lang:attributes";
 attr(native({ category: "value" }));
 export declare class Pair implements Copy { left: int32; }`,
     );
@@ -245,8 +243,7 @@ test("a macro implementation discharges the bound only for its closed scalar", a
     write(
         "src/lane.ts",
         markers +
-            `import { attr, native } from "lang:attributes";
-attr(native({ types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }));
+            `attr(native({ types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function width<T extends int32 | int64>(): uint32;`,
     );
     write(
@@ -279,8 +276,7 @@ test("a native closure can borrow a function during the call", async () => {
     write(
         "src/run.ts",
         markers +
-            `import { attr, native } from "lang:attributes";
-attr(native({ thread: "program", requires: "nothing" }),
+            `attr(native({ thread: "program", requires: "nothing" }),
     { visit: native({ escapes: "no", calls: ["during", "repeated"], accepts: "passes" }) });
 export declare function run(visit: (word: string) => void): void;`,
     );
@@ -311,8 +307,7 @@ test("static methods with the same name retain distinct owners without instances
         markers +
             names
                 .map(
-                    n => `import { attr, native } from "lang:attributes";
-attr(native({ category: "owner", release: "platform" }),
+                    n => `attr(native({ category: "owner", release: "platform" }),
     { constructor: ${operation}, read: ${operation} });
 export declare class ${n} { private constructor(); static read(): int32; }`,
                 )
@@ -368,8 +363,7 @@ test("native Send and Sync need the corresponding closed language proof", async 
         write(
             "src/lane.ts",
             markers +
-                `import { attr, native } from "lang:attributes";
-attr(native({ types: [{ takes: "any" }], thread: "any", requires: "nothing" }));
+                `attr(native({ types: [{ takes: "any" }], thread: "any", requires: "nothing" }));
 export declare function width<T extends ${bound}>(): uint32;`,
         );
         write(
@@ -400,7 +394,6 @@ test("the adapter lends a temporary option containing a copied native handle", a
         "src/port.ts",
         markers +
             `import { Copy } from "lang:capabilities";
-import { attr, native } from "lang:attributes";
 attr(native({ category: "handle", identity: true }), { constructor: ${operation} });
 export declare class Port implements Copy { private constructor(); }
 attr(${operation});
@@ -433,8 +426,7 @@ test("owned nullable scalars use Rust Option by value", async () => {
     write(
         "src/set.ts",
         markers +
-            `import { attr, native } from "lang:attributes";
-attr(native({ thread: "any", requires: "nothing" }));
+            `attr(native({ thread: "any", requires: "nothing" }));
 export declare function set(flag: owned<boolean | null>, size: owned<uint32 | null>): void;`,
     );
     write("src/set.rs", "pub fn set(_flag: Option<bool>, _size: Option<u32>) {}");
@@ -452,8 +444,7 @@ test("native Text distinguishes a shared read from a consumed handle", async () 
     write(
         "src/path.ts",
         markers +
-            `import { attr, native } from "lang:attributes";
-attr(native({ thread: "any", requires: "nothing" }));
+            `attr(native({ thread: "any", requires: "nothing" }));
 export declare function put(a: string, b: owned<string>): void;`,
     );
     write("src/path.rs", "use tsonic_runtime::Text; pub fn put(_a: &Text, _b: Text) {}");

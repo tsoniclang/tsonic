@@ -12,7 +12,7 @@ export function createList<Value>(): List<Value> {
 }
 
 export function rowCount<Value>(list: List<Value>): uint32 {
-    return list.rows.count;
+    return list.rows.len();
 }
 
 export function rowAt<Value>(list: List<Value>, position: uint32): borrow<Value, list> {
@@ -24,18 +24,18 @@ export function editRow<Value>(list: mut<List<Value>>, position: uint32): mut<Va
 }
 
 export function appendRow<Value>(list: mut<List<Value>>, item: owned<Value>): void {
-    list.rows.add(move(item));
+    list.rows.push(move(item));
 }
 
 // The item goes behind the last row, changes places with the old one, and that one is taken away.
 export function exchangeRow<Value>(list: mut<List<Value>>, position: uint32, item: owned<Value>): origins<Value, list> {
-    const last = list.rows.count;
+    const last = list.rows.len();
     if (position >= last) {
         const _unused: Value[] = [move(item)];
         throw new Error("Invalid list position");
     }
-    list.rows.add(move(item));
-    list.rows.exchange(position, last);
+    list.rows.push(move(item));
+    list.rows.swap(position, last);
     return list.rows.remove(last);
 }
 
@@ -45,11 +45,11 @@ export function replaceRow<Value>(list: mut<List<Value>>, position: uint32, item
 }
 
 export function swapRows<Value>(list: mut<List<Value>>, first: uint32, second: uint32): void {
-    list.rows.exchange(first, second);
+    list.rows.swap(first, second);
 }
 
 export function popRow<Value>(list: mut<List<Value>>): Value {
-    const count = list.rows.count;
+    const count = list.rows.len();
     if (count === 0) {
         throw new Error("Empty list");
     }

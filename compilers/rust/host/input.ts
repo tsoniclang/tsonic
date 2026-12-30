@@ -23,5 +23,5 @@ export function narrowWidth(width: ByteWidth): uint32 | null {
 }
 
 export function byteWidth(bytes: InputBytes): ByteWidth {
-    return uint64(bytes.content.count);
+    return uint64(bytes.content.len());
 }

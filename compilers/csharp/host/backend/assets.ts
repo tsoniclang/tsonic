@@ -30,8 +30,8 @@ export function inspectFields(
     paths: string[],
     rows: string[],
 ): string[] {
-    const files = new List<string>(int32(paths.count));
-    const records = new List<string>(int32(rows.count));
+    const files = new List<string>(int32(paths.len()));
+    const records = new List<string>(int32(rows.len()));
     for (const path of paths) {
         files.Add(path);
     }
