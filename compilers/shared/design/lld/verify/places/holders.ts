@@ -5,6 +5,7 @@
  */
 
 import { design } from "../../design.js";
+import type { Reports } from "../../diagnostics/reports.js";
 import { Arena } from "../../base/identity/arena.js";
 import type { FieldCut } from "../../core/bodies/verified.js";
 import type { mut } from "../../platform/core.js";
@@ -26,8 +27,9 @@ import type { Journal } from "./journal.js";
  * Record one field per boundary with all reads it supplies, including uses
  * along an unaffected arm after that boundary. A different loan in another
  * field does not prevent separation. Report the loan finding when no single
- * boundary works. Keep the ordinary loan check for the invalidated field.
+ * boundary works. Return null on exhaustion of the shared work budget.
+ * Keep the ordinary loan check for the invalidated field.
  */
-export function separateFields(ledger: Ledger, journal: mut<Journal>): Arena<FieldCut> {
+export function separateFields(ledger: Ledger, journal: mut<Journal>, reports: mut<Reports>): Arena<FieldCut> | null {
     design();
 }

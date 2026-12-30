@@ -130,7 +130,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
 
     /** [lld] Resolve recorded field conflicts after the walk. Charge work and use the existing loan journal for refusals. */
-    separations(this: mut<Loans>): Arena<FieldCut> {
+    separations(this: mut<Loans>, reports: mut<Reports>): Arena<FieldCut> | null {
         design();
     }
 
