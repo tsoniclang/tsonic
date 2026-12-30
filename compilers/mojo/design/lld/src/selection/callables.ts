@@ -23,7 +23,7 @@ export class Callable implements ImplicitlyCopyable {
 }
 
 export class Callables {
-    /** [lld] Number the closures in OutputOrder.bodies by declared type, including DeviceCode. Host submission needs the value and its release tag even for a device-only body. Only called filters the native dispatch arms. Use facts.index.constant, delivery and ownsDelivery with facts.outside and facts.dispatch for the demanded alternatives. */
+    /** [lld] Use the closed callable and delivery pairs from facts.dispatch. A body keeps its BodyList number, an external follows all bodies and a delivery keeps its original position. Reserve the native code. Exclude direct-only arrows and retain device values for release. Index the same number under every receiving type. Count local read arms for that type using the original ownership and requirements and the receiver's outside demand. */
     constructor(program: Program, order: OutputOrder) {
         design();
     }

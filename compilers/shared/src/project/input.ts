@@ -171,15 +171,12 @@ function validRoute(route: Route): boolean {
 }
 
 function driverText(driver: DriverSource): string {
-    const name = driver.launch;
     let source = createText();
-    appendText(source, "import { ");
-    appendText(source, name);
-    appendText(source, ' as drive } from "implementation";\n');
     if (driver.start) {
+        appendText(source, "import { ");
+        appendText(source, driver.launch);
+        appendText(source, ' as drive } from "implementation";\n');
         appendText(source, 'import { main } from "application";\n');
-    }
-    if (driver.start) {
         appendText(source, "export function start(): void { drive(main); }\n");
     }
     appendText(
@@ -188,10 +185,16 @@ function driverText(driver: DriverSource): string {
     );
     appendText(source, "type Job = once<() => void> & Send;\n");
     appendText(source, "export function plain(job: owned<Job>): Job { return move(job); }\n");
-    appendText(
-        source,
-        "export function fresh(job: owned<Job>): Job { return move((): void => { drive(move(job)); }); }\n",
-    );
+    const worker = driver.worker;
+    if (worker !== null) {
+        appendText(source, "import { ");
+        appendText(source, worker);
+        appendText(source, ' as work } from "implementation";\n');
+        appendText(
+            source,
+            "export function fresh(job: owned<Job>): Job { return move((): void => { work(move(job)); }); }\n",
+        );
+    }
     return finishText(source);
 }
 
@@ -442,7 +445,7 @@ export class Admitted {
         last: boolean,
         problems: mut<Problems>,
     ): boolean {
-        if (rowCount(inputs) > 7) {
+        if (rowCount(inputs) > 8) {
             return this.refused(InputIssue.row("driver"), problems);
         }
         for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
@@ -450,6 +453,7 @@ export class Admitted {
             const slot = input.slot;
             if (
                 slot !== "launch" &&
+                slot !== "worker" &&
                 slot !== "install" &&
                 slot !== "frame" &&
                 slot !== "report" &&
@@ -486,15 +490,22 @@ export class Admitted {
     // below can use this private package and neither points back into it.
     private driverSource(this: mut<Admitted>, input: ProjectInput, problems: mut<Problems>): boolean {
         let launchInput: DriverInput | null = null;
+        let worker: DriverInput | null = null;
         let executor: DriverInput | null = null;
         for (let i: uint32 = 0; i < rowCount(input.drivers); i += 1) {
             const row = rowAt(input.drivers, i);
             if (row.slot === "launch") {
                 launchInput = row;
             }
+            if (row.slot === "worker") {
+                worker = row;
+            }
             if (row.slot === "executor") {
                 executor = row;
             }
+        }
+        if (worker !== null && (launchInput === null || worker.key.compare(launchInput.key) !== 0)) {
+            return this.refused(InputIssue.description(worker.key, null, "driver"), problems);
         }
         if (launchInput === null) {
             if (executor === null) {
@@ -512,7 +523,13 @@ export class Admitted {
             owner = finishText(pieces);
         }
         const key = new ModuleKey(owner, "", 0);
-        const driver = new DriverSource(key, registration, name, input.application);
+        const driver = new DriverSource(
+            key,
+            registration,
+            name,
+            worker === null ? null : worker.exported,
+            input.application,
+        );
         const text = driverText(driver);
         const bytes = byteLength(text);
         if (bytes === null) {

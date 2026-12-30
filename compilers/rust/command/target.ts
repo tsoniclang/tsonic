@@ -94,6 +94,7 @@ export class Rust implements Target {
         plan.system(outputSystem(plan.folder));
         const wrapper = "@tsonic/rust";
         plan.driver(wrapper, "launch", "common:executor/driver", "launch");
+        plan.driver(wrapper, "worker", "common:executor/driver", "worker");
         plan.driver(wrapper, "executor", "common:executor/driver", "Executor");
         plan.driver(wrapper, "install", "common:tasks/install", "install");
         plan.driver(wrapper, "frame", "common:tasks/frame", "frame");

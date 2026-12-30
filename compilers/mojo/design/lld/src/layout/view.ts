@@ -16,6 +16,7 @@ export function memberName(position: uint32): string {
 }
 
 export class Views {
+    /** [lld] Carry a count in every receiving interface with a selected slice delivery, including indirect deliveries from widening. */
     constructor(program: Program, selection: Selection) {
         design();
     }

@@ -85,7 +85,7 @@ import {
     finishStep,
     offer,
 } from "../suspension/resume.js";
-import { unionInput } from "../values/union.js";
+import { typedInput } from "../values/union.js";
 import { Binding } from "../../tree/binding.js";
 import { lexicalEnds, beginIntervals, endIntervals } from "../cleanup/ordered.js";
 import { enterCleanup, enterScope } from "../cleanup/entries.js";
@@ -301,7 +301,7 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
         const target = reading.body.binding(node.binding);
         const loan = !target.mode.owned() && !target.mode.mutable();
         const operand = loan ? readInput(reading, frame, initial, value) : value;
-        const given = unionInput(frame, input, target.type, target.mode.owned(), operand);
+        const given = typedInput(frame, input, target.type, target.mode.owned(), operand);
         settle(reading, frame, node.binding, given);
         if (!samePoint(initial.handoff, node.complete)) {
             complete(reading, frame, initial.handoff);

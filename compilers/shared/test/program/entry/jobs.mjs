@@ -18,6 +18,10 @@ export declare class Executor {
     enter(this: Executor, job: owned<once<() => void>>): void;
     close(this: mut<Executor>): void;
 }
+export function work(job: owned<once<() => void>>): void {
+    let executor = new Executor();
+    try { executor.enter(move(job)); } finally { executor.close(); }
+}
 export function drive(job: owned<once<() => void>>): void {
     let executor = new Executor();
     try { executor.enter(move(job)); } finally { executor.close(); }
@@ -26,9 +30,12 @@ export function drive(job: owned<once<() => Task<void>>>): void {
     drive(move((): void => { job(); }));
 }`;
 
-export function addLaunch(api, project) {
+export function addLaunch(api, project, worker = true) {
     api.addModule(project, "driver", "executor.ts", Buffer.from(launch));
     api.addDriver(project, "launch", "driver", "executor.ts", "drive");
+    if (worker) {
+        api.addDriver(project, "worker", "driver", "executor.ts", "work");
+    }
 }
 
 function submissionTests(compile, client, whole, job) {
@@ -246,7 +253,11 @@ export function freshJobTests(compile, client, whole) {
     const job = { executor: "fresh", accepts: "native", calls: ["later", "foreign"], keeps: true };
     submissionTests(compile, client, whole, job);
 
-    function check(body, expected, { declarations = "", launch = true, wait = true, later = false } = {}) {
+    function check(
+        body,
+        expected,
+        { declarations = "", launch = true, wait = true, later = false, worker = true } = {},
+    ) {
         const tail = later ? ", n: int32" : "";
         const native = `export declare function submit(job:owned<once<()=>void> & Send>${tail}):void;
             export declare function wait():void;
@@ -259,7 +270,7 @@ export function freshJobTests(compile, client, whole) {
         const source = `import { wait, submit, number } from "./native.ts";
             ${declarations}
             export function run(flag: boolean): void { ${body} }`;
-        const program = compile(source, { native, named, launch, executor: wait });
+        const program = compile(source, { native, named, launch, executor: wait, worker });
         assert.equal(client().jobs(program, later), expected);
     }
 
@@ -268,6 +279,11 @@ export function freshJobTests(compile, client, whole) {
         check("submit(() => {});", "P");
         check("submit(() => {}); submit(() => wait());", "PF");
         check("submit(flag ? () => {} : () => wait());", "F");
+    });
+
+    test("a missing worker is reported only for a selected job that needs its own executor", () => {
+        check("submit(() => {});", "P", { worker: false });
+        check("submit(() => wait());", "Missing driver worker", { worker: false });
     });
 
     test("a generic constructor preserves the worker launch through specialization", () => {

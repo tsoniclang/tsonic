@@ -11,6 +11,28 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { foreignClassName } from "./release.js";
 import { absence, dispatched, onlyArm, scalar, scalarUnion } from "./union.js";
 
+// Native class arguments carry their own origins. Only loans declared by
+// this owner add origin parameters to the struct itself.
+export class NativeOrigins implements ImplicitlyCopyable {
+    readonly reads: boolean;
+    readonly changes: boolean;
+
+    constructor(program: Program, type: TypeId) {
+        const layout = program.classLayout(type);
+        let reads = false;
+        let changes = false;
+        if (layout !== null) {
+            for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+                const access = program.field(program.at(layout.fields, i)).content;
+                reads = reads || access.read();
+                changes = changes || access.mutable();
+            }
+        }
+        this.reads = reads;
+        this.changes = changes;
+    }
+}
+
 // What a loan is in Mojo.
 class LoanForm implements ImplicitlyCopyable {
     readonly label: string;

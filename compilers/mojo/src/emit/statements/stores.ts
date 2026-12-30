@@ -7,7 +7,7 @@ import { required } from "../expressions/expression.js";
 import { maybeValue } from "../values/arm.js";
 import { operatorLess } from "../../tree/operator.js";
 import { readInput, deliveredType, projectField, settle } from "../expressions/places.js";
-import { unionInput } from "../values/union.js";
+import { typedInput } from "../values/union.js";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -308,7 +308,7 @@ export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>
     const source = deliveredType(reading, node.value);
     const loan = !node.value.mode.owned() && !node.value.mode.mutable();
     const operand = loan ? readInput(reading, frame, node.value, value) : value;
-    const given = unionInput(frame, source, target, node.value.mode.owned(), operand);
+    const given = typedInput(frame, source, target, node.value.mode.owned(), operand);
     const held = heldAs(frame.link, target, node.value.mode);
     return holding(frame.link, given, held);
 }

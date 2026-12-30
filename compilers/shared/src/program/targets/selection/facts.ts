@@ -308,7 +308,12 @@ export class Facts {
         const graph = new DemandGraph(program, entries, demand);
         const job = discovery.jobs.issue;
         const source = job ?? discovery.requests.site;
-        const reason = job === null ? discovery.requests.reason : "Unresolved fresh job supplier";
+        const reason =
+            job === null
+                ? discovery.requests.reason
+                : discovery.jobs.missingWorker
+                  ? "Missing driver worker"
+                  : "Unresolved fresh job supplier";
         if (reason !== null && source !== null) {
             this.issue = locatedIssue(graph, index, source.origin, source.body, reason);
         } else {

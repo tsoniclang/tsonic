@@ -51,6 +51,7 @@
         "compression/zstd/writer",
         "executor/deadlines",
         "executor/drive",
+        "executor/entry",
         "executor/posts",
         "executor/turns",
         "executor/wait",
