@@ -274,7 +274,7 @@ export class Headers {
         if (subjectScope(subject) !== null) {
             return subject;
         }
-        const scope = this.formation.scope(bindings, bindings.ownerOf(site));
+        const scope = this.formation.scopeAt(bindings, site);
         return subjectOf(scope, subjectType(subject));
     }
 

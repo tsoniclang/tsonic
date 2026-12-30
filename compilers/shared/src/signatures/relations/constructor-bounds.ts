@@ -1,3 +1,4 @@
+import { reduce } from "./reduction.js";
 import { missingBound, prove, Proven, Question, supplier } from "./conditions.js";
 import { issueBOUND01, issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
 import { chargeConformance } from "../../diagnostics/dimensions.js";
@@ -255,7 +256,17 @@ function checkArgument(
         headers.types().staticDomain(actual) === null
     ) {
         const before = reports.findingCount();
-        const missing = missingBound(bindings, headers, filled, site, reports);
+        const parameter = headers.types().parameterAt(formal.declaration, formal.position);
+        if (parameter === null || rowCount(headers.types().bounds.conditions(parameter)) === 0) {
+            return true;
+        }
+        const subject = headers.subjectAt(bindings, site, actual);
+        const value = reduce(bindings, headers, subject, syntax.span(site), reports);
+        if (value === null) {
+            return !reports.stopped();
+        }
+        const request = value.same(actual) ? filled : new Filled(formal, value, filled.scope, filled.enclosing);
+        const missing = missingBound(bindings, headers, request, site, reports);
         if (missing === null || reports.findingCount() !== before || reports.stopped()) {
             return !reports.stopped();
         }

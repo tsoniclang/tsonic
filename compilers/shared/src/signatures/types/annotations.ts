@@ -21,8 +21,6 @@ import { headOf, typeNames, typeParameters, typeParameterCount } from "../../nam
 import {
     Equal,
     Claim,
-    Either,
-    conditionTerms,
     Variable,
     Together,
     type ParameterList,
@@ -56,7 +54,6 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId, type Node } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
-import type { Span } from "../../source/span.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Application, Kinds } from "../inputs/kinds.js";
@@ -626,41 +623,6 @@ export class SignatureFormation {
         return this.annotations.get(bound);
     }
 
-    // Complete an interface default relative to the subject of a bound.
-    // An empty list changes only interface self, never an enclosing argument.
-    private relative(
-        this: mut<SignatureFormation>,
-        types: mut<Types>,
-        formal: TypeId,
-        predicate: TypeId,
-        site: Span,
-        reports: mut<Reports>,
-    ): TypeId | null {
-        let pending = new IdList<TypeRow>();
-        pending.append(predicate);
-        let result = predicate;
-        while (pending.count() !== 0) {
-            const shape = types.at(pending.pop()).shape;
-            if (is<Together | Either>(shape)) {
-                const group = conditionTerms(shape);
-                for (let i: uint32 = 0; i < group.count; i += 1) {
-                    pending.append(types.argument(group, i));
-                }
-            } else if (is<Claim>(shape)) {
-                const owner = types.nominalOwner(shape.contract);
-                if (types.argumentCount(shape.contract) !== 0) {
-                    const env = types.environment(owner, new IdList<TypeRow>(), formal);
-                    const applied = this.substitutions.project(types, env, result, reports, site);
-                    if (applied === null) {
-                        return null;
-                    }
-                    result = applied;
-                }
-            }
-        }
-        return result;
-    }
-
     // A requirement constrains just the result formal of its binary slot.
     private binaryResult(bindings: Bindings, id: DeclarationId, types: mut<Types>): void {
         const group = bindings.operatorMethod(id);
@@ -734,7 +696,9 @@ export class SignatureFormation {
                     }
                     const term = this.condition(bindings, types, site, self, reports);
                     const predicate =
-                        term === null ? null : this.relative(types, formal, term, syntax.span(site), reports);
+                        term === null
+                            ? null
+                            : this.substitutions.relative(types, formal, term, syntax.span(site), reports);
                     if (predicate !== null) {
                         types.bounds.assume(formal, new Assumption(predicate, site));
                     }
@@ -748,6 +712,18 @@ export class SignatureFormation {
             }
         }
         return true;
+    }
+
+    arm(this: mut<SignatureFormation>, site: NodeId, scope: ScopeId): void {
+        this.scopes.insert(site.position, 1, scope.position);
+    }
+
+    scopeAt(bindings: Bindings, site: NodeId): ScopeId | null {
+        if (this.scopes.count() === 0) {
+            return null;
+        }
+        const local = this.scopes.lookup(site.position, 1);
+        return local === null ? this.scope(bindings, bindings.ownerOf(site)) : new Id<Scope>(local);
     }
 
     scope(bindings: Bindings, owner: DeclarationId | null): ScopeId | null {

@@ -364,3 +364,58 @@ for (const [name, text, expected = "equal"] of [
         assert.equal(client.checkReduction(Buffer.from(text)), expected);
     });
 }
+
+const fast = 'import { Add } from "lang:capabilities"; class Fast<T extends Add> {} ';
+for (const [name, alias, expected] of [
+    ["a true branch can use the selected interface", "type Route<T> = T extends Add ? Fast<T> : T;", "accepted"],
+    ["a false arm never inherits the true interface", "type Route<T> = T extends Add ? T : Fast<T>;", "BOUND01"],
+    [
+        "a nested false arm inherits its outer branch",
+        "type Route<T> = T extends Add ? T extends char ? T : Fast<T> : T;",
+        "accepted",
+    ],
+    [
+        "a later test does not acquire the preceding premise",
+        "type Route<T, U> = T extends Add ? T : U extends Add ? Fast<T> : U;",
+        "BOUND01",
+    ],
+    [
+        "a branch does not change a sibling declaration",
+        "type Route<T> = T extends Add ? Fast<T> : T; type Other<T> = Fast<T>;",
+        "BOUND01",
+    ],
+    [
+        "a reduced argument supplies evidence at a demand",
+        choice + "type Text<X extends string> = X; type Good = Text<Pick<int32>>;",
+        "accepted",
+    ],
+    [
+        "the fallback must also satisfy the use",
+        choice + "type Text<X extends string> = X; type Bad = Text<Pick<boolean>>;",
+        "BOUND01",
+    ],
+]) {
+    test(name, () => assert.equal(client.checkHeader(Buffer.from(fast + alias)), expected));
+}
+const constrained =
+    'import { Add } from "lang:capabilities"; class Box<T> {} type Take<X> = X extends Box<infer Item extends Add> ? Item : int16; ';
+for (const [name, source] of [
+    [
+        "a capture satisfying the restriction selects the true arm",
+        constrained + "type Result = Take<Box<int32>>; type Expected = int32;",
+    ],
+    [
+        "a capture failing the restriction leaves the fallback",
+        constrained + "type Result = Take<Box<boolean>>; type Expected = int16;",
+    ],
+    [
+        "the selected arithmetic test uses the subject for defaults",
+        fast + "type Check<X> = X extends Add ? boolean : string; type Result = Check<int32>; type Expected = boolean;",
+    ],
+    [
+        "a disjoint residual is reconstructed as a stored union",
+        'import { NonNull } from "lang:capabilities"; class Cell<X> {} type Inner<X> = Cell<X> extends Cell<(infer T extends NonNull) | null> ? T : X; type Result = Inner<int32 | char | null>; type Expected = int32 | char;',
+    ],
+]) {
+    test(name, () => assert.equal(client.checkReduction(Buffer.from(source)), "equal"));
+}

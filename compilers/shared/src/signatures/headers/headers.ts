@@ -59,7 +59,7 @@ import { typeOrder, type TypeStep } from "../../names/resolution/type-order.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { StaticInput } from "../../names/declarations/symbol.js";
 import { suspensionOf } from "../../syntax/nodes/production.js";
-import { type NodeId } from "../../syntax/nodes/node.js";
+import { type Node, type NodeId } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { RulesId } from "../../source/external.js";
@@ -87,7 +87,9 @@ import { CallableOrigins } from "../inputs/origins.js";
 import { inferable, inferred, inferredSignature, outcome, ReturnSource } from "../types/results.js";
 import { expectDefaults, formDefaults } from "../contracts/defaults.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "../types/capabilities.js";
-import { type InspectedHeaders, SignatureFormation } from "../types/annotations.js";
+import { Assumption, Scope, type ScopeId } from "../../types/formation/bounds.js";
+import { ConditionalType } from "../../syntax/nodes/type-syntax.js";
+import { type InspectedHeaders, Premises, SignatureFormation } from "../types/annotations.js";
 
 const wholeArray =
     "The type of an input with ... is Slice<T>, T[] or T[N], or owned<T[]> or owned<T[N]> to take the values.";
@@ -219,7 +221,15 @@ export class HeaderTasks {
         }
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
-            if (is<TypeAlias>(syntax.production(bindings.definition(id))) || !bindings.whole(id).same(id)) {
+            const definition = bindings.definition(id);
+            const alias = syntax.production(definition);
+            if (is<TypeAlias>(alias)) {
+                if (!this.arms(bindings, id, alias.target.of(definition), reports)) {
+                    return false;
+                }
+                continue;
+            }
+            if (!bindings.whole(id).same(id)) {
                 continue;
             }
             if (!this.inputs.declaration(bindings, id, reports)) {
@@ -278,6 +288,63 @@ export class HeaderTasks {
             this.settled = end;
         }
         return this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
+    }
+
+    // The true arm starts after its pattern. Restore the parent before
+    // entering the false result, which may itself begin another equation.
+    private arms(
+        this: mut<HeaderTasks>,
+        bindings: Bindings,
+        owner: DeclarationId,
+        target: NodeId,
+        reports: mut<Reports>,
+    ): boolean {
+        const syntax = bindings.syntax();
+        let boundaries: PairIndex | null = null;
+        let current: ScopeId | null = null;
+        for (let i = target.position; i < syntax.subtreeEnd(target); i += 1) {
+            const node = new Id<Node>(i);
+            if (boundaries !== null) {
+                const entry = boundaries.lookup(i, 0);
+                if (entry !== null) {
+                    current = entry === 0 ? null : new Id<Scope>(entry - 1);
+                }
+                if (current !== null) {
+                    this.signatures.arm(node, current);
+                }
+            }
+            const data = syntax.production(node);
+            if (!is<ConditionalType>(data)) {
+                continue;
+            }
+            const application = this.signatures.annotations.get(node);
+            if (application === null) {
+                continue;
+            }
+            if (boundaries === null) {
+                boundaries = new PairIndex();
+            }
+            const head = this.table.applicationHead(application);
+            const index = boundaries.lookup(i, 1) ?? 0;
+            const row = this.table.equations.at(head, index);
+            if (row === null) {
+                continue;
+            }
+            const parent = current ?? this.signatures.scope(bindings, owner);
+            let branch = new Premises(new Scope(owner, parent), true);
+            const fact = new Assumption(row.predicate, data.condition.of(node));
+            if (!branch.add(this.table, row.subject, fact, syntax, reports)) {
+                return false;
+            }
+            const local = branch.finish(this.table);
+            if (local !== null) {
+                const no = data.no.of(node);
+                boundaries.insert(data.yes.of(node).position, 0, local.position + 1);
+                boundaries.insert(no.position, 0, current === null ? 0 : current.position + 1);
+                boundaries.insert(no.position, 1, index + 1);
+            }
+        }
+        return true;
     }
 
     private computed(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {

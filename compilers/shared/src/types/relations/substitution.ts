@@ -8,6 +8,7 @@ import {
     Claim,
     Fields,
     Together,
+    conditionTerms,
     Either,
     SelectedCall,
     noArguments,
@@ -697,6 +698,41 @@ export class Substitutions {
             return this.perform(types, source, reports, site);
         }
         return source;
+    }
+
+    // Complete an interface default relative to the subject of a bound.
+    // An empty list changes only interface self, never an enclosing argument.
+    relative(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        formal: TypeId,
+        predicate: TypeId,
+        site: Span,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        let pending = new IdList<TypeRow>();
+        pending.append(predicate);
+        let result = predicate;
+        while (pending.count() !== 0) {
+            const shape = types.at(pending.pop()).shape;
+            if (is<Together | Either>(shape)) {
+                const group = conditionTerms(shape);
+                for (let i: uint32 = 0; i < group.count; i += 1) {
+                    pending.append(types.argument(group, i));
+                }
+            } else if (is<Claim>(shape)) {
+                const owner = types.nominalOwner(shape.contract);
+                if (types.argumentCount(shape.contract) !== 0) {
+                    const env = types.environment(owner, new IdList<TypeRow>(), formal);
+                    const applied = this.project(types, env, result, reports, site);
+                    if (applied === null) {
+                        return null;
+                    }
+                    result = applied;
+                }
+            }
+        }
+        return result;
     }
 
     project(

@@ -247,7 +247,13 @@ class Choices {
         }
     }
 
-    finish(syntax: Syntax, types: mut<Types>, annotations: Annotations): boolean {
+    finish(
+        syntax: Syntax,
+        types: mut<Types>,
+        annotations: Annotations,
+        substitutions: mut<Substitutions>,
+        reports: mut<Reports>,
+    ): boolean {
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
             const arm: Arm = rowAt(this.rows, i);
             const site = arm.node;
@@ -263,7 +269,11 @@ class Choices {
                 return false;
             }
             const head = types.applicationHead(arm.application);
-            types.equations.append(head, new Equation(subject, predicate, arm.captures, result, site));
+            const applied = substitutions.relative(types, subject, predicate, syntax.span(test), reports);
+            if (applied === null) {
+                return false;
+            }
+            types.equations.append(head, new Equation(subject, applied, arm.captures, result, site));
             const no = data.no.of(site);
             if (!is<ConditionalType>(syntax.production(no))) {
                 const fallback = annotations.get(no);
@@ -282,7 +292,11 @@ class Choices {
                     if (entry === null || condition === null) {
                         return false;
                     }
-                    types.bounds.assume(entry, new Assumption(condition, bound));
+                    const required = substitutions.relative(types, entry, condition, syntax.span(bound), reports);
+                    if (required === null) {
+                        return false;
+                    }
+                    types.bounds.assume(entry, new Assumption(required, bound));
                 }
             }
         }
@@ -923,7 +937,7 @@ export class Ranges {
                 choices.prepare(syntax, kind.target.of(definition), types, this.annotations, this.kinds);
                 return (
                     this.resolveRange(bindings, types, whole, reports) &&
-                    choices.finish(syntax, types, this.annotations)
+                    choices.finish(syntax, types, this.annotations, this.substitutions, reports)
                 );
             }
         }
