@@ -10,7 +10,13 @@ import {
 } from "../../platform/core.js";
 import { type Syntax } from "../../syntax/tree/tree.js";
 import { sequenceRecordField } from "../../syntax/tokens/declaration-roles.js";
-import { TypeSequence, TypeApplication, GroupedType, FunctionType } from "../../syntax/nodes/type-syntax.js";
+import {
+    TypeSequence,
+    TypeApplication,
+    GroupedType,
+    IntersectionType,
+    FunctionType,
+} from "../../syntax/nodes/type-syntax.js";
 import { typeNameRole } from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { Parameter } from "../../syntax/nodes/declaration.js";
@@ -218,6 +224,8 @@ export class Preparation {
                 this.annotations.authorize(bindings, input);
             } else if (is<TypeSequence>(form) && form.role.same(sequenceRecordField)) {
                 this.annotations.loans.authorize(bindings, syntax.child(input, 1), false);
+            } else if (is<IntersectionType>(form) && !this.kinds.condition(input)) {
+                this.kinds.qualify(syntax, input);
             } else if (is<FunctionType>(form)) {
                 this.annotations.loans.authorize(bindings, form.result.of(input), true);
             } else if (is<TypeApplication>(form)) {

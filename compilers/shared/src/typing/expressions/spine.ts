@@ -38,8 +38,7 @@ import {
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
 import { kindFloat64, kindInt32, kindNever, kindUInt32 } from "../../types/domains/domains.js";
-import { Request as CalculationRequest } from "../../types/rows/environments.js";
-import { noArguments, StaticCalculation, SelectedCall, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { noArguments, StaticCalculation, SelectedCall, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { Subscript } from "../collections/arrays.js";
 import { noteFunction } from "../closures/callables.js";
@@ -97,7 +96,7 @@ import { LiteralInput, writtenNumber } from "../values/literals.js";
 import { waitingArrow } from "../calls/waiting.js";
 import { Operands, Request } from "../choices/operands.js";
 import { binaryOperator, secondType } from "../values/operators.js";
-import { checkedTerm, decisive, recall } from "../inputs/static.js";
+import { checkedTerm, demand, decisive, recall } from "../inputs/static.js";
 import { gathered, RecordSite } from "./records.js";
 import { Calls } from "./calling.js";
 
@@ -692,27 +691,6 @@ function argumentsOf(context: mut<Context>, rows: mut<TypedRows>, list: NodeId, 
         const item = context.bindings.syntax().child(list, i);
         sizes(context, rows, item, reports);
     }
-}
-
-// Queue the use even when another site has already named this term.
-// The evaluation driver decides whether a closed answer can be shared.
-function demand(context: mut<Context>, node: NodeId, term: TypeId): void {
-    const application = context.application;
-    const site = context.bindings.syntax().span(node);
-    const declaration = context.declaration;
-    let types = context.headers.editTypes();
-    let argumentsList = new IdList<TypeRow>();
-    if (application === null) {
-        for (let i: uint32 = 0; ; i += 1) {
-            const formal = types.parameterAt(declaration, i);
-            if (formal === null) {
-                break;
-            }
-            argumentsList.append(formal);
-        }
-    }
-    const environment = application ?? types.environment(declaration, argumentsList, null);
-    types.calculations.request(new CalculationRequest(term, environment, node, site));
 }
 
 // A size is a request, without a run-time operand of the containing expression.

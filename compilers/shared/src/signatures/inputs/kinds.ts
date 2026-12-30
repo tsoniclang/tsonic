@@ -142,7 +142,7 @@ export class Kinds {
     private restricted: PairIndex;
     private requests: PairIndex;
     private statics: PairIndex;
-    private predicates: PairIndex;
+    private roles: PairIndex;
 
     constructor() {
         this.applications = createList<Application | ConstructorUse>();
@@ -152,7 +152,7 @@ export class Kinds {
         this.restricted = new PairIndex();
         this.requests = new PairIndex();
         this.statics = new PairIndex();
-        this.predicates = new PairIndex();
+        this.roles = new PairIndex();
     }
 
     // The overload key contains the full tree of input kinds, without local names
@@ -229,6 +229,7 @@ export class Kinds {
     }
 
     private register(
+        this: mut<Kinds>,
         types: mut<Types>,
         inputs: mut<DeclarationInputs>,
         binder: NodeId,
@@ -243,6 +244,7 @@ export class Kinds {
             if (role === null || (!role.isCondition() && !role.isConstructorBound() && !role.isComptimeOperation())) {
                 continue;
             }
+            this.roles.insert(binder.position, 2, 0);
             if (count !== 1 || (role.isCondition() && !head.same(bound))) {
                 return reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
             }
@@ -399,14 +401,28 @@ export class Kinds {
         const end = syntax.subtreeEnd(root);
         while (next < end) {
             const node = new Id<Node>(next);
-            this.predicates.insert(next, 0, 0);
+            this.roles.insert(next, 0, 0);
             const item = syntax.production(node);
             next = is<GroupedType | UnionType | IntersectionType>(item) ? next + 1 : syntax.subtreeEnd(node);
         }
     }
 
+    qualify(this: mut<Kinds>, syntax: Syntax, root: NodeId): void {
+        for (let i: uint32 = 1; i < syntax.childCount(root); i += 1) {
+            this.roles.insert(syntax.child(root, i).position, 1, 0);
+        }
+    }
+
+    qualifier(node: NodeId): boolean {
+        return this.roles.lookup(node.position, 1) !== null;
+    }
+
+    declaresKind(binder: NodeId): boolean {
+        return this.roles.lookup(binder.position, 2) !== null;
+    }
+
     condition(node: NodeId): boolean {
-        return this.predicates.lookup(node.position, 0) !== null;
+        return this.roles.lookup(node.position, 0) !== null;
     }
 
     staticBinder(node: NodeId): StaticInput | null {

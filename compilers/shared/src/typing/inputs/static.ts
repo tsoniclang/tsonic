@@ -1,3 +1,4 @@
+import { Request as CalculationRequest } from "../../types/rows/environments.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -183,6 +184,27 @@ class CalculationTerms {
         }
         return null;
     }
+}
+
+// Queue the use even when another site has already named this term.
+// The evaluation driver decides whether a closed answer can be shared.
+export function demand(context: mut<Context>, node: NodeId, term: TypeId): void {
+    const application = context.application;
+    const site = context.bindings.syntax().span(node);
+    const declaration = context.declaration;
+    let types = context.headers.editTypes();
+    let argumentsList = new IdList<TypeRow>();
+    if (application === null) {
+        for (let i: uint32 = 0; ; i += 1) {
+            const formal = types.parameterAt(declaration, i);
+            if (formal === null) {
+                break;
+            }
+            argumentsList.append(formal);
+        }
+    }
+    const environment = application ?? types.environment(declaration, argumentsList, null);
+    types.calculations.request(new CalculationRequest(term, environment, node, site));
 }
 
 export function checkedTerm(context: mut<Context>, rows: TypedRows, root: ExpressionId): TypeId | null {

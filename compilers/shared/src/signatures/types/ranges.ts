@@ -460,7 +460,12 @@ export class Ranges {
         if (is<FunctionType>(syntax.production(base))) {
             return true;
         }
-        const target = bindings.sourceType(headOf(syntax, base));
+        const head = headOf(syntax, base);
+        const role = bindings.coreType(head);
+        if (role !== null && role.isOnce()) {
+            return true;
+        }
+        const target = bindings.sourceType(head);
         if (target === null) {
             return false;
         }
@@ -560,7 +565,7 @@ export class Ranges {
                 }
                 continue;
             }
-            if (partOnly(kind)) {
+            if (partOnly(kind) || this.kinds.qualifier(node)) {
                 continue;
             }
             if (bindings.hole(node)) {

@@ -790,11 +790,13 @@ export class Substitutions {
                 if (result === null) {
                     return null;
                 }
-                // Enclosing images can depend on field positions not yet available to a callable.
+                // Images that depend on a pending calculation or unprojected
+                // result path belong only to this walk.
+                const shape = types.at(result).shape;
                 if (
                     keep === null &&
-                    is<Signature>(types.at(result).shape) &&
-                    types.resultBinding(result).needsProjection()
+                    (is<StaticCalculation>(shape) ||
+                        (is<Signature>(shape) && types.resultBinding(result).needsProjection()))
                 ) {
                     keep = this.cache.count();
                 }

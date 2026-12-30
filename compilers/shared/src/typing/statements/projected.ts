@@ -1,3 +1,5 @@
+import { Id } from "../../base/identity/id.js";
+import { requiredHeader } from "../inference/interfaces.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
@@ -8,7 +10,7 @@ import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeRow } from "../../types/rows/type-rows.js";
 import { join } from "../branches/joining.js";
 import type { Context } from "../context/context.js";
-import { Callee } from "../inputs/callee.js";
+import { Callee, projectMember } from "../inputs/callee.js";
 import { rights } from "../places/places.js";
 import type { TypedRows } from "../rows/body.js";
 import {
@@ -52,7 +54,16 @@ function reading(context: mut<Context>, node: NodeId, target: Selected, reports:
     if (!is<CallableHeader>(row)) {
         throw new Error("Expected a projection method");
     }
-    const callee = new Callee(method, target.owner, row, null, null);
+    const head = target.bound;
+    const owner = target.owner;
+    let callee = new Callee(method, owner, row, null, null);
+    if (is<Id<TypeRow>>(head) && owner !== null) {
+        const requirement = projectMember(context, owner, head, method, reports);
+        if (requirement === null) {
+            return null;
+        }
+        callee = new Callee(method, owner, requiredHeader(context, requirement, row), head, null);
+    }
     let argumentsList = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < target.actuals.count; i += 1) {
         argumentsList.append(context.headers.types().argument(target.actuals, i));

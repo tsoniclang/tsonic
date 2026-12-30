@@ -87,8 +87,8 @@ import { fitNumber, Unfit } from "../values/literals.js";
 import { refusedValue } from "../calls/externals.js";
 import { AwaitSite } from "../resources/suspension.js";
 import { Selected } from "../rows/targets.js";
-import { noArguments, type TypeRow } from "../../types/rows/type-rows.js";
-import { decisive } from "../inputs/static.js";
+import { noArguments, StaticValue, type TypeRow } from "../../types/rows/type-rows.js";
+import { decisive, demand } from "../inputs/static.js";
 import { CallableHeader, ClassHeader, ConstantHeader } from "../../signatures/types/publication.js";
 import { typeParameterCount } from "../../names/bindings/inputs.js";
 import {
@@ -284,7 +284,7 @@ export class Request implements ImplicitlyCopyable {
             return rows.expression(this.node, header.type, new QuotedRead(named.source, named.declaration));
         }
         if (is<ConstantValue>(value)) {
-            return this.constant(context, rows, value);
+            return this.constant(context, rows, value, reports);
         }
         if (is<BinderValue>(value)) {
             const term = context.headers.typeAt(value.site);
@@ -330,26 +330,42 @@ export class Request implements ImplicitlyCopyable {
         return rows.expression(this.node, type, new Read(local));
     }
 
-    // A constant of a module.
-    private constant(context: Context, rows: mut<TypedRows>, value: ConstantValue): ExpressionId {
-        const selection = context.bindings.memberSite(this.node) === null;
-        const term = selection ? context.headers.term(value.owner) : context.constant(value.owner);
+    // Only the complete selection is a request. Its intermediate receiver
+    // can be a record for which there is no scalar value to interpose.
+    private constant(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        value: ConstantValue,
+        reports: mut<Reports>,
+    ): ExpressionId {
         const header = context.headers.at(value.owner);
         if (!is<ConstantHeader>(header)) {
             return faulty(context, rows, this.node);
         }
+        const type = header.type;
+        const term = context.headers.term(value.owner);
         if (context.bindings.associated(value.owner) !== null) {
             if (term === null) {
                 return faulty(context, rows, this.node);
             }
-            if (selection || context.application === null) {
-                return rows.expression(
-                    this.node,
-                    header.type,
-                    new StaticRead(term, context.bindings.definition(value.owner)),
-                );
+            const definition = context.bindings.definition(value.owner);
+            if (context.bindings.memberSite(this.node) === null) {
+                return rows.expression(this.node, type, new StaticRead(term, definition));
             }
-            return rows.expression(this.node, header.type, context.headers.types().staticValue(term));
+            const environment = context.application;
+            const projected =
+                environment === null
+                    ? term
+                    : context.headers.project(environment, term, reports, context.bindings.syntax().span(this.node));
+            if (projected === null) {
+                return faulty(context, rows, this.node);
+            }
+            const known = context.headers.types().calculations.answer(projected) ?? projected;
+            if (is<StaticValue>(context.headers.types().at(known).shape)) {
+                return rows.expression(this.node, type, context.headers.types().staticValue(known));
+            }
+            demand(context, this.node, projected);
+            return rows.expression(this.node, type, new StaticRead(projected, definition));
         }
         const position = context.headers.module(value.owner);
         if (position === null) {

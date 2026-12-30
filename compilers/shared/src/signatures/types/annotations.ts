@@ -687,7 +687,7 @@ export class SignatureFormation {
                         types.bounds.declarePromise(id, slot, promise);
                     }
                 }
-            } else if (is<ValueInput>(domain)) {
+            } else if (is<ValueInput>(domain) && !this.editWork().kinds.declaresKind(binder)) {
                 const count = boundCount(syntax, binder);
                 for (let i: uint32 = 0; i < count; i += 1) {
                     const site = boundAt(syntax, binder, i);
