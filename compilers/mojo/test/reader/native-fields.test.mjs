@@ -129,7 +129,7 @@ for (const [name, owner, source, problem] of [
     def __init__(out self, n: Int32):
         self.n = n
 
-def view[O: ImmOrigin, P: ImmOrigin](ref[O] x: Int32, ref[P] y: Int32) -> View[${source}]:
+def view[O: ${owner}, P: ImmOrigin](ref[O] x: Int32, ref[P] y: Int32) -> View[${source}]:
     return View[${source}](x + y)
 `,
         );
