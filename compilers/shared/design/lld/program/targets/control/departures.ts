@@ -41,13 +41,24 @@ import type { Observations } from "./observations.js";
  * Bind every FinalizeAt to the destination Sequence.enter row for the
  * verifier's actual wait, including its saved payload, resume and outer
  * chains. Starts indexes the verified continuation run once. Enter has
- * one local completion per wait, even in an otherwise empty sequence.
+ * one local completion per entered wait, even in an empty sequence.
  * Apply this to direct arrivals, saved continuations and failed
  * ends. Keep this entry distinct across different waits, even if its
  * local work is identical. Interior events select against that saved
  * Context using Event.index. In every waiting chain, give each link its
  * own Starts.context index as Waiting.entry, even for an outer wait.
  * Never forward a local index to another event.
+ * Keep the entry positions of the checked continuation run, including
+ * positions with no selected arrival. Such an entry has no local work.
+ * Publish interior cases only for waits a selected transfer can enter.
+ * Seed with the published starts outside waits. Use the same failure
+ * decision as the outcome, follow linked continuations, saved destinations
+ * and action chains including selected failed ends. A start inside a wait
+ * depends on that wait. A catch block is entered only from a selected
+ * arrival in its surrounding context. Its normal completion cannot
+ * create a finalizer case by itself. A cycle cannot make itself reachable.
+ * Number suspension cases in the published order. Validate the complete
+ * checked groups and frame links before projecting any away.
  * An inner finalizer saves its own destination without replacing a live
  * enclosing one. A failed end uses the surviving arrival on its own path.
  * An operation whose failure escapes a finalizer may share one outcome
