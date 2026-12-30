@@ -121,7 +121,7 @@ static class Probe {
             !Half.IsNegativeInfinity(SmallFloat.ToHalf(low))) { return 7; }
         if (Number.Divide(low, (Int128)(-1), false, 7) != low ||
             Number.Divide(low, (Int128)(-1), true, 7) != 0) { return 8; }
-        if (Number.Power(UInt128.One << 64, 2) != 0) { return 9; }
+        if (Number.WrappingPower(UInt128.One << 64, 2) != 0) { return 9; }
         if (Number.Right(low, 127, true, 7) != 1 || Number.Left(UInt128.One, 127, 7) != high / 2 + 1) { return 10; }
         try { Number.Left(low, 128, 7); return 11; } catch (Fault) {}
         return 0;

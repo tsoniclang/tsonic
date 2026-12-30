@@ -333,7 +333,7 @@ export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRe
               : relation.same(relationLessEqual)
                 ? "<="
                 : ">=";
-    let value = new Binary(new Child(left), op, new Child(right), null);
+    let value = new Binary(new Child(left), op, new Child(right), null, false);
     const subject = node.subject;
     if (is<PlainSubject>(subject)) {
         value.text = subject.same(compareText);
@@ -677,7 +677,7 @@ function lazy(frame: mut<Frame>, source: Source, left: uint32, node: ShortCircui
     frame.routine.leave();
     const simple = frame.routine.blocks[skip].nodes.len() === 0;
     if (simple && frame.routine.blocks[block].nodes.len() === 0) {
-        return frame.add(new Binary(new Child(left), operator, new Child(value), null));
+        return frame.add(new Binary(new Child(left), operator, new Child(value), null, false));
     }
     const result = frame.keep(left);
     const condition = node.decisive ? frame.add(new Syntax(["!", ""], [result])) : result;

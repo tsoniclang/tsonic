@@ -41,6 +41,24 @@ internal static class Number
         {
             if ((exponent & 1) != 0)
             {
+                result = result * value;
+            }
+            exponent >>= 1;
+            if (exponent != 0)
+            {
+                value = value * value;
+            }
+        }
+        return result;
+    }
+
+    internal static T WrappingPower<T>(T value, uint exponent) where T : struct, IBinaryInteger<T>
+    {
+        T result = T.One;
+        while (exponent != 0)
+        {
+            if ((exponent & 1) != 0)
+            {
                 result = unchecked(result * value);
             }
             exponent >>= 1;

@@ -100,6 +100,7 @@ public static class Wide {
         `import { add as checkedAdd } from "common:checked";
 import { Wide } from "./Wide.cs";
 import { int128, uint128 } from "lang:numbers";
+import { wrappingAdd } from "lang:arithmetic";
 import { checked } from "lang:arithmetic";
 import { attr, native } from "lang:attributes";
 attr(native({binds: Wide.Bits, thread: "any", requires: "nothing"}), {n: native({escapes: "no"})});
@@ -124,7 +125,7 @@ export function main(): void {
     if (top !== (high >> 1) + 1 || signed(high) !== -1) throw new Error("sign");
     if (top / 18446744073709551616 !== 9223372036854775808 || top % 18446744073709551616 !== 0) throw new Error("divide");
     if (classify(top >> 63) !== 2 || classify(high) !== 3) throw new Error("case");
-    if (!overflow(high) || bits(-1) + 1 !== 0) throw new Error("add");
+    if (!overflow(high) || wrappingAdd(bits(-1), 1) !== 0) throw new Error("add");
 }`,
     );
     execFileSync("dotnet", ["restore", "Example.csproj", "--disable-parallel", "--disable-build-servers"], {
