@@ -130,10 +130,19 @@ export class TypeBounds {
         design();
     }
 
-    // [lld] For alternative paths retain only common predicates. For
-    // [lld] simultaneous knowledge retain both. Reuse a shared scope without
-    // [lld] extending it and preserve only a common ancestor on divergent paths.
-    join(this: mut<TypeBounds>, left: SubjectId, right: SubjectId, type: TypeId, both: boolean): SubjectId {
+    // [lld] Preserve common facts for alternatives, both sets for simultaneous
+    // [lld] knowledge. Only a join of control flow for one place may also carry
+    // [lld] a disjunction of what each edge established. Keep it local to this
+    // [lld] occurrence for a read of the joined type or a surviving input type.
+    // [lld] Different arguments to one inferred slot have no such disjunction.
+    join(
+        this: mut<TypeBounds>,
+        left: SubjectId,
+        right: SubjectId,
+        type: TypeId,
+        both: boolean,
+        alternative: Assumption | null,
+    ): SubjectId {
         design();
     }
 

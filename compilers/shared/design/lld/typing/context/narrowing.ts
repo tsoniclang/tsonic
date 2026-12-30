@@ -7,6 +7,10 @@
  * guaranteed on every incoming path. Restore on fork rewind. Invalidate overlapping places on move,
  * replacement, escape for change or exclusive borrow. Do not propagate a place fact to an unrelated
  * input of the same type.
+ * When the arms justify a fact differently, combine their known predicates
+ * with Together on an edge and Either between edges. A single closed arm
+ * can give Equal when the opposite arm has a condition. An unconstrained
+ * open arm gives no evidence. Use the ordinary proof for the resulting fact.
  * An untouched place has no fact. Reading it with no lexical scope returns the existing TypeId.
  * Allocate fact ids only on updates to the existing flow paths. Do not allocate a scope for a plain
  * union split with no new predicate.
