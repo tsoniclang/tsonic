@@ -220,11 +220,8 @@ export function foldedDecision(api) {
     const assembly = checked(api, { library: true, source });
     assert.equal(api.publicationIssue(assembly), null);
     const literals = [];
-    for (let i = 0; ; i++) {
+    for (let i = 0; i < api.checkedInstances(assembly); i++) {
         const tree = api.instanceStructure(assembly, i);
-        if (tree === null) {
-            break;
-        }
         for (const row of tree.expressions) {
             const value = row.kind.value;
             if (value?.constant && value.install) {
