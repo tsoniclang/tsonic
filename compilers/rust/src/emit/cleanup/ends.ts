@@ -10,15 +10,26 @@ import {
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { assembleReceiver } from "../expressions/construction.js";
 import { eventAt, returningReceiver } from "../frame/events.js";
-import { PendingPart } from "../../tree/expression.js";
-import { Branch, Destroy, End as EndCall, type EndFailure } from "../../tree/statement.js";
+import { Part, PendingPart } from "../../tree/expression.js";
+import {
+    Branch,
+    Destroy,
+    End as EndCall,
+    type EndFailure,
+    Endings,
+    PassEnd,
+    Remember,
+    Return,
+    SaveEnd,
+} from "../../tree/statement.js";
+import type { Block } from "../../tree/block.js";
 import type { Source } from "../frame/source.js";
 import { Forms } from "../types/typing.js";
 import { fieldPlace } from "../values/storage.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
-import { type End, EndOffer, EndRange, EndValue } from "@program/targets/control/cleanup";
+import { type End, EndOffer, EndRange, EndValue, ReleaseStorage } from "@program/targets/control/cleanup";
 import { BindingRef, samePoint } from "@core/bodies/structure";
 import { location, ownerValue } from "../expressions/places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -28,35 +39,88 @@ export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: 
     endTyped(frame, page, end.type, failed, value);
 }
 
-function endTyped(frame: mut<Frame>, page: Source, type: TypeId, failed: EndFailure, value: ExpressionId): void {
+function endTyped(frame: mut<Frame>, page: Source, type: TypeId, failed: EndFailure, given: ExpressionId): void {
     const executor = page.layout.releaseExecutor(type) !== null;
+    const value = consumed(frame, given);
     if (failed === null && !page.layout.releasing.throws(type)) {
-        const native = page.layout.drops(page.program, type) || !page.layout.ends(type);
-        frame.statement(new Destroy(value, native, executor));
+        const native = page.layout.drops(page.program, type);
+        if (native || page.layout.ends(type)) {
+            frame.statement(new Destroy(value, native, executor));
+        }
     } else {
         frame.statement(new EndCall(value, failed, executor));
     }
 }
 
-// The end of a holder whose fields have left it in part. Only a field with an end of its own needs a statement.
+// The end takes a separate field of a receiver out of its home.
+function consumed(frame: mut<Frame>, value: ExpressionId): ExpressionId {
+    const row = frame.tree.expressionAt(value);
+    if (!is<Part>(row) || row.whole) {
+        return value;
+    }
+    let part = row;
+    part.taken = true;
+    return frame.expression(part);
+}
+
+function failingFields(page: Source, root: BindingRef): uint32 {
+    const fields = page.program.fieldsOf(page.body.binding(root).type);
+    let count: uint32 = 0;
+    if (fields !== null) {
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const field = page.program.field(page.program.at(fields, i));
+            if (field.content.owned() && page.layout.ends(field.type) && page.layout.releasing.throws(field.type)) {
+                count += 1;
+            }
+        }
+    }
+    return count;
+}
+
+export function endsInParts(frame: Frame, page: Source, end: EndValue): boolean {
+    const root = end.value.root;
+    return (
+        is<BindingRef>(root) &&
+        rowCount(end.value.path) === 0 &&
+        frame.separated.any(root.position) &&
+        failingFields(page, root) > 1
+    );
+}
+
+// Several failing ends record their failures, and the last one leaves by the way of the holder.
 function endFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: EndFailure): void {
+    if (failed === null || is<Remember>(failed) || failingFields(page, root) < 2) {
+        return writeFields(frame, page, root, failed);
+    }
+    if (is<SaveEnd>(failed)) {
+        throw new Error("The ends of separated fields have no single result");
+    }
+    let last: Block;
+    if (is<PassEnd>(failed)) {
+        frame.begin();
+        frame.statement(new Return(null, false, true));
+        last = frame.end();
+    } else {
+        last = failed;
+    }
+    frame.begin();
+    writeFields(frame, page, root, new Remember());
+    const ends = frame.end();
+    frame.statement(new Endings(ends, last));
+}
+
+// The end of a holder whose fields have left it in part. Only a field with an end of its own needs a statement.
+function writeFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: EndFailure): void {
     const type = page.body.binding(root).type;
     const fields = page.program.fieldsOf(type);
     if (fields === null) {
         throw new Error("A separated holder has no fields");
     }
     const forms = new Forms(page.program, page.layout);
-    let failing = false;
     for (let i = fields.count; i > 0; i -= 1) {
         const field = page.program.field(page.program.at(fields, i - 1));
         if (!field.content.owned() || !page.layout.ends(field.type)) {
             continue;
-        }
-        if (page.layout.releasing.throws(field.type)) {
-            if (failing) {
-                throw new Error("Two fields of a separated holder can fail at their end");
-            }
-            failing = true;
         }
         const name = frame.separated.find(root.position, i - 1);
         const holder = frame.local(root);
@@ -93,6 +157,14 @@ function pendingValue(frame: mut<Frame>, page: Source, id: BindingRef): Expressi
 
 // The end of one selected value.
 export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndFailure, input: CleanupInput): void {
+    const owner = is<ReleaseStorage>(end)
+        ? end.binding
+        : is<EndValue>(end) && rowCount(end.value.path) === 0
+          ? end.value.root
+          : null;
+    if (is<BindingRef>(owner) && frame.spent(owner)) {
+        return;
+    }
     if (is<EndValue>(end)) {
         const child = input;
         const root = end.value.root;
@@ -153,10 +225,12 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
         const value = pendingValue(frame, page, end.binding) ?? frame.local(end.binding);
         // A structure of any depth ends by the loop of its own release, not by one nested drop for each level.
         const type = page.body.binding(end.binding).type;
-        const own =
-            page.layout.ends(type) && !page.layout.releasing.throws(type) && !page.layout.drops(page.program, type);
+        const native = page.layout.drops(page.program, type);
+        const own = !native && page.layout.ends(type) && !page.layout.releasing.throws(type);
         const executor = own && page.layout.releaseExecutor(type) !== null;
-        frame.statement(new Destroy(value, !own, executor));
+        if (native || own) {
+            frame.statement(new Destroy(value, native, executor));
+        }
     }
 }
 

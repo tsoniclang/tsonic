@@ -118,6 +118,7 @@ import {
     heldItem,
     savedOwner,
     installGroup,
+    spreadField,
     arrives,
     openList,
     buildsAll,
@@ -724,7 +725,7 @@ function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node
             for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
                 const field = rowAt(part.fields, j);
                 const installed = operand(frame, page, field.value);
-                installField(frame, page, node.receiver, field, installed);
+                installField(frame, page, node.receiver, field, spreadField(frame, page, field, installed));
             }
         }
     }

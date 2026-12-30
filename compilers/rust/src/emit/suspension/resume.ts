@@ -19,7 +19,7 @@ import type { borrow } from "@platform/core";
 import type { Outcome } from "@program/targets/control/events";
 import { rowAt, rowCount } from "@platform/list";
 import { Error, is, type uint32 } from "@platform/core";
-import { Path, ValueDelivery, ErrorDelivery, ExhaustedDelivery } from "@program/targets/control/events";
+import { Impossible, Path, ValueDelivery, ErrorDelivery, ExhaustedDelivery } from "@program/targets/control/events";
 import { Delivery as Receive } from "../../tree/statement.js";
 import { contextIndex, eventAt, deliveryAt, outcomesAt } from "../frame/events.js";
 import { depart, splitSignal } from "../statements/exits.js";
@@ -52,6 +52,10 @@ export function awaitValue(
             }
         }
         const failed = frame.end();
+        if (is<Impossible>(answer.completed)) {
+            // A task without a result never completes.
+            written(frame, page, event, signalCompleted, answer.completed);
+        }
         frame.statement(new Receive(task, target, is<Path>(failure) ? failed : null, closed, direct));
         for (let j: uint32 = 0; j < rowCount(active.deliveries); j += 1) {
             const delivery = rowAt(active.deliveries, j);

@@ -754,7 +754,10 @@ export class Part implements ImplicitlyCopyable {
     readonly write: boolean;
     // The struct of this field, for the pattern into the assembled value.
     structure: string | null;
+    // An end consumes this field.
+    taken: boolean;
     constructor(owner: Id<Binding>, local: Id<Binding>, name: string, write: boolean, whole: boolean) {
+        this.taken = false;
         this.structure = null;
         this.whole = whole;
         this.owner = owner;
@@ -823,7 +826,10 @@ export class Fallible implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly failed: Block;
     readonly unit: boolean;
+    // The labelled block that hands over the success, when the Result has to end before the failure block.
+    label: uint32 | null;
     constructor(value: Id<Expression>, failed: Block, unit: boolean) {
+        this.label = null;
         this.unit = unit;
         this.value = value;
         this.failed = failed;

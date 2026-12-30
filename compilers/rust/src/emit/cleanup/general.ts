@@ -31,7 +31,7 @@ import { Error, type borrow, is, type mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { depart, finishInterval, proceed } from "../statements/exits.js";
 import { install } from "../statements/stores.js";
-import { applyChanges, endHeld, writeEnd } from "./ends.js";
+import { applyChanges, endHeld, endsInParts, writeEnd } from "./ends.js";
 import { BindingRef } from "@core/bodies/structure";
 import { markReceiver } from "../expressions/construction.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -201,6 +201,10 @@ function commonInstall(
 ): boolean {
     const next = step.success;
     const failed: borrow<Departure | null> = step.failure;
+    const removed: borrow<Work> = step.work;
+    if (is<EndValue>(removed) && endsInParts(frame, page, removed)) {
+        return false;
+    }
     if (next === null || failed === null || !is<Raise>(failed.pending.reason)) {
         return false;
     }
