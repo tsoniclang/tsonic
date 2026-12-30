@@ -109,7 +109,20 @@ export class Result implements ImplicitlyCopyable {
     /** [lld] Selected relation to the input bindings. */
     readonly origins: ResultBindingId;
 
-    constructor(type: TypeId, mode: PassingMode, origins: ResultBindingId) {
+    /** [lld]
+     * A selected caller can retain the returned loan in a field or closure,
+     * directly or through a derived loan. Use the same requirement as
+     * Storage.storedLoan across all callers of this body. False for owners.
+     */
+    readonly storedLoan: boolean;
+    /** [lld]
+     * A selected caller needs the identity of this returned loan for a
+     * borrowed interface delivery. Independent of storedLoan, with the
+     * same meaning as Storage.interfaceLoan. False for owners.
+     */
+    readonly interfaceLoan: boolean;
+
+    constructor(type: TypeId, mode: PassingMode, origins: ResultBindingId, loans: LoanNeeds | null) {
         design();
     }
 }
@@ -209,7 +222,10 @@ export class DispatchSlot {
     /** [lld] Reached implementations under this selection. */
     readonly suppliers: List<BodyId | ExternalId>;
 
-    constructor(position: uint32, suppliers: owned<List<BodyId | ExternalId>>) {
+    /** [lld] Common result of the selected slot and its suppliers. */
+    readonly result: Result;
+
+    constructor(position: uint32, suppliers: owned<List<BodyId | ExternalId>>, result: Result) {
         design();
     }
 }
@@ -221,7 +237,10 @@ export class Callable implements ImplicitlyCopyable {
     /** [lld] Whether invoking the value requires exclusive access. */
     readonly exclusive: boolean;
 
-    constructor(known: BodyId | ExternalId | null, exclusive: boolean) {
+    /** [lld] Common result of the callable type and its suppliers. */
+    readonly result: Result;
+
+    constructor(known: BodyId | ExternalId | null, exclusive: boolean, result: Result) {
         design();
     }
 }
