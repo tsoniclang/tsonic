@@ -19,6 +19,8 @@ export class Writer {
     ownsExecutor: boolean;
     /** [lld] A Finish here breaks out of the eager prefix with its ready delivery. */
     inPrefix: boolean;
+    /** [lld] A Finish here breaks out of a body that never waits, with the delivery itself. Set by module for a ready task. */
+    inReady: boolean;
 
     constructor() {
         design();

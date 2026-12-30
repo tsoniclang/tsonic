@@ -320,6 +320,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         command.test.mjs
         manifest.test.mjs       package creation, Cargo manifests, paths and versions
         host-graph.test.mjs     ordinary and projected command builds
+        shutdown.test.mjs       unclaimed tasks at the end of a program return every block
         native-requests.test.mjs  one native module selected through two packages
       self/
         self.test.mjs           compiler parity, nesting and host independence

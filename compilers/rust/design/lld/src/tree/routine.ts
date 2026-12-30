@@ -55,6 +55,9 @@ export class Routine implements ImplicitlyCopyable {
     prefix: Block | null;
     /** [lld] Return the already completed delivery when the prefix leaves early. */
     prefixExits: boolean;
+    /** [lld] The body never waits and borrows an input, so it runs at the call and the task holds only the delivery. Set by
+     * sealRoutine and read by the printer of routines. */
+    ready: boolean;
     scoped: boolean;
     /** [lld] The last native input is the supplied executor. A task takes ownership and a synchronous routine borrows. */
     hasExecutor: boolean;

@@ -38,7 +38,6 @@ An exclusive reference fixes the lifetimes inside of what it refers to. A functi
 
 With one name for both, `row` would stay lent for as long as the trace inside of it lives, and nothing could use it after the call. This holds for functions, methods, traits and function types where every origin of the result lends its own address. A result that an argument carries inside of itself keeps one name, because its address comes out of the content. The wrapper of a public entry names the same lifetimes as the function that it calls, in its inputs and in its result.
 
-The release of a result with a task inside needs the executor of the caller. A public entry has no name for that executor in its result type, so such a result is refused at the entry.
 
 For a direct call whose granted reference operands are distinct mutable elements of one fixed array, list or slice, group the checked constant ElementSteps on the same stable Rust place. The verifier already granted their exclusive use together. Do not derive disjointness for a saved subscript, a computed base, a raw address, a dynamic bound or a different storage root. An argument of this kind is not saved before the call, since selecting it has no effect. Introduce uninitialized argument bindings in a block around the call. Initialize the group with one get_disjoint_mut at the first reference argument, in argument order. Pass its elements at their original positions. A failed lookup contradicts the verified constant positions. Keep every other operand, error and release at its existing position. A direct read through a reference has no grouping as a complete expression. Keep parentheses where a field or other postfix operation needs the dereferenced place.
 
@@ -251,7 +250,17 @@ Declare borrowed fields with lifetimes. Use `View<'a,'b>` for independently avai
 
 For an owned input or result with planned release, the Rust boundary
 uses `tsonic_runtime::Owned<T>`. Store the value and its release function
-together. The adapter validates the required caller context before transferring an input, even
+together. Where that release needs an executor, for example because it ends a task, use
+`tsonic_runtime::OwnedWith<T, E>`. It keeps a clone of the executor beside the value and allocates nothing.
+The wrapper of the entry then takes the executor as its last input, also when the function itself does not:
+
+    pub fn plain(a0: i32, a1: &Executor) -> OwnedWith<Holder, Executor> {
+        let result = crate::main::plain(a0);
+        OwnedWith::new(result, a1.clone())
+    }
+
+A caller that takes the value out with `transfer` takes over its release. A task inside still ends itself when it is dropped.
+The adapter validates the required caller context before transferring an input, even
 for the first poll of an async entry. Until then the caller's wrapper
 retains the obligation. A successful result receives the release policy
 of its closed payload. Explicit release takes the value and reports its error. If a native client abandons an ordinary owner and its Drop fails, there is no observer for the error. Print that failure once to standard error and abort the process. Never look up an ambient executor. Generated code always takes the checked route.

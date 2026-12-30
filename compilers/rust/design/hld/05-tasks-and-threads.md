@@ -220,6 +220,8 @@ ready waits. The caller still holds every loan needed by the prefix.
 Use an ordinary no-op waker for this poll. A pending result always
 gets a queued turn under §13, even if a wake happened during the
 prefix. That turn polls the same pin with its permanent wake right.
+A body that borrows an input and never waits has only this prefix. Emit it as an ordinary function that runs at the
+call and returns `core::future::ready` with the delivery. The task then holds no loan of the caller.
 Never borrow the closing context for the prefix. A ready result
 belongs to the task immediately, without a frame ticket. Waiting,
 closing and detaching must each take such a result once. Keep main
@@ -237,7 +239,9 @@ failure follows the caller's failure path. Keep the direct local
 await and the separate host library interface.
 
 Use a single owner-local result slot for the task. Give it the value
-end operation. The task holds one revocable ticket with its typed
+end operation. An end that needs an executor holds a clone of it, while the executor holds the slot of a detached task.
+This circle is open again before the executor's count matters: a dispatch takes the frame out of the executor before it
+polls, and the retirement at shutdown takes every frame out, also one that is not independent. The task holds one revocable ticket with its typed
 close function. An ordinary frame uses stop. A suspension uses cancel.
 Moving a pending task into background work transfers delivery to the
 common loop. On delivery, end the value or report failure on that

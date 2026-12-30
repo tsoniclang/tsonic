@@ -69,8 +69,9 @@ export function closeCall(out: mut<Writer>, effect: boolean | TaskStart, executo
 }
 
 /** [lld] The function that ends the result of a started task, as the last argument of started. The task owns it, so a result that
- * needs an executor takes a clone. Called by module for exported tasks and by code for a launch. */
-export function taskResult(out: mut<Writer>, release: uint32): void {
+ * needs an executor takes a clone. The name of that executor is null inside of a routine, which knows its own. Called by
+ * module for exported tasks, with the last input of the wrapper, and by code for a launch. */
+export function taskResult(out: mut<Writer>, release: uint32, executor: string | null): void {
     design();
 }
 
