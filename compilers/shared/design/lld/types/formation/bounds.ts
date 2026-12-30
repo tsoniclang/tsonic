@@ -139,9 +139,8 @@ export class TypeBounds {
         design();
     }
 
-    // [lld] Return the prior site for a repeated predicate. Derived evidence is idempotent.
-    // [lld] A written declaration can diagnose the repetition without building a second index.
-    assume(this: mut<TypeBounds>, subject: Subject, fact: Assumption): NodeId | null {
+    // [lld] A repeated normalized predicate contributes one fact, with its first site.
+    assume(this: mut<TypeBounds>, subject: Subject, fact: Assumption): void {
         design();
     }
 

@@ -317,6 +317,7 @@ whereas `p *= p` fails because the result would be an `int32`.
 
 In a **bound**, an interface supplies requirements at check time. No
 runtime argument is added for the bound. Require all intersection members.
+A requirement that is written or reached more than once counts once.
 The template is valid only for operations justified by its bounds or universal
 rules, even if all known callers happen to offer more. Where two bounds
 refer to the same member, coalesce only the same compatible requirement;

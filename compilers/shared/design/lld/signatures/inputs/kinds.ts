@@ -36,7 +36,7 @@ import type { Types } from "../../types/formation/formation.js";
 
 // [lld] Register the unconditional premises of a binder, including a constructor entry.
 // [lld] Decompose conjunctions only. Keep each written site, or the alias use for
-// [lld] predicates exposed by expansion. Report a repeated declaration at both sites.
+// [lld] predicates exposed by expansion. Equal predicates count once under TypeBounds.
 export function declareBound(
     syntax: Syntax,
     types: mut<Types>,
