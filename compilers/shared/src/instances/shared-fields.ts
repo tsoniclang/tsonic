@@ -35,25 +35,34 @@ export class SharedFields {
     field(row: SharedField, parent: TypeId | null): Field | SharedField {
         const single = parent !== null && !this.types.kind(parent).same(kindUnion);
         let found = createList<Member>();
+        let missing = createList<Member>();
         let seen = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(row.members); i += 1) {
             const known: Member = rowAt(row.members, i);
             for (let next: uint32 = 0; next < this.count(known.type); next += 1) {
                 const member = this.member(known.type, next);
-                const position = known.field ?? this.shapes.field(member, row.name, row.type);
                 if (seen.insert(member.position, 0, 0) !== null) {
                     continue;
                 }
-                if (single && position !== null) {
+                const position = known.field ?? this.shapes.field(member, row.name, row.type);
+                if (position === null) {
+                    appendRow(missing, new Member(member, null));
+                    continue;
+                }
+                if (single) {
                     return new Field(position);
                 }
                 appendRow(found, new Member(member, position));
             }
         }
-        if (rowCount(found) === 0) {
+        if (rowCount(found) !== 0) {
+            return new SharedField(row.name, row.type, move(found));
+        }
+        if (rowCount(missing) === 0) {
             throw new Error("No alternative of a shared field");
         }
-        return new SharedField(row.name, row.type, move(found));
+        // A closed test may exclude the entire expression.
+        return new SharedField(row.name, row.type, move(missing));
     }
 
     step(row: SharedStep, parent: TypeId | null, rows: mut<BodyRows>): FieldStep | SharedStep {
@@ -69,12 +78,10 @@ export class SharedFields {
         let found = new IdList<MemberField>();
         for (let i: uint32 = 0; i < rowCount(selected.members); i += 1) {
             const member: Member = rowAt(selected.members, i);
-            if (member.field !== null) {
-                found.append(rows.members.add(new MemberField(member.type, member.field)));
+            if (member.field === null) {
+                throw new Error("No member has a common field");
             }
-        }
-        if (found.count() === 0) {
-            throw new Error("No member has a common field");
+            found.append(rows.members.add(new MemberField(member.type, member.field)));
         }
         return new SharedStep(row.name, row.type, rows.pool.run(found));
     }

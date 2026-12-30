@@ -442,7 +442,10 @@ export class Occurrences {
                 !is<Invocation>(rows.operations.at(operation).operation)
             ) {
                 const replacement = rows.operations.at(operation).operation;
-                appendRow<Phase>(phases, is<Copy | Write>(replacement) ? new Observe() : new Complete());
+                appendRow<Phase>(
+                    phases,
+                    is<Write>(replacement) ? new Install() : is<Copy>(replacement) ? new Observe() : new Complete(),
+                );
             } else if (is<Convert>(phase) && operation !== null && is<Write>(rows.operations.at(operation).operation)) {
                 appendRow<Phase>(phases, new Install());
             } else if (is<Handoff>(phase) && is<ExpressionRef>(id) && is<Specialization>(this.change)) {

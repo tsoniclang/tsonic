@@ -237,6 +237,14 @@ export function entryCode(assembly: Assembly): borrow<Verified, assembly> {
     return assembly.program.instance(root).code;
 }
 
+export function checkedInstances(assembly: Assembly): uint32 {
+    return assembly.program.instances();
+}
+
+export function instanceStructure(assembly: Assembly, position: uint32): borrow<Structure, assembly> {
+    return assembly.program.instance(new Id<InstanceKey>(position)).code.body.structure();
+}
+
 export function entryStructure(assembly: Assembly): borrow<Structure, assembly> {
     return entryCode(assembly).body.structure();
 }

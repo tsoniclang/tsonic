@@ -127,7 +127,11 @@ export class Occurrences {
 
     /**
      * [lld] After appending, fill the reserved phase positions with their actual meanings and original origin.
-     * A replaced invoke becomes the chosen computation, observation or delivery. When specialization
+     * A replaced invoke has the phase of the replacement. A constant
+     * Write at Literal.install uses Install. A module-constant Copy uses
+     * Observe. A computation with neither completes there. Preserve the
+     * later observation of the child's value at its original point.
+     * When specialization
      * reduces a widening to a write, the value is installed in the result temporary at that same point.
      * For a proven present extraction the linked presence check selects the arm (SelectPlace).
      * It does not observe the payload. Keep the subsequent copy at Observe or the named transfer at Acquire.

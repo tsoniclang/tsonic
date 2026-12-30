@@ -64,6 +64,8 @@ import { joinedText, waitingOperands, waitingRanges } from "./readings/grouped.m
 import { missingDeparture } from "./readings/outcomes.mjs";
 import {
     directOperands,
+    sharedAlternatives,
+    foldedDecision,
     separatedFields,
     earlierOperand,
     lentOperand,
@@ -187,6 +189,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("convert the retained positive coalescing operand once", () => presentConversions(api));
     await context.test("read stable switch subjects directly and preserve projections", () => switchSubjects(api));
     await context.test("empty alternatives and completed operands owe no later end", () => operandDuties(api));
+    await context.test("a folded test consumes exactly its installed literal", () => foldedDecision(api));
     await context.test("each choice arm names only its own result installation", () => armInstalls(api));
     await context.test("preparations stay with their own operands at a shared handoff", () => inputConversions(api));
     await context.test("save discarded results on successful production before cleanup", () => discardedResults(api));
@@ -194,6 +197,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
         inferredCalls(api),
     );
     await context.test("observation sites split only the calls that need a narrower proof", () => distinctCalls(api));
+    await context.test("a shared field and its place have the same physical arms", () => sharedAlternatives(api));
     await context.test("specialized tests retain only live decisions", () => decidedTests(api));
     await context.test("an empty arm returns to the common completion with its cleanup", () => emptyArms(api));
     await context.test("release just the saved element of a retained list", () => retainedPart(api));

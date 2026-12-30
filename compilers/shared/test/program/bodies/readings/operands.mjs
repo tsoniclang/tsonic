@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readCases } from "../../../cases/read.mjs";
-import { selection } from "../readings.mjs";
+import { checked, selection } from "../readings.mjs";
 
 function statement(api, body, index) {
     const root = api.textStatement(body, body.root).kind.value;
@@ -206,4 +206,75 @@ export async function separatedFields(api) {
         wanted.delete(id);
     }
     assert.equal(wanted.size, 0);
+}
+
+export function foldedDecision(api) {
+    const source = `
+        import { Plain } from "lang:capabilities";
+        import { comptime } from "lang:comptime";
+        function kind<T extends Plain>(): uint8 {
+            return comptime(is<T>(uint8(0))) ? 1 : 0;
+        }
+        export function read(): uint8 { return kind<uint8>() + kind<uint16>(); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    assert.equal(api.publicationIssue(assembly), null);
+    const literals = [];
+    for (let i = 0; i < api.checkedInstances(assembly); i++) {
+        const tree = api.instanceStructure(assembly, i);
+        for (const row of tree.expressions) {
+            const value = row.kind.value;
+            if (value?.constant && value.install) {
+                assert.equal(api.phaseName(row.site.phases[value.install.phase]), "Install");
+                literals.push(value);
+            }
+        }
+    }
+    assert.equal(literals.length, 2);
+    const [first, other] = literals;
+    assert.notDeepEqual(first.constant, other.constant);
+    const saved = first.install.phase;
+    first.install.phase = saved + 1;
+    assert.ok(api.publicationIssue(assembly), "a different installation point");
+    first.install.phase = saved;
+    const original = first.constant;
+    first.constant = other.constant;
+    assert.ok(api.publicationIssue(assembly), "a different folded boolean");
+    first.constant = original;
+    assert.equal(api.publicationIssue(assembly), null);
+}
+
+export function sharedAlternatives(api) {
+    const types = `
+        type Score = { score: int32 };
+        type Player = { first: boolean; score: int32 };
+        function points<T>(x: T): int32 { if (has<Score>(x)) return x.score; return 0; }
+    `;
+    for (const [type, count] of [
+        ["int32", 0],
+        ["Score | null", 1],
+        ["Score | Player | null", 2],
+    ]) {
+        const source = types + `export function read(x: ${type}): int32 { return points<${type}>(x); }`;
+        const selected = selection(api, { library: true, source }, "read");
+        const body = api.textBody(selected, "points", null);
+        const fields = body.rows.expressions.filter(
+            row =>
+                row.reachable &&
+                api.variantExpression(row.kind) === "Projection" &&
+                row.kind.value.part.value.name === "score",
+        );
+        assert.equal(fields.length, count === 0 ? 0 : 1, type);
+        if (count === 0) {
+            continue;
+        }
+        const field = fields[0];
+        const part = field.kind.value.part.value;
+        assert.equal(part.members.length, count, type);
+        assert.ok(
+            part.members.every(member => member.field !== null),
+            type,
+        );
+        assert.deepEqual(part, field.place.path.at(-1).value, type);
+    }
 }

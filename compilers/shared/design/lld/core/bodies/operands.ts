@@ -111,7 +111,10 @@ export class OperandSources {
      * A comparison or a closed arithmetic operation can read the loan
      * acquired by this child directly or through a single dereference.
      * Require the same acquisition, loan slot, mode and source root.
-     * Require the exact literal or read root. A whole temporary may carry
+     * Require the exact literal or read root. A literal installed in a
+     * temporary before a test supplies its own value, not an input conversion.
+     * Require its declared Install point, the unique preceding write to that
+     * temporary and the very same constant. A whole temporary may carry
      * that read through its own earlier copy. For a saved test, bind
      * the operand at its installation, before the separate decision.
      * For coalescence the decision reads the presence test, not the union

@@ -593,7 +593,15 @@ export class OperandSources {
                 }
                 if (expected === null && sameNode(point.node, edge.expression)) {
                     const expression = rowAt(code.body.structure().expressions, edge.expression.position);
-                    if (is<Prefix<Child>>(expression.kind) && is<Install>(rowAt(expression.site.phases, point.phase))) {
+                    if (!is<Install>(rowAt(expression.site.phases, point.phase))) {
+                        return false;
+                    }
+                    if (is<Literal>(expression.kind)) {
+                        // A folded test can install its literal before the decision.
+                        const install = expression.kind.install;
+                        return install !== null && samePoint(install, point) && this.supplies(code, edge, slot, false);
+                    }
+                    if (is<Prefix<Child>>(expression.kind)) {
                         return this.supplies(code, edge, slot, false);
                     }
                 }
