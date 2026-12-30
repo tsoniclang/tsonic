@@ -8,11 +8,13 @@ See [native identities and omitted methods](06c-rustdoc.md) for publication of c
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `reader/tool` | locked Cargo metadata, compiler identity, rustdoc and signature cache I/O | reading the answer |
+| `reader/tool` | locked Cargo metadata, compiler identity, one inspection as a question, inputs and rows, states and digests of files | reading the answer, reusing it |
+| `command/inspection` | `Documents` for the reader: the store, the files and variables that the inputs name, a run of the tool on a miss | what a document says |
+| `command/documents` | the bytes of a document in an entry | when an entry applies |
 | `reader/workspace.rs` | inherited Cargo inputs and runtime dependency of the native probe | selecting dependencies |
 | `reader/markers` | imported macro identity, sites, arguments and Rust path | checking source placement |
 | `reader/bytes` | an input of the shared compiler from the content of a file | |
-| `reader/json` | the form in which `cargo` and `rustdoc` answer | what the fields mean |
+| `reader/json` | the answers of `cargo` and `rustdoc` as a table, the fields of an item that are left out | what the other fields mean |
 | `reader/cargo` | from a name to a crate, its version, its features and its folder | types |
 | `reader/document` | what `rustdoc` gives, as rows: items, types, bounds, impls | meaning |
 | `reader/loaded` | one inspected crate with its identity, input files and public paths, for every module and question of a command | starting a tool, naming declarations |
@@ -66,10 +68,20 @@ application workspace with an isolated manifest and lock under the inspection
 cache. Keep the resolved dependency identities. Do not edit either package
 or ask the user to exclude the provider.
 
-The two host bindings run argument vectors and return status and the original
-output streams. The Tsonic reader interprets Cargo and Rustdoc JSON once with
-`@tsonic/json`. It uses `common:fs` for temporary folders and `common:hash` for
-digests. Retain the locked graph, feature and cache checks below on both hosts.
+The two host bindings give the same answers. An inspection has three
+questions, for a crate of the graph, a crate of the standard library and the
+native files of the application alike. `request` starts no inspection and
+gives the question of the document with its place in the store. `inputs` gives
+the dependency files, the outputs of build scripts and single files as rows.
+`documentation` gives the document as rows. `command/inspection` asks the
+second and the third only on a miss. The host decides nothing about reuse.
+
+A document is one table. A name or a text that occurs again is stored once.
+The fields of an item that no reader uses are left out: `links`, `stability`,
+`const_stability`, `deprecation`, the lines and columns of a source place, and
+documentation without a safety condition. The checksum of a crate outside of a
+registry covers its own input files. A crate of the standard library has the
+digest of its document.
 
 Before inspection, the reader checks the toolchain once per working
 folder. `toolVersion(folder, name)` in both hosts returns the output of
@@ -84,8 +96,8 @@ or let a probe for a different folder satisfy the check.
 
 - Resolve the package id, dependency rename and target conditions from
   the graph. Match the selected target, compiler and enabled features.
-  For application native modules make a probe crate in
-  `target/tsonic/read/native` with the same locked dependency identities
+  For application native modules make a probe crate in a work folder below
+  `target/tsonic/read` with the same locked dependency identities
   and paths to the originals. Use the installed library's own crate for
   its native modules. No probe contains generated application code.
 - `reader/tool` confines inspection output to `target/tsonic/read`,
@@ -101,11 +113,16 @@ or let a probe for a different folder satisfy the check.
   graph.
 - The inputs of a document are those by which Cargo itself decides whether to
   compile the crate again: the files and `env-dep` variables in the dependency
-  files of the crate and its dependencies, the manifests, and what a build
-  script names with `rerun-if-changed` and `rerun-if-env-changed`. A script
+  files of the crate, its dependencies and their build scripts, the manifests,
+  and what a build script names with `rerun-if-changed` and `rerun-if-env-changed`. A script
   that names nothing counts with all files of its package. A path that is
   absent counts as absent. There is no second rule for `include!`, `env!` or
   `path` attributes, because the dependency files have them.
+- Rustdoc needs as long for the dependency file of a standard library as for
+  its document. There every source file and every compiled crate of the
+  installation is an input, or the one document that the installation has.
+- Variables that Cargo sets itself, `CARGO_*` and `OUT_DIR`, and files below
+  `target/tsonic/read` follow from the other inputs and are none.
 - Record the inputs, run Rustdoc, and compare the inputs again. Publish an
   entry only after a successful read with unchanged inputs.
 - On a miss, run Rustdoc before comparing declarations.
@@ -145,10 +162,10 @@ reporting them to the command. Preserve each spelling so the command can check
 both the supplied path and the resolved path against the output directory.
 
 Cargo may reuse its own intermediate build products between library inspection
-and the application probe. Set `build.build-dir` under
-`target/tsonic/read/build`, partitioned by compiler, target, lock contents,
-resolved graph and path dependency file contents. Cargo applies its own
-fingerprints and locking within that directory. Each inspection still has
+and the application probe. Set `build.build-dir` to
+`target/tsonic/read/build`. Cargo applies its own fingerprints and locking
+within that directory, so a changed compiler, lock or file needs no other
+folder. Each inspection still has
 a fresh `--target-dir` for Rustdoc output. No intermediate grants permission
 to reuse a signature. A project path containing braces bypasses this setting
 because Cargo expands path templates.

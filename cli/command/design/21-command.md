@@ -115,6 +115,10 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             question.ts         the kind of package and the names for the target
             answer.ts           an answer of the target
             plan.ts             what is built, and where
+        store/
+            bytes.ts            numbers and texts in the content of an entry
+            place.ts            the folder of the store and the place of an entry
+            store.ts            finding, recording and publishing an entry
         output/
             place.ts            line and column of an offset
             finding.ts          a finding of the command
@@ -150,6 +154,9 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `project/question` | the package's library status, open names, members, reached library folders and resolved source types | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
 | `project/plan` | the folders, the functions for other callers, private wrapper imports and the source root of each installation | resolving imports |
+| `store/bytes` | the encoding of numbers and texts, a failure for a damaged or missing part | what the content means |
+| `store/place` | `Place` with the names allowed in a path, the `node_modules` that has the common library, removing versions that are not in use | what an entry holds |
+| `store/store` | `Store`: `find` by place and question, `record` the inputs before a tool runs, `keep` its result. `Files` is what it asks of the computer. The one format of the head | starting a tool, the form of a document |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
 | `output/report` | the lines for a result of the frontend and for findings | what a code means |
@@ -168,7 +175,7 @@ and reopening them around an escaped apostrophe. A relative path starting
 with a dash gets a leading `./` before quoting so it stays a path.
 A library build prints no command.
 
-**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the program and refusal rows in `@program/rows/program`, the types in `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
+**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the program and refusal rows in `@program/rows/program`, the types in `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. `store` also uses `common:text`, because its entries are bytes. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
 
 ## 4. The reader for settings
 
