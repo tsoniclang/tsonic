@@ -11,6 +11,12 @@
             { "call": "run", "gives": "11 2 4 311 4 8" },
             { "call": "wait", "gives": "6 3 6", "evaluation": "CONST03" }
           ]
+        },
+        {
+          "name": "through-a-lent-state",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "111 111" }]
         }
       ]
     }

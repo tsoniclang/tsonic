@@ -1,7 +1,7 @@
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Call } from "@core/bodies/expressions";
-import type { Use, Event } from "@program/targets/control/events";
+import type { Location, Use, Event } from "@program/targets/control/events";
 import type { Invocation, Target } from "@program/targets/control/bodies";
 import { MachineTarget, ListAction, SliceAction, projection } from "@core/operations/machine";
 import {
@@ -17,6 +17,7 @@ import { rowAt } from "@platform/list";
 import { Declare } from "../../tree/statement.js";
 import { indexedMethod, machineMethod } from "../../selection/machine.js";
 import { armTag, tagged } from "../../layout/union.js";
+import { outsideHolder } from "./places.js";
 import { spanType } from "../frame/bindings.js";
 import { carrierValue, storage } from "../../layout/shape.js";
 import { kindBoolean } from "@types/domains/domains";
@@ -87,8 +88,12 @@ export function emitMachine(
     const method = machineMethod(op);
     const carrier = source.program.types.carrier(target.type);
     const owner = carrier === null ? null : carrierValue(source.layout.shapes, carrier);
+    // A stored loan reaches the slot again at each use, with the index of now.
+    const reached = frame.storedResult && projection(target) !== null;
+    const place: borrow<Location | null> = rowAt(call.inputs, 0).place;
+    const base = reached && place !== null ? outsideHolder(frame, source, place, values[0]) : values[0];
     if (method.owner === "Interior" && method.name === "Value") {
-        return frame.add(new Syntax(["", ".Value"], [values[0]]));
+        return frame.add(new Syntax(["", ".Value"], [base]));
     }
     let code = new MachineUnit(
         method,
@@ -111,11 +116,9 @@ export function emitMachine(
             frame.routine.endPolicies.push(element.position);
         }
     }
-    // A stored loan reaches the slot again at each use, with the index of now.
-    const reached = frame.storedResult && projection(target) !== null;
     const result = frame.type;
     for (let i: uint32 = 0; i < values.len(); i += 1) {
-        let value = values[i];
+        let value = i === 0 ? base : values[i];
         if (reached && i !== 0) {
             frame.type = frame.routine.expressionTypes[value];
             value = frame.keep(value);
