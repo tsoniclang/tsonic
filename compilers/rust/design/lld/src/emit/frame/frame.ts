@@ -161,6 +161,13 @@ export class Frame {
     closeLabel(this: mut<Frame>): void {
         design();
     }
+    /** [lld] The invocation of a `once` function has taken the value of this binding. Its end writes nothing from here on. */
+    spend(this: mut<Frame>, id: BindingRef): void {
+        design();
+    }
+    spent(id: BindingRef): boolean {
+        design();
+    }
     /** [lld] Enter one loop in this routine. Its direct form accepts an unlabelled continue. */
     openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
         design();

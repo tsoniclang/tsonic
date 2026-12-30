@@ -127,6 +127,13 @@ export class Layout {
         return this.selection.facts.driver.executor !== null && this.selection.facts.needsExecutorRequirement(key);
     }
 
+    // The guard of a mutex and other results with a loan are used up to their native end, also by a match that has moved
+    // the value out.
+    outlivesArm(type: TypeId): boolean {
+        const contents = this.selection.facts.contents;
+        return this.carriesLoan(type) && (this.ends(type) || contents.interfaces(type) || contents.functions(type));
+    }
+
     // Drop borrows the receiver. No part can require a move from it, and
     // no reference may depend on extending a checked loan until unwinding.
     drops(program: Program, type: TypeId): boolean {

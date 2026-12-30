@@ -268,7 +268,26 @@ function pendingPart(out: mut<Writer>, tree: Tree, row: PendingPart): void {
     }
 }
 
+// The Result ends with the first statement, before the failure block releases what it had borrowed.
+function attempt(out: mut<Writer>, tree: Tree, row: Fallible, label: string): void {
+    out.text(concat(label, ": {"));
+    out.depth += 1;
+    out.line();
+    out.text("let ts0_error = match ");
+    printExpression(out, tree, row.value, false);
+    out.text(concat(" { Ok(value) => break ", concat(label, " value, Err(ts0_error) => ts0_error };")));
+    out.line();
+    block(out, tree, row.failed);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
 function fallible(out: mut<Writer>, tree: Tree, row: Fallible): void {
+    const label = row.label;
+    if (label !== null) {
+        return attempt(out, tree, row, concat("'attempt", decimal(label)));
+    }
     out.text("match ");
     printExpression(out, tree, row.value, false);
     out.text(" {");
@@ -1007,6 +1026,9 @@ function construction(out: mut<Writer>, tree: Tree, row: Part): void {
         }
         return;
     }
+    if (row.taken) {
+        return assembledPart(out, tree, row);
+    }
     out.text("(");
     assembledPart(out, tree, row);
     out.text(")");
@@ -1014,6 +1036,10 @@ function construction(out: mut<Writer>, tree: Tree, row: Part): void {
 
 // A field of a value that some ways have assembled and others not. A caller that writes the parentheses itself starts here.
 export function assembledPart(out: mut<Writer>, tree: Tree, row: Part): void {
+    if (row.taken) {
+        out.text(binding(tree, row.local));
+        return out.text(".take().unwrap()");
+    }
     out.text("*(match ");
     out.text(binding(tree, row.owner));
     const form = row.write ? "ref mut " : "ref ";

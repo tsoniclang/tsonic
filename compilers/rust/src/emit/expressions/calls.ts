@@ -278,7 +278,7 @@ function throughValue(
             return indirectCall(frame, target, args, call, true);
         }
     }
-    if ((form.exclusive || form.consumes) && is<Variable>(home) && !home.take) {
+    if (form.exclusive && !form.consumes && is<Variable>(home) && !home.take) {
         frame.tree.markWrite(home.name);
     }
     return indirectCall(frame, target, args, call, false);
@@ -464,6 +464,12 @@ export function rawCall(
     const value = invoke(frame, page, call, target, values);
     if (value === null) {
         return null;
+    }
+    const callee: borrow<Use | null> = call.callee;
+    if (callee !== null && callee.save !== null && is<Callable>(call.target.target)) {
+        if (page.program.callableOnce(page.body.expression(callee.expression).type)) {
+            frame.spend(callee.save);
+        }
     }
     const producer = taskBody(frame, page, call);
     if (future) {

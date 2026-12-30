@@ -96,6 +96,12 @@ export class Layout {
         design();
     }
 
+    /** [lld] Whether a Rust result of this type keeps a loan up to the end of a match: it carries a loan and has something to
+     * end natively. Asked by emit/expressions/results for the form of a failure. */
+    outlivesArm(type: TypeId): boolean {
+        design();
+    }
+
     drops(program: Program, type: TypeId): boolean {
         design();
     }

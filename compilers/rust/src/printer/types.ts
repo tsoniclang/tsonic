@@ -431,9 +431,6 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(", Independent(Box<dyn FnOnce(bool) -> Result<(), tsonic_runtime::Failure>");
         out.text(close);
     }
-    if (callable && row.form.consumes) {
-        out.text(", Spent");
-    }
     if (stored) {
         // A value that is stored and never called has no reader.
         out.text(callable ? ", Stored(Box<dyn " : ", #[allow(dead_code)] Stored(Box<dyn ");
@@ -496,16 +493,12 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
 
 function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): void {
     out.text(concat("pub fn call", generics(row.result)));
-    out.text(row.form.consumes || row.form.exclusive ? "(&mut self" : "(&self");
+    out.text(row.form.consumes ? "(self" : row.form.exclusive ? "(&mut self" : "(&self");
     inputs(out, tree, row, true);
     result(out, tree, row);
     out.text(" { ");
     suppliedCall(out, tree, row, false);
-    out.text(
-        row.form.consumes
-            ? "match std::mem::replace(self, Self::Spent) { Self::Spent => unreachable!(), Self::Plain(f) => "
-            : "match self { Self::Plain(f) => ",
-    );
+    out.text("match self { Self::Plain(f) => ");
     invoke(out, row.inputs.count, "f(", false);
     for (let i = row.firstCase; i < row.afterCases; i += 1) {
         caseCall(out, tree.closures.row(i));

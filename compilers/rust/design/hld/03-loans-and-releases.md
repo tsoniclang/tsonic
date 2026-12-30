@@ -105,7 +105,7 @@ payload is empty at release before marking the group for Rust work. An empty blo
 A copied handle never visits its referent. Preserve any independent work of the representation, such as an erased
 callable, and the checked release of an element taken out of a block.
 
-The selected region decides whether an end runs. An inactive condition skips all its changes. At an active end disarm before invocation. EndValue consumes the indicated location, EndRange detaches the range then ends it high to low, EndOffer takes only the unclaimed item, and ReleaseStorage completes physical destruction. A hook never selects its own caller's continuation.
+The selected region decides whether an end runs. An inactive condition skips all its changes. At an active end disarm before invocation. EndValue consumes the indicated location, EndRange detaches the range then ends it high to low, EndOffer takes only the unclaimed item, and ReleaseStorage completes physical destruction. An end without observable work and without a `Drop` of the type writes nothing. Rust frees such a value with its scope, and a statement about it would only prolong the loans that it holds. A hook never selects its own caller's continuation.
 Both the hook and the log end can fail through cleanup.
 
     class Tx { id: int32; log: Log; name: string; @drop close(this: mut<this>): void { … } }

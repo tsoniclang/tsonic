@@ -1,13 +1,14 @@
-import { deliverUnion } from "../values/union.js";
+import { convertUnion, deliverUnion } from "../values/union.js";
+import { ArmSource } from "../values/arm.js";
 import { proceed } from "../statements/exits.js";
 import type { Source } from "../frame/source.js";
-import { ConstructorBody } from "@program/targets/control/bodies";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { ConstructorBody, type Invocation } from "@program/targets/control/bodies";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { coercedItem } from "./places.js";
 import { array } from "../values/array.js";
 import { IdList } from "@base/identity/list";
-import { kindArray, kindList, kindNever } from "@types/domains/domains";
+import { kindArray, kindList, kindNever, kindUnion } from "@types/domains/domains";
 import { rowAt, rowCount } from "@platform/list";
 import { type Expression, Field, Initializer as Named, ObjectValue, Variable } from "../../tree/expression.js";
 import { Assign, Declare, Grow, Hold, PushItem, ReserveList } from "../../tree/statement.js";
@@ -18,9 +19,16 @@ import { identity } from "../../layout/class.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { BindingRef } from "@core/bodies/structure";
-import type { AppendRange, FieldGroup, Initializer, Construct, ConstructionPart } from "@core/bodies/expressions";
-import type { Use } from "@program/targets/control/events";
-import { Initializer as FieldInput } from "@core/bodies/expressions";
+import type {
+    AppendRange,
+    FieldGroup,
+    Initializer,
+    Construct,
+    ConstructionPart,
+    ExpressionKind,
+} from "@core/bodies/expressions";
+import type { Suspension, Use } from "@program/targets/control/events";
+import { Field as Member, Initializer as FieldInput, Projection } from "@core/bodies/expressions";
 
 export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
     const type = page.body.binding(receiver).type;
@@ -218,6 +226,29 @@ export function installGroup(frame: mut<Frame>, page: Source, group: FieldGroup<
         const home = frame.name(rowAt(group.parts, i));
         frame.statement(new Hold(home, part));
     }
+}
+
+// The expression of a taken field has the type of the destination. The native value still has the type of the source field.
+export function spreadField(
+    frame: mut<Frame>,
+    page: Source,
+    field: Initializer<Use>,
+    value: ExpressionId,
+): ExpressionId {
+    const source = page.body.expression(field.value.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    if (!is<Projection<Use>>(kind) || !is<Member>(kind.part)) {
+        return value;
+    }
+    const fields = page.program.fieldsOf(page.body.expression(kind.base.expression).type);
+    if (fields === null) {
+        return value;
+    }
+    const given = page.program.field(page.program.at(fields, kind.part.position)).type;
+    if (given.same(source.type) || !page.program.types.kind(source.type).same(kindUnion)) {
+        return value;
+    }
+    return convertUnion(frame, page, new ArmSource(given, value, false, false), source.type, false);
 }
 
 export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {

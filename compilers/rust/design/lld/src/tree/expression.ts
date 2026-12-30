@@ -610,6 +610,8 @@ export class Part implements ImplicitlyCopyable {
     readonly name: string;
     readonly write: boolean;
     structure: string | null;
+    /** [lld] An end consumes this field. A mixed receiver is absent there, so the part gives up its own option. */
+    taken: boolean;
     constructor(owner: Id<Binding>, local: Id<Binding>, name: string, write: boolean, whole: boolean) {
         design();
     }
@@ -679,6 +681,8 @@ export class Fallible implements ImplicitlyCopyable {
     readonly failed: Block;
     /** [lld] Destructure a unit success without introducing a value binding. */
     readonly unit: boolean;
+    /** [lld] The number of a labelled block that hands over the success, so that the Result ends before the failure block. Null keeps both arms in the match. */
+    label: uint32 | null;
     constructor(value: Id<Expression>, failed: Block, unit: boolean) {
         design();
     }

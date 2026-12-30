@@ -134,6 +134,7 @@ export class Frame {
     private exits: Uint32Vector;
     private continues: Uint32Vector;
     arms: HeldArms;
+    private consumed: PairIndex;
     separated: SeparatedFields;
     // The number of expressions at the last statement of each open block.
     private settled: Uint32Vector;
@@ -270,6 +271,7 @@ export class Frame {
         this.continues = new Uint32Vector(0xffff_ffff);
         this.arms = new HeldArms();
         this.separated = new SeparatedFields();
+        this.consumed = new PairIndex();
         this.separated.open();
         this.settled = new Uint32Vector(0xffff_ffff);
         const written = this.tree.expressions.count();
@@ -294,6 +296,13 @@ export class Frame {
     }
     closeLabel(this: mut<Frame>): void {
         this.labels -= 1;
+    }
+    // The invocation has taken the value, so the end of its binding has nothing left.
+    spend(this: mut<Frame>, id: BindingRef): void {
+        this.consumed.insert(id.position, 0, 1);
+    }
+    spent(id: BindingRef): boolean {
+        return this.consumed.lookup(id.position, 0) !== null;
     }
     openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
         this.loops.append(label);

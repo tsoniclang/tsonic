@@ -13,7 +13,8 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import { Excluded, Fallible, Instruction, TailValue, Truth, Builtin, type Expression } from "../../tree/expression.js";
 import { Growth } from "../../tree/instruction.js";
 import { Evaluate, Hold } from "../../tree/statement.js";
-import type { Point } from "@core/bodies/structure";
+import { type Point, StatementRef } from "@core/bodies/structure";
+import type { TypeId } from "@types/rows/type-rows";
 import { RangeCall, entryBlock } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
 import { continues, depart, directFinish, proceed, splitSignal } from "../statements/exits.js";
@@ -40,6 +41,12 @@ export function afterValue(frame: mut<Frame>, page: Source, value: ExpressionId,
     frame.statement(new Hold(name, given));
     proceed(frame, page, at);
     return frame.tree.read(name);
+}
+
+// The type that the operation at this point gives. A statement gives none.
+function resultType(page: Source, at: Point): TypeId | null {
+    const node = at.node;
+    return is<StatementRef>(node) ? null : page.body.expression(node).type;
 }
 
 export function checkedValue(
@@ -99,13 +106,23 @@ export function checkedValue(
         handled(frame, page, event, signalFailed, nativeSignal);
         return delivered;
     }
+    const type = unit ? null : resultType(page, at);
+    const label = type !== null && page.layout.outlivesArm(type) ? frame.fresh().position : null;
+    if (label !== null) {
+        frame.openLabel();
+    }
     frame.begin();
     if (!splitSignal(frame, page, event, signalFailed, null)) {
         depart(frame, page, exit, null, null);
         handled(frame, page, event, signalFailed, writtenSignal);
     }
     const failed = frame.end();
-    return frame.expression(new Fallible(delivered, failed, unit));
+    if (label !== null) {
+        frame.closeLabel();
+    }
+    let result = new Fallible(delivered, failed, unit);
+    result.label = label;
+    return frame.expression(result);
 }
 
 // The parts after one that never arrives have no value and no statement.

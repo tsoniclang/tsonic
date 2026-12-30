@@ -127,6 +127,8 @@ Keep a native future at a stable position with `pin!` in the surrounding wait. B
 
 Use part 6's panic guard and provider loans. Close a native future or iterator by dropping it in place under the guard. This is infallible. Use the provider’s immediate close operation first where it has other work or an error to deliver. Include unopened producers. Capture a provider error's text only on delivery under the foreign results.
 
+A wait for a `Task<never>` has no delivered value. Its `completed` row is Impossible, and awaitValue records that signal once in the context of the wait.
+
 A selected external can return a native future or register a completion. Convert the result only at delivery. Even if the first poll completes immediately, keep the native answer in the same task slot until a wait or an explicit end consumes it. A detached task delivers at its executor turn. A completed native value with a converter uses one extra allocation to hold the answer and the converter together. Measure this separately from ordinary tasks. Keep the native owner, descriptor generation and cancellation token alive until completion or acknowledged retirement. A recycled descriptor must not receive an earlier registration's event. Expose a fallible deregistration through explicit close. Never invoke a user callback from Drop after its grants have ended.
 
 The wait implementation may use the approved platform descriptor boundary for interest changes, interruption and deadline delivery. See [part 8](08-tests.md#safety-boundary). Queue policy belongs to the package. Its clock, worker APIs, timers and storage are ordinary declarations with checked effects and no special call dispatch.
