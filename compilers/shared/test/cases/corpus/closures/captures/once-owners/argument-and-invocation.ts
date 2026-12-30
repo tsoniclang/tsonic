@@ -17,7 +17,7 @@ function probe(mode: int32): int32 {
     let log = new Log();
     let value: int32 = 0;
     {
-        const token = new Token(log);
+        let token = new Token(log);
         const job: once<(n: int32) => int32> = move((n: int32): int32 => {
             token.log.calls += 1;
             if (n === 1) { throw new Error("closure"); }
