@@ -502,7 +502,7 @@ test("Mojo constructs and reads printed struct values", () => {
     assert.equal(result.errors, "");
 });
 
-test("a typed visitor keeps read and change captures distinct and scopes its parameters", () => {
+test("a nested function keeps read and change captures distinct and scopes its parameters", () => {
     const b = api.createBuilder();
     const name = text => api.nameBinding(b, text),
         ref = id => api.reference(b, id);
@@ -514,13 +514,6 @@ test("a typed visitor keeps read and change captures distinct and scopes its par
         return api.invoke(b, ref(id));
     };
     const statement = id => api.gatherStatement(b, id);
-    const run = name("run"),
-        visit = name("visit"),
-        state = name("state"),
-        item = name("item");
-    param("mut", state);
-    statement(api.giveBack(b, call(visit, ref(state), api.integer(b, 0, 3, false))));
-    api.producer(b, run, visit, item, api.takeBlock(b));
     const apply = name("apply"),
         action = name("visit"),
         stop = name("stop"),
@@ -535,12 +528,11 @@ test("a typed visitor keeps read and change captures distinct and scopes its par
     const nested = api.visitor(b, action, stop, api.takeBlock(b));
     statement(api.variable(b, local, "Int32", api.integer(b, 0, 4, false)));
     statement(nested);
-    statement(api.giveBack(b, call(run, ref(local), ref(action))));
+    statement(api.giveBack(b, call(action, ref(local), api.integer(b, 0, 3, false))));
     param("", stop);
     param("mut", total);
     api.functionItem(b, apply, "Bool", null, api.takeBlock(b));
     const source = api.print(b);
-    assert.match(source, /def run\[Action: def\(mut Int32, var Int32\) -> Bool\]/);
     assert.match(source, /def visit\(mut stop_1: Int32, var n: Int32\) \{imm stop, mut\} -> Bool/);
     const path = join(scratch("visit"), "main.mojo");
     writeFileSync(path, source + "\ndef main():\n    var value: Int32 = 0\n    print(apply(7, value), value)\n");

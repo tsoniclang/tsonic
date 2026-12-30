@@ -134,9 +134,8 @@ export function supervised(command, args, runner = launch, prefix = guard) {
 const capture = { encoding: "utf8", maxBuffer: 1 << 28 };
 
 // Keep the event loop free for a server which the program under test calls.
-export async function limitedAsync(command, args, cwd, check) {
-    const { words, completed } = supervised(command, args);
-    const result = await new Promise((resolve, reject) => {
+function started(words, cwd) {
+    return new Promise((resolve, reject) => {
         execFile(launch, words, { ...capture, cwd }, (error, out, errors) => {
             if (error && (typeof error.code !== "number" || error.signal || error.killed)) {
                 return reject(error);
@@ -144,10 +143,25 @@ export async function limitedAsync(command, args, cwd, check) {
             resolve({ code: error?.code ?? 0, out, errors });
         }).stdin.end();
     });
+}
+
+export async function limitedAsync(command, args, cwd, check) {
+    const { words, completed } = supervised(command, args);
+    const result = await started(words, cwd);
     completed(result);
     if (check?.leaks && result.code === 0) {
         requireClean(await limitedAsync("--leaks", [command, ...args], cwd));
     }
+    return result;
+}
+
+// The complete compiler as one program needs more memory than a client of it.
+const more = { "MemoryMax=8G": "MemoryMax=14G", 8192: "14336" };
+const larger = guard.map(word => more[word] ?? word);
+export async function limitedCompiler(command, args, cwd) {
+    const { words, completed } = supervised(command, args, launch, larger);
+    const result = await started(words, cwd);
+    completed(result);
     return result;
 }
 

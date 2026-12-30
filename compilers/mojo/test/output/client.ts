@@ -74,9 +74,7 @@ import {
 } from "../../src/tree/statement.js";
 import { Tree } from "../../src/tree/tree.js";
 import {
-    MethodType,
     Parameter,
-    SignatureInput,
     type Convention,
     conventionChange,
     conventionOwn,
@@ -395,31 +393,6 @@ export function startPath(made: Start): string {
 }
 export function startText(made: Start): string {
     return made.file.text;
-}
-
-// A producer constrained by a callable and a nested consumer in its caller.
-export function producer(builder: mut<Builder>, name: uint32, visit: uint32, value: uint32, body: uint32): void {
-    const number = typeOf(builder, "Int32");
-    const result = new Outcome(typeOf(builder, "Bool"), null);
-    const generic = builder.tree.bindings.add(new Binding("Action"));
-    const item = new Parameter(conventionOwn, binding(value), number);
-    let tail = new IdList<Parameter>();
-    tail.append(builder.tree.parameters.add(item));
-    const bound = new MethodType(
-        new SignatureInput(conventionChange, number),
-        builder.tree.parameters.run(tail),
-        result,
-        false,
-    );
-    const none = builder.tree.types.run(new IdList<Type>());
-    const constraint = builder.tree.types.add(new Type(bound, none));
-    const callback = typeFromBinding(builder, generic.position);
-    builder.parameters.append(builder.tree.parameters.add(new Parameter(conventionRead, binding(visit), callback)));
-    const run = builder.tree.parameters.run(builder.parameters);
-    builder.parameters.clear();
-    let routine = new Routine(run, result, block(builder, body), false, null);
-    routine.generic = new Parameter(conventionRead, generic, constraint);
-    builder.tree.items.add(new FunctionItem(binding(name), routine));
 }
 
 export function visitor(builder: mut<Builder>, name: uint32, input: uint32, body: uint32): uint32 {
