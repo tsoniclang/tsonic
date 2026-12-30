@@ -84,6 +84,17 @@ export function executorInput(link: mut<Link>, types: Closed, inputs: mut<IdList
 
 function endCall(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId): ExpressionId {
     const callee = releaser(link, types.program, types.layout, type);
+    return ending(link, types, type, value, callee);
+}
+
+// The end of an environment that a repeatable body leaves after a consuming call. The type itself has no planned end.
+export function environmentEnd(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId): ExpressionId {
+    const own = link.release(type);
+    const callee = reference(link.tree, own);
+    return ending(link, types, type, value, callee);
+}
+
+function ending(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId, callee: ExpressionId): ExpressionId {
     let inputs = new IdList<Expression>();
     inputs.append(value);
     if (types.layout.selection.facts.needsExecutorRelease(type)) {

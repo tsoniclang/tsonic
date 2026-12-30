@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { type borrow, is, move, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type uint32 } from "@platform/core";
 import type { ClosureKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
@@ -33,6 +33,9 @@ export class Suppliers {
             }
             const own = program.closure(body).type;
             if (!program.callableOnce(own) && releasing.has(own)) {
+                if (selection.facts.needsExecutorRelease(own) && !selection.facts.needsExecutorRelease(link.type)) {
+                    throw new Error("The end of a consumed environment has no caller executor");
+                }
                 repeatable.replace(link.type.position, 1);
             }
         }

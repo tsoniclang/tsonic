@@ -180,7 +180,9 @@ export function original(source: Source, node: Call<Use, Invocation>, index: uin
             continue;
         }
         const other = inputAt(node, i);
-        if (changes(source, other, root, loaned) || (i > index && !calm(source, other.expression))) {
+        // A callee that only reads the last use of the same place changes nothing for this input.
+        const reads = is<MoveValue>(other.access) && readOnlyArgument(selection, target, i);
+        if ((!reads && changes(source, other, root, loaned)) || (i > index && !calm(source, other.expression))) {
             return false;
         }
     }
