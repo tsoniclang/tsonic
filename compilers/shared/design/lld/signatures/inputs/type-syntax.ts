@@ -22,9 +22,9 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ValueRequirements } from "../../types/relations/requirements.js";
 
-// [lld] Only the literal this: void marker on a named interface requirement
-// drops the receiver. It leaves the implementing self type in the result.
-export function staticRequirement(syntax: Syntax, definition: NodeId): boolean {
+// [lld] A binary slot is static. For a named requirement only the literal
+// [lld] this: void marker drops the receiver. Both preserve the implementing self.
+export function staticRequirement(bindings: Bindings, definition: NodeId): boolean {
     design();
 }
 

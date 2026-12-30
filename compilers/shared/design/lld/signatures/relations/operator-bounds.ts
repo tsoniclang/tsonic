@@ -39,6 +39,27 @@ export function binarySlot(
     design();
 }
 
+// [lld] Select by projected key and receiver. Check the complete signature,
+// [lld] including returned access and origins, after finding one supplier.
+export function accessSupplier(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    subject: TypeId,
+    slot: AccessSlot,
+    reports: mut<Reports>,
+): DeclarationId | null {
+    design();
+}
+
+export class AccessSlot implements ImplicitlyCopyable {
+    readonly method: DeclarationId;
+    readonly signature: TypeId;
+    readonly site: NodeId;
+    constructor(method: DeclarationId, signature: TypeId, site: NodeId) {
+        design();
+    }
+}
+
 export function independentResult(
     headers: Headers,
     type: TypeId,
