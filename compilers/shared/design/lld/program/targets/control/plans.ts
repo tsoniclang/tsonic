@@ -42,8 +42,15 @@ import type { CleanupPlan } from "./projection.js";
  * Task or AsyncSequence body outside active close. Use the verified
  * closing chain at the end, including in a finalizer or a failed
  * end's residual. A pending error alone is not a close. Do not test
- * canSuspend or the producer's origin. Split shared work where the
- * permission differs. An immediate protocol adds no suspension.
+ * canSuspend or the producer's origin. An immediate protocol adds
+ * no suspension.
+ *
+ * An action id and the same remaining steps do not alone authorize
+ * reuse. Before reusing a step, require the same wait permission at
+ * every end it represents. This includes both arms of a Select, even
+ * when their join is identical. Keep the closing and ordinary versions
+ * of such a choice separate when either arm differs. The unchanged
+ * continuation may still be shared.
  *
  * Bind InstallValue.source to the selected saved value or constant.
  * Use null only for a result computed within this same operation and
