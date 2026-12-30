@@ -41,7 +41,7 @@ npm install @tsonic/common @tsonic/globals-native @tsonic/node-native
 npx tsonic new mojo
 ```
 
-Then [turn on the common library](../start/install.md#turn-on-the-common-library).
+The settings also [turn on the common library](../start/install.md#turn-on-the-common-library).
 
 The command writes only `tsonic.json`, `src/main.ts` and `tsconfig.json`. Keep `pixi.lock` with the project. If `MOJO_VERSION` names a different release, use `pixi add` with that exact version of `mojo`.
 

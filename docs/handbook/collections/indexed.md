@@ -61,4 +61,5 @@ export function rename(): void {
 
 A class works in a loop when it supplies a cursor. See
 [A loop over a class of your own](cursors.md). For a collection that
-manages its own storage, see [Blocks and cells](blocks.md).
+manages its own storage, see [Blocks and cells](blocks.md). A class that
+holds a single value can [lend it through `.value`](../types/operators.md#give-access-to-the-content-with-value).

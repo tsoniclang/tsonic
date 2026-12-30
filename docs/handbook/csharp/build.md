@@ -77,7 +77,7 @@ npx tsonic new csharp
 `new` writes `src/main.ts`, `tsonic.json` and `tsconfig.json`. To
 [add C# to an existing Tsonic project](../command-line/new.md#keep-existing-files),
 add `"csharp"` to `targets`. Run `npx tsonic help csharp` to see the
-setup instructions again. Then [turn on the common library](../start/install.md#turn-on-the-common-library).
+setup instructions again. The settings also [turn on the common library](../start/install.md#turn-on-the-common-library).
 
 ## Build
 
@@ -93,8 +93,8 @@ npx tsonic check
 npx tsonic build
 ```
 
-The default settings are
-`{ "main": "src/main.ts", "targets": ["csharp"] }`.
+`new` wrote the entry, the target and the two entries for the common library
+into `tsonic.json`.
 `build` writes `out/csharp/manifest.json`, C# source under `generated`
 and the runtime source needed by the program under `runtime`.
 The manifest’s `start` points to `generated/Start.cs`. A small program

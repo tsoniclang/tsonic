@@ -51,7 +51,7 @@ npx tsonic new rust
 `new` writes `src/main.ts`, `tsonic.json` and `tsconfig.json`.
 To [add Rust to an existing Tsonic project](../command-line/new.md#keep-existing-files),
 add `"rust"` to `targets`. Run `npx tsonic help rust` to see the setup
-instructions again. Then [turn on the common library](../start/install.md#turn-on-the-common-library).
+instructions again. The settings also [turn on the common library](../start/install.md#turn-on-the-common-library).
 
 ### 3. Connect the runtime
 
@@ -108,8 +108,8 @@ npx tsonic check
 npx tsonic build
 ```
 
-The default settings are
-`{ "main": "src/main.ts", "targets": ["rust"] }`.
+`new` wrote the entry, the target and the two entries for the common library
+into `tsonic.json`.
 The build writes Rust modules, `main.rs` and `manifest.json` under
 `out/rust`. It prints the Cargo command and stops. Keep your own source
 and the Cargo files outside the generated folder. A successful build

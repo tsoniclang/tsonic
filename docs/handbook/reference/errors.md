@@ -109,7 +109,7 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `IMPL01` | Provide the missing public instance method. |
 | `IMPL02` | Match the interface method's parameter, receiver and result contracts. |
 | `OP01` | Name an available [operator](../types/operators.md) in square brackets. |
-| `OP02` | Check that the operator is public and static. |
+| `OP02` | Make an arithmetic operator public and static. Give an [access method](../types/operators.md#give-access-to-the-content-with-value) the receiver, inputs and result that it needs. |
 | `OP03` | Match the operands and result of the declared operator. |
 
 ## Functions and calls

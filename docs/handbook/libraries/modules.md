@@ -110,6 +110,10 @@ Import the others from their module.
 | `common:ast` | [Describe types](../compile-time/ast.md) and [expressions](../compile-time/expressions.md) during compilation |
 | `common:interop` | Keep a [value of unknown type](../modules/unknown.md) |
 
+The package has more modules, for example `common:url/parser`. The `js:` and
+`node:` packages are written with them. You can import them too, but this
+handbook does not describe them. Their names can change with a new version.
+
 ```ts {file="stock.ts" call="left()" gives="[7, 12]"}
 import { replace } from "common:ownership";
 
