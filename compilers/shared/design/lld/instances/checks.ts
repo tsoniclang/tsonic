@@ -1,4 +1,8 @@
 /** [lld]
+ * Discharge each dependent integer check once per selected instance before inactive
+ * operations are removed. Visit constant operations in both arms, including nested ones.
+ * Report IntegerOverflow from pair or single at its origin with the selected domain and
+ * the instantiation site. Preserve the existing shift and bounds findings independently.
  * Owns: Repartition the tests that are left and discharge delayed checks on actual inputs
  * Excludes: Running a verifier rule
  */

@@ -28,7 +28,7 @@ Use the [positive element sum](body-examples.md#2-a-loop). Read the following va
 | Declare | Binding total, mutable true, int32. Initial Literal 0. Scope has no cleanup. |
 | Traversal | Source Read xs, Lend, readPassing. Protocol Elements with index null. Item x is a read loan of int32. Read deliver.sourceUnchanged true, deliver.access Lend and deliver.point for the acquisition event. The item has Storage.addressRequired and Storage.escapes both false. No wait and no close. Continue goes to request, exhaustion to the statement after traversal. |
 | Branch | Compare with relationGreater, signed int32, CopyValue x and Literal 0. Yes enters update. No else. |
-| Update | SelectOnly total, old read at old, CopyValue x at right, numeric addition on signed 32-bit integers with modeWrapping at compute. Replacement and installation have no work. |
+| Update | SelectOnly total, old read at old, CopyValue x at right, numeric addition on signed 32-bit integers with modeTarget at compute. Replacement and installation have no work. |
 | ReturnValue | CopyValue total, last true, return to Finish. No save, cell or selector for any of the scalar reads. |
 
 ```text
@@ -36,14 +36,14 @@ Rust writer
   emit let mut total = 0i32                       // Declare, binding.type and mutable
   emit for &x in xs                               // Elements, stable read loan represented by value, no index
     emit if x > 0                                 // Compare and Branch.yes
-      emit total = total.wrapping_add(x)          // Update.operation.policy
+      emit total += x          // Update.operation.policy
   emit total                                      // native tail result
 
 C# writer
   emit int total = 0
   emit foreach (int x in xs)
     emit if (x > 0)
-      emit total = unchecked(total + x)
+      emit total += x
   emit return total
 ```
 

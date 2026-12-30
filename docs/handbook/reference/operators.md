@@ -128,7 +128,7 @@ A class can [define](../types/operators.md) binary `+`, `-`, `*`, `/` and `%`. A
 
 ## Check integer overflow
 
-Integer arithmetic normally wraps at the chosen width. Import operations from `common:checked` to report overflow. Use them inside a function or callback where the calculation takes place.
+Ordinary integer overflow depends on the target and build. Import [wrapping operations](../basics/arithmetic.md#recognise-overflow) from `common:wrapping` to keep the low bits. Import operations from `common:checked` to report overflow. Use them inside a function or callback where the calculation takes place.
 
 ```ts {file="inside.ts" call='ticket(255)' throws="The result does not fit the type"}
 import { add } from "common:checked";

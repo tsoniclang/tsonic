@@ -27,7 +27,7 @@ Use a short native reference when its last use is inside the call. For a lasting
 At an update observe before evaluating the right side and form the exclusive reborrow only at activation. Use the selected path and saved indices even after a later effect. For example,
     let old = p.x;
     let next = rhs()?;
-    p.x = old.wrapping_add(next);
+    p.x = old + next;
     same(&p.x, &p.y);
 
 A later input can write or fail. A local can have been overwritten before the call. Delay an observation only when granted. A retained input keeps a real supporting reference through the result, closure, cleanup or frame. A native temporary must not end sooner. Use `split_at_mut` on the checked cut or `get_disjoint_mut` for separately proved element positions, in the original argument order. A simultaneous swap needs only `swap`.
@@ -40,7 +40,7 @@ Use `Option<&'a T>` for a nullable read, `&mut Option<T>` to change the whole op
 
     let mut p = head;
     while let Some(node) = p.as_mut() {
-        node.value = node.value.wrapping_add(1);
+        node.value += 1;
         p = &mut node.next;
     }
 

@@ -10,15 +10,25 @@ casts and Relation with CompareSubject for comparisons.
 | Positive, Negate, Complement | `+x`, `-x`, `~x` at the selected width |
 | Add, Subtract, Multiply, Divide, Remainder, Power | `+ - * / %` with guards below, integer squaring or floating platform power |
 | BitAnd, BitOr, BitXor, ShiftLeft, ShiftRight, ShiftRightUnsigned | `&`, bitwise OR, `^`, `<<`, `>>`, zero-fill at the operand width |
-| Exact, Wrapping, IEEE | Proven exact result, low bits at width or one rounding at the selected precision |
+| Exact, Target, Wrapping, IEEE | Exact, native overflow behavior, low bits at width or one rounding at the selected precision |
 | Preserve, IntegerModulo, RoundInteger, TruncateOrFault, RoundFloat | Identity, policy cast, one integer-to-float rounding, guarded integer conversion, one float rounding |
 | Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual | `== != < <= > >=` on numbers. Use IEEE operators even for NaN. |
 | Truth, Text, Identity, ExternalValue | Only equality or inequality. Compare truth values, text contents, reference identity or the specified external value semantics at the selected closed type. |
 
-* Integers use explicit unchecked narrowing at the declared width after
-  promoted operations. Unary has no failure field. Preserve the low bits
-  of negation, including signed minimum. Powers use unsigned exponents and repeated squaring, returning
-  one at exponent zero and omitting an unused final square. Test division by
+* For [ordinary integer arithmetic](../../../../docs/language/VALUES.md#integer-overflow)
+  write C# addition, subtraction, multiplication and negation in the
+  build's normal overflow context. Restore the declared width after
+  promotion. Unsigned negation can use a typed zero minus the operand.
+  Shared rejects overflowing constant operands. Keep further native
+  diagnostics. No arithmetic setting or language error edge is added.
+* Explicit wrapping uses `unchecked` around that operation including
+  any narrowing. It never changes the context of an ordinary operand.
+  Keep a nested ordinary calculation outside that scope, evaluating
+  earlier operands first. Apply this also inside a modular conversion.
+* Integer powers use a uint exponent and repeated squaring with the
+  selected multiplication at every step. Return one at exponent zero
+  and omit an unused final square. Avoid floating intermediates.
+* Test division by
   zero first. Return the minimum for signed minimum divided by −1 and
   zero for its remainder without executing a trapping CLR instruction.
 * A shift count is `uint32`. Test below the actual width before a shift.
@@ -54,7 +64,7 @@ path use the same CLR identities.
 Plain pointer elements have width and natural alignment 16. Keep the
 shared exclusion of 128-bit atomic payloads and CLR attribute restrictions.
 
-Apply the ordinary exact or wrapping arithmetic and generic integer
+Apply the selected arithmetic policy and generic integer
 operations at the full width. Test all words for zero and signed minus
 one before choosing direct division. A cast to a smaller integer follows
 the selected modulo conversion. For conversion to a float, extract the
@@ -77,7 +87,7 @@ signatures with both signed and unsigned values.
 | NumericOperator.Multiply | `x*y` | Arithmetic or Unary, domain and policy | `x*y` |
 | NumericOperator.Divide | `x/y` | domain and policy | Test zero as required. Return the signed minimum for minimum divided by −1. |
 | NumericOperator.Remainder | `x%y` | domain and policy | Test zero as required. Return zero for signed minimum modulo −1. |
-| NumericOperator.Power | `x**n` | domain and policy | Use matching floating power or integer squaring with uint32 exponent and modular narrowing. |
+| NumericOperator.Power | `x**n` | domain and policy | Use matching floating power or integer squaring with uint32 exponent and the selected product policy. |
 | NumericOperator.BitAnd | `x&y` | Arithmetic or Unary, domain and policy | `x&y` |
 | NumericOperator.BitOr | `x\|y` | Arithmetic or Unary, domain and policy | `x\&#124;y` |
 | NumericOperator.BitXor | `x^y` | Arithmetic or Unary, domain and policy | `x^y` |
@@ -87,8 +97,9 @@ signatures with both signed and unsigned values.
 | NumericOperator.Positive | `+x` | Arithmetic or Unary, domain and policy | `+x` |
 | NumericOperator.Negate | `-x` | Arithmetic or Unary, domain and policy | `-x` |
 | NumericOperator.Complement | `~x` | Arithmetic or Unary, domain and policy | `~x` |
-| ArithmeticPolicy.Exact | `x+y` | Policy and selected width | Use exact width arithmetic. Narrow promoted operands only where permitted. |
-| ArithmeticPolicy.Wrapping | `x+y` | Policy and selected width | Use unchecked at the target width, including after C# integer promotion. |
+| ArithmeticPolicy.Target | `x+y` | Policy and selected width | Use native addition with the required result cast. |
+| ArithmeticPolicy.Exact | `x&y` | Policy and selected width | Use exact width arithmetic. Narrow promoted operands only where permitted. |
+| ArithmeticPolicy.Wrapping | `wrappingAdd(x,y)` | Policy and selected width | Use unchecked at the target width, including after C# integer promotion. |
 | ArithmeticPolicy.IEEE | `x/y` | Policy and selected width | Keep IEEE results including signed zero and infinities. |
 | ConversionRule.Preserve | `int32(i)` | Convert.from, to and policy | Use a value-preserving cast or no conversion. |
 | ConversionRule.IntegerModulo | `uint8(i)` | Convert.from, to and policy | Use unchecked at the destination width. |

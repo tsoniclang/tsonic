@@ -95,18 +95,24 @@ The last digits of `81.0 ** 0.5` can vary by target. For a square root use [`Mat
 
 ## Recognise overflow
 
-Overflow means that the mathematical result falls outside the range of its type. Integer addition, subtraction, multiplication, negation and powers wrap around at the width of that type. A `uint8` counter has 256 possible states.
+Overflow means that the mathematical result falls outside the range of its type. For integer addition, subtraction, multiplication, negation and powers, what happens then depends on the target and build. The compiler rejects an overflowing operation on constant operands, even inside a branch that never runs.
+
+Use `common:wrapping` for a counter that starts again at zero after 255.
 
 ```ts {file="dial.ts" call="tick(255)" gives="0"}
+import { add } from "common:wrapping";
+
 export function tick(counter: uint8): uint8 {
-    return counter + 1;
+    return add(counter, 1);
 }
 ```
 
-A signed number wraps from its largest to its smallest value. The smallest signed number also wraps when you negate it or divide it by −1. The remainder of that division is zero.
+Wrapping addition also takes a signed number from its largest value to its smallest. Division has its own rule. The smallest signed number divided by −1 gives that same number, with remainder zero.
 
 ```ts {file="meter.ts" call="[next(127), opposite(-128)]" gives="[-128, -128]"}
-export function next(n: int8): int8 { return n + 1; }
+import { add } from "common:wrapping";
+
+export function next(n: int8): int8 { return add(n, 1); }
 export function opposite(n: int8): int8 { return n / -1; }
 ```
 
@@ -122,7 +128,7 @@ export function tick(counter: uint8): uint8 {
 }
 ```
 
-An ordinary `count + 1` inside a function still wraps. Use `add` inside the function to report overflow to its caller.
+Use `add` inside the function that performs the addition to report overflow to its caller.
 
 ```ts {file="counter.ts" call="next(255)" throws="The result does not fit the type"}
 import { add } from "common:checked";

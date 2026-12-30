@@ -21,14 +21,14 @@ pub fn sum(xs: &Vec<i32>) -> i32 {
     let mut total = 0i32;
     for &x in xs {
         if x > 0 {
-            total = total.wrapping_add(x);
+            total += x;
         }
     }
     total
 }
 ```
 
-Preserve the selected public list ABI. Elements has no index. The read binding neither escapes nor needs an address. ItemDelivery.sourceUnchanged permits the native iterator. The closed addition wraps in debug and release builds.
+Preserve the selected public list ABI. Elements has no index. The read binding neither escapes nor needs an address. ItemDelivery.sourceUnchanged permits the native iterator. The ordinary addition follows the overflow behavior of the Rust profile.
 
 ## 2. Two arguments
 
@@ -189,7 +189,7 @@ fn retire(broker: &Broker, error: Option<Failure>, ending: bool, exec: &Executor
                     let mut i = 1u32;
                     while i < count(pending.len()) {
                         (at(&pending, i, s329)?.resume)(Some(fresh(&message, e329)), exec)?;
-                        i = i.wrapping_add(1);
+                        i += 1;
                     }
                 }
                 prior
@@ -227,7 +227,7 @@ function advance(n: int32): int32 {
 ```rust
 fn advance(n: i32) -> i32 {
     let mut value = n;
-    let mut bump = || value = value.wrapping_add(1);
+    let mut bump = || value += 1;
     twice(&mut bump);
     value
 }
@@ -273,7 +273,7 @@ function score(xs: owned<int32[4]>): int32 {
 fn score(xs: [i32; 4]) -> i32 {
     let [first, _, a, b] = xs;
     let tail = vec![a, b];
-    first.wrapping_add(sumItems(&tail))
+    first + sumItems(&tail)
 }
 ```
 
@@ -325,8 +325,8 @@ fn collect(count: i32) -> Result<Task<i32>, Failure> {
                 Failed(error) => return Failed(error),
                 Closed(result) => return Closed(result),
             };
-            sum = sum.wrapping_add(value);
-            i = i.wrapping_add(1);
+            sum += value;
+            i += 1;
         }
         Delivered(sum)
     }, |_| Ok(()))
@@ -360,7 +360,7 @@ fn down(n: i32) -> Sequence<i32> {
                 Delivered(()) => {}
                 stop => return stop,
             }
-            i = i.wrapping_sub(1);
+            i -= 1;
         }
         Delivered(())
     })
@@ -482,7 +482,7 @@ fn f() -> Result<Task<i32>, Failure> {
             Closed(result) => return Closed(result),
         };
         let result = match read(&file).await {
-            Delivered(n) => Delivered(n.wrapping_add(1)),
+            Delivered(n) => Delivered(n + 1),
             Failed(error) => Failed(error),
             Closed(result) => Closed(result),
         };

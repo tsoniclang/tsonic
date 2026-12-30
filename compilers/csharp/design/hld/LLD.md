@@ -280,7 +280,15 @@ operation. A right operand with a statement prefix requires the earlier
 observation before that prefix. Use the published saved home whenever
 present. The same left-to-right evaluation rule applies to a place whose
 selectors have already been saved. An int or uint binary result whose
-native type already matches uses `unchecked(a + b)` without another cast.
+native type already matches needs no cast. Write `a + b` for Target
+and `unchecked(a + b)` for Wrapping. Keep a mixed calculation such
+as `wrappingAdd(a, b * c)` in source order. Capture a if necessary,
+compute the ordinary product outside the unchecked scope and use its
+result once inside. Apply the same separation to calls and casts that
+would otherwise include an ordinary integer operation.
+In runtime/numbers/Number.cs use normal multiplication in Power and
+explicitly unchecked multiplication in WrappingPower. The method choice
+belongs to emission. No mode travels with a runtime value.
 
 ## CLR suspension storage
 

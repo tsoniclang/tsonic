@@ -54,7 +54,7 @@ export function total(count: uint32, price: uint32): uint32 {
 }
 ```
 
-The `multiply` function reports overflow. Ordinary multiplication wraps at the type’s width. Integer division drops the fractional part. To keep a fraction, [convert](../basics/conversions.md) the numbers before dividing.
+The `multiply` function reports overflow. Overflow in ordinary integer multiplication depends on the target and build. Integer division drops the fractional part. To keep a fraction, [convert](../basics/conversions.md) the numbers before dividing.
 
 ```ts {file="ticket.ts" call="mean(375, 2)" gives="187.5"}
 export function mean(total: uint32, count: uint32): float64 {

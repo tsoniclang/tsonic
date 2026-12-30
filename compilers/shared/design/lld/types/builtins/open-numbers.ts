@@ -5,6 +5,7 @@
  */
 
 import { design } from "../../design.js";
+import type { WrappingOperator } from "../../names/declarations/core.js";
 import { NumericDomain, numericTypes } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
@@ -94,7 +95,7 @@ export class OpenNumber implements ImplicitlyCopyable {
     }
 }
 
-type OpenForm = NumericOperator | Relation | NumericDomain;
+type OpenForm = NumericOperator | WrappingOperator | Relation | NumericDomain;
 
 export class ClosedRelation implements ImplicitlyCopyable {
     readonly relation: Relation;
@@ -115,6 +116,11 @@ export class OpenOperation implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld]
+     * A WrappingOperator closes through NumericOperation.wrapping. Ordinary numeric syntax
+     * closes through select. Never infer the policy from the closed type alone. A modular
+     * operation cannot raise a language fault for any admitted member.
+     */
     close(domain: NumericDomain): ClosedOperation {
         design();
     }

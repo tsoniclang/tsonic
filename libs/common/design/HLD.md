@@ -7,6 +7,8 @@ An operation has one public owner. Use the language for built-in operations and 
 
 The package `@tsonic/globals-native` supplies `js:` from `libs/modules/js/native`. The package `@tsonic/node-native` supplies `node:` from `libs/modules/node/native`. Each supports C#, Rust and Mojo. The JavaScript providers remain separate. An application installs one provider of each prefix for its target. Its imports keep their spelling. The JavaScript library contracts and common observable cases define the public forms.
 
+For [integer arithmetic](../../../docs/language/VALUES.md#explicit-integer-operations), `common:wrapping` re-exports the public modular operations and supplies a class `Wrapping<T>` for generic arithmetic. An application can define the same exports and class. `common:checked` checks one operation per call and reports a language error. Neither choice changes arithmetic inside argument expressions.
+
 ## Source ownership
 
 Each package is its source tree. Keep one set of declarations, validation, public errors, protocols, internal names and external rules for all three targets. Use ordinary package resolution. No private module is a public entry. The compiler knows no library names.
