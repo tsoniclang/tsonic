@@ -311,21 +311,21 @@ export function checkInput(context: mut<Context>, request: Projection, reports: 
 // Find member names only in claims exposed by the lexical or observed
 // subject. An occurrence in a disjunction still has to follow from every
 // branch. Proof remains the sole owner of that decision.
-export function memberClaims(context: mut<Context>, supplied: Subject, site: NodeId, reports: mut<Reports>): TypeList {
-    const type = subjectType(supplied);
+export function memberClaims(context: mut<Context>, subject: Subject, site: NodeId, reports: mut<Reports>): TypeList {
+    const type = subjectType(subject);
     const applied = arbitraryApplication(context.headers.editTypes(), type);
-    const subject: Subject = type.same(applied) ? supplied : context.declared(applied);
+    const selectedSubject: Subject = type.same(applied) ? subject : context.declared(applied);
     let result = new IdList<TypeRow>();
     let pending = new IdList<TypeRow>();
     let seen = new PairIndex();
     const span = context.bindings.syntax().span(site);
-    const promise = appliedPromise(context.headers, subjectType(subject), span, reports);
+    const promise = appliedPromise(context.headers, subjectType(selectedSubject), span, reports);
     if (promise !== null) {
         pending.append(promise);
     }
-    const count = rowCount(context.headers.types().bounds.conditions(subject));
+    const count = rowCount(context.headers.types().bounds.conditions(selectedSubject));
     for (let end = count; end > 0; end -= 1) {
-        const term: TypeId = rowAt(context.headers.types().bounds.conditions(subject), end - 1).predicate;
+        const term: TypeId = rowAt(context.headers.types().bounds.conditions(selectedSubject), end - 1).predicate;
         pending.append(term);
     }
     while (pending.count() !== 0) {
@@ -345,7 +345,7 @@ export function memberClaims(context: mut<Context>, supplied: Subject, site: Nod
         } else if (is<Claim>(shape)) {
             const contract: TypeId = shape.contract;
             const mark = context.headers.claimMark();
-            const request = new ProofQuestion(subject, term, noArguments, site);
+            const request = new ProofQuestion(selectedSubject, term, noArguments, site);
             const answer = prove(context.bindings, context.headers, request, reports);
             context.headers.rewindClaims(mark);
             if (is<Proven>(answer)) {
