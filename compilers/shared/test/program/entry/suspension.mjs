@@ -254,7 +254,7 @@ function callbackExecutorTests(compile, client, whole) {
         ];
         for (const needs of [true, false]) {
             const source = `import { wait, register } from "./native.ts";
-                function submit(work: owned<() => void>): void { register(work); }
+                function submit(work: owned<() => void>): void { register(move(work)); }
                 export function run(): void {
                     submit((): void => { ${needs ? "wait();" : ""} });
                 }`;

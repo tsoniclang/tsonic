@@ -15,7 +15,7 @@ class Holder {
     tag: Tag;
     constructor(slot: mut<int32>, tag: owned<Tag>) {
         this.slot = slot;
-        this.tag = tag;
+        this.tag = move(tag);
     }
 }
 

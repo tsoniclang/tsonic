@@ -75,10 +75,49 @@ test("a broken destination must name an actual parent before it precludes origin
     assert.deepEqual(missing(body, paths, ["LOAN02 8 s1"]), causes);
 });
 
+// A concrete loan can die even when a different field is still usable.
+// Enumerate candidate boundaries directly on the executed paths. One static
+// field read must see the same boundary on every visit. A whole pin still
+// needs the aggregate, so no preceding event of that installation works.
+function impossibleCuts(body, most) {
+    const reads = new Map(),
+        pins = new Map();
+    lendings(body, most, true, (history, broken) => {
+        const row = history.at(-1);
+        if (!row) return;
+        const [root, field] = row.from;
+        if (body.slots[root].kind !== "local") return;
+        if (row.kind === "pin" && field === undefined) {
+            const blocked = pins.get(root) ?? new Set();
+            for (const step of history) blocked.add(step.id);
+            pins.set(root, blocked);
+        }
+        if (typeof field !== "number") return;
+        const prior = reads.get(row.id);
+        const candidates = new Set();
+        const causes = prior?.causes ?? new Set();
+        for (const step of history) {
+            if (!prior || prior.candidates.has(step.id)) candidates.add(step.id);
+            if (broken.some(b => b.field !== field && b.at === step.id)) {
+                causes.add(step.id);
+                break;
+            }
+        }
+        reads.set(row.id, { root, candidates, causes });
+    });
+    const impossible = new Set();
+    for (const [use, { root, candidates, causes }] of reads) {
+        if ([...candidates].some(id => !pins.get(root)?.has(id))) continue;
+        for (const conflict of causes) impossible.add("LOAN02 " + conflict + " " + use);
+    }
+    return impossible;
+}
+
 // Loops with splits have many paths, so these bodies have a smaller bound for them.
 function compare(guarded, splitting = false, most = splitting ? 200 : 4000) {
     const counts = { bodies: 0, accepted: 0, refused: 0, exact: 0, skipped: 0 },
-        wrong = [];
+        missedPaths = [],
+        extra = [];
     for (let seed = 1; seed <= (splitting ? 2500 : 6000); seed += 1) {
         const body = generateLoans(random(seed), guarded, splitting);
         const found = findings(answered(body));
@@ -99,17 +138,20 @@ function compare(guarded, splitting = false, most = splitting ? 200 : 4000) {
         counts[found.length === 0 ? "accepted" : "refused"] += 1;
         const missed = missing(body, real.paths, found);
         if (missed) {
-            wrong.push({ seed, missed, found });
+            missedPaths.push({ seed, missed, found });
         }
         if (other.length !== 0 || real.ambiguous) {
             continue;
         }
         counts.exact += 1;
         if (found.length !== 0 && ruled.finds.length === 0) {
-            wrong.push({ seed, extra: found });
+            const blocked = impossibleCuts(body, most);
+            const unexplained = found.filter(finding => !blocked.has(finding));
+            if (unexplained.length) extra.push({ seed, extra: unexplained });
         }
     }
-    assert.deepEqual(wrong.slice(0, 6), [], wrong.length + " bodies differ");
+    assert.deepEqual(missedPaths.slice(0, 6), [], missedPaths.length + " missed paths");
+    assert.deepEqual(extra.slice(0, 6), [], extra.length + " extra refusals");
 }
 
 test("random bodies have the findings that real loans give", () => compare(false));

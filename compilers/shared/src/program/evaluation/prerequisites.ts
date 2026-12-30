@@ -480,8 +480,6 @@ export class Order {
                 return this.blocked(bindings, id, first, reports);
             }
             if (this.inputs.refused(id)) {
-                // An optional evaluation may lack a result. Its initializer
-                // must still have passed the same check as a fresh request.
                 return is<Useful>(step) && this.inputs.has(id) && this.done();
             }
             this.begin();

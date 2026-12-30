@@ -66,6 +66,7 @@ class State {
         this.slots = slots;
         this.cells = new Map(from?.cells);
         this.dead = new Map(from?.dead);
+        this.trace = from?.trace ? [...from.trace] : null;
         this.fills = from ? [...from.fills] : [];
     }
     // The loan in a cell. What the caller has put there is made when somebody looks at it.
@@ -686,6 +687,18 @@ function run(context, rows, state, scopes, next) {
     }
 }
 function step(context, row, state, scopes, after) {
+    if (context.observe) {
+        state.trace.push(row);
+        if (Array.isArray(row.from)) {
+            const [root] = row.from;
+            const installed = state.trace.findLastIndex(op => op.to != null && key(list(op.to)) === key([root]));
+            const history = state.trace.slice(installed + 1);
+            const broken = loans(state)
+                .filter(({ cell, loan }) => cell[0] === root && typeof cell[1] === "number" && state.dead.has(loan))
+                .map(({ cell, loan }) => ({ field: cell[1], at: state.dead.get(loan) }));
+            context.observe(history, broken);
+        }
+    }
     if (row.kind === "choose") {
         for (const block of [row.yes, row.no]) {
             run(context, block, copyOf(state), scopes, after);
@@ -742,12 +755,14 @@ function step(context, row, state, scopes, after) {
 // the place of these first findings, and whether some write came to different places on different paths.
 // A call can change everything that it gets a loan for change of, and nobody sees it: that must not be a held place. `ruled` asks
 // for more: a pin reads its place, and that ends such loans at once, also if no call uses them inside.
-export function lendings(body, most = 4000, ruled = false) {
+export function lendings(body, most = 4000, ruled = false, observe = null) {
     const { slots } = body,
         finds = [],
         targets = new Map();
-    const context = { body, finds, targets, most, ruled, paths: 0, runs: 0 };
-    run(context, body.operations, new State(slots), [], () => {
+    const context = { body, finds, targets, most, ruled, observe, paths: 0, runs: 0 };
+    const initial = new State(slots);
+    if (observe) initial.trace = [];
+    run(context, body.operations, initial, [], () => {
         throw new Error("The body goes past its end");
     });
     return {
