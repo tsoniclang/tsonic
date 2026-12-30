@@ -1,4 +1,8 @@
 /** [lld]
+ * Visit every declared claim, including unused ones, through the same
+ * resumable member step as an early demand. A projected binary signature
+ * needs a unique proof before recording the implementation. Report a
+ * missing bound at the written claim.
  * Publish the binder domains and aliases before forming conditions. Seal their
  * lexical evidence before using it to derive loanless layouts. Check agreement
  * of outputs and method premises before publication. Submit each written

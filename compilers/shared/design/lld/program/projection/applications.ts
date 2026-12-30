@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Bind selected keys and project the owner and actuals of nested applications
  * Excludes: Source selection
+ * A static requirement's subject selects the supplier. The resulting
+ * static method has no applied owner, receiver argument or construction.
  * Project the actual supplier once. Return its InstanceKey, interface SlotTarget or the selected
  * primitive witness. Carry the exact numeric domain and overflow policy when applicable. Never
  * reconstruct the primitive from the name of a requirement.

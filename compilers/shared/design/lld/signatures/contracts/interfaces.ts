@@ -6,6 +6,9 @@
  * too. Erase the initial this: void receiver on static requirements, retain result this and check
  * generic domains, modes, rights, origins, failure and cleanup after substitution. Index and deref
  * pairs must satisfy the existing read and exclusive access rules.
+ * For an explicit binary claim require the operator family to be ready and
+ * return the projected slot signature to the header driver. Do not compare
+ * the method's own binder list with the interface's two operand types.
  */
 
 import { design } from "../../design.js";
@@ -21,7 +24,8 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 
 import type { Types } from "../../types/formation/formation.js";
 import type { SignatureFormation } from "../types/annotations.js";
-import { type Contract, type Contracts } from "./contracts.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import { type Contract } from "./contracts.js";
 
 // [lld] Check the full inherited requirement set. Empty is nominal.
 export function slotsOnly(bindings: Bindings, owner: DeclarationId): boolean {
@@ -99,7 +103,7 @@ export class Conformance {
 }
 
 export class Witnesses {
-    constructor(bindings: Bindings, contracts: Contracts, results: mut<Conformance>) {
+    constructor(bindings: Bindings, results: mut<Conformance>) {
         design();
     }
 
@@ -110,11 +114,7 @@ export class Witnesses {
         contract: Contract,
         required: DeclarationId,
         reports: mut<Reports>,
-    ): boolean | DeclarationId {
-        design();
-    }
-
-    check(this: mut<Witnesses>, types: mut<Types>, formation: mut<SignatureFormation>, reports: mut<Reports>): boolean {
+    ): boolean | DeclarationId | TypeId {
         design();
     }
 }

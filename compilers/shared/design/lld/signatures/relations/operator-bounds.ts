@@ -14,7 +14,7 @@ import type { ImplicitlyCopyable, mut } from "../../platform/core.js";
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { OperatorUse, type OperatorEvidence } from "../contracts/contracts.js";
+import { OperatorUse } from "../contracts/contracts.js";
 import type { Headers } from "../contracts/completed.js";
 
 // [lld] Project the two operand types and the required result through the
@@ -67,14 +67,5 @@ export function independentResult(
     bindings: Bindings,
     reports: mut<Reports>,
 ): boolean {
-    design();
-}
-
-export function selectOperator(
-    bindings: Bindings,
-    headers: mut<Headers>,
-    use: OperatorUse,
-    reports: mut<Reports>,
-): OperatorEvidence | null {
     design();
 }

@@ -37,7 +37,10 @@
  * obligations. No leaf owns a second solver. With only computed requirements
  * a structural proof demands each slot. Put candidate prerequisites on this
  * same work list. Check its result only after exactly one supplier remains.
- * Candidate obligations belong only to the selected proof.
+ * Candidate obligations belong only to the selected proof. Validate the
+ * projected binary slot of a written claim on that same work list. The
+ * claim records a method for dependencies, never an extra candidate or
+ * a substitute for closing the method arguments on a concrete use.
  */
 
 import { design } from "../../design.js";
@@ -50,6 +53,7 @@ import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 
 import type { Filled } from "../contracts/applications.js";
+import type { BinarySlot } from "./operator-bounds.js";
 import type { MethodPair } from "../contracts/interfaces.js";
 
 // [lld] Project the enclosing and local substitutions before asking for each
@@ -121,7 +125,7 @@ export type Answer = Proven | Impossible | Undecided | Invalid;
 export function supplier(
     bindings: Bindings,
     headers: mut<Headers>,
-    request: Question,
+    request: Question | BinarySlot,
     member: NodeId,
     reports: mut<Reports>,
 ): Answer {
