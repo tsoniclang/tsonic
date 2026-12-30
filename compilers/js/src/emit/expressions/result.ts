@@ -92,7 +92,8 @@ export function protectedOperation(
         let block = frame.link.tree.block(items);
         if (capture) {
             let guarded = new IdList<Statement>();
-            guarded.append(frame.link.tree.addStatement(receipt(frame.link, block)));
+            const caught = receipt(frame.link, block);
+            guarded.append(frame.link.tree.addStatement(caught));
             block = frame.link.tree.block(guarded);
         }
         if (replacing) {

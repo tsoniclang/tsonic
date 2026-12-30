@@ -7,7 +7,7 @@ import {
     signalLeft as left,
     signalFailed as failed,
 } from "@program/targets/control/bodies";
-import { nativeStep, canFail, checkResults, payload as exitPayload, explicitWork } from "../cleanup/groups.js";
+import { nativeStep, canFail, checkResults, explicitWork } from "../cleanup/groups.js";
 import { writeSignal, complete, resumeWaiting, protectedWork, quiet } from "../cleanup/entries.js";
 import { activate } from "../cleanup/ends.js";
 import { AsyncSequence, Task } from "@program/targets/control/bodies";
@@ -39,7 +39,7 @@ import {
     Elements,
     Scalars,
 } from "@core/bodies/statements";
-import { type Point, type BindingRef, StatementRef, Observe } from "@core/bodies/structure";
+import { StatementRef, Observe } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { type Frame, FaultSite } from "../frame/frame.js";
@@ -77,7 +77,7 @@ import {
 import { bounds, transferUse, writeAs, writeUse, writeValue } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
 import { binding } from "../frame/bindings.js";
-import { declare, storeSlot } from "../frame/declarations.js";
+import { declare } from "../frame/declarations.js";
 import { eventAt } from "../frame/events.js";
 import {
     binary,
@@ -97,7 +97,7 @@ import { Address, Stored } from "../frame/address.js";
 import { content, fieldRow } from "../values/place.js";
 import { countOf, Whole } from "../values/slice.js";
 import { present } from "../values/union.js";
-import { jump, usedLabel } from "./exits.js";
+import { arrive, depart, jump, usedLabel } from "./exits.js";
 import { replace } from "./stores.js";
 import {
     type Walk,
@@ -563,7 +563,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
 export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
     const value: borrow<Use | null> = node.value;
     if (value === null) {
-        leave(frame, source, node.leave);
+        depart(frame, source, node.leave);
         frame.statement(new Return(null));
         return;
     }
@@ -580,28 +580,26 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         const write = frame.link.tree.addExpression(new Assign(dest, key));
         frame.effect(write);
     }
-    const returned = exitingValue(frame, source, node, result, value.save);
-    frame.statement(new Return(returned));
+    arrive(frame, source, node, result, value.save);
 }
 
 export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
     const error = writeUse(frame, source, node.error);
-    const held = exitingValue(frame, source, node, error, node.error.save);
-    frame.statement(new Raise(held));
+    arrive(frame, source, node, error, node.error.save);
 }
 
 export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: BreakLoop): void {
-    leave(frame, source, node.leave);
+    depart(frame, source, node.leave);
     jump(frame, source, node.loop, false);
 }
 
 export function writeContinueLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: ContinueLoop): void {
-    leave(frame, source, node.leave);
+    depart(frame, source, node.leave);
     jump(frame, source, node.loop, true);
 }
 
 export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementRef, node: CloseBody): void {
-    leave(frame, source, node.leave);
+    depart(frame, source, node.leave);
     frame.statement(new Return(null));
 }
 
@@ -726,50 +724,6 @@ export function block(frame: mut<Frame>, source: Source, id: StatementRef): Bloc
     writeStatement(frame, source, id);
     const items = frame.leave();
     return frame.link.tree.block(items);
-}
-
-function exitingValue(
-    frame: mut<Frame>,
-    source: Source,
-    node: ReturnValue<Use> | ThrowValue<Use>,
-    result: Stored,
-    saved: BindingRef | null,
-): ExpressionId {
-    frame.enter();
-    if (is<ReturnValue<Use>>(node) && node.install !== null) {
-        complete(frame, source, node.install);
-    }
-    const point = is<ReturnValue<Use>>(node) ? node.leave : node.leave;
-    const payload = leave(frame, source, point);
-    const cleanup = frame.leave();
-    if (cleanup.count() === 0) {
-        return result.value;
-    }
-    let returned: ExpressionId;
-    if (payload === null) {
-        returned = frame.keep(result.value, "result");
-    } else {
-        if (saved === null || saved.position !== payload.position) {
-            storeSlot(frame, source, payload, result, true);
-        }
-        returned = result.key === null ? frame.homes.value(payload) : frame.homes.base(payload);
-    }
-    for (let i: uint32 = 0; i < cleanup.count(); i += 1) {
-        frame.include(cleanup.at(i));
-    }
-    return returned;
-}
-
-function leave(frame: mut<Frame>, source: Source, point: Point): BindingRef | null {
-    const event = eventAt(source.body, point);
-    if (!event.reachable) {
-        return null;
-    }
-    if (is<Task>(source.body.form)) {
-        checkResults(frame, source, event);
-    }
-    writeSignal(frame, source, event, left, null);
-    return exitPayload(event);
 }
 
 function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {

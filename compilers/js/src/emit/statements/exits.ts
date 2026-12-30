@@ -1,22 +1,17 @@
 import { exhaustionWork } from "./iteration.js";
-import { Loop, Traversal } from "@core/bodies/statements";
+import { Loop, Traversal, ReturnValue, type ThrowValue } from "@core/bodies/statements";
 import type { Use, Suspension, ItemDelivery } from "@program/targets/control/events";
+import { signalLeft as left, Task } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
-import type { StatementRef } from "@core/bodies/structure";
-import { Error, is, type mut } from "@platform/core";
-import {
-    type Arrival,
-    BreakTo,
-    Closing,
-    ContinueAt,
-    type Departure,
-    type Pending,
-    Raise,
-    ReturnResult,
-} from "@program/targets/control/events";
+import type { BindingRef, Point, StatementRef } from "@core/bodies/structure";
+import { is, type mut, type uint32 } from "@platform/core";
 import { Label } from "../../tree/binding.js";
-import { Break, Continue, Raise as Throw, Return } from "../../tree/statement.js";
-import { enterCleanup, quiet } from "../cleanup/entries.js";
+import { Break, Continue, Raise, Return } from "../../tree/statement.js";
+import { complete, quiet, writeSignal } from "../cleanup/entries.js";
+import { checkResults, payload as exitPayload } from "../cleanup/groups.js";
+import { eventAt } from "../frame/events.js";
+import { storeSlot } from "../frame/declarations.js";
+import type { Stored } from "../frame/address.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
@@ -48,28 +43,50 @@ export function jump(frame: mut<Frame>, source: Source, id: StatementRef, again:
     frame.statement(again ? new Continue(target) : new Break(target));
 }
 
-export function depart(frame: mut<Frame>, source: Source, transfer: Departure): void {
-    enterCleanup(frame, source, transfer, null);
-    arrive(frame, source, transfer.arrival, transfer.pending);
+export function depart(frame: mut<Frame>, source: Source, point: Point): BindingRef | null {
+    const event = eventAt(source.body, point);
+    if (!event.reachable) {
+        return null;
+    }
+    if (is<Task>(source.body.form)) {
+        checkResults(frame, source, event);
+    }
+    writeSignal(frame, source, event, left, null);
+    return exitPayload(event);
 }
 
-export function arrive(frame: mut<Frame>, source: Source, target: Arrival, pending: Pending): void {
-    // JS try and finally carry the selected transfer through enclosing handlers.
-    const reason = pending.reason;
-    const id = pending.payload;
-    if (is<BreakTo>(reason)) {
-        jump(frame, source, reason.loop, false);
-    } else if (is<ContinueAt>(reason)) {
-        jump(frame, source, reason.loop, true);
-    } else if (is<ReturnResult>(reason) || is<Closing>(reason)) {
-        const result = id === null ? null : frame.homes.value(id);
-        frame.statement(new Return(result));
-    } else if (is<Raise>(reason)) {
-        if (id === null) {
-            throw new Error("Missing thrown payload");
+export function arrive(
+    frame: mut<Frame>,
+    source: Source,
+    node: ReturnValue<Use> | ThrowValue<Use>,
+    result: Stored,
+    saved: BindingRef | null,
+): void {
+    frame.enter();
+    if (is<ReturnValue<Use>>(node) && node.install !== null) {
+        complete(frame, source, node.install);
+    }
+    const point = is<ReturnValue<Use>>(node) ? node.leave : node.leave;
+    const payload = depart(frame, source, point);
+    const cleanup = frame.leave();
+    let returned = result.value;
+    if (cleanup.count() !== 0) {
+        if (payload === null) {
+            returned = frame.keep(result.value, "result");
+        } else {
+            if (saved === null || saved.position !== payload.position) {
+                storeSlot(frame, source, payload, result, true);
+            }
+            returned = result.key === null ? frame.homes.value(payload) : frame.homes.base(payload);
         }
-        const error = frame.homes.value(id);
-        frame.statement(new Throw(error));
+        for (let i: uint32 = 0; i < cleanup.count(); i += 1) {
+            frame.include(cleanup.at(i));
+        }
+    }
+    if (is<ReturnValue<Use>>(node)) {
+        frame.statement(new Return(returned));
+    } else {
+        frame.statement(new Raise(returned));
     }
 }
 
