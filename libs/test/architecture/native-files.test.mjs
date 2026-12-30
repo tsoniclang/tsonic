@@ -61,9 +61,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Text.cs",
-        25,
-        "c3cb83a5bcdf9ba51ce079c68887501d9d97d327120e64980680ac95dceb03a0",
-        "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt.",
+        27,
+        "cd4c1ce53cec608ef782e56d0a71300a5d1dffbf6bd72a181b5061a0e1248068",
+        "Claude and Ada, 30 December 2026, B-2805 and B-2808, count UTF-8 bytes without an encoding buffer.",
     ],
     [
         "platform/csharp/src/native/Threads.cs",
