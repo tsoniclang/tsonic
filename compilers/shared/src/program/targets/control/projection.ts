@@ -42,7 +42,7 @@ import {
     Context,
     Departure,
     EntryKey,
-    type Guard,
+    Guard,
     Location,
     Transfer,
     Waiting,
@@ -520,6 +520,10 @@ function required(all: Cleanup, plans: List<Layout>, keep: Uint32Vector | null):
     for (let i: uint32 = 0; i < rowCount(all.entries); i += 1) {
         const entry = rowAt(all.entries, i);
         guards.dependencies(entry.changes);
+        const install = entry.install;
+        if (install !== null && is<Guard>(install.frameOccupancy)) {
+            guards.test(install.frameOccupancy, true);
+        }
     }
     for (let i: uint32 = 0; i < rowCount(all.regions); i += 1) {
         const region = rowAt(all.regions, i);
