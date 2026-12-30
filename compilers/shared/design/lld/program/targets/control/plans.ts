@@ -2,6 +2,9 @@
 
 import { design } from "../../../design.js";
 import type { uint32 } from "../../../platform/core.js";
+import type { Point } from "../../../core/bodies/structure.js";
+import type { Observations } from "./observations.js";
+import type { FrameOccupancy } from "./events.js";
 import type { Departures } from "./departures.js";
 import type { CleanupPlan } from "./projection.js";
 
@@ -120,5 +123,14 @@ import type { CleanupPlan } from "./projection.js";
  * Prove Ordered while binding the work and again after projection, using the same rule.
  */
 export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan | null {
+    design();
+}
+
+/** [lld]
+ * Translate one verified replacement for the linked write into the
+ * corresponding certainty or scoped presence guard. Share this answer
+ * across the store, the update and their cleanup installations.
+ */
+export function frameOccupancy(view: Observations, at: Point): FrameOccupancy | null {
     design();
 }

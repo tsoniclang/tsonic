@@ -39,6 +39,10 @@ export class ActionScope {
     }
 }
 
+/** [lld]
+ * Treat the frame occupancy guard as an additional root of change demand
+ * only in an explicit frame selection. Do not add an end action for it.
+ */
 export class Actions {
     constructor(program: Program, code: Verified, kept: List<Retained>, scope: ActionScope | null) {
         design();

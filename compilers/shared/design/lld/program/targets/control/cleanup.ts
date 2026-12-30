@@ -11,7 +11,7 @@ import type { ConstantId } from "../../../core/storage/constant.js";
 import type { InstanceId, ExternalId } from "../../../core/storage/key.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
-import type { Change, Departure, EntryKey, Event, Guard, Location } from "./events.js";
+import type { Change, Departure, EntryKey, Event, FrameOccupancy, Guard, Location } from "./events.js";
 
 /** [lld] Propagate this incoming failure unchanged. No local work or transfer handling is required. */
 export class PassOn implements ImplicitlyCopyable {}
@@ -216,7 +216,15 @@ export class InstallValue {
     /** [lld] Original installation point. */
     readonly at: Point;
 
-    constructor(destination: owned<Location>, source: BindingRef | ConstantId | null, at: Point) {
+    /** [lld] The prior state from the write, including on the failed-end continuation. */
+    readonly frameOccupancy: FrameOccupancy | null;
+
+    constructor(
+        destination: owned<Location>,
+        source: BindingRef | ConstantId | null,
+        at: Point,
+        frameOccupancy: FrameOccupancy | null,
+    ) {
         design();
     }
 }

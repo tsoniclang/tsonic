@@ -1,5 +1,11 @@
 /** [lld]
  * Owns: `Facts` from the journal, with a flag for each subject that a list asks for.
+ * Before emitting actions collect roots that live through a pause. For
+ * each destination in those roots combine the checked states across all
+ * entries of that operation. Use FirstStore or Occupied when definite.
+ * Reserve the subject's flag for Conditional, including plain releases,
+ * before emitting changes for any store, move or installation. Sample it
+ * at each replacement before the new value is installed.
  * Excludes: Decisions
  */
 

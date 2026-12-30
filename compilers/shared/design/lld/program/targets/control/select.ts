@@ -87,3 +87,11 @@ export class Selection {
 export function select(assembly: mut<Assembly>, choices: List<Choice>): Selection | SelectionIssue {
     design();
 }
+
+/** [lld]
+ * Select the same entries and storage with explicit prior occupancy
+ * at frame writes. Ordinary select omits these observations.
+ */
+export function selectWithFrameStorage(assembly: mut<Assembly>, choices: List<Choice>): Selection | SelectionIssue {
+    design();
+}

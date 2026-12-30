@@ -64,6 +64,15 @@ export class WorkAt {
         design();
     }
 
+    /** [lld] Enumerate the settled pre-store states before emitting any transfer. */
+    storeCount(): uint32 {
+        design();
+    }
+
+    stored(index: uint32): Replacement {
+        design();
+    }
+
     replacement(points: Points, point: uint32): Replacement {
         design();
     }
