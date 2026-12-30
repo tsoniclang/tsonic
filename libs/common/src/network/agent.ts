@@ -1,3 +1,4 @@
+import { wrappingAdd } from "lang:arithmetic";
 import { Mutex } from "../mutex";
 import { replace } from "../ownership";
 import { Rc } from "../rc";
@@ -104,7 +105,7 @@ export class Manager {
         if (id === 0) {
             throw new Error("ERR_OUT_OF_RANGE: Agent reservation limit reached");
         }
-        guard.value.next += 1;
+        guard.value.next = wrappingAdd(guard.value.next, 1);
         guard.value.entries.push(new Active(id, key));
         return new Reservation(id, guard.value.entries.len());
     }

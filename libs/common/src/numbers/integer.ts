@@ -1,3 +1,4 @@
+import { wrappingNegate } from "lang:arithmetic";
 import { start } from "../text/positions";
 
 // Positive and negative cutoffs are magnitudes. Zero is valid with either sign.
@@ -34,7 +35,7 @@ function signed(text: string, maximum: uint128): int128 | null {
     if (value === null) {
         return null;
     }
-    return (text.start().code() ?? 0) === 45 ? int128(uint128(0) - value) : int128(value);
+    return (text.start().code() ?? 0) === 45 ? int128(wrappingNegate(value)) : int128(value);
 }
 
 export function parseInt8(text: string): int8 | null {
@@ -120,5 +121,5 @@ export function signedText(value: int128): string {
     if (value >= 0) {
         return unsignedText(uint128(value));
     }
-    return "-" + unsignedText(uint128(0) - uint128(value));
+    return "-" + unsignedText(wrappingNegate(uint128(value)));
 }

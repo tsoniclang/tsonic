@@ -1,3 +1,4 @@
+import { wrappingAdd } from "lang:arithmetic";
 import { littleWord } from "./words";
 
 // RFC 1321 §3.4. The schedule is independent of the input words.
@@ -38,16 +39,16 @@ export function md5(state: mut<uint32[8]>, data: Slice<uint8>): void {
                 index = (7 * i) & 15;
             }
             const n = shifts[((i >> 4) << 2) | (i & 3)];
-            const value = a + term + constants[i] + words[index];
-            const next = b + ((value << n) | (value >> (32 - n)));
+            const value = wrappingAdd(wrappingAdd(wrappingAdd(a, term), constants[i]), words[index]);
+            const next = wrappingAdd(b, (value << n) | (value >> (32 - n)));
             a = d;
             d = c;
             c = b;
             b = next;
         }
-        state[0] += a;
-        state[1] += b;
-        state[2] += c;
-        state[3] += d;
+        state[0] = wrappingAdd(state[0], a);
+        state[1] = wrappingAdd(state[1], b);
+        state[2] = wrappingAdd(state[2], c);
+        state[3] = wrappingAdd(state[3], d);
     }
 }

@@ -1,3 +1,4 @@
+import { wrappingMultiply } from "lang:arithmetic";
 import { seed, keyed } from "./seed";
 
 export { keyed } from "./seed";
@@ -15,11 +16,11 @@ export function hash(bit: boolean): uint32 {
 }
 
 function limb(n: uint32, value: uint32): uint32 {
-    return (n ^ value) * 16777619;
+    return wrappingMultiply(n ^ value, 16777619);
 }
 
 function finish(n: uint32): uint32 {
-    const mixed = (n ^ (n >> 16)) * 2246822519;
+    const mixed = wrappingMultiply(n ^ (n >> 16), 2246822519);
     return mixed ^ (mixed >> 13);
 }
 
