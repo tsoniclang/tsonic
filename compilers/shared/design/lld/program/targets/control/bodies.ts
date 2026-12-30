@@ -107,7 +107,20 @@ export class Result implements ImplicitlyCopyable {
     /** [lld] Selected relation to the input bindings. */
     readonly origins: ResultBindingId;
 
-    constructor(type: TypeId, mode: PassingMode, origins: ResultBindingId) {
+    /** [lld]
+     * A selected caller can retain the returned loan in a field or closure,
+     * directly or through a derived loan. Use the same requirement as
+     * Storage.storedLoan across all callers of this body. False for owners.
+     */
+    readonly storedLoan: boolean;
+    /** [lld]
+     * A selected caller needs the identity of this returned loan for a
+     * borrowed interface delivery. Independent of storedLoan, with the
+     * same meaning as Storage.interfaceLoan. False for owners.
+     */
+    readonly interfaceLoan: boolean;
+
+    constructor(type: TypeId, mode: PassingMode, origins: ResultBindingId, loans: LoanNeeds | null) {
         design();
     }
 }
