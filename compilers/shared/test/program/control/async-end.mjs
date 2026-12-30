@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { build, outcomeOf } from "../../cases/current.mjs";
+import { projectOf } from "../../cases/read.mjs";
 import { frameSource, withCaseDriver } from "../entry/executor.mjs";
 import { selection } from "../bodies/readings.mjs";
 import { followCleanup } from "../bodies/execution/selected/cleanup.mjs";
@@ -104,5 +106,100 @@ export function closePermission(api) {
             },
         });
         assert.deepEqual(ends, [expected]);
+    }
+}
+
+const guardTypes = `
+    import { MustNotSuspend } from "lang:capabilities";
+    import { drop } from "lang:classes";
+    class Guard implements MustNotSuspend {
+        @drop close(this: mut<Guard>): void {}
+    }
+    function takeGuard(g: owned<Guard>): void {}
+    function* bad(): Sequence<int32> {
+        try { yield 1; } finally { throw new Error("end"); }
+    }
+    class Hook {
+        box: borrow<Box, box>;
+        constructor(box: Box) { this.box = box; }
+        @drop close(this: mut<Hook>): void { const n = this.box.value; }
+    }
+    class Box { value: int32; constructor() { this.value = 5; } }
+`;
+
+function verifyEnd(api, declaration, waits) {
+    const source = guardTypes + producer + "\nexport " + declaration;
+    const project = build(api, projectOf({ library: true, source, ambient: { app: ["lang:all"] } }));
+    if (waits !== null) {
+        api.nativeSlots(project, api.endProtocol(waits));
+    }
+    const checked = api.checkSource(project);
+    if (checked.assembly !== null) {
+        return [];
+    }
+    const diagnostic = outcomeOf(api, checked);
+    assert.ok(diagnostic.refused?.length, JSON.stringify(diagnostic));
+    return [...new Set(diagnostic.refused.map(row => row.code))];
+}
+
+export function endSafety(api) {
+    const cases = [
+        ["async function run(): Task<void> { const g = new Guard(); const it = values(); takeGuard(move(g)); }", false],
+        ["async function run(x: Box): Task<void> { const it = values(); const use = new Hook(x); }", false],
+        ["async function run(): Task<void> { const it = values(); { const g = new Guard(); } }", false],
+        ["async function run(x:Box): Task<int32> { {const it=values();consume(move(it));} return x.value; }", false],
+        ["async function run(): Task<AsyncSequence<int32>> { const g = new Guard(); return values(); }", false],
+        [
+            "async function run(): Task<void>{ let it=values(); consume(move(it));const g=new Guard(); it=values(); }",
+            false,
+        ],
+        [
+            "async function run(take: owned<boolean>): Task<void> { const g = new Guard(); const it = values(); if(take){takeGuard(move(g));} else {consume(move(it));} }",
+            true,
+        ],
+        ["async function run(x: Box): Task<void> { const use = new Hook(x); const it = values(); }", true],
+        ["async function run(): Task<Guard> { const it = values(); return new Guard(); }", true],
+        [
+            'async function run(x:Box): Task<int32> { try { const it = values(); throw new Error("e"); } catch { return x.value; } }',
+            true,
+        ],
+        ["async function run(x:Box): Task<int32> { while(true){ const it = values(); break; } return x.value; }", true],
+        [
+            "async function run(x: Box): Task<AsyncSequence<int32>> { try {const b=bad(); return values();} catch { const n=x.value; return values(); } }",
+            true,
+        ],
+        ["async function run(): Task<void>{ let a={it: values()};const g=new Guard();a.it=values(); }", true],
+        ["async function run(): Task<void>{ let a=[values()];const g=new Guard();a[0]=values(); }", true],
+        ["async function run(): Task<void> { const guard = new Guard(); const it = values(); }", true],
+        ["async function run(): Task<void> { const it = values(); const guard = new Guard(); }", false],
+        ["function run(): void { const guard = new Guard(); const it = values(); }", false],
+        [
+            "async function run(): Task<void> { const guard = new Guard(); const it = values(); consume(move(it)); }",
+            false,
+        ],
+        ["async function run(): Task<void> { let it = values(); const guard = new Guard(); it = values(); }", true],
+        ["async function run(a: Box): Task<int32> { { const it = values(); } return a.value; }", true],
+        ["async function run(a: Box): Task<int32> { const n = a.value; { const it = values(); } return n; }", false],
+        ["async function run(a: Box): Task<int32> { let it = values(); it = values(); return a.value; }", true],
+        ["async function run(): Task<void> { const it = values(); { const guard = new Guard(); return; } }", false],
+        [
+            'async function run(): Task<void> { const guard = new Guard(); const it = values(); throw new Error("e"); }',
+            true,
+        ],
+        [
+            "async function run(take: owned<boolean>): Task<void> { const guard = new Guard(); const it = values(); if (take) { consume(move(it)); } }",
+            true,
+        ],
+        [
+            "async function run(): Task<void> { try { return; } finally { const guard = new Guard(); const it = values(); } }",
+            true,
+        ],
+    ];
+    for (const [declaration, crosses] of cases) {
+        for (const protocol of [null, false, true]) {
+            const actual = verifyEnd(api, declaration, protocol);
+            const expected = crosses && protocol ? ["SUSPEND03"] : [];
+            assert.deepEqual(actual, expected, `${declaration} (waits ${protocol})`);
+        }
     }
 }

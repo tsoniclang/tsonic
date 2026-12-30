@@ -6,7 +6,7 @@ import { followCleanup } from "../bodies/execution/selected/cleanup.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
 import { initialGuards, joinedGuards, terminalClear, loopClear, waitClear, protectedClear } from "./guards.mjs";
-import { closePermission, endPermissions } from "./async-end.mjs";
+import { closePermission, endPermissions, endSafety } from "./async-end.mjs";
 import { priorAssignments, fieldAssignments } from "./history.mjs";
 import { presentPayload, specializedStores, statementChoices, foldedStatement } from "./specialization.mjs";
 import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
@@ -25,11 +25,13 @@ before(async () => {
         "test/program/bodies/read.tsonic.ts",
         "test/program/bodies/variants.tsonic.ts",
         "test/program/bodies/coverage.tsonic.ts",
+        "test/program/control/async-end.tsonic.ts",
     ]);
 });
 
 test("async sequence releases carry the wait permission through both projections", () => endPermissions(api));
 test("closing a suspended body cannot wait for a second close", () => closePermission(api));
+test("only waiting end protocols cross live guards and loans in release order", () => endSafety(api));
 test("a shared finalizer needs definite assignment but exclusive returns write only once", () => joinedGuards(api));
 test("a guard needs its initial write only when a path observes it before replacement", () =>
     initialGuards(api, compile));

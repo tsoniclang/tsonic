@@ -1,3 +1,4 @@
+import { Fillers } from "../../src/core/bodies/fillers.js";
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { Builder } from "../../src/core/bodies/builder.js";
@@ -155,7 +156,7 @@ export function checked(fault: uint32): boolean {
     if (!validPoints(verified)) {
         return false;
     }
-    const points = new PointUses(verified);
+    const points = new PointUses(verified, new Fillers(verified.body));
     return (
         points.count(handoff) === 0 &&
         points.count(invoke) === 1 &&
@@ -348,7 +349,7 @@ export function pattern(inclusive: boolean): boolean {
     if (!validPoints(verified)) {
         return false;
     }
-    const points = new PointUses(verified);
+    const points = new PointUses(verified, new Fillers(verified.body));
     return points.takes(limit).count() === 1 && points.takes(limit).at(0).position === 1;
 }
 
@@ -741,7 +742,7 @@ export function orderedArguments(reverse: boolean, early: boolean): boolean {
     uses.append(facts.uses.add(new Use(id, 1, useTake, second, details)));
     reached(facts, uses);
     const verified = new Verified(move(builder).finish(block, null), move(facts));
-    const points = new PointUses(verified);
+    const points = new PointUses(verified, new Fillers(verified.body));
     return points.valid;
 }
 
@@ -942,7 +943,7 @@ export function groupedOperands(array: boolean, fault: uint32): boolean {
     }
     reached(facts, uses);
     const verified = new Verified(move(builder).finish(block, null), move(facts));
-    const points = new PointUses(verified);
+    const points = new PointUses(verified, new Fillers(verified.body));
     if (!points.valid || fault !== 0) {
         return points.valid;
     }

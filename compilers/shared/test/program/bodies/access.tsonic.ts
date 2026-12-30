@@ -121,12 +121,13 @@ class InputProof {
     private readonly makers: Fillers;
 
     constructor(code: Verified) {
-        const points = new PointUses(code);
+        const makers = new Fillers(code.body);
+        const points = new PointUses(code, makers);
         if (!points.valid) {
             throw new Error("Invalid proof operand index");
         }
         this.points = move(points);
-        this.makers = new Fillers(code.body);
+        this.makers = move(makers);
     }
 
     collect(program: Program, code: Verified, children: List<Child>, loads: mut<List<Load>>): void {

@@ -1,3 +1,4 @@
+import { Fillers } from "../../core/bodies/fillers.js";
 import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -311,7 +312,7 @@ export class LoanSources {
         let uses = new Graph(rows.slots.count());
         let slots = new LoanSlots(program, contents, rows, loans);
         slots.given();
-        const points = new PointUses(code);
+        const points = new PointUses(code, new Fillers(code.body));
         if (!points.valid) {
             throw new Error("Missing checked loan operand");
         }

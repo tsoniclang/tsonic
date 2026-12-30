@@ -53,7 +53,7 @@ import { type Lending, noSupport, type Support, type SupportId } from "../state/
 import { UseEvidence } from "../places/chains.js";
 import { endUses, loansIn, observe } from "../places/uses.js";
 import type { Departing } from "../effects/waiting.js";
-import { Closing } from "../obligations/closing.js";
+import { Closing, ScopeExit } from "../obligations/closing.js";
 import { handoff, launched, packed, returning, selfLoan } from "./handoffs.js";
 import { Cells, loanCells } from "../state/inside.js";
 
@@ -95,7 +95,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.given = createList<SupportId>();
         this.refused = false;
         const closing = new Closing(course, scopes);
-        const asked = closing.asked();
+        const asked = closing.asked() || records.hasEndWait();
         this.closing = move(closing);
         this.quiet = new Quiet(course, fallible, asked);
     }
@@ -106,7 +106,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
 
     skips(operation: OperationId): boolean {
-        return this.quiet.at(operation);
+        return this.quiet.at(operation) && !this.ledger.records.mayWait(operation);
     }
 
     take(this: mut<Loans>, held: mut<Lending>, operation: OperationId, reports: mut<Reports>): boolean {
@@ -182,8 +182,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             pooled(this.ledger, held, this.inputs.of(operation), row, this.moved);
         }
         this.drain(held, operation);
-        if (suspends(row)) {
-            suspend(this.ledger, held, this.handover.crossings);
+        if (suspends(row) || this.ledger.records.waitRank(this.ledger.point, null) !== null) {
+            suspend(this.ledger, held, this.handover.crossings, null);
             this.blame.certain(this.ledger, issueSUSPEND03, operation);
         }
         return this.charge(operation, reports);
@@ -696,8 +696,12 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         }
     }
 
-    leave(this: mut<Loans>, held: Lending, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
-        return !this.closing.leave(this.ledger, this.blame, held, scope, edge) || this.charge(edge.operation, reports);
+    leave(this: mut<Loans>, held: mut<Lending>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+        const exit = new ScopeExit(scope, edge);
+        return (
+            !this.closing.leave(this.ledger, this.blame, held, exit, this.handover.crossings) ||
+            this.charge(edge.operation, reports)
+        );
     }
 
     spills(scope: ScopeId | null, operation: OperationId): boolean {
@@ -756,7 +760,15 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         slot: SlotId,
         reports: mut<Reports>,
     ): boolean {
+        const waits = this.ledger.records.waitsOnLoss(this.ledger.point);
+        if (waits) {
+            this.ledger.begin(edge.operation);
+        }
         this.closing.lose(this.ledger, this.blame, held, slot, edge);
+        if (waits) {
+            suspend(this.ledger, held, this.handover.crossings, this.blame.endings);
+            this.blame.certain(this.ledger, issueSUSPEND03, edge.operation);
+        }
         return this.charge(edge.operation, reports);
     }
 
