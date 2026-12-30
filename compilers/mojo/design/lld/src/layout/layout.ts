@@ -51,6 +51,11 @@ export class Layout {
         design();
     }
 
+    /** [lld] Whether an owned value of the function type goes to a selected native function. The adapter around that function ends the value, so its release function is needed although the program names no end. */
+    handed(type: TypeId): boolean {
+        design();
+    }
+
     functionObject(type: TypeId): boolean {
         design();
     }

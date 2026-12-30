@@ -66,6 +66,7 @@ export function whichConstructor(link: mut<Link>, number: uint32): ExpressionId 
     design();
 }
 
+/** [lld] An object made from all its fields, given as `fieldInput`s. If the class has written constructors, the first input names the constructor that takes every field. */
 export function newObject(link: mut<Link>, type: TypeId, fields: owned<IdList<Expression>>): ExpressionId {
     design();
 }

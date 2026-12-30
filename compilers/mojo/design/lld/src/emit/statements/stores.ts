@@ -49,7 +49,7 @@ export function install(
     design();
 }
 
-/** [lld] Install for the active row. The caller controls the selector and completes a direct installation. Record replacement at the actual installation plan. Stage a computed right side before any intervening end, flag change, branch or failure region. For an immediate install with no saved input the native assignment itself is the delivery. In reading 1 total = total + x needs no temporary. In File the constructor input currently names a selected save. In work the copied read has a selected whole backing. Preserve a required backing across the call, and otherwise leave the value in place when Mojo can pass it directly. */
+/** [lld] Install for the active row. The caller controls the selector and completes a direct installation. Record replacement at the actual installation plan. Stage a computed right side before any intervening end, flag change, branch or failure region. For an immediate install with no saved input the native assignment itself is the delivery. In reading 1 total = total + x needs no temporary. In File the constructor input currently names a selected save. In work the copied read has a selected whole backing. Preserve a required backing across the call, and otherwise leave the value in place when Mojo can pass it directly. An owned saved input is moved out of its name in every case, also when Mojo ends its type by itself. Only a type with a planned release needs a name first. */
 function replaceAt(
     reading: Reading,
     frame: mut<Frame>,
@@ -86,7 +86,7 @@ function copiedPart(frame: mut<Frame>, type: TypeId, value: ExpressionId): Expre
     design();
 }
 
-/** [lld] Bind each selected part of an unconsumed subject in order. When Destructure.count is present, stage a positional element with maybeValue under index < count so the subscript is lazy. Keep absence distinct from a present null by leaving checks and defaults at their own later points. Preserve field, selector, rest and hole order and each acquire. */
+/** [lld] Bind each selected part in order. An owned record goes through `ownedParts` once, each part is saved from its value, and `leaveParts` follows the last one. Every other subject stays whole. When Destructure.count is present, stage a positional element with maybeValue under index < count so the subscript is lazy. Keep absence distinct from a present null by leaving checks and defaults at their own later points. Preserve field, selector, rest and hole order and each acquire. */
 export function bindParts(reading: Reading, frame: mut<Frame>, node: Destructure<Use>, base: ExpressionId): void {
     design();
 }
