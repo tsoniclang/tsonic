@@ -188,6 +188,11 @@ export function stableHome(frame: mut<Frame>, slot: uint32): void {
     design();
 }
 
+/** [lld] Give the receiver of a struct constructor a cell of its own and print the constructor as the static factory of part 4. A lambda of a loan cannot name `this` of a struct. The factory returns the value of the cell. */
+export function factoryHome(frame: mut<Frame>, slot: uint32): void {
+    design();
+}
+
 /** [lld] Assign the shared context number to a native join selector when present. A direct transfer has its published destination. A CLR catch already has the current join and the raised outcome of Sequence.enter. Neither writes a shared record. */
 export function selectContext(frame: mut<Frame>, selector: uint32 | null, context: uint32): void {
     design();

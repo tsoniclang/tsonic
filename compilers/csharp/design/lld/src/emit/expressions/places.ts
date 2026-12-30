@@ -36,6 +36,11 @@ export function outsideHolder(frame: mut<Frame>, source: Source, place: Location
     design();
 }
 
+/** [lld] A constructor of a struct that lends the value it builds gets factoryHome. Return the loan of the whole value if the operand is the receiver itself, otherwise null. A constructor that is a factory for another reason keeps its ordinary local. */
+function builtHome(frame: mut<Frame>, place: Location, value: uint32): uint32 | null {
+    design();
+}
+
 /** [lld] Record a named field whose location is used: it is lent, a loan of it is stored, or a part of it changes. A property-only attribute on such a field is refused. */
 export function requireLocation(frame: mut<Frame>, source: Source, use: Use): void {
     design();
