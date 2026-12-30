@@ -592,7 +592,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         );
     }
 
-    leave(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+    leave(this: mut<Ownership>, held: mut<Holdings>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         const kept = this.records.recording;
         // A value that is not there does not get out, so the edge has no finding of its own.
         if (this.unfounded(held, edge)) {

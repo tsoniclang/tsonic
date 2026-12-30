@@ -9,7 +9,7 @@ import { is, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { by, Entry, Reached, Touch } from "../state/entries.js";
 import type { Crossings } from "../effects/crossings.js";
-import { liveUses } from "./uses.js";
+import { type Endings, liveUses } from "./uses.js";
 import { cuts, dependents, follows, joint, viaFailedLoop } from "./overlap.js";
 import { type Lending } from "../state/supports.js";
 import type { Ledger } from "./access.js";
@@ -243,12 +243,21 @@ function crossing(
     inherit(ledger, held, cell, by);
 }
 
-export function suspend(ledger: mut<Ledger>, held: mut<Lending>, crossings: mut<Crossings>): void {
+export function suspend(
+    ledger: mut<Ledger>,
+    held: mut<Lending>,
+    crossings: mut<Crossings>,
+    endings: Endings | null,
+): void {
     for (let position: uint32 = 0; position < ledger.lenders.count(); position += 1) {
         const slot = ledger.lenders.at(position);
         const end = ledger.scopes.end(ledger.body.rows.slots.at(slot).scope);
         ledger.work += 1;
-        if (end !== null && end.position < ledger.operation().position) {
+        if (
+            endings !== null
+                ? endings.past(ledger.records, slot)
+                : end !== null && end.position < ledger.operation().position
+        ) {
             continue;
         }
         ledger.storage.ofSlot(slot);

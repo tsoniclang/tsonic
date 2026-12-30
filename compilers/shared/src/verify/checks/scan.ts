@@ -81,7 +81,13 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
         return true;
     }
 
-    leave(this: mut<Calls>, facts: Facts<Slot, NoFact>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+    leave(
+        this: mut<Calls>,
+        facts: mut<Facts<Slot, NoFact>>,
+        scope: ScopeId,
+        edge: Edge,
+        reports: mut<Reports>,
+    ): boolean {
         if (scope.same(rootScope())) {
             this.escapes.leave(edge, this.recording.failedEnd, this.recording.closing, this.recording.point, null);
         }

@@ -214,17 +214,8 @@ export class Continuations {
     // close. The enclosing continuations are parameters on matching edges.
     private extent(this: mut<Continuations>, outer: uint32): uint32 {
         const label = this.points.label(this.points.origin(this.here));
-        let close: uint32 = 0;
-        let at = outer;
-        while (at !== 0) {
-            const row = this.points.frameAt(at);
-            const operation = row.closing;
-            if (operation !== null) {
-                close = operation.position + 1;
-                break;
-            }
-            at = row.outer;
-        }
+        const active = this.points.activeClose(outer);
+        const close: uint32 = active === null ? 0 : active.position + 1;
         const count = this.extents.count();
         return this.extents.insert(label, close, count) ?? count;
     }

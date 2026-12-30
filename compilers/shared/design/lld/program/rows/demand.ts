@@ -111,6 +111,21 @@ export class DemandIndex {
     external(id: ExternalId): boolean {
         design();
     }
+    /** [lld]
+     * Give each demanded constant one position in order of first demand.
+     * Keep original program identities at the boundary. Membership, position
+     * and enumeration read the same index, with space proportional to demand.
+     * Only ask for the position of a demanded constant.
+     */
+    constantCount(): uint32 {
+        design();
+    }
+    constantAt(position: uint32): ConstantId {
+        design();
+    }
+    constantPosition(id: ConstantId): uint32 {
+        design();
+    }
     constant(id: ConstantId): boolean {
         design();
     }

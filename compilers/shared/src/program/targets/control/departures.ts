@@ -80,7 +80,7 @@ import { type borrow, Error, is, move, type origins, type owned, type uint32 } f
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { type Fault, faultConversionRange, arithmeticFault } from "../../../types/domains/operators.js";
 import { ownedPassing, sameTypeId, type TypeId } from "../../../types/rows/type-rows.js";
-import { Outline } from "../../rows/outline.js";
+import type { Outline } from "../../rows/outline.js";
 import { siteOf, type SourceSite } from "../../rows/program.js";
 import type { ReadyTasks } from "../selection/ready.js";
 import { Deliveries } from "./delivery.js";
@@ -258,18 +258,11 @@ function attached(view: Observations, outline: Outline, start: Start): Point | n
 
 class Destinations {
     readonly starts: Starts;
-    readonly blocks: Outline;
     readonly landings: Landings;
     readonly reachability: Reachability;
 
-    constructor(
-        reachability: owned<Reachability>,
-        blocks: owned<Outline>,
-        landings: owned<Landings>,
-        starts: owned<Starts>,
-    ) {
+    constructor(reachability: owned<Reachability>, landings: owned<Landings>, starts: owned<Starts>) {
         this.starts = move(starts);
-        this.blocks = move(blocks);
         this.landings = move(landings);
         this.reachability = move(reachability);
     }
@@ -342,7 +335,7 @@ function arrival(view: Observations, outline: Destinations, route: RouteId): Arr
     }
     const to = view.code.route(landing.route).to;
     if (is<First>(to)) {
-        const at = emptyPoint(view, outline.blocks, to.block.position);
+        const at = emptyPoint(view, view.homes.outline, to.block.position);
         const node = at.node;
         if (is<StatementRef>(node) && proofOnly(view.code, at)) {
             const row = rowAt(view.code.body.structure().statements, node.position);
@@ -540,7 +533,7 @@ export class Departures {
 
     constructor(view: Observations, ready: ReadyTasks) {
         const code: borrow<Verified> = view.code;
-        const blocks = new Outline(code.body);
+        const blocks: borrow<Outline> = view.homes.outline;
         let reachability = new Reachability(view, blocks);
         let points = createList<Point | null>();
         const owners = new SignalOwners(code);
@@ -619,7 +612,7 @@ export class Departures {
         this.actions = move(actions);
         this.view = view;
         this.ready = ready;
-        this.outline = new Destinations(move(reachability), move(blocks), move(landings), move(starts));
+        this.outline = new Destinations(move(reachability), move(landings), move(starts));
         this.entryCount = next;
         this.entries = move(entries);
         this.canSuspend = canSuspend;

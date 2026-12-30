@@ -23,6 +23,7 @@ import type { Course } from "../effects/course.js";
 import type { Fallible } from "../obligations/fallible.js";
 import { Journal, Misuse } from "../places/journal.js";
 import { everything, type Recording } from "../state/recording.js";
+import { Endings } from "../places/uses.js";
 import type { Records } from "../places/records.js";
 import type { Rule } from "../effects/rule.js";
 import type { Suppliers } from "../effects/suppliers.js";
@@ -243,6 +244,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     // The chains that each slot was used with.
     private seen: PairIndex;
     private recording: Recording;
+    private endings: Endings;
+    private checkedEnds: PairIndex;
 
     constructor(course: Course, records: Records, fallible: Fallible, suppliers: Suppliers) {
         const count = course.body.rows.slots.count();
@@ -260,6 +263,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         this.needed = new Uint32Vector(count);
         this.seen = new PairIndex();
         this.recording = everything;
+        this.endings = new Endings();
+        this.checkedEnds = new PairIndex();
         for (let position: uint32 = 0; position < count; position += 1) {
             const id = new Id<Slot>(position);
             this.listed.append(0);
@@ -333,10 +338,10 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         if (moved !== null) {
             facts.set(moved, null);
         }
-        if (!suspends(row)) {
+        if (!suspends(row) && this.records.waitRank(this.recording.point, null) === null) {
             return this.charge(operation, 0, reports);
         }
-        return this.suspend(facts, operation, reports);
+        return this.suspend(facts, operation, false, reports);
     }
 
     private captured(slot: SlotId): boolean {
@@ -371,15 +376,20 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
 
     // With a loan that stays, everything that it is made of is needed too.
     private survive(this: mut<Suspension>, point: uint32, slot: SlotId): void {
+        const end = this.records.waitOperation(point);
         let pending = new IdList<Slot>();
         pending.append(slot);
         while (pending.count() !== 0) {
             const next = pending.pop();
-            if (!this.survivors.add(point, this.records.points.site(point), next)) {
+            const fresh =
+                end === null
+                    ? this.survivors.add(point, this.records.points.site(point), next)
+                    : this.checkedEnds.insert(point, next.position, 1) === null;
+            if (!fresh) {
                 continue;
             }
             if (this.records.evidence.excludesSuspension(this.body.rows.slots.at(next).type)) {
-                const wait = new Id<OperationRow>(this.records.points.site(point));
+                const wait = end ?? new Id<OperationRow>(this.records.points.site(point));
                 const site = this.records.span(wait);
                 const related = declaration(this.records, next);
                 this.add(Misuse.plain(issueSUSPEND03, site, related));
@@ -400,17 +410,22 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         this: mut<Suspension>,
         facts: mut<Facts<Slot, Mark>>,
         operation: OperationId,
+        leaving: boolean,
         reports: mut<Reports>,
     ): boolean {
+        const point = this.recording.point;
+        if (point === null) {
+            throw new Error("Missing suspension point");
+        }
+        const end = this.records.waitOperation(point);
         const region = facts.get(this.whole());
-        if (region !== null) {
+        if (end === null && region !== null) {
             const site = this.records.span(operation);
             const origin = this.body.rows.operations.at(this.chains.region(region)).origin;
             const whole = this.records.evidence.span(origin);
             this.add(Misuse.plain(issueCLOSE01, site, whole));
         }
-        const point = this.recording.point;
-        if (point === null || this.records.points.site(point) !== operation.position) {
+        if (end === null && this.records.points.site(point) !== operation.position) {
             throw new Error("Unmatched suspension point");
         }
         this.follow(facts);
@@ -425,6 +440,9 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             }
             this.held.replace(kept, slot);
             kept += 1;
+            if (leaving && this.endings.past(this.records, slot)) {
+                continue;
+            }
             if (this.needed.at(slot.position) !== 0) {
                 this.survive(point, slot);
             }
@@ -460,7 +478,25 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         return true;
     }
 
-    leave(this: mut<Suspension>, facts: Facts<Slot, Mark>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+    leave(
+        this: mut<Suspension>,
+        facts: mut<Facts<Slot, Mark>>,
+        scope: ScopeId,
+        edge: Edge,
+        reports: mut<Reports>,
+    ): boolean {
+        if (!this.records.hasEndWait()) {
+            return true;
+        }
+        this.endings.leave(scope, edge, this.records.scopes.end(scope));
+        const before = this.records.waitRank(this.recording.point, scope);
+        if (before !== null) {
+            this.endings.until(before);
+            if (!this.suspend(facts, edge.operation, true, reports)) {
+                return false;
+            }
+        }
+        this.endings.done();
         return true;
     }
 
@@ -558,7 +594,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         reports: mut<Reports>,
     ): boolean {
         facts.set(slot, null);
-        return true;
+        return !this.records.waitsOnLoss(this.recording.point) || this.suspend(facts, edge.operation, true, reports);
     }
 
     enter(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, choice: OperationId, taken: boolean): void {}

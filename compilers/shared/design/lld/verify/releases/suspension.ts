@@ -8,6 +8,7 @@
  * reachable guard outcome in release order. Earlier ends have run and
  * the current duty is consumed. Preserve pending results, errors,
  * replacements, later ends and their backing on success and failure.
+ * As at an explicit wait, count every combination of possible flags at the end, even when different arms set them.
  * A live MustNotSuspend value here gives SUSPEND03. A skipped end,
  * active close or an immediate protocol adds no crossing.
  * Implicit end crossings check the same backing and follow later reads. They never add
