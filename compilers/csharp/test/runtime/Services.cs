@@ -52,15 +52,15 @@ internal static class Services
         using var worker = Threads.start(() =>
         {
             using var thread = Loop.thread<int, int>(1);
-            thread.publish(new(0, 1), () => order.Add(1));
+            thread.publish(new(0, 1), _ => order.Add(1));
             using var owner = new Executor();
             owner.enter(caller =>
             {
                 Check(ReferenceEquals(caller, owner));
                 using var first = Loop.executor<int, int>(1, caller);
-                first.publish(new(0, 2), () => { order.Add(2); throw new IOException("last"); });
+                first.publish(new(0, 2), _ => { order.Add(2); throw new IOException("last"); });
                 using var second = Loop.executor<int, int>(2, caller);
-                second.publish(new(0, 3), () => { order.Add(3); throw new IOException("retire"); });
+                second.publish(new(0, 3), _ => { order.Add(3); throw new IOException("retire"); });
                 using var existing = Loop.executor<int, int>(1, caller);
                 Check(existing.current()!.value() == 2);
             });
@@ -90,7 +90,7 @@ internal static class Services
         using var worker = Threads.start(() =>
         {
             using var entry = Loop.thread<int, int>(4);
-            entry.publish(new(0, 0), () => { ended = true; throw new Exception("cleanup"); });
+            entry.publish(new(0, 0), _ => { ended = true; throw new Exception("cleanup"); });
             throw new IOException("job");
         });
         try { worker.join(); throw new Exception("Thread cleanup failure was lost"); }
@@ -116,7 +116,7 @@ internal static class Services
                 using var slot = Loop.thread<int, int>(7);
                 int id = Environment.CurrentManagedThreadId;
                 if (chosen) first = id;
-                slot.publish(new(0, id), () => Interlocked.Increment(ref ends));
+                slot.publish(new(0, id), _ => Interlocked.Increment(ref ends));
                 ready.Signal();
                 Check((chosen ? one : others).Wait(timeout));
                 done.Signal();

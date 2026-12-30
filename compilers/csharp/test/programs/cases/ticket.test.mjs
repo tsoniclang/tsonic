@@ -127,7 +127,7 @@ test("binding tick precedes public Ticket layout and gives the remedy at the fir
             if (count !== 1) {
                 assert.equal(project, null);
                 assert.equal(diagnostic.code, "CSHARP_LINK");
-                assert.deepEqual(diagnostic.site, { instance: "ticket", source: "run", start: 400 });
+                assert.deepEqual(diagnostic.site, { instance: "ticket", source: "run", start: 400, end: 401 });
                 assert.match(
                     diagnostic.message,
                     count === 0
