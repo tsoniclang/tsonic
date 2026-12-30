@@ -76,7 +76,8 @@ export const modules = {
     "signatures/inputs/inputs.ts":
         "HeaderState HeaderId Pending NeedHeader NeedConstant Finished Failed PrerequisiteAnswer ConstantAnswer",
     "types/domains/value.ts": "Scalar",
-    "signatures/relations/shapes.ts": "ShapeField prepareShape shapeField hasShape membersWithShape",
+    "signatures/relations/shapes.ts": "ShapeField prepareShape shapeField",
+    "signatures/relations/shape-bounds.ts": "meetsFields",
     "signatures/headers/headers.ts": "HeaderTasks resolveHeaders",
     "syntax/declarations/declarations.ts": "parseModule",
     "syntax/tokens/scan.ts": "Scanner",

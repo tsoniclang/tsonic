@@ -56,14 +56,16 @@ test("only delayed body inputs keep annotation work after publication", () => {
     const box = "class Box<T extends Clone> { x: T; }";
     for (const delayed of [false, true]) {
         const length = delayed ? "n" : "4";
-        const uses = "type B = Box<int32>; type D = Dim<4>;";
+        const uses = "type B = Box<int32>; type D = Dim<4>; type E = D;";
         const body = "function f(): void { const n: uint32 = 4; const xs = new int32[" + length + "](); }";
-        const { publish, syntax, bindings } = prepare(box + dim + uses + body);
+        const { publish, syntax, bindings, reports } = prepare(box + dim + uses + body);
         const head = (index: number) => syntax.child(syntax.child(syntax.definition(index), 1), 0);
         const headers = publish();
         assert.equal(headers.hasAnnotationWork(), delayed);
-        assert.ok(headers.constructorNamed(bindings, head(3)));
-        assert.equal(headers.constructorNamed(bindings, head(4)), null);
+        assert.ok(headers.constructorNamed(bindings, head(3), reports));
+        assert.ok(headers.constructorNamed(bindings, head(4), reports));
+        assert.equal(headers.constructorNamed(bindings, syntax.child(syntax.definition(5), 1), reports), null);
+        assert.equal(reports.errorCount(), 0);
     }
 });
 

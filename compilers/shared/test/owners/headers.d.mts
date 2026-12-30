@@ -60,7 +60,7 @@ export class Headers {
     private constructor();
     private readonly brand: void;
     hasAnnotationWork(): boolean;
-    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId): TypeId | null;
+    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId, reports: mut<Reports>): TypeId | null;
     types(): borrow<Types>;
     at(id: DeclarationId): Header | null;
     typeAt(node: NodeId): TypeId | null;
@@ -118,7 +118,6 @@ export function prepareShape(
     reports: mut<Reports>,
 ): boolean;
 export function shapeField(bindings: Bindings, headers: Headers, type: TypeId, name: string): ShapeField | null;
-export function hasShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): boolean;
-export function membersWithShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): TypeList;
+export function meetsFields(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): boolean;
 export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): HeaderTasks | null;
 export function numericTerm(types: mut<Types>, domain: NumericDomain, bits: NumericBits): TypeId;

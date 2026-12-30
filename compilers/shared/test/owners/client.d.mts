@@ -649,6 +649,8 @@ export class Types {
     fieldName(record: TypeId, position: uint32): string;
     fieldPosition(record: TypeId, name: string): uint32 | null;
     stepName(step: StepId): string | null;
+    memberCount(id: TypeId): uint32;
+    member(id: TypeId, position: uint32): TypeId;
     alternativeCount(id: TypeId): uint32;
     withoutAbsence(id: TypeId): TypeId;
     alternative(id: TypeId, position: uint32): TypeId;
