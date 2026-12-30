@@ -96,7 +96,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     if (is<TailValue>(row)) {
         out.text("{ ");
         sequence(out, tree, row.before);
-        expression(out, tree, row.value);
+        printExpression(out, tree, row.value, propagate);
         out.text(" }");
         return;
     }
@@ -104,7 +104,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         return fallible(out, tree, row);
     }
     if (is<IfValue>(row)) {
-        return ifValue(out, tree, row);
+        return ifValue(out, tree, row, propagate);
     }
     if (is<Instruction>(row)) {
         return new MachinePrinter(expression, block).instruction(out, tree, row, propagate);
@@ -215,7 +215,8 @@ function absurd(out: mut<Writer>, tree: Tree, row: Absurd): void {
     }
 }
 
-function ifValue(out: mut<Writer>, tree: Tree, row: IfValue): void {
+// A call through a chosen function stands on every arm. Its result keeps the failure on every arm or on none.
+function ifValue(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean): void {
     const yes = row.yes;
     if (yes === null) {
         out.text("match ");
@@ -230,7 +231,7 @@ function ifValue(out: mut<Writer>, tree: Tree, row: IfValue): void {
         if (applied === null) {
             out.text("value");
         } else {
-            expression(out, tree, applied);
+            printExpression(out, tree, applied, propagate);
         }
         if (present !== null) {
             out.text(" }");
@@ -240,10 +241,10 @@ function ifValue(out: mut<Writer>, tree: Tree, row: IfValue): void {
         out.text("if ");
         expression(out, tree, row.test);
         out.text(" { ");
-        expression(out, tree, yes);
+        printExpression(out, tree, yes, propagate);
         out.text(" } else { ");
     }
-    expression(out, tree, row.no);
+    printExpression(out, tree, row.no, propagate);
     out.text(" }");
     return;
 }

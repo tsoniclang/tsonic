@@ -31,6 +31,32 @@ export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: 
     }
 }
 
+// While a finalizer runs, the result that waits for it stands in the pending slot and no longer in its own binding.
+function pendingValue(frame: mut<Frame>, page: Source, id: BindingRef): ExpressionId | null {
+    const active = frame.context;
+    if (!frame.insideFinalizer || active === null) {
+        return null;
+    }
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(active.body).kind;
+    if (!is<Sequence>(node)) {
+        return null;
+    }
+    const enter = eventAt(page.body, node.enter).at(active.context);
+    const pending = rowAt(enter.context.waiting, 0).pending;
+    const held = pending.payload;
+    if (
+        !is<ReturnResult>(pending.reason) ||
+        held === null ||
+        held.position !== id.position ||
+        returningReceiver(page.body, pending)
+    ) {
+        return null;
+    }
+    frame.usesPending = true;
+    const name = frame.name(held);
+    return frame.expression(new PendingPart(active.body.position, name));
+}
+
 // The end of one selected value.
 export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndFailure, input: CleanupInput): void {
     if (is<EndValue>(end)) {
@@ -57,29 +83,11 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
             // The parts were written on ways that only this end's own test brings together.
             assembleReceiver(frame, page, true);
         }
-        let value =
-            is<BindingRef>(root) && rowCount(end.value.path) === 0
-                ? ownerValue(frame, root, true, false)
-                : location(frame, page, end.value);
-        const active = frame.context;
-        if (frame.insideFinalizer && active !== null && is<BindingRef>(root) && rowCount(end.value.path) === 0) {
-            const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(active.body).kind;
-            if (is<Sequence>(node)) {
-                const enter = eventAt(page.body, node.enter).at(active.context);
-                const pending = rowAt(enter.context.waiting, 0).pending;
-                const held = pending.payload;
-                if (
-                    is<ReturnResult>(pending.reason) &&
-                    held !== null &&
-                    held.position === root.position &&
-                    !returningReceiver(page.body, pending)
-                ) {
-                    frame.usesPending = true;
-                    const name = frame.name(held);
-                    value = frame.expression(new PendingPart(active.body.position, name));
-                }
-            }
-        }
+        const whole = is<BindingRef>(root) && rowCount(end.value.path) === 0 ? root : null;
+        const value =
+            whole === null
+                ? location(frame, page, end.value)
+                : (pendingValue(frame, page, whole) ?? ownerValue(frame, whole, true, false));
         endHeld(frame, page, end, failed, value);
         frame.assembled = assembled;
     } else if (is<EndOffer>(end)) {
@@ -93,7 +101,16 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
         action.range = true;
         frame.statement(action);
     } else {
-        const value = frame.local(end.binding);
+        const direct = frame.directTarget(end.binding);
+        if (direct !== null && rowCount(page.layout.selection.environment(direct)) === 0) {
+            // The value is a native function. It has no storage of its own.
+            return;
+        }
+        const offered = frame.offered;
+        if (offered !== null && offered.position === end.binding.position) {
+            return;
+        }
+        const value = pendingValue(frame, page, end.binding) ?? frame.local(end.binding);
         frame.statement(new Destroy(value, true, false));
     }
 }

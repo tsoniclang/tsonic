@@ -1,24 +1,35 @@
 import { PairIndex } from "../../../base/identity/pair-index.js";
-import { AppendRange, Cast, Coalesce, Conditional, Construct, Prefix } from "../../../core/bodies/expressions.js";
+import {
+    AppendRange,
+    Cast,
+    Coalesce,
+    Conditional,
+    Construct,
+    Interpolate,
+    Prefix,
+} from "../../../core/bodies/expressions.js";
 import type { Child, Structure } from "../../../core/bodies/links.js";
 import { Store } from "../../../core/bodies/statements.js";
 import {
     type BodyStamp,
     ExpressionRef,
     Install,
+    Observe,
+    type Phase,
     type Point,
     samePoint,
     StatementRef,
     Test,
 } from "../../../core/bodies/structure.js";
 import { Arm, type Verified } from "../../../core/bodies/verified.js";
+import { Join } from "../../../core/operations/build.js";
 import { Call } from "../../../core/operations/call.js";
 import { Choose } from "../../../core/operations/control.js";
 import { listAppend, ListAction, MachineTarget } from "../../../core/operations/machine.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 
 // A conversion can surround a conditional, or surround the construction on one arm.
 function valueOf(tree: Structure, input: ExpressionRef): ExpressionRef {
@@ -72,14 +83,40 @@ function branch(tree: Structure, value: ExpressionRef, source: Arm): ExpressionR
     throw new Error("Missing list prefix choice");
 }
 
+// The use of an expression is observed at its first Observe phase.
+function observed(tree: Structure, value: ExpressionRef, at: Point): boolean {
+    const node = at.node;
+    if (!is<ExpressionRef>(node) || node.position !== value.position) {
+        return false;
+    }
+    const phases: borrow<List<Phase>> = rowAt(tree.expressions, value.position).site.phases;
+    for (let i: uint32 = 0; i < at.phase; i += 1) {
+        if (is<Observe>(rowAt(phases, i))) {
+            return false;
+        }
+    }
+    return is<Observe>(rowAt(phases, at.phase));
+}
+
 class Supply implements ImplicitlyCopyable {
     readonly step: OperationId;
     readonly value: ExpressionRef;
+    // The text whose first part is this value. Null behind a choice or another operation.
+    readonly text: ExpressionRef | null;
 
-    constructor(step: OperationId, value: ExpressionRef) {
+    constructor(step: OperationId, value: ExpressionRef, text: ExpressionRef | null) {
         this.step = step;
         this.value = value;
+        this.text = text;
     }
+}
+
+function firstPart(tree: Structure, text: ExpressionRef): Child {
+    const row = rowAt(tree.expressions, text.position);
+    if (!is<Interpolate<Child>>(row.kind) || rowCount(row.kind.parts) === 0) {
+        throw new Error("Wrong text prefix join");
+    }
+    return rowAt(row.kind.parts, 0);
 }
 
 export class Growth {
@@ -95,8 +132,7 @@ export class Growth {
             const steps = code.prefix(write);
             for (let j: uint32 = 0; j < steps.count; j += 1) {
                 const step = code.prefixRow(code.at(steps, j));
-                // Copy permissions belong to joins. Only a list append can give at an installation.
-                if (step.canGive && !is<Copy>(code.body.row(step.step).operation)) {
+                if (step.canGive) {
                     this.collect(code, write);
                     break;
                 }
@@ -136,7 +172,7 @@ export class Growth {
         }
         let pending = createList<Supply>();
         const root = code.prefixRow(code.at(steps, 0));
-        appendRow(pending, new Supply(root.step, valueOf(tree, row.kind.value.expression)));
+        appendRow(pending, new Supply(root.step, valueOf(tree, row.kind.value.expression), null));
         let visited: uint32 = 0;
         while (rowCount(pending) !== 0) {
             const current = popRow(pending);
@@ -148,7 +184,12 @@ export class Growth {
             visited += 1;
             const step = code.prefixRow(code.at(steps, index));
             const op = code.body.row(step.step).operation;
-            if (step.canGive) {
+            if (step.canGive && is<Copy>(op)) {
+                // An arm that only gives the old value back takes no part in a text.
+                if (current.text !== null) {
+                    this.recordText(tree, current.step, current.text, store);
+                }
+            } else if (step.canGive) {
                 if (!is<Call>(op)) {
                     throw new Error("Wrong list prefix operation");
                 }
@@ -173,12 +214,17 @@ export class Growth {
                         throw new Error("Mismatched list prefix arm");
                     }
                     const value = branch(tree, current.value, source);
-                    appendRow(pending, new Supply(source.store, valueOf(tree, value)));
+                    appendRow(pending, new Supply(source.store, valueOf(tree, value), null));
                 } else {
                     if (is<Choose>(op)) {
                         throw new Error("Missing list prefix arm");
                     }
-                    appendRow(pending, new Supply(source.step, current.value));
+                    if (is<Join>(op)) {
+                        const part = valueOf(tree, firstPart(tree, current.value).expression);
+                        appendRow(pending, new Supply(source.step, part, current.value));
+                    } else {
+                        appendRow(pending, new Supply(source.step, current.value, null));
+                    }
                 }
             }
         }
@@ -209,6 +255,31 @@ export class Growth {
             this.stores.insert(value.position, at.phase, store.position) !== null
         ) {
             throw new Error("Missing or conflicting leading spread");
+        }
+    }
+
+    // The compound form copies the old value before it reads the other parts. The store holds that point.
+    private recordText(
+        this: mut<Growth>,
+        tree: Structure,
+        copy: OperationId,
+        text: ExpressionRef,
+        store: StatementRef,
+    ): void {
+        const at = tree.link(copy).point;
+        const row = rowAt(tree.statements, store.position);
+        const previous = is<Store<Child>>(row.kind) ? row.kind.previous : null;
+        const node = at.node;
+        if (
+            !is<ExpressionRef>(node) ||
+            node.owner.serial !== this.proof.serial ||
+            !(
+                observed(tree, firstPart(tree, text).expression, at) ||
+                (previous !== null && samePoint(previous.old, at))
+            ) ||
+            this.stores.insert(node.position, at.phase, store.position) !== null
+        ) {
+            throw new Error("Wrong or conflicting copy of a text prefix");
         }
     }
 

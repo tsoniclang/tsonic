@@ -1,19 +1,20 @@
 /** [lld]
- * Owns: The form in which a granted list extends the place of its store.
+ * Owns: The form in which a granted list or text extends the place of its store.
  * Excludes: The permission itself, which Event.giveTo carries.
  */
 
 import { design } from "../../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { IdList } from "@base/identity/list";
-import type { AppendRange, Construct } from "@core/bodies/expressions";
+import type { AppendRange, Construct, Interpolate } from "@core/bodies/expressions";
+import type { Store } from "@core/bodies/statements";
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { Use } from "@program/targets/control/events";
 import type { Expression } from "../../tree/expression.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-/** [lld] The list is copied. */
+/** [lld] The list or text is copied. */
 export const growsNot: uint32 = 0;
 /** [lld] The list is the value of the store. The calls stand in place of the store. */
 export const growsPlace: uint32 = 1;
@@ -26,26 +27,43 @@ export function growsAt(frame: Frame, page: Source, id: ExpressionRef, node: Con
     design();
 }
 
-/** [lld] The value of the leading spread. If it lends an arm of a union, that arm becomes the place that grows. */
+/** [lld] The value of the leading spread or the first part of a text. If it reads an arm of a union, that arm becomes the place that grows. */
 export function growFrom(frame: mut<Frame>, value: ExpressionId): void {
     design();
 }
 
-/** [lld] Whether the last range can be read where the place already changes. False if its place or a backing in Use.support can overlap
- * the place of the store. Called by the list literal, which then copies the range first. */
-export function rangeStands(frame: Frame, page: Source, range: AppendRange<Use>): boolean {
+/** [lld] The form for the text of a compound store. Unless it is growsNot, the store saves no copy of the old text. Event.giveTo of
+ * Store.previous.old gives the permission. Called by the store and by growsText. */
+export function growsOld(frame: Frame, page: Source, node: Store<Use>): uint32 {
+    design();
+}
+
+/** [lld] The form for this text. Event.giveTo at the observation of the first part, or growsOld if that part reads the saved old
+ * text, gives the permission. Called by the interpolation. */
+export function growsText(frame: Frame, page: Source, id: ExpressionRef, node: Interpolate<Use>): uint32 {
     design();
 }
 
 /** [lld] Write or collect the calls that append the saved items and then the last range or list. Gives a Grown value for growsPlace,
  * the taken list for growsArm. Called after the completion of the list. */
-export function growPlace(
+export function growList(
     frame: mut<Frame>,
     way: uint32,
     items: IdList<Expression>,
     values: ExpressionId | null,
     spread: string,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] Hold one evaluated part until all parts are ready: a loan for a text, a value that prints itself for the other types. The
+ * final part may lend its own place, since nothing is evaluated after it. Called by the interpolation in source order. */
+export function textPart(frame: mut<Frame>, value: ExpressionId, text: boolean, final: boolean): ExpressionId {
+    design();
+}
+
+/** [lld] Write or collect the calls that append the held parts of a text, in the forms of growList. */
+export function growText(frame: mut<Frame>, way: uint32, parts: IdList<Expression>): ExpressionId {
     design();
 }
 

@@ -4,7 +4,6 @@ import {
     ConstructorBody,
     Host,
     type Invocation,
-    type Storage,
     Task,
     nativeSignal,
     signalCompleted,
@@ -47,7 +46,16 @@ import {
 } from "../../tree/expression.js";
 import { type Source, callerLoan } from "../frame/source.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
-import { floating, kindArray, kindList, kindNever, kindUnion, kindVoid, numeric } from "@types/domains/domains";
+import {
+    floating,
+    kindArray,
+    kindList,
+    kindNever,
+    kindUnion,
+    kindVoid,
+    numeric,
+    kindString,
+} from "@types/domains/domains";
 import {
     AppendRange,
     ArmValue,
@@ -95,10 +103,10 @@ import { zeroArray } from "../values/array.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { rowAt, rowCount } from "@platform/list";
-import { reachPlace } from "../values/held.js";
+import { reachPlace, stableScalar } from "../values/held.js";
 import type { ClosureKey } from "@core/storage/key";
 import { BindingRef, type ExpressionRef, Point, sameNode, samePoint } from "@core/bodies/structure";
-import { Arity } from "../../tree/type.js";
+import { Arity, ArrowForm } from "../../tree/type.js";
 import { identity, localField } from "../../layout/class.js";
 import { environmentName } from "../../layout/environment.js";
 import { arrowPath, closureName } from "../../selection/names.js";
@@ -138,7 +146,17 @@ import {
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { afterValue, checkedValue } from "./results.js";
 import { fieldPlace } from "../values/storage.js";
-import { growPlace, growsAt, growsNot, rangeCall, spreadList, growFrom, rangeStands } from "./growth.js";
+import {
+    growsAt,
+    growsNot,
+    rangeCall,
+    spreadList,
+    growFrom,
+    growList,
+    growText,
+    growsText,
+    textPart,
+} from "./growth.js";
 
 export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
     const value = writeUse(frame, page, use, null);
@@ -182,7 +200,7 @@ function finishUse(
         temporary !== null &&
         is<Lend>(use.access) &&
         !is<Immediate>(use.activation) &&
-        projectionPlace(page, use) !== null
+        (projectionPlace(page, use) !== null || is<Read | Projection<Use>>(source.kind))
     ) {
         const home = frame.name(temporary);
         frame.tree.substitute(home, value);
@@ -255,46 +273,6 @@ function finishUse(
         proceed(frame, page, use.handoff);
     }
     return delivered;
-}
-
-function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
-    const saved = page.body.binding(temporary);
-    const row = page.body.expression(use.expression);
-    const storage: borrow<Storage> = saved.storage;
-    if (
-        use.convert !== null ||
-        !is<CopyValue>(use.access) ||
-        !saved.type.same(row.type) ||
-        saved.mutable ||
-        saved.mode.mutable() ||
-        storage.addressRequired ||
-        storage.captured ||
-        storage.conditional ||
-        storage.suspended ||
-        storage.escapes ||
-        storage.requiresBacking
-    ) {
-        return false;
-    }
-    if (!page.program.types.kind(row.type).numeric()) {
-        return false;
-    }
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
-    if (is<Literal>(kind)) {
-        return true;
-    }
-    if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
-        return false;
-    }
-    const source = page.body.binding(kind.root);
-    return (
-        !source.mutable &&
-        !source.mode.mutable() &&
-        !source.storage.addressRequired &&
-        !source.storage.captured &&
-        !source.storage.replacesInput &&
-        source.type.same(saved.type)
-    );
 }
 
 export function writeExpression(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
@@ -753,15 +731,33 @@ function writeFill(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Fil
     return zeroArray(frame, page, node, page.body.expression(id).type);
 }
 
+// The first part stays in the place that grows. Its events take their course without a copy.
+function keepFirst(frame: mut<Frame>, page: Source, use: Use): void {
+    const value = writeExpression(frame, page, use);
+    if (value !== null) {
+        growFrom(frame, value);
+    }
+    proceed(frame, page, use.observe);
+    if (!samePoint(use.observe, use.handoff)) {
+        proceed(frame, page, use.handoff);
+    }
+}
+
 function writeInterpolate(
     frame: mut<Frame>,
     page: Source,
     id: ExpressionRef,
     node: Interpolate<Use>,
 ): ExpressionId | null {
+    const grows = growsText(frame, page, id, node);
     let parts = new IdList<TemplatePart>();
+    let added = new IdList<Expression>();
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const child = rowAt(node.parts, i);
+        if (grows !== growsNot && i === 0) {
+            keepFirst(frame, page, child);
+            continue;
+        }
         let value = operand(frame, page, child);
         const type = page.body.expression(child.expression).type;
         const kind = page.program.types.kind(type);
@@ -772,8 +768,15 @@ function writeInterpolate(
             const args = frame.tree.expressions.run(inputs);
             value = frame.expression(new Builtin("tsonic_runtime::number_text::show", args, false));
         }
+        if (grows !== growsNot) {
+            added.append(textPart(frame, value, kind.same(kindString), i + 1 === rowCount(node.parts)));
+            continue;
+        }
         const maximum = bound(kind);
         parts.append(frame.tree.templateParts.add(new TemplatePart(value, maximum)));
+    }
+    if (grows !== growsNot) {
+        return growText(frame, grows, added);
     }
     const template = new Template(frame.tree.templateParts.run(parts));
     return frame.expression(template);
@@ -807,6 +810,13 @@ function writeFunctionValue(
     form.independent = page.layout.environments.independent(type, index);
     const entry = new Arrow(arrowPath(type), closureName(target), arity, effect, form);
     if (rowCount(node.captures) === 0) {
+        if (frame.directRecord(id)) {
+            // Every use calls it, so the native function itself is the value.
+            const count = page.program.types.parameterCount(type);
+            const path = page.layout.routines.closure(target);
+            const native = new ArrowForm(true, "pointer", false, false, false);
+            return frame.expression(new Arrow(arrowPath(type), path, new Arity(count, false, false), true, native));
+        }
         if (!form.pointer) {
             frame.tree.usage.name(entry.alias);
         }
@@ -1002,7 +1012,7 @@ function listLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: C
                 proceed(frame, page, part.install);
                 continue;
             }
-            if (grows !== growsNot && !open && i + 1 === rowCount(node.parts) && rangeStands(frame, page, part)) {
+            if (grows !== growsNot && !open && i + 1 === rowCount(node.parts)) {
                 tail = value;
                 spread = rangeCall(page, part);
                 proceed(frame, page, part.install);
@@ -1027,7 +1037,7 @@ function listLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: C
     proceed(frame, page, node.complete);
     if (grows !== growsNot) {
         const values = open ? frame.local(node.receiver) : tail;
-        return growPlace(frame, grows, prefix, values, spread);
+        return growList(frame, grows, prefix, values, spread);
     }
     if (open) {
         return frame.local(node.receiver);

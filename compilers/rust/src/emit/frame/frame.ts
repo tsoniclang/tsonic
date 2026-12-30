@@ -78,6 +78,8 @@ export class Frame {
     readonly owner: uint32;
     readonly storage: List<Home>;
     context: FinalizeAt | null;
+    // The item that a yield hands over while it waits. The sequence ends it, also when it closes.
+    offered: BindingRef | null;
     usesPending: boolean;
     insideFinalizer: boolean;
     boundary: StatementRef | Point | null;
@@ -174,6 +176,7 @@ export class Frame {
         this.storage = move(storage);
 
         this.context = null;
+        this.offered = null;
         this.usesPending = false;
         this.insideFinalizer = false;
         this.boundary = null;

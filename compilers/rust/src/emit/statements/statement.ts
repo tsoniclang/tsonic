@@ -143,6 +143,7 @@ import { Forms } from "../types/typing.js";
 import { finalizerExit, residual, throughFinalizer } from "./finalizers.js";
 import { readStored } from "../values/storage.js";
 import { Growing } from "../frame/frame.js";
+import { growsNot, growsOld } from "../expressions/growth.js";
 
 export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef): void {
     if (!page.body.statement(id).reachable) {
@@ -259,7 +260,7 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
         if (binding.storage.directCallOnly) {
             const source = page.body.expression(initial.expression);
             const fn: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
-            if (is<FunctionValue<Use>>(fn) && rowCount(fn.captures) > 0) {
+            if (is<FunctionValue<Use>>(fn)) {
                 const target = fn.functionId;
                 if (is<Id<ClosureKey>>(target)) {
                     frame.bindDirect(node.binding, initial.expression, target);
@@ -851,7 +852,9 @@ function writeOffer(frame: mut<Frame>, page: Source, id: StatementRef, node: Off
         if (active.context !== contextIndex(page.body, eventAt(page.body, wait.point), frame.context)) {
             continue;
         }
+        frame.offered = active.offer;
         const closing = suspend(frame, page, wait, active);
+        frame.offered = null;
         const policy = page.layout.releasePolicy(page.body.expression(node.value.expression).type);
         const suspension = new YieldValue(delivered, policy, closing);
         frame.statement(suspension);
@@ -916,9 +919,12 @@ function empty(frame: mut<Frame>): Block {
     return frame.end();
 }
 function testStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Store<Use>, place: ExpressionId): void {
+    frame.growing = new Growing(id, place);
     const previous = node.previous;
     if (previous !== null) {
         point(frame, page, previous.old);
+    }
+    if (previous !== null && growsOld(frame, page, node) === growsNot) {
         const old = page.body.binding(previous.saved);
         const observed = page.layout.pointer(old.type, old.mode)
             ? frame.expression(new Address(place, old.mode.mutable(), true))
@@ -927,7 +933,6 @@ function testStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Stor
               : frame.expression(new Cloned(place));
         save(frame, page, previous.saved, observed);
     }
-    frame.growing = new Growing(id, place);
     const value = operand(frame, page, node.value);
     frame.growing = null;
     const grown = frame.tree.expressions.at(value);

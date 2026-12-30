@@ -1,8 +1,16 @@
 import { BindingRef } from "@core/bodies/structure";
-import { type ExpressionKind, Read } from "@core/bodies/expressions";
+import { type ExpressionKind, Literal, Read } from "@core/bodies/expressions";
 import { type borrow, is, type mut } from "@platform/core";
-import type { Invocation } from "@program/targets/control/bodies";
-import { Lend, type Location, MoveValue, SelectOnly, type Suspension, type Use } from "@program/targets/control/events";
+import type { Invocation, Storage } from "@program/targets/control/bodies";
+import {
+    Lend,
+    type Location,
+    MoveValue,
+    SelectOnly,
+    type Suspension,
+    type Use,
+    CopyValue,
+} from "@program/targets/control/events";
 import { projectionPlace } from "../expressions/places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -23,4 +31,45 @@ export function reachPlace(frame: mut<Frame>, page: Source, use: Use, value: Exp
     if (is<Read>(kind) && is<BindingRef>(kind.root)) {
         frame.reachWhole(kind.root);
     }
+}
+
+// Whether a saved number is its source itself: a literal, or a local which never changes and has no address.
+export function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
+    const saved = page.body.binding(temporary);
+    const row = page.body.expression(use.expression);
+    const storage: borrow<Storage> = saved.storage;
+    if (
+        use.convert !== null ||
+        !is<CopyValue>(use.access) ||
+        !saved.type.same(row.type) ||
+        saved.mutable ||
+        saved.mode.mutable() ||
+        storage.addressRequired ||
+        storage.captured ||
+        storage.conditional ||
+        storage.suspended ||
+        storage.escapes ||
+        storage.requiresBacking
+    ) {
+        return false;
+    }
+    if (!page.program.types.kind(row.type).numeric()) {
+        return false;
+    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    if (is<Literal>(kind)) {
+        return true;
+    }
+    if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
+        return false;
+    }
+    const source = page.body.binding(kind.root);
+    return (
+        !source.mutable &&
+        !source.mode.mutable() &&
+        !source.storage.addressRequired &&
+        !source.storage.captured &&
+        !source.storage.replacesInput &&
+        source.type.same(saved.type)
+    );
 }

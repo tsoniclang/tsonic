@@ -566,7 +566,7 @@ export class HeldArms {
             }
         }
         for (let i: uint32 = 0; i < rows.count(); i += 1) {
-            tree.expressions.replace(rows.at(i), new Load(loans.at(i), true));
+            tree.reachThrough(rows.at(i), loans.at(i));
         }
         const run = tree.heldParts.run(ids);
         tree.holds.replace(match, new HeldMatch(run));

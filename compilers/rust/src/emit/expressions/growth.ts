@@ -1,20 +1,40 @@
-import { AppendRange, Cast, Coalesce, Conditional, type Construct } from "@core/bodies/expressions";
+import {
+    AppendRange,
+    Cast,
+    Coalesce,
+    Conditional,
+    type Construct,
+    type Interpolate,
+    type ExpressionKind,
+    Read,
+} from "@core/bodies/expressions";
 import { Store } from "@core/bodies/statements";
-import type { Location, Use } from "@program/targets/control/events";
+import type { Location, Use, Suspension } from "@program/targets/control/events";
 import { kindArray } from "@types/domains/domains";
-import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
+import { BindingRef, type ExpressionRef, type StatementRef } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { IdList } from "@base/identity/list";
-import { Address, Builtin, type Expression, Grown, Vector, Extract, Payload } from "../../tree/expression.js";
-import { smallLiteral } from "../../tree/literal.js";
+import {
+    Address,
+    Builtin,
+    type Expression,
+    Grown,
+    Vector,
+    Extract,
+    Payload,
+    Cloned,
+    TextValue,
+    Variable,
+} from "../../tree/expression.js";
+import { Literal, smallLiteral } from "../../tree/literal.js";
 import { Evaluate, Hold } from "../../tree/statement.js";
 import { type ExpressionId, type Frame, Growing } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { Type } from "../../tree/type.js";
 import { onlyInstalls } from "../cleanup/entries.js";
-import { FieldPath } from "@program/targets/control/events";
+import { Invocation } from "@program/targets/control/bodies";
 
 export const growsNot: uint32 = 0;
 // The value of the store itself. The suffix is appended where the store replaces its place.
@@ -41,18 +61,10 @@ function resultOf(page: Source, from: ExpressionRef, wanted: ExpressionRef): uin
     return growsNot;
 }
 
-// Whether this list may extend the place of the current store. Shared names that store at the leading spread.
-export function growsAt(frame: Frame, page: Source, id: ExpressionRef, node: Construct<Use>): uint32 {
+// The form for a value whose proof names this store.
+function formOf(frame: Frame, page: Source, store: StatementRef | null, id: ExpressionRef): uint32 {
     const growing = frame.growing;
-    if (growing === null || rowCount(node.parts) === 0) {
-        return growsNot;
-    }
-    const first = rowAt(node.parts, 0);
-    if (!is<AppendRange<Use>>(first)) {
-        return growsNot;
-    }
-    const store = eventAt(page.body, first.install).giveTo;
-    if (store === null || store.position !== growing.store.position) {
+    if (growing === null || store === null || store.position !== growing.store.position) {
         return growsNot;
     }
     const row = page.body.statement(store);
@@ -71,6 +83,45 @@ export function growsAt(frame: Frame, page: Source, id: ExpressionRef, node: Con
     return way === growsPlace && (!same || (replacement !== null && !onlyInstalls(page, replacement))) ? growsArm : way;
 }
 
+// Whether this list may extend the place of the current store. Shared names that store at the leading spread.
+export function growsAt(frame: Frame, page: Source, id: ExpressionRef, node: Construct<Use>): uint32 {
+    if (rowCount(node.parts) === 0) {
+        return growsNot;
+    }
+    const first = rowAt(node.parts, 0);
+    return is<AppendRange<Use>>(first) ? formOf(frame, page, eventAt(page.body, first.install).giveTo, id) : growsNot;
+}
+
+// The compound store reads the old text before the other parts. It needs no copy if its text extends the place.
+export function growsOld(frame: Frame, page: Source, node: Store<Use>): uint32 {
+    const previous = node.previous;
+    return previous === null
+        ? growsNot
+        : formOf(frame, page, eventAt(page.body, previous.old).giveTo, node.value.expression);
+}
+
+// Whether this text may extend the place of the current store. Shared names that store where the first part is copied.
+export function growsText(frame: Frame, page: Source, id: ExpressionRef, node: Interpolate<Use>): uint32 {
+    const growing = frame.growing;
+    if (growing === null || rowCount(node.parts) === 0) {
+        return growsNot;
+    }
+    const first: borrow<Use> = rowAt(node.parts, 0);
+    const direct = formOf(frame, page, eventAt(page.body, first.observe).giveTo, id);
+    if (direct !== growsNot) {
+        return direct;
+    }
+    const row = page.body.statement(growing.store);
+    const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(first.expression).kind;
+    if (!is<Store<Use>>(row.kind) || !is<Read>(read) || !is<BindingRef>(read.root)) {
+        return growsNot;
+    }
+    const previous = row.kind.previous;
+    return previous !== null && previous.saved.position === read.root.position
+        ? growsOld(frame, page, row.kind)
+        : growsNot;
+}
+
 function appended(frame: mut<Frame>, target: ExpressionId, name: string, inputs: IdList<Expression>): ExpressionId {
     let args = new IdList<Expression>();
     args.append(frame.expression(new Address(target, true, false)));
@@ -81,14 +132,14 @@ function appended(frame: mut<Frame>, target: ExpressionId, name: string, inputs:
     return frame.expression(new Builtin(name, run, false));
 }
 
-// The leading spread lends the content that grows. Where the place holds a union, that content is one arm of it.
+// The first part tells which content grows. Where the place holds a union, that content is one arm of it.
 export function growFrom(frame: mut<Frame>, value: ExpressionId): void {
     const growing = frame.growing;
-    const loan = frame.tree.expressions.at(value);
-    if (growing === null || !is<Address>(loan)) {
+    if (growing === null) {
         return;
     }
-    const row = frame.tree.expressions.at(loan.place);
+    const loan = frame.tree.expressions.at(value);
+    const row = is<Address>(loan) ? frame.tree.expressions.at(loan.place) : loan;
     if (is<Payload>(row)) {
         const place = frame.expression(new Payload(row.owner, true, row.boxed));
         frame.growing = new Growing(growing.store, place);
@@ -98,75 +149,50 @@ export function growFrom(frame: mut<Frame>, value: ExpressionId): void {
     }
 }
 
-function mayShare(left: Location, right: Location): boolean {
-    const a = left.root;
-    const b = right.root;
-    if (!is<BindingRef>(a) || !is<BindingRef>(b) || a.position !== b.position) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(left.path) && i < rowCount(right.path); i += 1) {
-        const x = rowAt(left.path, i);
-        const y = rowAt(right.path, i);
-        if (is<FieldPath>(x) && is<FieldPath>(y) && x.index !== y.index) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// A range that lends from the place which grows has to be copied before the place changes.
-export function rangeStands(frame: Frame, page: Source, range: AppendRange<Use>): boolean {
+// The content that receives the parts: the place itself, or what an arm takes out of it. All parts are evaluated by now.
+function growTarget(frame: mut<Frame>, way: uint32, empty: ExpressionId): ExpressionId {
     const growing = frame.growing;
-    const source: borrow<Use> = range.source;
-    if (growing === null || source.mode.owned()) {
-        return true;
-    }
-    const row = page.body.statement(growing.store);
-    if (!is<Store<Use>>(row.kind)) {
+    if (growing === null) {
         throw new Error("The grown place needs its store");
     }
-    const target: borrow<Use> = row.kind.place;
-    const place: borrow<Location | null> = target.place;
-    const lent: borrow<Location | null> = source.place;
-    if (place === null || (lent !== null && mayShare(place, lent))) {
-        return false;
+    if (way !== growsArm) {
+        return growing.place;
     }
-    for (let i: uint32 = 0; i < rowCount(source.support); i += 1) {
-        if (mayShare(place, rowAt(source.support, i).backing)) {
-            return false;
-        }
+    let inputs = new IdList<Expression>();
+    inputs.append(frame.expression(new Address(growing.place, true, false)));
+    inputs.append(empty);
+    const taken = new Builtin("std::mem::replace", frame.tree.expressions.run(inputs), false);
+    const content = frame.expression(taken);
+    const whole = frame.fresh();
+    frame.statement(new Hold(whole, content));
+    frame.tree.markWrite(whole);
+    return frame.tree.read(whole);
+}
+
+// The store writes the calls of a grown place. An arm writes them itself and delivers its content.
+function grown(frame: mut<Frame>, way: uint32, target: ExpressionId, calls: IdList<Expression>): ExpressionId {
+    if (way === growsPlace) {
+        const run = frame.tree.expressions.run(calls);
+        return frame.expression(new Grown(run));
     }
-    return true;
+    for (let i: uint32 = 0; i < calls.count(); i += 1) {
+        frame.statement(new Evaluate(calls.at(i)));
+    }
+    return target;
 }
 
 // Appends the parts after the leading spread. The items are saved values. The last range, or the list of the values that were
 // collected first, comes after them.
-export function growPlace(
+export function growList(
     frame: mut<Frame>,
     way: uint32,
     items: IdList<Expression>,
     values: ExpressionId | null,
     spread: string,
 ): ExpressionId {
-    const growing = frame.growing;
-    if (growing === null) {
-        throw new Error("The grown place needs its store");
-    }
-    const place = growing.place;
-    let target = place;
-    if (way === growsArm) {
-        const whole = frame.fresh();
-        const none = frame.tree.expressions.run(new IdList<Expression>());
-        const empty = frame.expression(new Vector(none, false));
-        let inputs = new IdList<Expression>();
-        inputs.append(frame.expression(new Address(place, true, false)));
-        inputs.append(empty);
-        const taken = new Builtin("std::mem::replace", frame.tree.expressions.run(inputs), false);
-        const content = frame.expression(taken);
-        frame.statement(new Hold(whole, content));
-        frame.tree.markWrite(whole);
-        target = frame.tree.read(whole);
-    }
+    const none = frame.tree.expressions.run(new IdList<Expression>());
+    const empty = frame.expression(new Vector(none, false));
+    const target = growTarget(frame, way, empty);
     let calls = new IdList<Expression>();
     for (let i: uint32 = 0; i < items.count(); i += 1) {
         let inputs = new IdList<Expression>();
@@ -179,14 +205,44 @@ export function growPlace(
         inputs.append(values);
         calls.append(appended(frame, target, spread, inputs));
     }
-    if (way === growsPlace) {
-        const run = frame.tree.expressions.run(calls);
-        return frame.expression(new Grown(run));
+    return grown(frame, way, target, calls);
+}
+
+// One evaluated part of a text, as a loan of a text or as a value that prints itself.
+export function textPart(frame: mut<Frame>, value: ExpressionId, text: boolean, final: boolean): ExpressionId {
+    const row = frame.tree.expressions.at(value);
+    if (is<TextValue>(row)) {
+        return frame.expression(new TextValue(row.text, false));
     }
-    for (let i: uint32 = 0; i < calls.count(); i += 1) {
-        frame.statement(new Evaluate(calls.at(i)));
+    if (is<Cloned>(row) && text && final) {
+        return frame.expression(new Address(row.value, false, false));
     }
-    return target;
+    if (is<Literal>(row)) {
+        return value;
+    }
+    let read = value;
+    if (!is<Variable>(row)) {
+        const saved = frame.fresh();
+        frame.statement(new Hold(saved, value));
+        read = frame.tree.read(saved);
+    }
+    return text ? frame.expression(new Address(read, false, false)) : read;
+}
+
+export function growText(frame: mut<Frame>, way: uint32, parts: IdList<Expression>): ExpressionId {
+    const empty = frame.expression(new TextValue("", true));
+    const target = growTarget(frame, way, empty);
+    let calls = new IdList<Expression>();
+    for (let i: uint32 = 0; i < parts.count(); i += 1) {
+        const part = parts.at(i);
+        const text = is<Address | TextValue>(frame.tree.expressions.at(part));
+        let inputs = new IdList<Expression>();
+        inputs.append(part);
+        calls.append(
+            appended(frame, target, text ? "tsonic_runtime::Text::extend" : "tsonic_runtime::Text::append", inputs),
+        );
+    }
+    return grown(frame, way, target, calls);
 }
 
 export const spreadList = "tsonic_runtime::list::spread_list";

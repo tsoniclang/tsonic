@@ -188,6 +188,11 @@ export class Tree {
         return is<Binary>(row) && row.operator.compares() && this.quiet(row.left) && this.quiet(row.right);
     }
 
+    // A held arm lends its parts at once. A place that named such a part is reached through that loan.
+    reachThrough(this: mut<Tree>, place: Id<Expression>, loan: Id<Expression>): void {
+        this.expressions.replace(place, new Load(loan, true));
+    }
+
     observedName(id: Id<Binding>): boolean {
         return this.observed.lookup(id.position, 0) !== null;
     }

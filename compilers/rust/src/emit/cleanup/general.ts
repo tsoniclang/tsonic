@@ -8,6 +8,7 @@ import {
     Field as Member,
     Part,
     Payload,
+    Variable,
 } from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
 import { AsyncSequence, SequenceBody, Task } from "@program/targets/control/bodies";
@@ -128,6 +129,10 @@ function reached(tree: Tree, place: ExpressionId): boolean {
     const row = tree.expressions.at(place);
     if (is<Member>(row)) {
         return tree.isReference(row.object) || reached(tree, row.object);
+    }
+    if (is<Variable>(row)) {
+        // A captured name is a field of the environment that the call lends.
+        return tree.bindings.at(row.name).capture !== null;
     }
     return is<Element | Part | Load | Payload | Extract>(row);
 }

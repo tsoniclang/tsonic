@@ -1,7 +1,9 @@
+import { Declare, type StatementKind } from "@core/bodies/statements";
+import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
 import type { Dispatch } from "@program/targets/selection/dispatch";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Input } from "@core/storage/signature";
-import { Host } from "@program/targets/control/bodies";
+import { Host, type Invocation } from "@program/targets/control/bodies";
 import type { ClosureId, ClosureKey, DeliveryKey } from "@core/storage/key";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
@@ -11,8 +13,9 @@ import type { Selection } from "@program/targets/control/select";
 import { kindCallable, kindInterface, kindTask, steps } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32, move } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
+import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 
 export function environmentName(id: ClosureId): string {
     return concat("Captures", decimal(id.position));
@@ -40,6 +43,39 @@ export function functionStorage(program: Program, selected: Selection, type: Typ
         selected.facts.outside.crosses(type) ||
         !ordinary(program, type)
     );
+}
+
+// The arrows whose every use is a direct call. Such an environment is a struct of its own and never a value of the function type.
+function calledOnly(selected: Selection): PairIndex {
+    let found = new PairIndex();
+    const host = new Host();
+    for (let i: uint32 = 0; i < selected.facts.bodies.count; i += 1) {
+        if (!selected.facts.index.body(i)) {
+            continue;
+        }
+        const body = selected.body(i, host);
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            const binding = rowAt(body.bindings, j);
+            const declaration = binding.declaration;
+            if (!binding.storage.directCallOnly || declaration === null) {
+                continue;
+            }
+            const row: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(declaration).kind;
+            if (!is<Declare<Use>>(row)) {
+                continue;
+            }
+            const initial: borrow<Use | null> = row.initial;
+            if (initial === null) {
+                continue;
+            }
+            const value: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(initial.expression).kind;
+            const target = is<FunctionValue<Use>>(value) ? value.functionId : null;
+            if (is<Id<ClosureKey>>(target)) {
+                found.insert(target.position, 0, 1);
+            }
+        }
+    }
+    return move(found);
 }
 
 export class Environments {
@@ -88,6 +124,9 @@ export class Environments {
             }
         }
         const host = new Host();
+        const direct = calledOnly(selected);
+        // The arrows that own another function value, with the type of that value.
+        let holders = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(selected.facts.demand); i += 1) {
             const key = rowAt(selected.facts.demand, i).subject;
             if (is<Id<DeliveryKey>>(key)) {
@@ -113,6 +152,7 @@ export class Environments {
             }
             const type = program.closure(key).type;
             this.variants.insert(type.position, key.position, 1);
+            const stored = direct.lookup(key.position, 0) === null;
             for (let j: uint32 = 0; j < rowCount(captures); j += 1) {
                 const capture = rowAt(captures, j);
                 if (capture.content.owned() && selected.facts.needsExecutorRelease(capture.type)) {
@@ -120,8 +160,13 @@ export class Environments {
                 }
                 const binding = body.binding(rowAt(body.signature.captures, j));
                 if (binding.mutable || capture.content.mutable() || binding.storage.changedAfterCapture) {
-                    this.mutable.replace(type.position, 1);
                     this.changers.insert(key.position, 0, 1);
+                    if (stored) {
+                        this.mutable.replace(type.position, 1);
+                    }
+                }
+                if (capture.content.owned() && program.types.kind(capture.type).same(kindCallable)) {
+                    holders.insert(key.position, capture.type.position, 1);
                 }
                 const plain =
                     capture.content.read() &&
@@ -133,7 +178,9 @@ export class Environments {
                     selected.facts.contents.containsLoan(capture.type)
                 ) {
                     this.scope(number, true);
-                    this.borrowed.replace(type.position, 1);
+                    if (stored) {
+                        this.borrowed.replace(type.position, 1);
+                    }
                 }
             }
         }
@@ -143,6 +190,18 @@ export class Environments {
         let changed = true;
         while (changed) {
             changed = false;
+            // A changing function is called through a changing loan, so the arrow that owns it changes its environment.
+            for (let i: uint32 = 0; i < holders.count(); i += 1) {
+                const key = holders.leftAt(i);
+                if (this.mutable.at(holders.rightAt(i)) === 0 || this.changers.lookup(key, 0) !== null) {
+                    continue;
+                }
+                this.changers.insert(key, 0, 1);
+                if (direct.lookup(key, 0) === null) {
+                    this.mutable.replace(program.closure(new Id<ClosureKey>(key)).type.position, 1);
+                }
+                changed = true;
+            }
             for (let i: uint32 = 0; i < dispatch.callableCount(); i += 1) {
                 const from = dispatch.supplierType(i).position;
                 const to = dispatch.seenType(i).position;

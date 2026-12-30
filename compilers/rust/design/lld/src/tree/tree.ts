@@ -126,6 +126,12 @@ export class Tree {
         design();
     }
 
+    /** [lld] Make a place that named a part of a held arm the target of the loan of that part. Called once by emit/frame/arms when
+     * the held match is settled, before anything is printed. */
+    reachThrough(this: mut<Tree>, place: Id<Expression>, loan: Id<Expression>): void {
+        design();
+    }
+
     localName(id: Id<Binding>): LocalName | null {
         design();
     }

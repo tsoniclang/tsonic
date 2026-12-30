@@ -77,6 +77,17 @@ impl Text {
         }
         *self = join(&[self, part]);
     }
+
+    // Writes a number, a truth value or a character without a text of its own.
+    #[inline]
+    pub fn append(&mut self, part: impl fmt::Display) {
+        if let Storage::Whole(data) = &mut self.0 {
+            if let Some(buffer) = Arc::get_mut(data) {
+                return fmt::Write::write_fmt(buffer, format_args!("{part}")).unwrap();
+            }
+        }
+        *self = Self::from(format!("{self}{part}"));
+    }
 }
 
 impl From<String> for Text {
@@ -121,6 +132,12 @@ fn growing_preserves_retained_text() {
     let previous = text.clone();
     text.extend(previous.as_str());
     for _ in 0..1000 { text.extend("π"); }
+    let kept = text.clone();
+    text.append(5);
+    text.append(true);
+    assert_eq!(text.as_str(), format!("{kept}5true"));
+    text = previous.clone();
+    text.extend(&kept[previous.len()..]);
     assert_eq!(previous.as_str(), "λ😀");
     assert_eq!(text.as_str(), format!("λ😀λ😀{}", "π".repeat(1000)));
 }

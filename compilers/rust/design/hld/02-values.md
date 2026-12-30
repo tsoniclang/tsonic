@@ -271,7 +271,15 @@ The form follows the way from the value of the store to the granted list. Shared
 
 - **The list stands elsewhere**, for example inside of another list. It is copied.
 
-A range that is not the last part is copied into a new list together with the parts after it, since these can change the range. That list is appended as a whole. The same holds for a last range that lends from the place itself, as `const rest = xs.slice(1); xs = [...xs, ...rest]`: the backing of the loan, `Use.support`, tells it. Where the place holds a union, such as `int32[] | null`, the content that grows is the arm which the spread lends. A place that can still be empty, such as a part of an object under construction, is copied.
+A range that is not the last part is copied into a new list together with the parts after it, since these can change the range. That list is appended as a whole. The last range is lent directly: a construction with a part that lends from the place itself has no permission (shared `bodies.md`, `Event.giveTo`). Where the place holds a union, such as `int32[] | null`, the content that grows is the arm which the spread lends. A place that can still be empty, such as a part of an object under construction, is copied: no address of its content can be written.
+
+A text uses the same three forms. `Event.giveTo` stands at the copy of its first part, and at `Store.previous.old` in the compound form, whose saved copy then disappears. Each other part is evaluated into a name, or stays a literal. A text part is lent, and a number, truth value or character prints itself into the buffer:
+
+      s = s + f() + "!";        let a = f()?; Text::extend(&mut s, &a); Text::extend(&mut s, "!");
+      s += `${n}/`;             Text::append(&mut s, n); Text::extend(&mut s, "/");
+      s = c ? s + "q" : "";     s = if c { let mut v = std::mem::replace(&mut s, Text::literal("")); Text::extend(&mut v, "q"); v } else { Text::literal("") };
+
+`extend` and `append` write into the buffer if the text is its only owner, and otherwise make a new one. A text that is only the first part of a larger text in another arm is copied, since the parts after it can still fail.
 
 ### Scalar text
 

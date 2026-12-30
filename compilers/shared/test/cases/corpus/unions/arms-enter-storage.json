@@ -15,6 +15,34 @@
           ]
         }
       ]
+    },
+    {
+    "rule": "A call that gives only null runs also where its result becomes a union",
+    "cases": [
+      { "name": "with-a-text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 40 }] },
+      { "name": "with-several-values", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 40 }] },
+      { "name": "in-a-choice", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 40 }] },
+      { "name": "in-a-local", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 40 }] },
+      { "name": "as-an-argument", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 40 }] }
+    ]
+  },
+    {
+      "rule": "An optional value becomes one of the arms of a larger union.",
+      "cases": [
+        {
+          "name": "a-text-or-a-number",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "4 b none"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

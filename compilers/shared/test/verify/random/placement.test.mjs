@@ -208,7 +208,7 @@ test("a later spread can read the same list, including through a slice", async (
     );
 });
 
-test("only the verified leading spread names its selected store, including nested arms", async () => {
+test("only the verified leading spread or first text part names its selected store, including nested arms", async () => {
     const trace = await runner();
     const api = await client;
     const prefix =
@@ -222,6 +222,7 @@ test("only the verified leading spread names its selected store, including neste
         ["a ? [...xs,1] : [...ys,2]", "+-"],
         ["a ? [...ys,1] : b ? [...xs,2] : [...ys,3]", "-+-"],
         ["a ? [...xs,1] : [...xs,2]", "++"],
+        ["[...[...xs,1],2]", "--"],
     ];
     const errors = [];
     for (const [rhs, expected] of cases) {
@@ -232,6 +233,51 @@ test("only the verified leading spread names its selected store, including neste
             }
         } catch (error) {
             errors.push({ rhs, error: String(error) });
+        }
+    }
+    const texts = [
+        ['s=s+"x"', "*"],
+        ["s+=part()", "*"],
+        ['s=s+part()+"y"', "*"],
+        ["s=`${s}${n}`", "*"],
+        ['s=(s+part())+"y"', "*"],
+        ['s=b?s+"q":""', "*"],
+        ['s=b?s+"q":t+"q"', "*="],
+        ['s=b?s:s+"q"', "*"],
+        ['s=(b?s:t)+"q"', "="],
+        ['s=(b?s+"1":t)+part()', "=*"],
+        ['s=`${s+"1"}${part()}`', "*"],
+        ["s=s+s", "="],
+        ["const v:borrow<string>=s; s=s+v", "="],
+        ["const v:borrow<string>=t; s=s+v", "*"],
+        ["a[0]+=a[1]", "="],
+        ["a[0]+=t", "*"],
+        ["const rest=a.slice(1); a=[...a,...rest]", "--"],
+        ["const rest:borrow<string[]>=a; a=[...a,...rest]", "--"],
+        ['const l=["q"]; const rest=l.slice(1); a=[...a,...rest]', "+-"],
+        ["w.out+=t", "*"],
+        ['s="x"+s', "="],
+        ['t=s+"x"', "="],
+        ["s=s+change(s)", "="],
+        ["s=s+read(s)", "*"],
+        ['w.out=w.out+"x"', "*"],
+        ['w.out+="x"', "*"],
+        ['a[0]+="x"', "*"],
+        ["w.out=w.out+w.out", "="],
+    ];
+    const names =
+        'function part():string { return "y"; } function read(v:string):string { return v; } ' +
+        'function change(v:mut<string>):string { v="z"; return "y"; } ' +
+        "export function f(b:boolean,n:int32,w:mut<{out:string}>,a:mut<string[]>):void " +
+        '{ let s="a"; let t="b"; ';
+    for (const [statement, expected] of texts) {
+        try {
+            const actual = trace(names + statement + "; }", program => api.growthTrace(program, false));
+            if (actual !== expected) {
+                errors.push({ statement, expected, actual });
+            }
+        } catch (error) {
+            errors.push({ statement, error: String(error) });
         }
     }
     assert.deepEqual(errors, []);

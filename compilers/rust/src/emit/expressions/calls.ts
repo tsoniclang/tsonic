@@ -61,7 +61,7 @@ import { IdList } from "@base/identity/list";
 import { Forms } from "../types/typing.js";
 import { stable } from "../values/constant.js";
 import { kindUnion } from "@types/domains/domains";
-import type { ArrowForm } from "../../tree/type.js";
+import { ArrowForm } from "../../tree/type.js";
 import type { Run } from "../../tree/run.js";
 
 // A union has no pointer form, so its read input still names the place of the
@@ -318,6 +318,13 @@ export function invoke(
     }
     const callee: borrow<Use | null> = call.callee;
     const closure = directClosure(frame, page, call);
+    if (closure !== null && rowCount(page.layout.selection.environment(closure)) === 0) {
+        const native = new ArrowForm(true, "pointer", false, false, false);
+        const run = frame.tree.expressions.run(values);
+        const given = frame.tree.expressions.at(target);
+        const item = is<Address>(given) ? given.place : target;
+        return throughValue(frame, page, item, run, new CallForm(native, invocation.fails ? true : null));
+    }
     if (closure !== null && callee !== null) {
         const type = page.program.closure(closure).type;
         let receiver = target;

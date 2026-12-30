@@ -23,6 +23,7 @@ import {
     Cloned,
     Element,
     Extract,
+    Field,
     Filled,
     Global,
     IfValue,
@@ -219,6 +220,19 @@ export function coercedItem(page: Source, type: TypeId): boolean {
     return kind.same(kindInterface) || kind.same(kindCallable);
 }
 
+// Whether the use reads a field that holds a changing loan. Such a loan does not copy.
+function changingField(page: Source, use: Use): boolean {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    if (!is<Projection<Use>>(kind) || !is<Member>(kind.part)) {
+        return false;
+    }
+    const fields = page.program.fieldsOf(page.body.expression(kind.base.expression).type);
+    if (fields === null) {
+        return false;
+    }
+    return page.program.field(page.program.at(fields, kind.part.position)).content.mutable();
+}
+
 export function readAddress(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
     if (frame.tree.isReference(value)) {
         return true;
@@ -232,7 +246,8 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
             return false;
         }
         const member = page.program.field(page.program.at(fields, kind.part.position));
-        return page.layout.pointer(member.type, member.content);
+        // A selected place has followed the address already.
+        return page.layout.pointer(member.type, member.content) && !is<Load>(frame.tree.expressions.at(value));
     }
     if (!is<Call<Use, Invocation>>(kind)) {
         return false;
@@ -422,8 +437,18 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         if (saved !== null && page.body.binding(saved).mode.owned()) {
             return selectedPlace;
         }
-        if (!is<Immediate>(use.activation) || readAddress(frame, page, use, selectedPlace)) {
+        if (!is<Immediate>(use.activation)) {
             return selectedPlace;
+        }
+        if (readAddress(frame, page, use, selectedPlace)) {
+            // A local that takes the changing loan of a field would move it out of its owner.
+            // So would a reading loan. A direct argument is lent again by Rust itself.
+            const direct = saved === null && use.mode.mutable();
+            if (direct || !is<Field>(frame.tree.expressions.at(selectedPlace)) || !changingField(page, use)) {
+                return selectedPlace;
+            }
+            const content = frame.tree.dereference(selectedPlace);
+            return borrowPlace(frame, page, use, content, true);
         }
         if (!page.layout.pointer(expression.type, use.mode)) {
             return selectedPlace;
@@ -488,7 +513,7 @@ export function bindValue(
     authored: boolean,
 ): void {
     const source = frame.tree.expressions.at(value);
-    const callable = is<NativeFunction>(source) && source.form.pointer;
+    const callable = is<NativeFunction>(source) && source.form.pointer && frame.directTarget(id) === null;
     const none = is<Optional>(source) && source.value === null;
     const binding = page.body.binding(id);
     const kind = page.program.types.kind(binding.type);
