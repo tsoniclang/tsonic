@@ -17,6 +17,7 @@ import type { Types } from "../formation/formation.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import {
     type ThreadCapability,
+    type PlainCapability,
     type TransferCapability,
     copyable,
     implicitlyCopyable,
@@ -58,10 +59,14 @@ export function joinAbsence(
     design();
 }
 
-// [lld] Project only a stated Send or Sync from the same lexical facts as the storage
+// [lld] Project a guaranteed capability from lexical facts, including the elementary storage
 // grants. Structural thread derivation, trusted classes and method obligations stay in
 // signatures/types/threads.
-export function assumesThread(types: Types, subject: Subject, capability: ThreadCapability): boolean {
+export function assumes(
+    types: Types,
+    subject: Subject,
+    right: CopyRequirement | PlainCapability | ThreadCapability,
+): boolean {
     design();
 }
 
