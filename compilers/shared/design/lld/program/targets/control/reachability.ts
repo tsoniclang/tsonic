@@ -5,12 +5,15 @@
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Verified } from "../../../core/bodies/verified.js";
-import type { Start } from "../../../core/bodies/release.js";
+import type { ClosingId, RouteId, Start, StartId } from "../../../core/bodies/release.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { LoopId } from "../../../core/storage/marks.js";
 import type { mut, uint32 } from "../../../platform/core.js";
 import type { Outline } from "../../rows/outline.js";
 import type { Occurrence, Point, StatementRef } from "../../../core/bodies/structure.js";
+import type { List } from "../../../platform/list.js";
+import type { Actions } from "./exits.js";
+import type { Landings } from "./signals.js";
 import type { Observations } from "./observations.js";
 
 /** [lld]
@@ -115,5 +118,34 @@ export function completionPoint(code: Verified, id: OperationId): Point {
  * continuation still requires any non-static input.
  */
 export function taskPrefix(view: Observations): StatementRef | Point | null {
+    design();
+}
+
+/** [lld] Return the pending close points from innermost to outermost in the selected body. */
+export function closings(view: Observations, first: ClosingId | null): List<Point> {
+    design();
+}
+
+/** [lld] A resumed transfer with no work of its own has no local prefix before its saved route. */
+export function prelude(code: Verified, id: StartId, route: RouteId): boolean {
+    design();
+}
+
+/** [lld] A failure start is available exactly when its selected operation can fail. */
+export function selectedStart(view: Observations, start: Start): boolean {
+    design();
+}
+
+/** [lld]
+ * Select reachable waits and the work belonging to their continuations.
+ * Seed with the published starts outside waits. Use the same failure
+ * decision as the outcome, follow linked continuations, saved destinations
+ * and action chains including selected failed ends. A start inside a wait
+ * depends on that wait. A catch block is entered only from a selected
+ * arrival in its surrounding context. Its normal completion cannot
+ * create a finalizer case by itself. A cycle cannot make itself reachable.
+ * Index the reachable cases by the original checked wait identity.
+ */
+export function selectedWaits(view: Observations, actions: Actions, landings: Landings): Uint32Vector {
     design();
 }

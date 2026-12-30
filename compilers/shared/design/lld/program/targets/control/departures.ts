@@ -51,12 +51,7 @@ import type { Observations } from "./observations.js";
  * Keep the entry positions of the checked continuation run, including
  * positions with no selected arrival. Such an entry has no local work.
  * Publish interior cases only for waits a selected transfer can enter.
- * Seed with the published starts outside waits. Use the same failure
- * decision as the outcome, follow linked continuations, saved destinations
- * and action chains including selected failed ends. A start inside a wait
- * depends on that wait. A catch block is entered only from a selected
- * arrival in its surrounding context. Its normal completion cannot
- * create a finalizer case by itself. A cycle cannot make itself reachable.
+ * Use the same selected starts as the wait reachability calculation.
  * Number suspension cases in the published order. Validate the complete
  * checked groups and frame links before projecting any away.
  * An inner finalizer saves its own destination without replacing a live
