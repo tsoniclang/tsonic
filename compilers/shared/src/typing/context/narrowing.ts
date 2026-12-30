@@ -88,6 +88,94 @@ export class Union implements Merge<Region, Subject>, Passage<Region, Subject> {
         return this.types.predicate(new Together(terms));
     }
 
+    // The common premises are already recorded by TypeBounds.join.
+    private residue(this: mut<Union>, subject: Subject, other: Subject): TypeId | null {
+        const count = rowCount(this.types.bounds.conditions(subject));
+        const shared = rowCount(this.types.bounds.conditions(other));
+        if (count === 0 || !this.admit(count) || !this.admit(shared)) {
+            return null;
+        }
+        let omit = new PairIndex();
+        for (let i: uint32 = 0; i < shared; i += 1) {
+            omit.insert(rowAt(this.types.bounds.conditions(other), i).predicate.position, 0, 0);
+        }
+        let remaining = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const term = rowAt(this.types.bounds.conditions(subject), i).predicate;
+            if (omit.lookup(term.position, 0) === null) {
+                remaining.append(term);
+            }
+        }
+        if (remaining.count() < 2) {
+            return remaining.count() === 0 ? null : remaining.at(0);
+        }
+        const terms = this.types.list(remaining);
+        return this.types.predicate(new Together(terms));
+    }
+
+    private alternatives(this: mut<Union>, predicate: TypeId, result: mut<IdList<TypeRow>>): boolean {
+        let pending = new IdList<TypeRow>();
+        let visited = new PairIndex();
+        pending.append(predicate);
+        while (pending.count() !== 0) {
+            const id = pending.pop();
+            if (visited.insert(id.position, 0, 0) !== null) {
+                continue;
+            }
+            const term = this.types.at(id).shape;
+            if (!is<Either>(term)) {
+                result.append(id);
+                continue;
+            }
+            const terms = term.terms;
+            if (!this.admit(terms.count)) {
+                return false;
+            }
+            for (let i = terms.count; i > 0; i -= 1) {
+                pending.append(this.types.argument(terms, i - 1));
+            }
+        }
+        return true;
+    }
+
+    private sameType(this: mut<Union>, left: SubjectId, right: SubjectId): SubjectId | null {
+        const a = this.types.bounds.subject(left);
+        const b = this.types.bounds.subject(right);
+        const one = this.residue(a, b);
+        if (one === null) {
+            return this.reports.stopped() ? null : left;
+        }
+        const two = this.residue(b, a);
+        if (two === null) {
+            return this.reports.stopped() ? null : right;
+        }
+        let arms = new IdList<TypeRow>();
+        let extra = new IdList<TypeRow>();
+        if (!this.alternatives(one, arms) || !this.alternatives(two, extra)) {
+            return null;
+        }
+        let known = new PairIndex();
+        const before = arms.count();
+        for (let i: uint32 = 0; i < before; i += 1) {
+            known.insert(arms.at(i).position, 0, 0);
+        }
+        for (let i: uint32 = 0; i < extra.count(); i += 1) {
+            if (known.lookup(extra.at(i).position, 0) === null) {
+                arms.append(extra.at(i));
+            }
+        }
+        if (arms.count() === before) {
+            return left;
+        }
+        if (arms.count() === extra.count()) {
+            return right;
+        }
+        const site = rowAt(this.types.bounds.conditions(a), 0).site;
+        const terms = this.types.list(arms);
+        const alternative = new Assumption(this.types.predicate(new Either(terms)), site);
+        return this.types.bounds.join(left, right, subjectType(a), false, alternative);
+    }
+
     private alternative(this: mut<Union>, left: SubjectId, right: SubjectId): Assumption | null {
         const a = this.types.bounds.subject(left);
         const b = this.types.bounds.subject(right);
@@ -123,6 +211,9 @@ export class Union implements Merge<Region, Subject>, Passage<Region, Subject> {
         const covering = this.types.bounds.covering(left, right);
         if (covering !== null) {
             return covering;
+        }
+        if (subjectType(this.types.bounds.subject(left)).same(subjectType(this.types.bounds.subject(right)))) {
+            return this.sameType(left, right);
         }
         let arms = new IdList<TypeRow>();
         arms.append(subjectType(this.types.bounds.subject(left)));
