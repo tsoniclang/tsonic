@@ -67,6 +67,40 @@ function compile(text, driver = null) {
     return (name = "run") => ({ ...readBody(api, select(name)), source: text });
 }
 
+test("finalizer fallthrough keeps precisely the waits that selected interface calls can enter", () => {
+    for (const caught of [false, true]) {
+        for (const fails of [false, true]) {
+            const body = compile(`
+            interface Maker<T> { make(n: int32): origins<T, never>; }
+            class Local implements Maker<int32> {
+                constructor() {}
+                make(n: int32): int32 {
+                    ${fails ? 'if (n < 0) throw new Error("input");' : ""}
+                    return n;
+                }
+            }
+            export function run(n: int32): int32 {
+                const job: Maker<int32> = new Local();
+                let result: int32 = 0;
+                try { result = job.make(n); }
+                ${caught ? "catch (e) { result = -1; }" : ""}
+                finally { result += 1; }
+                return result;
+            }
+        `)();
+            const region = body.named("protected")[0].value;
+            const finalizer = body.statements[region.finalizer.position].value;
+            const rows = [body.event(finalizer.fallthrough).outcomes.value].flat();
+            assert.equal(rows.length, fails ? 2 : 1);
+            const entries = [body.event(finalizer.enter).outcomes.value].flat();
+            for (const row of rows) {
+                const wait = row.context.waiting[0];
+                assert.deepEqual(entries[wait.entry].context, row.context);
+            }
+        }
+    }
+});
+
 function enteredAt(body, arrival) {
     assert.equal(api.variantArrival(arrival), "FinalizeAt");
     const destination = arrival.value;

@@ -1,4 +1,6 @@
 import { coversSignals, proofOnly, protect, Reachability } from "./reachability.js";
+import { Graph } from "../../../base/order/graph.js";
+import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Id } from "../../../base/identity/id.js";
 import { zeros, Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Edge, wayFailed } from "../../../core/bodies/edge.js";
@@ -23,6 +25,8 @@ import {
     Possible,
     Replace,
     ResumeWaiting,
+    type Route,
+    Select,
     type RouteId,
     Shorten,
     Start,
@@ -70,6 +74,7 @@ import {
     Choose,
     Loop as Repeat,
     Produce,
+    Protect,
     Start as StartProducer,
     Yield,
 } from "../../../core/operations/control.js";
@@ -77,7 +82,16 @@ import type { OperationId, OperationRow } from "../../../core/operations/operati
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { LoopId } from "../../../core/storage/marks.js";
 import type { Operand, Place } from "../../../core/storage/place.js";
-import { type borrow, Error, is, move, type origins, type owned, type uint32 } from "../../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    is,
+    move,
+    type mut,
+    type origins,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { type Fault, faultConversionRange, arithmeticFault } from "../../../types/domains/operators.js";
 import { ownedPassing, sameTypeId, type TypeId } from "../../../types/rows/type-rows.js";
@@ -507,12 +521,183 @@ function immediate(view: Observations, ready: ReadyTasks, op: OperationId): Imme
     return new ImmediateProducer(new ExpressionRef(view.owner, call.position), body, at.requiresInlineResume);
 }
 
+function selectedStart(view: Observations, start: Start): boolean {
+    const site = start.site;
+    return (
+        !is<Edge>(site) ||
+        !site.way.same(wayFailed) ||
+        view.selected.failures.operation(view.program, view.number, site.operation)
+    );
+}
+
+// In outline order a child follows its parent. Inside a finalizer the
+// incoming wait itself is the dependency, even if a catch surrounds it.
+function enclosingHandlers(code: Verified, blocks: Outline): Uint32Vector {
+    let handlers = zeros(blocks.count());
+    for (let i: uint32 = 1; i < blocks.count(); i += 1) {
+        const owner = new Id<OperationRow>(blocks.owner(i) - 1);
+        const operation = code.body.row(owner).operation;
+        if (is<Protect>(operation) && blocks.inside(owner) !== i) {
+            if (operation.finalizer === null || !blocks.last(i)) {
+                handlers.replace(i, owner.position + 1);
+            }
+        } else {
+            handlers.replace(i, handlers.at(blocks.spot(owner).block));
+        }
+    }
+    return move(handlers);
+}
+
+function startBlock(blocks: Outline, start: Start): uint32 {
+    const site = start.site;
+    if (is<Edge | Suspend>(site)) {
+        return blocks.spot(site.operation).block;
+    }
+    if (is<Replace>(site)) {
+        return blocks.spot(site.write).block;
+    }
+    if (is<Shorten>(site)) {
+        return blocks.spot(site.call).block;
+    }
+    return is<Empty>(site) ? site.block.position : 0;
+}
+
+class CatchEntries {
+    private contexts: PairIndex;
+    private entries: PairIndex;
+
+    constructor() {
+        this.contexts = new PairIndex();
+        this.entries = new PairIndex();
+    }
+
+    node(
+        this: mut<CatchEntries>,
+        links: mut<Graph>,
+        protect: uint32,
+        wait: WaitingId | null,
+        close: ClosingId | null,
+    ): uint32 {
+        const n = this.contexts.count();
+        const context =
+            this.contexts.insert(wait === null ? 0 : wait.position + 1, close === null ? 0 : close.position + 1, n) ??
+            n;
+        const next = links.count();
+        const known = this.entries.insert(protect, context, next);
+        if (known !== null) {
+            return known;
+        }
+        links.addNode();
+        return next;
+    }
+}
+
+// A checked failure that disappeared at selection cannot enter a finalizer.
+// Interior starts, continuations and failed ends only run through their incoming transfer.
+function selectedWaits(view: Observations, actions: Actions, landings: Landings): Uint32Vector {
+    const code: borrow<Verified> = view.code;
+    const routes = code.waitingCount();
+    if (routes === 0) {
+        return zeros(0);
+    }
+    const steps = routes + code.routeCount();
+    let links = new Graph(steps + code.actionCount());
+    const blocks: borrow<Outline> = view.homes.outline;
+    const handlers = enclosingHandlers(code, blocks);
+    let catches = new CatchEntries();
+    const root = links.count();
+    links.addNode();
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const id = new Id<Start>(i);
+        const answer = code.answer(id);
+        const start = code.start(id);
+        if (
+            !is<Possible>(answer) ||
+            is<FailedEnd>(start.site) ||
+            landings.continued(id) ||
+            view.homes.initial.owner(id) !== null ||
+            !selectedStart(view, start)
+        ) {
+            continue;
+        }
+        const route = routes + answer.route.position;
+        const waiting = start.waiting;
+        const handler = handlers.at(startBlock(blocks, start));
+        const origin =
+            handler !== 0
+                ? catches.node(links, handler - 1, waiting, start.closing)
+                : waiting === null
+                  ? root
+                  : waiting.position;
+        links.connect(origin, route);
+    }
+    for (let i: uint32 = 0; i < code.routeCount(); i += 1) {
+        const id = new Id<Route>(i);
+        const route = code.route(id);
+        const from = routes + i;
+        const first = route.first;
+        if (first !== null) {
+            links.connect(from, steps + first.position);
+        }
+        const next = landings.next(id);
+        const to = route.to;
+        if (next !== null) {
+            const answer = code.answer(next);
+            if (is<Possible>(answer)) {
+                links.connect(from, routes + answer.route.position);
+            }
+        } else if (is<Handler>(to)) {
+            const context = code.arrival(id);
+            const catchAt = catches.node(links, to.protect.position, context.waiting, context.closing);
+            links.connect(from, catchAt);
+        } else if (is<Finalizer>(to)) {
+            links.connect(from, to.waiting.position);
+            links.connect(to.waiting.position, routes + code.waiting(to.waiting).resume.position);
+        } else if (is<ResumeWaiting>(to)) {
+            links.connect(from, routes + code.waiting(to.waiting).resume.position);
+        }
+    }
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const id = new Id<Action>(i);
+        const action = code.action(id);
+        const from = steps + i;
+        const next = action.then;
+        if (next !== null) {
+            links.connect(from, steps + next.position);
+        }
+        const work = action.work;
+        if (is<Select>(work)) {
+            const yes = work.yes;
+            const no = work.no;
+            if (yes !== null) {
+                links.connect(from, steps + yes.position);
+            }
+            if (no !== null) {
+                links.connect(from, steps + no.position);
+            }
+        }
+        const failure = action.failure;
+        if (is<Possible>(failure) && actions.fails(id)) {
+            links.connect(from, routes + failure.route.position);
+        }
+    }
+    let live = zeros(links.count());
+    live.replace(root, 1);
+    links.spread(live);
+    let waits = new Uint32Vector(routes);
+    for (let i: uint32 = 0; i < routes; i += 1) {
+        waits.append(live.at(i));
+    }
+    return move(waits);
+}
+
 export class Departures {
     readonly owners: origins<SignalOwners, view>;
     readonly view: borrow<Observations, view>;
     readonly actions: Actions;
     readonly canSuspend: boolean;
     private readonly ready: borrow<ReadyTasks, ready>;
+    private readonly waits: Uint32Vector;
     private readonly outline: Destinations;
     readonly entryCount: uint32;
     private readonly entries: Uint32Vector;
@@ -598,6 +783,7 @@ export class Departures {
                 }
             }
         }
+        this.waits = selectedWaits(view, actions, landings);
         this.owners = move(owners);
         this.actions = move(actions);
         this.view = view;
@@ -690,12 +876,7 @@ export class Departures {
         if (!is<Possible>(answer)) {
             return new Impossible();
         }
-        const at = code.start(start).site;
-        if (
-            is<Edge>(at) &&
-            at.way.same(wayFailed) &&
-            !this.view.selected.failures.operation(this.view.program, this.view.number, at.operation)
-        ) {
+        if (!selectedStart(this.view, code.start(start))) {
             return new Impossible();
         }
         return new Path(this.departure(start, answer.route, shared), fault);
@@ -726,7 +907,12 @@ export class Departures {
                 next += 1;
             }
             let to: Outcome | null = null;
-            if (next < count && phases.at(point.phase) !== 0 && phases.at(next) !== 0) {
+            if (
+                (wait === null || this.waits.at(wait.position) !== 0) &&
+                next < count &&
+                phases.at(point.phase) !== 0 &&
+                phases.at(next) !== 0
+            ) {
                 to = new ContinueHere(this.view.point(new Point(point.node, next)));
             }
             return new Outcomes(
@@ -791,6 +977,11 @@ export class Departures {
         return true;
     }
 
+    private active(group: AlternativesAt): boolean {
+        const waiting = this.view.code.start(group.first).waiting;
+        return waiting === null || this.waits.at(waiting.position) !== 0;
+    }
+
     private cases(at: Point, origin: SourceSite, phases: Uint32Vector): Outcomes | List<Outcomes> {
         const groups = this.outline.starts.at(at);
         const op = this.outline.starts.protect(at);
@@ -806,6 +997,9 @@ export class Departures {
             return move(waits);
         }
         const n = rowCount(groups);
+        if (n === 1 && !this.active(rowAt(groups, 0))) {
+            return createList<Outcomes>();
+        }
         const agrees = n === 1 || (n > 1 && this.sameDelivery(groups));
         if (agrees && rowAt(groups, 0).left !== null && commonLeave(this.view.code, this.outline.landings, groups)) {
             return this.outcomes(at, 0, origin, true, phases);
@@ -843,7 +1037,9 @@ export class Departures {
         }
         let rows = createList<Outcomes>();
         for (let i: uint32 = 0; i < n; i += 1) {
-            appendRow(rows, this.outcomes(at, i, origin, false, phases));
+            if (this.active(rowAt(groups, i))) {
+                appendRow(rows, this.outcomes(at, i, origin, false, phases));
+            }
         }
         return move(rows);
     }
@@ -906,12 +1102,18 @@ export class Departures {
                 continue;
             }
             const close = frame.close;
+            let published: uint32 = 0;
             for (let j: uint32 = 0; j < rowCount(rows); j += 1) {
-                const closed = rowAt(rows, j).closed;
+                const row = rowAt(rows, j);
+                if (!this.active(row)) {
+                    continue;
+                }
+                const closed = row.closed;
                 if (closed !== null && closed.same(close)) {
-                    appendRow(results, this.view.resumption(frame, j));
+                    appendRow(results, this.view.resumption(frame, published));
                     break;
                 }
+                published += 1;
             }
         }
         return move(results);
@@ -921,7 +1123,7 @@ export class Departures {
         const rows = this.outline.starts.at(point);
         for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
             const closed = rowAt(rows, i).closed;
-            if (closed !== null && is<Possible>(this.view.code.answer(closed))) {
+            if (closed !== null && this.active(rowAt(rows, i)) && is<Possible>(this.view.code.answer(closed))) {
                 return true;
             }
         }
