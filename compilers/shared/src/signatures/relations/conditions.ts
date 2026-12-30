@@ -129,6 +129,17 @@ class Result implements ImplicitlyCopyable {
     }
 }
 
+// A null slot needs another visit. An active slot remembers when it
+// opened so a provisional result cannot outlive a circular dependency.
+class Active implements ImplicitlyCopyable {
+    readonly cycles: uint32;
+    constructor(cycles: uint32) {
+        this.cycles = cycles;
+    }
+}
+
+type Entry = Active | Result | null;
+
 type Work = Goal | Fold | Result;
 
 function compatible(first: Proven, second: Proven): boolean {
@@ -161,7 +172,8 @@ class Proof {
     private branches: List<Goal>;
     private keys: PairIndex;
     private cache: PairIndex;
-    private answers: List<Result | null>;
+    private answers: List<Entry>;
+    private cycles: uint32;
 
     constructor(
         bindings: Bindings,
@@ -183,7 +195,8 @@ class Proof {
         this.branches = createList<Goal>();
         this.keys = new PairIndex();
         this.cache = new PairIndex();
-        this.answers = createList<Result | null>();
+        this.answers = createList<Entry>();
+        this.cycles = 0;
     }
 
     private demand(): boolean {
@@ -510,16 +523,24 @@ class Proof {
     private expand(this: mut<Proof>, goal: Goal): void {
         const next = this.keys.count();
         const key = this.keys.insert(goal.type.position, goal.test.position, next) ?? next;
-        const index = rowCount(this.answers);
-        const known = this.cache.insert(key, goal.branch, index);
-        if (known !== null) {
-            const prior: Result | null = rowAt(this.answers, known);
-            // An active path is not evidence. Other premises of the
-            // enclosing question can still give an independent proof.
-            appendRow(this.results, prior ?? new Result(new Undecided(goal.type), 0));
-            return;
+        const free = rowCount(this.answers);
+        const known = this.cache.insert(key, goal.branch, free);
+        const index = known ?? free;
+        if (known === null) {
+            appendRow<Entry>(this.answers, new Active(this.cycles));
+        } else {
+            const prior: Entry = rowAt(this.answers, index);
+            if (is<Active>(prior)) {
+                this.cycles += 1;
+                appendRow(this.results, new Result(new Undecided(goal.type), 0));
+                return;
+            }
+            if (prior !== null) {
+                appendRow(this.results, prior);
+                return;
+            }
+            replaceRow<Entry>(this.answers, index, new Active(this.cycles));
         }
-        appendRow<Result | null>(this.answers, null);
         appendRow<Work>(this.work, new Fold(rowCount(this.results), false, false, index));
         const subject = subjectOf(this.scope, goal.type);
         const count = rowCount(this.headers.types().bounds.conditions(subject));
@@ -555,7 +576,15 @@ class Proof {
                 const answer = this.fold(work);
                 const save = work.save;
                 if (save !== null) {
-                    replaceRow<Result | null>(this.answers, save, answer);
+                    const started: Entry = rowAt(this.answers, save);
+                    if (!is<Active>(started)) {
+                        throw new Error("Missing active proof");
+                    }
+                    // NonNull on X | Y with X = Y, Y = X and X NonNull can
+                    // revisit Y once X is established. Only an independent
+                    // proof of existence can ignore a blocked alternative.
+                    const stable = started.cycles === this.cycles || (is<Proven>(answer.answer) && !this.demand());
+                    replaceRow<Entry>(this.answers, save, stable ? answer : null);
                 }
                 appendRow(this.results, answer);
             } else {

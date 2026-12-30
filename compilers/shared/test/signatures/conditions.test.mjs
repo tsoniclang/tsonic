@@ -20,10 +20,12 @@ const cases = [
     "a stored union is distinct from a choice of types",
     "field access, record admission and capture agree across a bounded arm and a class",
     "a nullability mismatch prevents all three field projections",
+    "a later member can use evidence completed after a circular dependency",
+    "work refusal while expanding a premise records the limit and invalidates the question",
 ];
 for (const [index, name] of cases.entries()) {
     test(name, () => {
-        const text = index < 10 ? "class Box<X, Y> {}" : "class Row { n: string; } class Box<X, Y> {}";
+        const text = index < 10 || index >= 12 ? "class Box<X, Y> {}" : "class Row { n: string; } class Box<X, Y> {}";
         assert.equal(client.exercise(Buffer.from(text), index), true);
     });
 }

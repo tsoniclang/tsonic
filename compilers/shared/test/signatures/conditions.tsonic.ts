@@ -1,5 +1,8 @@
 import { IdList } from "../../src/base/identity/list.js";
-import type { Reports } from "../../src/diagnostics/reports.js";
+import { CoreCatalog } from "../../src/names/declarations/core.js";
+import { Counter } from "../../src/diagnostics/counter.js";
+import { budgetWork } from "../../src/diagnostics/dimensions.js";
+import { Reports } from "../../src/diagnostics/reports.js";
 import { Closure } from "../../src/names/bindings/closure.js";
 import { bindProject, Bindings } from "../../src/names/resolution/scopes.js";
 import { Error, is, move, type borrow, type owned, type mut, type uint32 } from "../../src/platform/core.js";
@@ -13,7 +16,7 @@ import { SignatureFormation } from "../../src/signatures/types/annotations.js";
 import { ClassHeader, Declarations, FieldHeader } from "../../src/signatures/types/publication.js";
 import type { ThreadClaim } from "../../src/signatures/types/threads.js";
 import { ModuleKey } from "../../src/source/project.js";
-import { AnalysisLimits, EvaluationLimits, SourceLimits } from "../../src/source/limits.js";
+import { ProjectLimits, AnalysisLimits, EvaluationLimits, SourceLimits } from "../../src/source/limits.js";
 import { Field } from "../../src/syntax/nodes/declaration.js";
 import type { NodeId } from "../../src/syntax/nodes/node.js";
 import {
@@ -29,6 +32,7 @@ import { Types } from "../../src/types/formation/formation.js";
 import { valueMode } from "../../src/types/rows/origins.js";
 import { RecordFields } from "../../src/types/rows/records.js";
 import {
+    Capability,
     Equal,
     Either,
     Together,
@@ -171,6 +175,36 @@ function cases(bindings: Bindings, headers: mut<Headers>, mode: uint32, reports:
         }
         actual = stored;
     }
+    if (mode === 12) {
+        const stored = headers.editTypes().union(pair(x, y), reports, bindings.syntax().span(site));
+        const nonNull = new CoreCatalog().lookup("NonNull");
+        if (stored === null || nonNull === null) {
+            return false;
+        }
+        actual = stored;
+        goal = headers.editTypes().predicate(new Capability(nonNull));
+        const first = headers.types().member(stored, 0);
+        const second = headers.types().member(stored, 1);
+        const forward = equal(headers.editTypes(), second);
+        const back = equal(headers.editTypes(), first);
+        // The first visit to second needs the active first goal. Its
+        // independent proof becomes available before the next visit.
+        headers.editTypes().bounds.assume(first, new Assumption(forward, site));
+        headers.editTypes().bounds.assume(second, new Assumption(back, site));
+        headers.editTypes().bounds.assume(first, new Assumption(goal, site));
+    }
+    if (mode === 13) {
+        headers.editTypes().bounds.assume(x, new Assumption(a, site));
+        headers.editTypes().bounds.seal(null);
+        const limits = new ProjectLimits(
+            new SourceLimits(1, 10000, 10000, 100),
+            new AnalysisLimits(512, 1, 100),
+            new EvaluationLimits(0, 0, 0),
+        );
+        let limited = new Reports(limits, new Counter(budgetWork, 1));
+        const refused = prove(bindings, headers, new Question(x, a, noArguments, site), limited);
+        return is<Invalid>(refused) && limited.stopped() && limited.refusedDimension() !== null;
+    }
     headers.editTypes().bounds.seal(null);
     const answer = prove(bindings, headers, new Question(actual, goal, noArguments, site), reports);
     if (reports.hasErrors() || is<Invalid>(answer)) {
@@ -257,7 +291,7 @@ function fieldCase(source: mut<Input>, mode: uint32): boolean {
 
 export function exercise(bytes: owned<InputBytes>, mode: uint32): boolean {
     let input = readSource(move(bytes));
-    if (mode >= 10) {
+    if (mode === 10 || mode === 11) {
         return fieldCase(input, mode);
     }
     let types = new Types();
