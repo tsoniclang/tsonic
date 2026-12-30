@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: the members left for each case, missing and dead cases, facts of each body
  * Excludes: ways out of a body
+ * Check coverage on the remaining alternatives of the observed subject. Read scalarChoices when the
+ * remaining alternatives are all scalar. The declaration scope of another place stays unchanged.
  */
 
 import { design } from "../../design.js";

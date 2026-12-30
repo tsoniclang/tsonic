@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Whether the release of a value of a type can fail
  * Excludes: Which values are released
+ * Use scoped structural copy and thread projections when checking release obligations. No rights
+ * follow from the spelling of a bound.
  */
 
 import { design } from "../../design.js";

@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: What the members of a union in a parameter say about those of the argument, and what they leave
  * Excludes: Binding a parameter to what is left
+ * Retain stored-union equations as value equations. Derive a numeric literal context only from the
+ * projected subject. Never distribute a stored union over a condition.
  */
 
 import { design } from "../../design.js";

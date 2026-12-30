@@ -8,6 +8,8 @@
  * Call the mutable operators only after the replacement succeeds and only on the storing path.
  * No temporary escapes the statement.
  * Excludes: resolving a new overload, deciding releases or choosing a target representation
+ * Route both halves of an access through their proved requirements. Preserve the receiver, key,
+ * prepared replacement and the correspondence between the read and writable result.
  */
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";

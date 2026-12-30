@@ -1,8 +1,15 @@
 /** [lld]
  * Data and work: `Types` owns the arena, canonical keys and primitive identities, and gives the members of a union
  * Excludes: interpreting annotations
+ * Intern predicate trees, constructor abstractions, applications and static
+ * terms in the existing type arena. Arity comes from the remaining entries.
+ * Use domain plus exact payload for a closed static. Text uses its decoded
+ * content, char a single scalar. An extent has the uint32 domain. Reject
+ * any non-type position before layout. Calculations record requests separately.
  */
 
+import { Equations } from "./equations.js";
+import type { Predicate } from "../rows/type-rows.js";
 import { design } from "../../design.js";
 import type { HiddenStorage, NativeSlots } from "../../source/facts.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -15,7 +22,6 @@ import { TypeBounds } from "./bounds.js";
 import { type Kind } from "../domains/domains.js";
 import { Carrier } from "../rows/carrier.js";
 import { Calculations, type Environment } from "../rows/environments.js";
-import { ScalarSet } from "../builtins/open-numbers.js";
 import { OriginLayouts, type ResultBinding, type ResultBindingId, type ResultMode } from "../rows/origins.js";
 import { type FieldNames, type RecordFields } from "../rows/records.js";
 import { type RecordNames, type StepId } from "../domains/steps.js";
@@ -38,6 +44,7 @@ export class Types {
     bounds: TypeBounds;
     layouts: OriginLayouts;
     quoted: QuotedArguments;
+    equations: Equations;
     calculations: Calculations;
 
     constructor() {
@@ -59,16 +66,7 @@ export class Types {
     open(type: TypeId): boolean {
         design();
     }
-    scalars(type: TypeId): ScalarSet | null {
-        design();
-    }
-    numbers(type: TypeId): ScalarSet | null {
-        design();
-    }
     numericDomain(type: TypeId): NumericDomain {
-        design();
-    }
-    openNumbers(type: TypeId): ScalarSet | null {
         design();
     }
     // Use the same loanless parameters as the declared layouts when projecting open types.
@@ -128,26 +126,14 @@ export class Types {
         design();
     }
 
+    predicate(this: mut<Types>, condition: Predicate): TypeId {
+        design();
+    }
+
     primitive(this: mut<Types>, kind: Kind): TypeId {
         design();
     }
-    computation(this: mut<Types>, owner: DeclarationId, site: uint32, domain: TypeId): TypeId {
-        design();
-    }
-
-    projected(this: mut<Types>, shape: StaticCalculation, receiver: TypeId): TypeId {
-        design();
-    }
-
-    converted(this: mut<Types>, source: TypeId, parameter: Variable, domain: TypeId): TypeId {
-        design();
-    }
-
-    computes(): boolean {
-        design();
-    }
-
-    calculation(owner: DeclarationId, slot: uint32): StaticCalculation | null {
+    computation(this: mut<Types>, calculation: StaticCalculation): TypeId {
         design();
     }
 
@@ -155,11 +141,11 @@ export class Types {
         design();
     }
 
-    staticValue(term: TypeId): Scalar {
+    staticValue(term: TypeId): Scalar | string {
         design();
     }
 
-    constant(this: mut<Types>, value: Scalar): TypeId {
+    constant(this: mut<Types>, value: Scalar | string): TypeId {
         design();
     }
 
@@ -171,7 +157,7 @@ export class Types {
         design();
     }
 
-    constructorType(this: mut<Types>, owner: DeclarationId, arity: uint32, template: TypeId): TypeId {
+    constructorType(this: mut<Types>, owner: DeclarationId, entries: TypeRange, template: TypeId): TypeId {
         design();
     }
 

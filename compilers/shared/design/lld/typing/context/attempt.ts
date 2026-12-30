@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: Marks and rollback of rows, findings and facts for trials and loop rounds
  * Excludes: Ranking
+ * Save the assumption scope, pending proof and evaluation cursors with the existing trial marks. A
+ * rejected candidate cannot publish a dependency, a diagnostic, a supplier or a flow observation.
+ * Share only canonical terms across attempts.
  */
 
 import { design } from "../../design.js";

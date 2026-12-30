@@ -8,6 +8,9 @@
  * text operation or in a call to the proved method instance. Preserve the selected failure
  * and cleanup edges. No open operator target can reach a writer or evaluator.
  * Excludes: Choosing calls
+ * Replace a requirement uniformly with its selected call or built-in operation. Discharge one-sided
+ * tests after evaluating the subject. A mixed test keeps only explicit tag members. No predicate or
+ * constructor computation may reach a closed instruction.
  */
 
 import { design } from "../design.js";

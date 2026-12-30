@@ -2,6 +2,9 @@
  * Owns: compares a file of a target with the file for all targets
  * Compare exported quotation constants by the entire typed arrow and its signature.
  * Excludes: choosing the file, runtime values
+ * Compare the recursive input kinds, normalize the two sets of predicates under the same arbitrary
+ * inputs, then require implication in the promised direction. No separate scalar mask comparison or
+ * parameter lookup.
  */
 
 import { design } from "../../design.js";

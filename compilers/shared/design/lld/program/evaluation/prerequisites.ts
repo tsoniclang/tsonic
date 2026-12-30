@@ -1,6 +1,10 @@
 /** [lld]
  * Responsibility: Run the steps, submit each answer once, give up what is only useful, report a cycle and propagate
  *   the original failure
+ * Drain one Calculations queue for header and body uses. Wait for each required signature, then
+ * demand each reached operand in the ordinary order. Resume the exact suspended header or application
+ * after supply. Distinguish an unfinished inferred type, active calculation cycle, effect refusal and
+ * reached fault. Reuse only a completed answer under the same closed inputs and evaluation policy.
  */
 
 import { design } from "../../design.js";
@@ -34,7 +38,7 @@ export class Order {
         design();
     }
 
-    sizes(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+    drain(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
         design();
     }
 

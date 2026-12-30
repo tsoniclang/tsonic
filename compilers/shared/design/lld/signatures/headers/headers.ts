@@ -1,6 +1,10 @@
 /** [lld]
  * Data and work: `Headers` construction, declaration order and pass boundaries
  * Excludes: checking a function body
+ * Reserve heads and all four kinds of input. Form scopes, default obligations, equations and
+ * declaration claims. Check overlapping outputs and conformance before publishing claims. Submit
+ * pending applications to prove or reduce when their headers become available. Never assume an
+ * unfinished claim to prove itself. Report the first invalid dependency at its use.
  */
 
 import { design } from "../../design.js";

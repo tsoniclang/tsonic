@@ -1,6 +1,9 @@
 /** [lld]
  * Data and work: Constructor arguments, built-in and declared type applications from a resolved head
  * Excludes: scheduling annotation ranges
+ * Normalize a pure forwarder only if all and only its own entries pass in order without stronger
+ * restrictions, re-arrangement, default change or capture. Preserve fixed arguments and distinct
+ * holes. Use declaration identity for every other head. Do not assume a general alias is injective.
  */
 
 import { design } from "../../design.js";

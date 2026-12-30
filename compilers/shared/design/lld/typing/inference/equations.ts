@@ -1,6 +1,10 @@
 /** [lld]
  * Owns: Equations between two types, and the solution so far with the source of each
  * Excludes: Choosing the member of a union
+ * Propose only an entire nominal class head of matching kinds and arity after normalization. Fill its
+ * arguments by the ordinary equations. A supplied or claim-determined head takes precedence. Never
+ * abstract some positions, invert an unknown constructor or drop an original equation. An equality
+ * can supply a missing value type when every successful alternative agrees.
  */
 
 import { design } from "../../design.js";
@@ -91,6 +95,10 @@ export class Equations {
     }
 
     arrow(this: mut<Equations>, context: Context, pattern: TypeId, arrow: NodeId): void {
+        design();
+    }
+
+    proposeHead(this: mut<Equations>, context: Context, slots: mut<Slots>, pattern: TypeId, actual: TypeId): boolean {
         design();
     }
 

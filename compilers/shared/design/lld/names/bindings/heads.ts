@@ -1,6 +1,9 @@
 /** [lld]
  * Data and work: Record declaration names, namespace heads and overload membership
  * Excludes: comparing signature domains
+ * Introduce every label in a fresh constructor domain before resolving entries and the result
+ * promise. Give each capture its own binder in the true arm, coalescing repeated names in one
+ * pattern. The false arm returns to the enclosing scope.
  */
 
 import { design } from "../../design.js";

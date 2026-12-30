@@ -2,6 +2,9 @@
  * Data and work: Iterative dependency order for aliases, constraints and default types, with their circles, and which
  *   names leave arguments out
  * Excludes: rejecting a recursive function
+ * Reserve a conditional alias before its dependencies. A reference in a result is a suspended
+ * application. Keep immediate cycles in ordinary aliases and direct unfinished domains as errors. A
+ * reference naming the head inside its promise alone does not expand it.
  */
 
 import { design } from "../../design.js";

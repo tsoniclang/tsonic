@@ -1,6 +1,10 @@
 /** [lld]
  * Owns: Divide the members that are left at a test with the types of one application
  * Excludes: Demanding a layout or an instance
+ * Close the predicate and the surviving subject first. Ask prove on each such arm. Append each proven
+ * arm to yes and each impossible arm to no. An invalid answer carries its diagnostic. An undecided
+ * answer must resume before closure. Return Division without searching the original unconstrained
+ * union or demanding layouts. Replace the field-only partition.
  */
 
 import { design } from "../../design.js";
@@ -33,7 +37,7 @@ export class Decisions implements Question {
         design();
     }
 
-    term(this: mut<Decisions>, term: TypeId, reports: mut<Reports>): Scalar | null {
+    term(this: mut<Decisions>, term: TypeId, reports: mut<Reports>): Scalar | string | null {
         design();
     }
 

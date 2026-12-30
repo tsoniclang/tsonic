@@ -1,6 +1,9 @@
 /** [lld]
  * Data and work: Walk occurrences in source order and record type and value answers
  * Excludes: skipping unreachable code
+ * Resolve a type argument head through the ordinary imports and lexical scopes. Classify typefn,
+ * comptime, condition and operators by identity. Resolve type-position calls to the value declaration
+ * family only in a static argument context. A local homonym gets no language rules.
  */
 
 import { design } from "../../design.js";

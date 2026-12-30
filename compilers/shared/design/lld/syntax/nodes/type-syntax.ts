@@ -1,6 +1,7 @@
 /** [lld]
  * Data and work: Application, array, signature, union, group, sequence, binder and negative argument
  * Excludes: normalization
+ * Keep entry labels, output positions, grouped alternatives and conditional edges in source order. A hole remains a name until the expected kind is known.
  */
 
 import { design } from "../../design.js";
@@ -70,12 +71,51 @@ export class TypeSequence implements ImplicitlyCopyable {
     }
 }
 
+export class Entry implements ImplicitlyCopyable {
+    readonly label: Child | null;
+    readonly domain: Child;
+
+    constructor(label: Child | null, domain: Child) {
+        design();
+    }
+}
+
+export class ConditionalType implements ImplicitlyCopyable {
+    readonly subject: Child;
+    readonly condition: Child;
+    readonly yes: Child;
+    readonly no: Child;
+
+    constructor(subject: Child, condition: Child, yes: Child, no: Child) {
+        design();
+    }
+}
+
+export class Inferred implements ImplicitlyCopyable {
+    readonly name: Child;
+    readonly restriction: Child | null;
+
+    constructor(name: Child, restriction: Child | null) {
+        design();
+    }
+}
+
+export class IntersectionType implements ImplicitlyCopyable {
+    readonly members: Siblings;
+
+    constructor(members: Siblings) {
+        design();
+    }
+}
+
 export class TypeParameter implements ImplicitlyCopyable {
     readonly name: Child;
     readonly bounds: Siblings;
     readonly defaultType: Child | null;
 
-    constructor(name: Child, bounds: Siblings, defaultType: Child | null) {
+    readonly output: boolean;
+
+    constructor(name: Child, bounds: Siblings, defaultType: Child | null, output: boolean) {
         design();
     }
 }
@@ -97,4 +137,8 @@ export type TypeSyntax =
     | GroupedType
     | TypeSequence
     | TypeParameter
+    | Entry
+    | ConditionalType
+    | Inferred
+    | IntersectionType
     | NegativeArgument;

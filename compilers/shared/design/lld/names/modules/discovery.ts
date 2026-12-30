@@ -2,6 +2,9 @@
  * Data and work: Reached modules, parsed files, their requests, and the order of the files at the end
  * Displace private dependencies before requesting the imports of a common form. Selected files keep every field.
  * Excludes: reading rows of the caller
+ * Arrange one language module per graph before binding the requested catalogs. A direct import, star,
+ * namespace and alias must refer to the same declarations. Reuse the canonical operator catalog to
+ * avoid a dependency on lang:all.
  */
 
 import { design } from "../../design.js";

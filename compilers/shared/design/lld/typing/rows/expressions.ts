@@ -1,9 +1,11 @@
 /** [lld]
  * Owns: Typed values, places and selected operations
  * Excludes: Syntax productions
+ * The predicate and lesson ranges belong to this observed expression. Each lesson points to the
+ * subject of one stable place. It contains no global strengthening of the declaration domain.
  */
 
-import type { OperatorBound } from "../../types/formation/bounds.js";
+import type { SubjectId } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import type { OrderChoice } from "../../types/builtins/orders.js";
 import type { Id } from "../../base/identity/id.js";
@@ -187,21 +189,21 @@ export class Present implements ImplicitlyCopyable {
     }
 }
 
-export class ShapeTest implements ImplicitlyCopyable {
-    readonly type: TypeId;
+export class ConditionTest implements ImplicitlyCopyable {
+    readonly predicate: TypeId;
     readonly first: uint32;
     readonly count: uint32;
 
-    constructor(type: TypeId, first: uint32, count: uint32) {
+    constructor(predicate: TypeId, first: uint32, count: uint32) {
         design();
     }
 }
 
 export class Lesson implements ImplicitlyCopyable {
     readonly place: RegionId;
-    readonly type: TypeId;
+    readonly subject: SubjectId;
 
-    constructor(place: RegionId, type: TypeId) {
+    constructor(place: RegionId, subject: SubjectId) {
         design();
     }
 }
@@ -209,9 +211,9 @@ export class Lesson implements ImplicitlyCopyable {
 export class Question implements ImplicitlyCopyable {
     readonly pattern: TypeId;
     readonly retain: boolean;
-    readonly shape: ShapeTest | null;
+    readonly predicate: ConditionTest | null;
 
-    constructor(pattern: TypeId, retain: boolean, shape: ShapeTest | null) {
+    constructor(pattern: TypeId, retain: boolean, predicate: ConditionTest | null) {
         design();
     }
 }
@@ -359,16 +361,6 @@ export class UnaryCalculation implements ImplicitlyCopyable {
     }
 }
 
-export class BoundCalculation implements ImplicitlyCopyable {
-    readonly bound: OperatorBound;
-    readonly left: ExpressionId;
-    readonly right: ExpressionId;
-
-    constructor(bound: OperatorBound, left: ExpressionId, right: ExpressionId) {
-        design();
-    }
-}
-
 export class Calculation implements ImplicitlyCopyable {
     readonly operation: NumericOperation;
     readonly left: ExpressionId;
@@ -500,7 +492,6 @@ export type Meaning =
     | Conversion
     | UnaryCalculation
     | Calculation
-    | BoundCalculation
     | OpenCalculation
     | Comparison
     | Joining

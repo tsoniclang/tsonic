@@ -1,11 +1,17 @@
 /** [lld]
- * Data and work: Constructor arity, binder sorts, shape and restrictions
- * Accept an operator requirement with zero or two ordinary type arguments. For zero use the
- * constrained type twice. Resolve both arguments with the declaration's binder identities,
- * including a later result parameter. This is independent of the rules for trailing defaults.
- * Excludes: value argument inference, forming a default
+ * Owns: checking the expected kind of each syntactic argument.
+ * Reserve all binders before reading dependent constraints. A bare type parameter
+ * in a condition gives equality even if its eventual value is an interface type.
+ * A predicate parameter is applied to the subject. Preserve the kind through
+ * forwarding aliases. Use TypeBounds.domain for nested entries and their result.
+ * Lower typefn<N> to N unrestricted binders. Labels have lexical identities.
+ * Bind each explicit hole to a fresh entry of the nearest application in order.
+ * Retain fixed actuals and obligations depending on holes. Do not fill an explicit
+ * hole with a default. A supplied naked head offers all its declared positions.
+ * Excludes: deriving conformance, ranking overloads and committing trial substitutions
  */
 
+import type { Domain } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { type TypeId, Variable } from "../../types/rows/type-rows.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
@@ -61,6 +67,10 @@ export class Kinds {
         owner: DeclarationId,
         reports: mut<Reports>,
     ): boolean {
+        design();
+    }
+
+    domain(types: Types, parameter: Variable): Domain {
         design();
     }
 

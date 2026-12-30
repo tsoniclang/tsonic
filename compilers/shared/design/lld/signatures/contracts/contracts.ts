@@ -1,17 +1,12 @@
 /** [lld]
- * Data and work: Claims, groups and bound entailment
- * For an operator claim on a class, take the class with its own parameters as the left type.
- * Check the operator for the full declared domain, including unused claims. A claim promises
- * the selected slot and contributes no declaration to either operand family. Require a result
- * type with no loan paths in every application, including generic forwarding. Keep exact
- * read modes, result rights and origins. Reject an unsupported claim at its declaration.
- * Retain the inferred environment for each matching generic static method. Only a candidate
- * whose inferred arguments meet the declared constraints can prove a claim. Completed headers
- * check applicability before choosing a unique operation. The result never breaks a tie.
- * Excludes: implicit structural opt-in
+ * Owns: indexed declared claims of nominal types and candidate signatures for slots.
+ * Collect declarations once. Retain their template, ordered actuals and source. Never
+ * enter a binder as a class claim. Instantiate groups under the requested receiver.
+ * Return the raw matches with the inferred environment and source of each supplier.
+ * The caller must still check obligations and uniqueness. No result type breaks ties.
+ * Excludes: proof search, implicit conformance and selection of one candidate.
  */
 
-import type { OperatorBound } from "../../types/formation/bounds.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import type { List } from "../../platform/list.js";
 import { design } from "../../design.js";
@@ -67,15 +62,6 @@ class ClaimGroup {
     }
 }
 
-export function requiredOperator(
-    types: Types,
-    left: TypeId,
-    operator: NumericOperator,
-    right: TypeId,
-): OperatorBound | null {
-    design();
-}
-
 export class OperatorUse implements ImplicitlyCopyable {
     readonly operator: NumericOperator;
     readonly left: TypeId;
@@ -86,7 +72,7 @@ export class OperatorUse implements ImplicitlyCopyable {
     }
 
     // Look up the two operand families once for each ordered pair. The expected result
-    // never breaks a tie. A requirement can supply evidence only for an open parameter.
+    // never breaks a tie. A slot requirement does not add a declaration to either family.
     candidates(
         bindings: Bindings,
         types: mut<Types>,
@@ -119,10 +105,6 @@ export class Contracts {
     }
 
     groupIndex(type: TypeId): uint32 | null {
-        design();
-    }
-
-    operatorClaim(index: uint32): OperatorBound | null {
         design();
     }
 

@@ -3,6 +3,11 @@
  * identity under a renamed export. None is an implicit default or a method of operators.
  * Data and work: The text of the source of the language in its parts, its module, and the contract of its functions
  * Excludes: which programs have it
+ * Declare the five interfaces once as ordinary library source in the language module alongside the
+ * AST signatures. Give this source an explicit canonical operators import. Export the same
+ * declarations from lang:capabilities and lang:all through catalogModule. Include the module on a
+ * request for either catalog even without AST uses. Restrict AST handling to those overloads. No
+ * compiler role, reserved spelling or dependency on a project prelude.
  */
 
 import { design } from "../../design.js";

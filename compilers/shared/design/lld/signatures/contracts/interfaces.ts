@@ -1,6 +1,11 @@
 /** [lld]
  * Data and work: Required and supplied member pairs, receiver convention, inputs and result after substitution
  * Excludes: overload selection at a call
+ * A nonempty interface whose full inherited requirements are recognized slots admits an implicit
+ * supplier. A named method, including a static one, requires a declared claim. Validate unused claims
+ * too. Erase the initial this: void receiver on static requirements, retain result this and check
+ * generic domains, modes, rights, origins, failure and cleanup after substitution. Index and deref
+ * pairs must satisfy the existing read and exclusive access rules.
  */
 
 import { design } from "../../design.js";
@@ -17,6 +22,11 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import { type Contract, type Contracts } from "./contracts.js";
+
+// [lld] Check the full inherited requirement set. Empty is nominal.
+export function slotsOnly(bindings: Bindings, owner: DeclarationId): boolean {
+    design();
+}
 
 export class Conformance {
     evidence: MemberEvidence;

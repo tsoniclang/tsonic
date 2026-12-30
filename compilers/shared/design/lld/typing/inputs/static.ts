@@ -1,6 +1,10 @@
 /** [lld]
  * Owns: Read an ordinary, constructor or static argument in the current context
  * Excludes: Evaluating a fragment
+ * Recognize a type-position application only when the requested argument is static. Select an
+ * ordinary function with no value inputs, through the same generic and overload rules. Register its
+ * selected declaration, actuals and exact return domain. Treat a bound name used in a body as an
+ * immutable typed value.
  */
 
 import { design } from "../../design.js";

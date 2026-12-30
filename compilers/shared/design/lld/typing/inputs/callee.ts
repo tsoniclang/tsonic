@@ -2,9 +2,12 @@
  * Owns: Bind written arguments to a declaration, check its restrictions on the completed solution and read the single
  *   argument of a unary operation
  * Excludes: Storing a body
+ * Check each supplied kind against its recursive domain. After inference and defaults, submit each
+ * completed predicate to prove. Substitute a finite alternative everywhere the binder occurs. Keep a
+ * constructor-wide supplier demand distinct from proof of the result on one applied type.
  */
 
-import type { OperatorBound } from "../../types/formation/bounds.js";
+import type { Answer, Question as ProofQuestion } from "../../signatures/relations/conditions.js";
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -78,21 +81,15 @@ export class BoundPattern implements ImplicitlyCopyable {
     readonly slot: uint32;
     readonly pattern: TypeId;
 
-    readonly operator: OperatorBound | null;
-    constructor(slot: uint32, pattern: TypeId, operator: OperatorBound | null) {
+    constructor(slot: uint32, pattern: TypeId) {
         design();
     }
+}
 
-    // Inference needs only the inferred result. The completed application commits the thread requirements.
-    operatorResult(
-        context: mut<Context>,
-        left: TypeId,
-        right: TypeId,
-        site: Span,
-        reports: mut<Reports>,
-    ): TypeId | null {
-        design();
-    }
+// [lld] Discharge the same question on behalf of inference or a completed call.
+// A trial controls its own diagnostic mark and the lifetime of its evidence.
+export function checkInput(context: mut<Context>, request: ProofQuestion, reports: mut<Reports>): Answer {
+    design();
 }
 
 export class Callee implements ImplicitlyCopyable {

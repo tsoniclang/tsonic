@@ -1,5 +1,8 @@
 /** [lld]
  * Responsibility: Verify one early request with everything that it can reach, and run it
+ * Pass a required static application through the existing early private group, including the selected
+ * function dependencies. Verify the group before asking for a value. Reuse the normal effect and
+ * failure rules. No parser or type checker may execute the function.
  */
 
 import { design } from "../../design.js";

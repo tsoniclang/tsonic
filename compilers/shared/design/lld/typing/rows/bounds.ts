@@ -1,5 +1,7 @@
 /** [lld]
  * Responsibility: The one rule for shift widths and the one for fixed indexes
+ * Use the operation domain selected when typing the shift or index. Derive finite cases through
+ * scalarChoices for an open operation. Keep the ordinary static range and specialization checks.
  */
 
 import { design } from "../../design.js";

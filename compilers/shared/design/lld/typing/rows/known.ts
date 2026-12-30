@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Closed scalar facts for tests, shifts and immutable locals
  * Excludes: Executing a user function
+ * Fold only a known scalar with its checked operation. Text may be a closed argument but has no
+ * NumericBits. A pending term is not a zero or a reason to skip checking an operand.
  */
 
 import { design } from "../../design.js";

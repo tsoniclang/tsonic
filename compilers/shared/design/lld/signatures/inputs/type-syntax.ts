@@ -1,6 +1,10 @@
 /** [lld]
  * Data and work: Translate primitive, named, grouped, union and callable syntax
  * Excludes: looking up raw names
+ * Use the requested kind when translating a union. In condition position emit Either, in value
+ * position form a stored union. Keep a constrained capture inside a stored pattern in its type
+ * position. Flatten like connectives and remove duplicates in source order. Preserve every occurrence
+ * for findings.
  */
 
 import { design } from "../../design.js";

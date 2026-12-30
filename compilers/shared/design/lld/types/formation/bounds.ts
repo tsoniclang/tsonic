@@ -1,22 +1,27 @@
 /** [lld]
- * Data and work: Binder constraints and implication
- * Index each operator requirement by the constrained binder and operation. Keep the ordered
- * right type and result as type identities. The binder supplies the left type. Compare after
- * substitution. Equal requirements share one proof. Distinct right types can coexist.
- * Do not derive a scalar set, a copy right, a storage fact or a thread guarantee from this row.
- * Record unconditional class declarations separately from trust. A checked declaration
- * still needs the structural proof. A conditional promise still needs its premises.
- * Excludes: collecting source claims
+ * Owns: lexical assumptions on any normalized subject and the kind of each binder.
+ * Create an immutable child scope for a declaration, trial, entry tuple or test edge.
+ * Index by scope and subject, keeping a parent chain for lookup. Null is global.
+ * Coalesce identical facts by predicate identity. Freeze at seal. Lookup reads a
+ * sealed view and inherits the nearest parent view for an untouched subject.
+ * Keep source occurrences outside identity. A sibling never sees these assumptions.
+ * Discard failed trials. A value test extends only the stable place's flow evidence.
+ * Remove the parameter maps shapes, sets, nonNull, sends, shares, copyRights and
+ * plain, the operator index and parameter interface groups. Keep class declarations,
+ * nominal rights and checked trust separate. No query requires kindVariable.
+ * Replace kinds, entries and staticDomains with one recursively described domain.
+ * Excludes: deciding satisfaction, collecting claims and determining value identity.
  */
 
-import type { OperatorRequirement } from "../../names/declarations/core.js";
+import type { Id } from "../../base/identity/id.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import type { List } from "../../platform/list.js";
 import type { ImplicitlyCopyable } from "../../platform/core.js";
 import { design } from "../../design.js";
 import type { HiddenStorage } from "../../source/facts.js";
 import { type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
-import { ScalarSet } from "../builtins/open-numbers.js";
-import { type TypeId } from "../rows/type-rows.js";
+import { type TypeId, type TypeRange } from "../rows/type-rows.js";
 import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 
@@ -36,27 +41,108 @@ export class ThreadPromise {
     }
 }
 
-export class OperatorBound implements ImplicitlyCopyable {
-    readonly requirement: OperatorRequirement;
-    readonly left: TypeId;
-    readonly right: TypeId;
-    readonly result: TypeId;
+export class Scope implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly parent: ScopeId | null;
 
-    constructor(requirement: OperatorRequirement, left: TypeId, right: TypeId, result: TypeId) {
+    constructor(owner: DeclarationId, parent: ScopeId | null) {
         design();
     }
 }
+
+export type ScopeId = Id<Scope>;
+
+export class Subject implements ImplicitlyCopyable {
+    readonly scope: ScopeId | null;
+    readonly type: TypeId;
+
+    constructor(scope: ScopeId | null, type: TypeId) {
+        design();
+    }
+}
+
+export type SubjectId = Id<Subject>;
+
+export class Assumption implements ImplicitlyCopyable {
+    readonly predicate: TypeId;
+    readonly site: NodeId;
+
+    constructor(predicate: TypeId, site: NodeId) {
+        design();
+    }
+}
+
+export class ValueInput implements ImplicitlyCopyable {}
+export class ConditionInput implements ImplicitlyCopyable {}
+
+export class StaticInput implements ImplicitlyCopyable {
+    readonly domain: TypeId;
+
+    constructor(domain: TypeId) {
+        design();
+    }
+}
+
+export class ConstructorInput implements ImplicitlyCopyable {
+    readonly entries: TypeRange;
+    readonly result: ValueInput | ConditionInput;
+    readonly promise: TypeId | null;
+
+    constructor(entries: TypeRange, result: ValueInput | ConditionInput, promise: TypeId | null) {
+        design();
+    }
+}
+
+// [lld] The entry range holds fresh variables. Their domains are keyed by binder identity.
+// Conditions on them live in their lexical scope, including references to outer parameters.
+export type Domain = ValueInput | ConditionInput | StaticInput | ConstructorInput;
 
 export class TypeBounds {
     constructor() {
         design();
     }
 
-    declareOperator(this: mut<TypeBounds>, bound: OperatorBound): OperatorBound | null {
+    identify(this: mut<TypeBounds>, subject: Subject): SubjectId {
         design();
     }
 
-    operatorAt(left: TypeId, index: uint32): OperatorBound | null {
+    subject(id: SubjectId): Subject {
+        design();
+    }
+
+    enter(this: mut<TypeBounds>, scope: Scope): ScopeId {
+        design();
+    }
+
+    assume(this: mut<TypeBounds>, subject: Subject, fact: Assumption): void {
+        design();
+    }
+
+    seal(this: mut<TypeBounds>, scope: ScopeId | null): void {
+        design();
+    }
+
+    conditions(subject: Subject): borrow<List<Assumption>, this> {
+        design();
+    }
+
+    declareDomain(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, domain: Domain): void {
+        design();
+    }
+
+    domain(owner: DeclarationId, position: uint32): Domain {
+        design();
+    }
+
+    declarePlain(this: mut<TypeBounds>, owner: DeclarationId): void {
+        design();
+    }
+
+    plainClass(owner: DeclarationId): boolean {
+        design();
+    }
+
+    declareTransfer(this: mut<TypeBounds>, owner: DeclarationId, capability: TransferCapability): void {
         design();
     }
 
@@ -80,67 +166,6 @@ export class TypeBounds {
         design();
     }
 
-    declareKind(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, arity: uint32): void {
-        design();
-    }
-
-    binderArity(owner: DeclarationId, position: uint32): uint32 {
-        design();
-    }
-
-    declareEntries(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, first: uint32): void {
-        design();
-    }
-
-    hasEntries(owner: DeclarationId, position: uint32): boolean {
-        design();
-    }
-
-    entry(owner: DeclarationId, position: uint32, argument: uint32): uint32 {
-        design();
-    }
-
-    declareStatic(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, domain: TypeId): void {
-        design();
-    }
-
-    binderDomain(owner: DeclarationId, position: uint32): TypeId | null {
-        design();
-    }
-
-    declarePlain(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32 | null): void {
-        design();
-    }
-
-    plainBound(owner: DeclarationId, slot: uint32 | null): boolean {
-        design();
-    }
-
-    declareTransfer(
-        this: mut<TypeBounds>,
-        owner: DeclarationId,
-        slot: uint32 | null,
-        capability: TransferCapability,
-    ): void {
-        design();
-    }
-
-    declareShape(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, record: TypeId): void {
-        design();
-    }
-
-    shape(owner: DeclarationId, slot: uint32): TypeId | null {
-        design();
-    }
-
-    declareNumbers(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, set: ScalarSet): void {
-        design();
-    }
-
-    numbers(owner: DeclarationId, slot: uint32): ScalarSet | null {
-        design();
-    }
-
     expectDefault(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void {
         design();
     }
@@ -161,14 +186,6 @@ export class TypeBounds {
     }
 
     excludesSuspension(owner: DeclarationId): boolean {
-        design();
-    }
-
-    declareNonNull(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void {
-        design();
-    }
-
-    nonNullBound(owner: DeclarationId, slot: uint32): boolean {
         design();
     }
 
@@ -198,26 +215,6 @@ export class TypeBounds {
     }
 
     promise(owner: DeclarationId | null, capability: ThreadCapability): borrow<ThreadPromise | null, this> {
-        design();
-    }
-
-    declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {
-        design();
-    }
-
-    threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
-        design();
-    }
-
-    declaredThreadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
-        design();
-    }
-
-    threadConstrained(owner: DeclarationId, slot: uint32): boolean {
-        design();
-    }
-
-    transferBound(owner: DeclarationId, slot: uint32): TransferCapability | null {
         design();
     }
 

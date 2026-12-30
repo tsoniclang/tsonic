@@ -29,12 +29,12 @@ The last column names the test folder relative to `test`.
 | types/domains | Defines the permitted operations and exact arithmetic of each scalar domain | arithmetic domains integers literals numbers operators steps value | types |
 | types/rows | Defines how a type and the inputs it refers to are represented | carrier described environments origins records sequences type-names type-rows unions | types |
 | types/builtins | Determines the signature and possible failure of an operation on a type | faults open-numbers operations orders | types |
-| types/formation | Checks bounds and interns closed and open types including quotations | bounds formation quotations static | types |
-| types/relations | Determines how a type changes or compares under a supplied binding | keys origin-projection patterns relations requirements substitution type-text | types |
+| types/formation | Checks bounds and interns closed and open types including quotations | bounds equations formation quotations scalar-choices static | types |
+| types/relations | Determines how a type changes or compares under a supplied binding | keys matching origin-projection patterns relations requirements substitution type-text | types |
 | signatures/inputs | Determines which values and loans a declaration accepts | atomic bounded categories external inputs kinds loan-contents numeric-bounds origin-paths origins runtime static supply type-syntax | signatures |
 | signatures/types | Resolves the declared types needed before a signature can be published | annotations ast-types capabilities publication results storage threads | signatures |
 | signatures/contracts | Completes the callable contract of each declaration | applications completed contracts defaults interfaces overloads scalar-calls | signatures |
-| signatures/relations | Checks a completed signature against the guarantees of its declaration or counterpart | constructor-bounds counterpart crossing declared-text form growth operator-bounds places portable providers releases shape-bounds shapes | signatures |
+| signatures/relations | Checks a completed signature against the guarantees of its declaration or counterpart | conditions constructor-bounds counterpart crossing declared-text form growth operator-bounds outputs places portable providers reduction releases shape-bounds shapes | signatures |
 | signatures/descriptions | Determines the order and callback obligations of foreign descriptions | callbacks described graph slash | signatures |
 | signatures/headers | Drives header collection and provides specialized signatures | headers specialize | signatures |
 | flow | Propagates path facts through branches, regions and joins | deltas facts paths regions routes seeds | verify |

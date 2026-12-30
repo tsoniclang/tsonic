@@ -1,7 +1,14 @@
 /** [lld]
- * Owns: whether a type constructor accepts what `typefn<[…]>` permits, and whether an argument of `F<X>` fulfils its
- *   entry
- * Excludes: what a bound is, which is in `signatures/inputs/kinds` and `signatures/contracts/contracts`
+ * Owns: proof of a constructor domain and of the result promised for every input.
+ * Introduce fresh variables of all entry kinds at once. Fix outer parameters.
+ * For each tuple admitted by the expected domain, prove the supplier accepts
+ * the tuple, reversing direction again for nested constructor parameters. Then
+ * prove the promised predicate of the applied result. Instantiate only at that
+ * head. Do not use the conclusion to establish a premise. Different tuples may
+ * prove different alternatives. For a constructor static call require the same
+ * declaration, specialization, signature and obligations for every tuple. Record
+ * the obligation only for such calls and propagate through forwarding uses.
+ * Excludes: syntax recognition, sampling a finite subset or guessing an inverse
  */
 
 import { design } from "../../design.js";
@@ -30,6 +37,16 @@ export function takesAll(
     site: NodeId,
     reports: mut<Reports>,
 ): boolean {
+    design();
+}
+
+export function uniformSupplier(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    use: GivenConstructor,
+    member: NodeId,
+    reports: mut<Reports>,
+): NodeId | null {
     design();
 }
 

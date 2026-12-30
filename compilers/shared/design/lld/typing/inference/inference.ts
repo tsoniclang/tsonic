@@ -1,6 +1,11 @@
 /** [lld]
  * Owns: The solution of one call: functions that wait, unions and defaults, in their order
  * Excludes: Checking a contextual body
+ * Finish ordinary inference first. A tie stays CALL04. In the second choice take useful claim and
+ * equality evidence before proposing heads. Iterate only on a newly filled slot or dependency.
+ * Confirm all original applications and origin constraints. At CALL06 for see(new Pair<int32,
+ * string>()) suggest Pair<_, string> as an explicit argument, never as a selected solution. Build the
+ * hint from the actual class and a legal hole placement.
  */
 
 import { design } from "../../design.js";

@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Signed literals, peer and destination evidence
  * Excludes: Bit encoding
+ * Check representability across the projected alternatives in canonical order. Never use a literal to
+ * invent a type satisfying a declaration constraint.
  */
 
 import { design } from "../../design.js";

@@ -1,6 +1,8 @@
 /** [lld]
  * Responsibility: Check an initializer with its declared expectation or infer a result, then check its transfer to a
  *   result slot
+ * Check a closed static result against its declared domain. Preserve char and exact string values in
+ * verified fragments alongside the existing boolean and integer results.
  */
 
 import { design } from "../../design.js";

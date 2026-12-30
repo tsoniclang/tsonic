@@ -1,10 +1,12 @@
 /** [lld]
  * Data and work: Queries over completed headers, instance formation and completion of prepared body types
  * Excludes: Building declaration records
+ * Expose raw declared contract groups and operator candidates to the proof owner. Header lookup
+ * itself makes no claim about satisfaction. Preserve active scopes when preparing structural thread
+ * requests. Each generic declaration has a sealed domain before consumers see it.
  */
 
-import type { OperatorBound } from "../../types/formation/bounds.js";
-import type { NumericOperator } from "../../syntax/tokens/operators.js";
+import type { Subject } from "../../types/formation/bounds.js";
 import type { OperatorUse, OperatorEvidence } from "./contracts.js";
 import { design } from "../../design.js";
 import { ScalarCalls } from "./scalar-calls.js";
@@ -282,7 +284,7 @@ export class Headers {
         design();
     }
 
-    sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean {
+    sendable(syntax: Syntax, subject: Subject, reports: mut<Reports>, site: Span): boolean {
         design();
     }
 
@@ -302,7 +304,7 @@ export class Headers {
 
     threadNeeds(
         syntax: Syntax,
-        type: TypeId,
+        subject: Subject,
         capability: ThreadCapability,
         reports: mut<Reports>,
         site: Span,
@@ -348,34 +350,12 @@ export class Headers {
         design();
     }
 
-    operatorClaim(index: uint32): OperatorBound | null {
-        design();
-    }
-
-    operatorMatches(
+    operatorCandidates(
         this: mut<Headers>,
         bindings: Bindings,
         use: OperatorUse,
         reports: mut<Reports>,
     ): List<OperatorEvidence> {
-        design();
-    }
-
-    applyBound(
-        this: mut<Headers>,
-        bound: OperatorBound,
-        filled: Filled,
-        site: Span,
-        reports: mut<Reports>,
-    ): OperatorBound | null {
-        design();
-    }
-
-    missingInterface(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
-        design();
-    }
-
-    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
         design();
     }
 

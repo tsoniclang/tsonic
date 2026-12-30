@@ -4,6 +4,9 @@
  * number operands must have the same type. Two strings admit addition. Preserve the known
  * divisor and failure facts. A bound by itself supplies neither a domain nor a literal type.
  * Excludes: Machine arithmetic
+ * Supply scalarChoices with the scoped operand. Restrict to numeric domains for arithmetic and check
+ * every remaining choice. A concrete scalar uses the same operation checks. A slot request uses the
+ * ordinary member path.
  */
 
 import { design } from "../../design.js";

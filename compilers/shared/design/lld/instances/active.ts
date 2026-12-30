@@ -5,6 +5,9 @@
  * the deciding operation for its own checks. Never demand a call to decide an arm.
  * Owns: Walk the blocks of a template with the closed types: which operations can run
  * Excludes: Asking about a type, writing rows, joining paths
+ * Follow the only inhabited edge of a closed constant test, otherwise both. Keep evaluation of the
+ * subject, loans, moves and ends on all retained paths. A failure while observing the subject
+ * precedes either branch.
  */
 
 import { design } from "../design.js";

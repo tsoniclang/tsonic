@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: the applications that the search meets and that have no made function yet
  * Must not: compute one
+ * Suspend on the outstanding term and application. A wake resumes exactly the dependent work after
+ * the answer has been supplied. Preserve ordering with other required header work and the existing
+ * wait for text inputs.
  */
 
 import { design } from "../../design.js";

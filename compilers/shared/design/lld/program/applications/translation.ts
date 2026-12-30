@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: Check a source once and lower it for a given table of targets
  * Excludes: Choosing the roots
+ * Replace the optional RequiredSize in Question with the originating Request. Translate the selected
+ * call with its closed substitution and original use site. Reuse a successful answer by canonical
+ * term, retaining each requester for attribution. Publish no answer on a failed trial.
  */
 
 import { design } from "../../design.js";
@@ -18,7 +21,7 @@ import type { InstanceKey } from "../../core/storage/key.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { type ReturnSource } from "../../signatures/types/results.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { RequiredSize } from "../../types/rows/environments.js";
+import type { Request } from "../../types/rows/environments.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedBody, TypedRows } from "../../typing/rows/body.js";
 import { Unresolved } from "../../typing/rows/returned.js";
@@ -128,9 +131,9 @@ export class Question implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly needed: boolean;
 
-    readonly size: RequiredSize | null;
+    readonly request: Request | null;
 
-    static required(bindings: Bindings, size: RequiredSize): Question {
+    static required(bindings: Bindings, request: Request): Question {
         design();
     }
 
@@ -146,7 +149,7 @@ export class Question implements ImplicitlyCopyable {
         design();
     }
 
-    constructor(node: NodeId, owner: DeclarationId, needed: boolean, size: RequiredSize | null) {
+    constructor(node: NodeId, owner: DeclarationId, needed: boolean, request: Request | null) {
         design();
     }
 }

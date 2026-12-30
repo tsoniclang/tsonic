@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: Select a required member or an interface conversion
  * Excludes: Building a delivery table
+ * Use the same proof projection for a claim, including a computed slot. Require all non-output
+ * arguments first. out changes determination only. Never admit an argument by variance or infer a
+ * missing operand from a result.
  */
 
 import { design } from "../../design.js";

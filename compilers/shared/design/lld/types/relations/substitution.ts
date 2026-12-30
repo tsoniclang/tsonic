@@ -1,6 +1,10 @@
 /** [lld]
  * Data and work: Bind, expand, specialize and rename domains with an explicit work list
  * Excludes: reranking a selected function
+ * Substitute constructor entries, captured outer arguments, selected actuals, ordered operands and
+ * predicates with the same binder-aware walk. Substitute only free occurrences. Preserve Equal versus
+ * Claim. Rebuild terms through Types. Apply a known constructor by filling retained holes in order.
+ * Hold a conditional or open application for the proof layer. Do not run the evaluator here.
  */
 
 import { design } from "../../design.js";

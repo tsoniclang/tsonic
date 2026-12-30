@@ -4,9 +4,12 @@
  * operation and instantiated signature. Keep two ordered reads, the output slot, site and
  * failure route. Closing it yields an ordinary calculation, string join or selected static call.
  * Excludes: selection
+ * Use RequirementTarget for every supplied member including arithmetic and static
+ * members. The owner is the normalized subject, the requirement is the declared member,
+ * and head locates the assumption. Its signature fixes whether a receiver is present.
+ * There is no distinct target for a binary interface or constructor method.
  */
 
-import { OperatorBound } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { MachineTarget } from "./machine.js";
 import { type ElementUse } from "../../types/builtins/operations.js";
@@ -66,7 +69,7 @@ export class EvaluationTarget implements ImplicitlyCopyable {
     }
 }
 
-export type OpenTarget = OperatorBound | RequirementTarget | EvaluationTarget | CopyTarget;
+export type OpenTarget = RequirementTarget | EvaluationTarget | CopyTarget;
 export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | MachineTarget | OpenTarget;
 
 export function openTarget(target: Target): OpenTarget | null {

@@ -1,8 +1,15 @@
 /** [lld]
  * Owns: Arm facts, forks, invalidation, loop inputs and continuing exits
  * Excludes: Loans, moves and cleanup
+ * Keep one subject id for each stable region in the ordinary fact paths. It denotes both the narrowed
+ * type and the sealed evidence for this occurrence. Intersect possible arms for a test and exclude
+ * the matched arms on the false edge. Union the surviving types at a join and keep only evidence
+ * guaranteed on every incoming path. Restore on fork rewind. Invalidate overlapping places on move,
+ * replacement, escape for change or exclusive borrow. Do not propagate a place fact to an unrelated
+ * input of the same type.
  */
 
+import type { ScopeId, Subject, SubjectId } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
@@ -15,18 +22,18 @@ import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../.
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { type ExpressionId } from "../rows/expressions.js";
 
-type States = Facts<Region, TypeRow>;
-export type Exits = Paths<Region, TypeRow>;
+type States = Facts<Region, Subject>;
+export type Exits = Paths<Region, Subject>;
 
 export function exits(mark: uint32): Exits {
     design();
 }
 
-export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
+export class Union implements Merge<Region, Subject>, Passage<Region, Subject> {
     constructor(types: mut<Types>, reports: mut<Reports>, site: Span) {
         design();
     }
@@ -35,16 +42,16 @@ export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
         design();
     }
 
-    both(this: mut<Union>, _key: RegionId, path: TypeId, end: TypeId): TypeId {
+    both(this: mut<Union>, _key: RegionId, path: SubjectId, end: SubjectId): SubjectId {
         design();
     }
 
-    merge(this: mut<Union>, _key: RegionId, left: TypeId | null, right: TypeId | null): TypeId | null {
+    merge(this: mut<Union>, _key: RegionId, left: SubjectId | null, right: SubjectId | null): SubjectId | null {
         design();
     }
 }
 
-export type Fork = Forked<Region, TypeRow>;
+export type Fork = Forked<Region, Subject>;
 
 export function forked(mark: uint32): Fork {
     design();
@@ -92,7 +99,11 @@ export class Narrowing {
         design();
     }
 
-    current(rows: TypedRows, id: ExpressionId): TypeId | null {
+    observed(types: Types, rows: TypedRows, id: ExpressionId, scope: ScopeId | null): Subject {
+        design();
+    }
+
+    current(types: Types, rows: TypedRows, id: ExpressionId): TypeId | null {
         design();
     }
 
@@ -116,7 +127,7 @@ export class Narrowing {
         this: mut<Narrowing>,
         rows: mut<TypedRows>,
         id: ExpressionId,
-        fact: TypeId | null,
+        fact: SubjectId | null,
         site: Span,
         reports: mut<Reports>,
     ): void {

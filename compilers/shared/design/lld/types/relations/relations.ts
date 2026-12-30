@@ -3,8 +3,13 @@
  *   walks only records and unions, charging each distinct composite once in field or arm order. Other types answer
  *   directly.
  * Excludes: implicit numeric promotion
+ * For a scoped subject derive storage and transfer rights from its normalized assumptions, checked
+ * class grants and the existing structural rules. Preserve scope while descending. An alternative
+ * grants only what holds on every path. The plain and copy queries are projections of those facts.
+ * They never infer a new assumption.
  */
 
+import type { Subject } from "../formation/bounds.js";
 import { design } from "../../design.js";
 import type { Types } from "../formation/formation.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
@@ -46,17 +51,17 @@ export function joinAbsence(
     design();
 }
 
-export function offersCopy(types: Types, type: TypeId, requirement: CopyRequirement): boolean {
+export function offersCopy(types: Types, subject: Subject, requirement: CopyRequirement): boolean {
     design();
 }
 
-export function supportsPlain(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean {
+export function supportsPlain(types: Types, subject: Subject, reports: mut<Reports>, site: Span): boolean {
     design();
 }
 
 export function supportsCopy(
     types: Types,
-    type: TypeId,
+    subject: Subject,
     requirement: CopyRequirement,
     reports: mut<Reports>,
     site: Span,

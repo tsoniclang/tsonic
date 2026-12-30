@@ -1,9 +1,10 @@
 /** [lld]
  * Owns: The bodies of a group that an instance has, and what they refer to: types, selected targets, constants, arrows
  * Excludes: Which blocks run
+ * Index the unresolved requirement once per call occurrence. Remove parallel operator slots. The
+ * closed part refers only to selected members, built-ins, constants and concrete types.
  */
 
-import type { OperatorBound } from "../types/formation/bounds.js";
 import { design } from "../design.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Arena } from "../base/identity/arena.js";
@@ -51,15 +52,6 @@ export class RequirementUse implements ImplicitlyCopyable {
     }
 }
 
-export class OperatorUse implements ImplicitlyCopyable {
-    readonly bound: OperatorBound;
-    readonly origin: Origin;
-
-    constructor(bound: OperatorBound, origin: Origin) {
-        design();
-    }
-}
-
 export class CopyUse implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly list: boolean;
@@ -75,7 +67,6 @@ export class References {
     asked: IdList<TypeRow>;
     calls: List<BodyUse>;
     copies: List<CopyUse>;
-    operators: List<OperatorUse>;
     externals: List<ExternalUse>;
     deliveries: IdList<DeliveryKey>;
     evaluations: List<EvaluationTarget>;

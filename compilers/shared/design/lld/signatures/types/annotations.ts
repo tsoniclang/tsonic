@@ -1,6 +1,9 @@
 /** [lld]
  * Data and work: Form annotations from resolved sites under an owner, receiver and allowed role
  * Excludes: inferring a call
+ * Construct alias equations under the lexical domain of each row. Check both arms for names, types,
+ * kinds and legal captures. Register only an application at a use. Collect deferred bound, reduction
+ * and evaluation dependencies for headers, without inspecting suppliers here.
  */
 
 import { design } from "../../design.js";

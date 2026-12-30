@@ -1,8 +1,12 @@
 /** [lld]
  * Data and work: Typed task identities, states, ordered prerequisites and validated answers
  * Excludes: evaluating a constant
+ * Schedule NeedCalculation with the original use and environment. Wait for the selected callable
+ * header before demanding evaluation. Keep the term separate from the answer of this header step. The
+ * same prerequisite may unblock multiple dependents.
  */
 
+import type { Request } from "../../types/rows/environments.js";
 import { design } from "../../design.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { Id } from "../../base/identity/id.js";
@@ -59,7 +63,16 @@ export class NeedHeader implements ImplicitlyCopyable {
     }
 }
 
-export type Prerequisite = NeedConstant | NeedHeader;
+export class NeedCalculation implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly request: Request;
+
+    constructor(site: NodeId, request: Request) {
+        design();
+    }
+}
+
+export type Prerequisite = NeedConstant | NeedHeader | NeedCalculation;
 
 export class Pending implements ImplicitlyCopyable {
     readonly task: HeaderId;

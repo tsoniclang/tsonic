@@ -1,11 +1,16 @@
 /** [lld]
  * Data and work: Substitution environments keyed by owner, self and ordered actuals
  * Excludes: lexical scopes
+ * Queue uses of a calculation separately from the answer for a normalized
+ * closed term. Retain each environment and span, including requests that share
+ * an answer. An active key is a dependency cycle. A failed trial publishes
+ * no request. Replace RequiredSize, site keys, projected sizes and conversions
+ * with this one dependency queue for expressions, member constants and types.
  */
 
+import type { NodeId } from "../../syntax/nodes/node.js";
 import { design } from "../../design.js";
 import type { Span } from "../../source/span.js";
-import { PairIndex } from "../../base/identity/pair-index.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 import type { TypeId, TypeRange } from "./type-rows.js";
@@ -61,50 +66,23 @@ export class Environments {
     }
 }
 
-export class RequiredSize implements ImplicitlyCopyable {
-    readonly site: uint32;
-    readonly actuals: TypeRange;
-    readonly use: Span;
+export class Request implements ImplicitlyCopyable {
+    readonly term: TypeId;
+    readonly environment: Environment;
+    readonly node: NodeId;
+    readonly site: Span;
 
-    constructor(site: uint32, actuals: TypeRange, use: Span) {
+    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span) {
         design();
     }
 }
 
 export class Calculations {
-    computations: PairIndex;
-    bySite: PairIndex;
-    conversions: PairIndex;
-    pending: RequiredSize | null;
-
     constructor() {
         design();
     }
 
-    operand(this: mut<Calculations>, site: uint32): void {
-        design();
-    }
-    required(site: uint32): boolean {
-        design();
-    }
-
-    input(site: uint32): Span | null {
-        design();
-    }
-
-    declaration(site: uint32): DeclarationId | null {
-        design();
-    }
-
-    demand(this: mut<Calculations>, owner: DeclarationId, site: uint32, member: DeclarationId, location: Span): void {
-        design();
-    }
-
-    require(this: mut<Calculations>, owner: DeclarationId, actuals: TypeRange, use: Span): void {
-        design();
-    }
-
-    defer(this: mut<Calculations>): boolean {
+    request(this: mut<Calculations>, use: Request): void {
         design();
     }
 
@@ -112,30 +90,23 @@ export class Calculations {
         design();
     }
 
-    next(this: mut<Calculations>): RequiredSize | null {
+    mark(): uint32 {
         design();
     }
 
-    member(this: mut<Calculations>, site: uint32, scalar: boolean): void {
-        design();
-    }
-    associated(site: uint32): boolean {
+    rewind(this: mut<Calculations>, mark: uint32): void {
         design();
     }
 
-    receiver(type: TypeId): TypeId | null {
+    next(this: mut<Calculations>): Request | null {
         design();
     }
 
-    project(this: mut<Calculations>, term: TypeId, receiver: TypeId, next: uint32): TypeId | null {
+    answer(term: TypeId): TypeId | null {
         design();
     }
 
-    calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
-        design();
-    }
-
-    supply(this: mut<Calculations>, site: uint32, owner: TypeId | null, domain: uint32, term: TypeId): void {
+    supply(this: mut<Calculations>, term: TypeId, value: TypeId): void {
         design();
     }
 }

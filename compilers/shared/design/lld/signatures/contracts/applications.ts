@@ -1,12 +1,12 @@
 /** [lld]
- * Data and work: Validate applications under the required claims and thread bounds
- * Substitute the constrained type and both arguments before testing the obligation. An open
- * parameter can pass on its exact requirement. For a finite set prove the same relation for
- * each member, substituting that member at every occurrence of the binder. An unresolved
- * formal never permits a search for classes that could satisfy it.
- * Excludes: collecting claims or selecting an overload. Completed headers check operator and shape requirements.
+ * Owns: forming the operands of each declaration obligation after substitution.
+ * Form the full environment including defaults before preparing dependent subjects.
+ * Keep representation checks, the structural parts of thread requirements and their
+ * trial marks. Leave admission to the proof pass. No operator or shape pass follows.
+ * Excludes: collecting claims, selecting an overload or choosing a supplier.
  */
 
+import type { Subject } from "../../types/formation/bounds.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { design } from "../../design.js";
 import { type TypeId, type TypeList, Variable } from "../../types/rows/type-rows.js";
@@ -59,7 +59,7 @@ export function permitsThreads(
 export function permitsValue(
     types: Types,
     parameter: Variable,
-    actual: TypeId,
+    actual: Subject,
     reports: mut<Reports>,
     site: Span,
 ): boolean {

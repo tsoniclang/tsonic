@@ -1,0 +1,16 @@
+/** [lld]
+ * Owns: projecting an already proved finite choice for scalar operations.
+ * Use the surviving equality alternatives of conditions(subject), after filters.
+ * Return no scalar view if one alternative is undecided or non-scalar. Preserve
+ * the existing scalar iteration order for literal fit, conversions and operations.
+ * Excludes: recognizing bounds by syntax, admission and overload selection.
+ */
+
+import { design } from "../../design.js";
+import type { Types } from "./formation.js";
+import type { Subject } from "./bounds.js";
+import type { ScalarSet } from "../builtins/open-numbers.js";
+
+export function scalarChoices(types: Types, subject: Subject): ScalarSet | null {
+    design();
+}

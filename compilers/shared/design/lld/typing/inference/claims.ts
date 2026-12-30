@@ -1,10 +1,11 @@
 /** [lld]
- * Owns: What the claims of an argument, or of a type that was found for a bounded parameter, say about open parameters
- * In the existing round for claims, defer an operator question until both operand types are
- * known. Match the unique result with the output term using the ordinary type equations.
- * Revisit a deferred question only when a missing input becomes known. A result conflict fails
- * this candidate. An unresolved cycle gives no equation. Charge the work to the attempt.
- * Excludes: Whether a claim is right, in which choice it is asked
+ * Owns: mapping one proof answer into the current inference equations.
+ * Ask only when a projection key is complete. Use the normalized subject, full
+ * predicate and visible evidence of this trial. Unify determined outputs, never
+ * select by result. For a slot require both inputs before asking about the output.
+ * Suspend on a missing input and retry on progress. Preserve both conflict sites.
+ * A failed or invalid attempt contributes no solution to another candidate.
+ * Excludes: independently collecting witnesses, deciding a proof or ranking a call.
  */
 
 import { design } from "../../design.js";
