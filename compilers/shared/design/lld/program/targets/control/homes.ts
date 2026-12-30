@@ -41,6 +41,17 @@ export class SlotState {
      * place. Exclude reads, loans, writes, cleanup and proper parts.
      */
     takesWholeCapture: boolean;
+    /** [lld]
+     * Prove read-only use of an incoming receiver or parameter during
+     * the existing walk of reachable verified uses. Include projections,
+     * supporting loans, entry transfers, failure and cleanup. Allow plain
+     * reads and comparisons of their values. A write to any part, a
+     * move, a stored or returned input, capture, address identity or
+     * transfer to an unproved consumer rules out the proof. A separate
+     * owned entry home does not establish read-only use. Do not infer
+     * the answer from the passing mode or absence of whole replacement.
+     */
+    readOnlyInput: boolean;
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;
