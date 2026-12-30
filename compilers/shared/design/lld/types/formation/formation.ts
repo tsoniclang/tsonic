@@ -1,6 +1,8 @@
 /** [lld]
  * Data and work: `Types` owns the arena, canonical keys and primitive identities, and gives the members of a union
  * Excludes: interpreting annotations
+ * Intern each predicate form in its own index. Use the type identity, capability
+ * declaration or ordered term sequence as the key. Do not encode another predicate tag.
  * Intern predicate trees, constructor abstractions, applications and static
  * terms in the existing type arena. Arity comes from the remaining entries.
  * Use domain plus exact payload for a closed static. Text uses its decoded
