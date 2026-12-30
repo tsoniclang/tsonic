@@ -1,6 +1,7 @@
 // Part 24 §2. One delivery index for the selected bodies and values.
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Id } from "../../../base/identity/id.js";
+import { Graph } from "../../../base/order/graph.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
@@ -14,6 +15,7 @@ import { CallableConstant, type Constant } from "../../../core/storage/constant.
 import {
     type ClosureId,
     type ClosureKey,
+    type DeliveryId,
     type DeliveryKey,
     type ExternalId,
     type ExternalKey,
@@ -96,11 +98,32 @@ export class CallableLink implements ImplicitlyCopyable {
     }
 }
 
+// Suppliers are the work queue. PairIndex appends only the first visit
+// to a destination, even if two paths meet or a conversion returns to it.
+// A callable destination is a value node. A delivery names the type itself.
+function extend(suppliers: mut<PairIndex>, pairs: PairIndex, count: uint32, base: uint32): void {
+    if (pairs.count() === 0 || suppliers.count() === 0) {
+        return;
+    }
+    let graph = new Graph(count);
+    for (let i: uint32 = 0; i < pairs.count(); i += 1) {
+        graph.connect(pairs.leftAt(i), pairs.rightAt(i));
+    }
+    for (let i: uint32 = 0; i < suppliers.count(); i += 1) {
+        const source = suppliers.leftAt(i);
+        const type = suppliers.rightAt(i) - base;
+        for (let edge = graph.first(type); edge !== 0; edge = graph.next(edge)) {
+            suppliers.insert(source, base + graph.target(edge), 0);
+        }
+    }
+}
+
 export class Dispatch {
     readonly nodes: Nodes;
     readonly locals: PairIndex;
     private readonly direct: PairIndex;
     private readonly links: PairIndex;
+    private readonly deliveries: PairIndex;
     private readonly callables: PairIndex;
     private readonly interfaces: PairIndex;
     private readonly indirect: Uint32Vector;
@@ -110,6 +133,7 @@ export class Dispatch {
         let direct = new PairIndex();
         let locals = new PairIndex();
         let links = new PairIndex();
+        let deliveries = new PairIndex();
         let callables = new PairIndex();
         let interfaces = new PairIndex();
         const values = selected === null ? program.values() : selected.constantCount();
@@ -128,11 +152,7 @@ export class Dispatch {
             if (selected !== null && !selected.delivery(id)) {
                 continue;
             }
-            const row = program.delivery(id);
-            for (let slot: uint32 = 0; slot < row.functions.count; slot += 1) {
-                const method = program.at(row.functions, slot);
-                links.insert(bodies.instance(method), nodes.requirement(program.requirementAt(row.seen, slot)), 0);
-            }
+            deliveries.insert(i, program.delivery(id).seen.position, 0);
         }
         for (let i: uint32 = 0; i < bodies.count; i += 1) {
             if (selected !== null && !selected.body(i)) {
@@ -159,6 +179,19 @@ export class Dispatch {
                 indexDirect(direct, locals, code, i);
             }
         }
+        const types = program.types.count();
+        extend(links, callables, types, nodes.value(new Id<TypeRow>(0)));
+        extend(deliveries, interfaces, types, 0);
+        // A change of guarantees preserves the slots and the concrete tag.
+        // Requirement identities, in contrast, belong to the receiving view.
+        for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
+            const row = program.delivery(new Id<DeliveryKey>(deliveries.leftAt(i)));
+            const seen = new Id<TypeRow>(deliveries.rightAt(i));
+            for (let slot: uint32 = 0; slot < row.functions.count; slot += 1) {
+                const method = program.at(row.functions, slot);
+                links.insert(bodies.instance(method), nodes.requirement(program.requirementAt(seen, slot)), 0);
+            }
+        }
         let indirect = zeros(bodies.count);
         for (let i: uint32 = 0; i < links.count(); i += 1) {
             const source = links.leftAt(i);
@@ -171,6 +204,7 @@ export class Dispatch {
         this.indirect = move(indirect);
         this.nodes = nodes;
         this.links = move(links);
+        this.deliveries = move(deliveries);
         this.callables = move(callables);
         this.interfaces = move(interfaces);
     }
@@ -207,6 +241,16 @@ export class Dispatch {
     }
     target(link: uint32): uint32 {
         return this.links.rightAt(link);
+    }
+
+    deliveryCount(): uint32 {
+        return this.deliveries.count();
+    }
+    deliveryId(index: uint32): DeliveryId {
+        return new Id<DeliveryKey>(this.deliveries.leftAt(index));
+    }
+    deliveryType(index: uint32): TypeId {
+        return new Id<TypeRow>(this.deliveries.rightAt(index));
     }
 
     callableCount(): uint32 {

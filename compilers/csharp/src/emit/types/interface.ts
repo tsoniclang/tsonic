@@ -38,8 +38,9 @@ export function delivery(
     if (!choices.deliveries.containsKey(type)) {
         return move(row);
     }
-    for (const index of choices.deliveries[type]) {
-        const item = program.delivery(new Id<DeliveryKey>(index));
+    // The receiver keeps the original tag even when the request is for a wider view.
+    for (const tag of choices.deliveries[type]) {
+        const item = program.delivery(new Id<DeliveryKey>(tag));
         const id = program.at(item.functions, slot);
         const own = program.instance(id).signature;
         const first = program.input(program.at(own.inputs, 0));
@@ -47,7 +48,7 @@ export function delivery(
         if (concrete === null) {
             return null;
         }
-        row.receivers.push(new Receiver(index, concrete, mode(first.content, concrete.interior)));
+        row.receivers.push(new Receiver(tag, concrete, mode(first.content, concrete.interior)));
         row.targets.push(id.position);
         const body = choices.selected.body(id.position, new Host());
         const receiver = body.signature.receiver;
