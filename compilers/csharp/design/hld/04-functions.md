@@ -62,8 +62,10 @@ Use the closed type id, including invocation mode and qualifications,
 for the dispatch table. Program.callableOnce identifies a consuming
 destination. For `once<() => T>`, preserve the checked take into the
 prepared owner before later arguments. Do not take it a second time
-at dispatch. A preparation failure, an abandoned owner, a failed call
-and a successful call all end the live environment on the checked route.
+at dispatch. The caller ends an abandoned or unhanded environment,
+including on argument failure. Once the call takes it, the receiving
+implementation owns cleanup on success and failure. Follow the shared
+transfers without an extra flag on each environment.
 Mutate its actual fields through Binding.Data. A taken field loses its
 contents there. End only remaining owners in reverse capture order.
 An incoming repeatable implementation keeps its own body and capture

@@ -13,7 +13,7 @@
 import { design } from "../../design.js";
 import { MachineTarget } from "./machine.js";
 import { type ElementUse } from "../../types/builtins/operations.js";
-import type { TypeRange, TypeId } from "../../types/rows/type-rows.js";
+import type { PassingMode, TypeRange, TypeId } from "../../types/rows/type-rows.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -30,12 +30,13 @@ export class SlotTarget implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Carry the checked callee mode through relocation and closure without consulting the supplier. A joined mutable choice can have a read-only selection while the invocation remains exclusive. */
 export class ValueTarget implements ImplicitlyCopyable {
     readonly callee: Taken;
     readonly known: BodyId | ExternalId | EvaluationTarget | null;
-    readonly exclusive: boolean;
+    readonly mode: PassingMode;
 
-    constructor(callee: Taken, known: BodyId | ExternalId | EvaluationTarget | null, exclusive: boolean) {
+    constructor(callee: Taken, known: BodyId | ExternalId | EvaluationTarget | null, mode: PassingMode) {
         design();
     }
 }

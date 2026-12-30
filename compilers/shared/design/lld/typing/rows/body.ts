@@ -211,7 +211,12 @@ export class TypedRows {
         design();
     }
 
-    valueCall(this: mut<TypedRows>, callee: ExpressionId, inputs: IdList<TypedExpression>): ValueCall {
+    valueCall(
+        this: mut<TypedRows>,
+        callee: ExpressionId,
+        inputs: IdList<TypedExpression>,
+        mode: PassingMode,
+    ): ValueCall {
         design();
     }
 
