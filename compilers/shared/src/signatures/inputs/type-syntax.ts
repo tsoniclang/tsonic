@@ -78,12 +78,18 @@ import {
     ValueRequirements,
 } from "../../types/relations/requirements.js";
 
-// Only the literal this: void marker on a named interface requirement
-// drops the receiver. It leaves the implementing self type in the result.
-export function staticRequirement(syntax: Syntax, definition: NodeId): boolean {
+// A binary slot is static. For a named requirement only the literal
+// this: void marker drops the receiver. Both preserve the implementing self.
+export function staticRequirement(bindings: Bindings, definition: NodeId): boolean {
+    const syntax = bindings.syntax();
     const data = syntax.production(definition);
     if (!is<Routine>(data) || !data.modifiers.role.same(routineRequirement)) {
         return false;
+    }
+    const method = bindings.ownerOf(data.name.of(definition));
+    const group = method === null ? null : bindings.operatorMethod(method);
+    if (group !== null) {
+        return group.slot.operation !== null;
     }
     const receiver = data.parameters.receiver;
     if (receiver === null) {
@@ -272,7 +278,7 @@ export function callable(
     const receiver =
         is<Routine>(data) &&
         (data.modifiers.role.same(routineMethod) ||
-            (data.modifiers.role.same(routineRequirement) && !staticRequirement(syntax, node)))
+            (data.modifiers.role.same(routineRequirement) && !staticRequirement(bindings, node)))
             ? annotations.receiverAccess(syntax, node)
             : null;
     const origins = new CallableOrigins(node, owner, receiver, items, result);

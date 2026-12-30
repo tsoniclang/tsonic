@@ -212,3 +212,35 @@ for (const [name, source, expected] of [
         assert.equal(client.checkHeader(Buffer.from(arithmetic + source)), expected);
     });
 }
+
+test("the same binary method satisfies an explicit claim", () => {
+    const text =
+        arithmetic +
+        adder.replace("class V", "class V implements Add") +
+        "type Sum<T extends Add> = T; type A = Sum<V>;";
+    assert.equal(client.checkHeader(Buffer.from(text)), "accepted");
+});
+
+const access = 'import { operators } from "lang:arithmetic"; import { borrow, mut } from "lang:ownership"; ';
+const pointer =
+    "interface Pointer<T> { [operators.deref](): borrow<T, this>; [operators.derefMut](this: mut<this>): mut<T, this>; } ";
+const read = "[operators.deref](this: Held): borrow<int32, this> { return this.n; } ";
+const write = "[operators.derefMut](this: mut<Held>): mut<int32, this> { return this.n; } ";
+for (const [name, methods, item, expected] of [
+    ["the read and exclusive access pair supplies both slots", read + write, "int32", "accepted"],
+    ["a read alone does not supply an exclusive access slot", read, "int32", "BOUND01"],
+    ["the projected returned element must agree", read + write, "boolean", "BOUND01"],
+    ["the exclusive slot requires its read partner", write, "int32", "OP02"],
+]) {
+    test(name, () => {
+        const text =
+            access +
+            pointer +
+            "class Held { n: int32; constructor(n: int32) { this.n = n; } " +
+            methods +
+            "} type View<V extends Pointer<" +
+            item +
+            ">> = V; type R = View<Held>;";
+        assert.equal(client.checkHeader(Buffer.from(text)), expected);
+    });
+}

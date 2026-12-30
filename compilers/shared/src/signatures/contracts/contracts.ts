@@ -336,9 +336,20 @@ export class Contracts {
             return reports.report(Finding.difference(issueSIG03, site, declared, count < least ? least : arity, count));
         }
         const self = receiver;
-        const argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
+        let argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
         if (argumentsList === null) {
             return !reports.stopped();
+        }
+        // Defaults are scoped to interface self. Written arguments already used the receiver.
+        if (count < arity) {
+            const relative = types.environment(typeSource(role).owner, new IdList<TypeRow>(), receiver);
+            for (let slot = count; slot < arity; slot += 1) {
+                const actual = formation.substitutions.project(types, relative, argumentsList.at(slot), reports, site);
+                if (actual === null) {
+                    return !reports.stopped();
+                }
+                argumentsList.replace(slot, actual);
+            }
         }
         const match = new Implementation(headerOf(formation, typeSource(role).site), receiver);
         const environment = formation.substitutions.implementation(types, match, argumentsList, reports, site);

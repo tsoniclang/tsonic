@@ -119,11 +119,7 @@ function validHook(
         throw new Error("Missing computed declaration");
     }
     const requirement = routine.modifiers.role.same(routineRequirement);
-    if (
-        requirement &&
-        (group.family.count() !== 1 ||
-            (group.slot.position !== slotIterate.position && group.slot.position !== slotNext.position))
-    ) {
+    if (requirement && (group.family.count() !== 1 || group.slot.position === slotClone.position)) {
         return false;
     }
     if (

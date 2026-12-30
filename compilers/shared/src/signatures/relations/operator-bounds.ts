@@ -1,6 +1,9 @@
+import { kindNominal } from "../../types/domains/domains.js";
+import { CallableHeader } from "../types/publication.js";
+import { chargeConformance } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { Filled } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
@@ -41,6 +44,80 @@ export function binarySlot(
     const right = types.parameterType(signature, 1);
     const use = new OperatorUse(group.slot.operation, left, right, site);
     return new BinarySlot(use, types.resultType(signature), method);
+}
+
+// Select by projected key and receiver. Check the complete signature,
+// including returned access and origins, after finding one supplier.
+export function accessSupplier(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    subject: TypeId,
+    slot: AccessSlot,
+    reports: mut<Reports>,
+): DeclarationId | null {
+    const group = bindings.operatorMethod(slot.method);
+    const requirement = headers.at(slot.method);
+    if (
+        group === null ||
+        group.slot.operation !== null ||
+        !is<CallableHeader>(requirement) ||
+        requirement.receiver === null ||
+        !headers.types().kind(subject).same(kindNominal)
+    ) {
+        return null;
+    }
+    const family = bindings.operatorFamily(headers.types().nominalOwner(subject), group.slot);
+    const at = bindings.syntax().span(slot.site);
+    if (family === null || !reports.admitWork(chargeConformance, family.count(), at)) {
+        return null;
+    }
+    const receiver = headers.receiver(subject, reports, at);
+    if (receiver === null) {
+        return null;
+    }
+    const count = headers.types().parameterCount(slot.signature);
+    let chosen: DeclarationId | null = null;
+    let complete = false;
+    for (let i: uint32 = 0; i < family.count(); i += 1) {
+        const method = bindings.overload(family, i);
+        const candidate = headers.at(method);
+        if (
+            !is<CallableHeader>(candidate) ||
+            candidate.receiver === null ||
+            !candidate.receiver.same(requirement.receiver)
+        ) {
+            continue;
+        }
+        const projected = headers.project(receiver, candidate.signature, reports, at);
+        if (projected === null || headers.types().parameterCount(projected) !== count) {
+            continue;
+        }
+        let same = true;
+        for (let j: uint32 = 0; j < count; j += 1) {
+            if (!headers.types().parameterType(slot.signature, j).same(headers.types().parameterType(projected, j))) {
+                same = false;
+            }
+        }
+        if (same) {
+            if (chosen !== null) {
+                return null;
+            }
+            chosen = method;
+            complete = projected.same(slot.signature);
+        }
+    }
+    return complete ? chosen : null;
+}
+
+export class AccessSlot implements ImplicitlyCopyable {
+    readonly method: DeclarationId;
+    readonly signature: TypeId;
+    readonly site: NodeId;
+    constructor(method: DeclarationId, signature: TypeId, site: NodeId) {
+        this.method = method;
+        this.signature = signature;
+        this.site = site;
+    }
 }
 
 export function independentResult(

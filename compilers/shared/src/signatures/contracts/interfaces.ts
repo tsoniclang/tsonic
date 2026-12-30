@@ -250,7 +250,7 @@ export class Witnesses {
         const signature = pair.signature;
         const method = syntax.definition(candidate.position);
         const routine = syntax.production(method);
-        const shared = staticRequirement(syntax, this.bindings.definition(required));
+        const shared = staticRequirement(this.bindings, this.bindings.definition(required));
         const role = shared ? routineStaticMethod : routineMethod;
         if (!is<Routine>(routine) || !routine.modifiers.role.same(role) || routine.modifiers.restricted) {
             return false;
@@ -325,7 +325,7 @@ export class Witnesses {
             return true;
         }
         const operator = bindings.operatorMethod(required);
-        const shared = staticRequirement(syntax, this.bindings.definition(required));
+        const shared = staticRequirement(this.bindings, this.bindings.definition(required));
         const method =
             operator !== null
                 ? null

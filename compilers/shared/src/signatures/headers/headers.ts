@@ -365,7 +365,7 @@ export class HeaderTasks {
             const input = this.table.input(type, this.table.parameterCount(type) - 1);
             checkRest(syntax, definition, this.table, input, reports);
         }
-        const receiver = is<Routine>(data) ? this.receiverOf(syntax, id, data) : null;
+        const receiver = is<Routine>(data) ? this.receiverOf(bindings, id, data) : null;
         let external: RulesId | null = null;
         if (
             is<Routine>(data) &&
@@ -399,10 +399,11 @@ export class HeaderTasks {
     }
 
     // The access of `this`. Null for a function without it.
-    private receiverOf(syntax: Syntax, id: DeclarationId, data: Routine): PassingMode | null {
+    private receiverOf(bindings: Bindings, id: DeclarationId, data: Routine): PassingMode | null {
+        const syntax = bindings.syntax();
         const role = data.modifiers.role;
         return role.same(routineMethod) ||
-            (role.same(routineRequirement) && !staticRequirement(syntax, syntax.definition(id.position)))
+            (role.same(routineRequirement) && !staticRequirement(bindings, bindings.definition(id)))
             ? this.receiverAccess(syntax, id)
             : null;
     }
@@ -429,7 +430,7 @@ export class HeaderTasks {
                 return !reports.stopped();
             }
         }
-        const receiver = this.receiverOf(syntax, id, data);
+        const receiver = this.receiverOf(bindings, id, data);
         this.rows.open(new OpenFunction(id, receiver, move(inputs)));
         if (inferred(syntax, bindings.definition(id))) {
             return true;

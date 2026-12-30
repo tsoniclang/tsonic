@@ -37,7 +37,7 @@ import { ThreadClaim } from "../types/threads.js";
 import { fieldOn, meetsFields } from "./shape-bounds.js";
 import { slotsOnly } from "../contracts/interfaces.js";
 import type { OperatorEvidence } from "../contracts/contracts.js";
-import { binarySlot, type BinarySlot, independentResult } from "./operator-bounds.js";
+import { accessSupplier, AccessSlot, binarySlot, type BinarySlot, independentResult } from "./operator-bounds.js";
 import { prepareShape } from "./shapes.js";
 
 export class Question implements ImplicitlyCopyable {
@@ -536,8 +536,19 @@ class Proof {
             }
             const slot = binarySlot(this.bindings, this.headers, method, signature, this.origin);
             if (slot === null) {
-                const answer = this.unknown(goal);
-                this.submit(answer);
+                const access = new AccessSlot(method, signature, this.origin);
+                const selected = accessSupplier(this.bindings, this.headers, goal.type, access, this.reports);
+                const member = this.member;
+                if (selected === null) {
+                    const answer = this.unknown(goal);
+                    this.submit(answer);
+                } else if (member !== null && member.same(this.bindings.definition(method))) {
+                    const methodSite = this.bindings.definition(selected);
+                    const specialization = this.headers.types().actuals(goal.type);
+                    this.submit(new Proven(noArguments, methodSite, specialization));
+                } else {
+                    this.submit(yes);
+                }
                 continue;
             }
             const choices = this.headers.operatorCandidates(this.bindings, slot.use, this.reports);

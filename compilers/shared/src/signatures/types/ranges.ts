@@ -734,7 +734,7 @@ export class Ranges {
             return false;
         }
         const actual =
-            receiver === null || staticRequirement(syntax, definition) ? self : this.annotations.get(receiver);
+            receiver === null || staticRequirement(bindings, definition) ? self : this.annotations.get(receiver);
         if (receiver !== null && parent !== null && self !== null) {
             if (actual === null) {
                 return false;
