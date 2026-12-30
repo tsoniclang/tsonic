@@ -324,7 +324,7 @@ export class Facts {
         }
         this.programThread = move(tied);
         this.driver = selectedDriver(program.driverRoots, index, this.executor);
-        const ends = new SelectedEnds(program, bodies, contents, dispatch, outside);
+        const ends = new SelectedEnds(context, index, dispatch, outside);
         this.failures = new Failures(context, index, dispatch, outside, ends);
         this.ends = move(ends);
         this.dispatch = move(dispatch);

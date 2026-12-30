@@ -316,6 +316,25 @@ export function selectedHook(program: Program, selection: Selection, instance: u
     return new Releasing(program, selection.facts, zeros(program.types.count())).hookThrows(type);
 }
 
+export function releaseFacts(
+    program: Program,
+    selection: Selection,
+    type: uint32,
+    retain: uint32 | null,
+): List<boolean> {
+    const value = new Id<TypeRow>(type);
+    let own = zeros(program.types.count());
+    if (retain !== null) {
+        own.replace(retain, 1);
+    }
+    const releasing = new Releasing(program, selection.facts, own);
+    let result = createList<boolean>();
+    appendRow(result, selection.facts.endWork(value));
+    appendRow(result, releasing.has(value));
+    appendRow(result, releasing.throws(value));
+    return move(result);
+}
+
 // The first argument of the named owner is released at the end of the body.
 export function selectedEnd(program: Program, selection: Selection, instance: uint32, retain: boolean): List<boolean> {
     const id = new Id<InstanceKey>(instance);
