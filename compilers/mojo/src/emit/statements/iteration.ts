@@ -1,8 +1,7 @@
-import { decide, handled, disposition } from "../frame/signals.js";
+import { decide, failing, handled, disposition } from "../frame/signals.js";
 import {
     signalLeft,
     signalExhausted,
-    signalFailed,
     nativeSignal,
     writtenSignal,
     impossibleSignal,
@@ -379,7 +378,7 @@ function answer(reading: Reading, frame: mut<Frame>, point: Point, advance: Expr
             : is<Path>(failed) && !passThrough(reading, frame, failed.transfer)
               ? writtenSignal
               : nativeSignal;
-        handled(reading, frame, event, signalFailed, how);
+        failing(reading, frame, event, how);
     }
     complete(reading, frame, point);
     return result;

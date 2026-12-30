@@ -15,6 +15,12 @@ import type { Event, Outcome } from "@program/targets/control/events";
 export function handled(reading: Reading, frame: mut<Frame>, event: Event, signal: Signal, how: Disposition): void {
     design();
 }
+
+/** [lld] Record the failure of an event through `handled`. A possible failure makes the code that is being written raise. If it arrives at the finish of the body, the body itself raises. */
+export function failing(reading: Reading, frame: mut<Frame>, event: Event, how: Disposition): void {
+    design();
+}
+
 /** [lld] Distinguish an impossible edge, an explicit departure and direct local continuation. Use nativeSignal for a target transfer with no explicit branch. */
 export function disposition(edge: Outcome): Disposition {
     design();
