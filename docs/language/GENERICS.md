@@ -587,6 +587,12 @@ needs the same determined bindings in every successful alternative.
 `X extends (infer T extends NonNull) | null ? T : X` fails KIND01
 because the null alternative does not bind T.
 
+The common prelude exports `WithoutNull<X>` for this operation. Its
+private wrapper keeps the pattern in a stored argument. If you select
+imports explicitly, use `import { WithoutNull } from "common:nullable"`.
+For example, `WithoutNull<string | null>` is `string`. The alias changes
+a type only. A nullable value still needs a check before use.
+
 ## Testing a condition on a value
 
 ```ts
