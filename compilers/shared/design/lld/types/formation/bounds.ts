@@ -130,8 +130,10 @@ export class TypeBounds {
         design();
     }
 
-    // For equal types return the input whose scope contains the other.
-    // An inner sealed view can add facts. It cannot remove inherited ones.
+    /** [lld]
+     * For equal types return the input whose scope contains the other.
+     * An inner sealed view can add facts. It cannot remove inherited ones.
+     */
     covering(left: SubjectId, right: SubjectId): SubjectId | null {
         design();
     }
