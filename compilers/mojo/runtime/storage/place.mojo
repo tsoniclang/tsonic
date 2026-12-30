@@ -1,5 +1,6 @@
 # Loans, places that Mojo does not follow, and types whose release is planned.
 
+from std.collections.string.string_span import get_static_string
 from std.ffi import _Global
 from std.os import abort
 from std.memory import MaybeUninit
@@ -18,7 +19,8 @@ def lend[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[T, O]:
 
 
 def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, Read]:
-    comptime Storage = _Global[name, make]
+    # A key that the compiler joins is otherwise built on the heap at every access.
+    comptime Storage = _Global[get_static_string[name](), make]
     try:
         var slot = Storage.get_or_create_ptr()
         return lend(slot[])
