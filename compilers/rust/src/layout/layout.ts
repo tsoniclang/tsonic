@@ -157,7 +157,7 @@ export class Layout {
         return this.fixes(type);
     }
 
-    private readonly local: Uint32Vector;
+    private local: Uint32Vector;
     independent(type: TypeId): boolean {
         return this.local.at(type.position) === 0;
     }
@@ -326,14 +326,7 @@ export class Layout {
             const kind = program.types.kind(type);
             // Rustdoc publishes each lifetime and type parameter as a
             // private loan or retained field. Include both through named edges.
-            if (
-                contents.containsLoan(type) ||
-                contents.functions(type) ||
-                contents.interfaces(type) ||
-                kind.same(kindSlice) ||
-                kind.same(kindTask) ||
-                steps(kind)
-            ) {
+            if (contents.containsLoan(type) || kind.same(kindSlice) || kind.same(kindTask) || steps(kind)) {
                 local.replace(i, 1);
             }
             // A copied platform handle has native destruction. It does not
@@ -392,6 +385,12 @@ export class Layout {
         let known = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             this.countNames(program, known, new Id<TypeRow>(i));
+        }
+        // A function or an interface value borrows only what its environment or an implementation does.
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            if (this.lifetimes.at(i) !== 0) {
+                this.local.replace(i, 1);
+            }
         }
     }
 
