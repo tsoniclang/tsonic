@@ -59,7 +59,6 @@ import type { Headers } from "../contracts/completed.js";
 
 import type { Filled } from "../contracts/applications.js";
 import type { BinarySlot } from "./operator-bounds.js";
-import type { MethodPair } from "../contracts/interfaces.js";
 
 // [lld] Project the enclosing and local substitutions before asking for each
 // declared predicate. The same entry serves written applications and calls.
@@ -71,22 +70,6 @@ export function missingBound(
     site: NodeId,
     reports: mut<Reports>,
 ): NodeId | null {
-    design();
-}
-
-// [lld] Entail the implementation's domain from the interface's promises.
-// Keep the class substitution and the method renaming distinct.
-// Compare both methods at one arbitrary tuple distinct from either
-// declaration's written formals. Project the requirement through the claim
-// before renaming its method parameters. Assume those premises in a child of
-// the implementing class. Never import the candidate's assumptions, including
-// its reverse equalities. Entail each candidate demand in that sealed child.
-export function admitsMethod(
-    bindings: Bindings,
-    headers: mut<Headers>,
-    pair: MethodPair,
-    reports: mut<Reports>,
-): boolean {
     design();
 }
 

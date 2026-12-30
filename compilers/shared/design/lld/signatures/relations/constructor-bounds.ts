@@ -5,6 +5,12 @@
  * Preserve the lexical scope of that use through reduction. An unresolved
  * application remains open, including at an unselected alias result.
  * Owns: proof of a constructor domain and of the result promised for every input.
+ * Compare the domain of a generic method with the required domain
+ * using the same constructor admission as a call. In a constructor
+ * position the requirement supplies an arbitrary constructor to the
+ * implementation. Each nested input reverses the direction again.
+ * Report a failed method comparison at the two method names. A probe
+ * returns the failed premise without publishing a call diagnostic.
  * Introduce fresh variables of all entry kinds at once. Fix outer parameters.
  * For each tuple admitted by the expected domain, prove the supplier accepts
  * the tuple, reversing direction again for nested constructor parameters. Then
@@ -23,12 +29,29 @@ import { type mut } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type TypeId, Variable } from "../../types/rows/type-rows.js";
+import type { MethodPair } from "../contracts/interfaces.js";
 import type { Filled } from "../contracts/applications.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Span } from "../../source/span.js";
 import type { Question } from "./conditions.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
+
+// [lld] Entail the implementation's domain from the interface's promises.
+// Keep the class substitution and the method renaming distinct.
+// Compare both methods at one arbitrary tuple distinct from either
+// declaration's written formals. Project the requirement through the claim
+// before renaming its method parameters. Assume those premises in a child of
+// the implementing class. Never import the candidate's assumptions, including
+// its reverse equalities. Entail each candidate demand in that sealed child.
+export function admitsMethod(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    pair: MethodPair,
+    reports: mut<Reports>,
+): boolean {
+    design();
+}
 
 // [lld] Use the enclosing and local actuals of the written application
 // [lld] when projecting the promised result on the arbitrary tuple.
