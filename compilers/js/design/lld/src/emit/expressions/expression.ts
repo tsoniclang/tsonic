@@ -146,7 +146,7 @@ export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Convert the ordered parts at their own sites with width-correct formatting and concatenate text. */
+/** [lld] Format each part at its site, holding pending parts before a later statement prefix. Concatenate in order. */
 export function writeInterpolate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Interpolate<Use>): Stored {
     design();
 }
@@ -163,7 +163,7 @@ export function writeFunctionValue(
     design();
 }
 
-/** [lld] Evaluate callee, receiver and inputs once in order. Keep a failed argument inside its own region. At Call.bounds check the prepared inputs before transfer, with the caller still owning them. Complete the check on success, then hand off and invoke. */
+/** [lld] Evaluate callee, receiver and inputs once in order. Use directMachine for a list operand consumed once at the invocation. Keep a failed argument inside its own region. At Call.bounds check the prepared inputs before transfer, with the caller still owning them. Complete the check on success, then hand off and invoke. */
 export function writeCall(
     frame: mut<Frame>,
     source: Source,

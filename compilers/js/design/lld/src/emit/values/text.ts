@@ -2,14 +2,14 @@ import type { Source } from "../frame/source.js";
 import type { TypeId } from "@types/rows/type-rows";
 /** [lld] Keep strings immutable through preparation and concatenate at the selected use. */
 import { design } from "../../../design.js";
-import type { IdList } from "@base/identity/list";
+import type { List } from "@platform/list";
 import type { mut } from "@platform/core";
-import type { Expression } from "../../tree/expression.js";
+import type { Stored } from "../frame/address.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 
-/** [lld] Join already formatted text in evaluation order, using native concatenation or one array join for many parts. */
-export function joined(frame: mut<Frame>, parts: IdList<Expression>): ExpressionId {
+/** [lld] Join formatted parts by native addition in evaluation order. Start with an empty string only if the first part is not a string or the list is empty. */
+export function joined(frame: mut<Frame>, parts: List<Stored>, firstString: boolean): ExpressionId {
     design();
 }
 

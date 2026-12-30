@@ -113,6 +113,10 @@ For construction keep a single receiver. Staged objects and plain constructor re
 
 For open patterns keep every PatternCheck in sequence. Check the selected index against its one evaluated limit. A check after a default stays after that default. Use a native array pattern only for dense direct bindings with identical iteration, rest, absence and end behavior. Otherwise use the saved subject and explicit selected extractions. A hole cannot manufacture an acquisition. A non-null PatternCheck.delivery transfers its staged binding into the authored home and completes acquire only after check succeeds.
 
+For interpolation keep formatted parts in source order, with the same pending-input cursor as a call. A later part with prerequisite statements first saves each earlier pending part exactly once. Keep selected saves across suspension. Start the concatenation with its first part if that part is already a string. Otherwise start with the empty string, including an empty interpolation.
+
+For a list length use the sole operand directly. A fixed extent can elide the receiver read, so keep its evaluation. A list pop can use the receiver directly when the selected representation reads it once. When wrapping an element needs a separate nonempty test, hold the receiver for both reads. Keep the ordinary call barriers for bounds, transfer work, replacement and failure. Test a direct length, a call returning the list and a joined string whose later call changes an earlier input.
+
 ### Native identities
 
 Homes retains the original JS binding of every declared local or parameter and the key binding of each two-input location. Declaration writers request these identities by BindingRef. Captures and receiver expressions require no new declaration.
