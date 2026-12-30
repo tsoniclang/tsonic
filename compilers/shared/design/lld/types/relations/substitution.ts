@@ -188,6 +188,18 @@ export class Substitutions {
         design();
     }
 
+    // [lld] Normalize interface defaults relative to the subject of a bound or test.
+    relative(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        formal: TypeId,
+        predicate: TypeId,
+        site: Span,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        design();
+    }
+
     project(
         this: mut<Substitutions>,
         types: mut<Types>,

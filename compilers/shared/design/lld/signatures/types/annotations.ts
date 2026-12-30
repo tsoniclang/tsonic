@@ -252,6 +252,16 @@ export class SignatureFormation {
     }
 
     // [lld] The innermost declaration view. Null where written facts suffice.
+    // [lld] Record the innermost sealed proof environment for a true-arm occurrence.
+    arm(this: mut<SignatureFormation>, site: NodeId, scope: ScopeId): void {
+        design();
+    }
+
+    // [lld] Choose the branch at the occurrence before falling back to its declaration.
+    scopeAt(bindings: Bindings, site: NodeId): ScopeId | null {
+        design();
+    }
+
     scope(bindings: Bindings, owner: DeclarationId | null): ScopeId | null {
         design();
     }

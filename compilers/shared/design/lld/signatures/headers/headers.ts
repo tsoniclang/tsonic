@@ -3,6 +3,11 @@
  * lexical evidence before using it to derive loanless layouts. Check agreement
  * of outputs and method premises before publication. Submit each written
  * application to the same check, including defaults and constructor arguments.
+ * For an ordered alias, seal a child with the projected test and its reverse
+ * equalities at the true arm. A nested test inherits the nearest enclosing
+ * child. Restore the parent at the false arm, before checking its first use.
+ * Check each argument using the evidence at that occurrence, even in an
+ * unchosen result. Reduce demanded argument types before asking for evidence.
  * Data and work: `Headers` construction, declaration order and pass boundaries
  * Excludes: checking a function body
  * Reserve heads and all four kinds of input. Form scopes, default obligations, equations and

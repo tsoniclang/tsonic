@@ -1,4 +1,7 @@
 /** [lld]
+ * Normalize an argument when a written application demands evidence for it.
+ * Preserve the lexical scope of that use through reduction. An unresolved
+ * application remains open, including at an unselected alias result.
  * Owns: proof of a constructor domain and of the result promised for every input.
  * Introduce fresh variables of all entry kinds at once. Fix outer parameters.
  * For each tuple admitted by the expected domain, prove the supplier accepts
