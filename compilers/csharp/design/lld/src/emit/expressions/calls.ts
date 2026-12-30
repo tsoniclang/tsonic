@@ -45,7 +45,7 @@ function bindCallable(
     design();
 }
 
-/** [lld] After evaluating the operand, restore the caller's destination. Use the selected observation, address and save, finish a distinct completion exactly once and apply any conversion. */
+/** [lld] After evaluating the operand, restore the caller's destination. Use the selected observation, address and save, finish a distinct completion exactly once and apply any conversion. Use Use.discarded to suppress a second evaluation of a saved result. Only the observation point decides whether its completion is already handled by invoke. */
 export function finishObservation(frame: mut<Frame>, source: Source, use: Use, value: uint32, stored: boolean): uint32 {
     design();
 }

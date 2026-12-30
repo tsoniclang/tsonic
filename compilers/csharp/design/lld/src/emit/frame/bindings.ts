@@ -66,13 +66,19 @@ function memberKey(row: Routine, receiver: uint32): string {
     design();
 }
 
-/** [lld] Reserve a local function for a directCallOnly initializer whose captures can use the original C# locals. Retain all other callable storage. Use the environment form if a nested capture needs a stored loan. A local function cannot expose the address of a stack capture to an inner environment. Use a managed capture for an interface loan as well as a stored field loan. A byref cannot be captured in an interface getter. */
-function reserveLocal(body: SelectedBody, layout: mut<Layout>, row: Routine, id: BindingRef): uint32 | null {
+/** [lld] Reserve a local function for a directCallOnly initializer whose captures can use the original C# locals. Retain all other callable storage. Use the environment form if a nested capture needs a stored loan. A local function cannot expose the address of a stack capture to an inner environment. Use a managed capture for an interface loan as well as a stored field loan. A byref cannot be captured in an interface getter. Read the selected binding name through homes.local(id). Only binding positions index Homes.functions. */
+function reserveLocal(
+    body: SelectedBody,
+    layout: mut<Layout>,
+    row: Routine,
+    id: BindingRef,
+    homes: Homes,
+): uint32 | null {
     design();
 }
 
-/** [lld] Read the precise borrowed capture, excluding stack-only values, byref parameters, projections, saved or transferred values and temporaries. Only capture a local directly if the lexical function will use the same representation as its caller. A concrete union cannot stand in for a UnionLoan capture. Use the normal closure environment when representations differ. */
-function capturedName(body: SelectedBody, row: Routine, use: Use): string | null {
+/** [lld] Read the precise borrowed capture, excluding stack-only values, byref parameters, projections, saved or transferred values and temporaries. Only capture a local directly if the lexical function will use the same representation as its caller. A concrete union cannot stand in for a UnionLoan capture. Use the normal closure environment when representations differ. Translate the captured binding with homes.local before reading its native variable. */
+function capturedName(body: SelectedBody, row: Routine, use: Use, homes: Homes): string | null {
     design();
 }
 

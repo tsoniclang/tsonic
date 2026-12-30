@@ -19,6 +19,7 @@ export function productMatch(link: Supplier, adapter: Adapter): Mismatch | null 
     design();
 }
 
+/** [lld] Close CLR T positions over the selected physical storage types, including the result after a byref marker. Test exact receiver, mode, owner, arity, parameters and result. A record in a stored argument is still a storage position. */
 export function storageMatches(
     program: Program,
     layout: mut<Layout>,
