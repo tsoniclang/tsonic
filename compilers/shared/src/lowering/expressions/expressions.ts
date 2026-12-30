@@ -16,7 +16,13 @@ import { type Taken } from "../../core/storage/place.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { kindNever, kindVoid, kindSlice } from "../../types/domains/domains.js";
-import { ownedPassing, readPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import {
+    mutablePassing,
+    ownedPassing,
+    readPassing,
+    type PassingMode,
+    type TypeId,
+} from "../../types/rows/type-rows.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
 import { truth } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
@@ -79,6 +85,11 @@ import {
     Visit,
 } from "./tasks.js";
 import { Results, finishKind, finishTest } from "./results.js";
+
+// Each arm of a repeatable choice retains its own access to its captures.
+function calleeArm(rows: TypedRows, id: ExpressionId): Visit {
+    return Visit.callee(rows, id, rows.changes(id) ? mutablePassing : readPassing);
+}
 
 function open(frame: mut<Frame>, row: TypedExpression): void {
     frame.occurrences.expression(frame.builder, new Origin(row.node, roleWritten), row.type);
@@ -475,7 +486,7 @@ class Expressions {
             if (visit.statement) {
                 this.push(statement(frame, rows, choice.no));
             } else if (visit.invoked) {
-                this.push(Visit.callee(rows, choice.no, rows.changes(choice.no)));
+                this.push(calleeArm(rows, choice.no));
             } else {
                 this.child(frame, rows, selection, choice.no, mode);
             }
@@ -521,9 +532,7 @@ class Expressions {
                 this.results.put(null);
                 return;
             }
-            const visit = task.visit.invoked
-                ? Visit.callee(rows, child, rows.changes(child))
-                : Visit.value(child, mode);
+            const visit = task.visit.invoked ? calleeArm(rows, child) : Visit.value(child, mode);
             const transfer = selection === null ? null : selection.project.transfer;
             const project = new Project(visit, new Segment(child, null), transfer);
             const held = this.results.take();
@@ -532,7 +541,7 @@ class Expressions {
         } else if (task.visit.statement) {
             this.push(statement(frame, rows, child));
         } else if (task.visit.invoked) {
-            this.push(Visit.callee(rows, child, rows.changes(child)));
+            this.push(calleeArm(rows, child));
         } else {
             this.child(frame, rows, selection, child, mode);
         }

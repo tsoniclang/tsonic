@@ -542,7 +542,8 @@ function enclosingHandlers(code: Verified, blocks: Outline): Uint32Vector {
                 handlers.replace(i, owner.position + 1);
             }
         } else {
-            handlers.replace(i, handlers.at(blocks.spot(owner).block));
+            const outer = handlers.at(blocks.spot(owner).block);
+            handlers.replace(i, outer);
         }
     }
     return move(handlers);
@@ -550,7 +551,10 @@ function enclosingHandlers(code: Verified, blocks: Outline): Uint32Vector {
 
 function startBlock(blocks: Outline, start: Start): uint32 {
     const site = start.site;
-    if (is<Edge | Suspend>(site)) {
+    if (is<Edge>(site)) {
+        return blocks.spot(site.operation).block;
+    }
+    if (is<Suspend>(site)) {
         return blocks.spot(site.operation).block;
     }
     if (is<Replace>(site)) {
