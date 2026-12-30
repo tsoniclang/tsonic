@@ -67,9 +67,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Threads.cs",
-        211,
-        "f1fe32bd39fb9e17da6cb2b52de9265a50f3adb951d11415eaa2ac7c671a386f",
-        "Claude and Ada, 31 December 2026, Owner is an interface.",
+        229,
+        "b73c5a77e6bbe6a000c368db0ad62a5435f9e5f2c31e0c987e7ac20593ea8276",
+        "Claude and Ada, 31 December 2026, native owner interface and lock grant.",
     ],
     [
         "platform/csharp/src/native/WordAccess.cs",
@@ -104,8 +104,8 @@ const approved = [
     [
         "platform/js/src/native/loop.js",
         170,
-        "b05de7c0e7e32cd795df113b66e1ff78d7316803889a34d71cace7ceb24a98d7",
-        "Claude and Ada, 29 December 2026, host turns and library lifetime A-2900.",
+        "24c95674cf58c74e1286fb5a6b00c3713b6edc65dcfd4a256a3589d840a45706",
+        "Claude and Ada, 31 December 2026, pass the executor to retirement and release.",
     ],
     [
         "platform/js/src/native/pattern.js",
@@ -121,9 +121,9 @@ const approved = [
     ],
     [
         "platform/js/src/native/threads.js",
-        25,
-        "4b71d3b7f48f8381d38884e3a275d2153df7022c056615b6a5e967483c6a8182",
-        "Claude and Ada, 29 December 2026, 339, A-2624 and A-2627, c99d6c6 and coordination/signatures/js-native-loop.txt.",
+        32,
+        "8161d5e7434a0f5ba3571375026a298d39fd2dbf1db50c65e60893eb10a94c7b",
+        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
     ],
     [
         "platform/js/src/native/words.js",
@@ -169,9 +169,9 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/loop.mojo",
-        264,
-        "54032d282b7a99c2dcfde0d9f3b617be6b73c7a62a9ecfd7bc05a42089a5f068",
-        "Claude and Ada, 29 December 2026, A-2848. Reserve a slot on the trailing caller executor.",
+        269,
+        "8dbcd22da73595697c5918277d205c5416704029d6d885c83b5cd5524c550fab",
+        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
     ],
     [
         "platform/mojo/src/native/pointers.mojo",
@@ -187,9 +187,9 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/threads.mojo",
-        293,
-        "901c0b093d84ad7b0be987453791b231a8d64fca4069609b398deea708eec65a",
-        "Claude and Ada, 30 December 2026, A-2848, A-2850 and A-2966. Stable join rights, a synchronous scope callback and shared state behind a lock.",
+        328,
+        "f4dc11c1c6f55faf37876b39211bd4f06234e32e9bfbc15bdeb60c739d2bfe35",
+        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
     ],
     [
         "platform/mojo/src/native/word_ops.mojo",

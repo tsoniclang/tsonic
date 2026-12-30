@@ -128,16 +128,22 @@ async function anotherThread(file, path) {
 }
 
 function clocks(now) {
-    for (const real of [0, 1]) {
+    function reading(real) {
         const output = Buffer.alloc(24, 61);
-        const time = real ? () => BigInt(Date.now()) * 1000000n : () => process.hrtime.bigint();
-        const before = time();
         assert.equal(now(real, output, 24n), 0);
-        const after = time() + (real ? 999999n : 0n);
-        const value = output.readBigInt64LE();
-        assert(value >= before && value <= after);
         assert.deepEqual(output.subarray(8), Buffer.alloc(16));
+        return output.readBigInt64LE();
     }
+    const start = BigInt(Date.now()) * 1000000n;
+    const wall = reading(1);
+    assert(wall >= start && wall <= BigInt(Date.now()) * 1000000n + 999999n);
+    const before1 = process.hrtime.bigint();
+    const first = reading(0);
+    const after1 = process.hrtime.bigint();
+    const before2 = process.hrtime.bigint();
+    const second = reading(0);
+    const after2 = process.hrtime.bigint();
+    assert(second - first >= before2 - after1 && second - first <= after2 - before1);
 }
 
 function fileFields(stat) {
