@@ -32,7 +32,7 @@ import {
 } from "../../names/bindings/arguments.js";
 import { typeParameterCount, typeParameters, headOf } from "../../names/bindings/inputs.js";
 import { StaticInput } from "../../names/declarations/symbol.js";
-import { issueBIND01, issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
+import { issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
 import { Id } from "../../base/identity/id.js";
 import { chargeHeaders, chargeLiteral } from "../../diagnostics/dimensions.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -120,13 +120,7 @@ export function declareBound(
         const part: Assumption = popRow(pending);
         const shape = types.at(part.predicate).shape;
         if (!is<Together>(shape)) {
-            const prior = types.bounds.assume(formal, part);
-            if (
-                prior !== null &&
-                !reports.report(Finding.plain(issueBIND01, syntax.span(part.site), syntax.span(prior)))
-            ) {
-                return false;
-            }
+            types.bounds.assume(formal, part);
             continue;
         }
         const terms = shape.terms;

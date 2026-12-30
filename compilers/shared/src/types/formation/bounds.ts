@@ -271,7 +271,7 @@ export class TypeBounds {
         return new Id<Scope>(next);
     }
 
-    assume(this: mut<TypeBounds>, subject: Subject, fact: Assumption): NodeId | null {
+    assume(this: mut<TypeBounds>, subject: Subject, fact: Assumption): void {
         const scope = subjectScope(subject);
         if (this.sealed.lookup(region(scope), 0) !== null) {
             throw new Error("Sealed type evidence");
@@ -281,7 +281,7 @@ export class TypeBounds {
         const count = rowCount(prior);
         for (let i: uint32 = 0; i < count; i += 1) {
             if (rowAt(prior, i).predicate.same(fact.predicate)) {
-                return rowAt(prior, i).site;
+                return;
             }
         }
         // Copy the inherited view only when this scope adds its first distinct fact.
@@ -294,7 +294,6 @@ export class TypeBounds {
             entry.facts = move(view);
         }
         appendRow(editRow(this.entries, index).facts, fact);
-        return null;
     }
 
     seal(this: mut<TypeBounds>, scope: ScopeId | null): void {
