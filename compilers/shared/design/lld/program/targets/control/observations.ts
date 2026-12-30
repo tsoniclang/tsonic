@@ -198,6 +198,10 @@ export class Observations {
      * In left() + right() the left result may stay in its operand
      * position even when right calls a function. Keep the home if
      * failure of right must end that result. Never postpone left.
+     * For an operand held across a later suspension, name its live
+     * temporary in Use.save at observation, including a resumed value
+     * in a text join or a group of initial elements. Once installed,
+     * retain the aggregate itself when only the aggregate remains live.
      * For a joined value held across a later operand's suspension,
      * name the common result slot in Use.save at observation. Keep
      * the supporting roots of all arms alive as required. Those roots
@@ -320,6 +324,10 @@ export class Observations {
      * release before choosing a cleanup projection. Include storage-only
      * ends. A guard on an individual part alone does not prove absence of
      * the containing binding, nor does readiness of an offered item.
+     * Publish SlotState.readOnlyInput through Lifetime on the matching
+     * incoming signature binding only. Leave it false on locals, entry
+     * homes, captures and implicit bindings. Keep the caller's CopyValue
+     * and save independent of this proof.
      * For replacesInput propagate LoanFlow.replaced to the mutable inputs
      * along selected paths preserving the whole referent, including reborrows,
      * calls, receiver dispatch and declared external writes on success or

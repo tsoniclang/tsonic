@@ -286,11 +286,12 @@ export class Facts {
     flags: Arena<Flag>;
     changes: Arena<FlagChange>;
     /** [lld]
-     * Writes proved unused before overwrite or fresh entry. Index a change
-     * by its id and zero, an initial value by its flag id and one.
-     * Keep every change for ownership replay.
+     * Sparse guard proofs. A change with key zero is never sampled.
+     * A flag with key one is definitely assigned before every structural
+     * read. Key two proves at most one retained write per activation.
+     * Keep every verified change for ownership replay.
      */
-    unobserved: PairIndex;
+    guardProofs: PairIndex;
     exits: Arena<ScopeExit>;
     proofs: Arena<Proof>;
     closings: Arena<Closing>;
@@ -365,10 +366,15 @@ export class Verified {
         design();
     }
     /** [lld]
-     * Can a sample in this activation use this change or the flag's
-     * initial value? A missing proof always answers yes.
+     * For a change, can any checked path sample it? For an initial
+     * value, can a read lack definite assignment at a structural join?
+     * Missing evidence always answers yes.
      */
     observed(id: Id<FlagChange> | Id<Flag>): boolean {
+        design();
+    }
+    /** [lld] A retained change can follow another in this activation, or the proof is missing. */
+    rewritten(id: Id<Flag>): boolean {
         design();
     }
     change(id: Id<FlagChange>): FlagChange {

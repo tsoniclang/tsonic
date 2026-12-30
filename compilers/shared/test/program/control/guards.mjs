@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { selection } from "../bodies/readings.mjs";
 import { addExecutor, addFrame } from "../entry/executor.mjs";
 
 const file = `
@@ -42,6 +44,7 @@ export function terminalClear(api, compile) {
         const [initial] = plan.regions.flatMap(region => region?.initial ?? []);
         assert.equal(initial.value, false);
         assert.equal(initial.initialRead, false);
+        assert.equal(initial.rewritten, true);
         const writes = changes(plan).filter(change => same(change.guard, initial.guard));
         assert.equal(writes.filter(change => change.value).length, 1);
         assert.equal(writes.filter(change => !change.value).length, 1);
@@ -91,6 +94,8 @@ export function loopClear(api, compile) {
         const plan = api.cleanupOf(body.sample, keep);
         const [clear] = changes(plan).filter(change => !change.value);
         assert.ok(clear);
+        const flag = plan.regions.flatMap(region => region?.initial ?? []).find(row => same(row.guard, clear.guard));
+        assert.equal(flag.rewritten, true);
         const replace = body.event(body.named("store")[0].value.replace);
         const key = replace.outcomes.value.replacement;
         assert.ok(plan.entries[key.position].sample.some(bit => same(bit, clear.guard)));
@@ -239,5 +244,25 @@ export function initialGuards(api, compile) {
         const supplied = plan.regions.flatMap(region => region?.initial ?? []).filter(flag => flag.value);
         assert.equal(supplied.length, 1);
         assert.equal(supplied[0].initialRead, true);
+        assert.equal(supplied[0].rewritten, false);
+    }
+}
+
+export async function joinedGuards(api) {
+    for (const [path, name, count] of [
+        ["ownership/control/departures/trace-73a", "example", 1],
+        ["failure/results/waiting/replace-during-return", "choose", 2],
+    ]) {
+        const source = await readFile("test/cases/corpus/" + path + ".ts", "utf8");
+        const selected = selection(api, { library: true, source, boundary: true }, "run");
+        const body = api.textBody(selected, name, null);
+        for (const plan of [api.textFullCleanup(body), api.textCleanup(body)]) {
+            const flags = plan.regions.flatMap(region => region?.initial ?? []);
+            assert.equal(flags.length, 1, path);
+            const [flag] = flags;
+            assert.equal(changes(plan).filter(c => same(c.guard, flag.guard)).length, count, path);
+            assert.equal(flag.initialRead, true, path);
+            assert.equal(flag.rewritten, false, path);
+        }
     }
 }
