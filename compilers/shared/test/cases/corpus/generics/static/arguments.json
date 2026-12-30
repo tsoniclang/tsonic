@@ -6,7 +6,16 @@
         { "name": "bound-names-compiler-declaration-open-1", "accepted": true },
         {
           "name": "bound-names-compiler-declaration-open-2",
-          "refused": [{ "code": "KIND01", "at": "comptime<uint32>", "start": 44, "end": 60, "related": [] }]
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "N",
+              "start": 78,
+              "end": 79,
+              "spelling": "N",
+              "related": []
+            }
+          ]
         },
         {
           "name": "bound-names-compiler-declaration-open-3", "library": true, "accepted": ["main", "readFlag"],
@@ -246,7 +255,15 @@
         },
         {
           "name": "bounds-value-namespace-ordinary-types-5",
-          "refused": [{ "code": "KIND01", "at": "comptime<boolean>", "start": 21, "end": 38 }]
+          "refused": [
+            {
+              "code": "CAP01",
+              "at": "comptime",
+              "start": 21,
+              "end": 29,
+              "related": []
+            }
+          ]
         },
         {
           "name": "bounds-value-namespace-ordinary-types-6", "refused": [{ "code": "KIND01", "at": "comptime<1>", "start": 21, "end": 32 }]

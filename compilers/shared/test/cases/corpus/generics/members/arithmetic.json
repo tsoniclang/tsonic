@@ -32,6 +32,11 @@
               "end": 234,
               "related": [
                 {
+                  "at": "twice<int32>(2147483647)",
+                  "start": 209,
+                  "end": 233
+                },
+                {
                   "at": "value + value",
                   "start": 140,
                   "end": 153

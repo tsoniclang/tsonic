@@ -117,9 +117,9 @@
           "refused": [
             {
               "code": "KIND01",
-              "at": "infer",
+              "at": "infer T",
               "start": 107,
-              "end": 112,
+              "end": 114,
               "related": []
             }
           ]
@@ -159,10 +159,16 @@
           "refused": [
             {
               "code": "BIND03",
-              "at": "Loop",
-              "start": 74,
-              "end": 78,
-              "related": []
+              "at": "Loop<int32>",
+              "start": 131,
+              "end": 142,
+              "related": [
+                {
+                  "at": "X extends Copy ? Loop<X> : X",
+                  "start": 57,
+                  "end": 85
+                }
+              ]
             }
           ]
         }
@@ -195,9 +201,9 @@
           "refused": [
             {
               "code": "KIND01",
-              "at": "infer",
+              "at": "infer T",
               "start": 52,
-              "end": 57,
+              "end": 59,
               "related": []
             }
           ]
@@ -213,9 +219,9 @@
           "refused": [
             {
               "code": "KIND01",
-              "at": "infer",
+              "at": "infer T extends NonNull",
               "start": 70,
-              "end": 75,
+              "end": 93,
               "related": []
             }
           ]
@@ -231,9 +237,9 @@
           "refused": [
             {
               "code": "KIND01",
-              "at": "infer",
-              "start": 62,
-              "end": 67,
+              "at": "infer T",
+              "start": 52,
+              "end": 59,
               "related": []
             }
           ]

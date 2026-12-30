@@ -113,7 +113,21 @@
         { "name": "generic-requirements-resolve-method-both-2", "accepted": true },
         {
           "name": "generic-requirements-resolve-method-both-3",
-          "refused": [{ "code": "BOUND01", "at": "b", "start": 129, "end": 130, "related": [{ "at": "I", "start": 72, "end": 73 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "b",
+              "start": 129,
+              "end": 130,
+              "related": [
+                {
+                  "at": "I<T>",
+                  "start": 72,
+                  "end": 76
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "arguments-of-the-method-and-its-receiver", "library": true, "accepted": ["truth", "number"],

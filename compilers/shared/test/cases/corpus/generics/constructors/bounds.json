@@ -50,12 +50,72 @@
           "refused": [{ "code": "KIND02", "at": "C", "start": 122, "end": 123, "related": [{ "at": "T extends Copy", "start": 8, "end": 22 }] }, { "code": "KIND02", "at": "D", "start": 131, "end": 132, "related": [{ "at": "T extends Send", "start": 36, "end": 50 }] }]
         },
         {
-          "name": "a-parameter-that-depends-on-another-one", "library": true,
-          "refused": [{ "code": "KIND02", "at": "P", "start": 190, "end": 191, "related": [{ "at": "Eq", "start": 62, "end": 64 }] }, { "code": "KIND02", "at": "P", "start": 202, "end": 203, "related": [{ "at": "Eq", "start": 62, "end": 64 }] }]
+          "name": "a-parameter-that-depends-on-another-one",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "P",
+              "start": 190,
+              "end": 191,
+              "reason": "It does not take every type that can be given to it here. Its bound asks for more.",
+              "related": [
+                {
+                  "at": "Eq<A>",
+                  "start": 62,
+                  "end": 67
+                }
+              ]
+            },
+            {
+              "code": "KIND02",
+              "at": "P",
+              "start": 202,
+              "end": 203,
+              "reason": "It does not take every type that can be given to it here. Its bound asks for more.",
+              "related": [
+                {
+                  "at": "Eq<A>",
+                  "start": 62,
+                  "end": 67
+                }
+              ]
+            }
+          ]
         },
         {
-          "name": "a-parameter-that-is-given-on", "library": true,
-          "refused": [{ "code": "KIND02", "at": "F", "start": 121, "end": 122, "related": [{ "at": "Ordered", "start": 104, "end": 111 }] }, { "code": "KIND02", "at": "F", "start": 227, "end": 228, "related": [{ "at": "F extends typefn<[Ordered & Clone]>", "start": 183, "end": 218 }] }]
+          "name": "a-parameter-that-is-given-on",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "F",
+              "start": 121,
+              "end": 122,
+              "reason": "It does not take every type that can be given to it here. Its bound asks for more.",
+              "related": [
+                {
+                  "at": "Ordered",
+                  "start": 104,
+                  "end": 111
+                }
+              ]
+            },
+            {
+              "code": "KIND02",
+              "at": "F",
+              "start": 227,
+              "end": 228,
+              "reason": "It does not take every type that can be given to it here. Its bound asks for more.",
+              "related": [
+                {
+                  "at": "Clone",
+                  "start": 211,
+                  "end": 216
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "an-argument-of-a-call", "library": true,
@@ -141,7 +201,7 @@
                 ],
                 "applications": [
                   {
-                    "name": "f<Sorted>",
+                    "name": "f<Sorted<_>>",
                     "at": "f<Sorted>()",
                     "start": 639,
                     "end": 650

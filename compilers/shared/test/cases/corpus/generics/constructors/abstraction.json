@@ -105,10 +105,16 @@
           "refused": [
             {
               "code": "CALL06",
-              "at": "both",
-              "start": 199,
-              "end": 203,
-              "related": []
+              "at": "new Other<int32>()",
+              "start": 222,
+              "end": 240,
+              "related": [
+                {
+                  "at": "new Box<int32>()",
+                  "start": 204,
+                  "end": 220
+                }
+              ]
             }
           ]
         }

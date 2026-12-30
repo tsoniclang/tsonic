@@ -182,7 +182,7 @@
           "library": true,
           "refused": [
             {
-              "code": "BOUND01",
+              "code": "IMPL01",
               "at": "Add",
               "start": 19,
               "end": 22,

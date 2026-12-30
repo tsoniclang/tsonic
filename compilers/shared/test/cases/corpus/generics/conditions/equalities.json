@@ -130,10 +130,17 @@
           "refused": [
             {
               "code": "CALL06",
-              "at": "cycle",
+              "at": "cycle()",
               "start": 110,
-              "end": 115,
-              "related": []
+              "end": 117,
+              "reason": "Nothing here says what the type parameter is. Write it in the call, as in make<int32>() or new Box<int32>().",
+              "related": [
+                {
+                  "at": "A extends B",
+                  "start": 15,
+                  "end": 26
+                }
+              ]
             }
           ]
         }

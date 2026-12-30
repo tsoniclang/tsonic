@@ -180,10 +180,18 @@
           "refused": [
             {
               "code": "CALL02",
-              "at": "identity",
+              "at": "identity<3>",
               "start": 155,
-              "end": 163,
-              "related": []
+              "end": 166,
+              "expected": 1,
+              "actual": 0,
+              "related": [
+                {
+                  "at": "identity",
+                  "start": 51,
+                  "end": 59
+                }
+              ]
             }
           ]
         }
@@ -198,10 +206,18 @@
           "refused": [
             {
               "code": "CONST03",
-              "at": "sum",
-              "start": 165,
-              "end": 168,
-              "related": []
+              "at": "A + B",
+              "start": 134,
+              "end": 139,
+              "expected": "uint32",
+              "reason": "The integer result does not fit the selected type.",
+              "related": [
+                {
+                  "at": "sum<4294967295, 1>",
+                  "start": 165,
+                  "end": 183
+                }
+              ]
             }
           ]
         }
@@ -273,11 +289,17 @@
               "at": "move(xs)",
               "start": 311,
               "end": 319,
-              "related": [],
               "expected": "Array",
               "actual": "Array",
-              "expectedSource": "int32[local constant]",
-              "actualSource": "int32[local constant]"
+              "expectedSource": "int32[three(N)]",
+              "actualSource": "int32[two(N)]",
+              "related": [
+                {
+                  "at": "int32[b]",
+                  "start": 300,
+                  "end": 308
+                }
+              ]
             }
           ]
         }
@@ -295,11 +317,17 @@
               "at": "move(xs)",
               "start": 191,
               "end": 199,
-              "related": [],
               "expected": "Array",
               "actual": "Array",
-              "expectedSource": "int32[local constant]",
-              "actualSource": "int32[local constant]"
+              "expectedSource": "int32[Add(1, N)]",
+              "actualSource": "int32[Add(N, 1)]",
+              "related": [
+                {
+                  "at": "int32[b]",
+                  "start": 180,
+                  "end": 188
+                }
+              ]
             }
           ]
         }

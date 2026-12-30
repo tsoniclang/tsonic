@@ -8,8 +8,27 @@
         { "name": "a-record-twice", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         { "name": "two-names-of-one-record", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         {
-          "name": "numbers-and-a-record", "library": true,
-          "refused": [{ "code": "KIND01", "at": "int32 | float64 | P", "start": 44, "end": 63, "related": [] }]
+          "name": "numbers-and-a-record",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "x",
+              "start": 83,
+              "end": 84,
+              "expected": "Copy",
+              "actual": "Variable",
+              "actualSource": "T",
+              "reason": "T can be a type that is not copied. Write <T extends Clone> and value.clone(), lend it with borrow<T>, or take it as owned<T>.",
+              "related": [
+                {
+                  "at": "x: T",
+                  "start": 65,
+                  "end": 69
+                }
+              ]
+            }
+          ]
         },
         {"name": "another-bound-in-front", "library": true, "accepted": []},
         {
