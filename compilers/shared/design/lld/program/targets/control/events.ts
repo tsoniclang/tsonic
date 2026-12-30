@@ -182,7 +182,9 @@ export class Operand implements ImplicitlyCopyable {
     readonly mode: PassingMode;
     /** [lld] Supply `Use.last` at construction. */
     readonly last: boolean;
-    constructor(expression: ExpressionRef, access: Access, mode: PassingMode, last: boolean) {
+    /** [lld] Supply `Use.discarded` at construction. */
+    readonly discarded: boolean;
+    constructor(expression: ExpressionRef, access: Access, mode: PassingMode, last: boolean, discarded: boolean) {
         design();
     }
 }
@@ -283,6 +285,11 @@ export class Use {
      * equal literals or module constants. False for every other operand.
      */
     readonly literalLoanEscapes: boolean;
+    /** [lld]
+     * Nobody reads this result. Still evaluate the operand, preserve
+     * its effects and follow all checked cleanup and failure edges.
+     */
+    readonly discarded: boolean;
     /** [lld] Event where responsibility transfers to the parent, even if its invocation subsequently fails. */
     readonly handoff: Point;
     /** [lld] Read yes and no directly at this child's test. Null for an untested input. */

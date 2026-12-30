@@ -283,6 +283,10 @@ export class Observations {
      * For a lent literal query LoanLifetimes on the checked slots supplying
      * this operand. Require lasting backing if any loan leaves this step or
      * no local lifetime can be established. Do not group by literal value.
+     * Mark the operand of Evaluate and each Prefix effect discarded.
+     * A Prefix result inherits its parent's disposition. Use this same
+     * decision for the observation point of a saved discarded result.
+     * Every other operand supplies a value, even when its parent is discarded.
      */
     use(child: Child): Use {
         design();
