@@ -98,6 +98,16 @@ export class Kinds {
         design();
     }
 
+    // [lld] Grouping, conjunction and choice preserve a requested condition role.
+    // [lld] Arguments of an atom retain their own declared roles.
+    expectCondition(this: mut<Kinds>, syntax: Syntax, root: NodeId): void {
+        design();
+    }
+
+    condition(node: NodeId): boolean {
+        design();
+    }
+
     staticBinder(node: NodeId): StaticInput | null {
         design();
     }

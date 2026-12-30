@@ -1,5 +1,9 @@
 /** [lld]
  * Data and work: Form one prepared annotation in its written context, before publication or on a delayed body request
+ * Use one bottom-up traversal for all requested kinds. A condition position changes
+ * how the current term is formed, never the meaning of an ordinary argument inside
+ * it. A standalone predicate alias has condition kind. Preserve callable and
+ * interface thread qualifications in value positions.
  * Excludes: Resolving the value of a local
  */
 
