@@ -82,6 +82,21 @@ export class Calculations {
         design();
     }
 
+    // [lld] An associated template has an initializer locator independent of
+    // [lld] the requesting occurrence. Carry it through partial projection.
+    locate(this: mut<Calculations>, term: TypeId, node: NodeId): void {
+        design();
+    }
+    origin(term: TypeId): NodeId | null {
+        design();
+    }
+
+    // [lld] While forming prerequisites a closed read can block its enclosing
+    // [lld] check. Only that dependency survives rollback. The driver consumes
+    // [lld] it on the ordinary work stack and retries the check with its answer.
+    resolving: boolean;
+    blocked: Request | null;
+
     request(this: mut<Calculations>, use: Request): void {
         design();
     }

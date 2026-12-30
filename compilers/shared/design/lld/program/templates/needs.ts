@@ -2,7 +2,6 @@
  * Responsibility: What a range of source needs before its types can be checked, in source order
  */
 
-import type { Reports } from "../../diagnostics/reports.js";
 import { design } from "../../design.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -24,17 +23,14 @@ export class Needs {
         design();
     }
 
-    // [lld] Schedule associated dependencies in the containing request's
-    // [lld] environment before checking its initializer. Reuse the same work
-    // [lld] stack and cycle detection as direct requests.
     question(
         this: mut<Needs>,
         bindings: Bindings,
-        tasks: mut<HeaderTasks>,
+        tasks: HeaderTasks,
         step: Question,
         subject: NodeId,
-        reports: mut<Reports>,
-    ): boolean {
+        end: uint32,
+    ): void {
         design();
     }
 

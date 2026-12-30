@@ -38,6 +38,9 @@ export class Order {
         design();
     }
 
+    // [lld] Service only reached dependencies in the projected application.
+    // [lld] No second lexical scan schedules unselected initializer arms.
+    // [lld] A closed scalar request must provide a value or a diagnostic.
     drain(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
         design();
     }
