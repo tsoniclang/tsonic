@@ -10,7 +10,14 @@ function run(source) {
     const cwd = temporaryDirectory("csharp owners ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
-    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "tsonic.json"),
+        JSON.stringify({
+            main: "src/main.ts",
+            targets: ["csharp"],
+            slash: { module: "common:pattern", export: "literal" },
+        }),
+    );
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], {
@@ -74,8 +81,8 @@ class Ticket {
 }
 export function main(): void {
     let tickets: Ticket[] = [];
-    tickets.add(new Ticket(1));
-    tickets.add(new Ticket(2));
+    tickets.push(new Ticket(1));
+    tickets.push(new Ticket(2));
     let map = new Map<int32, Ticket>();
     map.set(7, tickets.remove(0));
     map.set(7, new Ticket(3));
