@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "../cases/current.mjs";
 import { projectOf, readCases } from "../cases/read.mjs";
+import { stateFacts } from "../../bootstrap/statements.mjs";
 import * as api from "@tsonic/host";
 
 function check(text, bytes = 100000) {
@@ -166,6 +167,39 @@ test("common public forms follow native types through resolved signatures and re
     ]) {
         const result = checkForm(source, true);
         assert.ok(result.assembly?.program, source + JSON.stringify([result.issue, result.diagnostics]));
+    }
+});
+
+test("an omitted member or overload follows the published name of a renamed class", () => {
+    function invoke(call) {
+        return described(
+            `import { Box as B } from "boxes"; export function f():uint32 {return B.${call};}`,
+            project => {
+                api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+                api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
+                api.mapModule(project, "app", "boxes", "native", "m");
+                api.describeModule(project, "native", "m", "boxes", "1");
+                api.declareType(project, "box", "Box", "Box", "export declare class LocalBox implements Copy");
+                api.stateFact(project, "box", "whole", 0, "category", "handle");
+                api.declareMember(project, "one", "Box.read#0", "static read(v:boolean):uint32;");
+                stateFacts(api, project, "one", { thread: "any", requires: "nothing" });
+                api.omitItem(project, "operator", "box", "shift", 1, "operator unavailable");
+                api.omitItem(project, "string", "box", "read", 1, "string overload unavailable");
+                api.omittedInput(project, "string", 0, "string");
+            },
+        );
+    }
+    const fit = invoke("read(true)");
+    assert.ok(fit.assembly, JSON.stringify([fit.issue, fit.diagnostics]));
+    for (const [call, reason] of [
+        ["shift(2)", "operator unavailable"],
+        ['read("x")', "string overload unavailable"],
+    ]) {
+        const { diagnostics } = invoke(call);
+        assert.deepEqual(
+            diagnostics.map(d => [d.code, d.reason]),
+            [["LINK10", reason]],
+        );
     }
 });
 

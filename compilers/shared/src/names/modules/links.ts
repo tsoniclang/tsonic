@@ -11,6 +11,7 @@ import {
     issueLINK10,
 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
+import type { Span } from "../../source/span.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { is, move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../../platform/list.js";
@@ -345,6 +346,14 @@ function shared(left: Targets, right: Targets): Targets | null {
     return new Targets(left.type ?? right.type, left.value ?? right.value);
 }
 
+export function unavailableNative(syntax: Syntax, group: NativeValue, site: Span): Finding {
+    const name = syntax.items.binding(group.position).name;
+    const key = syntax.file(group.file).parsed.unit().key();
+    const left = syntax.items.left(key, name);
+    const reason = left === null ? "the export has no form in Tsonic" : syntax.items.omission(left).reason;
+    return Finding.unavailable(issueLINK10, site, name, reason);
+}
+
 // A module has no export with the name behind `n.`. It can have a declaration that is not exported.
 export class MissingMember implements ImplicitlyCopyable {
     readonly hidden: NodeId | null;
@@ -586,7 +595,7 @@ export class Links {
             if (edge.external) {
                 const binding = syntax.items.nativeExport(source.position, asked.name);
                 if (binding !== null) {
-                    return select(syntax, asked, new Targets(null, new NativeValue(binding)), reports);
+                    return select(syntax, asked, new Targets(null, new NativeValue(binding, source.position)), reports);
                 }
                 if (this.unsure.lookup(source.position, 0) !== null) {
                     return null;
