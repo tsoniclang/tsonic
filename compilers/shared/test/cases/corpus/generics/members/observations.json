@@ -497,6 +497,84 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "The narrowed result cannot widen through the invariant Box constructor. Relate the enclosing application.",
+      "cases": [
+        {
+          "name": "live-union-invariant",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "boxed(x)",
+              "start": 262,
+              "end": 270,
+              "related": [
+                {
+                  "at": "display<int32 | Token>(1)",
+                  "start": 342,
+                  "end": 367
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Two of three members share the Clone proof and return into the original union.",
+      "cases": [
+        {
+          "name": "live-union-subset",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 112
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Two distinct uses with the same surviving argument demand one application.",
+      "cases": [
+        {
+          "name": "live-union-repeated",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "When the whole argument survives, the ordinary application suffices.",
+      "cases": [
+        {
+          "name": "live-union-whole",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 11
+            }
+          ]
+        }
+      ]
     }
   ]
 }
