@@ -40,6 +40,7 @@ import {
     listLen,
     ListAction,
     MachineTarget,
+    ReplaceValue,
     slicePart,
     listPop,
     listPush,
@@ -589,12 +590,14 @@ class Lists {
             }
             if (body.slot(value).content.mutable()) {
                 const node = this.selected.loans.nodes.slot(this.number, value);
-                const boundary =
-                    external !== null || is<SlotTarget>(target) || (is<ValueTarget>(target) && target.known === null);
-                referents.requireAddress(
-                    node,
-                    boundary && !this.program.types.kind(body.slot(value).type).same(kindSlice),
-                );
+                if (i !== 0 || !is<MachineTarget>(target) || !is<ReplaceValue>(target.operation)) {
+                    const boundary =
+                        external !== null || is<SlotTarget>(target) || (is<ValueTarget>(target) && target.known === null);
+                    referents.requireAddress(
+                        node,
+                        boundary && !this.program.types.kind(body.slot(value).type).same(kindSlice),
+                    );
+                }
                 if (this.mayReplace(call, i, value, referents)) {
                     referents.replaced.replace(node, 1);
                 }
