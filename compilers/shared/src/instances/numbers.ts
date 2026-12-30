@@ -112,7 +112,8 @@ export class Numbers {
             return row.value.bits;
         }
         if (is<StaticConstant>(row)) {
-            return types.staticValue(map.type(row.term)).bits;
+            const value = types.staticValue(map.type(row.term));
+            return is<string>(value) ? null : value.bits;
         }
         if (is<OpenNumber>(row)) {
             return row.value(types.numericDomain(map.type(row.type))).bits;

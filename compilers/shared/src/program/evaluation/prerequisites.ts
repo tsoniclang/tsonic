@@ -1,3 +1,4 @@
+import { noArguments, SelectedCall, StaticCalculation, StaticValue } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -20,6 +21,7 @@ import {
     Finished,
     type HeaderId,
     type HeaderTask,
+    NeedCalculation,
     NeedConstant,
     NeedHeader,
     PrerequisiteAnswer,
@@ -57,6 +59,7 @@ import { followMember, headersOf, unread, Walk } from "../search/walk.js";
 
 const typing: uint32 = 0;
 const asking: uint32 = 1;
+const calculating: uint32 = 2;
 
 // Gives every source what it needs before its types are checked. A step reads its state again after its needs.
 export class Order {
@@ -328,14 +331,13 @@ export class Order {
             return false;
         }
         const type = source.result();
-        const scalar = decides(headers.types(), type);
         const owner = bindings.associated(id);
         if (owner === null) {
             this.inputs.keep(id, move(source));
         } else {
-            const site = bindings.definition(id);
-            headers.editTypes().calculations.member(site.position, scalar);
-            const term = headers.editTypes().computation(owner, site.position, type);
+            const receiver = headers.typeAt(bindings.definition(owner));
+            const operation = new SelectedCall(id, receiver, noArguments);
+            const term = headers.editTypes().computation(new StaticCalculation(operation, noArguments, type));
             headers.answer(id, term);
         }
         if (bindings.isPattern(id)) {
@@ -548,7 +550,7 @@ export class Order {
         }
         appendRow(
             this.questions,
-            new Asked(step.owner, step.node, move(source), step.size === null ? null : step.size.use),
+            new Asked(step.owner, step.node, move(source), step.request === null ? null : step.request.site),
         );
         return true;
     }
@@ -571,18 +573,21 @@ export class Order {
         const entry = this.path.top();
         if (entering) {
             const syntax = bindings.syntax();
-            const subject = step.size === null ? node : bindings.definition(step.owner);
+            const subject =
+                step.request !== null && bindings.associated(step.owner) !== null
+                    ? bindings.definition(step.owner)
+                    : node;
             const end = syntax.subtreeEnd(subject);
             if (!reports.admitWork(chargeDependency, end - subject.position, syntax.span(node))) {
                 return false;
             }
-            if (step.size === null && outlook(bindings, tasks, node, step.needed) === running) {
+            if (step.request === null && outlook(bindings, tasks, node, step.needed) === running) {
                 this.answered.insert(node.position, step.key(), 0);
                 return this.done();
             }
             this.begin();
-            if (step.size !== null) {
-                const cycle = this.active.insert(step.owner.position, asking, this.path.count());
+            if (step.request !== null) {
+                const cycle = this.active.insert(step.request.term.position, calculating, this.path.count());
                 if (cycle !== null) {
                     return this.blocked(bindings, step.owner, cycle, reports);
                 }
@@ -647,6 +652,14 @@ export class Order {
             if (is<Finished>(tasks.state(need.header))) {
                 answer = need.header;
             }
+        } else if (is<NeedCalculation>(need)) {
+            const term = tasks.types().calculations.answer(need.request.term);
+            if (term !== null) {
+                answer = new ConstantAnswer(need.request.environment.owner, term);
+            } else if (this.answered.lookup(need.request.node.position, need.request.term.position + 1) !== null) {
+                reports.report(Finding.plain(issueKIND03, need.request.site, null));
+                return false;
+            }
         } else {
             const term = tasks.constantInput(bindings, need);
             if (bindings.computedExtent(need.site) && term === null) {
@@ -680,6 +693,11 @@ export class Order {
         entering: boolean,
         reports: mut<Reports>,
     ): boolean {
+        if (is<NeedCalculation>(next)) {
+            popRow(this.work);
+            appendRow<Step>(this.work, Question.required(bindings, next.request));
+            return true;
+        }
         if (is<NeedHeader>(next)) {
             return this.header(bindings, tasks, next.header, reports);
         }
@@ -713,14 +731,27 @@ export class Order {
         return this.initializer(bindings, tasks, next.id, entering, reports);
     }
 
-    sizes(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+    drain(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
         while (true) {
-            const size = tasks.editTypes().calculations.next();
-            if (size === null) {
+            const request = tasks.editTypes().calculations.next();
+            if (request === null) {
                 return true;
             }
-            const step = Question.required(bindings, size);
-            if (!this.run(bindings, tasks, new NeedType(step.node, step.owner), reports)) {
+            if (
+                tasks.types().calculations.answer(request.term) !== null ||
+                is<StaticValue>(tasks.types().at(request.term).shape)
+            ) {
+                continue;
+            }
+            if (tasks.types().open(request.term) || request.environment.actuals.open) {
+                tasks.editTypes().calculations.defer(request);
+                continue;
+            }
+            const step = Question.required(bindings, request);
+            if (
+                bindings.associated(step.owner) !== null &&
+                !this.run(bindings, tasks, new NeedType(step.node, step.owner), reports)
+            ) {
                 return false;
             }
             if (!this.run(bindings, tasks, step, reports) || reports.hasErrors()) {
@@ -748,15 +779,6 @@ export class Order {
             const marks = this.marks();
             const entering = this.path.enter(new Entry(depth, next, marks));
             const done = this.step(bindings, tasks, next, entering, reports);
-            const size = tasks.types().calculations.pending;
-            if (size !== null) {
-                tasks.editTypes().calculations.pending = null;
-                reports.resume();
-                const question = Question.required(bindings, size);
-                appendRow<Step>(this.work, question);
-                appendRow<Step>(this.work, new NeedType(question.node, question.owner));
-                continue;
-            }
             if (!done && !this.recovered(tasks, reports)) {
                 return false;
             }
@@ -807,7 +829,7 @@ export class Order {
                 this.active.pop();
             }
         }
-        return this.sizes(bindings, tasks, reports) && (count === 0 || tasks.validate(bindings, reports));
+        return this.drain(bindings, tasks, reports) && (count === 0 || tasks.validate(bindings, reports));
     }
 
     // The headers from this task on, all or those of a group of texts of `code`.
@@ -935,7 +957,7 @@ export class Order {
                 roots.append(id);
             }
         }
-        return this.follow(bindings, tasks, roots, reports) && this.sizes(bindings, tasks, reports);
+        return this.follow(bindings, tasks, roots, reports) && this.drain(bindings, tasks, reports);
     }
 
     // Checks these functions, with everything that they need before. A refused one does not stop the others.

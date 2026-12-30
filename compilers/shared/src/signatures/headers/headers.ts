@@ -691,6 +691,16 @@ export class HeaderTasks {
             if (!is<ConstantAnswer>(answer) || !answer.declaration.same(need.constant)) {
                 throw new Error("Wrong constant");
             }
+        } else {
+            const term = this.table.calculations.answer(need.request.term);
+            if (
+                !is<ConstantAnswer>(answer) ||
+                !answer.declaration.same(need.request.environment.owner) ||
+                term === null ||
+                !term.same(answer.term)
+            ) {
+                throw new Error("Wrong calculation");
+            }
         }
         const site = bindings.syntax().span(request.site());
         if (!reports.admitWork(chargeDependency, 1, site)) {

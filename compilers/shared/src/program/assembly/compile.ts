@@ -204,7 +204,10 @@ function build(
         return null;
     }
     let made = new Made();
-    if (!reports.hasErrors() && (bindings.makes() || tasks.types().computes())) {
+    if (
+        !reports.hasErrors() &&
+        (bindings.makes() || tasks.types().calculations.hasDeferred() || tasks.types().calculations.waiting())
+    ) {
         const reader = bindings.syntax().file(roots.positions.at(0)).parsed.unit().key().instance;
         let rounds = new Rounds(bindings, tasks, bodies, constants, made);
         if (!rounds.run(reader, reports) && !reports.hasErrors()) {

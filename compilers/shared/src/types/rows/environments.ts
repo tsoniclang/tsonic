@@ -3,6 +3,7 @@ import { rowAt, appendRow, createList, type List, popRow, rowCount } from "../..
 import type { Span } from "../../source/span.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
@@ -120,11 +121,19 @@ export class Request implements ImplicitlyCopyable {
 export class Calculations {
     private pending: List<Request>;
     private first: uint32;
+    private deferredUses: PairIndex;
+    private owners: PairIndex;
+    private counts: Uint32Vector;
+    private sites: PairIndex;
     private answers: PairIndex;
 
     constructor() {
         this.pending = createList<Request>();
         this.first = 0;
+        this.deferredUses = new PairIndex();
+        this.owners = new PairIndex();
+        this.counts = new Uint32Vector(0xffff_ffff);
+        this.sites = new PairIndex();
         this.answers = new PairIndex();
     }
 
@@ -141,7 +150,33 @@ export class Calculations {
                 return request.term;
             }
         }
-        return null;
+        const index = this.sites.lookup(node.position, 0);
+        return index === null ? null : rowAt(this.pending, index).term;
+    }
+
+    defer(this: mut<Calculations>, use: Request): void {
+        const owner = use.environment.owner.position;
+        const index = this.first - 1;
+        if (this.sites.insert(use.node.position, 0, index) !== null) {
+            return;
+        }
+        const next = this.counts.count();
+        const row = this.owners.insert(owner, 0, next) ?? next;
+        if (row === next) {
+            this.counts.append(0);
+        }
+        const count = this.counts.at(row);
+        this.deferredUses.insert(owner, count, index);
+        this.counts.replace(row, count + 1);
+    }
+
+    deferred(owner: DeclarationId, position: uint32): Request | null {
+        const index = this.deferredUses.lookup(owner.position, position);
+        return index === null ? null : rowAt(this.pending, index);
+    }
+
+    hasDeferred(): boolean {
+        return this.deferredUses.count() !== 0;
     }
 
     waiting(): boolean {

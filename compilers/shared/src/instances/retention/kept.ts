@@ -1,5 +1,6 @@
 import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
+import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Ways } from "../../core/bodies/ways.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Block } from "../../core/storage/block.js";
@@ -20,6 +21,7 @@ import {
 
 // The operations of a body that are left, and what each block then contains.
 export class Kept {
+    private matches: Uint32Vector;
     private choices: Uint32Vector;
     // A retained transfer can need a second operation after substitution.
     private marks: Uint32Vector;
@@ -32,6 +34,7 @@ export class Kept {
     count: uint32;
 
     constructor(operations: uint32) {
+        this.matches = new Uint32Vector(operations);
         this.choices = zeros(operations);
         this.marks = zeros(operations);
         this.firsts = zeros(operations);
@@ -40,6 +43,25 @@ export class Kept {
         this.count = 0;
         this.expanded = false;
         appendRow(this.lists, new IdList<OperationRow>());
+    }
+
+    match(this: mut<Kept>, id: OperationId, type: TypeId): void {
+        if (this.matches.count() === 0) {
+            this.matches = zeros(this.marks.count());
+        }
+        this.matches.replace(id.position, type.position + 1);
+    }
+
+    matched(id: OperationId): TypeId | null {
+        if (!this.hasMatches()) {
+            return null;
+        }
+        const value = this.matches.at(id.position);
+        return value === 0 ? null : new Id<TypeRow>(value - 1);
+    }
+
+    hasMatches(): boolean {
+        return this.matches.count() !== 0;
     }
 
     // Reserve the position until the typed walk tells us whether this Test stays.
@@ -113,6 +135,9 @@ export class Kept {
             }
             this.marks.replace(id.position, 0);
             this.choices.replace(id.position, 0);
+            if (this.hasMatches()) {
+                this.matches.replace(id.position, 0);
+            }
             this.quiet.replace(id.position, 0);
         }
     }

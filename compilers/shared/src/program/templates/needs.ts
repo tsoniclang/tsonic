@@ -283,17 +283,6 @@ export class Needs {
               : subject.position;
         this.scan(bindings, tasks, first, end);
         this.locals(bindings, first, end, step.needed);
-        if (step.size === null) {
-            return;
-        }
-        for (let i = first; i < end; i += 1) {
-            const site = new Id<Node>(i);
-            const id = bindings.memberAt(site);
-            const use = bindings.memberSite(site);
-            if (id !== null && use !== null) {
-                appendRow<Step>(this.found, new Question(use, id, true, step.size));
-            }
-        }
     }
 
     // A question by itself has no local of its function at hand.

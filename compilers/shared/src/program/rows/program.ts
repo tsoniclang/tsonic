@@ -59,7 +59,7 @@ import type { ModuleId, ModuleKey } from "../../source/project.js";
 import type { Node } from "../../syntax/nodes/node.js";
 import { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
-import { explicitCopy, implicitCopy, offersCopy } from "../../types/relations/relations.js";
+import { assumes, explicitCopy, implicitCopy, offersCopy } from "../../types/relations/relations.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
@@ -180,8 +180,12 @@ export class ProgramRows {
 
     nativeArguments(this: mut<ProgramRows>, types: Types, owner: DeclarationId, actuals: TypeRange): void {
         for (let slot: uint32 = 0; slot < actuals.count; slot += 1) {
-            const send = types.bounds.declaredThreadBound(owner, slot, sendable);
-            const share = types.bounds.declaredThreadBound(owner, slot, shareable);
+            const formal = types.parameterAt(owner, slot);
+            if (formal === null) {
+                continue;
+            }
+            const send = assumes(types, formal, sendable);
+            const share = assumes(types, formal, shareable);
             if (!send && !share) {
                 continue;
             }

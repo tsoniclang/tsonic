@@ -87,7 +87,12 @@ class Applying {
             if (type === null) {
                 return false;
             }
-            inputs.add(group, application, input.node, type);
+            const source = headers.types().calculations.input(input.node);
+            const term = source === null ? null : this.context.project(headers, source, application.site, reports);
+            if (source !== null && term === null) {
+                return false;
+            }
+            inputs.add(group, application, input.node, type, term);
         }
         return true;
     }

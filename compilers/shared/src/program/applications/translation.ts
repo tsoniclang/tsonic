@@ -2,9 +2,8 @@ import type { BodyStamps } from "../../core/bodies/structure.js";
 import { chargeBodies } from "../../diagnostics/dimensions.js";
 import { cloneBody, type Components } from "../../lowering/places/clones.js";
 import { kindBoolean, kindNominal, kindUnion } from "../../types/domains/domains.js";
-import { IdList } from "../../base/identity/list.js";
 import type { SubstitutionMark } from "../../types/relations/requirements.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -30,10 +29,9 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { inferred, type ReturnSource } from "../../signatures/types/results.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { kindVoid } from "../../types/domains/domains.js";
-import { Id } from "../../base/identity/id.js";
-import type { Node, NodeId } from "../../syntax/nodes/node.js";
-import type { RequiredSize } from "../../types/rows/environments.js";
-import { Scalar } from "../../types/domains/value.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Request } from "../../types/rows/environments.js";
+import type { Scalar } from "../../types/domains/value.js";
 import { Return, Sequence } from "../../typing/rows/statements.js";
 import { declareQuote, initializer, question } from "../../typing/bodies/fragment.js";
 import { type TypedBody, TypedRows } from "../../typing/rows/body.js";
@@ -131,7 +129,7 @@ export class Source {
     }
 
     // What a question is known to be without running it.
-    scalar(): Scalar | null {
+    scalar(): Scalar | string | null {
         const rows: borrow<TypedRows> = this.body.rows;
         const group = rows.statements.at(this.body.root).action;
         if (!is<Sequence>(group)) {
@@ -141,8 +139,7 @@ export class Source {
         if (!is<Return>(action) || action.value === null) {
             throw new Error("Expected the result of a question");
         }
-        const value = rows.known.value(rows.expressions, action.value);
-        return is<Scalar>(value) ? value : null;
+        return rows.known.value(rows.expressions, action.value);
     }
 
     translate(
@@ -178,12 +175,14 @@ export class Source {
 class Traces {
     readonly annotations: uint32;
     private readonly requirements: SubstitutionMark;
+    private readonly requests: uint32;
     private readonly claims: uint32;
     private readonly findings: TrialFindings;
 
     constructor(headers: mut<Headers>, reports: mut<Reports>) {
         this.annotations = headers.annotationMark();
         this.requirements = headers.substitutionMark();
+        this.requests = headers.types().calculations.mark();
         this.claims = headers.claimMark();
         this.findings = reports.beginTrial();
     }
@@ -194,6 +193,7 @@ class Traces {
     }
 
     drop(headers: mut<Headers>, reports: mut<Reports>): void {
+        headers.editTypes().calculations.rewind(this.requests);
         headers.rewindClaims(this.claims);
         headers.rewindAnnotations(this.annotations);
         headers.rewindSubstitutions(this.requirements);
@@ -244,10 +244,6 @@ export function request(
         traces.drop(headers, reports);
         return body;
     }
-    if (headers.types().calculations.pending !== null) {
-        traces.drop(headers, reports);
-        return null;
-    }
     if (bindings.associated(id) !== null) {
         headers.rewindAnnotations(traces.annotations);
     }
@@ -261,39 +257,32 @@ export class Question implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly needed: boolean;
 
-    readonly size: RequiredSize | null;
+    readonly request: Request | null;
 
-    static required(bindings: Bindings, size: RequiredSize): Question {
-        const node = new Id<Node>(size.site);
-        const id = bindings.memberAt(node);
-        if (id === null) {
-            throw new Error("Expected an associated constant");
-        }
-        return new Question(node, id, true, size);
+    static required(bindings: Bindings, request: Request): Question {
+        const node = request.node;
+        const member = bindings.memberAt(bindings.memberSite(node) ?? node);
+        return new Question(node, member ?? request.environment.owner, true, request);
     }
 
     answered(headers: Headers): boolean {
-        return (
-            this.size !== null &&
-            (headers.types().calculations.required(this.node.position) ||
-                headers.calculated(this.node.position, null, this.size.actuals.domain) !== null)
-        );
+        return this.request !== null && headers.types().calculations.answer(this.request.term) !== null;
     }
 
     key(): uint32 {
-        return this.size === null ? 0 : this.size.actuals.domain + 1;
+        return this.request === null ? 0 : this.request.term.position + 1;
     }
 
     record(headers: mut<Headers>, term: TypeId): void {
-        if (this.size === null) {
+        if (this.request === null) {
             headers.learn(this.node, term);
         } else {
-            headers.editTypes().calculations.supply(this.node.position, null, this.size.actuals.domain, term);
+            headers.editTypes().calculations.supply(this.request.term, term);
         }
     }
 
-    constructor(node: NodeId, owner: DeclarationId, needed: boolean, size: RequiredSize | null) {
-        this.size = size;
+    constructor(node: NodeId, owner: DeclarationId, needed: boolean, request: Request | null) {
+        this.request = request;
         this.node = node;
         this.owner = owner;
         this.needed = needed;
@@ -307,7 +296,8 @@ export function ask(
     step: Question,
     reports: mut<Reports>,
 ): Source | Unresolved | null {
-    const node = step.size === null ? step.node : bindings.definition(step.owner);
+    const member = step.request !== null && bindings.associated(step.owner) !== null;
+    const node = member ? bindings.definition(step.owner) : step.node;
     const owner = step.owner;
     const traces = new Traces(headers, reports);
     const unit = new Unit(owner, null, headers.types().existingPrimitive(kindVoid));
@@ -316,17 +306,9 @@ export function ask(
     let context = new Context(bindings, headers, bodies, trials, unit);
     context.asked = true;
     const data = bindings.syntax().production(node);
-    if (step.size !== null) {
-        const parent = bindings.associated(step.owner);
-        if (parent === null) {
-            throw new Error("Missing class of a required size");
-        }
-        let actuals = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < step.size.actuals.count; i += 1) {
-            actuals.append(context.headers.types().argument(step.size.actuals, i));
-        }
-        context.application = context.headers.editTypes().environment(parent, actuals, null);
-        if (!step.node.same(node)) {
+    if (step.request !== null) {
+        context.application = step.request.environment;
+        if (member && !step.node.same(node) && bindings.memberSite(step.node) !== null) {
             context.selection = step.node;
         }
     }
@@ -373,10 +355,6 @@ export function check(
     if (is<Unresolved>(body)) {
         traces.drop(headers, reports);
         return body;
-    }
-    if (headers.types().calculations.pending !== null) {
-        traces.drop(headers, reports);
-        return null;
     }
     traces.keep(headers, reports);
     return body === null ? null : new Source(id, move(body));
