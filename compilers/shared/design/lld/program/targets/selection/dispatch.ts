@@ -12,7 +12,7 @@ import { Id } from "../../../base/identity/id.js";
 import type { Body } from "../../../core/bodies/body.js";
 import type { ValueTarget } from "../../../core/operations/call.js";
 import type { SlotId } from "../../../core/storage/slot.js";
-import { type ClosureId, type ExternalId } from "../../../core/storage/key.js";
+import { type ClosureId, type DeliveryId, type ExternalId } from "../../../core/storage/key.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import type { Taken } from "../../../core/storage/place.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../../platform/core.js";
@@ -56,7 +56,7 @@ export function valueType(program: Program, rows: Body, value: Taken): TypeId | 
     design();
 }
 
-/** [lld] One selected supplier and the callable type it directly provides. */
+/** [lld] One selected supplier and a callable type it can reach. */
 export class CallableLink implements ImplicitlyCopyable {
     readonly type: TypeId;
     /** [lld] A selected body number for an instance or closure, or the external's own identity. */
@@ -77,6 +77,14 @@ export class Dispatch {
     readonly locals: PairIndex;
     readonly nodes: Nodes;
 
+    /** [lld]
+     * Seed with selected callable constants, reached closure builds and
+     * selected interface deliveries. Follow reached conversions forward.
+     * Append a supplier and destination only on first discovery. Process
+     * appended rows in turn, so repeated paths and cycles terminate.
+     * Keep the direct conversion pairs unchanged. Link each implementation
+     * by slot to the requirement of every receiving interface view.
+     */
     constructor(program: Program, bodies: BodyList, selected: DemandIndex | null) {
         design();
     }
@@ -109,6 +117,7 @@ export class Dispatch {
     indirectCaller(body: uint32): boolean {
         design();
     }
+    /** [lld] All distinct supplier links, including converted values and requirement implementations. */
     count(): uint32 {
         design();
     }
@@ -129,10 +138,23 @@ export class Dispatch {
         design();
     }
 
+    /** [lld] Count each selected delivery once per view it can reach, even with no requirements. */
+    deliveryCount(): uint32 {
+        design();
+    }
+    /** [lld] The original checked delivery. Preserve its runtime identity through conversion. */
+    deliveryId(index: uint32): DeliveryId {
+        design();
+    }
+    /** [lld] The interface view that can receive this delivery. */
+    deliveryType(index: uint32): TypeId {
+        design();
+    }
+
     /** [lld]
      * Distinct direct pairs of callable types from reached Widen operations.
-     * Record each nonidentity pair once during the dispatch walk. Do not
-     * compute a transitive closure or choose a native adapter here.
+     * Record each nonidentity pair once during the dispatch walk. Keep
+     * only actual conversions here. The writer chooses the native adapter.
      */
     callableCount(): uint32 {
         design();
