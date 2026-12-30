@@ -215,7 +215,35 @@ export function storedExternal(api) {
     }
 }
 
+function releaseBacking(api) {
+    for (const [hook, wait] of [
+        ["this.n = 0;", false],
+        ["observe(this.n);", false],
+        ["observe(this.n);", true],
+    ]) {
+        const source = `
+            ${wait ? 'import { later } from "./turn";' : ""}
+            function observe(n: borrow<int32>): void {}
+            class Ticket {
+                n: int32;
+                constructor(n: int32) { this.n = n; }
+                @drop end(this: mut<Ticket>): void { ${hook} }
+            }
+            export ${wait ? "async " : ""}function run(): ${wait ? "Task<int32>" : "int32"} {
+                let row: Ticket[2] = [new Ticket(1), new Ticket(2)];
+                row[1] = new Ticket(3);
+                ${wait ? "await later();" : ""}
+                return row[1].n;
+            }
+        `;
+        const chosen = selection(api, { library: true, turn: wait, source }, "run");
+        const row = fieldOf(api.textBody(chosen, "run", null), "row");
+        assert.equal(row.requiresBacking, wait, source);
+    }
+}
+
 export async function sliceBacking(api) {
+    releaseBacking(api);
     for (const file of ["a-half-is-returned", "a-half-is-returned-for-change"]) {
         const source = await readFile("test/cases/corpus/slices/split/loops/" + file + ".ts", "utf8");
         const selected = example(api, source);

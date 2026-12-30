@@ -319,7 +319,6 @@ export class ProjectInput {
     }
 
     include(this: mut<ProjectInput>, key: ModuleKey): void {
-        this.fixed("include");
         this.source("include");
         appendRow(this.includes, key);
     }

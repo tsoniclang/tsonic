@@ -828,11 +828,12 @@ export function storage(program: Program, selected: StorageScope): StorageUses {
         }
     }
     // Slots beyond the local space include fields and unknown external
-    // consumers. Retain the incoming origin even for an open list group.
+    // consumers. A release borrows only for the duration of the hook.
+    // Keep its edges in the walk from actual consumers of the receiver.
     const loans: borrow<LoanFlow> = selected.loans;
     for (let i: uint32 = 0; i < loans.edgeCount(); i += 1) {
         const edge = loans.edge(i);
-        if (edge.to >= nodes.outside) {
+        if (edge.to >= nodes.outside && !nodes.isRelease(edge.to)) {
             lasting.replace(edge.from, 1);
         }
         if (edge.to > nodes.outside) {
