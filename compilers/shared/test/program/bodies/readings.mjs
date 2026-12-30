@@ -689,7 +689,9 @@ export function closureEnds(api) {
             ({ work }) => api.variantWork(work) === "EndValue" && work.value.value.root.value.position === slot,
         );
         assert.equal(released, expected, action);
-        if (!action) assert.equal(body.signature.fails, false);
+        if (!action) {
+            assert.equal(body.signature.fails, false);
+        }
         if (!expected) {
             assert.equal(
                 steps.some(step => api.variantStep(step) === "Guarded"),

@@ -721,7 +721,9 @@ test("a private source root requests transitive imports before the reader descri
     for (const late of [false, true]) {
         const result = described('import type { Packet } from "socket"; export function run(v: Packet): void {}', p => {
             const wanted = () => api.wantedModules(p).rows.map(r => [r.instance, r.specifier]);
-            if (late) assert.deepEqual(wanted(), [["app", "socket"]]);
+            if (late) {
+                assert.deepEqual(wanted(), [["app", "socket"]]);
+            }
             api.addModule(p, "wrapper", "pass.ts", Buffer.from('export { Address as Public } from "provider";'));
             api.includeModule(p, "wrapper", "pass.ts");
             api.includeModule(p, "wrapper", "pass.ts");
