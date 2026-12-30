@@ -1,4 +1,5 @@
 /** [lld]
+ * A quoted declaration supplies a tree only. Give it no module constant number or initialization task.
  * Responsibility: Number constants in declaration order and keep their checked sources
  */
 

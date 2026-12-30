@@ -278,6 +278,26 @@ Input: a syntax body, signatures. Output: `TypedBody`, its own tree. A `TypedExp
 - **[Operator bounds](../../../docs/language/GENERICS.md#operator-bounds).** The operation and its two ordered input types determine one result. Share the operator choice with a direct expression. An explicit class claim checks this choice for the whole class domain. It contributes no overload. A bound is static evidence, so the checked program needs no interface value for it. Inference may project the result of a choice once its operands are known. The result never selects the operation. A template records the requirement. Closing the application supplies the verified call or the same calculation used by a direct expression.
 - **Generic requests.** In a template a request with open types stays in the core body as a call with an open target and is answered in each instance. A calculation needed by a type has an opaque identity in the template. Close it once in the application before forming dependent keys, testing bounds or choosing storage. Instances are keyed by declaration, owning type and all ordered arguments, including static values. A target receives only closed values. See [static values](../../../docs/language/GENERICS.md#static-values-and-shapes) and [mandatory evaluation](../../../docs/language/GENERICS.md#mandatory-evaluation).
 
+### Quoted arrows
+
+Names resolves the language declaration of `ast` at the root of a
+parameter or constant annotation. Signatures owns the function type.
+Typing checks a constant's arrow once at its declaration with the same
+expression and capture checks as a direct argument. The body sees a
+reference to a checked tree or an enclosing quotation input position.
+The only consumers are quotation arguments and compile-time inspection.
+A forbidden use identifies its declaration.
+
+Types owns the checked trees and interns ordered quotation arguments.
+Matching a file for one target against a common file includes the typed
+structure of each exported quotation. Applications projects open types
+and replaces every forwarded input with its enclosing argument before
+looking up the closed instance. Two different tuples can start with the
+same named tree. Using the first arrow's source position as a key would
+conflate them. The evaluator reads the closed trees as `FunctionAst`.
+The compiler discards the trees after evaluation. No target receives
+a quotation, a module initializer or a slot for the declared name.
+
 ### Precision of decimal literals
 
 The [literal reader](../src/types/domains/literals.ts) retains 800 significant decimal digits

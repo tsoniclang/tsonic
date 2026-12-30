@@ -4,6 +4,7 @@
  * Excludes: what they stand for, which is in `Program`
  */
 
+import type { Quotes } from "../../types/formation/quotations.js";
 import { design } from "../../design.js";
 import type { Id } from "../../base/identity/id.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
@@ -14,9 +15,9 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 export class InstanceKey implements ImplicitlyCopyable {
     readonly owner: TypeId | null;
     readonly actuals: TypeRange;
-    readonly quotes: NodeId | null;
+    readonly quotes: Quotes | null;
 
-    constructor(declaration: DeclarationId | null, owner: TypeId | null, actuals: TypeRange, quotes: NodeId | null) {
+    constructor(declaration: DeclarationId | null, owner: TypeId | null, actuals: TypeRange, quotes: Quotes | null) {
         design();
     }
 

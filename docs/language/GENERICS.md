@@ -440,6 +440,62 @@ M=2 and K=3, right checks K=3 and binds N=4. The result is `Matrix<2,4>`.
 For right `Matrix<4,5>` there is a conflict on K, not a runtime bounds error.
 Two operand types independently defining equally good slots cause ambiguity.
 
+## Quoted arrows
+
+The annotation `ast<F>` stands directly at a parameter of a function or
+method with a body, or at one named `const`. Write the function type `F`
+there. The compiler never infers the annotation. Reject other positions,
+including `let`, fields, destructuring, aliases of the annotation and
+result types, with `AST05`.
+
+```ts
+type User = { age: int32 };
+export const adult: ast<(u: User) => boolean> = u => u.age >= 18;
+
+function select(test: ast<(u: User) => boolean>): void {}
+function forward(test: ast<(u: User) => boolean>): void {
+    select(test);
+}
+export function run(): void {
+    select(adult);
+    forward(adult);
+    select(u => u.age >= 18);
+}
+```
+
+Check the initializer at its declaration even if the constant is unused.
+Require a directly written synchronous arrow with one expression. Grouping
+is transparent. A block, a reference to another arrow, a conditional
+choice of arrows or a wrapped arrow fails with `AST03`. The expression
+may read only its own named inputs. Destructured inputs, captures,
+outside values and operations absent from the expression tree fail with
+`AST04`. Apply the same checks to a direct arrow at a call.
+
+A quoted parameter and a quoted constant have the same two uses.
+
+- Supply an argument for an `ast` parameter. This includes forwarding a
+  parameter through another function. For overload selection the name
+  occupies the same position as a direct arrow. Its declared function
+  type supplies the input and result types for inference. A function
+  value supplied in this position fails with `AST03`.
+- Read its `FunctionAst` during compilation, for example
+  `comptime(test.inputs.len())`. An input read identifies the input
+  by its position.
+
+A name cannot be called, stored, moved or otherwise used at run time.
+Report the use and the declaration together. The same rules apply through
+imports and package boundaries. Compare a common export and its target
+form by the function signature and the checked tree. Compare input
+positions, types, literal values, selected fields, operations and child
+order. Changing parameter names, grouping or source locations preserves
+the tree. Changing a selected field or literal changes the tree.
+
+Selection uses the complete ordered list of trees after substituting
+forwarded parameters and closing types. A named arrow and its direct
+spelling give the same instance with the same receiver, function and
+type arguments. The program receives no argument, callable, capture,
+storage or cleanup for the tree.
+
 ## Constant expressions
 
 Use **one** definition of optional scalar knowledge for integer overflow,

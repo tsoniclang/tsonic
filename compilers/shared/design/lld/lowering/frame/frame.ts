@@ -3,6 +3,7 @@
  * Excludes: Source lookup
  */
 
+import type { Quotes } from "../../types/formation/quotations.js";
 import { design } from "../../design.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
@@ -76,7 +77,7 @@ export interface Targets {
     required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget;
     copy(type: TypeId): InstanceId | CopyTarget | null;
     resize(list: TypeId): InstanceId | null;
-    call(target: Selected, quotes: NodeId | null): Target;
+    call(target: Selected, quotes: Quotes | null): Target;
     target(target: Selected): InstanceId | ExternalId;
     resultAccess(target: Selected): PassingMode;
     parameter(target: Selected, position: uint32): TypeId | null;

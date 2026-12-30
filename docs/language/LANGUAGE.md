@@ -492,6 +492,21 @@ their narrowest source position; do not forward them to a target as untyped
 code. Richer libraries and syntax can be considered only with their own
 semantics and study. No grammar-compliance service in the compiler.
 
+### Quoted arrows
+
+A function or method with a body may take an input of type `ast<F>`. A
+single named `const` may also have that annotation at module or block
+scope, including an exported module constant. Here `F` is a function type.
+
+```ts
+const twice: ast<(x: int32) => int32> = x => x ** 2;
+```
+
+The constant names the checked expression of the arrow. It has no storage
+or run-time initializer. An arrow without the annotation keeps its usual
+function type. The [quotation rules](GENERICS.md#quoted-arrows) govern
+checking, forwarding and inspection during compilation.
+
 ### Thread capabilities on a class
 
 Import `Send` and `Sync` from `lang:capabilities` and `Unsafe` from `lang:unsafe`.

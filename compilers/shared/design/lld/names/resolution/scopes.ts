@@ -308,6 +308,10 @@ export class Bindings {
         design();
     }
 
+    /** [lld] The direct ast<F> annotation on a single immutable binding, resolved by its language declaration. */
+    quotedConstant(node: NodeId): boolean {
+        design();
+    }
     quoted(parameter: NodeId): boolean {
         design();
     }

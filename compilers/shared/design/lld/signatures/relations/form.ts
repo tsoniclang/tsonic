@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: compares a file of a target with the file for all targets
- * Excludes: choosing the file, values
+ * Compare exported quotation constants by the entire typed arrow and its signature.
+ * Excludes: choosing the file, runtime values
  */
 
 import { design } from "../../design.js";

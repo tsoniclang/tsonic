@@ -109,6 +109,11 @@ export class Source {
     }
 }
 
+/** [lld] Check module quotation declarations before selecting bodies or comparing target forms. They have no storage. */
+export function moduleQuotes(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+    design();
+}
+
 export function request(
     bindings: Bindings,
     headers: mut<Headers>,
