@@ -150,9 +150,6 @@ export class ResolvedTargets implements Targets {
     convertsContract(from: TypeId, to: TypeId): boolean {
         return contractConversion(this.headers.types(), to, from);
     }
-    callableOnce(type: TypeId): boolean {
-        return this.headers.types().callableOnce(type);
-    }
     input(type: TypeId, position: uint32): Input {
         return this.headers.types().input(type, position);
     }

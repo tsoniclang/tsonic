@@ -163,6 +163,16 @@
           "accepted": true
         },
         {
+          "name": "extract-from-guarded-record-with-wrapped-owned-input", "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": { "file": "loans/origins/remaining-places/extract-from-guarded-record/app/entry.ts.ts" } },
+            { "instance": "app", "module": "native.ts", "text": { "file": "loans/origins/remaining-places/guard-with-a-private-permit/app/native.ts.ts" } },
+            { "instance": "app", "module": "lend.ts", "text": { "file": "modules/descriptions/applied-externals/both-fields-with-an-explicit-provider/app/native.ts.ts" } }
+          ],
+          "roots": [["app", "entry.ts"], ["app", "lend.ts"]],
+          "accepted": true
+        },
+        {
           "name": "extract-from-guarded-record-with-lender", "library": true,
           "modules": [
             { "instance": "app", "module": "entry.ts", "text": { "file": "loans/origins/remaining-places/extract-from-guarded-record/app/entry.ts.ts" } },

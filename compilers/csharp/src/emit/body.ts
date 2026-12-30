@@ -89,9 +89,8 @@ export function writeBody(
     layout.requests.runtime.type(routine.result);
     if (!routine.lexical && routine.captures.len() !== 0) {
         layout.requests.runtime.addresses = true;
-        const end = environmentEnd(layout, number, choices.consuming.contains(number));
+        const end = environmentEnd(layout, number);
         if (end !== null) {
-            routine.consumesEnvironment = end.consumesEnvironment;
             for (const id of end.endPolicies) {
                 layout.policies.insert(id);
             }

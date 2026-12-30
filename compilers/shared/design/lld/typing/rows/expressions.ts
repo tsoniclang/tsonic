@@ -279,14 +279,15 @@ export class MadeBody implements ImplicitlyCopyable {
 
 export type KnownBody = Selected | NodeId | MadeBody;
 
+/** [lld] Typing selects one invocation mode. A once callee transfers its owner, a repeatable callee that changes captures requires exclusive access, and other calls read. */
 export class ValueCall implements ImplicitlyCopyable {
     readonly callee: ExpressionId;
     readonly first: uint32;
     readonly count: uint32;
-    readonly exclusive: boolean;
+    readonly mode: PassingMode;
     readonly known: KnownBody | null;
 
-    constructor(callee: ExpressionId, first: uint32, count: uint32, exclusive: boolean, known: KnownBody | null) {
+    constructor(callee: ExpressionId, first: uint32, count: uint32, mode: PassingMode, known: KnownBody | null) {
         design();
     }
 }

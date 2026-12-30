@@ -347,14 +347,14 @@ export class ValueCall implements ImplicitlyCopyable {
     readonly callee: ExpressionId;
     readonly first: uint32;
     readonly count: uint32;
-    readonly exclusive: boolean;
+    readonly mode: PassingMode;
     readonly known: KnownBody | null;
 
-    constructor(callee: ExpressionId, first: uint32, count: uint32, exclusive: boolean, known: KnownBody | null) {
+    constructor(callee: ExpressionId, first: uint32, count: uint32, mode: PassingMode, known: KnownBody | null) {
         this.callee = callee;
         this.first = first;
         this.count = count;
-        this.exclusive = exclusive;
+        this.mode = mode;
         this.known = known;
     }
 }

@@ -358,7 +358,7 @@ export class Renumbering {
     private call(pool: mut<Pool<BodyPool>>, op: Call): Call {
         const target = op.target;
         const chosen: Target = is<ValueTarget>(target)
-            ? new ValueTarget(this.value(target.callee), target.known, target.exclusive)
+            ? new ValueTarget(this.value(target.callee), target.known, target.mode)
             : target;
         return new Call(this.maybe(op.result), chosen, this.run(pool, this.taken, op.inputs));
     }

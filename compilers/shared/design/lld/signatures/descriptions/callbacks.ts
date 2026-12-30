@@ -2,11 +2,10 @@
  * Owns: which functions a library gets through an input or its result, and whether the statement about their calls
  *   permits it
  * Data and work: Collect the sources of result loans while checking all external contracts.
- *   Include receivers, ordinary inputs of methods and free functions, and origins carried in
- *   the result. A value result T from an owned input of that same type parameter forwards
- *   its contents. That origin cannot lend the input's storage. Keep its carried loans in
- *   the result contract but do not open the hidden lender index for this transfer. Still
- *   examine every other origin and retention, including loans of a generic input.
+ *   Include receivers and borrowed or mutable origins of methods and free functions.
+ *   An owned parameter transfers its contents. Its place cannot lend to the result,
+ *   whatever the result shape. Preserve carried supports in the result contract and
+ *   examine retention independently. An open borrowed source still opens the index.
  *   Use the same field search as for callback contents. Follow a type argument
  *   only when a field reaches its parameter. Do not follow phantom arguments or treat the
  *   signature of a callable as a stored field. An unresolved source keeps the index open.

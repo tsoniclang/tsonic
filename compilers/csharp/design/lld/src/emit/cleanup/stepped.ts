@@ -10,7 +10,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, used:
     design();
 }
 
-/** [lld] Prepare a captured environment's end and its release dependencies when creating this closure. */
-export function environmentEnd(layout: mut<Layout>, method: uint32, consuming: boolean): Routine | null {
+/** [lld] Prepare the end of an environment while the caller owns it. Only selected ends run it. The receiving body owns transferred captures. */
+export function environmentEnd(layout: mut<Layout>, method: uint32): Routine | null {
     design();
 }

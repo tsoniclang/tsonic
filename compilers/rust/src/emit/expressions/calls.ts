@@ -465,12 +465,6 @@ export function rawCall(
     if (value === null) {
         return null;
     }
-    const callee: borrow<Use | null> = call.callee;
-    if (callee !== null && callee.save !== null && is<Callable>(call.target.target)) {
-        if (page.program.callableOnce(page.body.expression(callee.expression).type)) {
-            frame.spend(callee.save);
-        }
-    }
     const producer = taskBody(frame, page, call);
     if (future) {
         return producer !== null && ownCircle(page, producer) ? pinned(frame, value) : value;

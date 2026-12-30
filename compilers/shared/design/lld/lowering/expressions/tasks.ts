@@ -47,7 +47,8 @@ export class Visit implements ImplicitlyCopyable {
         design();
     }
 
-    static callee(rows: TypedRows, id: ExpressionId, exclusive: boolean): Visit {
+    /** [lld] Evaluate the callee before arguments in the checked invocation mode. A repeatable choice selects the actual receiver by read. A consuming call prepares an owned value even for a choice. */
+    static callee(rows: TypedRows, id: ExpressionId, mode: PassingMode): Visit {
         design();
     }
 

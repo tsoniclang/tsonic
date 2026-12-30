@@ -20,9 +20,6 @@ function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
         lines.push(`        var __executor = pending.Caller<${row.executor}>();`);
     }
     lines.push(`        ref var v0 = ref pending.Data<${typeName(row.result)}>();`);
-    if (row.consumesEnvironment) {
-        lines.push("        if (v0.entered) { pending.Pop(); return; }");
-    }
     const element = row.element;
     const action = row.elementBinding ? "global::Tsonic.Runtime.Binding" : `M0.S${element ?? 0}`;
     if (element !== null) {

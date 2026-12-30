@@ -87,7 +87,6 @@ export interface Targets {
     access(target: Selected, position: uint32): PassingMode;
     primitive(kind: Kind): TypeId;
     convertsContract(from: TypeId, to: TypeId): boolean;
-    callableOnce(type: TypeId): boolean;
     input(type: TypeId, position: uint32): Input;
     output(type: TypeId): PassingMode;
     size(extent: TypeId): uint32;

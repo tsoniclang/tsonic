@@ -88,6 +88,7 @@ export function visitIndices<S extends InputSink>(out: mut<S>, body: BodyRows, i
     design();
 }
 
+/** [lld] Visit the prepared callee first among the inputs of the invocation. Use taken for an owned callee and a read for either loan. Argument evaluation precedes this operation. Its earlier exits still own the prepared function. Both invocation exits have handed it off. */
 export function visitInputs<S extends InputSink>(out: mut<S>, body: BodyRows, operation: Operation): void {
     design();
 }

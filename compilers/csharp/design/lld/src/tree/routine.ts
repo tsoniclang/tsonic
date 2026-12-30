@@ -71,7 +71,6 @@ export class Routine {
     outcome: Type;
     collecting: boolean;
     endPolicies: uint32[];
-    consumesEnvironment: boolean;
     element: uint32 | null;
     elementBinding: boolean;
     unopened: uint32 | null;

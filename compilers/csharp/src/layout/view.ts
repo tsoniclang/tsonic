@@ -15,14 +15,12 @@ export function descriptorConversion(program: Program, from: TypeId, to: TypeId)
 
 export class Alternatives {
     readonly selected: borrow<Selection, selected>;
-    consuming: Set<uint32>;
     functions: Map<uint32, Set<uint32>>;
     suppliers: Map<uint32, Set<uint32>>;
     deliveries: Map<uint32, Set<uint32>>;
 
-    constructor(program: Program, selected: Selection) {
+    constructor(selected: Selection) {
         this.selected = selected;
-        this.consuming = new Set<uint32>();
         this.functions = new Map<uint32, Set<uint32>>();
         this.suppliers = new Map<uint32, Set<uint32>>();
         this.deliveries = new Map<uint32, Set<uint32>>();
@@ -41,9 +39,6 @@ export class Alternatives {
                 this.suppliers[type].insert(supplier.position);
             } else {
                 this.add(type, supplier);
-                if (program.callableOnce(link.type)) {
-                    this.consuming.insert(supplier);
-                }
             }
         }
         for (let i: uint32 = 0; i < dispatch.deliveryCount(); i += 1) {

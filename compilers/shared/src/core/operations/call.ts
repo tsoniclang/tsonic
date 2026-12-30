@@ -26,7 +26,7 @@ import {
     resizeElements,
     swapElements,
 } from "../../types/builtins/operations.js";
-import type { TypeRange, TypeId } from "../../types/rows/type-rows.js";
+import type { PassingMode, TypeRange, TypeId } from "../../types/rows/type-rows.js";
 import type { Id } from "../../base/identity/id.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -50,11 +50,11 @@ export class SlotTarget implements ImplicitlyCopyable {
 export class ValueTarget implements ImplicitlyCopyable {
     readonly callee: Taken;
     readonly known: BodyId | ExternalId | EvaluationTarget | null;
-    // Invocation may change a capture even when the joined function position is read-only.
-    readonly exclusive: boolean;
+    // Invocation consumes a once function or borrows a repeatable one.
+    readonly mode: PassingMode;
 
-    constructor(callee: Taken, known: BodyId | ExternalId | EvaluationTarget | null, exclusive: boolean) {
-        this.exclusive = exclusive;
+    constructor(callee: Taken, known: BodyId | ExternalId | EvaluationTarget | null, mode: PassingMode) {
+        this.mode = mode;
         this.callee = callee;
         this.known = known;
     }

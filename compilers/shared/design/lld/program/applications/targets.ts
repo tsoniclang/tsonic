@@ -89,9 +89,6 @@ export class ResolvedTargets implements Targets {
     convertsContract(from: TypeId, to: TypeId): boolean {
         design();
     }
-    callableOnce(type: TypeId): boolean {
-        design();
-    }
     input(type: TypeId, position: uint32): Input {
         design();
     }

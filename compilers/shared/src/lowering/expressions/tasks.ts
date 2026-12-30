@@ -11,13 +11,7 @@ import type { Taken } from "../../core/storage/place.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindAbsence, kindNever, lengthVaries } from "../../types/domains/domains.js";
-import {
-    type PassingMode,
-    mutablePassing,
-    ownedPassing,
-    readPassing,
-    type TypeId,
-} from "../../types/rows/type-rows.js";
+import { type PassingMode, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import {
     Element,
@@ -57,10 +51,9 @@ export class Visit implements ImplicitlyCopyable {
 
     // Join only the function value. Each selected arm lends its own
     // function with the access established by typing for that arm.
-    static callee(rows: TypedRows, id: ExpressionId, exclusive: boolean): Visit {
-        const choice = is<Choice>(rows.expressions.at(id).meaning);
-        const mode = exclusive && !choice ? mutablePassing : readPassing;
-        return new Visit(id, mode, false, choice, false);
+    static callee(rows: TypedRows, id: ExpressionId, mode: PassingMode): Visit {
+        const choice = !mode.owned() && is<Choice>(rows.expressions.at(id).meaning);
+        return new Visit(id, choice ? readPassing : mode, false, choice, false);
     }
 
     constructor(id: ExpressionId, mode: PassingMode | null, statement: boolean, invoked: boolean, tested: boolean) {

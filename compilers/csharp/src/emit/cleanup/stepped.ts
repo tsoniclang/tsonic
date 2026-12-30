@@ -12,7 +12,7 @@ import { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
 import { EndStack, expand, stepRelease } from "./step.js";
 
-export function environmentEnd(layout: mut<Layout>, method: uint32, consuming: boolean): Routine | null {
+export function environmentEnd(layout: mut<Layout>, method: uint32): Routine | null {
     const steps = new EndStack(layout.shapes, layout.releasing);
     const body = layout.shapes.selected.body(method, new Host());
     let end = new Routine(method, new Type(`E${method}`));
@@ -36,7 +36,6 @@ export function environmentEnd(layout: mut<Layout>, method: uint32, consuming: b
     if (end.statements.len() === 0) {
         return null;
     }
-    end.consumesEnvironment = consuming;
     return move(end);
 }
 

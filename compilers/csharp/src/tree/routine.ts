@@ -71,7 +71,6 @@ export class Routine {
     outcome: Type;
     collecting: boolean;
     endPolicies: uint32[];
-    consumesEnvironment: boolean;
     element: uint32 | null;
     elementBinding: boolean;
     unopened: uint32 | null;
@@ -167,7 +166,6 @@ export class Routine {
         this.outcome = result;
         this.collecting = false;
         this.endPolicies = [];
-        this.consumesEnvironment = false;
         this.element = null;
         this.elementBinding = false;
         this.unopened = null;
