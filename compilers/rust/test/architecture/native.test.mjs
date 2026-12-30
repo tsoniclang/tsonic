@@ -40,6 +40,12 @@ const approved = [
         "Claude and Ada 2026-12-30, Rust LLD 5 §17. Close the child once. An unclaimed result keeps its executor for its end.",
     ],
     [
+        "runtime/async/traversal.rs",
+        104,
+        "a002e94d2fa010931156d2c9c0a6afe2b83651e2a42c5fadbd18ef1ff1cb6638",
+        "Claude 2026-12-30, Ada A-3368, Rust LLD 5 §17. The traversal closes its source once.",
+    ],
+    [
         "runtime/collections/slice.rs",
         105,
         "0f87009ca1184588d2b6844210ab396c077929855ce9ceeed1bf87512605209a",
@@ -189,7 +195,6 @@ const remaining = [
     ["reader/packages/memory/src/index.rs", 47, "50fe7cd13fb0854dab3f1addb71c29ac096f535a23ebdc2c42a972021bc403c5"],
     ["reader/packages/pointers/src/index.rs", 101, "296e70456884348bce5b4602483bcd2fe1f5c1ec60d14cd8e35d6c3d70ed5ad4"],
     ["reader/workspace.rs", 140, "e073da5296d3aeea65bb9804fc84d299e1a34e5ce674526e19650676a0b149ab"],
-    ["runtime/async/traversal.rs", 104, "37bc4d67d17014f002a577d01676b5dca9b7d166e32e1a1ce9f947134f8b27fe"],
     ["runtime/collections/list.rs", 211, "811b7f7840280867e804237aa3e506dacbb604262c22bc2625b2af3b6c214c65"],
     ["runtime/sharing/atomic.rs", 47, "d2793abcb921b2a102536e60be4e95c6babc7a42cb6d1dc1d5a4423256c6e5ec"],
     ["runtime/text/needle.rs", 74, "9d162a04dd340aca1a413d75844c76bc25614132b6650de8c0a7b362625f9388"],
