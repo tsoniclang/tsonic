@@ -271,7 +271,7 @@ class Filling {
             if (is<CallableConstant>(row)) {
                 functions.insert(functionOf(row.target), row.type.position, 0);
             }
-            const value = map.value(types, row);
+            const value = map.value(types, id, row);
             map.constants.insert(id.position, 0, output.add(value).position);
         }
         const closures: borrow<IdList<ClosureKey>> = this.part.closures;

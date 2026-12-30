@@ -4,7 +4,13 @@ import type { Code, Difference } from "../../diagnostics/detail.js";
 import { chargeAlternatives, chargeLiteral } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { domainFloat64, domainInt32, NumericDomain } from "../../names/declarations/standard.js";
+import {
+    domainAt,
+    domainFloat64,
+    domainInt32,
+    NumericDomain,
+    numericTypes,
+} from "../../names/declarations/standard.js";
 import { is, move, type owned, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import { Unary } from "../../syntax/nodes/expression.js";
@@ -12,10 +18,10 @@ import { floatLiteral, integerLiteral, Literal, stepLiteral } from "../../syntax
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { unaryGroupedExpression, unaryMinus, unaryPlus } from "../../syntax/tokens/operation-roles.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { Kind, kindUnion, numeric } from "../../types/domains/domains.js";
+import { floating, Kind, kindUnion, numeric } from "../../types/domains/domains.js";
 import { Literal as Magnitude, readLiteral } from "../../types/domains/literals.js";
 import { encodeLiteral } from "../../types/domains/numbers.js";
-import { OpenNumber } from "../../types/builtins/open-numbers.js";
+import { noScalars, OpenNumber } from "../../types/builtins/open-numbers.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../rows/body.js";
@@ -167,6 +173,7 @@ export function fitNumber(
     node: NodeId,
     destination: TypeId | null,
     reports: mut<Reports>,
+    conversion: boolean,
 ): Scalar | OpenNumber | Unfit | null {
     const syntax = context.bindings.syntax();
     const written = writtenNumber(syntax, node);
@@ -184,6 +191,25 @@ export function fitNumber(
         const spelling = written.floating ? "Float" : "Integer";
         reports.report(Finding.difference(issueNUM01, span, null, "Numeric", spelling));
         return null;
+    }
+    // A floating token is read in each floating destination directly. All integer
+    // destinations have the same input, the default floating representation.
+    if (conversion && written.floating && destination !== null) {
+        const set = numericChoices(context.headers.types(), context.declared(destination), false);
+        if (set !== null && set.first(true) !== null) {
+            if (set.first(false) === null) {
+                return fit(magnitude, written, domainFloat64) ?? new Unfit(issueNUM01, "Float", domainFloat64);
+            }
+            let sources = noScalars.joined(domainFloat64);
+            for (let i: uint32 = 0; i < numericTypes; i += 1) {
+                const domain = domainAt(i);
+                if (set.at(i) && floating(domain)) {
+                    sources = sources.joined(domain);
+                }
+            }
+            const result = OpenNumber.write(destination, sources, magnitude, written.negative);
+            return is<NumericDomain>(result) ? new Unfit(issueNUM01, "Float", result) : result;
+        }
     }
     const candidate = new Candidate(move(magnitude), written);
     return candidate.select(context, destination, syntax.span(node), reports);
@@ -204,7 +230,7 @@ export class LiteralInput implements ImplicitlyCopyable {
     fit(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId | null {
         const types = context.headers.types();
         const mark = reports.beginTrial();
-        const value = fitNumber(context, this.node, this.destination.type, reports);
+        const value = fitNumber(context, this.node, this.destination.type, reports, false);
         reports.discardTrial(mark);
         if (reports.stopped()) {
             return null;

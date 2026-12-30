@@ -264,6 +264,11 @@ export class Relocation {
         return row === null ? null : rowAt(this.bits, row);
     }
 
+    literal(id: ConstantId, type: TypeId): TypeId {
+        const selected = this.constants.lookup(id.position, 1);
+        return selected === null ? this.type(type) : new Id<TypeRow>(selected);
+    }
+
     constant(id: ConstantId): ConstantId {
         const result = this.constants.lookup(id.position, 0);
         if (result === null) {
@@ -373,7 +378,7 @@ export class Relocation {
         return target;
     }
 
-    value(types: Types, row: Constant): Constant {
+    value(this: mut<Relocation>, types: Types, id: ConstantId, row: Constant): Constant {
         if (is<TypeKeyConstant>(row)) {
             const type = this.type(row.type);
             const subject = this.type(row.subject);
@@ -394,7 +399,12 @@ export class Relocation {
         }
         if (is<OpenNumber>(row)) {
             const type = this.type(row.type);
-            return new ScalarConstant(type, row.value(types.numericDomain(type)));
+            const value = row.value(types.numericDomain(type));
+            const source = types.existingPrimitive(value.kind);
+            if (!source.same(type)) {
+                this.constants.insert(id.position, 1, source.position);
+            }
+            return new ScalarConstant(source, value);
         }
         if (is<TextConstant>(row)) {
             return row;

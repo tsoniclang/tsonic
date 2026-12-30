@@ -9,7 +9,7 @@ import { type DeclarationId, spelling } from "../../names/declarations/declarati
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import { libraryError } from "../../names/declarations/standard.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Family } from "../../names/declarations/symbol.js";
+import { BinderValue, Family } from "../../names/declarations/symbol.js";
 import { Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { CallableHeader, ClassHeader } from "../../signatures/types/publication.js";
 import { Application } from "../../signatures/headers/specialize.js";
@@ -19,7 +19,8 @@ import { Call, Construct, Member, Spread } from "../../syntax/nodes/expression.j
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { TypeApplication, ArrayType } from "../../syntax/nodes/type-syntax.js";
-import { scalarDomain } from "../../types/domains/domains.js";
+import { numericChoices } from "../../types/formation/scalar-choices.js";
+import { Kind, scalarDomain } from "../../types/domains/domains.js";
 import type { TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
 import { type Collection, zeros } from "../collections/arrays.js";
 import type { SpreadList } from "../collections/spread.js";
@@ -568,6 +569,19 @@ export class Invocation implements ImplicitlyCopyable {
         if (is<Family>(value)) {
             return this.chosen(context, value, null, null, reports);
         }
+        if (is<BinderValue>(value)) {
+            const target = context.headers.typeAt(value.site);
+            const types = context.headers.types();
+            if (
+                target === null ||
+                types.staticDomain(target) !== null ||
+                numericChoices(types, context.declared(target), false) === null
+            ) {
+                reports.report(Finding.expected(issueBODY05, syntax.span(name), syntax.span(value.site), "Callable"));
+                return null;
+            }
+            return this.arity(syntax, callee, 1, reports) ? new ScalarCall(this.call, callee, target) : null;
+        }
         if (is<CoreDeclaration>(value)) {
             if (!callableCore(value)) {
                 if (reports.report(Finding.expected(issueBODY05, syntax.span(name), null, "Callable"))) {
@@ -595,7 +609,11 @@ export class Invocation implements ImplicitlyCopyable {
             if (value.isCharacter()) {
                 return new CharacterCall(this.call);
             }
-            return new ScalarCall(this.call, callee, scalarDomain(value));
+            return new ScalarCall(
+                this.call,
+                callee,
+                context.headers.types().existingPrimitive(new Kind(scalarDomain(value))),
+            );
         }
         throw new Error("Expected a declared function");
     }
