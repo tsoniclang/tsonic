@@ -326,7 +326,7 @@ export function main(): void {
 test("an old owner and the bypass arm share the prepared install", () => {
     const source = `
 import { record, notes, started } from "./boundary";
-function* pending(n: int32): Sequence<int32> {
+function* pending(n: owned<int32>): Sequence<int32> {
     try { yield 1; yield n; }
     finally {
         record(n);
@@ -424,7 +424,8 @@ export async function main(): Task<int32> {
         accepted: ["main"],
         calls: [{ call: "main", gives: 1212 }],
     };
-    const { project, program } = found(compiler, content);
+    const { project, program, outcome } = found(compiler, content);
+    assert.ok(program, JSON.stringify(outcome));
     const calls = requests(content.calls);
     const output = await compiler.emit(project, calls, program);
     assert.equal(output.failed, undefined);
@@ -467,7 +468,7 @@ export function main(): void {
     let header = new Header(1, 512);
     if (header.length !== 512) throw new Error("constructor");
     header.length = 7;
-    header.length += 5;
+    header.length = header.length + 5;
     if (header.length !== 12 || header.tag !== 1) throw new Error("store");
 }
 `,
@@ -483,9 +484,10 @@ test("a loan over a wait has the same exit balance as real constant setup alone"
     const source = `
 import { later } from "./turn";
 const fallback = "text";
+const suffix = "literal";
 export async function run(): Task<string> {
     const first: borrow<string> = fallback;
-    const second: borrow<string> = "literal";
+    const second: borrow<string> = suffix;
     await later();
     return first + ":" + second;
 }
@@ -499,7 +501,8 @@ export async function run(): Task<string> {
         accepted: ["run"],
         calls: [{ call: "run", gives: "text:literal", evaluation: "CONST03" }],
     };
-    const { project, program } = found(compiler, content);
+    const { project, program, outcome } = found(compiler, content);
+    assert.ok(program, JSON.stringify(outcome));
     const calls = requests(content.calls);
     const output = await compiler.emit(project, calls, program);
     assert.equal(output.failed, undefined);
@@ -511,4 +514,24 @@ export async function run(): Task<string> {
         assert.equal(row.delta, 0);
         assert.equal(row.exit, row.baseline);
     }
+});
+
+test("a stable scalar keeps its name while a read before mutation keeps its value", () => {
+    const source = `
+function times(a: int32, b: int32): int32 { return a * b; }
+function negate(a: int32): int32 { return -a; }
+function calculate(n: int32, k: int32): int32 { return n + times(k, k) + negate(k); }
+function change(x: mut<int32>): int32 { x = 5; return 3; }
+export function main(): void {
+    let x: int32 = 1;
+    const result = times(x, change(x));
+    if (calculate(3, 2) !== 5 || result !== 3 || x !== 5) throw new Error("observation");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.find(file => file.path === "tsonic_program/app/entry.mojo").text;
+    const calculation = code.split("def calculate(")[1].split("\ndef ")[0];
+    assert.match(calculation, /return n \+ times\(k, k\) \+ negate\(k\)/);
+    assert.doesNotMatch(calculation, /\bvar t_\d+/);
+    assert.equal(runOutput(files, "stable-input"), "");
 });

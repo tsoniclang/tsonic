@@ -37,7 +37,8 @@ import { rowAt, rowCount } from "@platform/list";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldName, fieldAt } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
-import { Subscript } from "../../tree/expression.js";
+import { scalar } from "../../layout/union.js";
+import { Reference, Subscript } from "../../tree/expression.js";
 import { runtimeBox, runtimeKeep } from "../../runtime/catalog.js";
 import { contentType } from "../types/typing.js";
 import { constantOperand } from "../values/constant.js";
@@ -261,6 +262,31 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
     }
 }
 
+// The selected save still names the observation. An immutable scalar in a
+// register already has the required value and cannot change under a sibling.
+function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, value: ExpressionId): boolean {
+    const source = reading.body.expression(use.expression);
+    if (use.mode.mutable() || is<MoveValue>(use.access) || !scalar(reading.program.types.kind(source.type))) {
+        return false;
+    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    if (!is<Read>(kind) || !is<BindingRef>(kind.root) || !is<Reference>(frame.link.tree.expressions.at(value))) {
+        return false;
+    }
+    const root = reading.body.binding(kind.root);
+    const given = reading.body.binding(id);
+    if (root.mutable || given.mutable || !given.type.same(root.type) || !source.type.same(root.type)) {
+        return false;
+    }
+    const home = rowAt(frame.storage, id.position);
+    const original = root.storage;
+    const destination = given.storage;
+    return home.field === null && !home.guarded && !original.sharedCell && !original.addressRequired &&
+        !original.captured && !original.suspended && !destination.addressRequired && !destination.sharedCell &&
+        !destination.requiresBacking && !destination.captured && !destination.suspended && !destination.escapes &&
+        !destination.conditional && !destination.partial && !destination.storedLoan && !destination.interfaceLoan;
+}
+
 export function savedOperand(
     reading: Reading,
     frame: mut<Frame>,
@@ -268,6 +294,10 @@ export function savedOperand(
     id: BindingRef,
     value: ExpressionId,
 ): ExpressionId {
+    if (stableScalar(reading, frame, use, id, value)) {
+        frame.bind(id, value);
+        return value;
+    }
     const binding = reading.body.binding(id);
     const held = heldAs(frame.link, binding.type, binding.mode);
     let place = value;
