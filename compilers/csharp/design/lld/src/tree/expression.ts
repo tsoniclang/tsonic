@@ -171,9 +171,16 @@ export class MachineUnit {
 export class Syntax {
     readonly parts: string[];
     readonly children: uint32[];
+    /** [lld] A place step has its receiver first and optionally a checked index. Other fragments cannot extend a stored path. */
+    projection: boolean;
     constructor(parts: owned<string[]>, children: owned<uint32[]>) {
         design();
     }
+}
+
+/** [lld] Mark a location projection at construction. Its first operand supplies the base. */
+export function placeStep(parts: owned<string[]>, children: owned<uint32[]>): Syntax {
+    design();
 }
 
 export class FieldAccess {

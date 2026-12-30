@@ -4,6 +4,12 @@
 
 ## Observations, failure and departure
 
+Record whether C# can fall through the end of a block as statements
+are appended. A compound statement uses the answers of its completed
+children. Appending a nonempty prefix carries its last statement's
+answer. Only the fallback required by the C# compiler uses this fact.
+Shared still selects every source exit and its cleanup.
+
 At `Sequence.fallthrough` use the outcome for the actual transfer.
 An explicit completion path takes `completed`. An implicit function
 exit takes `left`, including the end of a void body with owned

@@ -91,6 +91,12 @@ capture. The projection is a static lambda, so it costs one object:
 | an arm of a held union | the loan of the arm, `value.Place<A>()`, as the base of the first form |
 | either of these with one index that is not a constant | `Loan.Index(owner, index, static (place, at) => ref place.Element(at).part)` |
 
+Mark projections when constructing them. A projection has a base and
+may have one index. Use the base type to distinguish a stored loan, a
+union loan and a direct place. Text fragments carry no such evidence.
+A published handle lease is already a stable owner. Pass it directly
+to `Loan.From` with a static projection of its `Value`.
+
 The whole place of a stored loan is that loan itself. The owner and the
 index are evaluated once, when the loan is made. `Loan.Of(() => ref
 place)` captures variables of the method, which costs an environment and

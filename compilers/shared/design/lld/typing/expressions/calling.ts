@@ -1,5 +1,6 @@
 /** [lld]
- * Pass a direct binder head to call selection. Only a written number immediately supplied
+ * Pass a direct type binder head to call selection. A comptime value binder is an ordinary
+ * value, including when it is the callee. Only a written number immediately supplied
  * to a numeric conversion receives the conversion's destination as a literal context.
  * Route a bound WrappingOperator to arithmetic before ordinary overload or carrier lookup.
  * Check one operand for negation and two otherwise. Type the value operands as peers, using the

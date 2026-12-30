@@ -122,6 +122,7 @@ Check the remaining files against this list in both directions.
         installation.test.mjs
         metadata.test.mjs
         native.test.mjs
+        owners.test.mjs
         pointers.test.mjs
         projection.test.mjs
         providers.test.mjs
