@@ -27,6 +27,12 @@ export function refuseLocal(context: mut<Context>, rows: mut<TypedRows>, node: N
     design();
 }
 
+// [lld] Register a demand at its use, including a direct read of an
+// [lld] associated constant. The evaluation driver owns sharing the answer.
+export function demand(context: mut<Context>, node: NodeId, term: TypeId): void {
+    design();
+}
+
 // [lld] Construct the exact term of checked, ordered operands. Follow
 // [lld] immutable local definitions without evaluating a running expression.
 // [lld] The caller retains the request at the reached use.
