@@ -35,7 +35,7 @@ export function main(): void {
         const output = await emitInstalled("arc-callback", { "main.ts": source });
         const code = generated(output) + generated(output, "tsonic_types");
         const check = captures ? assert.match : assert.doesNotMatch;
-        check(code, /struct (?:Arc|SharedCell)_\w+\[origin_r:/);
+        check(code, /var job: Arc_\w+\[Self\.origin_r\]/);
         const result = limited(await buildInstalled(output, ["-O3"]), []);
         assert.equal(result.code, 0, result.errors);
         assert.equal(result.out, "");

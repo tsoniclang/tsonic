@@ -1,11 +1,11 @@
 // Descriptions of Mojo packages: every form, what is left out, and the functions of `libraries/standard` at their limits.
 import assert from "node:assert/strict";
-import { cpSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { contentOf, documentation } from "../../reader/tool.mjs";
 import { limited } from "../support/build.mjs";
-import { builtBy, command, folder, placed, run } from "../support/command.mjs";
+import { builtBy, command, placed, run } from "../support/command.mjs";
 
 const acme = { name: "acme", version: "1.4.2", mojo: "test/reader/acme" };
 
@@ -103,7 +103,8 @@ test("the manifest lists each described package once with its content", () => {
     assert.equal(code, 0, errors);
     const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
     const lib = join(at, ".pixi/envs/default/lib/mojo");
-    assert.deepEqual(manifest.packages, [
+    const packages = manifest.packages.toSorted((a, b) => (a.name < b.name ? -1 : 1));
+    assert.deepEqual(packages, [
         { name: "acme", version: "1.4.2", content: contentOf(join(lib, "acme")) },
         { name: "std", version: "1.3.0", content: contentOf(join(lib, "std.mojoc")) },
     ]);
@@ -297,7 +298,7 @@ test("both imports keep the first package documentation failure", () => {
     assert.equal(errors.match(/LINK07 .*first-error-1/g)?.length, 2, errors);
 });
 
-test("the first demanded implementation reports its call site and unused declarations need no file", () => {
+test("each native file that is missing is named at its import, also without a call", () => {
     const at = placed("native-order", "test/command/hello", []);
     for (const name of ["first", "second"]) {
         writeFileSync(
@@ -309,7 +310,7 @@ export declare function ${name}(): void;
 `,
         );
     }
-    for (const names of [[], ["first", "second"], ["second", "first"]]) {
+    for (const names of [[], ["second", "first"]]) {
         writeFileSync(
             join(at, "src/main.ts"),
             [
@@ -322,13 +323,10 @@ export declare function ${name}(): void;
         );
         for (const word of ["check", "build"]) {
             const { code, errors } = run(at, word);
-            assert.equal(code, names.length ? 1 : 0, errors);
-            if (!names.length) {
-                continue;
-            }
-            assert.equal(errors.match(/MOJO_LINK/g)?.length, 1, errors);
-            assert.match(errors, /^src\/main\.ts:4:5 MOJO_LINK /);
-            assert.ok(errors.includes(names[0] + ".mojo"), errors);
+            assert.equal(code, 1, errors);
+            assert.equal(errors.match(/LINK07/g)?.length, 2, errors);
+            assert.match(errors, /^src\/first\.ts:2:37 LINK07 .*src\/first\.mojo/m);
+            assert.match(errors, /^src\/second\.ts:2:38 LINK07 .*src\/second\.mojo/m);
         }
     }
 });
@@ -369,7 +367,7 @@ test("a native Mojo source package without a pixi record keeps its unversioned n
     assert.equal(code, 0, errors);
     const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
     assert.deepEqual(
-        manifest.packages.map(row => [row.name, row.version]),
+        manifest.packages.filter(row => row.name !== "std").map(row => [row.name, row.version]),
         [["acme", ""]],
     );
 });
@@ -500,8 +498,8 @@ export declare class Meter {
 });
 
 test("a program without a pixi environment names the missing search path", () => {
-    const at = join(folder, "no-pixi");
-    cpSync("test/reader/forms", at, { recursive: true });
+    const at = placed("no-pixi", "test/reader/forms", []);
+    rmSync(join(at, ".pixi"), { recursive: true });
     writeFileSync(
         join(at, "src/main.ts"),
         'import { unsafe } from "lang:unsafe"; import { flip } from "acme.numbers"; export function main(): void { unsafe(() => flip(true)); }',
