@@ -73,7 +73,7 @@ import {
     savedBase,
     sliceBacking,
     storedExternal,
-    suspendedLoans,
+    suspendedCallResults,
     storedFields,
     storedOrigins,
     storedProjection,
@@ -211,7 +211,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("preserve the supplying loan for a borrowed interface delivery", () => interfaceLoans(api));
     await context.test("publish the whole loan support of a saved projection base", () => savedBase(api));
     await context.test("keep the saved base of a loan projected into a closure", () => storedProjection(api));
-    await context.test("waiting preserves borrowed locations through their supplying calls", () => suspendedLoans(api));
+    await context.test("waiting preserves borrowed locations through their supplying calls", () =>
+        suspendedCallResults(api),
+    );
     await context.test("distinguish storing a loan from replacing a referent", () => storedFields(api));
     await context.test("keep separate external origins through stored and returned loans", () => storedExternal(api));
     await context.test("trace stored loans through results, receivers and indirect calls", () => storedOrigins(api));

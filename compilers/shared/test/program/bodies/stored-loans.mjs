@@ -22,7 +22,7 @@ const edit = `
     }
 `;
 
-export function suspendedLoans(api) {
+export function suspendedCallResults(api) {
     const source = `
         class Count {
             value: int32;

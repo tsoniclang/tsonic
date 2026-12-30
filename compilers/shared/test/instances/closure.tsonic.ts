@@ -65,7 +65,7 @@ import { Uses } from "../../src/instances/retention/uses.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../src/platform/list.js";
 import type { Node } from "../../src/syntax/nodes/node.js";
-import type { Quotation } from "../../src/types/formation/quotations.js";
+import { type Quotation, QuoteSlot } from "../../src/types/formation/quotations.js";
 import { Types } from "../../src/types/formation/formation.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../../src/types/rows/type-rows.js";
 
@@ -602,7 +602,7 @@ export function forms(): boolean {
         const value = builder.expression(at(i), new Id<TypeRow>(1));
         const take = builder.point(new Observe());
         if (i === 0) {
-            builder.endExpression(value, new OpenQuotation(new Id<Quotation>(2)));
+            builder.endExpression(value, new OpenQuotation(new QuoteSlot(2)));
         } else {
             builder.endExpression(value, new Fill());
         }
@@ -614,7 +614,9 @@ export function forms(): boolean {
     const code = new Code(move(builder).finish(new Block(0, 0), null), new Ways());
     let map = new Relocation();
     map.types.insert(1, 0, 3);
-    map.quotes = new Id<Quotation>(7);
+    map.quotes.append(new Id<Quotation>(7));
+    map.quotes.append(new Id<Quotation>(12));
+    map.quotes.append(new Id<Quotation>(9));
     const types = new Types();
     const shapes = new NoFields();
     const fields = new SharedFields(types, shapes);

@@ -1,9 +1,15 @@
+import type { ExternalId } from "../../../src/core/storage/key.js";
+import type { Origin } from "../../../src/core/storage/origin.js";
+import type { Finding } from "../../../src/diagnostics/finding.js";
+import { ModuleKey } from "../../../src/source/project.js";
+import { Span } from "../../../src/source/span.js";
+import { checks, Dimensions, divide, Locations, type Sites } from "../../../src/instances/checks.js";
 import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import type { Arena } from "../../../src/base/identity/arena.js";
 import { type Body, BodyRows } from "../../../src/core/bodies/body.js";
-import { Test } from "../../../src/core/operations/compute.js";
+import { type Bound, Test } from "../../../src/core/operations/compute.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
 import { Leave } from "../../../src/core/operations/control.js";
 import { Application, Instance, ordinaryForm } from "../../../src/core/bodies/function.js";
@@ -24,7 +30,7 @@ import { tidy } from "../../../src/instances/tidy.js";
 import { Uses } from "../../../src/instances/retention/uses.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
-import { kindUnion } from "../../../src/types/domains/domains.js";
+import { kindNever, kindUnion } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 import type { Scalar } from "../../../src/types/domains/value.js";
@@ -32,6 +38,44 @@ import type { Draft } from "./bodies.tsonic.js";
 import { type Builder, definition, typeAt } from "./builder.tsonic.js";
 import { checked, createReports } from "./checked.tsonic.js";
 import { written } from "./functions.tsonic.js";
+
+export class BoundSites implements Sites {
+    readonly site: Span;
+    constructor() {
+        this.site = new Span(new ModuleKey("app", "bounds", 0), 0, 1);
+    }
+
+    operation(at: Origin): Span {
+        throw new Error("Unexpected arithmetic operation");
+    }
+    index(row: Bound, at: Origin): Locations {
+        return new Locations(this.site, this.site);
+    }
+    shift(at: Origin): Locations {
+        throw new Error("Unexpected shift");
+    }
+    part(at: Origin, input: uint32): Locations {
+        throw new Error("Unexpected slice");
+    }
+    typeArgument(at: Origin, input: uint32): Locations {
+        throw new Error("Unexpected type argument");
+    }
+    array(at: Origin): Span {
+        throw new Error("Unexpected array");
+    }
+    lacking(at: Origin): Finding {
+        throw new Error("Unexpected built-in");
+    }
+    refused(target: ExternalId, at: Origin, reports: mut<Reports>): boolean {
+        throw new Error("Unexpected refusal");
+    }
+    excludes(target: ExternalId, input: uint32): boolean {
+        throw new Error("Unexpected exclusion");
+    }
+    input(at: Origin, target: ExternalId, position: uint32): Locations {
+        throw new Error("Unexpected argument");
+    }
+}
 
 // Instances of a template that a test writes.
 export function openType(builder: mut<Builder>): uint32 {
@@ -107,10 +151,10 @@ class Records implements Shapes {
 // Answers the tests of a shape. Only the fields of the closed types say what an instance contains.
 class Asked implements Question {
     private readonly map: borrow<Relocation, map>;
-    private readonly types: borrow<Types, types>;
+    private types: mut<Types, types>;
     private readonly records: borrow<Records, records>;
 
-    constructor(map: Relocation, types: Types, records: Records) {
+    constructor(map: Relocation, types: mut<Types>, records: Records) {
         this.map = map;
         this.types = types;
         this.records = records;
@@ -124,13 +168,12 @@ class Asked implements Question {
         return this.types.kind(type).same(kindUnion) ? this.types.alternative(type, position) : type;
     }
 
-    // These programs have no second test of a place, so nothing is said about the members that are left.
     test(
         this: mut<Asked>,
         rows: BodyRows,
         id: Id<OperationRow>,
         _left: TypeId | null,
-        _reports: mut<Reports>,
+        reports: mut<Reports>,
     ): Division | null {
         const row = rows.operations.at(id).operation;
         if (!is<Test>(row)) {
@@ -142,13 +185,21 @@ class Asked implements Question {
         }
         const type = this.map.type(rows.places.at(row.place).type);
         const count: uint32 = this.types.kind(type).same(kindUnion) ? this.types.alternativeCount(type) : 1;
-        let fitting: uint32 = 0;
+        let arms = new IdList<TypeRow>();
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (this.records.fits(this.member(type, i), this.map.type(asked))) {
-                fitting += 1;
+            const arm = this.member(type, i);
+            if (this.records.fits(arm, this.map.type(asked))) {
+                arms.append(arm);
             }
         }
-        return new Division(fitting === 0 ? surelyFalse : fitting === count ? surelyTrue : undecided, null, null);
+        if (arms.count() === 0) {
+            return new Division(surelyFalse, this.types.primitive(kindNever), null);
+        }
+        if (arms.count() === count) {
+            return new Division(surelyTrue, type, null);
+        }
+        const split = divide(this.types, type, arms, reports, new BoundSites().site);
+        return split === null ? null : new Division(undecided, split.matched, split.remaining);
     }
 
     term(this: mut<Asked>, _term: TypeId, _reports: mut<Reports>): Scalar | string | null {
@@ -220,10 +271,20 @@ export function applied(
     const rows = move(draft.code);
     draft.code = move(empty);
     const template = written(move(rows), draft, result);
-    const map = relocation(builder, projection);
+    let map = relocation(builder, projection);
     const records = new Records(builder.rows);
     let question = new Asked(map, builder.types, records);
     const left = contained(builder.stamps, question, template, builder.rows.constants);
+    // A retained predicate can introduce a union of matching members.
+    for (let i = map.types.count(); i < builder.types.count(); i += 1) {
+        map.types.insert(i, 0, i);
+    }
+    const sites = new BoundSites();
+    const dimensions = new Dimensions(builder.rows.constants, sites, sites.site);
+    let reports = createReports();
+    if (!checks(builder.types, left.body.rows, map, dimensions, reports)) {
+        throw new Error("Rejected closed operation in an evaluation fixture");
+    }
     let selected = new Ways();
     const body = substitute(new SharedFields(builder.types, records), left, map, selected, builder.stamps);
     if (selected.count() !== body.operationCount()) {

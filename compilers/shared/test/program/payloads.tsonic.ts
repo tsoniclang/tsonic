@@ -57,8 +57,8 @@ export function callbackTrace(program: Program, owner: BodyStamp): string {
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const row = rowAt(tree.expressions, i);
         if (is<Call<Child, Target>>(row.kind)) {
-            const call = invocation(view, new ExpressionRef(tree.owner, i), suppliers);
-            if (call === null) {
+            const call = invocation(view, new ExpressionRef(tree.owner, i), suppliers, facts.storage);
+            if (call === null || is<SelectionIssue>(call)) {
                 throw new Error("Missing selected invocation");
             }
             appendText(trace, call.retainsTask ? "root(" : "(");

@@ -83,6 +83,7 @@ import {
     readPassing,
     type TypeId,
     type TypeRow,
+    type Quotes,
 } from "../../src/types/rows/type-rows.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../../src/typing/rows/body.js";
 import {
@@ -136,7 +137,7 @@ class Types implements Targets {
     resize(list: TypeId): InstanceId | null {
         throw new Error("Unexpected resize");
     }
-    call(target: Selected, quotes: NodeId | null): Target {
+    call(target: Selected, quotes: Quotes | null): Target {
         throw new Error("Unexpected call");
     }
     target(target: Selected): InstanceId | ExternalId {

@@ -200,7 +200,7 @@ test("an instance has the closed one for each type of an operation", () => {
         MachineTarget: ["type", 1, true],
         ReplaceValue: ["view", 21, true],
         ElementAccess: ["type", 1, true],
-        Test: ["arms shape view", 12, false],
+        Test: ["arms predicate view", 12, false],
         Borrow: ["view", 1, false],
         OpenCompute: ["operation", 1, true],
     };
@@ -212,7 +212,12 @@ test("an instance has the closed one for each type of an operation", () => {
     assert.equal(client.closedTypes("Test with a shape"), 52);
     // `instances/activations` asks for the method of a constraint, with these types.
     // The type of an `ast` parameter is always `FunctionAst`, which no type argument changes.
-    const known = { ...types, RequirementTarget: ["owner actuals signature"], CopyTarget: ["type"], Quoted: ["type"] };
+    const known = {
+        ...types,
+        RequirementTarget: ["owner actuals head signature"],
+        CopyTarget: ["type"],
+        Quoted: ["type"],
+    };
     const found = portable
         .filter(path => path.startsWith("core/operations/"))
         .flatMap(name => {
