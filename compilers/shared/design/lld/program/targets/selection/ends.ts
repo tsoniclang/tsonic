@@ -13,6 +13,8 @@ import { type Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Graph } from "../../../base/order/graph.js";
 import { type borrow, type mut, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
+import type { ClosureId } from "../../../core/storage/key.js";
+import type { Program } from "../../rows/program.js";
 import type { SlotId } from "../../../core/storage/slot.js";
 import type { StorageScope, StorageUses } from "./storage.js";
 import type { Context } from "./cycles.js";
@@ -24,6 +26,11 @@ export class SelectedEnds {
      * concrete value's release obligation to the interface.
      */
     constructor(context: Context, scope: StorageScope, storage: StorageUses) {
+        design();
+    }
+
+    /** [lld] Apply one owned-capture test to verified suppliers and selected local suppliers. */
+    captures(program: Program, closure: ClosureId): boolean {
         design();
     }
 
