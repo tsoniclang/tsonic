@@ -332,7 +332,7 @@ export declare function ${name}(): void;
 });
 
 test("the reader decodes documentation escapes before displaying the unsafe condition", () => {
-    const text = JSON.stringify({ decl: moduleOf([signature("explain", { summary: "words" })]) }).replace(
+    const text = JSON.stringify({ decl: moduleOf([signature("explain", { summary: "Safety: words" })]) }).replace(
         "words",
         "a\\u0042\\u00cA\\uD83D\\ude04\\b\\f\\rZ\\r\\nY\\nX",
     );
@@ -388,9 +388,17 @@ export declare function check(value: ${declaration}): void;`,
     return at;
 }
 
-for (const [name, declaration, implementation, call, reason] of [
+for (const [name, declaration, implementation, call, reason, finding = "MOJO_LINK"] of [
     ["element", "int32[]", "value: List[Int64]", "check([1]);", /another check/],
-    ["state", "int32[]", "mut extra: Int32, value: List[Int32]", "check([1]);", /another check/],
+    // The native function changes an input that the declaration only reads.
+    [
+        "state",
+        "int32[]",
+        "mut extra: Int32, value: List[Int32]",
+        "check([1]);",
+        /edge\.ts:3:22 EXTERNAL02/,
+        "EXTERNAL02",
+    ],
     ["record", "{ x: int32 }", "value: Int32", "check({ x: 1 });", /one of its types has no form/],
     [
         "origin",
@@ -404,7 +412,7 @@ for (const [name, declaration, implementation, call, reason] of [
         const at = nativeInput(name, declaration, "def check(" + implementation + "):\n    pass", call);
         const { code, errors } = run(at, "check");
         assert.equal(code, 1, errors);
-        assert.match(errors, /MOJO_LINK/);
+        assert.ok(errors.includes(finding), errors);
         assert.match(errors, reason);
     });
 }
