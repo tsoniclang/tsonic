@@ -53,6 +53,19 @@ export function roots(folder) {
     }
 }
 
+// npm installs the packages of a workspace in the folder of the workspace, so Node looks in every parent.
+function installed(folder, name) {
+    for (let at = folder; ; at = dirname(at)) {
+        const path = join(at, "node_modules", name);
+        if (existsSync(path)) {
+            return path;
+        }
+        if (dirname(at) === at) {
+            return null;
+        }
+    }
+}
+
 function runtime(folder, pkg) {
     const expected = "tsonic_runtime";
     const dep = pkg.dependencies.find(
@@ -65,8 +78,8 @@ function runtime(folder, pkg) {
             row.path,
     );
     if (dep) {
-        const dir = join(folder, "node_modules/@tsonic/rust/runtime");
-        if (existsSync(dir) && existsSync(dep.path) && realpathSync(dir) === realpathSync(dep.path)) {
+        const dir = installed(folder, "@tsonic/rust/runtime");
+        if (dir !== null && existsSync(dep.path) && realpathSync(dir) === realpathSync(dep.path)) {
             const runtime = project(dir).pkg;
             return [runtime.name, runtime.version];
         }

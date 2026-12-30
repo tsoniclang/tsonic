@@ -4,7 +4,7 @@ import { collect } from "../programs/applications/packages.mjs";
 import { emitClient, emitUniform } from "./boundary/frame.mjs";
 import { caseApi, sourceProject } from "./adapter.mjs";
 import * as api from "@tsonic/rust";
-import { application, build, execute } from "./build.mjs";
+import { application, buildAuthored, execute } from "./build.mjs";
 
 export function compile(text, path = "main.ts") {
     const source = sourceProject(true);
@@ -84,6 +84,6 @@ export function runProgram(files, args, slash = false, inspect) {
     );
     sources.push({ path: "native.rs", text: native });
     const folder = application({ ...project, files: sources });
-    const child = execute(folder, build(folder, false), args);
+    const child = execute(folder, buildAuthored(folder, sources), args);
     return { code: child.status, output: child.stdout, errors: child.stderr };
 }

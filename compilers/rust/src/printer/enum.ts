@@ -10,9 +10,9 @@ import type { Writer } from "./writer.js";
 
 export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {
     const name = is<LoanEnum>(row) ? row.name : row.name;
+    out.text("#[allow(dead_code)]");
+    out.line();
     if (is<LoanEnum>(row)) {
-        out.text("#[allow(dead_code)]");
-        out.line();
         out.text("#[derive(Clone, Copy)]");
         out.line();
     } else if (row.copies.allowed) {
@@ -35,9 +35,6 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
             recursive = true;
         }
         out.line();
-        if (!is<LoanEnum>(row)) {
-            out.text("#[allow(dead_code)] ");
-        }
         typeSpelling(out, arm.name);
         out.text(arm.name);
         out.text("(");

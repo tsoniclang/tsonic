@@ -77,7 +77,11 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
         inputs.append(frame.tree.parameters.add(new Parameter(owner, mode)));
     }
     const receiver = signature.receiver;
+    const associated = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id).owner : null;
     if (receiver !== null) {
+        if (associated !== null && !effects.yields) {
+            markSelf(frame, page, receiver, associated);
+        }
         parameter(frame, page, inputs, receiver, bound ? inputLoan(page.layout, outputType, origins, true, 0) : null);
     }
     for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
@@ -108,7 +112,6 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     item.prefixExits = frame.prefixExits;
     const form = page.body.form;
     item.ready = is<Task>(form) && !page.body.canSuspend && callerLoan(page.program, page.layout, page.body);
-    const associated = item.item.owner;
     if (is<Id<InstanceKey>>(id) && associated !== null) {
         frame.tree.usage.name(concat("crate::", associated));
         const owner = page.program.instance(id).application.owner;
@@ -116,6 +119,17 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     item.hasExecutor = hasExecutor;
     return item;
+}
+
+// Rust writes the first input of a method as `self` when it is the class itself or a reference to it.
+function markSelf(frame: mut<Frame>, page: Source, id: BindingRef, owner: string): void {
+    const type = frame.type(page, id);
+    const inner = type.inner;
+    const loan = type.name === "&" || type.name === "&mut";
+    const target = inner === null ? type : loan ? frame.tree.types.at(inner) : null;
+    if (target !== null && target.name === concat("crate::", owner)) {
+        frame.tree.markReceiver(frame.name(id));
+    }
 }
 
 function parameter(

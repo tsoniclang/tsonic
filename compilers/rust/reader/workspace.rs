@@ -7,7 +7,10 @@ pub(super) fn runtime(root: &Path, manifest: &Table) -> Option<Table> {
     if dep.get("optional").and_then(Toml::as_bool) == Some(true) { return None; }
     if dep.get("package").is_some_and(|v| v.as_str() != Some("tsonic_runtime")) { return None; }
     let folder = root.join(dep.get("path")?.as_str()?).canonicalize().ok()?;
-    if folder != root.join("node_modules/@tsonic/rust/runtime").canonicalize().ok()? { return None; }
+    // npm installs the packages of a workspace in the folder of the workspace, so Node looks in every parent.
+    let root = root.canonicalize().ok()?;
+    let installed = root.ancestors().map(|at| at.join("node_modules/@tsonic/rust/runtime")).find(|at| at.exists())?;
+    if folder != installed.canonicalize().ok()? { return None; }
     cargo(&folder).ok()
 }
 

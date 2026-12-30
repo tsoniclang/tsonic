@@ -246,6 +246,12 @@ function changingField(page: Source, use: Use): boolean {
     return page.program.field(page.program.at(fields, kind.part.position)).content.mutable();
 }
 
+// A union has no pointer form. A place of it that is only read stays a place.
+export function readsUnion(page: Source, use: Use): boolean {
+    const type = page.body.expression(use.expression).type;
+    return use.mode.read() && use.save === null && use.place !== null && page.program.types.kind(type).same(kindUnion);
+}
+
 export function readAddress(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
     if (frame.tree.isReference(value)) {
         return true;
@@ -507,6 +513,10 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     }
     const loan = is<CopyValue>(use.access) && readAddress(frame, page, use, value);
     const observed = loan ? frame.tree.dereference(value) : value;
+    if (is<CopyValue>(use.access) && readsUnion(page, use)) {
+        // The read enum lends each arm out of this place.
+        return observed;
+    }
     if (
         is<CopyValue>(use.access) &&
         (loan || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&

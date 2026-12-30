@@ -1,5 +1,5 @@
 // The target `rust`.
-import { installed } from "@command/package/npm";
+import { installed, installedAt } from "@command/package/npm";
 import { Id } from "@base/identity/id";
 import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
@@ -122,7 +122,10 @@ export class Rust implements Target {
             select(assembly.program, entry, options);
         }
         this.reader.files.insert(joinPath(plan.folder, "Cargo.toml"));
-        this.reader.files.insert(joinPath(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
+        const own = installedAt("@tsonic/rust", plan.folder);
+        if (own !== null) {
+            this.reader.files.insert(joinPath(own, "runtime/Cargo.toml"));
+        }
         let bindings = new Bindings();
         let selected = bindings.prepare(this.reader, assembly, options, output);
         if (selected === null || output.failure !== null || output.refusals.len() > 0) {

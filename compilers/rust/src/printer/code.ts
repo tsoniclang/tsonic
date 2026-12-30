@@ -956,9 +956,14 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     out.text(binding(tree, row.local));
     out.text(" = ");
     if (row.held) {
-        out.text("tsonic_runtime::function::Held::new(");
+        out.text(row.endExecutor ? "tsonic_runtime::OwnedWith::new(" : "tsonic_runtime::function::Held::new(");
     }
     expression(out, tree, row.source);
+    if (row.endExecutor) {
+        out.text(", ");
+        out.executorName();
+        out.text(".clone()");
+    }
     if (row.held) {
         out.text(")");
     }

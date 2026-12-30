@@ -19,7 +19,7 @@ function failed(module: string, issue: string): Library {
 
 function selected(folder: string, module: string, requested: string[], reader: mut<Reader>, producer: string): Library {
     const root = module.split("::")[0];
-    const reason = reader.tools.missing(folder, root !== "std" && root !== "core" && root !== "alloc");
+    const reason = reader.tools.missing(folder, true);
     if (reason !== null) {
         let refused = new Library(module);
         refused.code = "RUST_VERSION";
@@ -395,6 +395,7 @@ export class Reader {
     private linked(item: Item): Link {
         let link = item.link.copy();
         const parts = item.path.split("::");
+        link.home = parts[parts.len() - 1];
         let path = parts[0];
         for (let i: uint32 = 1; i < parts.len(); i += 1) {
             path += "::" + parts[i];

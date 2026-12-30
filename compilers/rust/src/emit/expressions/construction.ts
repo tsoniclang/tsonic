@@ -55,12 +55,28 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
     frame.tree.usage.name(path);
     return frame.expression(new ObjectValue(path, values, identity(page.program, type)));
 }
+// A class without a field and without an end is its own name in Rust, so a constructor needs no variable for it.
+function emptyReceiver(page: Source, type: TypeId): boolean {
+    const fields = page.program.fieldsOf(type);
+    return (
+        fields !== null &&
+        fields.count === 0 &&
+        !identity(page.program, type) &&
+        !page.layout.carriesLoan(type) &&
+        !page.layout.releasing.has(type)
+    );
+}
+
 export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: boolean): void {
     const form = page.body.form;
     if (!is<ConstructorBody>(form)) {
         throw new Error("Receiver completion outside a constructor");
     }
     const target = frame.name(form.receiver);
+    if (emptyReceiver(page, page.body.binding(form.receiver).type)) {
+        frame.assembled = true;
+        return;
+    }
     if (conditional) {
         frame.tree.markMixed(target);
         const fields = page.program.fieldsOf(page.body.binding(form.receiver).type);
@@ -200,9 +216,13 @@ export function installGroup(frame: mut<Frame>, page: Source, group: FieldGroup<
 
 export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
     const name = frame.name(receiver);
+    const owner = page.body.binding(receiver).type;
+    if (emptyReceiver(page, owner)) {
+        frame.tree.substitute(name, completeReceiver(frame, page, receiver));
+        return;
+    }
     const whole = frame.type(page, receiver);
     frame.statement(new Declare(new Parameter(name, whole)));
-    const owner = page.body.binding(receiver).type;
     const fields = page.program.fieldsOf(owner);
     if (fields === null) {
         return;

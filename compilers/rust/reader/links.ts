@@ -18,6 +18,8 @@ export class Fact {
 
 export class Link {
     path: string;
+    // The name of the type in Rust. A re-export can give the path another one.
+    home: string;
     fields: { source: string; native: string; type: string; storage: string }[];
     conversions: string[];
     addressForms: string[];
@@ -40,6 +42,7 @@ export class Link {
 
     constructor(path: string) {
         this.path = path;
+        this.home = "";
         this.fields = [];
         this.conversions = [];
         this.addressForms = [];
@@ -63,6 +66,7 @@ export class Link {
 
     copy(): Link {
         let link = new Link(this.path);
+        link.home = this.home;
         for (const field of this.fields) {
             link.fields.push({ source: field.source, native: field.native, type: field.type, storage: field.storage });
         }

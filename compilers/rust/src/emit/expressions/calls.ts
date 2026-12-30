@@ -67,9 +67,10 @@ import type { Run } from "../../tree/run.js";
 // A union has no pointer form, so its read input still names the place of the
 // owner here. Holding it takes the address. The view of its arm follows at the handoff.
 function heldInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    const lent = is<Lend>(use.access) ? use.mode.read() && use.place !== null : is<CopyValue>(use.access);
     const type = page.body.expression(use.expression).type;
-    const lent = is<Lend>(use.access) && use.mode.read() && use.place !== null;
-    if (!lent || !page.program.types.kind(type).same(kindUnion) || storedView(page, use)) {
+    const union = is<Lend>(use.access) ? page.program.types.kind(type).same(kindUnion) : readsUnion(page, use);
+    if (!lent || !union || storedView(page, use)) {
         return value;
     }
     return borrowPlace(frame, page, use, value, true);

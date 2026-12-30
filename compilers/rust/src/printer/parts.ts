@@ -343,7 +343,7 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
         return;
     }
     if (
-        is<Address | Negated | Minus | Global | Binary>(value) ||
+        is<Address | Negated | Minus | Method | Global | Binary>(value) ||
         (is<Instruction>(value) && is<ReplaceValue>(value.operation))
     ) {
         out.text("let _ = ");

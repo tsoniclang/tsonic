@@ -42,7 +42,6 @@ import {
     Variable,
     VariantPath,
     Vector,
-    Grown,
 } from "../../tree/expression.js";
 import { type Source, callerLoan } from "../frame/source.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
@@ -103,7 +102,7 @@ import { zeroArray } from "../values/array.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { rowAt, rowCount } from "@platform/list";
-import { reachPlace, stableScalar } from "../values/held.js";
+import { inPlace, reachPlace } from "../values/held.js";
 import type { ClosureKey } from "@core/storage/key";
 import { BindingRef, type ExpressionRef, Point, sameNode, samePoint } from "@core/bodies/structure";
 import { Arity, ArrowForm } from "../../tree/type.js";
@@ -244,7 +243,7 @@ function finishUse(
         if (saveOwner) {
             frame.saveOwner(page, temporary, actual);
             delivered = ownerValue(frame, temporary, false, use.mode.mutable());
-        } else if (stableScalar(page, use, temporary) || is<Grown>(frame.tree.expressionAt(actual))) {
+        } else if (inPlace(frame, page, use, temporary, actual)) {
             const name = frame.name(temporary);
             frame.tree.substitute(name, actual);
         } else {

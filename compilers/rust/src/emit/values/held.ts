@@ -11,6 +11,8 @@ import {
     type Use,
     CopyValue,
 } from "@program/targets/control/events";
+import { SliceAction } from "@core/operations/machine";
+import { Address, Grown, Instruction, Variable } from "../../tree/expression.js";
 import { projectionPlace } from "../expressions/places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -33,8 +35,25 @@ export function reachPlace(frame: mut<Frame>, page: Source, use: Use, value: Exp
     }
 }
 
+// A future cannot take a value and a loan of it together. Before the cut of an async body the loan of a complete list
+// in a local is therefore written where it is read, inside the future.
+function carried(frame: Frame, value: ExpressionId): boolean {
+    const row = frame.tree.expressionAt(value);
+    if (frame.boundary === null || !is<Instruction>(row) || !is<SliceAction>(row.operation) || row.inputs.count !== 1) {
+        return false;
+    }
+    const list = frame.tree.expressionAt(frame.tree.expressions.item(row.inputs, 0));
+    const owner = is<Address>(list) ? frame.tree.expressionAt(list.place) : list;
+    return is<Variable>(owner) && frame.tree.bindings.at(owner.name).capture === null;
+}
+
+// Whether a saved value needs no name of its own, because every read of it can write the expression again.
+export function inPlace(frame: Frame, page: Source, use: Use, temporary: BindingRef, value: ExpressionId): boolean {
+    return stableScalar(page, use, temporary) || is<Grown>(frame.tree.expressionAt(value)) || carried(frame, value);
+}
+
 // Whether a saved number is its source itself: a literal, or a local which never changes and has no address.
-export function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
+function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
     const saved = page.body.binding(temporary);
     const row = page.body.expression(use.expression);
     const storage: borrow<Storage> = saved.storage;

@@ -493,7 +493,11 @@ test("each Rustdoc output is fresh and shares the build products of Cargo", () =
     assert.equal(initial.length, 1);
     write("src/helper.rs", "pub fn direct(n: i32) -> i32 { calc::twice(n) }");
     assert.ok(inspect("", ["helper", "src/helper.rs"]).includes("direct"));
-    assert.deepEqual(products(), initial);
+    // The crate and a module of the project are two Cargo workspaces. Each builds its own products once.
+    const both = products();
+    write("src/helper.rs", "pub fn second(n: i32) -> i32 { calc::twice(n) }");
+    assert.ok(inspect("", ["helper", "src/helper.rs"]).includes("second"));
+    assert.deepEqual(products(), both);
     write("math/src/lib.rs", "pub fn changed() {}");
     assert.ok(inspect("calc", []).includes("changed"));
 });

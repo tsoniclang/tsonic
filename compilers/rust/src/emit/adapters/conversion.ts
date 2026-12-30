@@ -600,7 +600,10 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
     const form = forms.layout.arrow(forms.program, type);
     const held = input.owned && !form.pointer;
     tree.usage.invoke(arrowPath(type));
-    const call = invokeCallback(tree, local, held, args, form);
+    const ends = held && forms.layout.releaseExecutor(type) !== null;
+    const taken = ends ? "transfer" : "take";
+    const accessor = !held ? null : form.consumes ? taken : ends ? "get" : "function";
+    const call = invokeCallback(tree, local, accessor, args, form);
     const last = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, resultAt);
     const output = forms.program.types.resultType(type);
     const expectedResult = valueType(tree, forms, output);
@@ -615,5 +618,6 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
     let action = new Callback(input.source, local, bindings, result, held);
     action.retainExecutor = input.retained && needs && source === null;
     action.suppliedExecutor = supplied;
+    action.endExecutor = ends;
     return tree.expressions.add(action);
 }

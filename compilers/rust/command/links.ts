@@ -245,8 +245,7 @@ function rustText(program: Program, reader: Reader, type: TypeId): string {
         const id = layout === null ? null : layout.form.external;
         const link = id === null ? null : reader.find(id);
         if (layout !== null && link !== null) {
-            const parts = link.path.split("::");
-            names.set(layout.name, parts[parts.len() - 1]);
+            names.set(layout.name, link.home);
         }
         const kind = program.types.kind(next);
         if (kind.same(kindUnion)) {

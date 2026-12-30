@@ -206,17 +206,17 @@ export class Tree {
         return is<Binary>(row) && row.operator.compares() && this.quiet(row.left) && this.quiet(row.right);
     }
 
-    private reached: PairIndex;
+    private lentPlaces: PairIndex;
 
     expressionAt(id: Id<Expression>): Expression {
-        const other = this.reached.count() === 0 ? null : this.reached.lookup(id.position, 0);
+        const other = this.lentPlaces.count() === 0 ? null : this.lentPlaces.lookup(id.position, 0);
         return this.expressions.at(other === null ? id : new Id<Expression>(other));
     }
 
     // A held arm lends its parts at once. A place that named such a part is reached through that loan.
     reachThrough(this: mut<Tree>, place: Id<Expression>, loan: Id<Expression>): void {
         const whole = this.expressions.add(new Load(loan, true));
-        this.reached.insert(place.position, 0, whole.position);
+        this.lentPlaces.insert(place.position, 0, whole.position);
     }
 
     observedName(id: Id<Binding>): boolean {
@@ -405,7 +405,7 @@ export class Tree {
         this.joint = new PairIndex();
         this.pendingVariants = new PairIndex();
         this.patterns = new PairIndex();
-        this.reached = new PairIndex();
+        this.lentPlaces = new PairIndex();
         this.nested = new Uint32Vector(0xffff_ffff);
         this.declaredDepths = new Uint32Vector(0xffff_ffff);
         this.placeWrites = new Uint32Vector(0xffff_ffff);

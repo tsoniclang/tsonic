@@ -101,6 +101,23 @@ export function build(folder, release, name = "application") {
     return join(target(folder), release ? "release" : "debug", name);
 }
 
+// Builds a program of the author. Rust reports a write that the program itself never reads, and the writer keeps it.
+export function buildAuthored(folder, files) {
+    const built = execute(folder, "cargo", ["build", "--quiet", "--offline", "--message-format=json"]);
+    const messages = built.stdout
+        .split("\n")
+        .filter(Boolean)
+        .map(line => JSON.parse(line))
+        .filter(event => event.reason === "compiler-message" && ["warning", "error"].includes(event.message.level));
+    const other = messages.filter(({ message }) => {
+        const spans = message.spans.map(span => ({ ...span, file_name: resolve(folder, span.file_name) }));
+        return sourceWarning({ ...message, spans }, join(folder, "out/rust"), files) === null;
+    });
+    assert.equal(other.map(event => event.message.rendered ?? event.message.message).join("\n"), "");
+    assert.equal(built.status, 0, built.stderr);
+    return join(target(folder), "debug", "application");
+}
+
 // A generated write to an authored local is still a compiler diagnostic.
 // Use only the primary span and the writer's record of this exact operation.
 export function sourceWarning(message, folder, files) {

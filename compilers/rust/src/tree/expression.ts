@@ -719,6 +719,8 @@ export class Callback implements ImplicitlyCopyable {
     retainExecutor: boolean;
     // The last input is a loan of the executor that the native caller supplies.
     suppliedExecutor: boolean;
+    // The end of the kept function needs the executor.
+    endExecutor: boolean;
     readonly source: Id<Expression>;
     readonly local: Id<Binding>;
     readonly inputs: Run<Binding>;
@@ -737,6 +739,7 @@ export class Callback implements ImplicitlyCopyable {
         this.result = result;
         this.retainExecutor = false;
         this.suppliedExecutor = false;
+        this.endExecutor = false;
         this.held = held;
     }
 }

@@ -93,8 +93,15 @@ export function callbacks(
                     siteOf(program, row.origin),
                 );
             }
+            const form = layout.arrow(program, input.type);
+            if (conversion === once && !form.plain) {
+                return new Refusal(
+                    "RUST_LINK",
+                    "This native closure returns no failure, and the action can fail",
+                    siteOf(program, row.origin),
+                );
+            }
             if (conversion !== once) {
-                const form = layout.arrow(program, input.type);
                 if (!form.consumes || !program.types.kind(program.types.resultType(input.type)).same(kindVoid)) {
                     return new Refusal(
                         "RUST_LINK",

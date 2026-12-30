@@ -58,10 +58,11 @@ const operations = new Map([
     ["same", "same"],
     ["foreign", "same"],
     ["read", "same"],
+    ["local", "local"],
 ]);
 
 // Native declarations of a case beside its own entry.
-const own = new Set(["foreign", "read"]);
+const own = new Set(["foreign", "read", "local"]);
 
 // Library declarations in projects without a shared boundary module.
 const declared = new Map([

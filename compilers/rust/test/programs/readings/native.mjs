@@ -35,13 +35,13 @@ const clients = [
     assert!(matches!(xs.next(), Advance::Exhausted));`,
     `assert_eq!(main::visit(5).unwrap(), 5);
     assert!(main::visit(2).unwrap_err().message() == tsonic_runtime::Text::literal("close"));`,
-    `let mut slot = Some(tsonic_types::File::new(2));
+    `let mut slot = tsonic_types::File::new(2);
     assert!(main::change(&mut slot, -1).is_err());
-    assert_eq!(slot.as_ref().unwrap().n, 2);
+    assert_eq!(slot.n, 2);
     assert!(main::change(&mut slot, 3).is_err());
-    assert_eq!(slot.as_ref().unwrap().n, 3);
+    assert_eq!(slot.n, 3);
     assert!(main::change(&mut slot, 4).is_ok());
-    assert_eq!(slot.unwrap().n, 4);`,
+    assert_eq!(slot.n, 4);`,
     `assert!(main::readOrZero().unwrap_err().message() == tsonic_runtime::Text::literal("note"));`,
     `let value = case_driver::finish(async { Ok(main::f(case_driver::Executor).await) }).unwrap();
     assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(4)));`,

@@ -76,6 +76,9 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
         functionSpelling(out, word);
         break;
     }
+    // A program can name a class without making a value of it, and can keep a field that nothing reads.
+    out.text("#[allow(dead_code)]");
+    out.line();
     typeSpelling(out, row.name);
     out.text("pub struct ");
     out.text(row.name);
@@ -104,10 +107,10 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.depth += 1;
     if (row.fields.count === 0) {
         out.line();
-        out.text("#[allow(dead_code)] pub(crate) empty: u8,");
+        out.text("pub(crate) empty: u8,");
     } else if (row.form.identity) {
         out.line();
-        out.text("#[allow(dead_code)] pub(crate) ts0_stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(");
+        out.text("pub(crate) ts0_stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(");
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
             printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
             out.text(",");
@@ -122,7 +125,7 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
         const wrapper = field === null ? null : field.wrapper;
         attributes(out, tree, row.attributes, logical);
         const word = fieldWord(tree, row, logical);
-        out.text("#[allow(dead_code)] pub(crate) ");
+        out.text("pub(crate) ");
         out.text(word);
         out.text(": ");
         if (wrapper === null) {
@@ -407,9 +410,10 @@ function record(out: mut<Writer>, tree: Tree, row: Struct, first: uint32): void 
     out.text(row.fields.count === 0 ? " }" : " } }");
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.line();
-        functionSpelling(out, tree.getters.row(first + i));
-        out.text("pub fn get_");
-        out.text(tree.getters.row(first + i));
+        const getter = concat("get_", tree.getters.row(first + i));
+        functionSpelling(out, getter);
+        out.text("pub fn ");
+        out.text(getter);
         out.text("(&self) -> &");
         printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
         out.text(" { &self.");

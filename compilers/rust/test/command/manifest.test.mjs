@@ -1,6 +1,15 @@
 import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import {
+    copyFileSync,
+    cpSync,
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    readdirSync,
+    realpathSync,
+    writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
@@ -50,6 +59,14 @@ function fields(toml) {
     return manifest(folder);
 }
 
+// One command asks Cargo once for each folder, so every changed manifest stands in a folder of its own.
+function changed(folder, path, text) {
+    const copy = temporaryDirectory("tsonic-rust-manifest-");
+    cpSync(folder, copy, { recursive: true });
+    writeFileSync(join(copy, path), text);
+    return copy;
+}
+
 test("the runtime is the crate in the installed backend", () => {
     const head =
         '[package]\nname="app"\nedition = "2024"\nrust-version = "1.98.1"\n[lib]\npath="lib.rs"\n[dependencies]\n';
@@ -63,8 +80,13 @@ test("the runtime is the crate in the installed backend", () => {
     const path = `tsonic_runtime = { path = "./${runtime}" }`;
     writeFileSync(join(folder, "Cargo.toml"), head + path);
     assert.deepEqual(manifest(folder), ["", "2024", "1.98.1", "tsonic_runtime", version()]);
-    writeFileSync(join(folder, "Cargo.toml"), head + path.replace("{", '{ package = "other",'));
-    assert.equal(manifest(folder)[3], "");
+    const other = changed(folder, "Cargo.toml", head + path.replace("{", '{ package = "other",'));
+    assert.equal(manifest(other)[3], "");
+    // npm installs the packages of a workspace in the folder of the workspace.
+    const inner = join(folder, "members/app");
+    mkdirSync(inner, { recursive: true });
+    writeFileSync(join(inner, "Cargo.toml"), head + path.replace("./", "../../"));
+    assert.deepEqual(manifest(inner), ["", "2024", "1.98.1", "tsonic_runtime", version()]);
     assert.equal(fields(head + 'tsonic_runtime = "1"')[3], "");
     assert.notEqual(fields(head + "tsonic_runtime = {")[0], "");
 });
@@ -120,12 +142,14 @@ tsonic_runtime.workspace=true`;
     writeFileSync(local, child);
     const expected = ["", "2024", "1.98.1", "tsonic_runtime", version(), realpathSync(file)];
     assert.deepEqual(manifest(folder), expected);
-    writeFileSync(local, child.replace("[package]", '[package]\nworkspace="../.."'));
-    assert.deepEqual(manifest(folder), expected);
-    writeFileSync(local, child + "\ntsonic_runtime.optional=true");
-    assert.equal(manifest(folder)[3], "");
-    writeFileSync(file, parent.replace('edition="2024"', ""));
-    assert.match(manifest(folder)[0], /workspace.package.edition/);
+    const inside = "members/app/Cargo.toml";
+    const named = changed(root, inside, child.replace("[package]", '[package]\nworkspace="../.."'));
+    const declaring = realpathSync(join(named, "Cargo.toml"));
+    assert.deepEqual(manifest(join(named, "members/app")), [...expected.slice(0, -1), declaring]);
+    const optional = changed(root, inside, child + "\ntsonic_runtime.optional=true");
+    assert.equal(manifest(join(optional, "members/app"))[3], "");
+    const missing = changed(root, "Cargo.toml", parent.replace('edition="2024"', ""));
+    assert.match(manifest(join(missing, "members/app"))[0], /workspace.package.edition/);
 });
 
 // The entries of the common library in new settings. These projects do not install it.
@@ -449,6 +473,7 @@ test("a source library needs the Rust tools but only needs a manifest for a crat
         const source = join(root, "src/index.ts");
         assert.equal(readFileSync(source, "utf8"), "");
         writeFileSync(source, "export function two(): int32 { return 2; }");
+        supplyRuntime(root);
         commandResult(cmd, root, "check", 0);
         assert.match(commandResult(cmd, root, "build", 2), /nothing to build/);
         writeFileSync(source, 'import { twice } from "calc"; export function four(): int32 { return twice(2); }');

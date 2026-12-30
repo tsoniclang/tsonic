@@ -115,12 +115,22 @@ export function typeSpelling(out: mut<Writer>, name: string): void {
     out.line();
 }
 
+// Rust's own lint names a word that is not in snake case: a capital letter, or two underscores between other characters.
 export function mixedCase(name: string): boolean {
-    for (let i: uint32 = 0; i < unitLength(name); i += 1) {
+    const length = unitLength(name);
+    let underscores: uint32 = 0;
+    let started = false;
+    for (let i: uint32 = 0; i < length; i += 1) {
         const ch = scalarAt(name, i);
-        if (ch !== null && (ch >= 128 || (ch >= 65 && ch <= 90))) {
+        if (ch !== null && ch === 95) {
+            underscores += 1;
+            continue;
+        }
+        if ((started && underscores > 1) || (ch !== null && (ch >= 128 || (ch >= 65 && ch <= 90)))) {
             return true;
         }
+        started = true;
+        underscores = 0;
     }
     return false;
 }

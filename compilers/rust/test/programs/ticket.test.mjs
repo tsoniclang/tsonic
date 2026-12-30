@@ -18,8 +18,10 @@ function emit(api, assembly) {
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkClass(options, "Ticket", "crate::provider::Ticket");
+    const sites = api.externals(assembly.program);
     for (const name of ["more", "check", "tick", "record", "endTicket"]) {
-        api.linkFunction(options, name, "crate::provider::" + name);
+        const site = sites.find(row => row.name === name);
+        api.linkFunction(options, site.id, "crate::provider::" + name);
         api.linkValue(options, "direct");
         api.linkNeeds(options, name === "check" ? "failure" : "none", name === "tick" ? "failure" : null, null, "safe");
     }
