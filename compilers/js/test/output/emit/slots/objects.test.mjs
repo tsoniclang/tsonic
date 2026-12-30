@@ -51,7 +51,7 @@ function constructor(body) {
 
 // The constructor has no Complete. All returns and finalizers use one receiver.
 function oneReceiver(text) {
-    assert.equal(text.match(/\{ red: void 0, blue: void 0 \}/g)?.length, 1, text);
+    assert.equal(text.match(/\{ red: null, blue: null \}/g)?.length, 1, text);
     assert.equal(text.match(/\{ red:/g)?.length, 1, text);
 }
 

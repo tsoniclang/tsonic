@@ -5,7 +5,7 @@ import { run } from "../../../support/source.mjs";
 
 const pixel = "type Pixel = { red: int32, blue: int32 };";
 
-test("a mutable capture and read loan share one cell", async () => {
+test("a mutable capture and a read loan share one variable", async () => {
     const { text, api } = await run(`
         export function sum(first: int32): int32 {
             let n = first;
@@ -14,8 +14,8 @@ test("a mutable capture and read loan share one cell", async () => {
             return look() + n;
         }`);
     assert.equal(api.sum(10), 31);
-    // The Change capture requires a cell. The later read reuses it.
-    assert.equal((text.match(/= \[\w+\];/g) ?? []).length, 1);
+    // Both closures share the variable itself. No cell is necessary.
+    assert.doesNotMatch(text, /= \[|\[0\]/);
 });
 
 test("an input that a closure assigns keeps its variable", async () => {

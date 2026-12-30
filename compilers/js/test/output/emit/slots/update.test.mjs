@@ -18,7 +18,7 @@ test("a variable, a field and an input are changed in place", async () => {
     api.outer([given], 0);
     assert.deepEqual(given, { inside: { red: 1, blue: 7 }, last: 10 });
     assert.match(text, /(\S+) = \1 \+ 1 \| 0;/);
-    assert.match(text, /(\S+)\.inside\.blue = \1\.inside\.blue \+ 5 \| 0;/);
+    assert.match(text, /(\S+)\.blue = \1\.blue \+ 5 \| 0;/);
     assert.doesNotMatch(text, /= \[|\[0\]/);
 });
 
@@ -81,8 +81,8 @@ test("a closure changes a captured variable in place, also from a closure inside
             return n;
         }`);
     assert.equal(api.count(1), 23);
-    // Both mutable captures must use the same cell.
-    assert.equal((text.match(/= \[\w+\];/g) ?? []).length, 1, text);
+    // A closure of JavaScript shares the variable itself. No cell is necessary.
+    assert.doesNotMatch(text, /= \[|\[0\]/);
 });
 
 async function withFile(source) {

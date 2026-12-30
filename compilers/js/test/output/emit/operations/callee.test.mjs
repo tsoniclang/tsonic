@@ -81,7 +81,7 @@ test("a loan of a function is called, also if a function can replace it", async 
                 return total * 1000 + use(k);
             }`);
         assert.equal(api.f(5), replaced ? 4004 : 8011);
-        assert.match(text, /\[\w+\]\(1\)/);
+        assert.match(text, replaced ? /const (\S+) = k\[key\];\s+\1\(1\);/ : /\bk\(1\)/);
     }
 });
 
