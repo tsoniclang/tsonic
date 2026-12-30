@@ -1,20 +1,27 @@
-import type { StatementRef } from "@core/bodies/structure";
+import type { BindingRef, Point, StatementRef } from "@core/bodies/structure";
 import type { Label } from "../../tree/binding.js";
 import type { Id } from "@base/identity/id";
-/** [lld] Match the supplied destination and surviving pending transfer with a native transfer. */
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Arrival, Departure, Pending } from "@program/targets/control/events";
+import type { Use } from "@program/targets/control/events";
+import type { ReturnValue, ThrowValue } from "@core/bodies/statements";
+import type { Stored } from "../frame/address.js";
 
-/** [lld] Save the pending payload and context, then enter the named projected entry. A failed action replaces the payload only as supplied. */
-export function depart(frame: mut<Frame>, source: Source, transfer: Departure): void {
+/** [lld] Take the left outcome at the supplied leave point and return its selected pending payload home, if any. The statement owns the departure, independently of its destination. */
+export function depart(frame: mut<Frame>, source: Source, point: Point): BindingRef | null {
     design();
 }
 
-/** [lld] Enter the indicated continuation, catch or finally, or complete a return, throw, labelled jump or producer close. */
-export function arrive(frame: mut<Frame>, source: Source, target: Arrival, pending: Pending): void {
+/** [lld] Evaluate a return or error once before explicit exit work. For a return, complete the supplied ReturnValue.install before taking its leave. A throw takes its own leave. Reuse the same payload written by Use.save. Otherwise write the selected pending home with storeSlot before explicit cleanup. Preserve the base and optional key separately. Emit a native return or throw with the expression directly only if both installation and departure are silent. */
+export function arrive(
+    frame: mut<Frame>,
+    source: Source,
+    node: ReturnValue<Use> | ThrowValue<Use>,
+    result: Stored,
+    saved: BindingRef | null,
+): void {
     design();
 }
 

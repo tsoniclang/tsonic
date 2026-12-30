@@ -153,6 +153,8 @@ The native frame owns Address and Stored. Both are data required by links, captu
 
 ## Control and cleanup
 
+Statement exits have one implementation in emit/statements/exits. The form writer evaluates the source operand and publishes a returned key if required. For a return or throw with a value, arrive completes any return installation, calls depart at the leave point and emits the native transfer. Save the payload before explicit cleanup, reusing a matching Use.save. With no explicit work use the expression directly. Empty returns, producer closes and loop jumps call depart before their own native transfer. The selected left outcome owns all projected cleanup. JavaScript control carries the surviving transfer through enclosing handlers and finalizers.
+
 ### Checking emitted outcomes
 
 Create one emission record with `body.emission(source.cleanup)` at entry to writeBody. Move it into Frame. Check it once after writing the root and the initial close, before accepting either native or guarded code. Preserve an earlier target diagnostic if the body could not be written. The check applies separately to methods, closures, generators and ordinary routines.
@@ -335,6 +337,8 @@ For the application entry test register both launch overloads and the private fr
 Use selection.facts.entries and itemSite in the copy diagnostic client. Compare the site with the selected instance’s own origin. Use the instruction writer for the machine fixture and shared samePoint for Ticket. Check Ticket once per normal and failed end. Exercise the shared clearing-call omission through the same compiler client, with its own checked body.
 
 At a published wide-integer entry check the first out-of-range bigint before arithmetic. Test foreign rejections through both direct and protected waits. For a task field lost across modules assert the entry site and the related declaration in the defining module.
+
+Test the layout through selected source. A mutable field precludes sharing even when only the constructor writes it. Keep a readonly class and a readonly containing field as controls to distinguish local mutability from a contained changeable object. Check the selected visible end and duty for both an owned capture and a scalar field capture. A local assignment through a native lexical capture needs no cell. Forwarding its address needs one shared cell. Match JavaScript binding names including generated dollar names and verify the value after the call.
 
 ## Ticket test application
 

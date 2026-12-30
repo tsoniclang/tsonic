@@ -26,7 +26,7 @@ import type {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import type { BindingRef, Point, StatementRef } from "@core/bodies/structure";
+import type { StatementRef } from "@core/bodies/structure";
 import type { uint32, mut } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
@@ -166,22 +166,6 @@ function skippedItems(
 
 /** [lld] Visit the selected statement once in a nested native block. */
 export function block(frame: mut<Frame>, source: Source, id: StatementRef): Block {
-    design();
-}
-
-/** [lld] Take the left outcome at the supplied leave point and return its selected pending payload home, if any. The statement owns the departure, independently of its destination. */
-function leave(frame: mut<Frame>, source: Source, point: Point): BindingRef | null {
-    design();
-}
-
-/** [lld] Evaluate a return or error once before explicit exit work. For a return, complete the supplied ReturnValue.install before taking its leave. A throw takes its own leave. Reuse the same payload written by Use.save. Otherwise write the selected pending home with storeSlot before explicit cleanup. Preserve the base and optional key separately. Use the native expression only if both installation and departure are silent. */
-function exitingValue(
-    frame: mut<Frame>,
-    source: Source,
-    node: ReturnValue<Use> | ThrowValue<Use>,
-    result: Stored,
-    saved: BindingRef | null,
-): ExpressionId {
     design();
 }
 
