@@ -156,6 +156,32 @@ function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vec
     }
 }
 
+// A union and the same union with null are one struct, so they have one placement.
+// Only one of them can be in a cycle.
+function joinNullable(
+    program: Program,
+    addressed: Addressed,
+    flags: mut<Uint32Vector>,
+    sizes: mut<Uint32Vector>,
+): void {
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const plain = program.types.withoutAbsence(type);
+        if (plain.same(type)) {
+            continue;
+        }
+        const first = flags.at(i);
+        const second = flags.at(plain.position);
+        const inline = addressed.inline.contains(i) || addressed.inline.contains(plain.position);
+        const placed: uint32 = first === 1 || second === 1 ? 1 : inline || first + second === 0 ? 0 : 2;
+        const size = placed !== 0 ? 2 : sizes.at(i) > sizes.at(plain.position) ? sizes.at(i) : sizes.at(plain.position);
+        flags.replace(i, placed);
+        flags.replace(plain.position, placed);
+        sizes.replace(i, size);
+        sizes.replace(plain.position, size);
+    }
+}
+
 // A selection owns exactly one table for its checked program. The
 // physical payload of an identity object can itself need backing even
 // though an occurrence of the object is always a single pointer.
@@ -203,6 +229,7 @@ export class ShapeTable {
                 flags.replace(id, 0);
             }
         }
+        joinNullable(program, this.addressed, flags, sizes);
         selected.facts.contents.owned().spread(platform);
         this.platformEnd = move(platform);
         this.placement = move(flags);

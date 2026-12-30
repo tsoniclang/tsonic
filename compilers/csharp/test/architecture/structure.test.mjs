@@ -54,6 +54,25 @@ test("a folder imports only from earlier ones, and nothing is declared without a
     assert.deepEqual(unused(files), []);
 });
 
+// Generated code reads the runtime without a namespace. A class of the program named Fault gets another name.
+test("the reserved names are the types of the runtime files", async () => {
+    const declared = new Set();
+    for (const path of await filesOf("runtime")) {
+        const text = path.endsWith(".cs") ? await readFile(path, "utf8") : "";
+        const types =
+            /^(?:(?:public|internal|sealed|static|readonly|ref|partial|abstract|unsafe) )*(?:class|struct|interface|enum|record struct|record|delegate [\w<>?.[\]]+) (\w+)/gm;
+        for (const [, name] of text.matchAll(types)) {
+            declared.add(name);
+        }
+    }
+    const source = await readFile("src/tree/names.ts", "utf8");
+    const listed = [...source.slice(0, source.indexOf(";")).matchAll(/"([^"]*)"/g)].flatMap(row => row[1].split(" "));
+    const written = listed.filter(name => name !== "");
+    assert.deepEqual(written, [...new Set(written)].sort());
+    // The compiler writes V0 to V9 itself, and T is a parameter.
+    assert.deepEqual([...declared].filter(name => !/^(V\d+|T)$/.test(name)).sort(), written);
+});
+
 test("the rules refuse a later folder and a stage of the frontend that a program does not refer to", () => {
     const from = path => `import type { A } from "${path}";`;
     inspect(rules, "emit/a.ts", from("../selection/links.js") + from("@core/bodies/body"));

@@ -8,9 +8,13 @@ import { maybeValue } from "../values/arm.js";
 import { operatorLess } from "../../tree/operator.js";
 import { readInput, deliveredType, projectField, save } from "../expressions/places.js";
 import { unionInput } from "../values/union.js";
-import { kindList } from "@types/domains/domains";
+import { kindArray, kindList } from "@types/domains/domains";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+import { fieldAt } from "../../layout/class.js";
+import { plainType } from "../../layout/shape.js";
 import { updatePart } from "../values/packed.js";
-import { binary, integer, list, method1, invoke1, typeValue, type ExpressionId } from "../frame/expression.js";
+import { binary, integer, list, method0, method1, invoke1, typeValue, type ExpressionId } from "../frame/expression.js";
 import { runtimeCall, runtimeCall3, runtimeCall2 } from "../adapters/apply.js";
 import {
     runtimeSkippedof,
@@ -266,6 +270,14 @@ export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>
     return holding(frame.link, given, held);
 }
 
+// The source keeps a part that is not moved out of it, so an owned name gets a copy.
+function copiedPart(frame: mut<Frame>, type: TypeId, value: ExpressionId): ExpressionId {
+    const program: borrow<Program> = frame.link.program;
+    return frame.packed(value) !== null || plainType(program, type) || !program.implicit(type)
+        ? value
+        : method0(frame.link.tree, value, "copy");
+}
+
 export function bindParts(reading: Reading, frame: mut<Frame>, node: Destructure<Use>, base: ExpressionId): void {
     const type = reading.body.expression(node.source.expression).type;
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
@@ -285,6 +297,15 @@ export function bindParts(reading: Reading, frame: mut<Frame>, node: Destructure
                 item = projectField(frame, type, field, base);
             } else {
                 item = frame.link.tree.addExpression(new Subscript(base, index));
+            }
+            if (!part.rest && reading.body.binding(binding).mode.owned()) {
+                const kind = reading.program.types.kind(type);
+                const element = field === null || kind.same(kindArray) || kind.same(kindList);
+                item = copiedPart(
+                    frame,
+                    element ? reading.program.types.argument(type, 0) : fieldAt(reading.program, type, position).type,
+                    item,
+                );
             }
             const count = node.count;
             if (count !== null && !part.rest) {

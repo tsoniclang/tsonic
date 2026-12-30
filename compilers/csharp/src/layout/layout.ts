@@ -48,6 +48,8 @@ export class Layout {
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];
+    // The selected unions with null that have the struct of the union without null.
+    nullable: Set<uint32>;
     widths: Set<uint32>;
     rawAddress: boolean;
 
@@ -83,6 +85,7 @@ export class Layout {
         this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
         this.structs = [];
+        this.nullable = new Set<uint32>();
         this.widths = new Set<uint32>();
         this.rawAddress = false;
     }
@@ -156,13 +159,20 @@ export class Layout {
         if (!union && !ownStruct(program, type)) {
             return null;
         }
-        if (this.active.contains(type.position)) {
-            return recursive ? aggregateType(this.shapes, type) : null;
+        const own = program.types.withoutAbsence(type);
+        if (!own.same(type)) {
+            this.nullable.insert(type.position);
         }
-        this.active.insert(type.position);
+        if (this.done.contains(own.position)) {
+            return aggregateType(this.shapes, own);
+        }
+        if (this.active.contains(own.position)) {
+            return recursive ? aggregateType(this.shapes, own) : null;
+        }
+        this.active.insert(own.position);
         if (union) {
-            for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-                const arm = program.types.member(type, i);
+            for (let i: uint32 = 0; i < program.types.memberCount(own); i += 1) {
+                const arm = program.types.member(own, i);
                 const part = this.select(program, arm);
                 if (part === null) {
                     return null;
@@ -171,10 +181,10 @@ export class Layout {
         } else if (!this.fields(program, type)) {
             return null;
         }
-        this.active.remove(type.position);
-        this.done.insert(type.position);
-        this.structs.push(type);
-        return aggregateType(this.shapes, type);
+        this.active.remove(own.position);
+        this.done.insert(own.position);
+        this.structs.push(own);
+        return aggregateType(this.shapes, own);
     }
 
     private local(this: mut<Layout>, program: Program, type: TypeId, handle: Type): Type | null {

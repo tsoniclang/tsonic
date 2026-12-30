@@ -15,7 +15,7 @@ export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, v
     design();
 }
 
-/** [lld] Deliver an already checked alternative into its destination representation, including byte absence, tagged storage and exact identity. For equal tagged types at a value delivery, materialize the selected union from a borrowed descriptor. A loan destination uses unionRead directly. */
+/** [lld] Deliver an already checked alternative into its destination representation, including byte absence, tagged storage and exact identity. Types with one struct need no conversion. For them at a value delivery, materialize the selected union from a borrowed descriptor. A loan destination uses unionRead directly. */
 export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
     design();
 }
@@ -26,7 +26,7 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
 }
 
 /** [lld] Print the supplied source or narrowed set of tags directly for one transition between two tagged representations. Write cases for fields present in both CLR layouts. A narrowed source never gains a field for an alternative first introduced in the destination. */
-export function deliverArms(
+function deliverArms(
     frame: mut<Frame>,
     source: Source,
     selected: TypeId,

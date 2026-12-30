@@ -4,6 +4,7 @@
  */
 
 import type { Destructure, Store, Update } from "@core/bodies/statements";
+import type { TypeId } from "@types/rows/type-rows";
 import type { BindingRef } from "@core/bodies/structure";
 import type { Use } from "@program/targets/control/events";
 import type { ImplicitlyCopyable, uint32, mut } from "@platform/core";
@@ -77,6 +78,11 @@ function immediateInstall(reading: Reading, entry: Entry): boolean {
 
 /** [lld] Adapt the observed operand once at the store boundary. Apply unionInput to its deliveredType and the type of Store.place.expression with the selected Store.value.mode. Use the destination representation for holding. Do this only inside the reached arm and before any replacement work. */
 export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] The source keeps a part that is not moved out of it, so an owned binding gets a copy. A scalar and a packed value are read directly. */
+function copiedPart(frame: mut<Frame>, type: TypeId, value: ExpressionId): ExpressionId {
     design();
 }
 

@@ -28,6 +28,8 @@ export class Layout {
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];
+    /** [lld] The selected unions with null whose struct is that of the union without null. A recursive one still needs its own pending action. */
+    nullable: Set<uint32>;
     widths: Set<uint32>;
     rawAddress: boolean;
 

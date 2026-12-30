@@ -274,7 +274,6 @@ export function typeName(type: Type): string {
 function conflicts(tree: Tree, types: Struct[]): Set<string> {
     let hidden = new Set<string>();
     for (const type of types) {
-        hidden.insert(type.type.keyword);
         for (const name of type.names) {
             hidden.insert(name);
         }

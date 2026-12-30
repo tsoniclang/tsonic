@@ -6,6 +6,11 @@ import type { Type } from "../tree/type.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 
+/** [lld] Give a union and the same union with null one placement and one size after both are measured. A cycle of either separates the payload of both. A size alone does so only if neither is addressed inline. */
+function joinNullable(program: Program, addressed: Addressed, flags: mut<Uint32Vector>, sizes: mut<Uint32Vector>): void {
+    design();
+}
+
 /** [lld] Choose one CLR layout per closed representation. Use binding.storage.requiresBacking. Never propagate list needs across loans. */
 export class ShapeTable {
     readonly addressed: Addressed;
