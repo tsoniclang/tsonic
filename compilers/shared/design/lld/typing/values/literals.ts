@@ -12,7 +12,6 @@ import { NumericDomain } from "../../names/declarations/standard.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import type { Types } from "../../types/formation/formation.js";
 import { Literal as Magnitude } from "../../types/domains/literals.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -55,8 +54,7 @@ export class Unfit implements ImplicitlyCopyable {
 }
 
 export function fitNumber(
-    syntax: Syntax,
-    types: Types,
+    context: Context,
     node: NodeId,
     destination: TypeId | null,
     reports: mut<Reports>,
