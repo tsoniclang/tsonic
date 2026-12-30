@@ -1,3 +1,4 @@
+import type { SourceSite } from "@program/rows/program";
 import { Arena } from "@base/identity/arena";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
@@ -49,12 +50,15 @@ export class Tree {
     cases: Rows<MatchCase>;
     types: Rows<Type>;
     private statements: Rows<Statement>;
+    /** The first field that leaves a hole in storage that Mojo does not follow. */
+    hole: SourceSite | null;
     /** True as soon as an emitted import requests the project identity. */
     usesIdentity: boolean;
     items: Rows<Item>;
     notes: Rows<Deprecation>;
 
     constructor() {
+        this.hole = null;
         this.usesIdentity = false;
         this.bindings = new Rows<Binding>();
         this.expressions = new Rows<Expression>();

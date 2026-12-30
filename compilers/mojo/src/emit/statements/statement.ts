@@ -355,6 +355,11 @@ function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef
 
 function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
     let place = required(reading, frame, node.place);
+    const loan = frame.link.tree.form(place).projection;
+    if (!node.value.mode.owned() && loan !== null) {
+        // The store changes the loan itself, not the place that it lends.
+        place = loan.pointer;
+    }
     const previous = node.previous;
     const packed = frame.packed(place) !== null;
     if (previous !== null) {

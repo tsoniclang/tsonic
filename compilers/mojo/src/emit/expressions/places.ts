@@ -40,7 +40,7 @@ import { plainType } from "../../layout/shape.js";
 import { scalar } from "../../layout/union.js";
 import { Reference, Subscript } from "../../tree/expression.js";
 import { constantOperand } from "../values/constant.js";
-import { movedOut, onward } from "../slots/moved.js";
+import { movedOut, onward, still } from "../slots/moved.js";
 import {
     reference,
     integer,
@@ -396,6 +396,18 @@ export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: 
     if (root !== null && frame.kept(root)) {
         const home = frame.home(root);
         return method0(frame.link.tree, home, "take");
+    }
+    if (
+        place !== null &&
+        rowCount(place.path) !== 0 &&
+        is<BindingRef>(place.root) &&
+        frame.kept(place.root) &&
+        !frame.link.layout.releasing.requiresPlan(node.type) &&
+        !still(frame.link.program, node.type) &&
+        frame.link.tree.hole === null
+    ) {
+        // A later write cannot tell whether the old value is still there.
+        frame.link.tree.hole = node.site;
     }
     return movedOut(frame.link, node.type, value);
 }

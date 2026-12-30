@@ -26,9 +26,9 @@ function compile(text) {
     api.limitSource(input, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
     api.limitAnalysis(input, limits.depth, limits.work, limits.instances);
     api.limitEvaluation(input, limits.evaluationSteps, limits.evaluationFrames, limits.evaluationBytes);
-    api.addModule(input, "app", "main", Buffer.from(text));
+    api.addModule(input, "app", "main.ts", Buffer.from(text));
     api.nameModule(input, "main.ts", "main.ts", "main.ts");
-    api.addRoot(input, "app", "main");
+    api.addRoot(input, "app", "main.ts");
     const checked = api.checkSource(input);
     assert.ok(checked.assembly, JSON.stringify(checked.issue ?? checked.limit ?? checked.diagnostics));
     const { project, diagnostic } = api.emitMojo(checked.assembly, api.createOptions());

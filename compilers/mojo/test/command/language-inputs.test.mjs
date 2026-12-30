@@ -43,3 +43,45 @@ export declare function marked(text: string): string;
     assert.notEqual(result.code, 0);
     assert.match(result.errors, /MOJO_LINK.*No link for/);
 });
+
+test("an atomic word cannot contain a raw pointer", () => {
+    const at = placed("pointer-word", "test/command/hello", [], "src/main.ts", () =>
+        [
+            'import { Word, init } from "lang:atomic";',
+            'import { Pointer, freeBlock, heapAllocate } from "platform:pointers";',
+            "export function main(): void {",
+            "    const at = heapAllocate<int32>(1);",
+            "    const word: Word<Pointer<int32>> = init<Pointer<int32>>(at);",
+            "    freeBlock(at);",
+            "}",
+        ].join("\n"),
+    );
+    const result = run(at, "build");
+    assert.equal(result.code, 1);
+    assert.match(result.errors, /MOJO_WORD .*no native atomic instruction for a raw pointer/);
+});
+
+test("a field that leaves a value living over a wait is refused before output", () => {
+    const at = placed("frame-hole", "test/command/hello", [], "src/main.ts", () =>
+        [
+            "class Rows { rows: string[]; constructor(t: string) { this.rows = [t]; } }",
+            "function size(b: owned<Rows>): uint32 { return b.rows.len(); }",
+            "async function tick(): Task<void> {}",
+            "class Holder {",
+            "    b: Rows;",
+            '    constructor() { this.b = new Rows("first"); }',
+            "    async run(this: owned<Holder>, when: boolean): Task<uint32> {",
+            "        let n: uint32 = 0;",
+            "        if (when) { n = size(move(this.b)); }",
+            '        this.b = new Rows("again");',
+            "        await tick();",
+            "        return n + this.b.rows.len();",
+            "    }",
+            "}",
+            "export async function main(): Task<void> { const b = new Holder(); await move(b).run(true); }",
+        ].join("\n"),
+    );
+    const result = run(at, "build");
+    assert.equal(result.code, 1);
+    assert.match(result.errors, /src\/main\.ts:9:\d+ MOJO_MOVE Mojo cannot follow a field/);
+});

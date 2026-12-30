@@ -199,6 +199,11 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     let identity = false;
     for (let file: uint32 = 0; file < names.modules.count(); file += 1) {
         const tree = emitModule(program, layout, names, file, descriptors);
+        if (tree.hole !== null) {
+            const reason =
+                "Mojo cannot follow a field that is moved out of a value which lives over a wait. Move the field before the first wait, or keep it in a variable of its own.";
+            return refused(new Refusal("MOJO_MOVE", reason, tree.hole));
+        }
         identity = identity || tree.usesIdentity;
         appendRow(files, new MojoFile(filePath(names.modules.at(file).path), printModule(tree)));
     }
