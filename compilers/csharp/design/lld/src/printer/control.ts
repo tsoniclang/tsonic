@@ -1,8 +1,46 @@
 import { design } from "../../design.js";
-import type { Try } from "../tree/statement.js";
+import type { Line, Statement, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
 import type { Symbols } from "./types.js";
+
+/** [lld]
+ * Whether a debugger or a stack trace can stop at the statement: a test, a loop, a release, a raise, and a value that calls or computes.
+ * A declaration without a value, a move, a constant, a label and a jump get no directive.
+ */
+function mapped(row: Routine, value: Statement): boolean {
+    design();
+}
+
+/** [lld] Whether a path can stand in a `#line` directive, which has no escapes: no quote and no line separator. */
+function directive(path: string): boolean {
+    design();
+}
+
+/** [lld]
+ * The `#line` directives of one method. C# counts on after each printed line, so a directive stands only where the count or the file
+ * is wrong. The path stands in the first directive and after a change. The method ends with `#line default`. A project without a
+ * source root gets none.
+ */
+class Mapping {
+    readonly root: string;
+    path: string | null;
+    line: uint32;
+    at: uint32;
+
+    constructor(root: string) {
+        design();
+    }
+
+    /** [lld] Put the site in force for the next printed line. Hide a language module, and a site that no directive can name after a comment with that site. */
+    place(this: mut<Mapping>, lines: mut<string[]>, site: Line): void {
+        design();
+    }
+
+    end(lines: mut<string[]>): void {
+        design();
+    }
+}
 
 /** [lld] Render native children of the requested block in insertion order. Use a work stack for arbitrary nesting. */
 export function control(
@@ -27,6 +65,8 @@ class Piece {
     readonly node: uint32 | null;
     /** [lld] The method containing this node. Literal pieces need no owner. */
     owner: uint32 | null;
+    /** [lld] The source of a statement that stands inside the literal text, such as a short finally block. */
+    site: Line | null;
     constructor(indent: string, text: string, node: uint32 | null) {
         design();
     }
@@ -37,13 +77,22 @@ function fitsLine(line: string): boolean {
     design();
 }
 
+/** [lld] The method that a render begins with, and the tree that has the methods nested in it. */
+class Origin {
+    readonly row: borrow<Routine, row>;
+    readonly tree: borrow<Tree | null, tree>;
+    constructor(row: Routine, tree: Tree | null) {
+        design();
+    }
+}
+
 /** [lld] Drain the printer stack for a whole method, one release action, or an embedded control structure. A closing block catches only Closed. Rethrow after its residual work. If that work fails, carry the replacing Fault on Closed to bypass source handlers. */
 function render(
     symbols: mut<Symbols>,
     lines: mut<string[]>,
-    origin: Routine,
+    map: mut<Mapping>,
     stack: mut<Piece[]>,
-    tree: Tree | null,
+    from: Origin,
 ): void {
     design();
 }

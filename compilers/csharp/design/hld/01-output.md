@@ -279,7 +279,7 @@ Attach `#line` to calls and potentially failing expressions using the selected s
 (quote or line separator) or a line outside the CLR range, retain the
 original site on Line and in an escaped source comment. Hide that span. Give the path on the first mapping in each method and when it changes. Count physical lines between
 calls. Use a number-only directive when the logical line would drift, including two calls on one source line. Map to the actual source in force, with a path relative to the generated
-unit. Use hidden lines for projects without a source root, language operations and the synthetic module identified by the program's driver roots. A display label alone cannot name a source file. Use one-based line and column for display. Hide scaffolding with
+unit. Print no directive for a project without a source root. Use hidden lines for language operations and the synthetic module identified by the program's driver roots. A display label alone cannot name a source file. Use one-based line and column for display. Hide scaffolding with
 `#line hidden` and reset at the end of the method. For generated source
 use the reported expansion site. Keep site ids and file/line for runtime faults that require them. Do not promise source lines in native stack
 traces. Capture the language message independently of debug symbols.
