@@ -317,6 +317,23 @@ function conditionalClone(doc: Document, owner: uint32): uint32[] {
     return [];
 }
 
+// One private loan for each lifetime parameter of a native type. The class of a type and the class of each case of a data
+// enum call it: a value of a case has the lifetimes of its enum, also if the case itself holds nothing.
+function loans(lib: mut<Library>, doc: Document, inner: uint32, owner: string, path: string): void {
+    const j: borrow<Json> = doc.json;
+    let index: uint32 = 0;
+    for (const param of j.children(j.get(j.get(inner, "generics"), "params"))) {
+        if (j.get(j.get(param, "kind"), "lifetime") === 0) {
+            continue;
+        }
+        const field = `_loan_${index}`;
+        let loan = new Item(lib.instance, field, path + "::" + field, owner);
+        loan.text = "private " + field + ": borrow<uint8>;";
+        lib.add(move(loan));
+        index += 1;
+    }
+}
+
 function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home): void {
     const inner = doc.inner(home.item);
     const name = spelling(home.name);
@@ -380,17 +397,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     lib.add(move(item));
     const type = name + (params.len() === 0 ? "" : "<" + params.join(", ") + ">");
     let visible = new Set<string>();
-    let index: uint32 = 0;
-    for (const param of doc.json.children(doc.json.get(doc.json.get(inner, "generics"), "params"))) {
-        if (doc.json.get(doc.json.get(param, "kind"), "lifetime") === 0) {
-            continue;
-        }
-        const field = `_loan_${index}`;
-        let loan = new Item(lib.instance, field, home.path + "::" + field, lib.instance + "::" + home.path);
-        loan.text = "private " + field + ": borrow<uint8>;";
-        lib.add(move(loan));
-        index += 1;
-    }
+    loans(lib, doc, inner, lib.instance + "::" + home.path, home.path);
     if (doc.json.key(inner) === "enum") {
         if (!opaque(doc, home.item)) {
             variants(lib, doc, home, type);
@@ -665,6 +672,7 @@ function union(lib: mut<Library>, doc: Document, homes: Homes, home: Home): bool
         item.whole("category", "owner");
         item.whole("release", "platform");
         lib.add(move(item));
+        loans(lib, doc, inner, owner, home.path + "::" + variant);
         payloadFields(lib, forms, row, owner, home.path + "::" + variant);
     }
     alias.requiresTypes(forms.bounds.dependencies);

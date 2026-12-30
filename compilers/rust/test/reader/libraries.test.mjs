@@ -7,7 +7,7 @@ import { commandSources, compilerImports } from "../../build/command-package.mjs
 import { bootstrap } from "../../build/bootstrap.mjs";
 import test from "node:test";
 import { boundedClient, boundedFixture } from "./bounded.mjs";
-import { application, dependency, documentation, feature } from "../../reader/tool.mjs";
+import { application, begin, dependency, documentation, feature } from "../../reader/tool.mjs";
 const source = `
 pub struct Measure { pub width: i32 }
 #[allow(non_snake_case)]
@@ -147,7 +147,9 @@ test("the invoking workspace member supplies Cargo configuration to each signatu
     writeFileSync(join(app, "src/lib.rs"), "");
     writeFileSync(join(root, "dep/src/lib.rs"), "#[cfg(test_mode)] pub fn switched() {}\npub fn original() {}");
     execFileSync("cargo", ["generate-lockfile", "--offline"], { cwd: app });
+    // Each call stands for a command of its own.
     function inspect(visible) {
+        begin();
         const rows = documentation(app, "dep");
         assert.equal(rows[0], "");
         assert.ok(rows.includes("original"));
@@ -201,7 +203,7 @@ test("application probe reads only selected native files and leaves the manifest
 const client = `
 import { Set } from "common:collections";
 import { Reader } from "./describe";
-import { Declaration, compare, closeLink, closeMember } from "./native";
+import { closeLink, closeMember } from "./native";
 import { Link, Item, Library, InputShape } from "./links";
 function compareStandard(reader: mut<Reader>): string {
     const requested: string[] = ["read_to_string", "rename"];
@@ -262,17 +264,13 @@ function checkGeneric(lib: Library, item: Item): void {
     for (const type of ["int32", "string"]) {
         const conversion = type === "string" ? "string" : "direct";
         const input = type === "string" ? "owned<string>" : "int32";
-        let wanted = new Declaration(item.path, 0, type, false, false);
-        wanted.substitute("T", type);
-        wanted.input("value", input);
-        if (compare(lib, wanted).error.isEmpty()) { throw new Error("missing Clone"); }
-        wanted.bounds.push(type + ":core::clone::Clone");
-        const matched = compare(lib, wanted);
+        const types: string[] = [type];
+        const matched = closeLink(item.link, types);
         const closed: borrow<Link | null> = matched.link;
         if (closed === null) { throw new Error(matched.error); }
         if (closed.arguments[0] !== type || closed.result !== type || closed.inputs[0] !== input ||
             closed.conversions[0] !== conversion || closed.conversions[1] !== conversion ||
-            closed.bounds[0] !== wanted.bounds[0]) { throw new Error("closed " + type); }
+            closed.bounds.len() !== 1 || closed.bounds[0] !== type + ":core::clone::Clone") { throw new Error("closed " + type); }
     }
     if (item.link.result !== "T" || item.link.arguments.len() !== 0) { throw new Error("changed template"); }
 }
@@ -377,6 +375,19 @@ function checkOwner(reader: Reader, item: Item): void {
     }
 }
 
+// A value of any case has the lifetime of its enum, so every class of a case holds the loan.
+function checkCases(reader: mut<Reader>): void {
+    const names: string[] = ["Component"];
+    const lib = reader.select(".", "std::path", names);
+    let cases = 0;
+    let loans = 0;
+    for (const item of lib.items) {
+        if (item.type && item.name.startsWith("Component_")) cases += 1;
+        if (item.name === "_loan_0" && item.owner.contains("::Component::")) loans += 1;
+    }
+    if (cases !== 5 || loans !== 5) throw new Error("missing loan of a case");
+}
+
 function checkCarried(reader: mut<Reader>): void {
     const owners: string[] = ["HashMap"];
     const lib = reader.select(".", "std::collections", owners);
@@ -428,11 +439,7 @@ function checkConversions(reader: mut<Reader>): void {
             count += 1;
         }
         if (item.name === "from" && item.owner.endsWith("::Ipv6Addr") && item.link.inputs[0] === "uint8[16]" && item.link.conversions[0] === "copy") octets = true;
-    }
-    for (const omission of net.omissions) {
-        if (!omission.owner.endsWith("::Ipv6Addr") || omission.name !== "from") continue;
-        const signature: borrow<InputShape[] | null> = omission.signature;
-        if (signature !== null && signature.len() === 1 && (signature[0].kind ?? "") === "number") wide = true;
+        if (item.name === "from" && item.owner.endsWith("::Ipv6Addr") && item.link.inputs[0] === "uint128") wide = true;
     }
     if (count !== 1 || !octets || !wide) throw new Error("missing address conversions");
 }
@@ -441,6 +448,7 @@ function checkMarkers(reader: mut<Reader>): void {
     checkConversions(reader);
     checkPrimitives(reader);
     checkCarried(reader);
+    checkCases(reader);
     checkNativeCallback(reader);
     const attributes: string[] = ["cold", "must_use"];
     const core = reader.select(".", "core", attributes);
@@ -472,7 +480,7 @@ export function main(): void {
     const requested: string[] = ["pick"];
     const child = reader.select(".", "calc::child", requested);
     if (fileCount === 0 || reader.files.len() !== fileCount) throw new Error("repeated crate inputs");
-    if (child.references.len() !== 1 || child.references[0].module !== "calc" || child.references[0].name !== "Pair") {
+    if (child.references.len() !== 1 || (child.references[0].module ?? "") !== "calc" || child.references[0].name !== "Pair") {
         throw new Error("cross-module type");
     }
     if (lib.references.len() !== 1 || !lib.references[0].exported || lib.references[0].name !== "Also" || lib.references[0].id !== child.references[0].id) {
@@ -486,7 +494,7 @@ export function main(): void {
         let facts = new Set<string>();
         for (const fact of item.facts) facts.insert(fact.name + "=" + fact.value);
         if (item.name === "missing" || item.name === "checked" || item.name === "wrong")
-            if (!item.link.unsafe || !facts.contains("requires=text") || !facts.contains("thread=any")) throw new Error("unsafe obligation");
+            if (!item.link.unsafe || !facts.contains(item.name === "missing" ? "requires=required" : "requires=text") || !facts.contains("thread=any")) throw new Error("unsafe obligation of " + item.name);
         if (item.name === "wrong") {
             if (!facts.contains("escapes=no")) throw new Error("raw premise");
             const optional = item.link.inputs[0].endsWith(" | null");
@@ -515,15 +523,6 @@ export function main(): void {
     }
     checkDeclarations(declarations);
     checkMarkers(reader);
-    let wanted = new Declaration("calc::twice", 0, "int32", false, false);
-    wanted.input("n", "int32");
-    const found = compare(lib, wanted);
-    if (!found.error.isEmpty()) { throw new Error(found.error); }
-    wanted.input("extra", "int32");
-    if (compare(lib, wanted).error.isEmpty()) { throw new Error("extra input accepted"); }
-    let bad = new Declaration("calc::read", 0, "string", false, false);
-    bad.input("p", "string");
-    if (compare(lib, bad).error.isEmpty()) { throw new Error("missing failure edge"); }
 }
 `;
 

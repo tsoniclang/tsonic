@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { delimiter, join } from "node:path";
 import test from "node:test";
 import { execute } from "../support/build.mjs";
+import { begin, cargoGraph, documentation } from "../../reader/tool.mjs";
 import { commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
 
 const tools = ["cargo", "rustc", "rustdoc"];
@@ -120,4 +121,19 @@ test("a failed inspection leaves no folder behind", async () => {
         assert.match(commandResult(command, folder, "check", 1), /RUST_LINK/);
         assert.deepEqual(leftovers(folder), []);
     }
+});
+
+test("a manifest that changes after the graph was read stops the inspection", () => {
+    const folder = temporaryDirectory("rust changed graph ");
+    const write = project(folder);
+    begin();
+    assert.equal(cargoGraph(folder)[0], "");
+    const manifest = readFileSync(join(folder, "math/Cargo.toml"), "utf8");
+    write("math/Cargo.toml", manifest + '\n[features]\ndefault=["more"]\nmore=[]\n');
+    assert.match(
+        documentation(folder, "calc", folder)[0],
+        /^Dependency inputs changed during documentation inspection/,
+    );
+    begin();
+    assert.equal(documentation(folder, "calc", folder)[0], "");
 });

@@ -120,6 +120,7 @@ function run(folder, command, args, inspect = false, architecture = null) {
 const answers = new Map();
 const graphs = new Map();
 const contents = new Map();
+const changed = "Dependency inputs changed during documentation inspection";
 
 export function begin() {
     answers.clear();
@@ -191,10 +192,47 @@ function metadata(folder, target) {
     let graph = graphs.get(key);
     if (graph === undefined) {
         const args = ["metadata", "--format-version", "1", "--offline", "--locked", "--filter-platform", target];
-        graph = JSON.parse(run(folder, "cargo", args));
+        // The clock of the files is finer than this one.
+        const start = Date.now() + 1;
+        const answer = JSON.parse(run(folder, "cargo", args));
+        const inputs = graphInputs(folder, answer);
+        // Cargo could have read the file before or after such a change.
+        if (inputs.some(([path]) => statSync(path).ctimeMs >= start)) {
+            throw Error(changed);
+        }
+        graph = { answer, inputs };
         graphs.set(key, graph);
     }
-    return graph;
+    return graph.answer;
+}
+
+function cargoHome() {
+    return process.env.CARGO_HOME ?? join(homedir(), ".cargo");
+}
+
+// The files that decide the graph of a folder, with their contents: the lock, each manifest outside of the registry, also
+// those of packages that no crate uses, and the settings of Cargo.
+function graphInputs(folder, graph) {
+    const settings = [cargoHome()];
+    for (let dir = folder; ; dir = dirname(dir)) {
+        settings.push(join(dir, ".cargo"));
+        if (dirname(dir) === dir) {
+            break;
+        }
+    }
+    const files = [join(graph.workspace_root, "Cargo.lock"), join(graph.workspace_root, "Cargo.toml")]
+        .concat(graph.packages.filter(p => p.source === null).map(p => p.manifest_path))
+        .concat(settings.flatMap(dir => ["config", "config.toml"].map(name => join(dir, name))).filter(existsSync));
+    return [...new Set(files)].map(path => [path, contentOf(path).digest]);
+}
+
+// The graph is asked once. An inspection may use it only while the files that decided it are the same.
+function unchanged(folder, target, graph) {
+    const known = graphs.get(JSON.stringify([folder, target]));
+    if (JSON.stringify(known.inputs) !== JSON.stringify(graphInputs(folder, graph))) {
+        throw Error(changed);
+    }
+    return known.inputs;
 }
 
 // The content is read once for each state of the file. A write changes the state time, which no program can set.
@@ -257,8 +295,7 @@ function snapshot(root, graph, selected, compiler, target) {
     const locked = readFileSync(lock);
     state.files.set(lock, digest(locked));
     const pkg = selected.pkg;
-    const home = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
-    let checksum = pkg.source?.startsWith("registry+") ? archive(pkg, locked.toString(), [home]).checksum : null;
+    let checksum = pkg.source?.startsWith("registry+") ? archive(pkg, locked.toString(), [cargoHome()]).checksum : null;
     const reached = new Set();
     function visit(id) {
         if (reached.has(id)) {
@@ -290,35 +327,14 @@ function snapshot(root, graph, selected, compiler, target) {
         }
     }
     visit(selected.pkg.id);
-    for (const name of ["config", "config.toml"]) {
-        const path = join(home, name);
-        if (existsSync(path)) {
-            state.files.set(path, contentOf(path).digest);
-        }
+    // Also the manifests of packages that this crate does not use: they decide the graph.
+    for (const [path, hash] of unchanged(root, target, graph)) {
+        state.files.set(path, hash);
     }
-    for (let dir = root; ; dir = dirname(dir)) {
-        for (const file of ["config", "config.toml"]) {
-            const path = join(dir, ".cargo", file);
-            if (existsSync(path)) {
-                state.files.set(path, contentOf(path).digest);
-            }
-        }
-        if (dirname(dir) === dir) {
-            break;
-        }
-    }
-    // The manifests outside of the registry decide the graph, also those of packages that this crate does not use.
-    const manifests = graph.packages
-        .filter(p => p.source === null)
-        .map(p => p.manifest_path)
-        .concat(join(graph.workspace_root, "Cargo.toml"))
-        .map(path => [path, contentOf(path).digest]);
     const environment = Object.entries(process.env)
         .filter(([key]) => /^(CARGO|RUST|HOST|TARGET|PATH)/.test(key))
         .sort();
-    const key = digest(
-        JSON.stringify([compiler, target, environment, selected.pkg.id, graph, manifests, [...state.files]]),
-    );
+    const key = digest(JSON.stringify([compiler, target, environment, selected.pkg.id, graph, [...state.files]]));
     return { key, files: [...state.files.keys()], reusable: state.reusable, checksum };
 }
 
@@ -384,7 +400,7 @@ function inspect(folder, alias, compiler, target, producer) {
             // The key holds every manifest that decides the graph, so the graph needs no second question.
             const after = snapshot(folder, graph, selected, compiler, target);
             if (after.key !== before.key) {
-                throw Error("Dependency inputs changed during documentation inspection");
+                throw Error(changed);
             }
             if (before.reusable && after.reusable) {
                 JSON.parse(text);
@@ -725,6 +741,7 @@ export function application(folder, modules) {
         const compiler = report(folder);
         const target = targetOf(compiler);
         const graph = metadata(folder, target);
+        unchanged(folder, target, graph);
         const pkg = localPackage(graph, folder);
         const lock = join(graph.workspace_root, "Cargo.lock");
         const files = [pkg.manifest_path, lock];
