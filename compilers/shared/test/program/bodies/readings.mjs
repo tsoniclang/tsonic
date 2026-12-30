@@ -62,6 +62,44 @@ export function repeatedTest(api) {
     assert.ok(api.eventAt(replace, 0).replacement);
 }
 
+export function foldedDecision(api) {
+    const source = `
+        import { Plain } from "lang:capabilities";
+        import { comptime } from "lang:comptime";
+        function kind<T extends Plain>(): uint8 {
+            return comptime(is<T>(uint8(0))) ? 1 : 0;
+        }
+        export function read(): uint8 { return kind<uint8>() + kind<uint16>(); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    assert.equal(api.publicationIssue(assembly), null);
+    const literals = [];
+    for (let i = 0; ; i++) {
+        const tree = api.instanceStructure(assembly, i);
+        if (tree === null) {
+            break;
+        }
+        for (const row of tree.expressions) {
+            const value = row.kind.value;
+            if (value?.constant && value.install) {
+                literals.push(value);
+            }
+        }
+    }
+    assert.equal(literals.length, 2);
+    const [first, other] = literals;
+    assert.notDeepEqual(first.constant, other.constant);
+    const saved = first.install.phase;
+    first.install.phase = saved + 1;
+    assert.ok(api.publicationIssue(assembly), "a different installation point");
+    first.install.phase = saved;
+    const original = first.constant;
+    first.constant = other.constant;
+    assert.ok(api.publicationIssue(assembly), "a different folded boolean");
+    first.constant = original;
+    assert.equal(api.publicationIssue(assembly), null);
+}
+
 export function armInstalls(api) {
     const source = `
         function stop(): never { throw new Error("stop"); }
