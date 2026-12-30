@@ -5,6 +5,11 @@
  * resumable member step as an early demand. A projected binary signature
  * needs a unique proof before recording the implementation. Report a
  * missing bound at the written claim.
+ * An arrow type can depend on the class loan paths of its inputs and result.
+ * Schedule it and its consumers with the existing header tasks. As soon as
+ * layouts are available, form tasks with no other prerequisites in source
+ * dependency order. Never publish an owned result merely because layouts
+ * have not been computed. Other inputs continue through ordinary evaluation.
  * Publish the referenced domains and aliases before forming conditions and defaults in dependency order. Seal their
  * lexical evidence before using it to derive loanless layouts. Check agreement
  * of outputs and method premises before publication. Submit each written

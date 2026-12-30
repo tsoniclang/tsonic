@@ -150,9 +150,10 @@ export class PrerequisiteAnswer implements ImplicitlyCopyable {
 export class HeaderTask {
     readonly subject: Subject;
     inputs: List<Prerequisite>;
-    state: HeaderState;
+    // A null state is internal to collection, waiting only for class loan layouts.
+    state: HeaderState | null;
 
-    constructor(id: HeaderId, subject: Subject, input: Prerequisite) {
+    constructor(subject: Subject) {
         design();
     }
 }
@@ -177,6 +178,17 @@ export class HeaderInputs {
     }
 
     consumer(site: NodeId): uint32 | null {
+        design();
+    }
+
+    // [lld] Reserve a task for an early callable type before a client can
+    // [lld] read it. More inputs make it an ordinary pending task. Consume
+    // [lld] all layout-only tasks before exposing states to evaluation.
+    afterLayouts(position: uint32): HeaderId | null {
+        design();
+    }
+
+    formed(this: mut<HeaderInputs>, id: HeaderId): void {
         design();
     }
 
