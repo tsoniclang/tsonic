@@ -7,7 +7,7 @@ const functions = {
     text: {
         unit_length: ["str"],
         scalar_at: ["str", "direct"],
-        slice_units: ["str", "direct", "direct"],
+        slice_units: ["&", "direct", "direct"],
         scalar_text: ["direct"],
     },
     word_ops: { fence_acquire: [], fence_release: [], fence_acquire_release: [], fence_sequential: [] },
