@@ -7,6 +7,7 @@ import type { Destructure, Store, Update } from "@core/bodies/statements";
 import type { BindingRef } from "@core/bodies/structure";
 import type { Use } from "@program/targets/control/events";
 import type { ImplicitlyCopyable, uint32, mut } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
@@ -82,5 +83,10 @@ export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>
 
 /** [lld] Bind each selected part of an unconsumed subject in order. When Destructure.count is present, stage a positional element with maybeValue under index < count so the subscript is lazy. Keep absence distinct from a present null by leaving checks and defaults at their own later points. Preserve field, selector, rest and hole order and each acquire. */
 export function bindParts(reading: Reading, frame: mut<Frame>, node: Destructure<Use>, base: ExpressionId): void {
+    design();
+}
+
+/** [lld] Write a selected ordinary or packed place. A source constructor and later whole-field stores construct the physical wrapper. A partial store uses updatePart with its original root and selected offset. */
+function assignPlace(frame: mut<Frame>, place: ExpressionId, type: TypeId, value: ExpressionId): void {
     design();
 }

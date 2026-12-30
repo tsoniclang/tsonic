@@ -17,7 +17,7 @@ export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location
     design();
 }
 
-/** [lld] At observe choose a copy, move, loan or pure selection. Keep backing and reborrow permission even when the native expression is short. A CopyValue from a read parameter of sum type copies the payload through copiedArm. Copying a pointer-bearing read carrier would retain the wrong representation. Take a guarded occupant through Frame.kept including an enclosing Keep. */
+/** [lld] At observe choose a copy, move, loan or pure selection. Keep backing and reborrow permission even when the native expression is short. A CopyValue from a read parameter of sum type copies the payload through copiedArm. Copying a pointer-bearing read carrier would retain the wrong representation. Take a guarded occupant through Frame.kept including an enclosing Keep. Only an actual Lend may request packedLoan at the proved final offset. SelectOnly retains the original root and offset. By-value operations use the logical packed load. */
 export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     design();
 }
@@ -32,7 +32,7 @@ export function location(reading: Reading, frame: mut<Frame>, place: Location): 
     design();
 }
 
-/** [lld] Use native field selection or indexed storage according to representation. */
+/** [lld] Use native field selection or indexed storage according to representation. Use storedField at a physical storage boundary. Continue a selected packed path with insideField or insideArray without loading intermediate aggregates. */
 export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, value: ExpressionId): ExpressionId {
     design();
 }

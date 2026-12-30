@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
+import type { mut, ImplicitlyCopyable } from "@platform/core";
 import type { SharedField } from "@core/bodies/expressions";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Frame } from "../frame/frame.js";

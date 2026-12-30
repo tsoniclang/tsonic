@@ -13,6 +13,7 @@ import { design } from "../../../design.js";
 import type { borrow, mut, owned, uint32, ImplicitlyCopyable } from "@platform/core";
 import type { Block } from "../../tree/block.js";
 import type { Statement } from "../../tree/statement.js";
+import type { PackedValue } from "../values/packed.js";
 import type { Home } from "./bindings.js";
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
@@ -25,6 +26,16 @@ import type { Type } from "../../tree/type.js";
 
 /** [lld] One host or device activation. Each generated frame owns its output independently. */
 export class Frame {
+    /** [lld] Retain the native root, byte offset and whole storage type for a packed load by its unique native expression id. Only projection and assignment use this local address information. */
+    packedValue(this: mut<Frame>, path: PackedValue): ExpressionId {
+        design();
+    }
+
+    /** [lld] A saved logical value or a different read has no association with the packed address of a prior operand. */
+    packed(this: Frame, value: ExpressionId): PackedValue | null {
+        design();
+    }
+
     /** [lld] Reserve a per-step Bool initially false. Assign the source condition at its position, before sealing that segment. A resumption chooses its arm by label without evaluating or reading the source again. */
     choice(this: mut<Frame>, test: ExpressionId): ExpressionId {
         design();

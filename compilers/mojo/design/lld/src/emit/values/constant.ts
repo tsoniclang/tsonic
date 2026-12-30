@@ -31,6 +31,7 @@ export function textPlace(frame: mut<Frame>, id: ConstantId, type: TypeId, value
     design();
 }
 
+/** [lld] A text loan without a module id uses its literal escape answer. A nonconfined text uses the real constantplace accessor even when no module declaration marked the text. */
 export function constantLoan(
     frame: mut<Frame>,
     program: Program,
