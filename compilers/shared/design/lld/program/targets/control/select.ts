@@ -3,7 +3,7 @@
  * Facts has no dependency on control. No partially built selection escapes.
  */
 import { design } from "../../../design.js";
-import type { ClosureId } from "../../../core/storage/key.js";
+import type { ClosureId, ModuleConstantId } from "../../../core/storage/key.js";
 import type { Input } from "../../../core/storage/signature.js";
 import type { borrow, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
@@ -32,6 +32,8 @@ export class Selection {
      * without an invocation. Use the closed capture slots in their declared
      * order. Each Input copies the slot type and content. Keep no loan of
      * program. A layout requires neither a host body nor a device call.
+     * Compute escapingConstants once from these facts and keep the
+     * answer for each module declaration with this selection.
      */
     constructor(program: Program, facts: owned<Facts>, bodies: owned<List<SelectedBody>>) {
         design();
@@ -47,6 +49,17 @@ export class Selection {
      * instances of this same closure.
      */
     environment(id: ClosureId): borrow<List<Input>, this> {
+        design();
+    }
+
+    /** [lld]
+     * Can a loan of this module constant reach a result, a field or
+     * outside code in this selection? Such a loan may outlive the
+     * activation that created it. A call that only reads the constant
+     * locally does not require that lifetime. Unused constants return
+     * false. Writers choose storage from this answer without tracing loans.
+     */
+    constantLoanEscapes(id: ModuleConstantId): boolean {
         design();
     }
 

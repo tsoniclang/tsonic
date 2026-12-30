@@ -543,10 +543,13 @@ export class SupportDetails implements ImplicitlyCopyable {
     readonly through: Run<Step, VerifiedPool>;
     readonly needsParent: boolean;
 
-    constructor(parent: SupportId | null, through: Run<Step, VerifiedPool>, needsParent: boolean) {
+    readonly reborrow: boolean;
+
+    constructor(parent: SupportId | null, through: Run<Step, VerifiedPool>, needsParent: boolean, reborrow: boolean) {
         this.parent = parent;
         this.through = through;
         this.needsParent = needsParent;
+        this.reborrow = reborrow;
     }
 }
 
@@ -557,6 +560,7 @@ export class Support implements ImplicitlyCopyable {
     readonly parent: SupportId | null;
     readonly through: Run<Step, VerifiedPool>;
     readonly needsParent: boolean;
+    readonly reborrow: boolean;
 
     // The original right, even when a later copy or forwarding slot has the value.
     readonly grant: OperationId | null;
@@ -575,6 +579,7 @@ export class Support implements ImplicitlyCopyable {
         this.parent = details.parent;
         this.through = details.through;
         this.needsParent = details.needsParent;
+        this.reborrow = details.reborrow;
     }
 }
 

@@ -1,3 +1,4 @@
+import { compoundStores, installedResults, stagedBindings, measuredBounds } from "./control/assignments.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { bodyClient, compileEntries, readBody } from "./bodies.mjs";
@@ -382,280 +383,20 @@ test("taking a return slot preserves the copy or move at the original read", () 
     }
 });
 
-test("a compound operator reads the previous value of its selected place before the right operand", () => {
-    const body = compile(`
-        class C {
-            n: int32;
-            constructor(n: int32) { this.n = n; }
-            static [operators.add](a: int32, b: C): int32 { return a + b.n; }
-        }
-        export function run(): int32 { let c = 1; const d = new C(2); c += d; return c + d; }
-    `)();
-    const store = body.named("store")[0].value;
-    assert.equal(store.condition, null);
-    const { old, saved } = store.previous;
-    assert.equal(api.phaseName(body.event(old).phase), "Observe");
-    assert.ok(store.place.handoff.phase < old.phase && old.phase < store.replace.phase);
-    const call = body.expression(store.value);
-    const first = body.expression(call.value.inputs[0]);
-    assert.equal(first.name, "read");
-    assert.deepEqual(first.value.root.value, saved);
-    assert.equal(api.bindingAt(body.sample, saved).mode.access.label, "Read");
-    assert.notDeepEqual(saved, store.place.place.root.value);
-});
+compoundStores(compile, () => api);
 
-test("a text extension keeps its old read distinct from an ordinary store", () => {
-    const body = compile(`export function run(s: string): string {
-        let text = ""; text = s; text += s; return text;
-    }`)();
-    const [plain, extension] = body.named("store").map(row => row.value);
-    assert.equal(plain.previous, null);
-    const { old, saved } = extension.previous;
-    assert.equal(api.phaseName(body.event(old).phase), "Observe");
-    const first = body.expression(body.expression(extension.value).value.parts[0]);
-    assert.deepEqual(first.value.root.value, saved);
-});
+installedResults(compile, () => api);
 
-test("a compound expression reads the retained previous operand once and produces a fresh value", () => {
-    const select = compile(`
-        class All { list: string; constructor(s: string) { this.list = s; } }
-        function g(): string { return "g"; }
-        export function run(s: string): string { let result = s; result += g(); return result; }
-        export function field(all: mut<All>, n: int32): void { all.list += \`\${n}\`; }
-    `);
-    for (const name of ["run", "field"]) {
-        const body = select(name);
-        const store = body.named("store")[0].value;
-        const joined = body.expression(store.value);
-        const first = joined.value.parts[0];
-        assert.ok(store.place.place);
-        assert.deepEqual(body.expression(first).value.root.value, store.previous.saved);
-        assert.equal(first.save, null);
-        assert.equal(joined.row.place, null);
-        assert.equal(store.value.place, null);
-        assert.equal(api.variantAccess(store.value.access), "MoveValue");
-    }
-});
+stagedBindings(compile, () => api);
 
-test("an update installs its own computed result and keeps no anonymous source", () => {
-    const body = compile(`export function run(x: mut<int32>, n: int32): void { x += n; }`)();
-    const update = body.named("update")[0].value;
-    const entries = api.cleanupOf(body.sample, true).entries;
-    const writes = entries.map(row => row.install).filter(Boolean);
-    assert.equal(writes.length, 1);
-    assert.deepEqual(writes[0].at, update.install);
-    assert.deepEqual(writes[0].destination, update.place.place);
-    assert.equal(writes[0].source, null);
-});
-
-test("a conditional store keeps its selection when the replacement cannot return", () => {
-    const select = compile(`
-        function stop(): never { throw new Error("stop"); }
-        export function run(x: int32 | null): int32 { let r = x; r ??= stop(); return r; }
-        export function flag(x: boolean): boolean { let r = x; r &&= stop(); return r; }
-    `);
-    for (const name of ["run", "flag"]) {
-        const body = select(name);
-        const store = body.named("store")[0].value;
-        assert.ok(store.condition);
-        assert.equal(api.bindingAt(body.sample, store.place.place.root.value).name, "r");
-        assert.deepEqual(store.place.place, body.expression(store.place).row.place);
-    }
-});
-
-test("an owned spread supplies the discarded part as well as the installed part", () => {
-    const body = compile(`
-        class A { n: int32; constructor(n: int32) { this.n = n; } }
-        export function run(): int32 {
-            const p = { a: new A(1), b: new A(2) };
-            const q = { ...move(p), b: new A(3) };
-            return q.a.n * 10 + q.b.n;
-        }
-    `)();
-    const groups = body.expressions
-        .filter(row => api.variantExpression(row.row.kind) === "Construct")
-        .flatMap(row => row.value.parts)
-        .filter(part => api.variantConstruction(part) === "FieldGroup");
-    assert.equal(groups.length, 1);
-    const { fields, parts } = groups[0].value;
-    assert.equal(fields.length, 1);
-    assert.equal(parts.length, 2);
-    assert.notDeepEqual(parts[0], parts[1]);
-    const cleanup = api.cleanupOf(body.sample, true);
-    const steps = cleanup.regions.flatMap(region => region?.form.value.ends ?? []);
-    assert.ok(
-        steps.some(
-            end =>
-                end.work.value.binding?.position === parts[1].position ||
-                end.work.value.value?.root?.value.position === parts[1].position,
-        ),
-    );
-});
-
-test("a borrowed interface delivery retains its constructed referent", () => {
-    const body = compile(`
-        interface Shape { area(): int32; }
-        class Rectangle implements Shape {
-            side: int32;
-            constructor(side: int32) { this.side = side; }
-            area(): int32 { return this.side * this.side; }
-        }
-        function size(s: Shape): int32 { return s.area(); }
-        export function run(): int32 { return size(new Rectangle(3)); }`)();
-    const cast = body.expressions.find(row => api.variantExpression(row.row.kind) === "Cast");
-    assert.ok(cast.value.delivery);
-    const operand = cast.value.value;
-    assert.equal(body.expression(operand).name, "call");
-    assert.equal(api.variantAccess(operand.access), "Lend");
-    assert.deepEqual(operand.save, operand.place.root.value);
-});
-
-test("a discarded owning result is saved for its end and an installed result for its replacement", () => {
-    const select = compile(`
-        class Token {
-            n: int32;
-            constructor(n: int32) { this.n = n; }
-            @drop end(this: mut<Token>): void { this.n = 0; }
-        }
-        function make(): Token { return new Token(1); }
-        export function run(): void { let list: Token[] = [make()]; list.pop(); }
-        export function discard(): void { make(); }
-        export function replace(value: mut<Token>): void { value = make(); }
-    `);
-    for (const name of ["run", "discard"]) {
-        const body = select(name);
-        const operand = body.statements.find(row => api.variantStatement(row.row.kind) === "Evaluate").value.value;
-        assert.equal(body.expression(operand).name, "call");
-        assert.ok(operand.save);
-        const cleanup = api.cleanupOf(body.sample, true);
-        const ends = cleanup.regions.flatMap(region => region?.form.value.ends ?? []);
-        assert.ok(ends.some(end => end.work.value.value?.root?.value.position === operand.save.position));
-        if (name === "run") {
-            const declaration = body.named("declare")[0].value;
-            const initial = declaration.initial;
-            assert.equal(initial.save, null);
-            const receiver = body.expression(initial).value.receiver;
-            assert.equal(api.bindingAt(body.sample, receiver).name, null);
-            assert.notDeepEqual(receiver, declaration.binding);
-            assert.ok(body.event(declaration.complete).reachable);
-            // A declaration supplies its own initial value. Only a replacement needs Install.
-            assert.equal(
-                cleanup.entries.some(entry => entry.install),
-                false,
-            );
-        }
-    }
-    const body = select("replace");
-    const store = body.named("store")[0].value;
-    const install = api.cleanupOf(body.sample, true).entries.find(entry => entry.install).install;
-    assert.equal(body.expression(store.value).name, "call");
-    assert.deepEqual(store.value.save, install.source.value);
-    assert.deepEqual(store.place.place, install.destination);
-});
-
-test("a computed address supplies the same saved root to the store and the displaced owner’s end", () => {
-    for (const nested of [false, true]) {
-        const body = compile(`
-            import { Block, edit } from "lang:storage";
-            import { unsafe } from "lang:unsafe";
-            class Item {
-                n: int32;
-                constructor(n: int32) { this.n = n; }
-                @drop end(this: mut<Item>): void { this.n = 0; }
-            }
-            type Row = { key: int32; value: Item };
-            type Outer = { row: Row };
-            export function run(data: mut<Block<${nested ? "Outer" : "Row"}>>, at: uint32, value: owned<Item>): void {
-                unsafe(() => edit(data, at))${nested ? ".row" : ""}.value = move(value);
-            }`)();
-        const store = body.named("store")[0].value;
-        const place = store.place.place;
-        let base = body.expression(store.place).value.base;
-        if (nested) {
-            base = body.expression(base).value.base;
-        }
-        assert.equal(body.expression(base).name, "call");
-        assert.equal(body.named("call").length, 1);
-        assert.equal(api.variantAccess(base.access), "SelectOnly");
-        assert.deepEqual(base.save, place.root.value);
-        assert.equal(base.observe.node.value.position, body.expression(base).position);
-        const end = api
-            .cleanupOf(body.sample, true)
-            .generals.flatMap(plan => plan.steps)
-            .filter(step => api.variantStep(step) === "Action" && api.variantWork(step.value.work) === "EndValue")
-            .map(step => step.value.work.value.value)
-            .find(location => location.root.value.position === base.save.position);
-        assert.deepEqual(end, place);
-    }
-});
-
-test("required list elements enter staging before either authored binding is acquired", () => {
-    const body = compile(`
-        class Item {
-            n: int32;
-            constructor(n: int32) { this.n = n; }
-            @drop end(this: mut<Item>): void { this.n = 0; }
-        }
-        export function run(xs: owned<Item[]>): int32 {
-            const [a, , c] = move(xs);
-            return a.n * 10 + c.n;
-        }`)();
-    const [pattern] = body.named("destructure");
-    const checks = body.named("bound").map(row => row.value);
-    assert.equal(pattern.value.parts.length, 3);
-    assert.equal(pattern.value.parts[1].binding, null);
-    assert.deepEqual(
-        checks.map(check => check.index),
-        [0, 2],
-    );
-    const stages = new Set();
-    for (const check of checks) {
-        const part = pattern.value.parts[check.index];
-        const { staged, binding, acquire } = check.delivery;
-        stages.add(staged.position);
-        assert.deepEqual(part.binding, staged);
-        assert.notDeepEqual(binding, staged);
-        assert.equal(api.bindingAt(body.sample, staged).name, null);
-        const target = api.bindingAt(body.sample, binding);
-        assert.equal(target.name, check.index === 0 ? "a" : "c");
-        assert.equal(target.declaration.position, pattern.position);
-        assert.equal(api.phaseName(body.event(acquire).phase), "Acquire");
-        assert.ok(check.check.phase < acquire.phase);
-    }
-    assert.equal(stages.size, 2);
-});
-
-test("lending a new value saves the owned backing at its construction, including an immediate mutable capture", () => {
-    const closure = compile(`
-        function change(k: mut<() => void>): void { k(); }
-        export function run(): int32 {
-            let n = 1;
-            change((): void => { n = 2; });
-            return n;
-        }`)();
-    const input = closure.named("call")[0].value.inputs[0];
-    assert.equal(api.variantExpression(closure.expression(input).row.kind), "FunctionValue");
-    assert.equal(api.variantAccess(input.access), "Lend");
-    assert.deepEqual(input.save, input.place.root.value);
-    assert.deepEqual(input.save, input.wholeBacking.root.value);
-    const capture = closure.expression(input).value.captures[0];
-    assert.equal(capture.save, null);
-    assert.equal(api.bindingAt(closure.sample, capture.place.root.value).name, "n");
-
-    const values = compile(`
-        class Point { x: int32; constructor() { this.x = 1; } }
-        function touch(p: Point): void { const n = p.x; }
-        function make(): Point { return new Point(); }
-        export function run(): void { let p = new Point(); touch(p); touch(new Point()); touch(make()); }`)();
-    const inputs = values.named("call").flatMap(row => row.value.inputs);
-    assert.equal(inputs.length, 3);
-    assert.equal(inputs[0].save, null);
-    for (const use of inputs.slice(1)) {
-        assert.equal(api.variantAccess(use.access), "Lend");
-        assert.deepEqual(use.save, use.wholeBacking.root.value);
-        assert.deepEqual(use.save, use.place.root.value);
-    }
-});
+function directRead(body, use, next, handoff) {
+    assert.equal(api.variantAccess(use.access), "CopyValue");
+    assert.equal(use.save, null);
+    assert.deepEqual(use.observe.node.value, use.expression);
+    assert.ok(body.event(use.observe).reachable);
+    assert.ok(body.expression(use).row.site.end <= body.expression(next).row.site.start);
+    assert.deepEqual(use.handoff, handoff);
+}
 
 test("a changed source stays observed before the handoff to a later call", () => {
     const body = compile(`
@@ -671,7 +412,7 @@ export function run(input: int32): int32 {
     assert.notDeepEqual(first.observe, second.observe);
     assert.equal(body.expression(first).name, "read");
     assert.equal(first.last, false);
-    assert.ok(first.save);
+    directRead(body, first, second, call.value.handoff);
     assert.notDeepEqual(first.observe, first.handoff);
 });
 
@@ -685,11 +426,9 @@ export function field(x: mut<Box>): int32 { return x.n + change(x.n); }`);
     for (const name of ["run", "field"]) {
         const body = select(name);
         const row = name === "run" ? body.named("store")[0] : body.named("return")[0];
-        const { left, right } = body.expression(row.value.value).value;
-        assert.equal(api.variantAccess(left.access), "CopyValue");
-        assert.ok(left.save);
-        assert.notDeepEqual(left.save, left.place.root.value);
-        assert.equal(api.bindingAt(body.sample, left.save).name, null);
+        const { left, right, compute } = body.expression(row.value.value).value;
+        directRead(body, left, right, compute);
+        assert.deepEqual(right.handoff, compute);
         assert.equal(body.expression(right).name, "call");
         assert.equal(right.save, null);
     }
@@ -706,69 +445,15 @@ function three(a: owned<int32>, b: owned<int32>, c: owned<int32>): int32 { retur
 export function run(x: mut<int32>): int32 { return three(x, x, change(x)); }`)();
     const call = body.expression(body.named("return")[0].value.value);
     const [a, b, c] = call.value.inputs;
-    assert.ok(a.save);
-    assert.ok(b.save);
-    assert.notDeepEqual(a.save, b.save);
+    assert.deepEqual(calls(body, call), ["change(x)", "three(x, x, change(x))"]);
+    directRead(body, a, b, call.value.handoff);
+    directRead(body, b, c, call.value.handoff);
+    assert.deepEqual(a.place.root, b.place.root);
+    assert.notDeepEqual(a.observe, b.observe);
     assert.equal(c.save, null);
 });
 
-function checkMeasurement(body, event, base, selector) {
-    assert.equal(api.variantCheck(event.check), "BoundCheck");
-    const bound = event.check.value;
-    assert.equal(api.variantLimit(bound.length), "MeasuredLength");
-    const measured = bound.length.value;
-    assert.deepEqual(measured.base, base.expression);
-    assert.deepEqual(measured.at.node, event.point.node);
-    assert.ok(measured.at.phase < event.point.phase);
-    assert.equal(api.phaseName(body.event(measured.at).phase), "Invoke");
-    assert.deepEqual(measured.binding.owner, base.expression.owner);
-    assert.equal(api.variantLimit(bound.index), "Location");
-    assert.deepEqual(bound.index.value.path, []);
-    assert.deepEqual(bound.index.value.root.value, selector.save);
-    assert.notDeepEqual(measured.binding, selector.save);
-    assert.deepEqual(selector.observe.node.value, selector.expression);
-}
-
-test("an effectful selector supplies one saved index before the measured bound", () => {
-    const body = compile(`
-function position(i: mut<uint32>): uint32 { i += 1; return i; }
-export function run(xs: int32[], i: mut<uint32>): int32 { return xs[position(i)]; }`)();
-    const projection = body.named("projection").find(row => row.value.part.value.bounds);
-    const part = projection.value.part.value;
-    assert.equal(body.expression(part.selector).name, "call");
-    assert.equal(body.named("call").length, 1);
-    checkMeasurement(body, body.event(part.bounds), projection.value.base, part.selector);
-});
-
-test("insertion retains its index through the last argument and measures its receiver once", () => {
-    const body = compile(`
-function value(i: mut<uint32>): int32 { i += 1; return 4; }
-export function run(xs: mut<int32[]>, i: mut<uint32>): void { xs.insert(i, value(i)); }`)();
-    const insert = body.named("call").find(row => row.value.inputs.length === 3);
-    const [base, index, value] = insert.value.inputs;
-    assert.equal(body.expression(value).name, "call");
-    const checks = insert.events.filter(event => event.check !== null);
-    assert.equal(checks.length, 1);
-    checkMeasurement(body, checks[0], base, index);
-});
-
-test("an indexed loan retains its selector and the bound belongs to its projection", () => {
-    const body = compile(`
-function get(n: int32): int32 { return n; }
-export function run(xs: int32[], i: uint32): int32 { return get(xs[i]); }`)();
-    const input = body.named("call")[0].value.inputs[0];
-    const projection = body.expression(input);
-    assert.equal(projection.name, "projection");
-    const element = projection.value.part.value;
-    assert.equal(body.expression(element.selector).name, "read");
-    const check = body.event(element.bounds);
-    assert.ok(check.check);
-    checkMeasurement(body, check, projection.value.base, element.selector);
-    assert.ok(api.hasFailure(check));
-    assert.equal(projection.events.filter(event => event.check !== null).length, 1);
-    assert.ok(input.selectors.length > 0 || input.place?.path.length > 0);
-    assert.notDeepEqual(input.observe, input.handoff);
-});
+measuredBounds(compile, () => api);
 
 test("returning an owned value hands it to the return statement", () => {
     const body = compile("export function run(x: owned<string>): string { return move(x); }")();

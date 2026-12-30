@@ -1,3 +1,4 @@
+import { stateFacts } from "../../../bootstrap/statements.mjs";
 import { inlineDeclarations } from "../build.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -318,5 +319,97 @@ export function platformContracts(client, compile, whole, range, use) {
         compile(entry, { native: native.replace("owned<Payload>", "Payload"), named, refused: ["EXTERNAL02"] });
         rules.file.inputs[0].escapes = "no";
         compile(entry, { native, named, refused: ["EXTERNAL02"] });
+    });
+}
+
+export function nativeAddressInputs(client, whole) {
+    test("a native reader offers a loan or the exact raw address at the same input", () => {
+        const api = client();
+        function choose(expression) {
+            const project = api.createProject(false);
+            api.limitSource(project, 4, 100000, 10000, 100);
+            api.limitAnalysis(project, 128, 1000000, 100);
+            api.limitEvaluation(project, 1000, 64, 10000);
+            const entry = `import { Address } from "./native.ts";
+            import { bind, Record } from "sys";
+            export function run(p: Address<uint64>, r: Record): void { ${expression}; }`;
+            api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+            api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
+            api.addModule(project, "app", "entry.ts", Buffer.from(entry));
+            api.addRoot(project, "app", "entry.ts");
+            const text =
+                "export declare class Address<T extends Plain> implements Copy { cast<U extends Plain>(): Address<U>; }";
+            const types = [{ takes: "any" }];
+            api.addModule(
+                project,
+                "app",
+                "native.ts",
+                Buffer.from(
+                    inlineDeclarations(text, [
+                        {
+                            name: "Address",
+                            id: "p",
+                            facts: {
+                                runtime: "pointer.Pointer",
+                                category: "handle",
+                                identity: true,
+                                types: [{ takes: "any", storage: "absent" }],
+                            },
+                        },
+                        {
+                            name: "Address.cast",
+                            id: "c",
+                            facts: {
+                                ...whole,
+                                reenters: false,
+                                runtime: "pointer.cast",
+                                types,
+                                receiver: {},
+                                inputs: [],
+                            },
+                        },
+                    ]),
+                ),
+            );
+            api.mapModule(project, "app", "sys", "system", "m");
+            api.describeModule(project, "system", "m", "sys", "1");
+            api.referSource(project, "Local", "app", "native.ts", "Address");
+            api.declareType(project, "r", "Record", "sockaddr", "export declare class Record implements Copy, Plain");
+            api.stateFact(project, "r", "whole", 0, "category", "value");
+            api.declareMember(project, "r.family", "family", "family: uint16;");
+            for (const [id, type] of [
+                ["loan", "Record"],
+                ["raw", "Local<Record>"],
+            ]) {
+                api.declareItem(
+                    project,
+                    id,
+                    "bind",
+                    "bind",
+                    "export declare function bind(value: " + type + "): void;",
+                );
+                stateFacts(api, project, id, {
+                    ...whole,
+                    reenters: false,
+                    requires: { text: "Supply a live record." },
+                    inputs: [{ escapes: "no" }],
+                });
+            }
+            const result = api.checkSource(project);
+            assert.equal(result.issue, null);
+            return result;
+        }
+        for (const arg of ["r", "p.cast<Record>()"]) {
+            const accepted = choose("unsafe(() => bind(" + arg + "))");
+            assert.ok(accepted.assembly?.program, JSON.stringify(accepted.diagnostics));
+            assert.deepEqual(
+                choose("bind(" + arg + ")").diagnostics.map(row => row.code),
+                ["UNSAFE01"],
+            );
+        }
+        assert.deepEqual(
+            choose("unsafe(() => bind(p))").diagnostics.map(row => row.code),
+            ["CALL03"],
+        );
     });
 }

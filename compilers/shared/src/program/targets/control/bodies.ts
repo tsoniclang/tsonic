@@ -2,7 +2,7 @@ import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { appendNumber } from "../../../base/text/digits.js";
 import { appendText, createText, finishText } from "../../../platform/unicode.js";
 import type { DeviceSupplier } from "../selection/demand.js";
-import type { StorageNeeds } from "../selection/storage.js";
+import type { LoanNeeds, StorageNeeds } from "../selection/storage.js";
 import { Error, is, move } from "../../../platform/core.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
 import { createList, type List, rowAt, rowCount } from "../../../platform/list.js";
@@ -51,7 +51,13 @@ export type Domain = Host | Device;
 
 export class Ordinary implements ImplicitlyCopyable {}
 
-export class Task implements ImplicitlyCopyable {}
+export class Task implements ImplicitlyCopyable {
+    readonly prefix: StatementRef | Point | null;
+
+    constructor(prefix: StatementRef | Point | null) {
+        this.prefix = prefix;
+    }
+}
 
 export class SequenceBody implements ImplicitlyCopyable {}
 
@@ -335,15 +341,17 @@ export class Sharing implements ImplicitlyCopyable {
     readonly changedAfterCapture: boolean;
     readonly replacesInput: boolean;
     readonly storedLoan: boolean;
+    readonly interfaceLoan: boolean;
     constructor(
         addressRequired: boolean,
         captured: boolean,
         changedAfterCapture: boolean,
         replacesInput: boolean,
-        storedLoan: boolean,
+        loans: LoanNeeds | null,
     ) {
         this.replacesInput = replacesInput;
-        this.storedLoan = storedLoan;
+        this.storedLoan = loans !== null && loans.stored;
+        this.interfaceLoan = loans !== null && loans.interfaceLoan;
         this.addressRequired = addressRequired;
         this.sharedCell = captured && changedAfterCapture;
         this.captured = captured;
@@ -351,16 +359,26 @@ export class Sharing implements ImplicitlyCopyable {
     }
 }
 
-export class Lifetime implements ImplicitlyCopyable {
+export class Occupancy implements ImplicitlyCopyable {
     readonly conditional: boolean;
     readonly partial: boolean;
+    readonly movesOutOfCapture: boolean;
+
+    constructor(conditional: boolean, partial: boolean, movesOutOfCapture: boolean) {
+        this.conditional = conditional;
+        this.partial = partial;
+        this.movesOutOfCapture = movesOutOfCapture;
+    }
+}
+
+export class Lifetime implements ImplicitlyCopyable {
+    readonly occupancy: Occupancy;
     readonly suspended: boolean;
     readonly escapes: boolean;
     readonly directCallOnly: boolean;
-    constructor(conditional: boolean, partial: boolean, suspended: boolean, escapes: boolean, directCallOnly: boolean) {
+    constructor(occupancy: Occupancy, suspended: boolean, escapes: boolean, directCallOnly: boolean) {
         this.directCallOnly = directCallOnly;
-        this.conditional = conditional;
-        this.partial = partial;
+        this.occupancy = occupancy;
         this.suspended = suspended;
         this.escapes = escapes;
     }
@@ -370,11 +388,13 @@ export class Storage {
     readonly addressRequired: boolean;
     readonly replacesInput: boolean;
     readonly storedLoan: boolean;
+    readonly interfaceLoan: boolean;
     readonly sharedCell: boolean;
     readonly captured: boolean;
     readonly changedAfterCapture: boolean;
     readonly conditional: boolean;
     readonly partial: boolean;
+    readonly movesOutOfCapture: boolean;
     readonly suspended: boolean;
     readonly escapes: boolean;
     readonly directCallOnly: boolean;
@@ -395,11 +415,13 @@ export class Storage {
         this.addressRequired = sharing.addressRequired;
         this.replacesInput = sharing.replacesInput;
         this.storedLoan = sharing.storedLoan;
+        this.interfaceLoan = sharing.interfaceLoan;
         this.sharedCell = sharing.sharedCell;
         this.captured = sharing.captured;
         this.changedAfterCapture = sharing.changedAfterCapture;
-        this.conditional = lifetime.conditional;
-        this.partial = lifetime.partial;
+        this.conditional = lifetime.occupancy.conditional;
+        this.partial = lifetime.occupancy.partial;
+        this.movesOutOfCapture = lifetime.occupancy.movesOutOfCapture;
         this.suspended = lifetime.suspended;
         this.escapes = lifetime.escapes;
         this.directCallOnly = lifetime.directCallOnly;

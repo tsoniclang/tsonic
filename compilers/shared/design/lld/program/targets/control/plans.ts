@@ -20,7 +20,8 @@ import type { CleanupPlan } from "./projection.js";
  * lexical exit and the destination owner's exit. The entry owns a single
  * installation. Both the successful and failed old end lead to it before
  * any handler can observe the destination.
- * A plain initialization cannot displace an owner. Apply the changes
+ * A plain initialization leaves no work for a prior occupant, even
+ * on repeated evaluation of the same temporary. Apply the changes
  * of its verified installation on the normal completion of the named
  * install, before any subsequent change group or temporary end. Use
  * Path with an entry even when no scopes are crossed if changes survive.
@@ -38,7 +39,9 @@ import type { CleanupPlan } from "./projection.js";
  * its root to the value being ended.
  * Bind InstallValue.source to the selected saved value or constant.
  * Use null only for a result computed within this same operation and
- * consumed solely by its install. Prove that correspondence on each
+ * consumed solely by its install. This includes the unique Store.value
+ * when Homes.computed proves immediate installation on every route.
+ * Prove that correspondence on each
  * path to Install, including residual work after a failed end. Preserve
  * a binding needed for another use, loan support or suspension. Missing
  * or ambiguous origin prevents publication.
@@ -74,6 +77,9 @@ import type { CleanupPlan } from "./projection.js";
  * A continued start reaches its own first entry only after preceding
  * work, including the end of a traversal cursor before its source and the
  * resumption of an outer transfer after finalizer cleanup.
+ * For each Select use its bound continuation as Guarded.join. For
+ * a conditional end this is both the skipped path and the successful
+ * end's successor. Record null at the end of the local plan.
  * Sample entry guards before changes. Test each unless against its group's
  * pre-change state. Keep changes specific to a retained action in Action.before
  * or OrderedEnd.before. Clear the consumed duty before calling an end.

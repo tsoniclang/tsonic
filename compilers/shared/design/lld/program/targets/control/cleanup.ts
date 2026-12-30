@@ -153,7 +153,15 @@ export class Guarded implements ImplicitlyCopyable {
     /** [lld] Local successor on false, skipping the omitted work and its changes. */
     readonly no: StepRef | null;
 
-    constructor(sample: Guard, yes: StepRef | null, no: StepRef | null) {
+    /** [lld]
+     * Shared local continuation supplied to both arms on success. Stop
+     * each arm before this step and emit it once after the choice. Either
+     * arm can start here. Null means no common step in this plan before
+     * Entry.success. A failure follows its own departure instead.
+     */
+    readonly join: StepRef | null;
+
+    constructor(sample: Guard, yes: StepRef | null, no: StepRef | null, join: StepRef | null) {
         design();
     }
 }
@@ -187,7 +195,8 @@ export class InstallValue {
     /** [lld]
      * Saved replacement or a constant. Null denotes the value just
      * computed by this operation for its own install, such as the result
-     * of Update.compute. Preserve that value across the old end and
+     * of Update.compute, or a Store.value installed directly without
+     * an intervening end. Preserve a computed update across the old end and
      * install it exactly once on either outcome. Never recompute it.
      */
     readonly source: BindingRef | ConstantId | null;

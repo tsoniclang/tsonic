@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { selection } from "../readings.mjs";
+
+function statement(api, body, index) {
+    const root = api.textStatement(body, body.root).kind.value;
+    return api.textStatement(body, root.children[index]);
+}
+
+function immediateStore(api, body, index) {
+    const row = statement(api, body, index);
+    assert.equal(api.variantStatement(row.kind), "Store");
+    const store = row.kind.value;
+    assert.equal(store.value.save, null);
+    const at = row.events.find(event => event.point.phase === store.replace.phase);
+    const key = at.outcomes.value.replacement;
+    for (const projection of [api.textCleanup, api.textFullCleanup]) {
+        const install = projection(body).entries[key.position].install;
+        assert.deepEqual(install.at, store.install);
+        assert.equal(install.source, null);
+    }
+}
+
+function result(api, body) {
+    const returned = statement(api, body, 0).kind.value.value;
+    return api.textExpression(body, returned.expression).kind;
+}
+
+export function directOperands(api) {
+    const source = `
+        class Box {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            half(this: Box): int32 { return this.n; }
+            sum(this: Box): int32 { return this.half() + this.half(); }
+        }
+        export function run(x: int32): int32 {
+            let total: int32 = 1;
+            total = total + x;
+            return new Box(total).sum();
+        }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    immediateStore(api, api.textBody(selected, "run", null), 1);
+    immediateStore(api, api.textMethod(selected, "constructor", null), 0);
+    const body = api.textMethod(selected, "sum", null);
+    const sum = result(api, body);
+    assert.equal(api.variantExpression(sum), "Scalar");
+    const { left, right, compute } = sum.value;
+    assert.notDeepEqual(left.expression, right.expression);
+    for (const operand of [left, right]) {
+        const call = api.textExpression(body, operand.expression);
+        assert.equal(api.variantExpression(call.kind), "Call");
+        assert.equal(operand.save, null);
+        assert.deepEqual(operand.handoff, compute);
+    }
+}
+
+export function lentOperand(api) {
+    for (const input of ["Path", "owned<Path>"]) {
+        const source = `
+            class Path {
+                n: int32;
+                constructor(n: int32) { this.n = n; }
+                copy(this: Path): Path { return new Path(this.n); }
+            }
+            function open(path: ${input}): int32 { return path.n; }
+            export function run(path: Path): int32 { return open(path.copy()); }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const call = result(api, body);
+        assert.equal(api.variantExpression(call), "Call");
+        const [arg] = call.value.inputs;
+        assert.equal(arg.save === null, input === "owned<Path>", input);
+        if (input === "Path") {
+            assert.deepEqual(arg.save, arg.wholeBacking.root.value);
+        }
+    }
+}
+
+export function strictArguments(api) {
+    const indices = Array.from({ length: 32 }, (_, i) => i);
+    const parameters = indices.map(i => "value" + i + ": owned<int32>").join(", ");
+    const argumentsInOrder = indices.map(i => "piece(" + i + ")").join(", ");
+    const source = `
+        function piece(x: owned<int32>): int32 { return x; }
+        function combine(${parameters}): int32 { return value0; }
+        export function run(): int32 { return combine(${argumentsInOrder}); }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    const { inputs } = result(api, body).value;
+    assert.equal(inputs.length, indices.length);
+    for (const i of indices) {
+        const use = inputs[i];
+        assert.equal(api.variantExpression(api.textExpression(body, use.expression).kind), "Call");
+        assert.equal(use.save, null, "piece " + i);
+    }
+}
+
+export function preservedOperand(api) {
+    const source = `import { started } from "./boundary";
+        function* pending(): Sequence<int32> { yield 1; }
+        function next(fail: boolean): int32 {
+            if (fail) { throw new Error("next"); }
+            return 1;
+        }
+        function consume(value: owned<Sequence<int32>>, n: owned<int32>): int32 { return n; }
+        export function run(fail: boolean): int32 { return consume(started(pending()), next(fail)); }
+    `;
+    const selected = selection(api, { library: true, boundary: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    const [owner, other] = result(api, body).value.inputs;
+    assert.equal(api.textExpression(body, other.expression).kind.value.target.fails, true);
+    assert.ok(owner.save, "failure of the next argument must end the first");
+}

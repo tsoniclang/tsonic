@@ -17,6 +17,7 @@ import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import type { borrow, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Facts } from "../selection/facts.js";
+import type { Outline } from "../../rows/outline.js";
 import type { Initializations } from "./exits.js";
 
 /** [lld]
@@ -30,6 +31,12 @@ export class SlotState {
     changed: boolean;
     conditional: boolean;
     partial: boolean;
+    /** [lld]
+     * Mark an owned CaptureSlot on a verified consuming Take of its
+     * whole occupant. Include both a direct slot and its unprojected
+     * place. Exclude reads, loans, writes, cleanup and proper parts.
+     */
+    takesWholeCapture: boolean;
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;
@@ -39,6 +46,15 @@ export class SlotState {
     backing: boolean;
 
     constructor() {
+        design();
+    }
+
+    /** [lld]
+     * Require one demand with no competing right, backing, conditional
+     * presence, partial use, capture, escape or suspension. This only
+     * admits the interval proof. It does not establish the consumer.
+     */
+    direct(): boolean {
         design();
     }
 }
@@ -53,6 +69,8 @@ export class Homes {
     readonly initial: Initializations;
     /** [lld] Number of verified value uses of each slot, excluding puts. */
     readonly consumers: Uint32Vector;
+    /** [lld] One operation order for cleanup supplies, reads, handoffs and updates. */
+    readonly outline: Outline;
 
     /** [lld]
      * Index scope and slot identities once, rejecting duplicate locals.
@@ -84,6 +102,12 @@ export class Homes {
      * a single-use temporary with no capture, suspension or backing duty.
      * Require the verified maker and write, in order at the same occurrence
      * or joined at the child's exact acquisition point.
+     * For Store.value also admit the exact child of an unconditional
+     * store with no previous operand. Its only consumer must be the
+     * checked write. Prove the interval from the maker to that write.
+     * Require every reached replacement route to start with its Install,
+     * with no end, selection or other work before it. Preserve the named
+     * source on all routes if any one needs it, including after a failed end.
      */
     computed(write: OperationId): boolean {
         design();

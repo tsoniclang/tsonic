@@ -351,7 +351,7 @@ export function transfer(): boolean {
     let after = new Ways();
     kept.project(before, after);
     const uses = new Uses(body, kept);
-    const result = tidy(body, kept, uses, stamps);
+    const result = tidy(body, kept, uses, stamps, null);
     const tree = result.structure();
     const last = new Id<OperationRow>(1);
     return (
@@ -446,9 +446,9 @@ export function conditional(yes: boolean, effect: boolean): boolean {
     }
     kept.choose(new Id<OperationRow>(effect ? 1 : 0), 0, yes);
     const uses = new Uses(body, kept);
-    const first = tidy(body, kept, uses, stamps);
+    const first = tidy(body, kept, uses, stamps, null);
     const all = allOf(first);
     const again = new Uses(first, all);
-    const second = tidy(first, all, again, stamps);
+    const second = tidy(first, all, again, stamps, null);
     return chosen(first.structure(), yes, effect) && chosen(second.structure(), yes, effect);
 }

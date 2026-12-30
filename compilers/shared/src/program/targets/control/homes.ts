@@ -11,6 +11,8 @@ import {
     Install,
     RunEnd,
     type Release,
+    Start,
+    Possible,
     type Frame,
     Replace,
     type Support as ProofSupport,
@@ -37,6 +39,7 @@ import {
     ScopeRef,
     StatementRef,
     sameNode,
+    samePoint,
 } from "../../../core/bodies/structure.js";
 import { PointUses } from "../../../core/bodies/uses.js";
 import { Use, slotOf, useEnd, usePut, useTake, type Verified } from "../../../core/bodies/verified.js";
@@ -50,7 +53,8 @@ import { CaptureSlot, InputSlot, isResult, isTemporary, Slot, type SlotId } from
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Facts } from "../selection/facts.js";
-import { endedSlot } from "./storage.js";
+import { Outline } from "../../rows/outline.js";
+import { endedSlot, requiresSave } from "./storage.js";
 
 // The typed tree lists every slot, including unnamed verification storage.
 // Count an actual producer, never the presence of a binding row.
@@ -108,6 +112,59 @@ function internalValue(code: Verified, points: PointUses, makers: Fillers, write
         ? rowAt(rowAt(tree.statements, node.position).site.phases, at.phase)
         : rowAt(rowAt(tree.expressions, node.position).site.phases, at.phase);
     return is<Acquire>(phase) && sameNode(node, take.node) && at.phase === take.phase;
+}
+
+// A single write can have several routes through a finalizer. An end
+// or test before Install on any one route rules out a direct operand.
+function immediateStores(code: Verified): Uint32Vector {
+    let stores = zeros(code.body.operationCount());
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const id = new Id<Start>(i);
+        const at = code.start(id).site;
+        const answer = code.answer(id);
+        if (!is<Replace>(at) || !is<Possible>(answer) || stores.at(at.write.position) === 2) {
+            continue;
+        }
+        const first = code.route(answer.route).first;
+        const work = first === null ? null : code.action(first).work;
+        const immediate = is<Install>(work) && work.write.same(at.write);
+        stores.replace(at.write.position, immediate ? 1 : 2);
+    }
+    return move(stores);
+}
+
+function directStore(
+    code: Verified,
+    points: PointUses,
+    outline: Outline,
+    maker: OperationId | null,
+    write: OperationId,
+): boolean {
+    if (maker === null || !code.reached(maker) || !code.reached(write)) {
+        return false;
+    }
+    const tree = code.body.structure();
+    const from = tree.link(maker).point;
+    const child = from.node;
+    const at = tree.link(write).point;
+    const parent = at.node;
+    if (!is<ExpressionRef>(child) || !is<StatementRef>(parent)) {
+        return false;
+    }
+    const row = rowAt(tree.statements, parent.position);
+    const operand = points.edge(child);
+    return (
+        is<Store<Child>>(row.kind) &&
+        row.kind.condition === null &&
+        row.kind.previous === null &&
+        sameNode(row.kind.value.expression, child) &&
+        samePoint(row.kind.install, at) &&
+        samePoint(operand.take, row.kind.replace) &&
+        operand.decision === null &&
+        operand.convert === null &&
+        from.phase <= points.observed(child).phase &&
+        !requiresSave(code, outline, maker, write, null)
+    );
 }
 
 function supplies(code: Verified, counts: Uint32Vector, states: List<SlotState>, marks: mut<Uint32Vector>): void {
@@ -204,6 +261,7 @@ export class SlotState {
     changed: boolean;
     conditional: boolean;
     partial: boolean;
+    takesWholeCapture: boolean;
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;
@@ -217,6 +275,7 @@ export class SlotState {
         this.changed = false;
         this.conditional = false;
         this.partial = false;
+        this.takesWholeCapture = false;
         this.suspended = false;
         this.advance = null;
         this.escapes = false;
@@ -224,6 +283,19 @@ export class SlotState {
         this.rights = createList<ProofSupport>();
         this.demands = 0;
         this.backing = false;
+    }
+
+    direct(): boolean {
+        return (
+            this.demands === 1 &&
+            !this.conditional &&
+            !this.partial &&
+            !this.backing &&
+            !this.captured &&
+            !this.escapes &&
+            !this.suspended &&
+            rowCount(this.rights) === 0
+        );
     }
 }
 
@@ -293,12 +365,15 @@ function storageFacts(
             counts.replace(source.position, count + 1);
         }
         const subject = use.subject;
-        if (
-            is<Id<Place>>(subject) &&
-            code.body.place(subject).steps.count !== 0 &&
-            (use.action.same(useTake) || use.action.same(useEnd))
-        ) {
-            editRow(states, source.position).partial = true;
+        if (is<Id<Place>>(subject) && code.body.place(subject).steps.count !== 0) {
+            if (use.action.same(useTake) || use.action.same(useEnd)) {
+                editRow(states, source.position).partial = true;
+            }
+        } else if (use.action.same(useTake) && use.access.owned()) {
+            const slot = code.body.slot(source);
+            if (is<CaptureSlot>(slot.role) && slot.content.owned()) {
+                editRow(states, source.position).takesWholeCapture = true;
+            }
         }
     }
     for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {
@@ -402,6 +477,7 @@ export class Homes {
     readonly scopes: Uint32Vector;
     readonly initial: Initializations;
     readonly consumers: Uint32Vector;
+    readonly outline: Outline;
     private readonly states: List<SlotState>;
     private readonly counters: Uint32Vector;
     private readonly marks: Uint32Vector;
@@ -448,6 +524,8 @@ export class Homes {
         }
 
         const initial = new Initializations(code);
+        const immediate = immediateStores(code);
+        const outline = new Outline(code.body);
         let computed = zeros(code.body.operationCount());
         let marks = zeros(code.body.slotCount());
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
@@ -476,7 +554,10 @@ export class Homes {
                         !state.backing &&
                         !state.captured &&
                         isTemporary(code.body.slot(value)) &&
-                        internalValue(code, points, makers, work.write, value)
+                        (internalValue(code, points, makers, work.write, value) ||
+                            (immediate.at(work.write.position) === 1 &&
+                                state.direct() &&
+                                directStore(code, points, outline, makers.source(value), work.write)))
                     ) {
                         computed.replace(work.write.position, 1);
                     } else {
@@ -497,6 +578,7 @@ export class Homes {
         this.states = move(states);
         this.counters = move(counters);
         this.initial = move(initial);
+        this.outline = move(outline);
         this.writes = move(computed);
         this.marks = move(marks);
     }

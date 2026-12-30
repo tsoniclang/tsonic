@@ -4,23 +4,38 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
 import { compare } from "../../cases/comparison/compare.mjs";
-import { rejectChangedStart } from "./access-damage.mjs";
-import { compareCalls } from "./call-order.mjs";
+import { rejectChangedStart } from "./readings/access-damage.mjs";
+import { compareCalls } from "./execution/call-order.mjs";
+import { captureMoves } from "./capture-moves.mjs";
 import { discardedResults } from "./discarded.mjs";
 import { finalizerStorage, protectedOffers, terminalTransfers } from "./finalizer.mjs";
 import { relay } from "./relay.mjs";
-import { compareConditionalEnd, compareScope, rejectHiddenEnd } from "./scope-order.mjs";
-import { compareFlow, compareWaitingReturns } from "./flow-order.mjs";
-import { compareStores } from "./store-order.mjs";
-import { storeCases } from "./store-cases.mjs";
+import { compareConditionalEnd, compareScope, rejectHiddenEnd } from "./execution/scope-order.mjs";
+import { compareFlow, compareWaitingReturns } from "./execution/flow-order.mjs";
+import { compareStores } from "./execution/store-order.mjs";
+import { storeCases } from "./execution/store-cases.mjs";
 import { build, outcomeOf } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
+import {
+    inputReplacement,
+    captureWrites,
+    narrowedAddress,
+    mutableAddresses,
+    indirectAddresses,
+    retainedAddresses,
+    returnedAddresses,
+    capturedAddress,
+    syntheticActivation,
+    projectedChanges,
+    entryHomes,
+} from "./readings/storage.mjs";
 import {
     accountReadings,
     traversalStorage,
     conditionalStorage,
     awaitedAccess,
     armInstalls,
+    repeatedTest,
     inputConversions,
     decidedTests,
     emptyArms,
@@ -29,29 +44,29 @@ import {
     callablePairs,
     presentConversions,
     switchSubjects,
-    captureWrites,
-    narrowedAddress,
-    mutableAddresses,
-    indirectAddresses,
-    retainedAddresses,
-    returnedAddresses,
-    capturedAddress,
     closureUses,
     closureExecutors,
     compileBodyClient,
-    projectedChanges,
-    syntheticActivation,
-    entryHomes,
     entryReachability,
     acquiredReads,
     indexedReading,
-    inputReplacement,
     nestedReading,
 } from "./readings.mjs";
-import { include, measure, summary, totals } from "./counts.mjs";
-import { missingDeparture } from "./outcomes.mjs";
+import { include, measure, summary, totals } from "./readings/counts.mjs";
+import { taskPrefixes, prefixCases } from "./readings/task-prefix.mjs";
+import { missingDeparture } from "./readings/outcomes.mjs";
+import { directOperands, lentOperand, preservedOperand, strictArguments } from "./readings/operands.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
-import { sliceBacking, storedExternal, storedFields, storedOrigins, storedProjection } from "./stored-loans.mjs";
+import {
+    constantLoans,
+    interfaceLoans,
+    savedBase,
+    sliceBacking,
+    storedExternal,
+    storedFields,
+    storedOrigins,
+    storedProjection,
+} from "./stored-loans.mjs";
 import { receiverCompletion, receiverReplacement, mixedReceivers } from "./receivers.mjs";
 import { checkTraversal, cursorDecisions, traversals } from "./traversal.mjs";
 
@@ -121,6 +136,10 @@ test("every admitted root publishes both cleanup projections in each reached dom
     // report, and a bad library must not suppress the other library results.
     await context.test("library comparisons", t => record(clients, comparisons(), "libraries", folder, t));
     await context.test("corpus", t => record(clients, corpus(), "corpus", folder, t));
+    await context.test("use direct operands at immediate stores and strict sibling calls", () => directOperands(api));
+    await context.test("keep the fresh owner when a call borrows its input", () => lentOperand(api));
+    await context.test("keep strict call arguments in their own positions", () => strictArguments(api));
+    await context.test("save the owner needed on failure of a later argument", () => preservedOperand(api));
     await context.test("a user cursor names its null test and an async producer names exhaustion", () =>
         cursorDecisions(api),
     );
@@ -151,10 +170,15 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("use one executor edge for a known callee and its caller", () => closureExecutors(api));
     await context.test("forward whole writes and stop at fields", () => inputReplacement(api));
     await context.test("publish only guard changes of the retained projection", () => projectedChanges(api));
+    await context.test("reuse a branch test slot without a replacement", () => repeatedTest(api));
     await context.test("initialize guards without a lexical sequence", () => syntheticActivation(api));
     await context.test("carry writes through a moved closure home", () => captureWrites(api));
+    await context.test("distinguish whole moves from reusable capture homes", () => captureMoves(api));
     await context.test("preserve whole replacement across union narrowing", () => narrowedAddress(api));
+    await context.test("publish escaping module constants for each selection", () => constantLoans(api));
     await context.test("retain the backing through each slice that supplies a surviving view", () => sliceBacking(api));
+    await context.test("preserve the supplying loan for a borrowed interface delivery", () => interfaceLoans(api));
+    await context.test("publish the whole loan support of a saved projection base", () => savedBase(api));
     await context.test("keep the saved base of a loan projected into a closure", () => storedProjection(api));
     await context.test("distinguish storing a loan from replacing a referent", () => storedFields(api));
     await context.test("keep separate external origins through stored and returned loans", () => storedExternal(api));
@@ -172,6 +196,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("mark reached offers in each protected child", () => protectedOffers(api));
     await context.test("compare whole-owner presence across finalizer entries", () => finalizerStorage(api));
     await context.test("report conditional occupancy even without a replacement", () => conditionalStorage(api));
+    await context.test("split eager tasks after input loans and before suspension", () => taskPrefixes(api));
+    await context.test("locate the first suspension of the borrowed prefix cases", () => prefixCases(api));
     await context.test("initialize owned input homes once before suspension", () => entryHomes(api));
     await context.test("await takes fresh tasks with both owned and scalar results", () => awaitedAccess(api));
     await context.test("call order and replacement failures", () => compareCalls(api));

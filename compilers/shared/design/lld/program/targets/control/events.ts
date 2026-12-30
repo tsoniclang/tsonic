@@ -93,7 +93,11 @@ export class Location {
 export class Support {
     /** [lld] Component of the delivered value. Empty for the entire value. */
     readonly part: List<Component>;
-    /** [lld] Complete original backing place for this alternative. */
+    /** [lld]
+     * Original backing proved for this alternative, including its known path.
+     * A lifetime alone identifies the supporting owner. In that case reborrow
+     * is false and the saved value retains the actual loan.
+     */
     readonly backing: Location;
     /** [lld] Access permitted through this backing. */
     readonly rights: PassingMode;
@@ -242,7 +246,13 @@ export class Use {
      * before following the completed path. Failure produces no value to save.
      */
     readonly observe: Point;
-    /** [lld] Save into this binding at observe. Null permits using the observed result directly. */
+    /** [lld]
+     * Save into this binding at observe. Null permits direct use at the
+     * original operand position. Preserve the observation exactly once
+     * and in order. If native evaluation order or a native reference
+     * requires a local, bind it there. Never infer permission to defer
+     * a read, repeat a child or omit a required save.
+     */
     readonly save: BindingRef | null;
     /** [lld]
      * Exact point where the parent implicitly converts this observed
@@ -255,7 +265,11 @@ export class Use {
     readonly convert: Point | null;
     /** [lld] Required selector saves in evaluation order. Reuse them for later access and cleanup. */
     readonly selectors: List<BindingRef>;
-    /** [lld] All supporting rights at this use. For a return these are its concrete result alternatives. */
+    /** [lld]
+     * All supporting rights at this use, including the whole loan saved
+     * as a projection base when selection takes no loan of its own.
+     * For a return these are its concrete result alternatives.
+     */
     readonly support: List<Support>;
     /** [lld] Direct whole-slot backing certified for the delivered type, or null without that permission. */
     readonly wholeBacking: Location | null;
@@ -593,7 +607,9 @@ export class Outcomes {
      * Enter the supplied ends for contents removed by this operation,
      * including a cleared list or a truncated range, even without a failed outcome.
      * At a Store or Update replace point, enter this work before
-     * completing the store. A plain initialization has no replacement.
+     * completing the store. A plain initialization has no replacement,
+     * including reuse of a temporary when its installation is the only
+     * action and changes no guard.
      * Its successful completion carries the initialization's changes
      * before subsequent work, including the cleanup of temporaries.
      */

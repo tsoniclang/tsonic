@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { build } from "../../cases/current.mjs";
+import { projectOf } from "../../cases/read.mjs";
 import { selection } from "./readings.mjs";
 
 function fieldOf(body, name) {
@@ -222,4 +224,159 @@ export async function storedProjection(api) {
 
     const read = example(api, source.replace("use(() => p.n)", "p.n"), "f");
     assert.ok(api.textBody(read, "f", null).bindings.every(binding => !binding.storage.storedLoan));
+}
+
+export function constantLoans(api) {
+    const source = `
+        import { attr, native } from "lang:attributes";
+        attr(native({ fails: false, reenters: false, executor: "caller", thread: "program", requires: "nothing" }), {
+            value: native({ escapes: "result" }),
+        });
+        declare function send(value: string): borrow<string, value>;
+        const greeting = "hello";
+        const other = "hello";
+        function read(value: string): void {}
+        function forward(value: string): borrow<string, value> { return value; }
+        class View {
+            value: borrow<string, value>;
+            constructor(value: string) { this.value = value; }
+        }
+        export function local(): void { read(greeting); }
+        export function result(): void { const loan: borrow<string> = forward(greeting); }
+        export function field(): void { const view = new View(greeting); }
+        export function outside(): void { send(greeting); }
+        export function both(): void {
+            const localLoan: borrow<string> = other;
+            read(localLoan);
+            send(greeting);
+        }
+    `;
+    const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
+    const answer = api.checkSource(build(api, project));
+    assert.deepEqual(answer.diagnostics, []);
+    assert.ok(answer.assembly);
+    function selected(entry) {
+        const chosen = api.textSelection(answer.assembly, entry);
+        const body = api.textBody(chosen, entry, null);
+        const constants = body.rows.expressions
+            .filter(row => api.variantExpression(row.kind) === "Read")
+            .map(row => row.kind.value.root)
+            .filter(root => api.variantRoot(root) === "ModuleConstant")
+            .map(root => root.value);
+        return { chosen, constants };
+    }
+    const { chosen, constants } = selected("both");
+    assert.equal(constants.length, 2);
+    const [other, greeting] = constants;
+    assert.notDeepEqual(other, greeting);
+    assert.equal(api.constantLoanEscapes(chosen, greeting), true);
+    assert.equal(api.constantLoanEscapes(chosen, other), false);
+    for (const entry of ["result", "field", "outside", "local"]) {
+        const run = selected(entry);
+        assert.deepEqual(run.constants, [greeting], entry);
+        assert.equal(api.constantLoanEscapes(run.chosen, greeting), entry !== "local", entry);
+        assert.equal(api.constantLoanEscapes(run.chosen, other), false, entry);
+    }
+    assert.equal(api.constantLoanEscapes(chosen, greeting), true);
+}
+
+function instances(api, source, entry, name) {
+    const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
+    const { assembly, diagnostics } = api.checkSource(build(api, project));
+    assert.deepEqual(diagnostics, []);
+    const selected = api.textSelection(assembly, entry);
+    const result = [];
+    for (const { number, device, proof } of api.readings(assembly, selected)) {
+        const body = api.readingBody(selected, number, device);
+        if (body.definition.name === name) {
+            result.push({ body, expressions: proof.expressions.map(id => api.textExpression(body, id)) });
+        }
+    }
+    assert.ok(result.length, name);
+    return result;
+}
+
+export async function interfaceLoans(api) {
+    const source = await readFile("test/cases/corpus/generics/instances/claims/type-parameter.ts", "utf8");
+    const selected = example(api, source);
+    const input = fieldOf(api.textBody(selected, "outer", null), "source");
+    assert.equal(input.interfaceLoan, true);
+    assert.equal(input.addressRequired, false);
+    assert.equal(input.storedLoan, false);
+    assert.equal(input.captured, false);
+    assert.equal(input.escapes, false);
+    assert.equal(fieldOf(api.textBody(selected, "first", null), "source").interfaceLoan, false);
+
+    const forwarded =
+        source +
+        `
+        export function relay(x: A, y: A): string { return outer(x); }
+    `;
+    const relay = api.textBody(example(api, forwarded, "relay"), "relay", null);
+    assert.equal(fieldOf(relay, "x").interfaceLoan, true);
+    assert.equal(fieldOf(relay, "y").interfaceLoan, false);
+
+    const generic = await readFile(
+        "test/cases/corpus/interfaces/through-values/generic-class-through-interface.ts",
+        "utf8",
+    );
+    const seen = [];
+    for (const { body, expressions } of instances(api, generic, "bound", "through")) {
+        const cast = expressions.find(row => api.variantExpression(row.kind) === "Cast");
+        const delivered = cast.kind.value.delivery !== null;
+        assert.equal(fieldOf(body, "v").interfaceLoan, delivered);
+        seen.push(delivered);
+    }
+    assert.deepEqual(seen.sort(), [false, true]);
+}
+
+export async function savedBase(api) {
+    const source = await readFile(
+        "test/cases/corpus/loans/origins/loan-lifetimes/view-of-part-of-returned-loan.ts",
+        "utf8",
+    );
+    savedLoan(api, source, "f");
+    const declarations = source.slice(0, source.indexOf("export function f"));
+    for (const [index, field] of ["left", "right"].entries()) {
+        for (const local of [true, false]) {
+            for (const call of [`id(r.${field})`, `r.${field}.at()`]) {
+                const program =
+                    declarations +
+                    `
+                    type W = { left: F, right: F };
+                    export function run(${local ? "" : "r: W"}): int32 {
+                        ${local ? "const r: W = { left: new F(1), right: new F(2) };" : ""}
+                        const v = new V(${call}.parsed);
+                        return v.p.n;
+                    }
+                `;
+                const input = savedLoan(api, program, "run");
+                assert.equal(input.place.path.at(-1).value.index, index, call);
+            }
+        }
+    }
+}
+
+function savedLoan(api, source, entry) {
+    const [{ body, expressions }] = instances(api, source, entry, entry);
+    const projection = expressions.find(
+        row => api.variantExpression(row.kind) === "Projection" && row.kind.value.base.save !== null,
+    );
+    const base = projection.kind.value.base;
+    const loan = api.textBinding(body, base.save.position);
+    assert.equal(loan.storage.storedLoan, true);
+    assert.equal(base.wholeBacking, null);
+    assert.equal(base.last, false);
+    const whole = loan.storage.support.filter(right => right.part.length === 0);
+    assert.ok(whole.length > 0);
+    assert.deepEqual(base.support, whole);
+    for (const right of base.support) {
+        const origin = api.textBinding(body, right.backing.root.value.position);
+        assert.equal(origin.name, "r");
+        assert.equal(right.last, false);
+        assert.deepEqual(right.backing.path, []);
+        assert.equal(right.reborrow, false);
+    }
+    const call = api.textExpression(body, base.expression).kind.value;
+    return call.receiver ?? call.inputs[0];
 }

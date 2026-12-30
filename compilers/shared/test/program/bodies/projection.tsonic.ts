@@ -218,6 +218,7 @@ function count(body: SelectedBody, plan: Cleanup, retained: boolean): Counts {
                 initialized(plan, action.sample);
                 step(plan, action.yes);
                 step(plan, action.no);
+                step(plan, action.join);
             } else {
                 checkChanges(plan, action.before);
                 step(plan, action.success);

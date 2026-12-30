@@ -335,7 +335,8 @@ function reduced(plan: General, suffix: Suffixes, ref: GeneralRef, guards: Guard
         if (is<Guarded>(step)) {
             const yes = suffix.redirect(ref, step.yes);
             const no = suffix.redirect(ref, step.no);
-            appendRow<Step>(output, new Guarded(step.sample, yes, no));
+            const join = suffix.redirect(ref, step.join);
+            appendRow<Step>(output, new Guarded(step.sample, yes, no, join));
         } else {
             const failure: borrow<Departure | null> = step.failure;
             const next = suffix.redirect(ref, step.success);

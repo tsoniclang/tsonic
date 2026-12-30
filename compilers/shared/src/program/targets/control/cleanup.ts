@@ -152,11 +152,13 @@ export class Guarded implements ImplicitlyCopyable {
     readonly sample: Guard;
     readonly yes: StepRef | null;
     readonly no: StepRef | null;
+    readonly join: StepRef | null;
 
-    constructor(sample: Guard, yes: StepRef | null, no: StepRef | null) {
+    constructor(sample: Guard, yes: StepRef | null, no: StepRef | null, join: StepRef | null) {
         this.sample = sample;
         this.yes = yes;
         this.no = no;
+        this.join = join;
     }
 }
 
@@ -689,7 +691,8 @@ class Comparison {
                     !is<Guarded>(y) ||
                     !sameGuard(x.sample, y.sample) ||
                     !link(pairs, x.yes, y.yes) ||
-                    !link(pairs, x.no, y.no)
+                    !link(pairs, x.no, y.no) ||
+                    !link(pairs, x.join, y.join)
                 ) {
                     return false;
                 }

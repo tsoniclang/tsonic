@@ -306,6 +306,15 @@ export class Branch<U> {
     }
 }
 
+/** [lld] The joint test if any and its destination travel together when an arm is relocated. */
+export class ArmRoute implements ImplicitlyCopyable {
+    readonly decision: Point | null;
+    readonly body: StatementRef;
+    constructor(decision: Point | null, body: StatementRef) {
+        design();
+    }
+}
+
 /** [lld] One switch destination with its ordered predicates. */
 export class Arm<U> {
     /** [lld] Boolean tests against the retained subject, empty for a final default. */
@@ -342,10 +351,9 @@ export class Arm<U> {
     constructor(
         keys: owned<List<U>>,
         guard: owned<U | null>,
-        body: StatementRef,
+        route: ArmRoute,
         constants: owned<List<ConstantId> | null>,
         labelPoints: owned<List<Point> | null>,
-        decision: Point | null,
     ) {
         design();
     }

@@ -1,10 +1,10 @@
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { Body } from "../../../core/bodies/body.js";
-import { zeros } from "../../../base/identity/uint32-vector.js";
+import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { behind } from "../../../core/bodies/fillers.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
 import type { Block } from "../../../core/storage/block.js";
-import { InputSlot, isLocal, type SlotId } from "../../../core/storage/slot.js";
+import { CaptureSlot, InputSlot, isLocal, type SlotId } from "../../../core/storage/slot.js";
 import { Id } from "../../../base/identity/id.js";
 import {
     CallPoints,
@@ -48,6 +48,7 @@ import {
     LoopTest,
     SplitBindings,
     Arm,
+    ArmRoute,
     Branch,
     BreakLoop,
     Choose,
@@ -94,7 +95,11 @@ import {
     StatementRef,
 } from "../../../core/bodies/structure.js";
 import { type Target as ProofTarget } from "../../../core/operations/call.js";
-import { Advance, Choose as Decision } from "../../../core/operations/control.js";
+import { Possible, type SupportId, Suspend } from "../../../core/bodies/release.js";
+import { slotOf, type Subject, type Verified } from "../../../core/bodies/verified.js";
+import { Cursor as ProofCursor } from "../../../core/bodies/walk.js";
+import { Advance, Await, Choose as Decision, Scope } from "../../../core/operations/control.js";
+import type { OperationId } from "../../../core/operations/operation.js";
 import type { BodyId, ClosureKey, InstanceKey } from "../../../core/storage/key.js";
 import { roleImplicitCopy, roleResult } from "../../../core/storage/origin.js";
 import { type borrow, is, move, type owned, type uint32 } from "../../../platform/core.js";
@@ -250,10 +255,9 @@ function choose(view: Observations, value: Choose<Child>): Choose<Use> {
             new Arm<Use>(
                 operands(view, part.keys),
                 optional(view, part.guard),
-                ref(view, part.body),
+                new ArmRoute(part.decision === null ? null : view.point(part.decision), ref(view, part.body)),
                 labels(part.constants),
                 labelPoints(view, part),
-                part.decision === null ? null : view.point(part.decision),
             ),
         );
     }
@@ -722,7 +726,93 @@ function definition(view: Observations, id: BodyId): Definition {
     return new Definition(siteOf(view.program, row.origin), row.name, row.application.owner, move(actuals));
 }
 
-function form(view: Observations): Form {
+function inputLoan(code: Verified, subject: Subject): boolean {
+    const slot = slotOf(code, subject);
+    if (slot === null) {
+        return false;
+    }
+    const row = code.body.slot(slot);
+    return is<InputSlot | CaptureSlot>(row.role) && !row.content.owned();
+}
+
+// Only live rights extend the loan. Tracing every maker would follow
+// independent copies back to their input, including the entry homes.
+function needsInput(code: Verified, prefix: Uint32Vector): boolean {
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        if (prefix.at(id.position) !== 0) {
+            continue;
+        }
+        const uses = code.uses(id);
+        for (let i: uint32 = 0; i < uses.count; i += 1) {
+            const use = code.use(code.at(uses, i));
+            if (inputLoan(code, use.subject)) {
+                return true;
+            }
+            for (let j: uint32 = 0; j < use.support.count; j += 1) {
+                let next: SupportId | null = code.at(use.support, j);
+                while (next !== null) {
+                    const right = code.support(next);
+                    if (inputLoan(code, right.backing)) {
+                        return true;
+                    }
+                    next = right.needsParent ? right.parent : null;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+function canPause(code: Verified, id: OperationId): boolean {
+    const starts = code.starts(id);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const start = code.at(starts, i);
+        if (is<Suspend>(code.start(start).site) && is<Possible>(code.answer(start))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Blocks refer to rows in construction order. Descend the straight scopes
+// in execution order and stop before entering a control statement's test.
+function taskPrefix(view: Observations): StatementRef | Point | null {
+    const code: borrow<Verified> = view.code;
+    const tree = code.body.structure();
+    let prefix = zeros(code.body.operationCount());
+    let pending = createList<ProofCursor>();
+    appendRow(pending, new ProofCursor(code.body.root, 0));
+    while (rowCount(pending) !== 0) {
+        const cursor = popRow(pending);
+        const id = cursor.current(code.body);
+        if (id === null) {
+            continue;
+        }
+        appendRow(pending, cursor.next());
+        if (!code.reached(id)) {
+            continue;
+        }
+        const point = tree.link(id).point;
+        const node = point.node;
+        if (is<StatementRef>(node)) {
+            const kind: borrow<SourceStatement> = rowAt(tree.statements, node.position).kind;
+            if (is<Branch<Child> | Choose<Child> | Loop<Child> | Traversal<Child, Pause, Point> | Protected>(kind)) {
+                return needsInput(code, prefix) ? null : ref(view, node);
+            }
+        }
+        const op = code.body.row(id).operation;
+        if (is<Decision>(op) || (is<Await>(op) && canPause(code, id))) {
+            return needsInput(code, prefix) ? null : view.point(point);
+        }
+        prefix.replace(id.position, 1);
+        if (is<Scope>(op)) {
+            appendRow(pending, new ProofCursor(op.body, 0));
+        }
+    }
+    return null;
+}
+
+function form(view: Observations, canSuspend: boolean): Form {
     const kind = view.selected.bodies.form(view.program, view.number);
     const receiver = kind.receiver;
     if (receiver !== null) {
@@ -731,7 +821,7 @@ function form(view: Observations): Form {
     if (kind.yields) {
         return kind.waits ? new AsyncSequence() : new SequenceBody();
     }
-    return kind.waits ? new Task() : new Ordinary();
+    return kind.waits ? new Task(canSuspend ? taskPrefix(view) : null) : new Ordinary();
 }
 
 // Only the entry sequence itself owns these initializations. An ordinary
@@ -924,7 +1014,13 @@ export function publishBody(
     }
     const identity = new BodyIdentity(view.owner, id, view.domain, view.selectedNumber);
     const allOperations = view.code.body.operationCount();
-    const execution = new Execution(form(view), ref(view, tree.root), exits.canSuspend, exits.initial(), allOperations);
+    const execution = new Execution(
+        form(view, exits.canSuspend),
+        ref(view, tree.root),
+        exits.canSuspend,
+        exits.initial(),
+        allOperations,
+    );
     const rows = new SelectedRows(
         move(statements),
         move(expressions),

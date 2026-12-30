@@ -42,6 +42,20 @@ export class StorageNeeds implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Independent demands on the same loan. A borrowed interface view
+ * needs its referent's identity even for a synchronous call that
+ * stores nothing. A stored field need not involve an interface.
+ */
+export class LoanNeeds implements ImplicitlyCopyable {
+    readonly stored: boolean;
+    readonly interfaceLoan: boolean;
+
+    constructor(bits: uint32) {
+        design();
+    }
+}
+
 export class StorageUses {
     constructor(
         groups: owned<Uint32Vector>,
@@ -76,8 +90,8 @@ export class StorageUses {
         design();
     }
 
-    /** [lld] A selected field or closure store can retain the loan supplied by this node. */
-    storedLoan(node: uint32): boolean {
+    /** [lld] Read the closed loan requirements of this node independently of whole replacement. */
+    loans(node: uint32): LoanNeeds {
         design();
     }
 
@@ -139,6 +153,14 @@ export class StorageUses {
  * a field does not by itself store the loan. Decide this independently
  * of escape from the current body and whole replacement.
  *
+ * At each reached InterfaceBuild that borrows its object, mark the
+ * supplying loan. Follow selected loan edges back through forwarded
+ * arguments, projections and returned loans to every supplying root.
+ * Stop at the outside node. Do not seed a delivery by value, a plain
+ * interface method call or another caller merely using the same type.
+ * The view needs that identity while valid, even if it never escapes.
+ * This alone implies neither a field store nor whole replacement.
+ *
  * Preserve the location of a scalar lent to a keyed field even if
  * every selected use excludes replacement. Carry the address requirement
  * through the same whole-referent edges to the supplying owner, including
@@ -155,5 +177,17 @@ export class StorageUses {
  * representation enters this pass.
  */
 export function storage(program: Program, selected: Facts): StorageUses {
+    design();
+}
+
+/** [lld]
+ * Return one flag per ModuleConstantId. Mark the outside node, each
+ * selected body's result and every field. Follow all selected loan
+ * edges back to their origins, including reborrows and projections.
+ * Set the flag exactly when the declaration's node is reached. Equal
+ * constant values can have different origins. Keep only the flags,
+ * so a writer need not reconstruct lifetimes from the loan graph.
+ */
+export function escapingConstants(program: Program, selected: Facts): Uint32Vector {
     design();
 }

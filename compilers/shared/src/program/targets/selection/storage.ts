@@ -5,13 +5,13 @@ import { Graph } from "../../../base/order/graph.js";
 import type { Body } from "../../../core/bodies/body.js";
 import type { Frame } from "../../../core/bodies/release.js";
 import { usePut, type Verified } from "../../../core/bodies/verified.js";
-import { ArrayBuild, ArrayFill } from "../../../core/operations/build.js";
+import { ArrayBuild, ArrayFill, InterfaceBuild } from "../../../core/operations/build.js";
 import { Call, externalOfTarget, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
 import { Advance, Element } from "../../../core/operations/control.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import { CallableConstant, type Constant, storedType } from "../../../core/storage/constant.js";
-import { type ExternalId, ExternalKey, type InstanceKey } from "../../../core/storage/key.js";
+import { type ExternalId, ExternalKey, type InstanceKey, type ModuleConstantKey } from "../../../core/storage/key.js";
 import type { Field } from "../../../core/storage/layout.js";
 import { ElementStep, type Place, type PlaceId, TargetStep, type Taken } from "../../../core/storage/place.js";
 import {
@@ -99,6 +99,17 @@ const needsBacking: uint32 = 1;
 const needsAddress: uint32 = 2;
 const replacesWhole: uint32 = 4;
 const storesLoan: uint32 = 8;
+const lendsToInterface: uint32 = 16;
+
+export class LoanNeeds implements ImplicitlyCopyable {
+    readonly stored: boolean;
+    readonly interfaceLoan: boolean;
+
+    constructor(bits: uint32) {
+        this.stored = (bits & storesLoan) !== 0;
+        this.interfaceLoan = (bits & lendsToInterface) !== 0;
+    }
+}
 
 export class StorageUses {
     private readonly groups: Uint32Vector;
@@ -139,8 +150,8 @@ export class StorageUses {
         return (this.locations.at(node) & needsAddress) !== 0;
     }
 
-    storedLoan(node: uint32): boolean {
-        return (this.locations.at(node) & storesLoan) !== 0;
+    loans(node: uint32): LoanNeeds {
+        return new LoanNeeds(this.locations.at(node));
     }
 
     requiresBacking(node: uint32): boolean {
@@ -356,6 +367,7 @@ class Referents {
     private address: Uint32Vector;
     replaced: Uint32Vector;
     stored: Uint32Vector;
+    interfaces: Uint32Vector;
 
     readonly boundary: Uint32Vector;
 
@@ -372,6 +384,7 @@ class Referents {
             }
         }
         this.address = zeros(count);
+        this.interfaces = zeros(count);
         this.replaced = move(replaced);
     }
 
@@ -413,6 +426,7 @@ class Referents {
             this.address.replace(i, fixed || write ? 1 : 0);
         }
         loans.towardsOrigins(this.stored, outside);
+        loans.towardsOrigins(this.interfaces, outside);
         loans.towardsOrigins(this.address, stops);
     }
 
@@ -420,7 +434,8 @@ class Referents {
         const address: uint32 = this.address.at(node) === 0 ? 0 : needsAddress;
         const stored: uint32 = this.stored.at(node) === 0 ? 0 : storesLoan;
         const replaced: uint32 = this.replaced.at(node) === 0 ? 0 : replacesWhole;
-        return address | stored | replaced;
+        const lent: uint32 = this.interfaces.at(node) === 0 ? 0 : lendsToInterface;
+        return address | stored | replaced | lent;
     }
 }
 
@@ -719,6 +734,13 @@ class Lists {
                 this.transfer(groups, op.place, op.value, true);
             } else if (is<Call>(op)) {
                 this.call(groups, this.selected.index.call(this.number, id, op), lasting, referents);
+            } else if (is<InterfaceBuild>(op)) {
+                // The borrowed object supplies the view. Using the same
+                // interface elsewhere does not connect unrelated loans.
+                if (!op.access.owned()) {
+                    referents.interfaces.replace(this.selected.loans.nodes.slot(this.number, op.value), 1);
+                }
+                known = false;
             } else if (is<Copy>(op)) {
                 known = this.node(op.result) === null;
             } else if (!is<Pin | Unpin>(op) && !(is<Advance>(op) && is<Element>(op.item))) {
@@ -793,4 +815,30 @@ export function storage(program: Program, selected: Facts): StorageUses {
         locations.replace(i, backing | referents.needs(i));
     }
     return new StorageUses(move(parents), move(marks), move(inputs), move(locations));
+}
+
+export function escapingConstants(program: Program, selected: Facts): Uint32Vector {
+    const loans: borrow<LoanFlow> = selected.loans;
+    const nodes: borrow<LoanNodes> = loans.nodes;
+    let result = zeros(program.constants());
+    if (program.constants() === 0 || loans.edgeCount() === 0) {
+        return move(result);
+    }
+
+    // A loan reaching any of these destinations can outlive its activation.
+    let leaves = zeros(nodes.count());
+    leaves.replace(nodes.outside, 1);
+    for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
+        if (selected.index.body(i)) {
+            leaves.replace(nodes.slots.result(program, selected.bodies, i), 1);
+        }
+    }
+    for (let i: uint32 = 0; i < program.rows.fields.count(); i += 1) {
+        leaves.replace(nodes.field(new Id<Field>(i)), 1);
+    }
+    loans.towardsOrigins(leaves, zeros(loans.edgeCount()));
+    for (let i: uint32 = 0; i < program.constants(); i += 1) {
+        result.replace(i, leaves.at(nodes.constant(new Id<ModuleConstantKey>(i))));
+    }
+    return move(result);
 }
