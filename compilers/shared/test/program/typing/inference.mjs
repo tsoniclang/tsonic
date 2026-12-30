@@ -72,7 +72,8 @@ function inferenceEquationTests(client, check, accepted) {
             export function run(x: Box<boolean>): void { ${call}; }
         `;
         const program = accepted(check({ "entry.ts": source("take<Box>(x); take<Wrap>(x); take<Box, boolean>(x)") }));
-        assert.equal(client().instanceCount(program), 3);
+        // All three calls share take<Box, boolean>. The other instance is run.
+        assert.equal(client().instanceCount(program), 2);
         for (const [call, binder] of [
             ["take(x)", "F extends"],
             ["take<Erase>(int32(1))", "T>(x: F"],
