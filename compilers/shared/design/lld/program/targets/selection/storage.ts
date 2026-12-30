@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Group whole list positions and propagate storage needs along selected loans
+ * Visit the constants of a selection through the demand index, once per
+ * distinct identity, without scanning constants outside the selection.
  * Join each whole owner with its direct formal, including a task or sequence
  * producer. A synchronous read constrains the lender without joining callers.
  * A loan into a producer needs general storage on both sides. Inputs exposed

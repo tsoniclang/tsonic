@@ -12,6 +12,11 @@
  * of its selected producers, including cleanup before the first suspension.
  * Propagate that demand through the owned cleanup parts of containers even
  * without a separate release action. Both advance and cleanup read that node.
+ * After the common nodes, give one node to each demanded constant, in demand
+ * index order. Without a selection use every constant in program order.
+ * Preserve all component, global and operand edges. Translate the original
+ * constant numbers in caller queries through that same index. Unknown native
+ * work only participates in a use query with at least one admitted seed.
  * Excludes: Choosing a native calling convention
  */
 
