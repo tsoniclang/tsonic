@@ -266,23 +266,14 @@ struct Lock(Movable):
 
 struct Grant[O: ImmOrigin](Movable):
     var _lock: Pointer[Lock, Self.O]
-    var _held: Bool
 
     @always_inline
     def __init__(out self, lock: Pointer[Lock, Self.O]):
         self._lock = lock
-        self._held = True
-
-    @always_inline
-    def leave(mut self):
-        if self._held:
-            self._lock[]._state.leave()
-            self._held = False
 
     @always_inline
     def __deinit__(deinit self):
-        if self._held:
-            self._lock[]._state.leave()
+        self._lock[]._state.leave()
 
 
 struct WaitSet(Movable):
@@ -298,7 +289,7 @@ struct WaitSet(Movable):
     def wait[O: ImmOrigin](ref self, mut grant: Grant[O]) raises Failure -> Bool:
         ref lock = grant._lock[]._state
         var thread = external_call["pthread_self", UInt64]()
-        if not grant._held or not lock._gate.held(thread):
+        if not lock._gate.held(thread):
             raise Failure("The caller does not hold the lock", "")
         var number = _bind_identity(lock._identity)
         # Notifications take this same lock until pthread_cond_wait enrolls us.

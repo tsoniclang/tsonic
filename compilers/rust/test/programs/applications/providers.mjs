@@ -40,7 +40,7 @@ export function platformFunctions(project, options, request, source) {
 function threads(project, options) {
     const members = {
         Lock: ["constructor", "enter"],
-        Grant: ["leave"],
+        Grant: [],
         WaitSet: ["constructor", "wait", "notifyOne", "notifyAll"],
         Handle: ["join"],
     };

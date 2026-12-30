@@ -150,14 +150,12 @@ public struct Grant : Owner
     internal Grant(Lock owner) => this.owner = owner;
     internal readonly Lock Held => owner ?? throw new ObjectDisposedException(nameof(Grant));
 
-    public void leave()
+    public void Dispose()
     {
         if (owner is null) return;
         owner.Suspend();
         owner = null;
     }
-
-    public void Dispose() => leave();
 }
 
 // Enrollment and notification share a monitor independent of the grant.

@@ -291,25 +291,25 @@ internal static class Services
         Check(first.Identity == 0);
         using var worker = Threads.start(() =>
         {
-            var own = first.enter();
-            try { changed.notifyOne(); }
-            finally { own.leave(); }
+            using var own = first.enter();
+            changed.notifyOne();
         });
         Check(changed.wait(ref held) && first.Identity != 0);
         try { first.enter(); throw new Exception("Entered twice"); }
         catch (InvalidOperationException) { }
-        held.leave();
+        held.Dispose();
         worker.join();
         var second = other.enter();
         Check(!changed.wait(ref second) && other.Identity == 0);
         try { other.enter(); throw new Exception("Entered twice after a refused wait"); }
         catch (InvalidOperationException) { }
-        second.leave();
-        // An ended grant holds nothing, a second end has no effect, and the lock is free again.
-        second.leave();
+        second.Dispose();
+        using var next = other.enter();
+        second.Dispose();
+        try { other.enter(); throw new Exception("Old grant released its successor"); }
+        catch (InvalidOperationException) { }
         try { changed.wait(ref second); throw new Exception("Waited with an ended grant"); }
         catch (ObjectDisposedException) { }
-        other.enter().leave();
     }
 
     private static void TextWords()

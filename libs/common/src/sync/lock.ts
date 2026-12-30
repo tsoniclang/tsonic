@@ -1,7 +1,6 @@
 import { operators } from "lang:arithmetic";
 import { Send, Sync, ThreadBound, MustNotSuspend } from "lang:capabilities";
 import { UnsafeCell, enclose, inspect, access } from "lang:cell";
-import { drop } from "lang:classes";
 import { Unsafe, unsafe } from "lang:unsafe";
 import { Grant, Lock, WaitSet } from "platform:threads";
 
@@ -52,9 +51,5 @@ export class MutexGuard<T> implements ThreadBound, MustNotSuspend {
         if (!set.wait(this.grant)) {
             throw new Error("The condition belongs to another mutex");
         }
-    }
-
-    @drop unlock(this: mut<MutexGuard<T>>): void {
-        this.grant.leave();
     }
 }
