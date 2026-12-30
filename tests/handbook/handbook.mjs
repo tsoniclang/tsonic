@@ -51,7 +51,7 @@ if (write && !javascript) {
 if (javascript && !process.env.TSONIC_JS) {
     throw new Error("Set TSONIC_JS to the start.mjs of a built tsonic-js.");
 }
-const command = javascript ? resolve(process.env.TSONIC_JS) : null;
+let command = javascript ? resolve(process.env.TSONIC_JS) : null;
 const driver = await targets.get(target).load();
 mkdirSync(join(root, ".temp"), { recursive: true });
 const work = mkdtempSync(join(root, ".temp/handbook-"));
@@ -287,6 +287,17 @@ function checkGpuSetup(text) {
     }
 }
 
+const packageNames = new Map([
+    ["common:", "@tsonic/common"],
+    ["node:", "@tsonic/node-" + (javascript ? "js" : "native")],
+    ["js:", "@tsonic/globals-" + (javascript ? "js" : "native")],
+    ["gpu:", "@tsonic/gpu"],
+]);
+const standard = {
+    autoImport: ["lang:defaults", "common:prelude"],
+    slash: { module: "common:pattern", export: "literal" },
+};
+
 // Use the same local source packages as the library tests. A dependency is
 // visible only to a sample that imports a module it supplies.
 function libraries(sources) {
@@ -296,6 +307,7 @@ function libraries(sources) {
         .filter(([name]) => name.endsWith(".ts"))
         .flatMap(([, text]) => ts.preProcessFile(text).importedFiles.map(file => file.fileName));
     for (const [prefix, field, folder] of [
+        ["common:", "COMMON", "libs/common"],
         ["node:", "NODE_" + target.toUpperCase(), "libs/modules/node/" + suffix],
         ["js:", "GLOBALS_" + target.toUpperCase(), "libs/modules/js/" + suffix],
         ["@tsonic/json", "JSON", "libs/packages/json"],
@@ -307,14 +319,17 @@ function libraries(sources) {
         if (prefix === "gpu:" && !javascript && !mojo) {
             continue;
         }
-        const direct = imports.some(module =>
-            prefix.endsWith(":") ? module.startsWith(prefix) : module === prefix || module.startsWith(prefix + "/"),
-        );
-        if (!direct && !packages.some(pkg => Object.hasOwn(pkg.dependencies, prefix))) {
+        // Every example has the settings of a standard project, which include the prelude of common.
+        const direct =
+            prefix === "common:" ||
+            imports.some(module =>
+                prefix.endsWith(":") ? module.startsWith(prefix) : module === prefix || module.startsWith(prefix + "/"),
+            );
+        const key = "TSONIC_" + field,
+            name = packageNames.get(prefix) ?? prefix;
+        if (!direct && !packages.some(pkg => Object.hasOwn(pkg.dependencies, name))) {
             continue;
         }
-        const key = "TSONIC_" + field,
-            name = "@tsonic/" + folder.split("/").at(-1);
         const source = libraryFolder(field, folder);
         const manifest = join(source, "package.json");
         if (!existsSync(manifest)) {
@@ -336,20 +351,52 @@ function libraries(sources) {
     return packages;
 }
 
+const installed = new Set();
+
+// One folder above the examples holds each package once. The manifest of an example
+// names only the packages that it imports.
+function installOnce(name, source, files) {
+    if (installed.has(name)) {
+        return;
+    }
+    installed.add(name);
+    const destination = join(work, "node_modules", name);
+    mkdirSync(destination, { recursive: true });
+    for (const file of ["package.json", ...files]) {
+        if (existsSync(join(source, file))) {
+            cpSync(join(source, file), join(destination, file), { recursive: true });
+        }
+    }
+}
+
+// The backend stands beside its libraries, as in an installed project.
+function installBackend() {
+    const source = resolve(dirname(command), "..");
+    const pkg = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
+    installOnce(pkg.name, source, pkg.files);
+    const compiler = createRequire(join(source, "package.json")).resolve("typescript/package.json");
+    installOnce("typescript", dirname(compiler), ["lib"]);
+    for (const [name, folder] of [
+        ["@tsonic/common", "libs/common"],
+        ["@tsonic/platform-js", "libs/platform/js"],
+        ["@tsonic/globals-js", "libs/modules/js/js"],
+        ["@tsonic/node-js", "libs/modules/node/js"],
+    ]) {
+        const from = join(root, folder);
+        installOnce(name, from, JSON.parse(readFileSync(join(from, "package.json"), "utf8")).files);
+    }
+    return join(work, "node_modules", pkg.name, relative(source, command));
+}
+
 function install(place, packages) {
     const dependencies = {};
     for (const { name, source, version, direct, files } of packages) {
-        const destination = join(place, "node_modules", name);
-        // Resolve transitive dependencies from the installed package, as npm does.
-        mkdirSync(destination, { recursive: true });
-        for (const file of ["package.json", ...files]) {
-            cpSync(join(source, file), join(destination, file), { recursive: true });
-        }
+        installOnce(name, source, files);
         if (direct) {
             dependencies[name] = version;
         }
     }
-    if (Object.keys(dependencies).length || !javascript) {
+    if (!existsSync(join(place, "package.json"))) {
         writeFileSync(join(place, "package.json"), JSON.stringify({ private: true, type: "module", dependencies }));
     }
 }
@@ -435,7 +482,7 @@ function gpuRefusal(name, outcome, made) {
 async function check({ name, place, sources, outcome, part, commands: lines }) {
     writeProject(place, sources);
     const packages = libraries(sources);
-    if (!mojo && (!javascript || !lines.length)) {
+    if (!mojo) {
         install(place, packages);
     }
     if (lines.length) {
@@ -459,7 +506,7 @@ async function check({ name, place, sources, outcome, part, commands: lines }) {
         }
         js.exports = { [outcome.file]: [...new Set(names)] };
     }
-    const settings = { targets: javascript ? { js } : [target] };
+    const settings = { targets: javascript ? { js } : [target], ...standard };
     const program = "prints" in outcome;
     if (program || outcome.entry) {
         settings.main = outcome.file;
@@ -579,7 +626,7 @@ async function grouped(place, projects) {
     const batch = projects.map(({ outcome, sources }) => ({ outcome, sources, calls: calls(outcome) }));
     const { files, entry } = application(batch);
     writeProject(place, files);
-    writeFileSync(join(place, "tsonic.json"), JSON.stringify({ main: entry, targets: [target] }));
+    writeFileSync(join(place, "tsonic.json"), JSON.stringify({ main: entry, targets: [target], ...standard }));
     const packages = libraries(files);
     if (!mojo) {
         install(place, packages);
@@ -616,6 +663,9 @@ async function pageCalls(place, projects) {
     }
 }
 
+if (javascript) {
+    command = installBackend();
+}
 let commands = 0,
     other = 0;
 const samples = [],
