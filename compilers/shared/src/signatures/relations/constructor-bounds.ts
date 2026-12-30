@@ -462,8 +462,12 @@ function checkUse(bindings: Bindings, headers: mut<Headers>, use: ConstructorUse
             return false;
         }
         const filled = new Filled(formal, actuals.at(i), scope, null);
+        const before = reports.findingCount();
         if (!checkArgument(bindings, headers, filled, syntax.child(use.target, i + 1), reports)) {
             return false;
+        }
+        if (reports.findingCount() !== before) {
+            break;
         }
     }
     return true;
@@ -499,8 +503,12 @@ export function checkApplications(
         for (let i = application.first(); i < args.count(); i += 1) {
             const site = i < end ? application.site(syntax, i) : application.target;
             const filled = Filled.at(headers.types(), scope, null, i);
+            const before = reports.findingCount();
             if (!checkArgument(bindings, headers, filled, site, reports)) {
                 return false;
+            }
+            if (reports.findingCount() !== before) {
+                break;
             }
         }
     }

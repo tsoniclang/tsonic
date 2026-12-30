@@ -56,7 +56,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
-import { Application, Kinds, omissions } from "../inputs/kinds.js";
+import { Application, declareBound, Kinds, omissions } from "../inputs/kinds.js";
 import { lentPosition, storagePosition, ValueRequirements } from "../../types/relations/requirements.js";
 import type { Declarations } from "./publication.js";
 import { Substitutions } from "../../types/relations/substitution.js";
@@ -725,19 +725,20 @@ export class SignatureFormation {
                         term === null
                             ? null
                             : this.substitutions.relative(types, formal, term, syntax.span(site), reports);
-                    if (predicate !== null) {
-                        types.bounds.assume(formal, new Assumption(predicate, site));
+                    if (predicate === null) {
+                        continue;
+                    }
+                    const fact = new Assumption(predicate, site);
+                    if (!declareBound(syntax, types, formal, fact, reports)) {
+                        return false;
                     }
                 }
                 if (count !== 0 && (scalarChoices(types, formal) !== null || assumes(types, formal, plainStorage))) {
                     types.layouts.declareLoanless(id, slot);
                 }
             }
-            if (reports.stopped()) {
-                return false;
-            }
         }
-        return true;
+        return !reports.stopped();
     }
 
     arm(this: mut<SignatureFormation>, site: NodeId, scope: ScopeId): void {

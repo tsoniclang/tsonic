@@ -2,13 +2,14 @@ import { Omitted } from "../../types/relations/substitution.js";
 import { isStaticLiteral } from "./static.js";
 import type { Annotations } from "./type-syntax.js";
 import {
+    Assumption,
     StaticInput as StaticDomain,
     ConditionInput,
     ConstructorInput,
     ValueInput,
     type Domain,
 } from "../../types/formation/bounds.js";
-import { type TypeId, type TypeRow, Variable } from "../../types/rows/type-rows.js";
+import { type TypeId, type TypeRow, Together, Variable } from "../../types/rows/type-rows.js";
 import { IdList } from "../../base/identity/list.js";
 import { is, Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import {
@@ -31,12 +32,12 @@ import {
 } from "../../names/bindings/arguments.js";
 import { typeParameterCount, typeParameters, headOf } from "../../names/bindings/inputs.js";
 import { StaticInput } from "../../names/declarations/symbol.js";
-import { issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
+import { issueBIND01, issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
 import { Id } from "../../base/identity/id.js";
 import { chargeHeaders, chargeLiteral } from "../../diagnostics/dimensions.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { kindVariable } from "../../types/domains/domains.js";
-import { appendRow, createList, type List } from "../../platform/list.js";
+import { appendRow, createList, popRow, rowCount, type List } from "../../platform/list.js";
 import { type DeclarationId, definitionName } from "../../names/declarations/declaration.js";
 import { type NodeId, type Node } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -96,6 +97,50 @@ class DeclarationInputs {
         this.owner = owner;
         this.next = next;
     }
+}
+
+function ungrouped(syntax: Syntax, written: NodeId): NodeId {
+    let site = written;
+    while (is<GroupedType>(syntax.production(site))) {
+        site = syntax.child(site, 0);
+    }
+    return site;
+}
+
+export function declareBound(
+    syntax: Syntax,
+    types: mut<Types>,
+    formal: TypeId,
+    fact: Assumption,
+    reports: mut<Reports>,
+): boolean {
+    let pending = createList<Assumption>();
+    appendRow(pending, fact);
+    while (rowCount(pending) !== 0) {
+        const part: Assumption = popRow(pending);
+        const shape = types.at(part.predicate).shape;
+        if (!is<Together>(shape)) {
+            const prior = types.bounds.assume(formal, part);
+            if (
+                prior !== null &&
+                !reports.report(Finding.plain(issueBIND01, syntax.span(part.site), syntax.span(prior)))
+            ) {
+                return false;
+            }
+            continue;
+        }
+        const terms = shape.terms;
+        if (!reports.admitWork(chargeHeaders, terms.count, syntax.span(part.site))) {
+            return false;
+        }
+        const root = ungrouped(syntax, part.site);
+        const data = syntax.production(root);
+        for (let end = terms.count; end > 0; end -= 1) {
+            const site = is<IntersectionType>(data) ? syntax.child(root, end - 1) : part.site;
+            appendRow(pending, new Assumption(types.argument(terms, end - 1), site));
+        }
+    }
+    return true;
 }
 
 export function omissions(syntax: Syntax, owner: DeclarationId): Omitted {
@@ -380,10 +425,7 @@ export class Kinds {
         binder: NodeId,
         reports: mut<Reports>,
     ): boolean {
-        let site = written;
-        while (is<GroupedType>(syntax.production(site))) {
-            site = syntax.child(site, 0);
-        }
+        const site = ungrouped(syntax, written);
         if (is<ConditionInput>(input)) {
             this.expectCondition(syntax, site);
         } else if (is<StaticDomain>(input)) {
