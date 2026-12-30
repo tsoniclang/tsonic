@@ -93,7 +93,11 @@ export class Location {
 export class Support {
     /** [lld] Component of the delivered value. Empty for the entire value. */
     readonly part: List<Component>;
-    /** [lld] Complete original backing place for this alternative. */
+    /** [lld]
+     * Original backing proved for this alternative, including its known path.
+     * A lifetime alone identifies the supporting owner. In that case reborrow
+     * is false and the saved value retains the actual loan.
+     */
     readonly backing: Location;
     /** [lld] Access permitted through this backing. */
     readonly rights: PassingMode;
@@ -261,7 +265,11 @@ export class Use {
     readonly convert: Point | null;
     /** [lld] Required selector saves in evaluation order. Reuse them for later access and cleanup. */
     readonly selectors: List<BindingRef>;
-    /** [lld] All supporting rights at this use. For a return these are its concrete result alternatives. */
+    /** [lld]
+     * All supporting rights at this use, including the whole loan saved
+     * as a projection base when selection takes no loan of its own.
+     * For a return these are its concrete result alternatives.
+     */
     readonly support: List<Support>;
     /** [lld] Direct whole-slot backing certified for the delivered type, or null without that permission. */
     readonly wholeBacking: Location | null;

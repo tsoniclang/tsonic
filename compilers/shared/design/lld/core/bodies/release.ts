@@ -508,7 +508,10 @@ export class SupportDetails implements ImplicitlyCopyable {
     readonly through: Run<Step, VerifiedPool>;
     readonly needsParent: boolean;
 
-    constructor(parent: SupportId | null, through: Run<Step, VerifiedPool>, needsParent: boolean) {
+    /** [lld] Whether the original place suffices to recreate the loan through the entire chain. */
+    readonly reborrow: boolean;
+
+    constructor(parent: SupportId | null, through: Run<Step, VerifiedPool>, needsParent: boolean, reborrow: boolean) {
         design();
     }
 }
@@ -520,6 +523,8 @@ export class Support implements ImplicitlyCopyable {
     readonly parent: SupportId | null;
     readonly through: Run<Step, VerifiedPool>;
     readonly needsParent: boolean;
+    /** [lld] False if any link identifies only a supporting owner or requires an intermediate loan or projection. */
+    readonly reborrow: boolean;
 
     readonly grant: OperationId | null;
 

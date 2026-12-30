@@ -329,3 +329,54 @@ export async function interfaceLoans(api) {
     }
     assert.deepEqual(seen.sort(), [false, true]);
 }
+
+export async function savedBase(api) {
+    const source = await readFile(
+        "test/cases/corpus/loans/origins/loan-lifetimes/view-of-part-of-returned-loan.ts",
+        "utf8",
+    );
+    savedLoan(api, source, "f");
+    const declarations = source.slice(0, source.indexOf("export function f"));
+    for (const [index, field] of ["left", "right"].entries()) {
+        for (const local of [true, false]) {
+            for (const call of [`id(r.${field})`, `r.${field}.at()`]) {
+                const program =
+                    declarations +
+                    `
+                    type W = { left: F, right: F };
+                    export function run(${local ? "" : "r: W"}): int32 {
+                        ${local ? "const r: W = { left: new F(1), right: new F(2) };" : ""}
+                        const v = new V(${call}.parsed);
+                        return v.p.n;
+                    }
+                `;
+                const input = savedLoan(api, program, "run");
+                assert.equal(input.place.path.at(-1).value.index, index, call);
+            }
+        }
+    }
+}
+
+function savedLoan(api, source, entry) {
+    const [{ body, expressions }] = instances(api, source, entry, entry);
+    const projection = expressions.find(
+        row => api.variantExpression(row.kind) === "Projection" && row.kind.value.base.save !== null,
+    );
+    const base = projection.kind.value.base;
+    const loan = api.textBinding(body, base.save.position);
+    assert.equal(loan.storage.storedLoan, true);
+    assert.equal(base.wholeBacking, null);
+    assert.equal(base.last, false);
+    const whole = loan.storage.support.filter(right => right.part.length === 0);
+    assert.ok(whole.length > 0);
+    assert.deepEqual(base.support, whole);
+    for (const right of base.support) {
+        const origin = api.textBinding(body, right.backing.root.value.position);
+        assert.equal(origin.name, "r");
+        assert.equal(right.last, false);
+        assert.deepEqual(right.backing.path, []);
+        assert.equal(right.reborrow, false);
+    }
+    const call = api.textExpression(body, base.expression).kind.value;
+    return call.receiver ?? call.inputs[0];
+}
