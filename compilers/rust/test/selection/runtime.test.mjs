@@ -113,7 +113,11 @@ import { first } from "./raw";
     assert.match(source, /\.cast::<u32>\(\)/);
     assert.match(source, /\.cast::<i32>\(\)/);
     assert.match(source, /\.read\(\)/);
-    assert.match(source, /\.write\(value\)/);
+    // The method is one function of its own. It writes its input once through the address it got.
+    const write = /pub fn (external_\d+)\((_v\d+): & [\w:]+, (_v\d+): i32\) \{[^}]*\{ \2\.write\(\3\) \}/.exec(source);
+    assert.ok(write);
+    assert.match(source, new RegExp(`crate::${write[1]}\\(&p, 7i32\\);`));
+    assert.equal(source.match(/\.write\(/g).length, 1);
 });
 
 test("a read address starts at the slice offset without an exclusive loan", () => {
@@ -189,7 +193,7 @@ test("an external iterator is one stored cursor that closes early exactly once",
         assert.equal(root.match(/sequence::cursor\(Steps\(/g)?.length, 1);
         assert.equal(root.match(/close\(&mut source\)/g)?.length, 1);
         assert.equal(root.includes(") = source.next() else { return Ok(None) }"), fails);
-        assert.equal(root.includes("fault::from_native(error"), fails);
+        assert.equal(root.includes("Failure::from_io(error"), fails);
     }
     const rejected = iteratorProgram(body, "iterator(item-io(direct))", false);
     assert.equal(rejected.diagnostic?.code, "RUST_LINK");

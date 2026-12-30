@@ -62,8 +62,9 @@ function frameCall(out: mut<Writer>, row: FrameCall, retain: boolean, independen
     out.text(row.stop.action.path);
     out.text(";");
     out.line();
-    out.text("fn admit(poll: PollRoot, end: EndRoot, independent: bool, executor: &Executor)");
-    out.text(" -> Result<Rights<Action>, Failure> { let rights = ");
+    out.text("fn admit(poll: PollRoot, end: EndRoot, independent: bool, ");
+    out.text(row.call.caller ? "executor" : "_");
+    out.text(": &Executor) -> Result<Rights<Action>, Failure> { let rights = ");
     out.text(row.call.path);
     out.text("(");
     callback(out, row.poll, "poll", false);
