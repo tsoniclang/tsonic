@@ -15,6 +15,8 @@ import { decide, handled, disposition } from "../frame/signals.js";
 import {
     signalLeft,
     signalCompleted,
+    signalFailed,
+    impossibleSignal,
     Ordinary,
     Task,
     ConstructorBody,
@@ -128,6 +130,7 @@ import type { Block } from "../../tree/block.js";
 import { absent } from "../../tree/literal.js";
 import { arithmetic } from "../values/number.js";
 import { request } from "./iteration.js";
+import { constantChoice, discard, labelTest, lastDecision, settled } from "./choices.js";
 
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     if (!reading.body.statement(id).reachable) {
@@ -329,9 +332,14 @@ function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef
     const count = required(reading, frame, node.limit);
     const index = integer(frame.link.tree, node.index);
     const event = eventAt(reading.body, node.check);
-    const site = frame.link.place(event.site);
-    const check = runtimeCall3(frame.link, runtimeCheckindex, index, count, site);
-    checkedOperation(reading, frame, event, check, null);
+    const failed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).failed;
+    if (failed !== null && is<Impossible>(failed)) {
+        handled(reading, frame, event, signalFailed, impossibleSignal);
+    } else {
+        const site = frame.link.place(event.site);
+        const check = runtimeCall3(frame.link, runtimeCheckindex, index, count, site);
+        checkedOperation(reading, frame, event, check, null);
+    }
     complete(reading, frame, node.check);
     const delivery = node.delivery;
     if (delivery !== null) {
@@ -420,7 +428,7 @@ function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     complete(reading, frame, node.old);
     const right = required(reading, frame, node.right);
     const event = eventAt(reading.body, node.compute);
-    const site = frame.link.place(event.site);
+    const site = event.check === null ? null : frame.link.place(event.site);
     const computed = arithmetic(frame.link, node.operation, left, right, site);
     const type = reading.body.expression(node.place.expression).type;
     const value = checkedOperation(reading, frame, event, computed, type);
@@ -464,7 +472,7 @@ function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node
         noLive = branch === null || !is<Impossible>(branch);
     }
     if (!reading.body.statement(node.yes).reachable || !noLive) {
-        frame.statement(new Discard(test, false));
+        discard(frame, test);
         if (reading.body.statement(node.yes).reachable) {
             writeStatement(reading, frame, node.yes);
         } else if (other !== null) {
@@ -531,6 +539,20 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at
     }
     decide(reading, frame, decision);
     const guard: borrow<Use | null> = arm.guard;
+    const known = guard === null ? settled(reading, frame, decision) : null;
+    if (known !== null) {
+        discard(frame, hit);
+        if (known) {
+            writeStatement(reading, frame, arm.body);
+        }
+        if (decision !== null) {
+            complete(reading, frame, decision);
+        }
+        if (!known) {
+            runtimeChain(reading, frame, node, at + 1);
+        }
+        return;
+    }
     let accept = hit;
     if (guard !== null && reading.body.expression(guard.expression).reachable) {
         hit = frame.temporary(hit, false);
@@ -836,16 +858,6 @@ function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhausted: Poi
     frame.statement(new If(stop, leave, null));
 }
 
-function constantChoice(node: Choose<Use>): boolean {
-    for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
-        const arm = rowAt(node.arms, i);
-        if (arm.guard !== null || (arm.constants === null && rowCount(arm.keys) !== 0)) {
-            return false;
-        }
-    }
-    return true;
-}
-
 function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subject: ExpressionId, at: uint32): void {
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(id).kind;
     if (!is<Choose<Use>>(node)) {
@@ -865,13 +877,14 @@ function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subje
         return;
     }
     frame.emission.labels(reading.body, reading.cleanup, id, at);
-    const first = constantOperand(frame.link, reading.program, rowAt(labels, 0));
-    let test = binary(frame.link.tree, operatorEqual, subject, first);
-    for (let i: uint32 = 1; i < rowCount(labels); i += 1) {
-        const key = constantOperand(frame.link, reading.program, rowAt(labels, i));
-        const same = binary(frame.link.tree, operatorEqual, subject, key);
-        test = binary(frame.link.tree, operatorOr, test, same);
+    const known = settled(reading, frame, lastDecision(arm));
+    if (known !== null) {
+        if (known) {
+            return writeStatement(reading, frame, arm.body);
+        }
+        return labelChain(reading, frame, id, subject, at + 1);
     }
+    const test = labelTest(reading, frame, subject, labels);
     const yes = inside(reading, frame, arm.body);
     frame.begin();
     labelChain(reading, frame, id, subject, at + 1);

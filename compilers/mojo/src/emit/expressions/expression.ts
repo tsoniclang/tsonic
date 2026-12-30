@@ -632,12 +632,28 @@ function writeCoalesce(
     }
     const yes = frame.end();
     const join = new Join(result, id);
-    const no = branchValue(reading, frame, join, node.fallback, node.installs.no);
+    let no = branchValue(reading, frame, join, node.fallback, node.installs.no);
+    if (transfer && !kept && payload !== null && frame.link.layout.releasing.requiresPlan(type)) {
+        no = afterEmpty(frame, value, no);
+    }
     frame.statement(new If(present, yes, no));
     if (decision !== null) {
         complete(reading, frame, decision);
     }
     return result === null ? null : exposed(frame.link, result, mode);
+}
+
+// The arm without a value. Mojo asks for the end of the empty optional.
+function afterEmpty(frame: mut<Frame>, value: ExpressionId, body: Block): Block {
+    frame.begin();
+    const owner = take(frame.link.tree, value);
+    const end = method0(frame.link.tree, owner, "deinit_assert_empty");
+    frame.statement(new Evaluate(end, true));
+    for (let i: uint32 = 0; i < body.count; i += 1) {
+        const part = frame.link.tree.statement(body, i);
+        frame.statement(part);
+    }
+    return frame.end();
 }
 
 function writeConstruct(

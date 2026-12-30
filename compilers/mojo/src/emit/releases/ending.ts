@@ -27,7 +27,17 @@ import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { type CopyForm, StructEnd, StructForm } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
 import { operatorIsNot } from "../../tree/operator.js";
-import { Assign, Evaluate, Handler, If, Protect, Raise, type Statement, Variable } from "../../tree/statement.js";
+import {
+    Assign,
+    Evaluate,
+    Handler,
+    If,
+    Inferred,
+    Protect,
+    Raise,
+    type Statement,
+    Variable,
+} from "../../tree/statement.js";
 import { applied, runtimeCall } from "../adapters/apply.js";
 import {
     binary,
@@ -274,6 +284,14 @@ export function fieldEnding(link: mut<Link>, type: TypeId, place: ExpressionId, 
     const moved = movedOut(link, type, place);
     const call = releaseCall(link, type, moved, loop, true);
     return new Evaluate(call, true);
+}
+
+// Mojo ends the fields of a consumed object at their last use, so a field that a finally block ends gets a name.
+export function takenField(link: mut<Link>, place: ExpressionId, statements: mut<IdList<Statement>>): ExpressionId {
+    const name = link.tree.bindings.add(new Binding("operation"));
+    const owner = take(link.tree, place);
+    statements.append(link.tree.addStatement(new Inferred(name, owner, false)));
+    return reference(link.tree, name);
 }
 
 // The end of a field with a planned release.

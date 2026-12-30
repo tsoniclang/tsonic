@@ -5,6 +5,10 @@
       "cases": [
         { "name": "a-local-loan-of-null", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         {
+          "name": "null-and-an-owner-through-one-input", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 44311 }]
+        },
+        {
           "name": "null-does-not-grant-write-access", "library": true,
           "refused": [{ "code": "LOAN01", "at": "null", "start": 105, "end": 109, "related": [] }]
         },

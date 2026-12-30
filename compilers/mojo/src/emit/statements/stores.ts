@@ -130,7 +130,11 @@ function replaceAt(
             const input = work.source;
             if (input === null) {
                 if (!immediateInstall(reading, rowAt(reading.cleanup.entries, entry.position))) {
-                    given = frame.temporary(value, false);
+                    const named = frame.temporary(value, false);
+                    const at = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
+                    const target = reading.body.expression(at).type;
+                    const owned = is<Store<Use>>(node) ? node.value.mode.owned() : true;
+                    given = owned ? movedOut(frame.link, target, named) : named;
                 }
             } else if (is<BindingRef>(input)) {
                 const type = reading.body.binding(input).type;
@@ -162,6 +166,22 @@ function replaceAt(
                 }
             }
         }
+    }
+    const written = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
+    const type = reading.body.expression(written).type;
+    const root: borrow<Location | null> = is<Store<Use>>(node) ? node.place.place : node.place.place;
+    const whole = root !== null && rowCount(root.path) === 0;
+    const installed = eventAt(reading.body, is<Store<Use>>(node) ? node.install : node.install);
+    if (
+        !whole &&
+        installed.priorWrite &&
+        frame.packed(place) === null &&
+        frame.link.layout.releasing.requiresPlan(type)
+    ) {
+        // The old value has nothing to end. An assignment of Mojo would end it.
+        const fill = runtimeCall2(frame.link, runtimeFillplace, place, value);
+        frame.statement(new Evaluate(fill, true));
+        return false;
     }
     assignPlace(frame, place, value);
     return false;

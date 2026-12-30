@@ -10,7 +10,7 @@ import { plainType } from "../layout/shape.js";
 import { save } from "./expressions/places.js";
 import type { Program } from "@program/rows/program";
 import { needsFrame } from "../selection/frames.js";
-import { homes, retained } from "./frame/bindings.js";
+import { guardFlagged, homes, retained } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
 import { Reading, selectedBody } from "./frame/source.js";
 import { bindInputs, sourceRoutine } from "./routine.js";
@@ -29,9 +29,10 @@ export function writeBody(
 ): Routine {
     const body = selectedBody(selection, number, domain);
     const suspended = needsFrame(body);
-    const storage = homes(link, body);
+    let storage = homes(link, body);
     const kept = retained(body, storage);
     const cleanup = projectCleanup(body, kept);
+    guardFlagged(link, body, cleanup, storage);
     const reading = new Reading(program, body, move(cleanup));
     let frame = new Frame(link, body, move(storage), reading.cleanup);
     frame.begin();

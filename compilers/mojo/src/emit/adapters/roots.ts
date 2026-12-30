@@ -55,7 +55,7 @@ import {
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { ending } from "../releases/ending.js";
-import { emptiedRecord, movedOut } from "../slots/moved.js";
+import { emptiedRecord, movedOut, onward } from "../slots/moved.js";
 import { closeFrames, stepFrames } from "../types/frames.js";
 import { loopParameter, pointerTo, valueType } from "../types/typing.js";
 import { applied, runtimeCall3, runtimeCalls } from "./apply.js";
@@ -400,5 +400,6 @@ export function retained(frame: mut<Frame>, call: Invocation, type: TypeId, valu
     if (!call.retainsTask) {
         return value;
     }
-    return start(frame.link, type, value, frame.loop, keep);
+    const task = onward(frame.link, type, value);
+    return start(frame.link, type, task, frame.loop, keep);
 }

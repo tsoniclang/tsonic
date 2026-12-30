@@ -1,7 +1,8 @@
-import { Host, Ordinary } from "@program/targets/control/bodies";
+import { Host, Ordinary, type Storage } from "@program/targets/control/bodies";
+import { Cleanup } from "@core/storage/layout";
 import type { DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { CallableConstant, type Constant } from "@core/storage/constant";
-import { move, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, move, is, type mut, type uint32 } from "@platform/core";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
@@ -41,8 +42,17 @@ function subject(program: Program, layout: Layout, id: InstanceId, structs: Outp
         return null;
     }
     const input = program.input(program.at(instance.signature.inputs, 0));
-    if (!input.type.same(owner) || input.content.owned()) {
+    if (!input.type.same(owner)) {
         return null;
+    }
+    if (input.content.owned()) {
+        // Mojo takes an object apart only in a method that ends it.
+        const object = selected.signature.receiver;
+        if (object === null || selected.canSuspend) {
+            return null;
+        }
+        const storage: borrow<Storage> = selected.binding(object).storage;
+        return storage.partial && !storage.conditional && !storage.sharedCell ? owner : null;
     }
     if (input.content.read() && (layout.loans.cell(owner) || layout.loans.keeps(owner))) {
         return null;
@@ -61,13 +71,11 @@ function reserveFields(program: Program, names: mut<TakenNames>, type: TypeId): 
 }
 
 function needsTransfer(program: Program, layout: Layout, type: TypeId): boolean {
-    if (
-        !ownStruct(program, type) ||
-        program.fieldsOf(type) === null ||
-        layout.releasing.has(type) ||
-        layout.reads(type) ||
-        layout.changes(type)
-    ) {
+    if (!ownStruct(program, type) || program.fieldsOf(type) === null) {
+        return false;
+    }
+    const cleanup = program.cleanup(type);
+    if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
         return false;
     }
     const count = fieldRun(program, type).count;

@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { Error, type mut, type uint32 } from "@platform/core";
+import { Error, move, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure } from "../../runtime/catalog.js";
@@ -13,7 +13,7 @@ import { Evaluate, Protect, type Statement } from "../../tree/statement.js";
 import { conventionEnd, conventionRead, Outcome, Parameter } from "../../tree/type.js";
 import { type ExpressionId, invoke1, member, method0, method1, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { fieldEnding } from "../releases/ending.js";
+import { fieldEnding, takenField } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
 import { changesLoans, readsLoans, valueType } from "../types/typing.js";
 
@@ -27,22 +27,26 @@ function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method 
     parameters.append(link.tree.parameters.add(new Parameter(conventionRead, name, type)));
     const executor = reference(link.tree, name);
     const self = link.tree.addExpression(receiver);
-    const action = member(link.tree, self, "operation");
+    const field = member(link.tree, self, "operation");
+    let statements = new IdList<Statement>();
+    const ends = link.layout.releasing.requiresPlan(operation);
+    const action = ends ? takenField(link, field, statements) : field;
     const call = link.layout.valueLooped(operation)
         ? method1(link.tree, action, "call", executor)
         : method0(link.tree, action, "call");
-    let statements = new IdList<Statement>();
-    add(link, statements, new Evaluate(call, true));
-    let body = link.tree.block(statements);
-    if (link.layout.releasing.requiresPlan(operation)) {
+    let calling = new IdList<Statement>();
+    add(link, calling, new Evaluate(call, true));
+    if (ends) {
         const end = fieldEnding(link, operation, action, executor);
         let cleanup = new IdList<Statement>();
         add(link, cleanup, end);
         const last = link.tree.block(cleanup);
-        statements.clear();
-        add(link, statements, new Protect(body, null, last));
-        body = link.tree.block(statements);
+        const called = link.tree.block(calling);
+        add(link, statements, new Protect(called, null, last));
+    } else {
+        statements = move(calling);
     }
+    const body = link.tree.block(statements);
     const args = link.tree.parameters.run(parameters);
     const result = new Outcome(null, link.runtimeType(runtimeFailure));
     return new Method("invoke", conventionEnd, null, new Routine(args, result, body, false, null));

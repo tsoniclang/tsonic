@@ -74,7 +74,14 @@ export class Releasing {
         }
         selection.facts.contents.owned().spread(deep);
         for (let position: uint32 = 0; position < deep.count(); position += 1) {
-            if (deep.at(position) !== 0) {
+            const type = new Id<TypeRow>(position);
+            if (deep.at(position) === 0) {
+                continue;
+            }
+            // A type that copies implicitly has no end, whatever its address leads to.
+            if (!program.types.at(type).open && program.classLayout(type) !== null && program.implicit(type)) {
+                deep.replace(position, 0);
+            } else {
                 own.replace(position, 1);
             }
         }

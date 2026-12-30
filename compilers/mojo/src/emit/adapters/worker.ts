@@ -26,7 +26,7 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
-import { ending, fieldEnding } from "../releases/ending.js";
+import { ending, fieldEnding, takenField } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
 import { launchName } from "../types/dispatch.js";
 import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
@@ -83,8 +83,15 @@ function keep(link: mut<Link>, result: TypeId, value: ExpressionId, id: External
     return invoke2(link.tree, make, value, retire);
 }
 
-function perform(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Statement {
-    const action = field(link, "operation");
+function perform(
+    link: mut<Link>,
+    operation: TypeId,
+    result: Id<Type>,
+    id: ExternalId,
+    statements: mut<IdList<Statement>>,
+): void {
+    const place = field(link, "operation");
+    const action = link.layout.releasing.requiresPlan(operation) ? takenField(link, place, statements) : place;
     const call = method0(link.tree, action, link.layout.launched(operation) ? launchName : "call");
     const output = link.program.types.resultType(operation);
     const make = typeValue(link.tree, result);
@@ -116,12 +123,13 @@ function perform(link: mut<Link>, operation: TypeId, result: Id<Type>, id: Exter
     add(link, catchBody, new Return(report));
     const handler = new Handler(failure, link.tree.block(catchBody));
     if (last === null) {
-        return new Protect(block, handler, null);
+        add(link, statements, new Protect(block, handler, null));
+        return;
     }
     let protectedCall = new IdList<Statement>();
     add(link, protectedCall, new Protect(block, null, last));
     const guarded = link.tree.block(protectedCall);
-    return new Protect(guarded, handler, null);
+    add(link, statements, new Protect(guarded, handler, null));
 }
 
 function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Method {
@@ -131,8 +139,7 @@ function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: Ext
     }
     const name = link.runtime(runtimeOutcome);
     const report = link.typeOf1(name, result);
-    const invoke = perform(link, operation, report, id);
-    add(link, body, invoke);
+    perform(link, operation, report, id, body);
     const empty = link.tree.parameters.run(new IdList<Parameter>());
     const block = link.tree.block(body);
     return new Method("run", conventionEnd, null, new Routine(empty, new Outcome(report, null), block, false, null));

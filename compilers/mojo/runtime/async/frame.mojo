@@ -6,7 +6,7 @@ from std.os import abort
 
 from .block import Address, Block, addressof, placeat
 from .fault import Failure
-from .place import Around, Space
+from .place import Around, Space, forget
 from .task import Held
 
 # Keep the caller's possible stack alias visible at call boundaries. Only stored links use Address.
@@ -34,9 +34,12 @@ struct Keep[T: Movable](Movable):
 
     @always_inline
     def empty(mut self):
-        comptime if conforms_to(Self.T, Movable & Deinitable):
-            if self.value:
+        if self.value:
+            comptime if conforms_to(Self.T, Movable & Deinitable):
                 _ = self.value.take().open()
+            else:
+                # The plan has ended what needs an end. An absent arm is left.
+                forget(self.value.take().open())
 
     @always_inline
     def at(ref self) -> ref[origin_of(self.value.value().value)] Self.T:

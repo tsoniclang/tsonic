@@ -152,6 +152,7 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
 function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
     const object = link.tree.addExpression(receiver);
     let members = new IdList<Type>();
+    link.inside = true;
     let values = new IdList<Expression>();
     const count = fieldRun(link.program, type).count;
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -165,6 +166,7 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
             values.append(row.content.owned() ? movedOut(link, row.type, place) : place);
         }
     }
+    link.inside = false;
     let result = members.at(0);
     let value = values.at(0);
     if (count > 1) {
@@ -207,7 +209,8 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
         const inputs = program.instance(id).signature.inputs;
         const access = program.input(program.at(inputs, 0)).content;
         const body = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
-        const method = new Method(name, access.mutable() ? conventionChange : conventionRead, null, body);
+        const convention = access.owned() ? conventionEnd : access.mutable() ? conventionChange : conventionRead;
+        const method = new Method(name, convention, null, body);
         methods.append(link.tree.methods.add(method));
     }
     const whole = link.names.constructors.whole(type);

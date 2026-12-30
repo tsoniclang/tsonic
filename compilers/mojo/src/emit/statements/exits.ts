@@ -212,13 +212,12 @@ export function leaving(
     if (transfer !== null && is<Path>(transfer)) {
         const payload = transfer.transfer.pending.payload;
         if (payload !== null && value !== null) {
-            if (
-                frame.route !== null &&
-                (frame.kept(payload) || rowAt(frame.storage, payload.position).field !== null)
-            ) {
+            const direct = !many && passThrough(reading, frame, transfer.transfer);
+            const kept = frame.kept(payload);
+            const stored = kept || rowAt(frame.storage, payload.position).field !== null;
+            if ((frame.route !== null && stored) || (!direct && kept)) {
                 save(reading, frame, payload, value);
             } else {
-                const direct = !many && passThrough(reading, frame, transfer.transfer);
                 const mode = transfer.transfer.pending.mode;
                 if (direct) {
                     frame.bind(payload, value);
