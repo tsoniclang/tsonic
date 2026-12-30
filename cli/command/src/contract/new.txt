@@ -6,7 +6,10 @@ common@1 ext/common
 -- ext/common/src/prelude.ts
 export const unit: int32 = 1;
 -- ext/common/src/pattern.ts
-export function literal(source: string, flags: string): string { return source + flags; }
+type Problem = { flags: boolean; offset: uint32; reason: string };
+export function literal(source: string, flags: string): { value: string; error: null } | { value: null; error: Problem } {
+    return { value: source + flags, error: null };
+}
 $ new
 > Wrote tsonic.json
 > Wrote src/main.ts
@@ -59,7 +62,10 @@ common@1 ext/common
 -- ext/common/src/prelude.ts
 export const unit: int32 = 1;
 -- ext/common/src/pattern.ts
-export function literal(source: string, flags: string): string { return source + flags; }
+type Problem = { flags: boolean; offset: uint32; reason: string };
+export function literal(source: string, flags: string): { value: string; error: null } | { value: null; error: Problem } {
+    return { value: source + flags, error: null };
+}
 $ new --library tsonic:demo
 ! Names that begin with tsonic belong to no library.
 = 2
@@ -112,7 +118,7 @@ $ new --library node:
 - pixi.toml
 - Cargo.toml
 $ check
-> Checked 1 modules
+> Checked 3 modules
 = 0
 
 == new writes nothing if its source is there
