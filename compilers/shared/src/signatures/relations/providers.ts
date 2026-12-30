@@ -252,8 +252,8 @@ function equivalent(sides: Sides, id: DeclarationId, target: DeclarationId, form
         b !== null &&
         author !== null &&
         provider !== null &&
-        forms.callable(sides, id, target) &&
-        safe(sides.headers.rules(a), sides.headers.rules(b), items.at(author), items.at(provider))
+        safe(sides.headers.rules(a), sides.headers.rules(b), items.at(author), items.at(provider)) &&
+        forms.callable(sides, id, target)
     );
 }
 
@@ -283,8 +283,7 @@ function candidate(sides: Sides, id: DeclarationId, forms: Forms): Family | null
     return is<Family>(value) ? value : null;
 }
 
-function match(sides: Sides, id: DeclarationId, reports: mut<Reports>): DeclarationId | null {
-    let forms = new Forms(reports);
+function match(sides: Sides, id: DeclarationId, forms: mut<Forms>): DeclarationId | null {
     forms.native();
     const owner = sides.bindings.provider(id);
     if (owner !== null) {
@@ -427,7 +426,7 @@ function nativeReference(bindings: Bindings, id: DeclarationId): uint32 | null {
     return is<NativeValue>(value) ? value.position : null;
 }
 
-export function bindProviders(bindings: mut<Bindings>, headers: Headers, reports: mut<Reports>): boolean {
+export function bindProviders(bindings: mut<Bindings>, headers: mut<Headers>, reports: mut<Reports>): boolean {
     if (!bindings.hasReferences()) {
         return true;
     }
@@ -484,11 +483,13 @@ export function bindProviders(bindings: mut<Bindings>, headers: Headers, reports
         if (bindings.nativeReference(id) === null && !pairedMember(bindings, id)) {
             continue;
         }
-        const target = match(new Sides(bindings, headers), id, reports);
+        let forms = new Forms(reports);
+        const target = match(new Sides(bindings, headers), id, forms);
+        const excluded = target !== null && forms.excluded(bindings, headers) !== null;
         if (reports.stopped()) {
             return false;
         }
-        if (target === null) {
+        if (target === null || excluded) {
             return refuse(bindings, id, reports);
         }
         if (bindings.provider(id) === null) {

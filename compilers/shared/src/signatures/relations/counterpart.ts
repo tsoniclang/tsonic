@@ -9,12 +9,25 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
+import { NumericOperation, NumericConversion } from "../../types/domains/operators.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { LoanPath, ResultBinding } from "../../types/rows/origins.js";
 import { declaredField, type StepId } from "../../types/domains/steps.js";
 import type { Headers } from "../contracts/completed.js";
 import {
     children,
+    singleChild,
+    Equal,
+    Claim,
+    Fields,
+    Capability,
+    Together,
+    Either,
+    conditionTerms,
+    BoundEntry,
+    SelectedCall,
+    type CalculationOp,
+    type TypeRange,
     Application,
     ClassType,
     ConstructorType,
@@ -154,21 +167,48 @@ export class Comparison {
         if (!this.head(sides, pair)) {
             return different;
         }
-        if (is<UnionType>(left)) {
-            return this.union(sides, pair, left.alternatives.count, site, reports);
+        if (is<UnionType>(left) && is<UnionType>(right)) {
+            return this.unordered(sides, left.alternatives, right.alternatives, site, reports);
+        }
+        if (is<Together | Either>(left) && is<Together | Either>(right)) {
+            return this.unordered(sides, conditionTerms(left), conditionTerms(right), site, reports);
         }
         let result = alike;
-        if (is<Signature>(left) && is<Signature>(right)) {
-            result = this.join(result, new Pair(left.result, right.result));
+        const child = singleChild(left);
+        const other = singleChild(right);
+        if (child === null || other === null) {
+            if (child !== null || other !== null) {
+                return different;
+            }
+        } else {
+            result = this.join(result, new Pair(child, other));
         }
-        if (is<Application>(left) && is<Application>(right)) {
-            result = this.join(result, new Pair(left.head, right.head));
+        if (is<ConstructorType>(left) && is<ConstructorType>(right)) {
+            result = this.sequence(sides, left.entries, right.entries, result);
+        }
+        if (is<StaticCalculation>(left) && is<StaticCalculation>(right)) {
+            const a = left.operation;
+            const b = right.operation;
+            if (is<SelectedCall>(a) && is<SelectedCall>(b)) {
+                result = this.sequence(sides, a.actuals, b.actuals, result);
+            }
         }
         const inputs = children(left);
         const others = children(right);
-        if (inputs === null || others === null) {
-            return result;
+        return inputs === null || others === null ? result : this.sequence(sides, inputs, others, result);
+    }
+
+    private sequence(
+        this: mut<Comparison>,
+        sides: Sides,
+        inputs: TypeRange,
+        others: TypeRange,
+        before: uint32,
+    ): uint32 {
+        if (inputs.count !== others.count) {
+            return different;
         }
+        let result = before;
         for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
             const inner = new Pair(
                 sides.headers.types().argument(inputs, slot),
@@ -191,22 +231,25 @@ export class Comparison {
         return next === alike ? before : next;
     }
 
-    // The order of the alternatives depends on the table of types. No two alternatives of a side are the same.
-    private union(
+    // Union alternatives and logical terms are unordered across files.
+    private unordered(
         this: mut<Comparison>,
         sides: Sides,
-        pair: Pair,
-        count: uint32,
+        left: TypeRange,
+        right: TypeRange,
         site: Span,
         reports: mut<Reports>,
     ): uint32 {
+        if (left.count !== right.count) {
+            return different;
+        }
         let result = alike;
-        for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (!reports.admitWork(chargeRelation, count, site)) {
+        for (let i: uint32 = 0; i < left.count; i += 1) {
+            if (!reports.admitWork(chargeRelation, left.count, site)) {
                 return different;
             }
-            const own = sides.headers.types().alternative(pair.left, slot);
-            const next = this.alternative(sides, own, pair.right, count);
+            const own = sides.headers.types().argument(left, i);
+            const next = this.alternative(sides, own, right);
             if (next === different) {
                 return different;
             }
@@ -217,10 +260,10 @@ export class Comparison {
         return result;
     }
 
-    private alternative(this: mut<Comparison>, sides: Sides, left: TypeId, union: TypeId, count: uint32): uint32 {
+    private alternative(this: mut<Comparison>, sides: Sides, left: TypeId, choices: TypeRange): uint32 {
         let open = false;
-        for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const pair = new Pair(left, sides.headers.types().alternative(union, slot));
+        for (let slot: uint32 = 0; slot < choices.count; slot += 1) {
+            const pair = new Pair(left, sides.headers.types().argument(choices, slot));
             const known = this.answer(pair);
             if (known === alike) {
                 return alike;
@@ -232,6 +275,29 @@ export class Comparison {
             open = true;
         }
         return open ? waiting : different;
+    }
+
+    private operation(this: mut<Comparison>, sides: Sides, left: CalculationOp, right: CalculationOp): boolean {
+        if (is<SelectedCall>(left)) {
+            return is<SelectedCall>(right) && this.declaration(sides, left.target, right.target);
+        }
+        if (is<NumericOperation>(left)) {
+            return (
+                is<NumericOperation>(right) &&
+                left.operator.same(right.operator) &&
+                left.domain.same(right.domain) &&
+                left.policy.same(right.policy)
+            );
+        }
+        if (is<NumericConversion>(left)) {
+            return (
+                is<NumericConversion>(right) &&
+                left.from.same(right.from) &&
+                left.to.same(right.to) &&
+                left.policy.same(right.policy)
+            );
+        }
+        return !is<SelectedCall | NumericOperation | NumericConversion>(right) && left.same(right);
     }
 
     // Everything about the two types except for the types inside of them.
@@ -251,31 +317,48 @@ export class Comparison {
             return (
                 is<Variable>(right) &&
                 left.position === right.position &&
+                left.asked === right.asked &&
                 this.declaration(sides, left.declaration, right.declaration)
             );
         }
         if (is<ConstructorType>(left)) {
             return (
                 is<ConstructorType>(right) &&
-                left.arity === right.arity &&
+                left.entries.count === right.entries.count &&
                 this.declaration(sides, left.declaration, right.declaration)
             );
         }
+        if (is<BoundEntry>(left)) {
+            return is<BoundEntry>(right) && left.depth === right.depth && left.position === right.position;
+        }
         if (is<StaticCalculation>(left)) {
-            if (!is<StaticCalculation>(right) || !left.domain.same(right.domain)) {
-                return false;
-            }
-            if (left.parameter === null) {
-                return right.parameter === null && left.site === right.site;
-            }
             return (
-                right.parameter !== null &&
-                left.slot === right.slot &&
-                this.declaration(sides, left.declaration, right.declaration)
+                is<StaticCalculation>(right) &&
+                left.domain.same(right.domain) &&
+                this.operation(sides, left.operation, right.operation)
             );
         }
         if (is<StaticValue>(left)) {
-            return is<StaticValue>(right) && left.domain.same(right.domain) && left.bits.same(right.bits);
+            // Closed values intern their domain and exact payload in the shared arena.
+            return pair.left.same(pair.right);
+        }
+        if (is<Capability>(left)) {
+            return is<Capability>(right) && left.declaration.id.same(right.declaration.id);
+        }
+        if (is<Equal>(left)) {
+            return is<Equal>(right);
+        }
+        if (is<Fields>(left)) {
+            return is<Fields>(right);
+        }
+        if (is<Claim>(left)) {
+            return is<Claim>(right);
+        }
+        if (is<Together>(left)) {
+            return is<Together>(right);
+        }
+        if (is<Either>(left)) {
+            return is<Either>(right);
         }
         if (is<ClassType>(left)) {
             return (

@@ -1,3 +1,6 @@
+import { Forms } from "../../src/signatures/relations/form.js";
+import { Sides } from "../../src/signatures/relations/counterpart.js";
+import { spelling, type DeclarationId } from "../../src/names/declarations/declaration.js";
 import { resolveHeaders } from "../../src/signatures/headers/headers.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { CoreCatalog } from "../../src/names/declarations/core.js";
@@ -365,4 +368,39 @@ export function checkHeader(bytes: owned<InputBytes>): string {
         throw new Error("Unexpected stopped declaration");
     }
     return input.reports.hasErrors() ? input.reports.latestCode().name : "accepted";
+}
+
+export function compareDeclarations(bytes: owned<InputBytes>): boolean {
+    let input = readSource(move(bytes));
+    const bindings: borrow<Bindings> = input.bindings;
+    let tasks = resolveHeaders(bindings, input.reports);
+    if (tasks === null || !tasks.settle(bindings, input.reports) || input.reports.hasErrors()) {
+        throw new Error("Comparison needs two well-formed signatures");
+    }
+    let common: DeclarationId | null = null;
+    let target: DeclarationId | null = null;
+    for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+        const id = bindings.declarationAt(i);
+        const name = spelling(bindings.syntax(), bindings.nameNode(id));
+        if (name === "commonSide") {
+            common = id;
+        }
+        if (name === "targetSide") {
+            target = id;
+        }
+    }
+    if (common === null || target === null) {
+        throw new Error("Missing comparison subject");
+    }
+    let headers = tasks.view();
+    let forms = new Forms(input.reports);
+    const sides = new Sides(bindings, headers);
+    const same = is<ClassHeader>(headers.at(common))
+        ? forms.parameters(sides, common, target)
+        : forms.callable(sides, common, target);
+    const match = same && forms.excluded(bindings, headers) === null;
+    if (input.reports.hasErrors() || input.reports.stopped()) {
+        throw new Error("Comparison stopped");
+    }
+    return match;
 }

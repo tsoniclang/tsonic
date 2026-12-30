@@ -279,3 +279,43 @@ for (const [name, promise, demand, expected] of [
         assert.equal(client.checkHeader(Buffer.from(text)), expected);
     });
 }
+
+for (const [name, left, right, expected] of [
+    ["accept reordered conditions across files", "T extends int32 | boolean", "V extends boolean | int32", true],
+    ["a target accepts a wider set", "T extends int32", "V extends int32 | boolean", true],
+    ["a target cannot exclude a promised scalar", "T extends int32 | boolean", "V extends int32", false],
+    ["a target cannot use its own evidence", "T", "V extends int32", false],
+    ["a target may drop a bound", "T extends int32", "V", true],
+    ["compare open equality by binder position", "T, U extends T", "V, W extends V", true],
+    ["compare reverse equations under common binders", "T, U extends T", "V extends W, W", true],
+]) {
+    test(name, () => {
+        const source =
+            "function commonSide<" + left + ">(x: T): void {} " + "function targetSide<" + right + ">(x: V): void {}";
+        assert.equal(client.compareDeclarations(Buffer.from(source)), expected);
+    });
+}
+
+for (const [name, left, right, expected] of [
+    ["the target must retain defaults", "T = int32", "V = boolean", false],
+    ["the target keeps an identical default", "T = int32", "V = int32", true],
+    ["a static input differs from a type", "T extends comptime<uint32>", "V", false],
+    ["the domain of a static parameter matters", "N extends comptime<uint32>", "M extends comptime<boolean>", false],
+    [
+        "compare a static value by domain and payload",
+        "N extends comptime<uint32> = 2",
+        "M extends comptime<uint32> = 3",
+        false,
+    ],
+]) {
+    test(name, () => {
+        const source =
+            'import { comptime } from "lang:comptime"; ' +
+            "class commonSide<" +
+            left +
+            "> {} class targetSide<" +
+            right +
+            "> {}";
+        assert.equal(client.compareDeclarations(Buffer.from(source)), expected);
+    });
+}
