@@ -12,12 +12,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { type ScalarSet } from "../../types/builtins/open-numbers.js";
 import type { Value } from "./known.js";
 
-export function shiftLimit(
-    syntax: Syntax,
-    site: NodeId,
-    domains: ScalarSet,
-    count: Value,
-): Finding | null {
+export function shiftLimit(syntax: Syntax, site: NodeId, domains: ScalarSet, count: Value): Finding | null {
     design();
 }
 
