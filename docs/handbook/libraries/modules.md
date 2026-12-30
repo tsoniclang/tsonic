@@ -7,29 +7,24 @@ spec: ["LANGUAGE.md", "RESOURCES.md"]
 ## Choose a Node module
 
 [Install the Node package for your target](../modules/packages.md#match-the-import-to-the-package).
-Keep the same `node:` import on each target. The links below give the
-public signatures. For [C#](../csharp/libraries.md#install-dependencies),
-reference the provider project.
-For [Rust](../rust/libraries.md#enable-the-features-you-use),
-enable the Cargo features for the modules you call.
+Keep the same `node:` import on each target. The package is Tsonic
+source, so the platform project needs no entry for it. The links below
+give the public signatures.
 
 | Module | Use |
 | --- | --- |
 | [`node:assert`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodeassert) | Check values and failures |
-| [`node:assert/strict`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodeassertstrict) | Check values with strict comparisons |
 | [`node:buffer`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodebuffer) | Convert binary data and text |
 | [`node:child_process`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/host.md#nodechild_process) | Run another program |
 | [`node:console`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/host.md#nodeconsole) | Write messages and time operations |
-| [`node:crypto`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/io.md#nodecrypto) | Hash, sign or encrypt data |
+| [`node:crypto`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/io.md#nodecrypto) | Hash data, compute an HMAC, derive a key or get random bytes |
 | [`node:dgram`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/net.md#nodedgram) | Send and receive UDP packets |
 | [`node:dns`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/net.md#nodedns) | Look up addresses and DNS records |
-| [`node:dns/promises`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/net.md#nodednspromises) | Wait for DNS queries |
 | [`node:events`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodeevents) | Send events to listeners |
 | [`node:fs`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/io.md#nodefs) | Work with files and folders |
 | [`node:fs/promises`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/io.md#nodefspromises) | Wait for file operations |
 | [`node:http`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/net.md#nodehttp) | Serve or request web pages |
 | [`node:http2`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/net.md#nodehttp2) | Exchange HTTP/2 requests |
-| [`node:https`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/net.md#nodehttps) | Use HTTP over TLS |
 | [`node:net`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/net.md#nodenet) | Connect TCP or local sockets |
 | [`node:os`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodeos) | Read system information |
 | [`node:path`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodepath) | Assemble and split file paths |
@@ -39,25 +34,24 @@ enable the Cargo features for the modules you call.
 | [`node:process`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodeprocess) | Read arguments, environment and streams |
 | [`node:querystring`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodequerystring) | Read and write query parameters |
 | [`node:readline`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/io.md#nodereadline) | Read input one line at a time |
-| [`node:readline/promises`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/io.md#nodereadlinepromises) | Wait for a line of input |
 | [`node:stream`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodestream) | Process a flow of data |
 | [`node:stream/consumers`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodestreamconsumers) | Collect a stream as bytes or text |
-| [`node:stream/promises`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodestreampromises) | Wait for a stream or pipeline |
 | [`node:string_decoder`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodestring_decoder) | Decode text across byte boundaries |
-| [`node:timers`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodetimers) | Schedule callbacks |
 | [`node:timers/promises`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodetimerspromises) | Wait for a delay |
-| [`node:tls`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/net.md#nodetls) | Open encrypted connections |
 | [`node:tty`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/io.md#nodetty) | Work with a terminal |
 | [`node:url`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/host.md#nodeurl) | Parse URLs and convert file paths |
 | [`node:util`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/host.md#nodeutil) | Format values and inspect objects |
 | [`node:worker_threads`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope/host.md#nodeworker_threads) | Run Node workers and exchange messages |
 | [`node:zlib`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md#nodezlib) | Compress and decompress bytes |
 
-The `TextDecoder` from `node:util` uses the host ICU library for legacy encodings on Mojo. Constructing a decoder for `iso-8859-16` or `x-user-defined` gives `ERR_ENCODING_NOT_SUPPORTED` there. Node 26 accepts both labels.
+These modules of Node are not available. An import gives `LINK07`.
 
-Mojo accepts any nonnegative `int64` as the output limit for `node:zlib`.
-An actual result must fit in a list. For `node:crypto`, OpenSSL limits
-depend on the operation. JavaScript uses the host limits for both modules.
+| Left out | Use |
+| --- | --- |
+| `node:https`, `node:tls` | Put a reverse proxy that handles TLS in front of a `node:http` server. |
+| Encryption, signatures and key pairs of `node:crypto` | A [native file](../modules/native-files.md) that calls the library of the platform |
+| `node:assert/strict`, `node:dns/promises`, `node:readline/promises`, `node:stream/promises` | The module without the suffix, which has the [functions that return a task](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md) |
+| `node:timers` | [`js:timers`](globals.md#run-a-timer) for callbacks and `node:timers/promises` for waiting |
 
 With `node:readline`, call `pause()` to stop reading on JavaScript. On Mojo, dropping the iterator also pauses the reader.
 
@@ -68,21 +62,19 @@ On Mojo, use either `js:performance` or `node:perf_hooks` throughout the program
 ## Choose a JavaScript module
 
 For `js:` imports, install the [globals package for the target](../modules/packages.md#match-the-import-to-the-package).
-Most names also come from [js:globals](globals.md). On Rust check the
-[Cargo features](../rust/libraries.md#enable-the-features-you-use).
+Each name has one module. See [examples](globals.md) of numbers, dates, URLs
+and timers.
 The [JSON package](json.md) stands on its own.
 
 | Module | Use |
 | --- | --- |
 | [`js:abort`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#abortts) | Signal cancellation |
 | [`js:base64`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#base64ts) | Convert binary strings to and from Base64 |
-| [`js:clone`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#clonets) | Copy structured data |
 | [`js:console`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#consolets) | Print, count and group messages |
-| [`js:crypto`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope/web.md#cryptots) | Work with web cryptography |
+| [`js:crypto`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope/web.md#cryptots) | Get random values and hash data |
 | [`js:date`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#datets) | Read and format dates |
 | [`js:events`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#eventsts) | Send events to an event target |
 | [`js:fetch`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope/web.md#fetchts) | Send requests and read replies |
-| [`js:globals`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md) | Import common JavaScript names together |
 | [`js:math`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#mathts) | Calculate, round and compare numbers |
 | [`js:number`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#numberts) | Read and check numbers |
 | [`js:performance`](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md#performancets) | Mark and measure times |
@@ -95,15 +87,15 @@ The [JSON package](json.md) stands on its own.
 
 ## Call a function to read a property
 
-Some Node and browser properties become function calls. `stdout()` gives a stream, `env("SHOP")` reads an environment variable and `url.href()` gives the complete address. A missing variable gives `null`.
+Some Node and browser properties become function calls. `stdout()` gives a stream, `environment().get("SHOP")` reads an environment variable and `url.href()` gives the complete address. A missing variable gives `null`.
 
 ```ts {file="link.ts" prints="https://example.org/shop\n"}
-import { env, environment, stdout } from "node:process";
+import { environment, stdout } from "node:process";
 import { URL } from "js:url";
 
 export function main(): void {
     environment().unset("SHOP");
-    const path = env("SHOP") ?? "/shop";
+    const path = environment().get("SHOP") ?? "/shop";
     const url = new URL(path, "https://example.org");
     stdout().write(url.href() + "\n");
 }

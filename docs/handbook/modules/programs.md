@@ -45,8 +45,8 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 
 To build the same entry in a C# or Rust project, set `main` to
 `src/greeting.ts` and choose `["csharp"]` or `["rust"]` in `targets`.
-After `npx tsonic build`, run `dotnet run -c Release` or
-`cargo run --release` as appropriate.
+After `npx tsonic build`, run the `dotnet build` line it printed and then
+`dotnet run -c Release --no-build`, or run `cargo run --release`.
 
 The compiler starts with the chosen file, then follows its imports. Other files are outside the program unless an import leads to them.
 

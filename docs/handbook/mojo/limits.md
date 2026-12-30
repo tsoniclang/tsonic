@@ -13,11 +13,11 @@ An open sequence request ends without an item on close. A normal return from `ma
 The return in `preferLocal` closes the task in `pending`. Closing runs the waiting function's [finalizers](../errors/finally.md) and releases its locals. It skips its handlers. An error from cleanup reaches the code that closed the task. An external operation may still complete later.
 
 ```ts {file="backup.ts" target="mojo" call="preferLocal()" gives='"Closing backup"'}
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 async function backup(): Task<string> {
     try {
-        await schedulerWait(100);
+        await wait(100);
         return "Remote";
     } finally {
         throw new Error("Closing backup");

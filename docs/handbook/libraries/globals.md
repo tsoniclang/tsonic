@@ -1,5 +1,5 @@
 ---
-title: "Dates, URLs and timers"
+title: "Numbers, dates, URLs and timers"
 description: "Use the JavaScript globals library for calculations, dates and web addresses. Choose between a timer callback and a wait in an async function."
 spec: ["LANGUAGE.md", "RESOURCES.md"]
 ---
@@ -8,8 +8,8 @@ spec: ["LANGUAGE.md", "RESOURCES.md"]
 
 The [globals package](../modules/packages.md#match-the-import-to-the-package)
 supplies common JavaScript operations on every target. Install the
-package for your backend, add its SDK or Cargo dependency where required
-and import the names you need from `js:globals`.
+package for your backend and import each name from its module. The
+[table of modules](modules.md#choose-a-javascript-module) lists them.
 
 In this library, `Math.round` takes the nearer integer and breaks a tie towards positive infinity. A direct call to Mojo’s own `round(2.5)` gives 2. Arithmetic, numeric parsing, limits and the last digits of math functions can vary by target.
 
@@ -23,7 +23,7 @@ export function main(): void {
 }
 ```
 
-The same `Math` also comes from `js:math`. An [ambient module](../modules/packages.md) makes its exports available throughout the package, including files without imports.
+An [ambient module](../modules/packages.md) makes its exports available throughout the package, including files without imports.
 
 ```ts {file="distance.ts" call="distance()" gives="5"}
 import { Math } from "js:math";
@@ -91,7 +91,7 @@ import { Rc } from "common:rc";
 import { Atomic } from "common:atomic";
 import { console } from "js:console";
 import { setTimeout } from "js:timers";
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 export async function main(): Task<void> {
     const done = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
@@ -102,35 +102,35 @@ export async function main(): Task<void> {
     }), 1);
     console.log("Started");
     while (!done.value.load()) {
-        await schedulerWait(1);
+        await wait(1);
     }
 }
 ```
 
 ## Cancel a timer
 
-`setTimeout` returns a handle. Give that handle to `clearTimeout` to cancel a pending call.
+`setTimeout` from `js:timers` returns a `Timer`. Call `cancel` on it to stop a pending call. `setInterval` returns one too.
 
 ```ts {file="cancel.ts" prints="Ready\n"}
 import { console } from "js:console";
-import { setTimeout, clearTimeout } from "js:timers";
+import { setTimeout } from "js:timers";
 
 export function main(): void {
     const reminder = setTimeout((): void => {
         console.log("Still waiting");
     }, 1000);
-    clearTimeout(reminder);
+    reminder.cancel();
     console.log("Ready");
 }
 ```
 
 ## Wait between attempts
 
-If the next statement should wait, use `schedulerWait` from the [Node library](../modules/packages.md). It gives a task. This program checks for a report up to three times. It waits only between checks.
+If the next statement should wait, use `setTimeout` from `node:timers/promises`. It gives a task. The example imports it under the name `wait`. This program checks for a report up to three times. It waits only between checks.
 
 ```ts {file="retry.ts" prints="Attempt 1\nAttempt 2\nReport ready\n"}
 import { console } from "js:console";
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 class Reports {
     private checks: int32;
@@ -148,7 +148,7 @@ async function waitForReport(): Task<boolean> {
     for (let attempt = 1; attempt <= 3; attempt += 1) {
         console.log(`Attempt ${attempt}`);
         if (reports.ready()) { return true; }
-        if (attempt < 3) { await schedulerWait(1); }
+        if (attempt < 3) { await wait(1); }
     }
     return false;
 }

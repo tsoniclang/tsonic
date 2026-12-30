@@ -6,13 +6,10 @@ spec: ["BOUNDARIES.md", "OWNERSHIP.md"]
 
 ## Take an address
 
-From the [application project](build.md), install the library and
-add the native crate.
+From the [application project](build.md), install the library.
 
 ```sh
 npm install @tsonic/pointers
-cargo add --path node_modules/@tsonic/pointers
-cargo fetch
 ```
 
 Use a [slice](../collections/slices.md) when you want Tsonic to track

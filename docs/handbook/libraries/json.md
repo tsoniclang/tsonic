@@ -16,20 +16,7 @@ JSON is a separate [library](../modules/packages.md). Install it in the package 
 npm install @tsonic/json
 ```
 
-All four targets use the same import. For JavaScript and Mojo the npm
-step installs the library. For C# add the native project and restore.
-
-```sh
-dotnet add reference node_modules/@tsonic/json/json.csproj
-dotnet restore
-```
-
-For Rust add the installed crate by path and fetch its dependencies.
-
-```sh
-cargo add --path node_modules/@tsonic/json
-cargo fetch
-```
+All four targets use the same import. The platform project needs no entry for it.
 
 Choose the expected type before reading. `parse<Order>` reads a JSON object and checks that its fields have the right types. No cast is necessary.
 

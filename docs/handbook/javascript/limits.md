@@ -88,10 +88,10 @@ A pending request can delay the return of an async iterator indefinitely. If an 
 At the closing brace of `main`, the program still owns `pending`. The compiler refuses this exit.
 
 ```ts {file="backup.ts" target="js" entry="main" refused="JS_ASYNC01"}
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 export function main(): void {
-    const pending = schedulerWait(100);
+    const pending = wait(100);
 }
 ```
 

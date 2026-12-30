@@ -9,10 +9,10 @@ spec: ["RESOURCES.md"]
 Each call to an [async function](async.md) starts work. Keep the resulting tasks in separate variables. Wait for the first result with `await move(first)`. The other task can make progress while you wait.
 
 ```ts {file="quotes.ts" call="await lowest()" gives="80"}
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 async function quote(cents: int32): Task<int32> {
-    await schedulerWait(1);
+    await wait(1);
     return cents;
 }
 
@@ -65,11 +65,11 @@ Write the call as a statement. In a callback, use a block such as `() => { save(
 If the executor refuses to start a task, native targets close its frame and report any error from cleanup, while JavaScript reports the refusal because it cannot stop an async function that has already started.
 
 ```ts {file="main.ts" prints="Starting\nSaved\n"}
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 import { console } from "js:console";
 
 async function saveReport(): Task<void> {
-    await schedulerWait(1);
+    await wait(1);
     console.log("Saved");
 }
 
@@ -154,10 +154,10 @@ const cents = await move(task);
 `remove(0)` takes the first task out of the list and hands it to the caller. This example takes each result in request order. If a wait throws, the remaining tasks still belong to the list and follow the [target's release rules](../reference/targets.md#tasks-and-async-sequences) when it goes away.
 
 ```ts {file="quotes.ts" call="await total()" gives="250"}
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 async function quote(n: int32): Task<int32> {
-    await schedulerWait(1);
+    await wait(1);
     return n;
 }
 
@@ -181,10 +181,10 @@ export async function total(): Task<int32> {
 If one wait throws and the function exits, it will also release any other task it still owns. To consider both suppliers, handle a failure separately for each offer. Here `usable` takes ownership of a task and returns a missing price on failure.
 
 ```ts {file="suppliers.ts" call="await compare()" gives='"Order at 125"'}
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 async function offer(cents: int32): Task<int32> {
-    await schedulerWait(1);
+    await wait(1);
     if (cents <= 0) { throw new Error("No stock"); }
     return cents;
 }

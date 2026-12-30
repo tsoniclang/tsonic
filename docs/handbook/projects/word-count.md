@@ -204,11 +204,11 @@ For Mojo, run these commands.
 ./app 10 monday.txt tuesday.txt
 ```
 
-For C# pass program arguments after `--`.
+For C# run the `dotnet build` line that Tsonic printed. Pass program arguments after `--`.
 
 ```sh
-dotnet run -c Release
-dotnet run -c Release -- 10 monday.txt tuesday.txt
+dotnet run -c Release --no-build
+dotnet run -c Release --no-build -- 10 monday.txt tuesday.txt
 ```
 
 For Rust use the same separator.

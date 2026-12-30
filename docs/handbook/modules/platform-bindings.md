@@ -11,7 +11,7 @@ Suppose your library fills a buffer from a device. Start with the signature you 
 | Where the operation comes from | What you supply |
 | --- | --- |
 | A platform library the target can read | [Import the operation](packages.md). The reader supplies the signature and the facts it can establish. |
-| Code you write in a platform language | A [declaration with a native attribute](external.md), with a [native file](native-files.md) beside it. |
+| Code you write in a platform language | A [native file](native-files.md) and a [declaration](external.md) that imports it |
 | A function with a C calling convention in a static archive | A declaration with a `foreign` entry in its native attribute. Put the archive paths in the package that declares the function. |
 
 For a [source library](writing-libraries.md) with several targets, keep the public types of the common module usable on each target. A private field can hold a platform handle. An exported alias, a public constructor parameter or a returned object with a public field of that type exposes the handle. The compiler reports LINK08 even when both versions of a module expose the same platform type.

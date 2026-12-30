@@ -20,7 +20,7 @@ Add application dependencies to `package.json`. The following command installs t
 npm install @tsonic/node-js @tsonic/globals-js @tsonic/json
 ```
 
-The name `js:globals` selects a module of `@tsonic/globals-js`. Install this package even for an application that only imports the console. Choose an explicit import or configure [ambient names](../modules/packages.md#make-names-available-in-every-file).
+The names starting with `js:` belong to `@tsonic/globals-js`. Install this package even for an application that only imports `js:console`. Choose an explicit import or configure [ambient names](../modules/packages.md#make-names-available-in-every-file).
 
 ## Show source lines in stack traces
 
@@ -89,7 +89,9 @@ On JavaScript a bare import of `fs` uses Node's own module and needs its type de
 
 ## Implement a native operation
 
-Export the implementation by name from the corresponding `.mjs` file. Write the [native attribute](../modules/external.md) immediately before the declaration. For a function with a callback, check whether the callback can throw and whether the operation keeps it beyond the call. Use the [native value representations](limits.md#use-the-javascript-representation) when passing arguments. A mismatch in what the provider exports can give `JS_PROVIDER`.
+Export the implementation from an ES module with the extension `.js`. Import it in the declaration module and name the import in `binds` of the [native attribute](../modules/external.md). For a function with a callback, check whether the callback can throw and whether the operation keeps it beyond the call. Use the [native value representations](limits.md#use-the-javascript-representation) when passing arguments. A mismatch in what the file exports can give `JS_PROVIDER`.
+
+A file with TypeScript declarations beside it, such as `label.d.ts` for `label.js`, can also be imported directly. The compiler then reads the types from the declarations.
 
 ## Native values and owners
 
