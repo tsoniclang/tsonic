@@ -33,12 +33,13 @@ class Wait {
 // Hook logs at entry and can fail during local release. Wait logs and can fail during field release.
 export function base(fixture) {
     return `${fixture.source}
+import { wrappingAdd, wrappingMultiply } from "lang:arithmetic";
 import { record, notes } from "./boundary";
 ${items}
 ${owner}
 function trace(): int32 {
     let value: int32 = 0;
-    for (const id of notes()) value = value * 31 + id;
+    for (const id of notes()) value = wrappingAdd(wrappingMultiply(value, 31), id);
     return value;
 }
 class Hook {
