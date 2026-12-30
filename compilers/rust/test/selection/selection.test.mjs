@@ -25,6 +25,11 @@ function withProvider(entry, item) {
     });
 }
 
+function placeOf(text, call) {
+    const start = text.indexOf(call);
+    return { instance: "app", source: "entry", start, end: start + call.length };
+}
+
 function example(extra = {}) {
     const facts = { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [], ...extra };
     const edge = { text: "export declare function tick(): int32;", name: "tick", id: "edge#tick", facts };
@@ -38,7 +43,7 @@ function example(extra = {}) {
     return {
         assembly: checked.assembly,
         options,
-        use: { instance: "app", source: "entry", start: entry.text.indexOf(call) },
+        use: placeOf(entry.text, call),
     };
 }
 
@@ -78,7 +83,12 @@ test("a missing conversion blames the use and a wrong path or effect blames the 
         assert.equal(project, null);
         assert.equal(diagnostic.code, "RUST_LINK");
         const site = api.externals(assembly.program).find(row => row.id === "edge#tick");
-        const declaration = { instance: site.instance, source: site.source, start: site.start };
+        const declaration = {
+            instance: site.instance,
+            source: site.source,
+            start: site.start,
+            end: "export declare function tick(): int32;".length,
+        };
         assert.deepEqual(diagnostic.site, count ? declaration : use);
     }
 });
@@ -156,7 +166,10 @@ test("a borrowed native result retains the argument address", () => {
         ["&", "borrow"],
         false,
     );
-    assert.match(root, /core::ptr::from_ref\(tsonic_runtime::native\(move \|\| native::same/);
+    assert.match(
+        root,
+        /pub fn \w+<'a>\((\w+): &'a [\w:]+\) -> &'a [\w:]+ \{\s*return tsonic_runtime::native\(move \|\| native::same\(\1\)\);/,
+    );
 });
 
 test("a native future starts under the loop and propagates close", () => {
@@ -237,7 +250,9 @@ test("a reached native class has exactly one Rust type path", () => {
         const { project, diagnostic } = emitUniform(checked.assembly, options);
         assert.equal(project, null);
         assert.equal(diagnostic.code, "RUST_LINK");
-        assert.deepEqual(diagnostic.site, { instance: "app", source: "entry", start: entry.text.indexOf("run(") });
+        const { end, ...place } = diagnostic.site;
+        assert.deepEqual(place, { instance: "app", source: "entry", start: entry.text.indexOf("run(") });
+        assert.equal(entry.text.slice(place.start, end), "run");
     }
     missingClass();
     api.linkClass(options, "edge#Pair", "native::Pair");
@@ -312,8 +327,8 @@ test("a native callback with a propagation contract returns its failure unchange
     const { project, diagnostic } = emitUniform(checked.assembly, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(row => row.path === "lib.rs").text;
-    assert.match(root, /move \|\| -> Result<_, tsonic_runtime::Failure>/);
-    assert.match(root, /unsafe \{ \(function\.call\(\)\)\(function\.environment\(\)\) \} \}\?/);
+    assert.match(root, /move \|\| -> Result<_, tsonic_runtime::Failure> \{ Ok\(\w+\.call\(\)\?\) \}/);
+    assert.doesNotMatch(root, /unsafe \{/);
     assert.doesNotMatch(root, /map_err/);
 });
 
@@ -641,8 +656,11 @@ test("a callback lends converted String and Option<String> until the call return
     const { project, diagnostic } = emitUniform(checked.assembly, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(row => row.path === "lib.rs").text;
-    assert.match(root, /&tsonic_runtime::Text::from/);
-    assert.match(root, /\.as_ref\(\)\.map\(core::ptr::NonNull::from\)/);
+    assert.match(
+        root,
+        /\.call\(&tsonic_runtime::Text::from\(\(arg1\)\.as_str\(\)\), \(\(arg2\)\.map\(.*tsonic_runtime::Text::from.*\)\)\.as_ref\(\)\)\?/,
+    );
+    assert.doesNotMatch(root, /unsafe \{|NonNull/);
 });
 
 test("device-capable scalar operations retain their CPU link", () => {

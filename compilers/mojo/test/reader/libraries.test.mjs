@@ -1,6 +1,6 @@
 // Descriptions of Mojo packages: every form, what is left out, and the functions of `libraries/standard` at their limits.
 import assert from "node:assert/strict";
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { contentOf, documentation } from "../../reader/tool.mjs";
@@ -133,15 +133,32 @@ test("a native write is visible when the call fails", () => {
     assert.equal(code, 0, errors);
 });
 
-// Only the producer of the document is replaced. The command still finds the package, reads its
-// records, describes the requested modules, checks the declarations and displays the findings.
-function recorded(name, doc, source) {
-    const at = placed("doc-" + name, "test/reader/forms", [acme]);
+// Only the producer of the document of `acme` is replaced. The libraries that every program loads keep the real tool.
+// The command still finds the package, reads its records, describes the requested modules, checks the declarations
+// and displays the findings.
+function replaceTool(at, answer) {
     const bin = join(at, ".pixi/envs/default/bin/mojo");
+    const real = bin + "-real";
+    renameSync(bin, real);
     writeFileSync(
         bin,
-        '#!/bin/sh\ncase "$1" in\n--version) echo "Mojo 1.3.0";;\ndoc) cat answer.json;;\n*) exit 1;;\nesac\n',
+        [
+            "#!/bin/sh",
+            'case "$1 $*" in',
+            '--version*) echo "Mojo 1.3.0";;',
+            `doc*/acme*) ${answer};;`,
+            `doc*) exec ${JSON.stringify(real)} "$@";;`,
+            "*) exit 1;;",
+            "esac",
+            "",
+        ].join("\n"),
+        { mode: 0o755 },
     );
+}
+
+function recorded(name, doc, source) {
+    const at = placed("doc-" + name, "test/reader/forms", [acme]);
+    replaceTool(at, "cat answer.json");
     writeFileSync(join(at, "answer.json"), typeof doc === "string" ? doc : JSON.stringify({ decl: doc }));
     writeFileSync(join(at, "src/main.ts"), source);
     return run(at, "check");
@@ -273,16 +290,7 @@ for (const [first, second] of [
 test("both imports keep the first package documentation failure", () => {
     const at = placed("failed-doc", "test/reader/forms", [acme]);
     writeFileSync(join(at, "src/main.ts"), dualImports("acme", "acme.child"));
-    writeFileSync(
-        join(at, ".pixi/envs/default/bin/mojo"),
-        [
-            "#!/bin/sh",
-            'if [ "$1" = --version ]; then echo "Mojo 1.3.0"; exit 0; fi',
-            "echo call >>calls",
-            'echo "first-error-$(wc -l <calls | tr -d " ")" >&2',
-            "exit 1",
-        ].join("\n"),
-    );
+    replaceTool(at, 'echo call >>calls; echo "first-error-$(wc -l <calls | tr -d " ")" >&2; exit 1');
     const { code, errors } = run(at, "check");
     assert.equal(code, 1, errors);
     assert.equal(readFileSync(join(at, "calls"), "utf8"), "call\n");
