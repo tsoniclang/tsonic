@@ -369,14 +369,23 @@ independently for Send and Sync. A null answer authorizes no
 implementation. Require the corresponding shared capability for this
 application. A failed condition leaves local use legal.
 
-For a granted promise requiring a native unsafe implementation of Send or Sync, apply the independent approval rule in [part 8](08-tests.md#safety-boundary). Emit an approved implementation
-on that local struct only. The author supplies the safety premise for
-the entire class. Keep each condition as a where predicate on the
-actual type at the published parameter position. Emit each condition as its own Rust
-`Send` or `Sync` bound, independently of the trait being implemented. An empty list alone gives an implementation
-without predicates. Never apply a promise to a native alias, a different
-application or the other capability. Rust's automatic field checks
-cannot establish an author's invariant over the fields and methods.
+Print an implementation when both answers of shared are positive: Program.threadPromise
+finds the written promise of the class, and Program.sendable or Program.shareable grants the
+capability to this closed type. The first answer alone names only the declaration, whose
+conditions can be false for this application. rustc reports a false bound of a closed type as an
+error, so an application without the grant gets no implementation, and its local use stays legal.
+Do not decide from the fields whether rustc would derive the capability. That would be a second
+solver.
+
+emit/types/promise.ts adds one row per type and capability after the struct. printer/struct.ts
+prints it. The rows stand in a file of their own, `tsonic_threads.rs`, beside `tsonic_types.rs`.
+It holds nothing else, and it is the only generated file for this purpose without
+`#![forbid(unsafe_code)]`. Each implementation has a proof line with the source class and its
+place. Keep each condition as a where predicate on the actual type at the published parameter
+position. Emit each condition as its own Rust `Send` or `Sync` bound, independently of the trait
+being implemented. An empty list alone gives an implementation without predicates. Never apply a
+promise to a native alias, a class declared elsewhere, a different application or the other
+capability. The approval is the row for the promise of a class in [part 8](08-tests.md#safety-boundary).
 The native boundary still requires shared crossing evidence and the
 Rust bounds on the concrete value.
 

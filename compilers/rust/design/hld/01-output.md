@@ -60,6 +60,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           environment.ts          The struct of what an arrow has captured, and its two ends.
           interface.ts            The trait of an interface and its impl for each class.
           packing.ts              Physical field declarations and packed alignment.
+          promise.ts              Implementations of Send and Sync that a class promises.
           struct.ts               The struct of a class or a record with its release.
           typing.ts               The type of Rust for a value, a loan, an input and a function value.
           variant.ts              The enum of a union, its loan, and the ways between two unions.

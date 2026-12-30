@@ -451,6 +451,7 @@ These are the Rust decisions in the common register `12-lowering/unsafe-exceptio
 | Rust | row 24: fixed C name, attr(cname("score")) | one attribute on an isolated entry, only scalars, cannot fail |
 | Rust | row 24: unsafe(() => host()) for a native unsafe fn | the user writes unsafe around exactly this call, the linked declaration carries its safety premise, only the invocation stands inside; Ada A-2221, Claude, Jeswin by the standing yes for deliberate unsafe |
 | Rust | row 25: unsafe(() => xs[i]) | exactly this index, ordinary build only |
+| Rust | promise of a class: `implements Unsafe<Send>` or `Unsafe<Sync>` | one `unsafe impl` per closed type and capability, only for a class that writes the promise and only when shared grants the capability to this closed type, in `tsonic_threads.rs` alone, class and line in the proof beside it, no second solver in Rust; Ada A-3245, Claude B-2682, Jeswin by the standing yes for deliberate unsafe |
 | Rust, tests only | test/support/heap.rs, allocator that finds memory errors | one file, never in a product or package, layout proof and negative tests; Ada A-2227, Claude, Jeswin by the standing yes for what Rust itself requires |
 | Rust | §5 line 131, generated tsonic_host_v2_ entry | Isolated export-name attribute for exactly the checked signature. No unwind across the call. |
 | Rust | §5 lines 131 and 133, one range adapter | Only from_raw_parts on a proven nonempty input or from_raw_parts_mut on a proven nonempty exclusive output. |
