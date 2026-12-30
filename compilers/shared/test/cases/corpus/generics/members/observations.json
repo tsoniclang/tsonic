@@ -62,11 +62,17 @@
           "library": true,
           "refused": [
             {
-              "code": "BOUND01",
+              "code": "CAP04",
               "at": "observed",
               "start": 184,
               "end": 192,
-              "related": []
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 193,
+                  "end": 198
+                }
+              ]
             }
           ]
         }
@@ -80,11 +86,17 @@
           "library": true,
           "refused": [
             {
-              "code": "BOUND01",
+              "code": "CAP04",
               "at": "observed",
               "start": 234,
               "end": 242,
-              "related": []
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 243,
+                  "end": 248
+                }
+              ]
             }
           ]
         }
@@ -98,11 +110,17 @@
           "library": true,
           "refused": [
             {
-              "code": "BOUND01",
+              "code": "CAP04",
               "at": "other",
               "start": 171,
               "end": 176,
-              "related": []
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 177,
+                  "end": 182
+                }
+              ]
             }
           ]
         }
@@ -170,11 +188,17 @@
           "library": true,
           "refused": [
             {
-              "code": "BOUND01",
+              "code": "CAP04",
               "at": "x",
               "start": 202,
               "end": 203,
-              "related": []
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 204,
+                  "end": 209
+                }
+              ]
             }
           ]
         }
@@ -260,11 +284,17 @@
           "library": true,
           "refused": [
             {
-              "code": "BOUND01",
+              "code": "CAP04",
               "at": "x",
               "start": 213,
               "end": 214,
-              "related": []
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 215,
+                  "end": 220
+                }
+              ]
             }
           ]
         }
@@ -278,11 +308,17 @@
           "library": true,
           "refused": [
             {
-              "code": "BOUND01",
+              "code": "CAP04",
               "at": "x",
               "start": 245,
               "end": 246,
-              "related": []
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 247,
+                  "end": 252
+                }
+              ]
             }
           ]
         }
@@ -296,11 +332,17 @@
           "library": true,
           "refused": [
             {
-              "code": "BOUND01",
+              "code": "CAP04",
               "at": "x",
               "start": 281,
               "end": 282,
-              "related": []
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 283,
+                  "end": 288
+                }
+              ]
             }
           ]
         }
@@ -314,11 +356,17 @@
           "library": true,
           "refused": [
             {
-              "code": "BOUND01",
+              "code": "CAP04",
               "at": "x",
               "start": 245,
               "end": 246,
-              "related": []
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 247,
+                  "end": 252
+                }
+              ]
             }
           ]
         }
@@ -338,8 +386,8 @@
               "end": 220,
               "related": [
                 {
-                  "at": "Copy",
-                  "start": 107,
+                  "at": "U extends Copy",
+                  "start": 97,
                   "end": 111
                 }
               ]
@@ -397,6 +445,54 @@
             {
               "call": "run",
               "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Only the observed argument on the true edge supplies the generic call's Clone bound.",
+      "cases": [
+        {
+          "name": "observed-argument-satisfies-bound",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "another-argument-lacks-bound",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "y",
+              "start": 202,
+              "end": 203,
+              "related": [
+                {
+                  "at": "U extends Clone",
+                  "start": 95,
+                  "end": 110
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "false-edge-lacks-bound",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "x",
+              "start": 220,
+              "end": 221,
+              "related": [
+                {
+                  "at": "U extends Clone",
+                  "start": 95,
+                  "end": 110
+                }
+              ]
             }
           ]
         }

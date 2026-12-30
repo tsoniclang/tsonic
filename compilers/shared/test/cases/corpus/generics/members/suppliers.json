@@ -216,7 +216,13 @@
               "at": "Row",
               "start": 504,
               "end": 507,
-              "related": []
+              "related": [
+                {
+                  "at": "Named<int32>",
+                  "start": 402,
+                  "end": 414
+                }
+              ]
             }
           ]
         }
@@ -252,7 +258,13 @@
               "at": "Readable<int32>",
               "start": 147,
               "end": 162,
-              "related": []
+              "related": [
+                {
+                  "at": "index",
+                  "start": 84,
+                  "end": 89
+                }
+              ]
             }
           ]
         }

@@ -135,7 +135,13 @@
               "at": "2",
               "start": 106,
               "end": 107,
-              "related": []
+              "related": [
+                {
+                  "at": "Text extends comptime<string>",
+                  "start": 53,
+                  "end": 82
+                }
+              ]
             }
           ]
         }
@@ -153,7 +159,13 @@
               "at": "\"ab\"",
               "start": 106,
               "end": 110,
-              "related": []
+              "related": [
+                {
+                  "at": "Ch extends comptime<char>",
+                  "start": 55,
+                  "end": 80
+                }
+              ]
             }
           ]
         }

@@ -84,7 +84,13 @@
               "at": "Y",
               "start": 141,
               "end": 142,
-              "related": []
+              "related": [
+                {
+                  "at": "T extends int32 | string",
+                  "start": 16,
+                  "end": 40
+                }
+              ]
             }
           ]
         }
@@ -102,7 +108,13 @@
               "at": "Circle | Square",
               "start": 151,
               "end": 166,
-              "related": []
+              "related": [
+                {
+                  "at": "T extends Circle | Square",
+                  "start": 48,
+                  "end": 73
+                }
+              ]
             }
           ]
         }
@@ -156,7 +168,13 @@
               "at": "X",
               "start": 229,
               "end": 230,
-              "related": []
+              "related": [
+                {
+                  "at": "T extends (A & C) | (A & D) | (B & C) | (B & D)",
+                  "start": 77,
+                  "end": 124
+                }
+              ]
             }
           ]
         }

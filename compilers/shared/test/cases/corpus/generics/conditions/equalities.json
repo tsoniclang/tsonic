@@ -109,7 +109,13 @@
               "at": "string",
               "start": 112,
               "end": 118,
-              "related": []
+              "related": [
+                {
+                  "at": "V extends X",
+                  "start": 17,
+                  "end": 28
+                }
+              ]
             }
           ]
         }
@@ -145,7 +151,13 @@
               "at": "Tile",
               "start": 179,
               "end": 183,
-              "related": []
+              "related": [
+                {
+                  "at": "V extends X",
+                  "start": 128,
+                  "end": 139
+                }
+              ]
             }
           ]
         }

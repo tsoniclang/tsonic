@@ -138,7 +138,13 @@
               "at": "Ones",
               "start": 285,
               "end": 289,
-              "related": []
+              "related": [
+                {
+                  "at": "Source<E>",
+                  "start": 237,
+                  "end": 246
+                }
+              ]
             }
           ]
         }
@@ -156,7 +162,13 @@
               "at": "Pair",
               "start": 93,
               "end": 97,
-              "related": []
+              "related": [
+                {
+                  "at": "F extends typefn<1> = Pair",
+                  "start": 71,
+                  "end": 97
+                }
+              ]
             }
           ]
         }
@@ -174,7 +186,13 @@
               "at": "Pair",
               "start": 204,
               "end": 208,
-              "related": []
+              "related": [
+                {
+                  "at": "Pair",
+                  "start": 63,
+                  "end": 67
+                }
+              ]
             }
           ]
         }
@@ -192,7 +210,13 @@
               "at": "Box",
               "start": 187,
               "end": 190,
-              "related": []
+              "related": [
+                {
+                  "at": "Box",
+                  "start": 57,
+                  "end": 60
+                }
+              ]
             }
           ]
         }
@@ -210,7 +234,13 @@
               "at": "SortedByRank",
               "start": 268,
               "end": 280,
-              "related": []
+              "related": [
+                {
+                  "at": "Ordered",
+                  "start": 164,
+                  "end": 171
+                }
+              ]
             }
           ]
         }
@@ -228,7 +258,13 @@
               "at": "Id",
               "start": 166,
               "end": 168,
-              "related": []
+              "related": [
+                {
+                  "at": "Both",
+                  "start": 105,
+                  "end": 109
+                }
+              ]
             }
           ]
         }
@@ -246,7 +282,13 @@
               "at": "T",
               "start": 74,
               "end": 75,
-              "related": []
+              "related": [
+                {
+                  "at": "Ordered",
+                  "start": 64,
+                  "end": 71
+                }
+              ]
             }
           ]
         }
@@ -318,7 +360,13 @@
               "at": "Strict",
               "start": 299,
               "end": 305,
-              "related": []
+              "related": [
+                {
+                  "at": "Ranked",
+                  "start": 256,
+                  "end": 262
+                }
+              ]
             }
           ]
         }
@@ -354,7 +402,13 @@
               "at": "Label",
               "start": 79,
               "end": 84,
-              "related": []
+              "related": [
+                {
+                  "at": "Label",
+                  "start": 69,
+                  "end": 74
+                }
+              ]
             }
           ]
         }

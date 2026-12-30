@@ -138,7 +138,13 @@
               "at": "int16",
               "start": 59,
               "end": 64,
-              "related": []
+              "related": [
+                {
+                  "at": "Value extends int32",
+                  "start": 10,
+                  "end": 29
+                }
+              ]
             }
           ]
         }
@@ -264,7 +270,13 @@
               "at": "X",
               "start": 111,
               "end": 112,
-              "related": []
+              "related": [
+                {
+                  "at": "Add",
+                  "start": 62,
+                  "end": 65
+                }
+              ]
             }
           ]
         }
