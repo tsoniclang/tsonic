@@ -46,17 +46,17 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
     design();
 }
 
-/** [lld] Pass the enclosing unchecked context to a nested arithmetic operand. Preserve its original parentheses, conversions and source site. Other operands use the normal printer. */
+/** [lld] Pass the enclosing unchecked context only through compatible modular operations. Preserve its original parentheses, conversions and source site. Other operands use the normal printer. */
 function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapped: boolean): string {
     design();
 }
 
-/** [lld] Use one unchecked scope for adjacent integer calculations. In a nested binary keep the parentheses and any explicit narrowing cast. Small floating operations retain their individual rounding. */
+/** [lld] Use unchecked only when the Binary requires it. Adjacent modular calculations can share it. A required cast alone never makes an operation modular. In a nested binary keep the parentheses and any explicit narrowing cast. Small floating operations retain their individual rounding. */
 function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean): string {
     design();
 }
 
-/** [lld] Cast at the original operand. Apply unchecked only if this conversion needs it and the surrounding computation has not supplied it. A trapping numeric conversion still uses its selected helper and site. */
+/** [lld] Cast at the original operand. Apply unchecked only for a modular Cast lacking an enclosing unchecked scope. Never infer modular behavior from the width or sign. A trapping numeric conversion still uses its selected helper and site. */
 function castExpression(symbols: Symbols, row: Routine, value: Cast, site: string, wrapped: boolean): string {
     design();
 }
