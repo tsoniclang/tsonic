@@ -613,6 +613,7 @@ function expression(
     id: ExpressionRef,
     op: SourceExpression,
     suppliers: Suppliers,
+    storage: StorageUses,
 ): ClosedExpression | null {
     const view: borrow<Observations> = exits.view;
     if (is<OpenQuotation | OpenScalar>(op)) {
@@ -694,7 +695,7 @@ function expression(
         return new FunctionValue<Use>(op.functionId, operands(view, op.captures), view.point(op.complete));
     }
     if (is<InvocationNode<Child, ProofTarget>>(op)) {
-        const call = invocation(view, id, suppliers);
+        const call = invocation(view, id, suppliers, storage);
         if (call === null) {
             return null;
         }
@@ -904,10 +905,13 @@ function entryHomes(view: Observations): List<InputHome> | null {
     return move(homes);
 }
 
-function signature(view: Observations, id: BodyId, homes: owned<List<InputHome>>): Signature {
+function signature(view: Observations, id: BodyId, homes: owned<List<InputHome>>, storage: StorageUses): Signature {
     const output = is<Id<InstanceKey>>(id) ? view.program.instance(id).signature : view.program.closure(id).signature;
     const body: borrow<Body> = view.code.body;
-    const result = new Result(output.result, output.content, output.origins);
+    const loans = output.content.owned()
+        ? null
+        : storage.loans(view.selected.loans.nodes.slots.result(view.program, view.selected.bodies, view.number));
+    const result = new Result(output.result, output.content, output.origins, loans);
     const convention = new ReturnConvention(result, view.selected.failures.body(view.number));
     let receiver: BindingRef | null = null;
     let parameters = createList<BindingRef>();
@@ -1048,7 +1052,7 @@ export function publishBody(
         ) {
             return new SelectionIssue(null, "Mismatched result installation on a choice arm", site, null);
         }
-        const kind = expression(exits, key, form, suppliers);
+        const kind = expression(exits, key, form, suppliers, storage);
         if (kind === null) {
             return new SelectionIssue(null, "Open expression or unresolved invocation in selected body", site, null);
         }
@@ -1072,5 +1076,6 @@ export function publishBody(
         move(locals),
         taskLoss(view, fields),
     );
-    return new SelectedBody(identity, move(execution), move(name), signature(view, id, move(homes)), move(rows));
+    const declared = signature(view, id, move(homes), storage);
+    return new SelectedBody(identity, move(execution), move(name), move(declared), move(rows));
 }

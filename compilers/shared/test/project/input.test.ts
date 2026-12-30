@@ -364,71 +364,8 @@ test("the declarations of a reader have unique ids and nonempty names", () => {
     wrongItem(named(undefined, {}, new ModuleKey("", "entry", 0)), "key", null, new ModuleKey("", "entry", 0));
 });
 
-test("each statement has a known name and value, and belongs to its subject", () => {
-    const good: ((project: SourceProject) => void)[] = [
-        ...["fails", "ends", "reenters"].flatMap(fact =>
-            ["yes", "no"].map(value => (project: SourceProject) => {
-                stateFact(project, "a", "whole", 0, fact, value);
-            }),
-        ),
-        ...[
-            ["keeps", "yes"],
-            ["escapes", "no"],
-            ["escapes", "result"],
-            ["accepts", "native"],
-            ["accepts", "passes"],
-            ["accepts", "no"],
-        ].map(([fact = "", value = ""]) => (project: SourceProject) => {
-            stateFact(project, "a", "input", 0, fact, value);
-        }),
-        ...["none", "contents", "replace"].map(word => (project: SourceProject) => {
-            stateWrites(project, "a", "input", 0, word, "none");
-        }),
-        ...["input", "result"].map(subject => (project: SourceProject) => {
-            for (const how of ["during", "later", "repeated", "foreign", "overlapping"]) {
-                stateCalls(project, "a", subject, 0, how);
-            }
-        }),
-        project => {
-            stateCalls(project, "a", "input", 0, "never");
-            stateCalls(project, "a", "input", 1, "never");
-            stateCalls(project, "a", "input", 2, "during");
-        },
-        project => {
-            stateFact(project, "a", "result", 7, "accepts", "native");
-        },
-        ...["plain", "any"].map(value => (project: SourceProject) => {
-            stateFact(project, "a", "type", 1, "takes", value);
-        }),
-        ...["nothing", "minimum"].map(word => (project: SourceProject) => {
-            stateRequires(project, "a", "input", 0, word, null);
-        }),
-        project => {
-            stateRequires(project, "a", "whole", 0, "text", "the file is open");
-        },
-        ...["any", "program"].map(place => (project: SourceProject) => {
-            stateThread(project, "a", place, 0);
-        }),
-        project => {
-            stateThread(project, "a", "input", 1);
-        },
-        project => {
-            stateText(project, "a", 0, "x");
-            stateText(project, "a", 0, "y");
-        },
-        project => {
-            stateNumber(project, "a", 0, "1");
-            stateNumber(project, "a", 0, "2");
-        },
-        project => {
-            stateTruth(project, "a", 0, true);
-            stateTruth(project, "a", 0, false);
-        },
-    ];
-    for (const state of good) {
-        assert.equal(accept(named(state)).count(), 2);
-    }
-    const bad: [string, (project: SourceProject) => void][] = [
+function invalidSubjects(): [string, (project: SourceProject) => void][] {
+    return [
         [
             "fails",
             project => {
@@ -489,6 +426,11 @@ test("each statement has a known name and value, and belongs to its subject", ()
                 stateRequires(project, "a", "result", 0, "nothing", null);
             },
         ],
+    ];
+}
+
+function invalidCalls(): [string, (project: SourceProject) => void][] {
+    return [
         [
             "calls",
             project => {
@@ -529,6 +471,11 @@ test("each statement has a known name and value, and belongs to its subject", ()
                 stateCalls(project, "a", "input", 0, "never");
             },
         ],
+    ];
+}
+
+function invalidRequirementsAndValues(): [string, (project: SourceProject) => void][] {
+    return [
         [
             "sleeps",
             project => {
@@ -599,6 +546,73 @@ test("each statement has a known name and value, and belongs to its subject", ()
             },
         ],
     ];
+}
+
+test("each statement has a known name and value, and belongs to its subject", () => {
+    const good: ((project: SourceProject) => void)[] = [
+        ...["fails", "ends", "reenters"].flatMap(fact =>
+            ["yes", "no"].map(value => (project: SourceProject) => {
+                stateFact(project, "a", "whole", 0, fact, value);
+            }),
+        ),
+        ...[
+            ["keeps", "yes"],
+            ["escapes", "no"],
+            ["escapes", "result"],
+            ["accepts", "native"],
+            ["accepts", "passes"],
+            ["accepts", "no"],
+        ].map(([fact = "", value = ""]) => (project: SourceProject) => {
+            stateFact(project, "a", "input", 0, fact, value);
+        }),
+        ...["none", "contents", "replace"].map(word => (project: SourceProject) => {
+            stateWrites(project, "a", "input", 0, word, "none");
+        }),
+        ...["input", "result"].map(subject => (project: SourceProject) => {
+            for (const how of ["during", "later", "repeated", "foreign", "overlapping"]) {
+                stateCalls(project, "a", subject, 0, how);
+            }
+        }),
+        project => {
+            stateCalls(project, "a", "input", 0, "never");
+            stateCalls(project, "a", "input", 1, "never");
+            stateCalls(project, "a", "input", 2, "during");
+        },
+        project => {
+            stateFact(project, "a", "result", 7, "accepts", "native");
+        },
+        ...["plain", "any"].map(value => (project: SourceProject) => {
+            stateFact(project, "a", "type", 1, "takes", value);
+        }),
+        ...["nothing", "minimum"].map(word => (project: SourceProject) => {
+            stateRequires(project, "a", "input", 0, word, null);
+        }),
+        project => {
+            stateRequires(project, "a", "whole", 0, "text", "the file is open");
+        },
+        ...["any", "program"].map(place => (project: SourceProject) => {
+            stateThread(project, "a", place, 0);
+        }),
+        project => {
+            stateThread(project, "a", "input", 1);
+        },
+        project => {
+            stateText(project, "a", 0, "x");
+            stateText(project, "a", 0, "y");
+        },
+        project => {
+            stateNumber(project, "a", 0, "1");
+            stateNumber(project, "a", 0, "2");
+        },
+        project => {
+            stateTruth(project, "a", 0, true);
+            stateTruth(project, "a", 0, false);
+        },
+    ];
+    for (const state of good) {
+        assert.equal(accept(named(state)).count(), 2);
+    }
+    const bad = [...invalidSubjects(), ...invalidCalls(), ...invalidRequirementsAndValues()];
     for (const [field, state] of bad) {
         wrongItem(named(state), field, "a");
     }

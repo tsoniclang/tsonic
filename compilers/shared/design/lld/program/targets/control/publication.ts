@@ -91,7 +91,11 @@ import type { Observations } from "./observations.js";
  * suspends. Traversal.exhausted names the subsequent Leave.
  * Keep the closed definition and actuals,
  * early producer close, exact signature, receiver, captures, form, sites and
- * verified cost. Publish canSuspend from the reachable possible suspensions
+ * verified cost. For a borrowed result, publish the closed StorageUses
+ * loan requirements of the body's result node on its signature. Include
+ * demands through all selected callers without rescanning calls. The same
+ * definition in a different selection may have different requirements.
+ * Publish canSuspend from the reachable possible suspensions
  * in Departures. Transfer the complete ordered binding table once, without
  * duplicating its rows for lookup or storage planning.
  * Publish Signature.homes from actual entry initializations, including

@@ -3,7 +3,7 @@ import { inlineDeclarations } from "../build.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-export function platformContracts(client, compile, whole, range, use) {
+function externalOrigins(compile, whole) {
     test("empty origins require an explicit no escape from every external input", () => {
         const entry = `import { log } from "./native.ts";
             export function run(a: string): origins<() => string, never> { return log(a, 5); }`;
@@ -33,7 +33,9 @@ export function platformContracts(client, compile, whole, range, use) {
             compile(entry, { native, named, refused: receiver.escapes === "no" ? [] : ["EXTERNAL02"] });
         }
     });
+}
 
+function externalFailures(client, compile, whole, range) {
     test("failure detail reads one Error and returns an owned optional nominal value", () => {
         const native = "export class D {}\nexport declare function inspect(error: Error): D | null;";
         const entry =
@@ -114,7 +116,9 @@ export function platformContracts(client, compile, whole, range, use) {
             compile(entry, { native: invalid, named, refused: ["EXTERNAL02"] });
         }
     });
+}
 
+function moduleSignatures(client, compile, whole, range, use) {
     test("a program-thread archive entry cannot be reached by a Send method", () => {
         const native =
             "export declare function use<T extends Send>(x: T): void; export declare function local(): void;";
@@ -187,7 +191,9 @@ export function platformContracts(client, compile, whole, range, use) {
             refused: ["ATTR03"],
         });
     });
+}
 
+function foreignLinks(client, compile, whole, range) {
     test("a foreign link preserves symbol, package archive key and count slots on the actual operation", () => {
         const native =
             "export declare function copy(input: Slice<uint8>, size: uint64, output: mut<Slice<uint8>>, capacity: uint64): uint32;";
@@ -276,6 +282,13 @@ export function platformContracts(client, compile, whole, range, use) {
             });
         }
     });
+}
+
+export function platformContracts(client, compile, whole, range, use) {
+    externalOrigins(compile, whole);
+    externalFailures(client, compile, whole, range);
+    moduleSignatures(client, compile, whole, range, use);
+    foreignLinks(client, compile, whole, range);
 
     test("a damaged installation stops outside application failure", () => {
         const native = "export declare function stop(message: string): never;";

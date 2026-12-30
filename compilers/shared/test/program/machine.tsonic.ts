@@ -182,7 +182,7 @@ export class MachineFixture {
 
 export const machineCount: uint32 = 41;
 
-export function machineFixture(index: uint32): MachineFixture | null {
+function storageFixture(index: uint32): MachineFixture | null {
     let inputs = new ParameterList();
     if (index === 0) {
         inputs.append(uint32Type, ownedPassing);
@@ -267,6 +267,11 @@ export function machineFixture(index: uint32): MachineFixture | null {
         const target = new MachineTarget(new Storage(storageFree), blockInt32);
         return new MachineFixture(target, move(inputs), null);
     }
+    return null;
+}
+
+function interiorFixture(index: uint32): MachineFixture | null {
+    let inputs = new ParameterList();
     if (index === 10) {
         inputs.append(int32Type, ownedPassing);
         const target = new MachineTarget(new Interior(interiorEnclose), cellInt32);
@@ -312,6 +317,11 @@ export function machineFixture(index: uint32): MachineFixture | null {
             new Slot(temporarySlot, int32Type, readPassing, null, rootScope()),
         );
     }
+    return null;
+}
+
+function atomicFixture(index: uint32): MachineFixture | null {
+    let inputs = new ParameterList();
     if (index === 15) {
         inputs.append(int32Type, ownedPassing);
         const target = new MachineTarget(new Atomic(new Init()), wordInt32);
@@ -367,6 +377,11 @@ export function machineFixture(index: uint32): MachineFixture | null {
             new Slot(temporarySlot, int32Type, ownedPassing, null, rootScope()),
         );
     }
+    return null;
+}
+
+function listFixture(index: uint32): MachineFixture | null {
+    let inputs = new ParameterList();
     if (index === 21) {
         inputs.append(listInt32, readPassing);
         const target = new MachineTarget(new ListAction(listLen), listInt32);
@@ -447,6 +462,11 @@ export function machineFixture(index: uint32): MachineFixture | null {
         const target = new MachineTarget(new ListAction(new Resize(null)), listInt32);
         return new MachineFixture(target, move(inputs), null);
     }
+    return null;
+}
+
+function sliceFixture(index: uint32): MachineFixture | null {
+    let inputs = new ParameterList();
     if (index === 32) {
         inputs.append(listInt32, readPassing);
         inputs.append(uint32Type, ownedPassing);
@@ -469,6 +489,11 @@ export function machineFixture(index: uint32): MachineFixture | null {
             new Slot(temporarySlot, sliceInt32, mutablePassing, null, rootScope()),
         );
     }
+    return null;
+}
+
+function scalarFixture(index: uint32): MachineFixture | null {
+    let inputs = new ParameterList();
     if (index === 34) {
         inputs.append(charType, readPassing);
         const target = new MachineTarget(new ScalarUnit(scalarCharCode), charType);
@@ -505,6 +530,29 @@ export function machineFixture(index: uint32): MachineFixture | null {
             new Slot(temporarySlot, charType, ownedPassing, null, rootScope()),
         );
     }
+    return null;
+}
+
+export function machineFixture(index: uint32): MachineFixture | null {
+    if (index < 10) {
+        return storageFixture(index);
+    }
+    if (index < 15) {
+        return interiorFixture(index);
+    }
+    if (index < 21) {
+        return atomicFixture(index);
+    }
+    if (index < 32) {
+        return listFixture(index);
+    }
+    if (index < 34) {
+        return sliceFixture(index);
+    }
+    if (index < 38) {
+        return scalarFixture(index);
+    }
+    let inputs = new ParameterList();
     if (index === 38) {
         inputs.append(textType, ownedPassing);
         const target = new MachineTarget(new ErrorAction(errorError), errorType);

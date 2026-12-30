@@ -15,7 +15,7 @@ const fields = `
     }
 `;
 
-export function checkConstructorOrigins(check, accepted) {
+function suppliedOrigins(check, accepted) {
     test("a field can have no loans for one supplied constructor and a nested loan for another", () => {
         accepted(
             check({
@@ -56,7 +56,10 @@ export function checkConstructorOrigins(check, accepted) {
             [["LOAN02", "ref.item.x"]],
         );
     });
+}
 
+export function checkConstructorOrigins(check, accepted) {
+    suppliedOrigins(check, accepted);
     function source(text, code, site) {
         const result = check({ "entry.ts": text });
         if (!code) {
