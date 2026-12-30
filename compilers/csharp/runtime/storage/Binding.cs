@@ -95,12 +95,6 @@ internal struct Binding : PendingAction
         return old;
     }
 
-    internal void Set(Binding value)
-    {
-        End();
-        this = value;
-    }
-
     internal void End()
     {
         if (owns) Work<Binding>.Run(ref this);

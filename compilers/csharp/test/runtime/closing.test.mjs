@@ -584,7 +584,7 @@ static class Probe
     {
         var job = new Execution<int, Retire>().Attach(Task.FromResult(1));
         var next = new Execution<int, Retire>().Attach(Task.FromResult(2));
-        try { job.Set(next.Take()); throw new Exception("missing failure"); }
+        try { try { job.End(); } finally { job = next.Take(); } throw new Exception("missing failure"); }
         catch (Fault error) when (error.Message == "job") {}
         next.End();
         if (Trace != "1") { throw new Exception(Trace); }
@@ -592,7 +592,7 @@ static class Probe
         job.End();
         var cursor = new Cursor<int>(new Reader(3));
         var replacement = new Cursor<int>(new Reader(4));
-        try { cursor.Set(replacement.Take()); throw new Exception("missing failure"); }
+        try { try { cursor.End(); } finally { cursor = replacement.Take(); } throw new Exception("missing failure"); }
         catch (Fault error) when (error.Message == "cursor") {}
         if (!cursor.Live || replacement.Live || Trace != "123") { throw new Exception(Trace); }
         replacement.End();

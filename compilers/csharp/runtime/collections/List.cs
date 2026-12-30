@@ -92,12 +92,6 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         finally { this = default; }
     }
 
-    internal void Set(ListBlock<T, Policy> next, Policy policy = default)
-    {
-        try { End(policy); }
-        finally { this = next; }
-    }
-
     internal readonly bool HasStorage => data != null;
     internal readonly uint Count() => count;
     internal readonly Slice<T> Part() { return new(data, count); }

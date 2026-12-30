@@ -86,6 +86,5 @@ internal struct Owner
         this = default;
         return value;
     }
-    internal void Set(Owner next) => this = next;
     internal void End() => this = default;
 }

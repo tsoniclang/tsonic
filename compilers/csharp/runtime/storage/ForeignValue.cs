@@ -32,10 +32,4 @@ internal struct ForeignValue<T> where T : struct, global::Tsonic.Native.Owner
         catch (Exception error) when (Fault.Capture(error, out var fault)) { throw fault; }
         finally { item = default; }
     }
-
-    internal void Set(ForeignValue<T> next)
-    {
-        End();
-        this = next;
-    }
 }
