@@ -6,5 +6,5 @@ function use<T>(x: mut<T>, replacement: owned<T>, change: boolean): void {
     if (change) {
         x = move(replacement);
     }
-    clone(x);
+    x.clone();
 }

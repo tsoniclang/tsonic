@@ -6,7 +6,7 @@ function use<T>(x: mut<T>, count: int32): void {
     if (!has<Copy>(x)) return;
     let i = 0;
     while (i < count) {
-        clone(x);
+        x.clone();
         touch(x);
         i += 1;
     }

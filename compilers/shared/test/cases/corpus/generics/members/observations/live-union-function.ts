@@ -4,7 +4,7 @@ import { has } from "lang:comptime";
 class Token {}
 
 function twice<U extends Clone>(v: U): U {
-    return clone(v);
+    return v.clone();
 }
 
 function display<T>(x: T): int32 {

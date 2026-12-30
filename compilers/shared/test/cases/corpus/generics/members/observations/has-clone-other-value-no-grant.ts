@@ -3,7 +3,7 @@ import { has } from "lang:comptime";
 
 function bad<T>(observed: T, other: T): boolean {
     if (has<Clone>(observed)) {
-        clone(other);
+        other.clone();
         return true;
     }
     return false;

@@ -5,7 +5,7 @@ class Token {}
 
 class Copier {
     twice<U extends Clone>(v: U): U {
-        return clone(v);
+        return v.clone();
     }
 }
 

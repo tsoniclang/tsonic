@@ -6,7 +6,7 @@ function touch<T>(value: mut<T>): void {}
 function bad<T>(observed: mut<T>): boolean {
     if (has<Clone>(observed)) {
         touch(observed);
-        clone(observed);
+        observed.clone();
         return true;
     }
     return false;

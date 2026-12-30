@@ -778,6 +778,12 @@ export class Ranges {
             if (is<Call>(form) && form.typeArguments !== null) {
                 const value = bindings.callTarget(target);
                 if (is<CoreDeclaration>(value) && value.isPatternOperation()) {
+                    if (value.isShapeOperation()) {
+                        const argumentsList = form.typeArguments.of(target);
+                        if (syntax.childCount(argumentsList) === 1) {
+                            this.kinds.expectCondition(syntax, syntax.child(argumentsList, 0));
+                        }
+                    }
                     pattern = form.typeArguments.of(target);
                 }
             }

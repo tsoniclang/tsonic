@@ -591,7 +591,7 @@ because the null alternative does not bind T.
 ```ts
 function display<T>(x: T): boolean {
     if (has<Clone>(x)) {
-        const y = clone(x);
+        const y = x.clone();
         return true;
     }
     return false;

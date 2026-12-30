@@ -169,9 +169,13 @@ export class Calculations {
         return index === null ? null : rowAt(this.pending, index).term;
     }
 
-    defer(this: mut<Calculations>, use: Request): void {
+    at(index: uint32): Request {
+        return rowAt(this.pending, index);
+    }
+
+    defer(this: mut<Calculations>, index: uint32): void {
+        const use = this.at(index);
         const owner = use.environment.owner.position;
-        const index = this.first - 1;
         if (this.sites.insert(use.node.position, 0, index) !== null) {
             return;
         }

@@ -541,7 +541,9 @@ export class Order {
         const known = source.scalar();
         if (known !== null) {
             const term = headers.editTypes().constant(known);
-            step.record(headers, term);
+            if (!step.record(bindings, headers, term, reports)) {
+                return false;
+            }
             this.answered.insert(step.node.position, step.key(), 0);
             return this.giveUp(entry);
         }
@@ -628,7 +630,9 @@ export class Order {
             }
         }
         if (term !== null) {
-            step.record(headers, term);
+            if (!step.record(bindings, headers, term, reports)) {
+                return false;
+            }
         }
         return this.giveUp(entry);
     }
@@ -745,7 +749,6 @@ export class Order {
                 continue;
             }
             if (tasks.types().open(request.term) || request.environment.actuals.open) {
-                tasks.editTypes().calculations.defer(request);
                 continue;
             }
             const step = Question.required(bindings, request);

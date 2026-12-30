@@ -1,3 +1,4 @@
+import { fit } from "../../types/formation/static.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import { chargeBodies } from "../../diagnostics/dimensions.js";
 import { cloneBody, type Components } from "../../lowering/places/clones.js";
@@ -188,6 +189,15 @@ class Traces {
     }
 
     keep(headers: mut<Headers>, reports: mut<Reports>): void {
+        // A caller can request an early value before the next drain. Make all
+        // accepted open dependencies visible together with the checked body.
+        const end = headers.types().calculations.mark();
+        for (let i = this.requests; i < end; i += 1) {
+            const use = headers.types().calculations.at(i);
+            if (use.environment.actuals.open || headers.types().open(use.term)) {
+                headers.editTypes().calculations.defer(i);
+            }
+        }
         headers.keepSubstitutions(this.requirements);
         reports.commitFlow(this.findings.count);
     }
@@ -277,12 +287,20 @@ export class Question implements ImplicitlyCopyable {
         return this.request === null ? 0 : this.request.term.position + 1;
     }
 
-    record(headers: mut<Headers>, term: TypeId): void {
-        if (this.request === null) {
+    record(bindings: Bindings, headers: mut<Headers>, term: TypeId, reports: mut<Reports>): boolean {
+        const request = this.request;
+        if (request === null) {
             headers.learn(this.node, term);
-        } else {
-            headers.editTypes().calculations.supply(this.request.term, term);
+            return true;
         }
+        const domain = headers.types().staticDomain(request.term);
+        const site = bindings.syntax().span(request.node);
+        const fitted = fit(headers.editTypes(), term, domain, site, reports);
+        if (fitted === null) {
+            return false;
+        }
+        headers.editTypes().calculations.supply(request.term, fitted);
+        return true;
     }
 
     constructor(node: NodeId, owner: DeclarationId, needed: boolean, request: Request | null) {
@@ -312,8 +330,11 @@ export function ask(
     const data = bindings.syntax().production(node);
     if (step.request !== null) {
         context.application = step.request.environment;
-        if (member && !step.node.same(node) && bindings.memberSite(step.node) !== null) {
-            context.selection = step.node;
+        if (member) {
+            const path = bindings.memberSite(step.node);
+            if (path !== null && !path.same(node)) {
+                context.selection = path;
+            }
         }
     }
     const body = is<ModuleConstant>(data)

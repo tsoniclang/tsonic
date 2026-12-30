@@ -5,7 +5,7 @@ function bad<T>(observed: T): boolean {
     if (has<Clone>(observed)) {
         return true;
     }
-    clone(observed);
+    observed.clone();
     return false;
 }
 

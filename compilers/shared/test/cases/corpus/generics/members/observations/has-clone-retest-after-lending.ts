@@ -7,7 +7,7 @@ function duplicateAgain<T>(observed: mut<T>): int32 {
     if (has<Clone>(observed)) {
         touch(observed);
         if (has<Clone>(observed)) {
-            clone(observed);
+            observed.clone();
             return 1;
         }
     }

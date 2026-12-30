@@ -64,8 +64,8 @@
             {
               "code": "BOUND01",
               "at": "observed",
-              "start": 190,
-              "end": 198,
+              "start": 184,
+              "end": 192,
               "related": []
             }
           ]
@@ -82,8 +82,8 @@
             {
               "code": "BOUND01",
               "at": "observed",
-              "start": 240,
-              "end": 248,
+              "start": 234,
+              "end": 242,
               "related": []
             }
           ]
@@ -100,8 +100,8 @@
             {
               "code": "BOUND01",
               "at": "other",
-              "start": 177,
-              "end": 182,
+              "start": 171,
+              "end": 176,
               "related": []
             }
           ]
@@ -172,8 +172,8 @@
             {
               "code": "BOUND01",
               "at": "x",
-              "start": 208,
-              "end": 209,
+              "start": 202,
+              "end": 203,
               "related": []
             }
           ]
@@ -262,8 +262,8 @@
             {
               "code": "BOUND01",
               "at": "x",
-              "start": 219,
-              "end": 220,
+              "start": 213,
+              "end": 214,
               "related": []
             }
           ]
@@ -280,8 +280,8 @@
             {
               "code": "BOUND01",
               "at": "x",
-              "start": 251,
-              "end": 252,
+              "start": 245,
+              "end": 246,
               "related": []
             }
           ]
@@ -298,8 +298,8 @@
             {
               "code": "BOUND01",
               "at": "x",
-              "start": 287,
-              "end": 288,
+              "start": 281,
+              "end": 282,
               "related": []
             }
           ]
@@ -316,8 +316,8 @@
             {
               "code": "BOUND01",
               "at": "x",
-              "start": 251,
-              "end": 252,
+              "start": 245,
+              "end": 246,
               "related": []
             }
           ]

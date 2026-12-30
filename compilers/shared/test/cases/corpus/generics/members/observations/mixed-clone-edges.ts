@@ -3,7 +3,7 @@ import { has } from "lang:comptime";
 class Token {}
 function examine(x: int32 | string | Token): int32 {
     if (has<Clone>(x)) {
-        const copy = clone(x);
+        const copy = x.clone();
         if (is<int32>(copy)) {
             return copy;
         }

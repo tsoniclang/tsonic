@@ -9,5 +9,5 @@ function use<T>(x: mut<T>, count: int32): void {
         touch(x);
         i += 1;
     }
-    clone(x);
+    x.clone();
 }

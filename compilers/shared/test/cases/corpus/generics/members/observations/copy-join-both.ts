@@ -7,7 +7,7 @@ function check<T>(x: T, branch: int32 | string): int32 {
     } else {
         if (!has<Copy>(x)) return 0;
     }
-    clone(x);
+    x.clone();
     return 1;
 }
 export function run(): int32 {

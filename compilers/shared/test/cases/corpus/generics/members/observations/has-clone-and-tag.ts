@@ -17,7 +17,7 @@ class Label implements Clone, Tag {
 
 function read<T>(value: T): int32 {
     if (has<Clone & Tag>(value)) {
-        const other = clone(value);
+        const other = value.clone();
         return value.tag();
     }
     return 0;

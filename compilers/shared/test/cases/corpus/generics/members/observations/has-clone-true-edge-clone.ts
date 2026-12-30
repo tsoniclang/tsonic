@@ -3,7 +3,7 @@ import { has } from "lang:comptime";
 
 function duplicate<T>(observed: T): int32 {
     if (has<Clone>(observed)) {
-        clone(observed);
+        observed.clone();
         return 1;
     }
     return 0;
