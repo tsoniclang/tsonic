@@ -1,6 +1,8 @@
 /** [lld]
  * Data and work: The bounds and the default of a type parameter, how many arguments a use writes, and how many it
  *   needs
+ * A labelled or unlabelled constructor entry has one domain. Exclude its label from bounds.
+ * A result promise after the list changes neither entry count nor order.
  * Excludes: forming a type
  */
 

@@ -1,5 +1,7 @@
 /** [lld]
  * Data and work: Walk occurrences in source order and record type and value answers
+ * Resolve the children of an intersection independently. The caller establishes the requested kind.
+ * A hole in a constructor entry is local syntax and cannot introduce an unresolved global.
  * Excludes: skipping unreachable code
  * Resolve a type argument head through the ordinary imports and lexical scopes. Classify typefn,
  * comptime, condition and operators by identity. Resolve type-position calls to the value declaration

@@ -16,7 +16,6 @@ import {
     FunctionType,
     GroupedType,
     NegativeArgument,
-    QualifiedType,
     TypeApplication,
     TypeParameter,
     TypeSequence,
@@ -36,10 +35,6 @@ export function typeParameter(parts: Children, defaulted: boolean, output: boole
 }
 
 export function signature(parts: Children): FunctionType {
-    design();
-}
-
-export function qualifiedType(parts: Children): QualifiedType {
     design();
 }
 

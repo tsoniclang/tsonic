@@ -2,6 +2,8 @@
  * Data and work: Application, array, signature, union, group, sequence, binder and negative argument
  * Excludes: normalization
  * Keep entry labels, output positions, grouped alternatives and conditional edges in source order. A hole remains a name until the expected kind is known.
+ * Use one intersection for both syntax forms. Only the requested kind decides whether A & B
+ * qualifies a stored interface or conjoins conditions. Each entry has its own node.
  */
 
 import { design } from "../../design.js";
@@ -34,14 +36,6 @@ export class FunctionType implements ImplicitlyCopyable {
     readonly result: Child;
 
     constructor(parameters: Siblings, result: Child) {
-        design();
-    }
-}
-
-export class QualifiedType implements ImplicitlyCopyable {
-    readonly base: Child;
-
-    constructor(base: Child) {
         design();
     }
 }
@@ -132,7 +126,6 @@ export type TypeSyntax =
     | TypeApplication
     | ArrayType
     | FunctionType
-    | QualifiedType
     | UnionType
     | GroupedType
     | TypeSequence
