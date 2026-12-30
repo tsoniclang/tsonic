@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { selection } from "../readings.mjs";
+import { checked, selection } from "../readings.mjs";
 
 function convertedSuppliers(api) {
     const source = `
@@ -13,7 +13,8 @@ function convertedSuppliers(api) {
         export function run(): int32 { const f: Mobile = number; return begin(move(f)); }
         export function other(): int32 { return fire(unrelated); }
     `;
-    const selected = selection(api, { library: true, source }, "run");
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
     const types = ["begin", "receive", "fire"].map(name => {
         const body = api.textBody(selected, name, null);
         return api.textBinding(body, body.signature.parameters[0].position).type.position;
@@ -26,7 +27,7 @@ function convertedSuppliers(api) {
     assert.ok(pairs.some((from, i) => i % 2 === 0 && from === receive && pairs[i + 1] === fire));
     const links = api.callableLinks(selected).filter(link => link !== null);
     assert.deepEqual(links.map(link => link.type.position).sort(), [...types].sort());
-    assert.equal(new Set(links.map(link => link.supplier.value)).size, 1);
+    assert.deepEqual(links.map(link => api.supplierName(assembly, selected, link)), ["number", "number", "number"]);
 }
 
 export function callablePairs(api) {
@@ -57,9 +58,9 @@ export function callablePairs(api) {
 export function interfacePairs(api) {
     for (const method of [false, true]) {
         const text = `
-            interface View { \${method ? "size(): int32;" : ""} }
-            class Item implements View { \${method ? "size(): int32 { return 5; }" : ""} }
-            function read(v: owned<View>): int32 { return \${method ? "v.size()" : "5"}; }
+            interface View { ${method ? "size(): int32;" : ""} }
+            class Item implements View { ${method ? "size(): int32 { return 5; }" : ""} }
+            function read(v: owned<View>): int32 { return ${method ? "v.size()" : "5"}; }
             export function run(): int32 {
                 const item: View & Send = new Item();
                 return read(move(item));
@@ -104,7 +105,8 @@ export function closureUses(api) {
             function use(action: (n: int32) => int32): int32 { return action(1); }
             export function run(): int32 { ${code} }
         `;
-        const selected = selection(api, { library: true, source }, "run");
+        const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
         const body = api.textBody(selected, "run", null);
         const direct = body.bindings.filter(binding => binding.storage.directCallOnly);
         assert.deepEqual(
