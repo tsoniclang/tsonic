@@ -1,3 +1,5 @@
+import { build } from "../../cases/current.mjs";
+import { projectOf, readFileOfCases } from "../../cases/read.mjs";
 import { stateFacts } from "../../../bootstrap/statements.mjs";
 import { inlineDeclarations } from "../build.mjs";
 import assert from "node:assert/strict";
@@ -284,7 +286,28 @@ function foreignLinks(client, compile, whole, range) {
     });
 }
 
+function describedThread(client) {
+    test("a missing thread in a description restricts calls to the program thread", async () => {
+        const api = client();
+        const folder = new URL("../../cases/corpus/", import.meta.url);
+        const rows = await readFileOfCases(folder, "modules/descriptions/described-inputs");
+        const row = rows.find(r => r.name === "modules/descriptions/described-inputs:no-thread");
+        const program = api.checkSource(build(api, projectOf(row.content))).assembly?.program;
+        assert.ok(program);
+        assert.equal(api.needsProgramThread(program), true);
+        const source = `import { size } from "files";
+            type Job = once<() => void> & Send;
+            export function make(): Job { return move((): void => { size("a"); }); }`;
+        const result = api.checkSource(build(api, projectOf({ ...row.content, source })));
+        assert.deepEqual(
+            [...result.diagnostics].map(d => d.code),
+            ["SEND01"],
+        );
+    });
+}
+
 export function platformContracts(client, compile, whole, range, use) {
+    describedThread(client);
     externalOrigins(compile, whole);
     externalFailures(client, compile, whole, range);
     moduleSignatures(client, compile, whole, range, use);

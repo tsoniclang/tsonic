@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { callablePairs, interfacePairs } from "./readings/dispatch.mjs";
 import { distinctCalls, inferredCalls } from "./readings/generics.mjs";
 import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
@@ -43,7 +44,6 @@ import {
     emptyArms,
     retainedPart,
     callableLinks,
-    callablePairs,
     presentConversions,
     switchSubjects,
     closureUses,
@@ -188,6 +188,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("release just the saved element of a retained list", () => retainedPart(api));
     await context.test("decode direct callable suppliers and distinguish interface links", () => callableLinks(api));
     await context.test("list each selected callable widening once in supplier order", () => callablePairs(api));
+    await context.test("publish each selected interface widening once in supplier order", () => interfacePairs(api));
     await context.test("prove every value use of a local closure is a direct call", () => closureUses(api));
     await context.test("use one executor edge for a known callee and its caller", () => closureExecutors(api));
     await context.test("forward whole writes and stop at fields", () => inputReplacement(api));

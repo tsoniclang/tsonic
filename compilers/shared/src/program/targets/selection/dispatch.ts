@@ -23,7 +23,7 @@ import type { Requirement } from "../../../core/storage/layout.js";
 import type { Place, Taken } from "../../../core/storage/place.js";
 import { isLocal, isTemporary, type Slot, type SlotId } from "../../../core/storage/slot.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
-import { kindCallable } from "../../../types/domains/domains.js";
+import { kindCallable, kindInterface } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { DemandIndex } from "../../rows/demand.js";
@@ -101,6 +101,7 @@ export class Dispatch {
     private readonly direct: PairIndex;
     private readonly links: PairIndex;
     private readonly callables: PairIndex;
+    private readonly interfaces: PairIndex;
     private readonly indirect: Uint32Vector;
 
     constructor(program: Program, bodies: BodyList, selected: DemandIndex | null) {
@@ -108,6 +109,7 @@ export class Dispatch {
         let direct = new PairIndex();
         let links = new PairIndex();
         let callables = new PairIndex();
+        let interfaces = new PairIndex();
         const values = selected === null ? program.values() : selected.constantCount();
         for (let i: uint32 = 0; i < values; i += 1) {
             const id = selected === null ? new Id<Constant>(i) : selected.constantAt(i);
@@ -141,13 +143,14 @@ export class Dispatch {
                 if (is<ClosureBuild>(build)) {
                     closures = true;
                     links.insert(bodies.closure(build.body), nodes.value(code.body.slot(build.result).type), 0);
-                } else if (
-                    is<Widen>(build) &&
-                    !build.from.same(build.to) &&
-                    program.types.kind(build.from).same(kindCallable) &&
-                    program.types.kind(build.to).same(kindCallable)
-                ) {
-                    callables.insert(build.from.position, build.to.position, 0);
+                } else if (is<Widen>(build) && !build.from.same(build.to)) {
+                    const from = program.types.kind(build.from);
+                    const to = program.types.kind(build.to);
+                    if (from.same(kindCallable) && to.same(kindCallable)) {
+                        callables.insert(build.from.position, build.to.position, 0);
+                    } else if (from.same(kindInterface) && to.same(kindInterface)) {
+                        interfaces.insert(build.from.position, build.to.position, 0);
+                    }
                 }
             }
             if (closures && selected !== null) {
@@ -166,6 +169,7 @@ export class Dispatch {
         this.nodes = nodes;
         this.links = move(links);
         this.callables = move(callables);
+        this.interfaces = move(interfaces);
     }
 
     directCallOnly(body: uint32, slot: SlotId): boolean {
@@ -210,6 +214,16 @@ export class Dispatch {
     }
     seenType(pair: uint32): TypeId {
         return new Id<TypeRow>(this.callables.rightAt(pair));
+    }
+
+    interfaceCount(): uint32 {
+        return this.interfaces.count();
+    }
+    interfaceSupplier(pair: uint32): TypeId {
+        return new Id<TypeRow>(this.interfaces.leftAt(pair));
+    }
+    interfaceSeen(pair: uint32): TypeId {
+        return new Id<TypeRow>(this.interfaces.rightAt(pair));
     }
 }
 

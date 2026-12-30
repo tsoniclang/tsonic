@@ -661,29 +661,6 @@ export function callableLinks(api) {
     }
 }
 
-export function callablePairs(api) {
-    const source = `
-        function use(f: () => int32): int32 { return f(); }
-        function flag(f: () => boolean): boolean { return f(); }
-        export function run(f: (() => int32) & Send): int32 { return use(f) + use(f); }
-        export function other(f: (() => boolean) & Send): boolean { return flag(f); }
-        export function ordinary(f: () => int32): int32 { return use(f); }
-    `;
-    for (const [root, target] of [
-        ["run", "use"],
-        ["other", "flag"],
-        ["ordinary", "use"],
-    ]) {
-        const selected = selection(api, { library: true, source }, root);
-        function parameter(name) {
-            const body = api.textBody(selected, name, null);
-            return api.textBinding(body, body.signature.parameters[0].position).type.position;
-        }
-        const expected = root === "ordinary" ? [] : [parameter(root), parameter(target)];
-        assert.deepEqual(api.callablePairs(selected), expected, root);
-    }
-}
-
 export function closureUses(api) {
     const fn = "const f = (n: int32): int32 => n + 1;";
     const bump = "let n: int32 = 0; let bump = (): void => { n += 1; }; bump(); bump(); return n;";
