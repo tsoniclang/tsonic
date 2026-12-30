@@ -73,6 +73,8 @@ A limit that was reached has no code. Its first line has the limit, what was in 
 
 For CONST04 the reason after the sentence is the message of the error. Show an empty message as `""`. Show control characters as in an excerpt of a generated text, so that a message stays on one line. The frontend has already bounded the message and chosen the place.
 
+Every other reason is written with its control characters shown in the same way. The condition of an unsafe operation comes from a library, and a finding stays on one line whatever that text contains.
+
 **Codes.** Those of the frontend have their sentences in [the shared compiler](../../../compilers/shared/src/public/messages.ts). Those of a target come from the target with a sentence. The command has these:
 
 | Code | Meaning |

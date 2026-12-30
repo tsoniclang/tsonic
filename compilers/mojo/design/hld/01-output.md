@@ -201,7 +201,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
       bytes.ts                an input of the compiler. `host/backend/bytes.ts` has the code for Mojo.
       bytes.mjs               the same function on Node
       describe.ts             the answer to the shared compiler
-      conditions.ts           native condition evidence
+      conditions.ts           native condition evidence, lines joined to one text
       digest.mojo             SHA-256 for `tool.mojo`
       document.ts             what `mojo doc` gives, as rows
       find.ts                 from a name to a package on the disk

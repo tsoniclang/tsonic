@@ -15,7 +15,7 @@ await checkContract((cwd, words, options) => launch(process.execPath, [invented]
 const { checkPackages } = await shared("packages.mjs");
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 // Common, platform and generated service sources that the settings of `new` and the driver request.
-const newModules = 119;
+const newModules = 126;
 checkPackages(folder, {
     name: "mojo",
     newModules,

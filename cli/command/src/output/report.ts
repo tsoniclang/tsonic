@@ -231,7 +231,7 @@ function diagnosticLines(lines: mut<string[]>, row: DiagnosticRow, libraries: Li
     parts.push(sentenceOf(row.code));
     const reason = row.reason;
     if (reason !== null) {
-        parts.push(row.code === "CONST04" ? shownMessage(reason) : reason);
+        parts.push(shownMessage(reason));
     }
     if (wanted !== null && given !== null && wanted === given) {
         parts.push(alike);
@@ -257,7 +257,7 @@ const widest: uint32 = 120;
 // The types of a function that are shown.
 const longest: uint32 = 80;
 
-// A message supplied by the program occupies one line, even if it contains a line break.
+// A message of the program or the condition of a library occupies one line, even if it contains a line break.
 function shownMessage(message: string): string {
     if (message.isEmpty()) {
         return '""';
