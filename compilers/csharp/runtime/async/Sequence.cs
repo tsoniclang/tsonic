@@ -96,12 +96,6 @@ internal struct Cursor<T> where T : struct
         return saved;
     }
 
-    internal void Set(Cursor<T> next)
-    {
-        try { End(); }
-        finally { this = next; }
-    }
-
     internal void End()
     {
         if (!Live) return;

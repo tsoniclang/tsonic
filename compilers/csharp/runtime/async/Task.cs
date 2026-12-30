@@ -16,12 +16,6 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
         return saved;
     }
 
-    internal void Set(Job<T, Policy> value)
-    {
-        try { End(); }
-        finally { this = value; }
-    }
-
     private Execution<T, Policy> Detach()
     {
         var body = execution ?? throw new InvalidOperationException("Task already consumed");

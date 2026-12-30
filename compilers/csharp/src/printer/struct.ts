@@ -135,7 +135,6 @@ function variant(lines: mut<string[]>, item: Struct): void {
 function variantStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
     lines.push(`    internal ${name} Take() { var value = this; this = default; return value; }`);
-    lines.push(`    internal void Set(${name} next) { End(); this = next; }`);
     materialize(lines, item, false);
     lines.push("    internal void End()");
     lines.push("    {");
@@ -196,7 +195,6 @@ function endCondition(item: Struct): string {
 function recordStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
     lines.push(`    internal ${name} Take() { var value = this; this = default; return value; }`);
-    lines.push(`    internal void Set(${name} next) { End(); this = next; }`);
     if (item.type.copyMethod()) {
         lines.push(`    internal readonly ${name} Copy()`);
         lines.push("    {");

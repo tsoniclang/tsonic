@@ -263,7 +263,7 @@ events, faults and cleanup actions to their native expressions and statements.
 
 Keep authored names on public types, fields, methods and export parameters. In each routine allocate identifiers across nested scopes together. Count catch variables,
 wait results and flags too. A source variable called failure must survive a cleanup catch.
-Reserve generated storage members in the internal type and field name allocators. A stored `Set` must not share its CLR name with its `Set` method. Keep public names unchanged.
+Reserve generated storage members in the internal type and field name allocators. A stored `Take` must not share its CLR name with its `Take` method. No storage type has a method for replacement: the writer ends the old value in a `try` and installs the new one in its `finally`. Keep public names unchanged.
 Compare internal member signatures after specialization, including the
 receiver's CLR type. If another instance already occupies a signature,
 use the ordinary separately named static body for that instance.
