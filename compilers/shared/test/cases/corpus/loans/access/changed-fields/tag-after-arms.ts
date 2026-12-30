@@ -13,7 +13,7 @@ export function run(index: uint32, branch: int32): int32 {
     let holder = new Holder(row[index], 7);
     holder.add(1);
     let total: int32 = 0;
-    if (branch == 0) {
+    if (branch === 0) {
         total = row[0];
     } else {
         total = row[1];

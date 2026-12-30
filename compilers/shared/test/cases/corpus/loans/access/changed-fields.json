@@ -46,7 +46,7 @@
         },
         {
           "name": "tag-no-common-cut", "library": true,
-          "refused": [{"code": "LOAN02", "at": "row[0]", "start": 452, "end": 458, "related": [{"at": "holder.tag", "start": 537, "end": 547}]}]
+          "refused": [{"code": "LOAN02", "at": "row[0]", "start": 453, "end": 459, "related": [{"at": "holder.tag", "start": 538, "end": 548}]}]
         }
       ]
     }

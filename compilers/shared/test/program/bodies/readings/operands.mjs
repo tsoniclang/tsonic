@@ -179,7 +179,7 @@ export async function separatedFields(api) {
         const uses = id.startsWith("tag-")
             ? [kind.value.left]
             : id.startsWith("keyed-")
-              ? kind.value.parts.slice(-2)
+              ? [kind.value.parts[6], kind.value.parts[8]]
               : [result];
         const fields = wanted.get(id);
         assert.equal(uses.length, fields.length, name);
