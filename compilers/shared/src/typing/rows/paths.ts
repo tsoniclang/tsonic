@@ -1,3 +1,4 @@
+import type { Scope, ScopeId } from "../../types/formation/bounds.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { TextIndex } from "../../base/text/text-index.js";
@@ -41,6 +42,15 @@ export class Places {
         return path !== null && this.regions.at(path).uncertain ? null : path;
     }
 
+    observe(this: mut<Places>, id: ExpressionId, scope: ScopeId): void {
+        this.names.insert(id.position, 1, scope.position);
+    }
+
+    scope(id: ExpressionId): ScopeId | null {
+        const index = this.names.lookup(id.position, 1);
+        return index === null ? null : new Id<Scope>(index);
+    }
+
     field(this: mut<Places>, name: string): uint32 {
         const number = this.fields.intern(name);
         if (number === null) {
@@ -51,17 +61,6 @@ export class Places {
 
     nameOf(field: uint32): string {
         return this.fields.key(field);
-    }
-
-    // Where the fact stands that an open type has this field. No field has the empty name.
-    lesson(this: mut<Places>, base: ExpressionId, name: uint32): RegionId | null {
-        const parent = this.stable(base);
-        const own = this.field("");
-        if (parent === null) {
-            return null;
-        }
-        const field = this.regions.field(parent, name);
-        return this.regions.field(field, own);
     }
 
     record(this: mut<Places>, id: ExpressionId, meaning: Meaning): void {

@@ -2,6 +2,9 @@
  * Data and work: Declared capabilities, plain storage, copy, drop and finish eligibility
  * Mark unconditional Send and Sync declarations. Still validate every ordinary claim.
  * Excludes: computing cleanup
+ * Project recognized ownership, plain and thread leaves out of the shared scoped domain. Trusted
+ * class claims still follow their declaration rules. Collect pending checks for open applications
+ * without adding a second rights table.
  */
 
 import { design } from "../../design.js";

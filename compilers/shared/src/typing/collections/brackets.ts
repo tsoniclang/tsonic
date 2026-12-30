@@ -1,3 +1,4 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -254,7 +255,6 @@ export class Brackets {
         reports: mut<Reports>,
     ): boolean {
         const node = this.node(0);
-        const site = context.bindings.syntax().span(node);
         let pattern = input;
         for (let depth: uint32 = 0; depth < rowCount(this.levels); depth += 1) {
             if (!context.headers.types().open(pattern)) {
@@ -262,13 +262,14 @@ export class Brackets {
             }
             const level: Level = rowAt(this.levels, depth);
             const type = level.type;
-            if (
-                !defaults &&
-                type !== null &&
-                !silent(context, pattern, type, site, reports) &&
-                !solution.match(context, pattern, type, node, reports)
-            ) {
-                return false;
+            if (!defaults && type !== null) {
+                const subject = context.declared(type);
+                if (
+                    !silent(context, pattern, subject, node, reports) &&
+                    !solution.match(context, pattern, type, node, reports)
+                ) {
+                    return false;
+                }
             }
             const array = asked(context.headers.types(), pattern);
             const literal = level.literal;
@@ -399,7 +400,7 @@ function numberGrade(
     const union = types.kind(place).same(kindUnion);
     if (writtenNumber(syntax, node) !== null) {
         const mark = reports.beginTrial();
-        const value = fitNumber(syntax, types, node, place, reports);
+        const value = fitNumber(context, node, place, reports);
         reports.discardTrial(mark);
         const inside: uint32 = union ? 1 : 0;
         if (is<OpenNumber>(value)) {
@@ -415,7 +416,7 @@ function numberGrade(
     if (union) {
         return accepts(types, place, own, reports, syntax.span(node)) ? 1 : null;
     }
-    const set = types.numbers(place);
+    const set = numericChoices(types, context.declared(place), false);
     if (set === null) {
         return null;
     }

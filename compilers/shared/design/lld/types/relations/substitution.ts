@@ -1,10 +1,37 @@
 /** [lld]
+ * A located, newly closed free call supplies its own ordered actuals as
+ * its evaluation environment. Never select its declaration a second time.
  * Data and work: Bind, expand, specialize and rename domains with an explicit work list
+ * Keep a reserved equation head opaque. Project its actuals in the same
+ * walk as all applications. Applying a partial constructor always rebuilds
+ * its template, even for an alias that declares equations.
+ * A missing input follows the same equality projection in a call and in
+ * a written application. A conjunction may determine its subject. All
+ * alternatives must determine the same subject. Preserve the written
+ * prefix and fill the remaining positions by dependency, including
+ * forward references. An unresolved cycle supplies no value. Only
+ * top-level parameters participate, never nested entry labels. Check
+ * the completed arguments against every original obligation afterwards.
  * Excludes: reranking a selected function
+ * Substitute constructor entries, captured outer arguments, selected actuals, ordered operands and
+ * predicates with the same binder-aware walk. Substitute only free occurrences. Preserve Equal versus
+ * Claim. Rebuild terms through Types. Apply a known constructor by filling retained holes in order.
+ * A declaration substitution descends even into constructors of that declaration. Filling a
+ * constructor replaces only entries at the current depth and lowers deeper references by one.
+ * Under nested binders, raise free entry references in inserted terms by the number crossed.
+ * Reuse the same work list. Memoize by operation, environment or actuals, depth and term.
+ * An unanswered computation and its enclosing images remain local to this walk.
+ * When a signature exposes an immutable definition, its first closed
+ * projection can suspend the consumer on the same prerequisite as an
+ * associated read. Pass the supplying owner and its application to the
+ * driver. Preserve the open term while any input is undecided.
+ * A later substitution observes the answer once it has been supplied.
+ * Hold a conditional or open application for the proof layer. Do not run the evaluator here.
  */
 
+import type { PairIndex } from "../../base/identity/pair-index.js";
 import { design } from "../../design.js";
-import { type Type, type TypeRange, type TypeId, type TypeList } from "../rows/type-rows.js";
+import { type TypeId, type TypeList } from "../rows/type-rows.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
@@ -12,6 +39,21 @@ import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../.
 import { type Environment } from "../rows/environments.js";
 import type { Types } from "../formation/formation.js";
 import { type SubstitutionMark, type ValuePosition, type ValueRequirements } from "./requirements.js";
+
+export class Omitted implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly count: uint32;
+    readonly required: uint32;
+    readonly declared: Span;
+
+    constructor(owner: DeclarationId, count: uint32, required: uint32, declared: Span) {
+        design();
+    }
+}
+
+export function determined(types: Types, predicate: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+    design();
+}
 
 export class Renaming implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -36,10 +78,6 @@ export function sameHead(types: Types, pattern: TypeId, actual: TypeId): boolean
     design();
 }
 
-export function children(shape: Type): TypeRange | null {
-    design();
-}
-
 export function assembledType(
     types: mut<Types>,
     type: TypeId,
@@ -48,6 +86,27 @@ export function assembledType(
     site: Span,
 ): TypeId | null {
     design();
+}
+
+// [lld] Rebuild a term from the known images of its children. Substitution
+// [lld] and ordered reduction share one reconstruction, including callable
+// [lld] origins, contracts, static operations and the selected receiver.
+// [lld] Each traversal owns its cache and its choice of which children to visit.
+export class Images {
+    constructor(cache: PairIndex, items: mut<TypeList>) {
+        design();
+    }
+
+    rebuild(
+        this: mut<Images>,
+        types: mut<Types>,
+        type: TypeId,
+        scope: uint32,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        design();
+    }
 }
 
 export class Substitutions {
@@ -139,11 +198,35 @@ export class Substitutions {
     complete(
         this: mut<Substitutions>,
         types: mut<Types>,
-        owner: DeclarationId,
+        inputs: Omitted,
         actuals: mut<TypeList>,
         reports: mut<Reports>,
         site: Span,
     ): boolean {
+        design();
+    }
+
+    // Open a concrete constructor directly using the same work list as an indirect application.
+    apply(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        constructor: TypeId,
+        actuals: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        design();
+    }
+
+    // [lld] Normalize interface defaults relative to the subject of a bound or test.
+    relative(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        formal: TypeId,
+        predicate: TypeId,
+        site: Span,
+        reports: mut<Reports>,
+    ): TypeId | null {
         design();
     }
 

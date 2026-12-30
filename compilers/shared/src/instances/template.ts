@@ -7,7 +7,7 @@ import { Call, EvaluationTarget } from "../core/operations/call.js";
 import { OpenCompute, Test } from "../core/operations/compute.js";
 import { type Constant, TypeKeyConstant, StaticConstant } from "../core/storage/constant.js";
 import { ClosureKey, type ExternalId, type InstanceId } from "../core/storage/key.js";
-import type { OperationRow } from "../core/operations/operation.js";
+import type { OperationId, OperationRow } from "../core/operations/operation.js";
 import type { Run, DirectRows } from "../core/storage/run.js";
 import type { Verified } from "../core/bodies/verified.js";
 import type { Ways } from "../core/bodies/ways.js";
@@ -85,14 +85,14 @@ class Unasked implements Question {
     test(
         this: mut<Unasked>,
         _rows: BodyRows,
-        _row: Test,
+        _id: OperationId,
         _left: TypeId | null,
         _reports: mut<Reports>,
     ): Division | null {
         return new Division(undecided, null, null);
     }
 
-    term(this: mut<Unasked>, _term: TypeId, _reports: mut<Reports>): Scalar | null {
+    term(this: mut<Unasked>, _term: TypeId, _reports: mut<Reports>): Scalar | string | null {
         return null;
     }
     field(_type: TypeId, _position: uint32): string {
@@ -136,7 +136,7 @@ class Proved implements Codes {
 
 // Whether closed types can answer this test.
 function asks(types: Types, rows: BodyRows, row: Test): boolean {
-    if (row.shape !== null || types.open(rows.places.at(row.place).type)) {
+    if (row.predicate !== null || types.open(rows.places.at(row.place).type)) {
         return true;
     }
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {

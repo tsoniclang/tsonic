@@ -1,4 +1,5 @@
 import { Id } from "../../base/identity/id.js";
+import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { issueLINK08 } from "../../diagnostics/codes.js";
 import { chargeDependency } from "../../diagnostics/dimensions.js";
@@ -17,6 +18,11 @@ import { Field } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import {
     Application,
+    conditionTerms,
+    Claim,
+    Either,
+    Together,
+    type TypeRow,
     ClassType,
     ConstructorType,
     InterfaceType,
@@ -183,12 +189,32 @@ export class Walk {
     ): boolean {
         for (let slot: uint32 = 0; slot < actuals.count; slot += 1) {
             const variable = this.headers.editTypes().parameter(owner, slot);
-            const bounds = this.headers.claimCount(variable);
+            const bounds = this.headers.types().bounds.conditions(variable);
             const actual = this.headers.types().argument(actuals, slot);
-            for (let i: uint32 = 0; i < bounds; i += 1) {
-                const seen = this.headers.claim(variable, i).environment.owner;
-                if (!this.claimed(new Named(site, actual), seen, work, reports)) {
-                    return false;
+            if (rowCount(bounds) === 0) {
+                continue;
+            }
+            let pending = new IdList<TypeRow>();
+            for (let i = rowCount(bounds); i > 0; i -= 1) {
+                pending.append(rowAt(bounds, i - 1).predicate);
+            }
+            let visited = new PairIndex();
+            while (pending.count() !== 0) {
+                const predicate = pending.pop();
+                if (visited.insert(predicate.position, 0, 0) !== null) {
+                    continue;
+                }
+                const shape = this.headers.types().at(predicate).shape;
+                if (is<Claim>(shape)) {
+                    const seen = this.headers.types().nominalOwner(shape.contract);
+                    if (!this.claimed(new Named(site, actual), seen, work, reports)) {
+                        return false;
+                    }
+                } else if (is<Together | Either>(shape)) {
+                    const terms = conditionTerms(shape);
+                    for (let j = terms.count; j > 0; j -= 1) {
+                        pending.append(this.headers.types().argument(terms, j - 1));
+                    }
                 }
             }
         }
@@ -273,7 +299,11 @@ export class Walk {
             appendRow<Step>(work, new Reach(row.node, this.bindings.whole(this.inputs.at(value.position))));
         }
         if (is<Shown>(value)) {
-            return this.implementing(row.node, value.head, this.headers.types().nominalOwner(row.type), work, reports);
+            const head = value.head;
+            return (
+                head === null ||
+                this.implementing(row.node, head, this.headers.types().nominalOwner(row.type), work, reports)
+            );
         }
         if (is<DirectCall>(value)) {
             return this.selected(names, row.node, value.target, work, reports);

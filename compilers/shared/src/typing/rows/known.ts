@@ -31,7 +31,6 @@ import {
     FunctionReference,
     type KnownBody,
     type ValueCall,
-    BoundCalculation,
     Calculation,
     Choice,
     Comparison,
@@ -95,7 +94,6 @@ function calculate(operation: NumericOperation, left: Scalar, right: Scalar | nu
 function unknown(
     _operation:
         | OpenNumber
-        | BoundCalculation
         | OpenCalculation
         | IdentityRead
         | StaticRead
@@ -361,7 +359,7 @@ export class Known {
     }
 
     // The answer of an earlier request.
-    learn(this: mut<Known>, id: ExpressionId, value: Scalar): void {
+    learn(this: mut<Known>, id: ExpressionId, value: Scalar | string): void {
         this.values.exchange(id, value);
     }
 

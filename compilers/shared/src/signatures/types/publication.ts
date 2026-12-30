@@ -375,21 +375,14 @@ export class Declarations {
 // stay with that pass and do not escape into the result.
 export class MemberEvidence {
     private implementations: PairIndex;
-    private requirements: PairIndex;
 
     constructor() {
         this.implementations = new PairIndex();
-        this.requirements = new PairIndex();
     }
 
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
         const id = this.implementations.lookup(head.position, required.position);
         return id === null ? null : new Id<Declaration>(id);
-    }
-
-    requirement(head: NodeId, required: DeclarationId): TypeId | null {
-        const id = this.requirements.lookup(head.position, required.position);
-        return id === null ? null : new Id<TypeRow>(id);
     }
 
     // The pairs of a requirement and the method that supplies it.
@@ -401,10 +394,6 @@ export class MemberEvidence {
     }
     supplier(pair: uint32): DeclarationId {
         return new Id<Declaration>(this.implementations.valueAt(pair));
-    }
-
-    recordRequirement(this: mut<MemberEvidence>, head: NodeId, required: DeclarationId, signature: TypeId): void {
-        this.requirements.insert(head.position, required.position, signature.position);
     }
 
     implement(this: mut<MemberEvidence>, head: NodeId, required: DeclarationId, candidate: DeclarationId): void {

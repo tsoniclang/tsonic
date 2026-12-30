@@ -264,11 +264,13 @@ test("only the verified leading spread or first text part names its selected sto
         ['w.out+="x"', "*"],
         ['a[0]+="x"', "*"],
         ["w.out=w.out+w.out", "="],
+        ["w.out=w.out+w.other", "*"],
+        ["const v:borrow<string>=w.out; w.out=w.out+v", "="],
     ];
     const names =
         'function part():string { return "y"; } function read(v:string):string { return v; } ' +
         'function change(v:mut<string>):string { v="z"; return "y"; } ' +
-        "export function f(b:boolean,n:int32,w:mut<{out:string}>,a:mut<string[]>):void " +
+        "export function f(b:boolean,n:int32,w:mut<{out:string,other:string}>,a:mut<string[]>):void " +
         '{ let s="a"; let t="b"; ';
     for (const [statement, expected] of texts) {
         try {

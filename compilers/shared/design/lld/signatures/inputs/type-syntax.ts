@@ -1,11 +1,15 @@
 /** [lld]
  * Data and work: Translate primitive, named, grouped, union and callable syntax
  * Excludes: looking up raw names
+ * Use the requested kind when translating a union. In condition position emit Either, in value
+ * position form a stored union. Keep a constrained capture inside a stored pattern in its type
+ * position. Flatten like connectives and remove duplicates in source order. Preserve every occurrence
+ * for findings.
  */
 
 import { design } from "../../design.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { type TypeId, type PassingMode, ParameterList, type TypeList } from "../../types/rows/type-rows.js";
+import { type TypeId, type PassingMode, type Input, ParameterList, type TypeList } from "../../types/rows/type-rows.js";
 import { LoanPositions } from "./origins.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
@@ -18,8 +22,24 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ValueRequirements } from "../../types/relations/requirements.js";
 
+// [lld] A binary slot is static. For a named requirement only the literal
+// [lld] this: void marker drops the receiver. Both preserve the implementing self.
+export function staticRequirement(bindings: Bindings, definition: NodeId): boolean {
+    design();
+}
+
 export class Annotations {
     loans: LoanPositions;
+
+    // [lld] A static requirement is callable through a bound but prevents
+    // [lld] representing the interface as a dynamically dispatched value.
+    declareStatic(this: mut<Annotations>, id: DeclarationId): void {
+        design();
+    }
+
+    requiresStatic(id: DeclarationId): boolean {
+        design();
+    }
 
     declareInterface(this: mut<Annotations>, id: DeclarationId, template: TypeId): void {
         design();
@@ -38,6 +58,11 @@ export class Annotations {
     }
 
     assign(this: mut<Annotations>, node: NodeId, type: TypeId): void {
+        design();
+    }
+
+    /** [lld] Replace the exact open annotation just reduced in its lexical scope. */
+    refine(this: mut<Annotations>, node: NodeId, prior: TypeId, reduced: TypeId): void {
         design();
     }
 
@@ -61,6 +86,11 @@ export class Annotations {
         design();
     }
 
+    // [lld] A method and a dynamic requirement have the receiver of the written signature.
+    receiver(bindings: Bindings, definition: NodeId): PassingMode | null {
+        design();
+    }
+
     receiverAccess(syntax: Syntax, definition: NodeId): PassingMode {
         design();
     }
@@ -77,6 +107,11 @@ export class CallableSite implements ImplicitlyCopyable {
     constructor(node: NodeId, owner: DeclarationId | null) {
         design();
     }
+}
+
+/** [lld] Require a rest input that ordinary argument collection can supply. */
+export function checkRest(syntax: Syntax, definition: NodeId, types: Types, input: Input, reports: mut<Reports>): void {
+    design();
 }
 
 export function parameterList(bindings: Bindings, node: NodeId, annotations: Annotations): ParameterList | null {

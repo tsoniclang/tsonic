@@ -1,4 +1,7 @@
 /** [lld]
+ * After field lookup on a subject with evidence, consult ordinary
+ * required member lookup. Reading an uncalled method is BODY05
+ * with its declaration, as for a concrete member.
  * Owns: Field and method selection from a class and its published header
  * Excludes: Instance numbering
  */
@@ -51,7 +54,12 @@ export class Projector implements ImplicitlyCopyable {
         design();
     }
 
-    family(context: Context, rows: mut<TypedRows>, base: Receiver, reports: mut<Reports>): Family | BoundFamily | null {
+    family(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        base: Receiver,
+        reports: mut<Reports>,
+    ): Family | BoundFamily | null {
         design();
     }
 }

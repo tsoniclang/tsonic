@@ -1,7 +1,12 @@
-import { fit } from "../../types/formation/static.js";
+import { Finding } from "../../diagnostics/finding.js";
+import { issueBOUND01 } from "../../diagnostics/codes.js";
+import { uniformSupplier } from "../../signatures/relations/constructor-bounds.js";
+import { Id } from "../../base/identity/id.js";
+import { NumericOperation } from "../../types/domains/operators.js";
+import { Proven, Question, supplier } from "../../signatures/relations/conditions.js";
 import { IdList } from "../../base/identity/list.js";
 import { type RequirementTarget, SlotTarget } from "../../core/operations/call.js";
-import type { Projection } from "../../instances/witnesses.js";
+import { type Projection, type ProjectedWitness, StringJoin } from "../../instances/witnesses.js";
 import { InstanceKey } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -10,9 +15,11 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import { Application, Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
-import { kindInterface } from "../../types/domains/domains.js";
+import { kindInterface, kindString } from "../../types/domains/domains.js";
 import type { ResultBindingId } from "../../types/rows/origins.js";
 import {
+    Claim,
+    noArguments,
     ParameterList,
     readPassing,
     type TypeId,
@@ -22,7 +29,6 @@ import {
 } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { slotOf } from "./deliveries.js";
-import { Id } from "../../base/identity/id.js";
 import type { Quotes } from "../../types/rows/type-rows.js";
 import { ClosedTypes, type Quotation } from "../../types/formation/quotations.js";
 
@@ -60,31 +66,7 @@ export function bind(
     for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
         inputs.append(headers.types().argument(key.actuals, i));
     }
-    const bound = new Application(key.declaration(), key.owner).bind(headers, inputs, site, reports);
-    if (bound === null || headers.types().calculation(key.declaration(), 0) === null) {
-        return bound;
-    }
-    inputs.clear();
-    for (let i: uint32 = 0; ; i += 1) {
-        const term = headers.types().calculation(key.declaration(), i);
-        if (term === null) {
-            break;
-        }
-        const value = headers.calculated(term.site, key.owner, key.actuals.domain);
-        if (value === null) {
-            break;
-        }
-        const fitted = fit(headers.editTypes(), value, term.domain, site, reports);
-        if (fitted === null) {
-            return null;
-        }
-        inputs.append(fitted);
-    }
-    if (inputs.count() === 0) {
-        return bound;
-    }
-    const locals = headers.editTypes().bodyEnvironment(key.declaration(), inputs);
-    return new Specialization(bound.enclosing, bound.callable, locals);
+    return new Application(key.declaration(), key.owner).bind(headers, inputs, site, reports);
 }
 
 // An interface slot needs the substituted types to complete their layouts before it can finish the result.
@@ -149,45 +131,51 @@ function closedTypes(
     return move(map);
 }
 
-// The same call in an instance of the function around it.
-export function project(
-    headers: mut<Headers>,
-    context: Specialization,
-    enclosing: Quotes | null,
-    key: InstanceKey,
-    site: Span,
-    reports: mut<Reports>,
-): InstanceKey | null {
-    const receiver = key.owner;
-    const owner = receiver === null ? null : context.project(headers, receiver, site, reports);
-    if (receiver !== null && owner === null) {
-        return null;
+export class NestedCalls {
+    private readonly context: Specialization;
+    private readonly enclosing: Quotes | null;
+    private readonly site: Span;
+
+    constructor(context: Specialization, enclosing: Quotes | null, site: Span) {
+        this.context = context;
+        this.enclosing = enclosing;
+        this.site = site;
     }
-    let inputs = new IdList<TypeRow>();
-    for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
-        const template = headers.types().argument(key.actuals, i);
-        const type = context.project(headers, template, site, reports);
-        if (type === null) {
+
+    project(headers: mut<Headers>, key: InstanceKey, reports: mut<Reports>): InstanceKey | null {
+        const context = this.context;
+        const site = this.site;
+        const receiver = key.owner;
+        const owner = receiver === null ? null : context.project(headers, receiver, site, reports);
+        if (receiver !== null && owner === null) {
             return null;
         }
-        inputs.append(type);
+        let inputs = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+            const template = headers.types().argument(key.actuals, i);
+            const type = context.project(headers, template, site, reports);
+            if (type === null) {
+                return null;
+            }
+            inputs.append(type);
+        }
+        const application = new Application(key.declaration(), owner).bind(headers, inputs, site, reports);
+        if (application === null) {
+            return null;
+        }
+        const quotes = key.quotes;
+        const actuals = application.actuals();
+        if (quotes === null) {
+            return new InstanceKey(key.declaration(), owner, actuals, null);
+        }
+        const map = closedTypes(headers, context, quotes, site, reports);
+        if (map === null) {
+            return null;
+        }
+        let types = headers.editTypes();
+        const closed = types.quoted.close(this.enclosing, quotes, map);
+        return new InstanceKey(key.declaration(), owner, actuals, closed);
     }
-    const application = new Application(key.declaration(), owner).bind(headers, inputs, site, reports);
-    if (application === null) {
-        return null;
-    }
-    const quotes = key.quotes;
-    const actuals = application.actuals();
-    if (quotes === null) {
-        return new InstanceKey(key.declaration(), owner, actuals, null);
-    }
-    const map = closedTypes(headers, context, quotes, site, reports);
-    if (map === null) {
-        return null;
-    }
-    let types = headers.editTypes();
-    const closed = types.quoted.close(enclosing, quotes, map);
-    return new InstanceKey(key.declaration(), owner, actuals, closed);
 }
 
 export class Methods implements Projection {
@@ -204,8 +192,15 @@ export class Methods implements Projection {
     }
 
     bound(target: RequirementTarget): TypeRange {
-        const parameters = this.headers.scalarCalls().parameters(target.head, target.signature);
-        return parameters ?? this.headers.bound(target.head).environment.actuals;
+        const head = target.head;
+        if (is<Id<TypeRow>>(head)) {
+            return this.headers.types().actuals(head);
+        }
+        const parameters = this.headers.scalarCalls().parameters(head, target.signature);
+        if (parameters === null) {
+            throw new Error("Missing selected scalar call");
+        }
+        return parameters;
     }
     term(range: TypeRange, index: uint32): TypeId {
         return this.headers.types().argument(range, index);
@@ -224,9 +219,13 @@ export class Methods implements Projection {
         reports: mut<Reports>,
     ): InstanceKey | null {
         const domain = this.headers.editTypes().internSequence(wanted);
-        const chosen = this.headers.scalarCalls().selected(target.head, target.signature, domain);
+        const head = target.head;
+        if (is<Id<TypeRow>>(head)) {
+            throw new Error("Expected a scalar family");
+        }
+        const chosen = this.headers.scalarCalls().selected(head, target.signature, domain);
         const application = new InstanceKey(chosen.declaration, chosen.owner, chosen.actuals, null);
-        const key = project(this.headers, this.context, null, application, this.site, reports);
+        const key = new NestedCalls(this.context, null, this.site).project(this.headers, application, reports);
         if (key === null) {
             return null;
         }
@@ -251,26 +250,67 @@ export class Methods implements Projection {
         wanted: TypeList,
         actuals: TypeList,
         reports: mut<Reports>,
-    ): InstanceKey | SlotTarget | null {
-        if (this.headers.scalarCalls().parameters(target.head, target.signature) !== null) {
+    ): ProjectedWitness | null {
+        const head = target.head;
+        if (!is<Id<TypeRow>>(head)) {
             return this.scalar(target, wanted, reports);
         }
         if (this.headers.types().kind(receiver).same(kindInterface)) {
             return new SlotTarget(slotOf(this.bindings, target.requirement));
         }
-        const bound = this.headers.bound(target.head);
-        const claim = this.headers.witness(receiver, bound.environment.owner, wanted, this.site, reports);
-        if (claim === null) {
-            if (reports.stopped()) {
+        const owner = this.headers.types().nominalOwner(head);
+        const contract = this.headers.editTypes().nominal(owner, wanted, kindInterface);
+        const predicate = this.headers.editTypes().predicate(new Claim(contract));
+        const member = this.bindings.definition(target.requirement);
+        const question = new Question(receiver, predicate, noArguments, member);
+        let chosen = member;
+        let specialization = noArguments;
+        if (this.headers.types().constructorArity(receiver) !== 0) {
+            const parameter = this.headers.types().variable(target.owner);
+            const source = uniformSupplier(this.bindings, this.headers, parameter, question, reports);
+            if (source === null) {
+                if (!reports.stopped()) {
+                    reports.report(Finding.plain(issueBOUND01, this.site, null));
+                }
                 return null;
             }
-            throw new Error("Missing implementation claim for an applied requirement");
+            chosen = source;
+        } else {
+            const proof = supplier(this.bindings, this.headers, question, member, reports);
+            if (!is<Proven>(proof) || proof.supplier === null) {
+                if (reports.stopped()) {
+                    return null;
+                }
+                throw new Error("Missing supplier for a proven requirement");
+            }
+            chosen = proof.supplier;
+            specialization = proof.specialization;
         }
-        const method = this.headers.implementation(claim, target.requirement);
+        const method = this.bindings.ownerOf(chosen);
         if (method === null) {
-            throw new Error("Unproved interface member");
+            throw new Error("Missing supplier declaration");
         }
-        const applied = new Application(method, receiver).bind(this.headers, actuals, this.site, reports);
-        return applied === null ? null : new InstanceKey(method, receiver, applied.actuals(), null);
+        const group = this.bindings.operatorMethod(target.requirement);
+        if (group !== null && group.slot.operation !== null) {
+            if (!method.same(target.requirement)) {
+                return new InstanceKey(method, null, specialization, null);
+            }
+            const signature = this.apply(target.signature, reports);
+            if (signature === null) {
+                return null;
+            }
+            const left = this.headers.types().parameterType(signature, 0);
+            if (this.headers.types().kind(left).same(kindString)) {
+                return new StringJoin();
+            }
+            return NumericOperation.select(group.slot.operation, this.headers.types().numericDomain(left));
+        }
+        const header = this.headers.at(method);
+        if (!is<CallableHeader>(header)) {
+            throw new Error("Missing supplier header");
+        }
+        const supplierOwner = header.receiver === null ? null : receiver;
+        const applied = new Application(method, supplierOwner).bind(this.headers, actuals, this.site, reports);
+        return applied === null ? null : new InstanceKey(method, supplierOwner, applied.actuals(), null);
     }
 }

@@ -5,6 +5,10 @@
  * remains open until selection. Do not evaluate a skipped arm to discover its operands.
  * Owns: Complete a typed expression from its checked children
  * Excludes: Traversal of syntax
+ * For an open operand require a proved slot with one usable signature. For a direct operation use the
+ * identical ordered family and primitive selection. Consult a finite scalar projection only for
+ * checking the operation on every admitted alternative. Retain the selected numeric policy when
+ * forming a static term.
  */
 
 import { design } from "../../design.js";
@@ -22,17 +26,20 @@ import { type ExpressionId } from "../rows/expressions.js";
  * Complete one selected operation for operator syntax or a wrapping intrinsic. Keep
  * dependent operands open. For a closed result report overflow at the operation.
  */
-export function numericResult(
-    context: Context,
-    rows: mut<TypedRows>,
-    node: NodeId,
-    operation: SelectedOperation,
-    left: ExpressionId,
-    right: ExpressionId | null,
-    fails: boolean,
-    reports: mut<Reports>,
-): ExpressionId {
-    design();
+export class NumericResult implements ImplicitlyCopyable {
+    constructor(
+        node: NodeId,
+        operation: SelectedOperation,
+        left: ExpressionId,
+        right: ExpressionId | null,
+        fails: boolean,
+    ) {
+        design();
+    }
+
+    record(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+        design();
+    }
 }
 
 export class Request implements ImplicitlyCopyable {

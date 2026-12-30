@@ -85,7 +85,7 @@ function indexOf<Q extends Question>(question: mut<Q>, constant: Constant, repor
         return null;
     }
     const value = question.term(constant.term, reports);
-    return value === null ? null : value.bits.word3;
+    return value === null || is<string>(value) ? null : value.bits.word3;
 }
 
 // The members that are left at each place that a test has asked about.

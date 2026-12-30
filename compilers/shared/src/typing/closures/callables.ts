@@ -47,7 +47,7 @@ export function onlyReads(context: Context, rows: TypedRows, id: LocalId): boole
 export function startReader(context: mut<Context>, rows: mut<TypedRows>, id: LocalId): void {
     const type = rows.locals.at(id).type;
     const place = rows.places.regions.root(id.position + 1);
-    context.flow.facts.set(place, type);
+    context.flow.facts.set(place, context.headers.editTypes().bounds.identify(type));
 }
 
 // A new local of this body starts with what its initializer is.

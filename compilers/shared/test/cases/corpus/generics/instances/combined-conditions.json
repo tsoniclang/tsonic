@@ -1,0 +1,133 @@
+{
+  "rules": [
+    {
+      "rule": "A constructor computes an output used by an equality, static call and checked extent",
+      "cases": [
+        {
+          "name": "through",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A computed result must provide the exact width",
+      "cases": [
+        {
+          "name": "wrong-width",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "initial<Result<Money, string>, 2, 3>()",
+              "start": 1397,
+              "end": 1435,
+              "related": [
+                {
+                  "at": "Width<sum<A, B>>",
+                  "start": 1124,
+                  "end": 1140
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An instance method cannot supply a static requirement",
+      "cases": [
+        {
+          "name": "instance-method",
+          "library": true,
+          "refused": [
+            {
+              "code": "IMPL02",
+              "at": "zero",
+              "start": 627,
+              "end": 631,
+              "related": [
+                {
+                  "at": "zero",
+                  "start": 172,
+                  "end": 176
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Read each calculated condition after its inputs and before the signature",
+      "cases": [
+        {
+          "name": "width-of-measured-item",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        },
+        {
+          "name": "width-requires-selected-sum",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Five",
+              "start": 415,
+              "end": 419,
+              "related": [
+                {
+                  "at": "Width<sum<A, 2>>",
+                  "start": 229,
+                  "end": 245
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "width-depends-on-itself",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "size<T>",
+              "start": 101,
+              "end": 108,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "width-cannot-use-text",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "label<A>",
+              "start": 202,
+              "end": 210,
+              "related": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

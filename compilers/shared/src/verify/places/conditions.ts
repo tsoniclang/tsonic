@@ -456,8 +456,8 @@ class Search {
     private asked(this: mut<Search>, test: Test, place: PlaceId): Ways {
         const evidence: borrow<ConditionFacts> = this.evidence;
         const fields = depth(this.body, place);
-        // Only the instance knows which arms have a shape.
-        if (fields === null || test.shape !== null || rootOf(this.body, place) === null) {
+        // Only the instance knows which arms satisfy an open predicate.
+        if (fields === null || test.predicate !== null || rootOf(this.body, place) === null) {
             return decided(null);
         }
         if (evidence.duty(storage(this.body, place, fields)).same(dutyNothing)) {

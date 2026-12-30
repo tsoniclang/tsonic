@@ -2,6 +2,14 @@
  * Owns: Reserve the projected calls of a template, and in a second step materialize its closed rows
  * Use the inferred environment of the selected static operation for its instance arguments.
  * Excludes: Typing its syntax
+ * Retire the separate operators pass. Resolve each reachable requirement once through
+ * Projection.method. Intern an instance for a method or retain the selected primitive or dispatch
+ * slot directly. Keep copy handling and the ordinary relocation of module constants. Text has no
+ * numeric observation for the bounds pass.
+ * Project observed uses before demand and before grouping calls by target. Equal completed
+ * applications share the existing canonical key. Different live arguments at two occurrences
+ * of the same open target can require different bodies. Relocate each such occurrence separately.
+ * No evidence identity belongs in an application key. Never demand an instance for a discarded arm.
  */
 
 import { design } from "../../design.js";

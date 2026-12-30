@@ -159,18 +159,17 @@ export class Bound implements ImplicitlyCopyable {
     }
 }
 
-// Is one of these arms of the union active? With a `shape`, which only a template has, an arm that depends on a type parameter
-// also counts if it has all fields of that record type.
+// In an open template the predicate selects the arms once the subject is closed.
 export class Test implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly place: PlaceId;
     readonly arms: Run<TypeRow, BodyPool>;
-    readonly shape: TypeId | null;
+    readonly predicate: TypeId | null;
     // What the checker knows of the type in the place. Only verify reads it.
     readonly view: TypeId;
 
-    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow, BodyPool>, shape: TypeId | null, view: TypeId) {
-        this.shape = shape;
+    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow, BodyPool>, predicate: TypeId | null, view: TypeId) {
+        this.predicate = predicate;
         this.view = view;
         this.result = result;
         this.place = place;

@@ -1,6 +1,7 @@
 /** [lld]
  * Data and work: Numeric and primitive domains, library arity, atomics and conversions
  * Excludes: resolving a spelling
+ * A condition is a non-storable generic argument with no numeric, layout or value conversion.
  */
 
 import { design } from "../../design.js";
@@ -122,6 +123,8 @@ export const kindInterface = new Kind(new Builtin(13));
 export const kindWildcard = new Kind(new Builtin(14));
 export const kindVariable = new Kind(new Builtin(15));
 export const kindApplication = new Kind(new Builtin(16));
+export const kindCondition = new Kind(new Builtin(17));
+export const kindBoundEntry = new Kind(new Builtin(18));
 
 export function numeric(kind: Kind): NumericDomain | null {
     design();
@@ -164,6 +167,11 @@ export function scalarDomain(declaration: CoreDeclaration): NumericDomain {
 }
 
 export function libraryKind(declaration: CoreDeclaration): Kind {
+    design();
+}
+
+// Static arguments include every fixed-width integer, boolean, char and string.
+export function staticKind(kind: Kind): boolean {
     design();
 }
 

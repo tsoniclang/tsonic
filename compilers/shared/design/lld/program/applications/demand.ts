@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Stable instance identities, queue and reachability, for bodies that run, for a proof or for a search
+ * A symbolic delivery retains its use site if there is no concrete claim yet.
+ * A closed delivery requires the actual implementation claim.
  * Excludes: Overload ranking
  */
 

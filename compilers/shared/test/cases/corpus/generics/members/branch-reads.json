@@ -1,0 +1,114 @@
+{
+  "rules": [
+    {
+      "rule": "A borrowed union can supply its copyable arm after the true expression has been checked.",
+      "cases": [
+        {
+          "name": "narrow-on-false",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The copyability of a true expression is checked under its original refinement.",
+      "cases": [
+        {
+          "name": "narrow-on-true",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Every continuing arm supplies a cloneable value. The inferred application uses the members from both arms.",
+      "cases": [
+        {
+          "name": "mixed-proofs-at-join",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A join proves a requirement on the observed value only when every continuing edge supplies it.",
+      "cases": [
+        {
+          "name": "mixed-proofs-reversed",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1100
+            }
+          ]
+        },
+        {
+          "name": "unobserved-peer-at-join",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "y",
+              "start": 343,
+              "end": 344,
+              "related": [
+                {
+                  "at": "U extends Clone",
+                  "start": 110,
+                  "end": 125
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "noncloneable-path-at-join",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "x",
+              "start": 337,
+              "end": 338,
+              "related": [
+                {
+                  "at": "U extends Clone",
+                  "start": 110,
+                  "end": 125
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

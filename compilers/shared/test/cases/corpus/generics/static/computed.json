@@ -1,6 +1,12 @@
 {
   "rules": [
     {
+      "rule": "An inferred result expands a local const into a calculation on signature parameters for each instance.",
+      "cases": [
+        { "name": "static-escaping", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 36 }] }
+      ]
+    },
+    {
       "rule": "Closed expressions and calls supply integer sizes and arguments before checking the enclosing body.",
       "cases": [
         { "name": "static-named-closed-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 16 }] },
@@ -27,6 +33,7 @@
         { "name": "static-open-inline-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
         { "name": "static-boolean-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
         { "name": "static-open-fit", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
+        { "name": "static-opaque-distinct", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "static-open-direct-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         { "name": "static-open-param", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         { "name": "static-open-effects", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }] },
@@ -50,7 +57,7 @@
         { "name": "static-open-record-annotation", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         {
           "name": "static-open-distinct-fields", "library": true,
-          "refused": [{ "code": "BODY02", "at": "new int32[p.h]()", "start": 143, "end": 159, "expected": "Array", "actual": "Array", "expectedSource": "int32[local constant]", "actualSource": "int32[local constant]", "related": [{ "at": "int32[p.w]", "start": 130, "end": 140 }] }]
+          "refused": [{ "code": "BODY02", "at": "new int32[p.h]()", "start": 143, "end": 159, "expected": "Array", "actual": "Array", "expectedSource": "int32[.w(N)]", "actualSource": "int32[.h(N)]", "related": [{ "at": "int32[p.w]", "start": 130, "end": 140 }] }]
         }
       ]
     },
@@ -58,12 +65,24 @@
       "rule": "A required size rejects run-time dependencies, invalid conversions, moves and faults at their source.",
       "cases": [
         {
-          "name": "static-opaque-distinct", "library": true,
-          "refused": [{ "code": "BODY02", "at": "new int32[y]()", "start": 105, "end": 119, "expected": "Array", "actual": "Array", "expectedSource": "int32[local constant]", "actualSource": "int32[local constant]", "related": [{ "at": "int32[x]", "start": 94, "end": 102 }] }]
-        },
-        {
-          "name": "static-negative", "library": true,
-          "refused": [{ "code": "CONST03", "at": "width", "start": 128, "end": 133, "reason": "-1 does not fit uint32.", "related": [] }]
+          "name": "static-negative",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "width",
+              "start": 128,
+              "end": 133,
+              "reason": "-1 does not fit uint32.",
+              "related": [
+                {
+                  "at": "K extends comptime<uint32>",
+                  "start": 14,
+                  "end": 40
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "static-negative-expression", "library": true,
@@ -98,24 +117,67 @@
           "refused": [{ "code": "LOCAL01", "at": "width", "start": 176, "end": 181, "related": [{ "at": "width", "start": 123, "end": 128 }] }]
         },
         {
-          "name": "static-escaping", "library": true,
-          "refused": [{ "code": "CONST03", "at": "make", "start": 9, "end": 13, "reason": "The result type uses a size that is local to this body. Give the result a type using a parameter.", "related": [{ "at": "const width = N + 1;", "start": 46, "end": 66 }] }]
-        },
-        {
           "name": "static-runtime-parameter", "library": true,
           "refused": [{ "code": "CONST03", "at": "k", "start": 141, "end": 142, "reason": "This input is known only when the program runs.", "related": [{ "at": "n", "start": 117, "end": 118 }, { "at": "const k = n;", "start": 107, "end": 119 }] }]
         },
         {
-          "name": "static-open-fit-negative", "library": true,
-          "refused": [{ "code": "CONST03", "at": "number<0>()", "start": 215, "end": 226, "reason": "-1 does not fit uint32.", "related": [] }]
+          "name": "static-open-fit-negative",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "width",
+              "start": 96,
+              "end": 101,
+              "reason": "-1 does not fit uint32.",
+              "related": [
+                {
+                  "at": "number<0>()",
+                  "start": 215,
+                  "end": 226
+                }
+              ]
+            }
+          ]
         },
         {
-          "name": "static-open-unsigned-negative", "library": true,
-          "refused": [{ "code": "CONST03", "at": "f<-1>()", "start": 175, "end": 182, "reason": "-1 does not fit uint32.", "related": [] }]
+          "name": "static-open-unsigned-negative",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "N",
+              "start": 128,
+              "end": 129,
+              "reason": "-1 does not fit uint32.",
+              "related": [
+                {
+                  "at": "f<-1>()",
+                  "start": 175,
+                  "end": 182
+                }
+              ]
+            }
+          ]
         },
         {
-          "name": "static-boolean-mismatch", "library": true,
-          "refused": [{ "code": "KIND03", "at": "flag", "start": 129, "end": 133, "related": [] }]
+          "name": "static-boolean-mismatch",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "flag",
+              "start": 129,
+              "end": 133,
+              "related": [
+                {
+                  "at": "K extends comptime<uint32>",
+                  "start": 14,
+                  "end": 40
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -128,6 +190,109 @@
         },
         { "name": "static-wrapping", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
         { "name": "static-maximum", "library": true, "accepted": ["run"] }
+      ]
+    },
+    {
+      "rule": "An immutable integer supplies a value argument.",
+      "cases": [
+        {
+          "name": "const-four",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An unchanged let is still a mutable input.",
+      "cases": [
+        {
+          "name": "let-four",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "n",
+              "start": 133,
+              "end": 134,
+              "related": [
+                {
+                  "at": "let n = 4;",
+                  "start": 106,
+                  "end": 116
+                }
+              ],
+              "reason": "A mutable local has no compile-time value."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A runtime callback result cannot become a static argument through a const.",
+      "cases": [
+        {
+          "name": "read-four",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "n",
+              "start": 158,
+              "end": 159,
+              "related": [
+                {
+                  "at": "read",
+                  "start": 134,
+                  "end": 138
+                },
+                {
+                  "at": "const n = read();",
+                  "start": 124,
+                  "end": 141
+                }
+              ],
+              "reason": "This input is known only when the program runs."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An inferred size cannot export a local variable through a const expression.",
+      "cases": [
+        {
+          "name": "local-dependency",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "width",
+              "start": 113,
+              "end": 118,
+              "related": [
+                {
+                  "at": "base",
+                  "start": 82,
+                  "end": 86
+                },
+                {
+                  "at": "const width = base + 1;",
+                  "start": 68,
+                  "end": 91
+                }
+              ],
+              "reason": "This input is known only when the program runs."
+            }
+          ]
+        }
       ]
     }
   ]

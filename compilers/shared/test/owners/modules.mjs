@@ -1,5 +1,9 @@
 // The modules and names of the frontend that the tests of single stages use.
 export const modules = {
+    "typing/context/context.ts": "Context Unit",
+    "typing/context/trials.ts": "Trials",
+    "typing/bodies/check.ts": "ArrowBodies",
+    "typing/inputs/callee.ts": "memberClaims projectMember",
     "names/bindings/closure.ts": "Closure",
     "names/modules/discovery.ts": "Discovery",
     "names/modules/components.ts": "Components",
@@ -76,7 +80,8 @@ export const modules = {
     "signatures/inputs/inputs.ts":
         "HeaderState HeaderId Pending NeedHeader NeedConstant Finished Failed PrerequisiteAnswer ConstantAnswer",
     "types/domains/value.ts": "Scalar",
-    "signatures/relations/shapes.ts": "ShapeField prepareShape shapeField hasShape membersWithShape",
+    "signatures/relations/shapes.ts": "ShapeField prepareShape shapeField",
+    "signatures/relations/shape-bounds.ts": "meetsFields",
     "signatures/headers/headers.ts": "HeaderTasks resolveHeaders",
     "syntax/declarations/declarations.ts": "parseModule",
     "syntax/tokens/scan.ts": "Scanner",

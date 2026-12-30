@@ -1,8 +1,22 @@
 /** [lld]
  * Owns: Arm facts, forks, invalidation, loop inputs and continuing exits
  * Excludes: Loans, moves and cleanup
+ * Keep one subject id for each stable region in the ordinary fact paths. It denotes both the narrowed
+ * type and the sealed evidence for this occurrence. Intersect possible arms for a test and exclude
+ * the matched arms on the false edge. Union the surviving types at a join and keep only evidence
+ * guaranteed on every incoming path. Restore on fork rewind. Invalidate overlapping places on move,
+ * replacement, escape for change or exclusive borrow. Do not propagate a place fact to an unrelated
+ * input of the same type.
+ * When the arms justify a fact differently, combine their known predicates
+ * with Together on an edge and Either between edges. A single closed arm
+ * can give Equal when the opposite arm has a condition. An unconstrained
+ * open arm gives no evidence. Use the ordinary proof for the resulting fact.
+ * An untouched place has no fact. Reading it with no lexical scope returns the existing TypeId.
+ * Allocate fact ids only on updates to the existing flow paths. Do not allocate a scope for a plain
+ * union split with no new predicate.
  */
 
+import type { Subject, SubjectId } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
@@ -15,18 +29,18 @@ import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../.
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { type ExpressionId } from "../rows/expressions.js";
 
-type States = Facts<Region, TypeRow>;
-export type Exits = Paths<Region, TypeRow>;
+type States = Facts<Region, Subject>;
+export type Exits = Paths<Region, Subject>;
 
 export function exits(mark: uint32): Exits {
     design();
 }
 
-export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
+export class Union implements Merge<Region, Subject>, Passage<Region, Subject> {
     constructor(types: mut<Types>, reports: mut<Reports>, site: Span) {
         design();
     }
@@ -35,25 +49,29 @@ export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
         design();
     }
 
-    both(this: mut<Union>, _key: RegionId, path: TypeId, end: TypeId): TypeId {
+    narrow(this: mut<Union>, previous: SubjectId | null, type: TypeId): SubjectId {
         design();
     }
 
-    merge(this: mut<Union>, _key: RegionId, left: TypeId | null, right: TypeId | null): TypeId | null {
+    both(this: mut<Union>, _key: RegionId, path: SubjectId, end: SubjectId): SubjectId {
+        design();
+    }
+
+    merge(this: mut<Union>, _key: RegionId, left: SubjectId | null, right: SubjectId | null): SubjectId | null {
         design();
     }
 }
 
-export type Fork = Forked<Region, TypeRow>;
+export type Fork = Forked<Region, Subject>;
 
 export function forked(mark: uint32): Fork {
     design();
 }
 
 export class StaticFact implements ImplicitlyCopyable {
-    readonly term: TypeId | null;
+    readonly term: SubjectId | null;
 
-    constructor(term: TypeId | null) {
+    constructor(term: SubjectId | null) {
         design();
     }
 }
@@ -92,11 +110,15 @@ export class Narrowing {
         design();
     }
 
-    current(rows: TypedRows, id: ExpressionId): TypeId | null {
+    atRead(types: Types, rows: TypedRows, id: ExpressionId): Subject | null {
         design();
     }
 
-    doubt(this: mut<Narrowing>, rows: mut<TypedRows>, never: TypeId): void {
+    current(types: Types, rows: TypedRows, id: ExpressionId): TypeId | null {
+        design();
+    }
+
+    doubt(this: mut<Narrowing>, rows: mut<TypedRows>, never: SubjectId): void {
         design();
     }
 
@@ -104,7 +126,14 @@ export class Narrowing {
         design();
     }
 
-    exclusive(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+    exclusive(
+        this: mut<Narrowing>,
+        types: Types,
+        rows: mut<TypedRows>,
+        id: ExpressionId,
+        site: Span,
+        reports: mut<Reports>,
+    ): void {
         design();
     }
 
@@ -116,7 +145,7 @@ export class Narrowing {
         this: mut<Narrowing>,
         rows: mut<TypedRows>,
         id: ExpressionId,
-        fact: TypeId | null,
+        fact: SubjectId | null,
         site: Span,
         reports: mut<Reports>,
     ): void {

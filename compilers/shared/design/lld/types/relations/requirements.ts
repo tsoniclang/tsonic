@@ -1,6 +1,9 @@
 /** [lld]
  * Data and work: Value-position obligations, pending forwarding edges and rollback of speculative obligations
  * Excludes: type construction
+ * A predicate, unapplied constructor or static term cannot inhabit an ordinary value position. Defer
+ * value checks for an unresolved application, then recheck them on the normalized result. Restore the
+ * pending range on failed trials.
  */
 
 import { design } from "../../design.js";

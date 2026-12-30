@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Check every packed declaration, also an unused one, and calculate the closed layouts
  * Excludes: Addresses and loans
+ * Require the canonical closed uint32 extent. Keep target address and storage limits independent of
+ * static equality. No local expression evaluation or open term fallback.
  */
 
 import { design } from "../../design.js";

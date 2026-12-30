@@ -1,8 +1,7 @@
-import type { Types } from "../../types/formation/formation.js";
 // What can stand only where the compiler runs code. The source of one function decides it, and not who calls the function.
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { issueAST01, issueCONST03 } from "../../diagnostics/codes.js";
+import { issueAST01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -19,11 +18,11 @@ import {
     GroupedType,
     TypeApplication,
     TypeSequence,
-    QualifiedType,
+    IntersectionType,
     UnionType,
 } from "../../syntax/nodes/type-syntax.js";
 import type { Quotation } from "../../types/formation/quotations.js";
-import { StaticCalculation, Signature, UnionType as Union, type TypeId } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedBody, TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import {
@@ -138,9 +137,15 @@ class Uses {
             const node = new Id<Node>(position);
             const data = context.bindings.syntax().production(node);
             const written =
-                is<TypeApplication | ArrayType | FunctionType | QualifiedType | UnionType | GroupedType | TypeSequence>(
-                    data,
-                ) ||
+                is<
+                    | TypeApplication
+                    | ArrayType
+                    | FunctionType
+                    | IntersectionType
+                    | UnionType
+                    | GroupedType
+                    | TypeSequence
+                >(data) ||
                 (is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName)));
             const type = written ? context.headers.typeAt(node) : null;
             if (type === null) {
@@ -156,21 +161,6 @@ class Uses {
 
 // Reports what a function that runs has of an AST outside of `comptime`.
 export function compilerPlaces(context: mut<Context>, body: TypedBody, reports: mut<Reports>): void {
-    if (context.headers.types().calculation(context.declaration, 0) !== null) {
-        const size = exportedSize(context.headers.types(), body.result.type, context.declaration);
-        if (size !== null) {
-            const syntax = context.bindings.syntax();
-            const site = syntax.span(context.bindings.nameNode(context.declaration));
-            reports.report(
-                Finding.hinted(
-                    issueCONST03,
-                    site,
-                    syntax.span(new Id<Node>(size.site)),
-                    "The result type uses a size that is local to this body. Give the result a type using a parameter.",
-                ),
-            );
-        }
-    }
     if (context.bindings.quotedClass() === null || compiled(context, body)) {
         return;
     }
@@ -180,38 +170,4 @@ export function compilerPlaces(context: mut<Context>, body: TypedBody, reports: 
     if (node !== null) {
         uses.types(context, node, reports);
     }
-}
-
-// A function value can carry a size in its inputs as well as its result.
-function exportedSize(types: Types, type: TypeId, owner: DeclarationId): StaticCalculation | null {
-    if (!types.open(type)) {
-        return null;
-    }
-    const shape = types.at(type).shape;
-    if (is<StaticCalculation>(shape)) {
-        return shape.parameter === null && shape.declaration.same(owner) ? shape : null;
-    }
-    if (is<Signature>(shape)) {
-        const result = exportedSize(types, shape.result, owner);
-        if (result !== null) {
-            return result;
-        }
-    }
-    const parts = is<Signature>(shape)
-        ? shape.inputs
-        : is<Union>(shape)
-          ? shape.alternatives
-          : types.applied(type)
-            ? types.actuals(type)
-            : null;
-    if (parts === null) {
-        return null;
-    }
-    for (let i: uint32 = 0; i < parts.count; i += 1) {
-        const term = exportedSize(types, types.argument(parts, i), owner);
-        if (term !== null) {
-            return term;
-        }
-    }
-    return null;
 }

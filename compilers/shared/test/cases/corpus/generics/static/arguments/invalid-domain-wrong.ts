@@ -1,1 +1,1 @@
-class Dim<N extends comptime<string>>{}function f(n:Dim<n>){}
+class Dim<N extends comptime<float64>>{}function f(n:Dim<n>){}

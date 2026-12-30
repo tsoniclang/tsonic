@@ -1,6 +1,11 @@
 /** [lld]
  * Owns: the applications that the search meets and that have no made function yet
  * Must not: compute one
+ * Suspend on the outstanding term and application. A wake resumes exactly the dependent work after
+ * the answer has been supplied. Preserve ordering with other required header work.
+ * Discard the speculative component projections of a search that
+ * requests values. Layout can reuse only projections made with the
+ * answers in hand. Preserve the existing wait for text inputs.
  */
 
 import { design } from "../../design.js";

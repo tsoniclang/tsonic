@@ -1,7 +1,5 @@
-import { expandOrigins } from "../../types/relations/origin-projection.js";
-import { OperatorRequirement } from "../../names/declarations/core.js";
+import { scalarChoices } from "../../types/formation/scalar-choices.js";
 import { type NumericOperator, opAdd, operatorSlot } from "../../syntax/tokens/operators.js";
-import { OperatorBound } from "../../types/formation/bounds.js";
 import { scalarCount } from "../../types/builtins/open-numbers.js";
 import {
     is,
@@ -14,21 +12,20 @@ import {
     type owned,
     type uint32,
 } from "../../platform/core.js";
-import { TypeSequence, UnionType } from "../../syntax/nodes/type-syntax.js";
-import { contractInterface, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
-import { Contract as Aggregate, TypeAlias } from "../../syntax/nodes/declaration.js";
-import { boundAt, boundCount, entriesOf, requiredCount, writtenCount } from "../../names/bindings/arguments.js";
-import { typeParameters, typeParameterCount, headOf } from "../../names/bindings/inputs.js";
+import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
+import { Contract as Aggregate } from "../../syntax/nodes/declaration.js";
+import { writtenCount } from "../../names/bindings/arguments.js";
+import { typeParameterCount, headOf } from "../../names/bindings/inputs.js";
 import { type TypeId, type TypeRow, type TypeList } from "../../types/rows/type-rows.js";
 import { typeSource } from "../../names/declarations/symbol.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { chargeConformance } from "../../diagnostics/dimensions.js";
-import { issueBIND01, issueKIND01, issueSIG03, issueSIG04 } from "../../diagnostics/codes.js";
-import { kindInterface, kindNominal, kindRecord, kindVariable } from "../../types/domains/domains.js";
+import { issueBIND01, issueSIG03, issueSIG04 } from "../../diagnostics/codes.js";
+import { kindInterface, kindNominal, kindVariable } from "../../types/domains/domains.js";
 import { matchPattern } from "../../types/relations/patterns.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { beside, type DeclarationId } from "../../names/declarations/declaration.js";
+import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { type NodeId, type Node } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -39,7 +36,6 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { type Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
-import { RecordFields } from "../../types/rows/records.js";
 import { Implementation, sameHead, type Substitutions } from "../../types/relations/substitution.js";
 import type { SignatureFormation } from "../types/annotations.js";
 
@@ -110,38 +106,6 @@ class WrittenClaim implements ImplicitlyCopyable {
     }
 }
 
-// The class or the interface around a method, whose type `this` a bound of the method can name.
-function selfOf(bindings: Bindings, types: Types, formation: SignatureFormation, receiver: TypeId): TypeId | null {
-    if (!types.kind(receiver).same(kindVariable)) {
-        return null;
-    }
-    const declaration = types.variable(receiver).declaration;
-    const parent = bindings.parent(declaration);
-    const declaring = bindings.syntax().production(bindings.definition(declaration));
-    if (parent === null || beside(declaring)) {
-        return null;
-    }
-    return formation.annotations.get(bindings.definition(parent));
-}
-
-// Whether the bound is written as a type and not as the name of an interface or a capability.
-function writtenAsType(bindings: Bindings, bound: NodeId): boolean {
-    const syntax = bindings.syntax();
-    const form = syntax.production(bound);
-    if (is<UnionType>(form)) {
-        return true;
-    }
-    if (is<TypeSequence>(form)) {
-        return form.role.same(sequenceRecord);
-    }
-    const head = headOf(syntax, bound);
-    if (bindings.coreType(head) !== null) {
-        return false;
-    }
-    const source = bindings.sourceType(head);
-    return source !== null && is<TypeAlias>(syntax.production(typeSource(source).site));
-}
-
 function headerOf(formation: SignatureFormation, declaration: NodeId): TypeId {
     const contract = formation.annotations.get(declaration);
     if (contract === null) {
@@ -150,55 +114,12 @@ function headerOf(formation: SignatureFormation, declaration: NodeId): TypeId {
     return contract;
 }
 
-// Adds the fields of a record type. False if one of them is there with another type.
-function join(types: Types, record: TypeId, fields: mut<RecordFields>): boolean {
-    let same = true;
-    const known = fields.count();
-    for (let position: uint32 = 0; position < types.argumentCount(record); position += 1) {
-        const name = types.fieldName(record, position);
-        const type = types.argument(record, position);
-        let found = false;
-        for (let at: uint32 = 0; at < known; at += 1) {
-            if (fields.names.at(at) !== name) {
-                continue;
-            }
-            found = true;
-            if (!fields.type(at).same(type)) {
-                same = false;
-            }
-        }
-        if (!found) {
-            fields.append(name, type);
-        }
-    }
-    return same;
-}
-
-export function requiredOperator(
-    types: Types,
-    left: TypeId,
-    operator: NumericOperator,
-    right: TypeId,
-): OperatorBound | null {
-    for (let index: uint32 = 0; ; index += 1) {
-        const bound = types.bounds.operatorAt(left, index);
-        if (bound === null || (bound.requirement.operator.same(operator) && bound.right.same(right))) {
-            return bound;
-        }
-    }
-}
-
-function independentResult(types: Types, result: TypeId, reports: mut<Reports>, site: Span): boolean {
-    const paths = expandOrigins(types, result, true, reports, site);
-    return paths !== null && rowCount(paths) === 0;
-}
-
 export class OperatorUse implements ImplicitlyCopyable {
     readonly operator: NumericOperator;
     readonly left: TypeId;
     readonly right: TypeId;
-    readonly site: Span;
-    constructor(operator: NumericOperator, left: TypeId, right: TypeId, site: Span) {
+    readonly site: NodeId;
+    constructor(operator: NumericOperator, left: TypeId, right: TypeId, site: NodeId) {
         this.operator = operator;
         this.left = left;
         this.right = right;
@@ -216,7 +137,7 @@ export class OperatorUse implements ImplicitlyCopyable {
     ): OperatorEvidence | null {
         const left = this.left;
         const right = this.right;
-        const site = this.site;
+        const site = bindings.syntax().span(this.site);
         const definition = bindings.definition(method);
         const signature = formation.annotations.get(definition);
         if (signature === null || types.parameterCount(signature) !== 2 || types.hasNonReadInput(signature)) {
@@ -291,7 +212,7 @@ export class OperatorUse implements ImplicitlyCopyable {
     }
 
     // Look up the two operand families once for each ordered pair. The expected result
-    // never breaks a tie. A requirement can supply evidence only for an open parameter.
+    // never breaks a tie. A slot requirement does not add a declaration to either family.
     candidates(
         bindings: Bindings,
         types: mut<Types>,
@@ -301,21 +222,14 @@ export class OperatorUse implements ImplicitlyCopyable {
         const left = this.left;
         const right = this.right;
         const operator = this.operator;
-        const site = this.site;
+        const site = bindings.syntax().span(this.site);
         let matches = createList<OperatorEvidence>();
         if (left.same(right)) {
-            const set = types.scalars(left);
+            const set = scalarChoices(types, left);
             if (set !== null && (set.numeric() || (operator.same(opAdd) && !set.at(scalarCount - 2)))) {
                 appendRow(matches, new OperatorEvidence(left, null, null));
                 return move(matches);
             }
-        }
-        const bound = requiredOperator(types, left, operator, right);
-        if (bound !== null) {
-            if (independentResult(types, bound.result, reports, site)) {
-                appendRow(matches, new OperatorEvidence(bound.result, null, null));
-            }
-            return move(matches);
         }
         const slot = operatorSlot(operator);
         if (slot === null) {
@@ -340,7 +254,7 @@ export class OperatorUse implements ImplicitlyCopyable {
             for (let i: uint32 = 0; i < family.count(); i += 1) {
                 const method = bindings.overload(family, i);
                 const match = this.method(bindings, types, formation, method, reports);
-                if (match !== null && independentResult(types, match.result, reports, site)) {
+                if (match !== null) {
                     appendRow(matches, match);
                 }
             }
@@ -350,7 +264,6 @@ export class OperatorUse implements ImplicitlyCopyable {
 }
 
 export class Contracts {
-    private operatorClaims: List<OperatorBound>;
     private instances: PairIndex;
     private heads: PairIndex;
     private claims: List<Contract>;
@@ -358,7 +271,6 @@ export class Contracts {
     private byType: PairIndex;
 
     constructor() {
-        this.operatorClaims = createList<OperatorBound>();
         this.instances = new PairIndex();
         this.heads = new PairIndex();
         this.claims = createList<Contract>();
@@ -401,42 +313,7 @@ export class Contracts {
         const syntax = bindings.syntax();
         const receiver = written.receiver;
         const claim = written.site;
-        if (types.kind(receiver).same(kindVariable) && writtenAsType(bindings, claim)) {
-            return this.formed(bindings, types, formation, written, reports);
-        }
         const head = headOf(syntax, claim);
-        const core = bindings.coreType(head);
-        const operator = core === null ? null : core.operatorRequirement();
-        if (operator !== null) {
-            const arity = writtenCount(syntax, claim);
-            let right = receiver;
-            let result = receiver;
-            if (arity !== 0) {
-                if (arity !== 2) {
-                    return reports.report(Finding.difference(issueSIG03, syntax.span(claim), null, 2, arity));
-                }
-                const self = selfOf(bindings, types, formation, receiver);
-                const inputs = formation.constraintArguments(bindings, types, claim, self, reports);
-                if (inputs === null) {
-                    return !reports.stopped();
-                }
-                right = inputs.at(0);
-                result = inputs.at(1);
-            }
-            const bound = new OperatorBound(new OperatorRequirement(claim, operator), receiver, right, result);
-            if (types.kind(receiver).same(kindVariable)) {
-                const previous = types.bounds.declareOperator(bound);
-                return (
-                    previous === null ||
-                    previous.result.same(result) ||
-                    reports.report(
-                        Finding.plain(issueBIND01, syntax.span(claim), syntax.span(previous.requirement.site)),
-                    )
-                );
-            }
-            appendRow(this.operatorClaims, bound);
-            return true;
-        }
         const role = bindings.sourceType(head);
         if (role === null) {
             return true;
@@ -449,54 +326,32 @@ export class Contracts {
         const site = syntax.span(claim);
         const arity = typeParameterCount(syntax, typeSource(role).site);
         const count = writtenCount(syntax, claim);
-        const least = requiredCount(syntax, typeSource(role).site);
         if (count !== 0 && arity === 0) {
             return reports.report(
                 Finding.difference(issueSIG04, syntax.span(head), declared, "TypeConstructor", "Type"),
             );
         }
-        if (count > arity || count < least) {
-            return reports.report(Finding.difference(issueSIG03, site, declared, count < least ? least : arity, count));
+        if (count > arity) {
+            return reports.report(Finding.difference(issueSIG03, site, declared, arity, count));
         }
-        const self = selfOf(bindings, types, formation, receiver);
-        const argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
+        const self = receiver;
+        let argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
         if (argumentsList === null) {
             return !reports.stopped();
         }
+        // Defaults are scoped to interface self. Written arguments already used the receiver.
+        if (count < arity) {
+            const relative = types.environment(typeSource(role).owner, new IdList<TypeRow>(), receiver);
+            for (let slot = count; slot < arity; slot += 1) {
+                const actual = formation.substitutions.project(types, relative, argumentsList.at(slot), reports, site);
+                if (actual === null) {
+                    return !reports.stopped();
+                }
+                argumentsList.replace(slot, actual);
+            }
+        }
         const match = new Implementation(headerOf(formation, typeSource(role).site), receiver);
         const environment = formation.substitutions.implementation(types, match, argumentsList, reports, site);
-        return environment === null ? !reports.stopped() : this.add(syntax, written, environment, reports);
-    }
-
-    // The claim of a bound that is an interface only after its aliases and its equal members are gone.
-    private formed(
-        this: mut<Contracts>,
-        bindings: Bindings,
-        types: mut<Types>,
-        formation: mut<SignatureFormation>,
-        written: WrittenClaim,
-        reports: mut<Reports>,
-    ): boolean {
-        const type = formation.formedBound(bindings, written.site);
-        if (type === null || !types.kind(type).same(kindInterface)) {
-            return true;
-        }
-        let argumentsList = new IdList<TypeRow>();
-        for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) {
-            argumentsList.append(types.argument(type, slot));
-        }
-        const match = new Implementation(
-            headerOf(formation, bindings.definition(types.nominalOwner(type))),
-            written.receiver,
-        );
-        const syntax = bindings.syntax();
-        const environment = formation.substitutions.implementation(
-            types,
-            match,
-            argumentsList,
-            reports,
-            syntax.span(written.site),
-        );
         return environment === null ? !reports.stopped() : this.add(syntax, written, environment, reports);
     }
 
@@ -529,99 +384,6 @@ export class Contracts {
         return true;
     }
 
-    // The shape of a type parameter: the fields of all record types in its bound.
-    private shape(
-        bindings: Bindings,
-        types: mut<Types>,
-        formation: mut<SignatureFormation>,
-        written: WrittenClaim,
-        reports: mut<Reports>,
-    ): boolean {
-        const syntax = bindings.syntax();
-        const variable = written.receiver;
-        const binder = written.site;
-        const self = selfOf(bindings, types, formation, variable);
-        const scalars = types.scalars(variable) !== null;
-        let fields = new RecordFields();
-        let first: NodeId | null = null;
-        for (let slot: uint32 = 0; slot < boundCount(syntax, binder); slot += 1) {
-            const bound = boundAt(syntax, binder, slot);
-            if (!writtenAsType(bindings, bound)) {
-                continue;
-            }
-            const type = formation.boundType(bindings, types, bound, self, reports);
-            if (reports.stopped()) {
-                return false;
-            }
-            // `signatures/inputs/numeric-bounds` has the set already.
-            if (type === null || scalars || types.kind(type).same(kindInterface)) {
-                continue;
-            }
-            if (!types.kind(type).same(kindRecord)) {
-                if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) {
-                    return false;
-                }
-                continue;
-            }
-            if (
-                !reports.admitWork(
-                    chargeConformance,
-                    types.argumentCount(type) * (fields.count() + 1),
-                    syntax.span(bound),
-                )
-            ) {
-                return false;
-            }
-            const related = first;
-            if (first === null) {
-                first = bound;
-            }
-            if (join(types, type, fields) || related === null) {
-                continue;
-            }
-            if (!reports.report(Finding.plain(issueBIND01, syntax.span(bound), syntax.span(related)))) {
-                return false;
-            }
-        }
-        if (fields.count() === 0) {
-            return true;
-        }
-        const record = types.record(fields, reports, syntax.span(binder));
-        if (record === null) {
-            return !reports.stopped();
-        }
-        const parameter = types.variable(variable);
-        types.bounds.declareShape(parameter.declaration, parameter.position, record);
-        return true;
-    }
-
-    // The shape and the claims of a type parameter, or of an entry of `typefn<[A, B]>`.
-    private bounded(
-        this: mut<Contracts>,
-        bindings: Bindings,
-        types: mut<Types>,
-        formation: mut<SignatureFormation>,
-        written: WrittenClaim,
-        reports: mut<Reports>,
-    ): boolean {
-        const syntax = bindings.syntax();
-        const binder = written.site;
-        if (!this.shape(bindings, types, formation, written, reports)) {
-            return false;
-        }
-        for (let slot: uint32 = 0; slot < boundCount(syntax, binder); slot += 1) {
-            const claim = new WrittenClaim(written.receiver, boundAt(syntax, binder, slot));
-            if (!this.record(bindings, types, formation, claim, reports)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    operatorClaim(index: uint32): OperatorBound | null {
-        return index < rowCount(this.operatorClaims) ? rowAt(this.operatorClaims, index) : null;
-    }
-
     collect(
         this: mut<Contracts>,
         bindings: Bindings,
@@ -632,39 +394,6 @@ export class Contracts {
     ): boolean {
         const syntax = bindings.syntax();
         const definition = syntax.definition(index);
-        const parameters = typeParameters(syntax, definition);
-        if (parameters !== null) {
-            for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
-                const binder = syntax.child(parameters, position);
-                const variable = formation.annotations.get(binder);
-                if (variable === null) {
-                    throw new Error("Missing parameter declaration");
-                }
-                if (!this.bounded(bindings, types, formation, new WrittenClaim(variable, binder), reports)) {
-                    return false;
-                }
-                const list = entriesOf(syntax, binder);
-                const owner = types.variable(variable).declaration;
-                if (list === null || !types.bounds.hasEntries(owner, position)) {
-                    continue;
-                }
-                for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
-                    const entry = types.bounds.entry(owner, position, slot);
-                    const hidden = types.parameter(owner, entry);
-                    if (
-                        !this.bounded(
-                            bindings,
-                            types,
-                            formation,
-                            new WrittenClaim(hidden, syntax.child(list, slot)),
-                            reports,
-                        )
-                    ) {
-                        return false;
-                    }
-                }
-            }
-        }
         const declaration = syntax.production(definition);
         if (!is<Aggregate>(declaration) || declaration.header.implementations === null) {
             return true;
@@ -739,50 +468,6 @@ export class ClaimSearch {
         this.claims = claims;
         this.reports = reports;
         this.site = site;
-    }
-
-    find(
-        this: mut<ClaimSearch>,
-        receiver: TypeId,
-        actual: TypeId,
-        required: Contract,
-        enclosing: Environment | null,
-        context: Environment | null,
-    ): NodeId | null {
-        let types: mut<Types> = this.types;
-        let substitutions: mut<Substitutions> = this.substitutions;
-        let reports: mut<Reports> = this.reports;
-        const site = this.site;
-        const expected = required.environment;
-        const count = expected.count;
-        if (!reports.admitWork(chargeConformance, count, site)) {
-            return null;
-        }
-        let wanted = new IdList<TypeRow>();
-        for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const term = types.substitutionArgument(expected, slot);
-            const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
-            if (outer === null) {
-                return null;
-            }
-            const argument = context === null ? outer : substitutions.project(types, context, outer, reports, site);
-            if (argument === null) {
-                return null;
-            }
-            wanted.append(argument);
-        }
-        if (types.kind(actual).same(kindInterface)) {
-            if (types.nominalOwner(actual).position !== expected.owner.position) {
-                return null;
-            }
-            for (let slot: uint32 = 0; slot < count; slot += 1) {
-                if (types.argument(actual, slot).position !== wanted.at(slot).position) {
-                    return null;
-                }
-            }
-            return required.head;
-        }
-        return this.matching(receiver, actual, expected.owner, wanted, true);
     }
 
     matching(
@@ -882,69 +567,6 @@ export class ClaimSearch {
             }
             const match = matchPattern(types, provided, wanted, reports, site);
             if (match === null || !match.possible()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    acceptsRestrictions(
-        this: mut<ClaimSearch>,
-        required: TypeId,
-        candidate: TypeId,
-        parent: Environment,
-        rename: Environment,
-    ): boolean {
-        let types: mut<Types> = this.types;
-        let substitutions: mut<Substitutions> = this.substitutions;
-        const claims: borrow<Contracts> = this.claims;
-        let reports: mut<Reports> = this.reports;
-        const site = this.site;
-        const candidateGroup = claims.groupIndex(candidate);
-        if (candidateGroup === null) {
-            return true;
-        }
-        const requiredGroup = claims.groupIndex(required);
-        if (requiredGroup === null) {
-            return false;
-        }
-        const added = claims.group(candidateGroup);
-        const offered = claims.group(requiredGroup);
-        for (let slot: uint32 = 0; slot < added.count(); slot += 1) {
-            if (!reports.admitWork(chargeConformance, 1, site)) {
-                return false;
-            }
-            const extra = claims.inGroup(added, slot).environment;
-            let found = false;
-            for (let position: uint32 = 0; position < offered.count(); position += 1) {
-                if (!reports.admitWork(chargeConformance, 1, site)) {
-                    return false;
-                }
-                const promise = claims.inGroup(offered, position).environment;
-                if (extra.owner.position !== promise.owner.position) {
-                    continue;
-                }
-                found = true;
-                for (let index: uint32 = 0; index < promise.count; index += 1) {
-                    const argument = types.substitutionArgument(promise, index);
-                    const applied = substitutions.project(types, parent, argument, reports, site);
-                    if (applied === null) {
-                        return false;
-                    }
-                    const renamed = substitutions.project(types, rename, applied, reports, site);
-                    if (renamed === null) {
-                        return false;
-                    }
-                    if (renamed.position !== types.substitutionArgument(extra, index).position) {
-                        found = false;
-                        break;
-                    }
-                }
-                if (found) {
-                    break;
-                }
-            }
-            if (!found) {
                 return false;
             }
         }

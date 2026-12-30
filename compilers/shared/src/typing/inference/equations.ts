@@ -9,8 +9,11 @@ import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindCallable, kindUnion } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import { children, sameHead } from "../../types/relations/substitution.js";
+import { sameHead } from "../../types/relations/substitution.js";
 import {
+    children,
+    singleChild,
+    ClassType,
     Application,
     PassingMode,
     Signature,
@@ -35,8 +38,8 @@ export class Slot implements ImplicitlyCopyable {
     }
 }
 
-// A union with an open member, and the type that stands there.
-export class UnionEquation implements ImplicitlyCopyable {
+// An equation deferred until other operands can supply its open parts.
+export class InputEquation implements ImplicitlyCopyable {
     readonly pattern: TypeId;
     readonly actual: TypeId;
     readonly site: NodeId;
@@ -56,14 +59,16 @@ export class Slots {
     // The evidence that the last equation contradicts.
     clash: NodeId | null;
     // The equations with a union, which come after the others.
-    unions: List<UnionEquation>;
+    unions: List<InputEquation>;
+    applications: List<InputEquation>;
 
     constructor(declaration: DeclarationId) {
         this.clash = null;
-        this.unions = createList<UnionEquation>();
+        this.unions = createList<InputEquation>();
         this.declaration = declaration;
         this.rows = createList<Slot>();
         this.filled = 0;
+        this.applications = createList<InputEquation>();
     }
 
     append(this: mut<Slots>, slot: Slot): void {
@@ -88,15 +93,18 @@ export class Slots {
         for (let i: uint32 = 0; i < rowCount(this.unions); i += 1) {
             appendRow(result.unions, rowAt(this.unions, i));
         }
+        for (let i: uint32 = 0; i < rowCount(this.applications); i += 1) {
+            appendRow(result.applications, rowAt(this.applications, i));
+        }
         return move(result);
     }
 
-    takeUnions(this: mut<Slots>): List<UnionEquation> {
-        let equations = createList<UnionEquation>();
+    takeUnions(this: mut<Slots>): List<InputEquation> {
+        let equations = createList<InputEquation>();
         for (let i: uint32 = 0; i < rowCount(this.unions); i += 1) {
             appendRow(equations, rowAt(this.unions, i));
         }
-        this.unions = createList<UnionEquation>();
+        this.unions = createList<InputEquation>();
         return move(equations);
     }
 
@@ -129,17 +137,15 @@ export class Slots {
                 continue;
             }
             const shape = types.at(type).shape;
+            const single = singleChild(shape);
+            if (single !== null) {
+                pending.append(single);
+            }
             const parts = children(shape);
-            if (parts === null) {
-                continue;
-            }
-            for (let i: uint32 = 0; i < parts.count; i += 1) {
-                pending.append(types.argument(parts, i));
-            }
-            if (is<Signature>(shape)) {
-                pending.append(shape.result);
-            } else if (is<Application>(shape)) {
-                pending.append(shape.head);
+            if (parts !== null) {
+                for (let i: uint32 = 0; i < parts.count; i += 1) {
+                    pending.append(types.argument(parts, i));
+                }
             }
         }
         return false;
@@ -220,6 +226,42 @@ export class Equations {
         }
     }
 
+    // Open applications are opaque until the ordinary equations and claims
+    // have had their turn. Only a complete class head can be proposed.
+    proposeHead(
+        this: mut<Equations>,
+        context: mut<Context>,
+        slots: mut<Slots>,
+        equation: InputEquation,
+        reports: mut<Reports>,
+    ): boolean {
+        const types = context.headers.types();
+        const head = types.applicationHead(equation.pattern);
+        const index = slots.variable(types, head);
+        const shape = types.at(equation.actual).shape;
+        if (index === null || !is<ClassType>(shape) || types.constructorArity(head) !== shape.actuals.count) {
+            return true;
+        }
+        const declaration = shape.declaration;
+        const count = shape.actuals.count;
+        const proposal = context.headers.constructorOf(context.bindings, declaration, equation.site, reports);
+        if (proposal === null) {
+            return !reports.stopped();
+        }
+        if (!slots.bind(index, proposal, equation.site, false)) {
+            return false;
+        }
+        if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(equation.site))) {
+            return false;
+        }
+        for (let n = count; n > 0; n -= 1) {
+            const pattern = context.headers.types().argument(equation.pattern, n - 1);
+            const actual = context.headers.types().argument(equation.actual, n - 1);
+            this.add(pattern, actual);
+        }
+        return this.solve(context, slots, reports);
+    }
+
     private expand(
         this: mut<Equations>,
         types: Types,
@@ -286,8 +328,13 @@ export class Equations {
                 }
             } else if (types.kind(left).same(kindUnion)) {
                 if (!left.same(right)) {
-                    appendRow(slots.unions, new UnionEquation(left, right, this.site));
+                    appendRow(slots.unions, new InputEquation(left, right, this.site));
                 }
+            } else if (
+                is<Application>(types.at(left).shape) &&
+                slots.variable(types, types.applicationHead(left)) !== null
+            ) {
+                appendRow(slots.applications, new InputEquation(left, right, this.site));
             } else if (!this.expand(types, left, right, span, reports)) {
                 return false;
             }

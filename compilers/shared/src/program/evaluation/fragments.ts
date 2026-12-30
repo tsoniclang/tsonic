@@ -45,14 +45,17 @@ export class Early {
     }
 
     // Establish the local types needed to project the calls of this question.
-    private sizes(
+    private prerequisites(
         headers: mut<Headers>,
         bodies: mut<Bodies>,
         inputs: Initializers,
         evaluations: mut<Evaluations>,
         reports: mut<Reports>,
     ): boolean {
-        if (!this.reached.applied || !headers.types().computes()) {
+        if (
+            !this.reached.applied ||
+            (!headers.types().calculations.hasDeferred() && !headers.types().calculations.waiting())
+        ) {
             return true;
         }
         const asked: borrow<Asked | null> = this.asked;
@@ -109,7 +112,7 @@ export class Early {
         let code = new ProgramRows();
         let group = new PrivateGroup(this.bindings, inputs, this.reached, this.asked);
         if (
-            !this.sizes(headers, bodies, inputs, evaluations, reports) ||
+            !this.prerequisites(headers, bodies, inputs, evaluations, reports) ||
             !group.verify(headers, bodies, demand, code, reports)
         ) {
             this.sound = false;

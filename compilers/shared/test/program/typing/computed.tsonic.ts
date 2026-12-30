@@ -62,7 +62,7 @@ function closedType(bindings: Bindings, tasks: mut<HeaderTasks>, name: string): 
     if (!is<ClassType>(shape)) {
         throw new Error("Expected a class");
     }
-    return tasks.editTypes().constructorType(id, shape.actuals.count, header.type);
+    return tasks.editTypes().constructorType(id, shape.actuals, header.type);
 }
 
 function closedTypes(bindings: Bindings, tasks: mut<HeaderTasks>, name: string, types: mut<IdList<TypeRow>>): void {

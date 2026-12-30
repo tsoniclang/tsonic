@@ -1,15 +1,18 @@
 import { IdList } from "../../base/identity/list.js";
 import type { BodyRows } from "../../core/bodies/body.js";
-import type { Test } from "../../core/operations/compute.js";
+import { Test } from "../../core/operations/compute.js";
 import { chargeFlow, chargeSpecialization } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { divide } from "../../instances/checks.js";
 import { Division, type Question, surelyFalse, surelyTrue, undecided } from "../../instances/question.js";
 import { spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import { membersWithShape, prepareShape } from "../../signatures/relations/shapes.js";
+import { prove, Proven, Invalid, Undecided, Question as ProofQuestion } from "../../signatures/relations/conditions.js";
+import type { OperationId } from "../../core/operations/operation.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import { noArguments, StaticValue } from "../../types/rows/type-rows.js";
 import type { Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import { kindNever, kindRecord, kindUnion } from "../../types/domains/domains.js";
@@ -50,13 +53,46 @@ export class Decisions implements Question {
         return new Division(undecided, split.matched, split.remaining);
     }
 
-    // The members that have the shape. Null if there are none, or if the work is refused.
-    private shaped(this: mut<Decisions>, type: TypeId, shape: TypeId, reports: mut<Reports>): IdList<TypeRow> | null {
-        if (this.never(type) || !prepareShape(this.bindings, this.headers, type, this.site, reports)) {
-            return null;
+    private proved(
+        this: mut<Decisions>,
+        type: TypeId,
+        predicate: TypeId,
+        site: NodeId,
+        reports: mut<Reports>,
+    ): Division | null {
+        let arms = new IdList<TypeRow>();
+        const count = this.headers.types().memberCount(type);
+        if (this.never(type)) {
+            return new Division(surelyFalse, type, null);
         }
-        const arms = membersWithShape(this.bindings, this.headers, type, shape);
-        return arms.count() === 0 ? null : move(arms);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const member = this.headers.types().member(type, i);
+            const mark = this.headers.claimMark();
+            const answer = prove(
+                this.bindings,
+                this.headers,
+                new ProofQuestion(member, predicate, noArguments, site),
+                reports,
+            );
+            this.headers.rewindClaims(mark);
+            if (is<Invalid>(answer) || reports.stopped()) {
+                return null;
+            }
+            if (is<Undecided>(answer)) {
+                throw new Error("Unresolved predicate in a closed application");
+            }
+            if (is<Proven>(answer)) {
+                arms.append(member);
+            }
+        }
+        if (arms.count() === 0) {
+            return new Division(surelyFalse, this.headers.editTypes().primitive(kindNever), null);
+        }
+        if (arms.count() === count) {
+            return new Division(surelyTrue, type, null);
+        }
+        const split = divide(this.headers.editTypes(), type, arms, reports, this.site);
+        return split === null ? null : new Division(undecided, split.matched, split.remaining);
     }
 
     private asked(this: mut<Decisions>, rows: BodyRows, row: Test, reports: mut<Reports>): IdList<TypeRow> | null {
@@ -75,7 +111,18 @@ export class Decisions implements Question {
         return true;
     }
 
-    test(this: mut<Decisions>, rows: BodyRows, row: Test, left: TypeId | null, reports: mut<Reports>): Division | null {
+    test(
+        this: mut<Decisions>,
+        rows: BodyRows,
+        id: OperationId,
+        left: TypeId | null,
+        reports: mut<Reports>,
+    ): Division | null {
+        const source = rows.operations.at(id);
+        const row = source.operation;
+        if (!is<Test>(row)) {
+            throw new Error("Expected a test");
+        }
         if (!reports.admitWork(chargeSpecialization, row.arms.count + 1, this.site)) {
             return null;
         }
@@ -85,26 +132,23 @@ export class Decisions implements Question {
         }
         // A place behind a test of the template has fewer members than the entry can say.
         const type = left === null ? declared : this.common(left, declared, reports);
-        const open = row.shape;
-        const shape = open === null ? null : this.close(open, reports);
-        if (open !== null && shape === null) {
-            return null;
+        const open = row.predicate;
+        if (open !== null) {
+            const predicate = this.close(open, reports);
+            return predicate === null ? null : this.proved(type, predicate, source.origin.node, reports);
         }
-        const arms = shape === null ? this.asked(rows, row, reports) : this.shaped(type, shape, reports);
-        if (reports.stopped()) {
+        const arms = this.asked(rows, row, reports);
+        if (arms === null || reports.stopped()) {
             return null;
-        }
-        if (arms === null) {
-            return new Division(surelyFalse, null, null);
         }
         const split = divide(this.headers.editTypes(), type, arms, reports, this.site);
         return split === null ? null : this.divided(split);
     }
 
-    term(this: mut<Decisions>, term: TypeId, reports: mut<Reports>): Scalar | null {
+    term(this: mut<Decisions>, term: TypeId, reports: mut<Reports>): Scalar | string | null {
         const known = this.close(term, reports);
         const types = this.headers.types();
-        return known === null || types.staticDomain(known) === null ? null : types.staticValue(known);
+        return known === null || !is<StaticValue>(types.at(known).shape) ? null : types.staticValue(known);
     }
 
     field(type: TypeId, position: uint32): string {

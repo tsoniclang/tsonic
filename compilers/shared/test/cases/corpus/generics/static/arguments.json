@@ -6,7 +6,16 @@
         { "name": "bound-names-compiler-declaration-open-1", "accepted": true },
         {
           "name": "bound-names-compiler-declaration-open-2",
-          "refused": [{ "code": "KIND01", "at": "comptime<uint32>", "start": 44, "end": 60, "related": [] }]
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "N",
+              "start": 78,
+              "end": 79,
+              "spelling": "N",
+              "related": []
+            }
+          ]
         },
         {
           "name": "bound-names-compiler-declaration-open-3", "library": true, "accepted": ["main", "readFlag"],
@@ -18,7 +27,11 @@
         },
         {
           "name": "bound-names-compiler-declaration-open-5",
-          "refused": [{ "code": "KIND01", "at": "comptime<uint32>", "start": 44, "end": 60 }]
+          "accepted": true
+        },
+        {
+          "name": "bound-names-compiler-declaration-float",
+          "refused": [{"code": "KIND01", "at": "comptime<uint32>", "start": 45, "end": 61, "related": []}]
         }
       ]
     },
@@ -221,7 +234,7 @@
         },
         {
           "name": "invalid-domain-wrong", "library": true,
-          "refused": [{ "code": "KIND01", "at": "comptime<string>", "start": 20, "end": 36 }, { "code": "KIND03", "at": "n", "start": 56, "end": 57, "related": [{ "at": "N extends comptime<string>", "start": 10, "end": 36 }] }]
+          "refused": [{ "code": "KIND01", "at": "comptime<float64>", "start": 20, "end": 37 }, { "code": "KIND03", "at": "n", "start": 57, "end": 58, "related": [{ "at": "N extends comptime<float64>", "start": 10, "end": 37 }] }]
         },
         {
           "name": "invalid-domain-two", "library": true,
@@ -230,7 +243,7 @@
         { "name": "bounds-value-namespace-ordinary-types-1", "refused": [{ "code": "KIND01", "at": "comptime", "start": 21, "end": 29 }] },
         {
           "name": "bounds-value-namespace-ordinary-types-2",
-          "refused": [{ "code": "KIND01", "at": "comptime<string>", "start": 21, "end": 37 }]
+          "refused": [{ "code": "KIND01", "at": "comptime<float64>", "start": 21, "end": 38 }]
         },
         {
           "name": "bounds-value-namespace-ordinary-types-3",
@@ -242,7 +255,15 @@
         },
         {
           "name": "bounds-value-namespace-ordinary-types-5",
-          "refused": [{ "code": "KIND01", "at": "comptime<boolean>", "start": 21, "end": 38 }]
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "comptime<boolean>",
+              "start": 21,
+              "end": 38,
+              "related": []
+            }
+          ]
         },
         {
           "name": "bounds-value-namespace-ordinary-types-6", "refused": [{ "code": "KIND01", "at": "comptime<1>", "start": 21, "end": 32 }]

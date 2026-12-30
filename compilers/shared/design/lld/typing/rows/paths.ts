@@ -3,6 +3,7 @@
  * Excludes: Which paths are reachable
  */
 
+import type { ScopeId } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { type RegionId, Regions } from "../../flow/regions.js";
 import { type mut, type uint32 } from "../../platform/core.js";
@@ -32,15 +33,21 @@ export class Places {
         design();
     }
 
+    // [lld] At refinement keep the evidence scope only for a read with a
+    // [lld] place-specific premise. Rewind it with that expression.
+    observe(this: mut<Places>, id: ExpressionId, scope: ScopeId): void {
+        design();
+    }
+
+    scope(id: ExpressionId): ScopeId | null {
+        design();
+    }
+
     field(this: mut<Places>, name: string): uint32 {
         design();
     }
 
     nameOf(field: uint32): string {
-        design();
-    }
-
-    lesson(this: mut<Places>, base: ExpressionId, name: uint32): RegionId | null {
         design();
     }
 

@@ -363,7 +363,9 @@ export class ArrowSite implements ImplicitlyCopyable {
         const place = rebuilt(outer, inner, use.place);
         const value: TypedExpression = outer.expressions.at(place);
         const site = syntax.span(this.arrow);
-        const copied = this.moving && supportsCopy(context.headers.types(), value.type, implicitCopy, reports, site);
+        const copied =
+            this.moving &&
+            supportsCopy(context.headers.types(), context.observed(outer, place), implicitCopy, reports, site);
         // The arrow changes its copy. Through a loan that would look like a change of what was lent.
         const allowed = copied
             ? use.access.read() || owned(outer, place)
@@ -377,7 +379,7 @@ export class ArrowSite implements ImplicitlyCopyable {
         }
         if (!this.moving) {
             if (use.access.mutable()) {
-                context.flow.exclusive(outer, place, site, reports);
+                context.flow.exclusive(context.headers.types(), outer, place, site, reports);
             }
             return new CapturedPlace(place, use.access, use.region, use.site);
         }

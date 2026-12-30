@@ -2,6 +2,8 @@
  * Owns: Whether the types in the body of an arrow fit a signature, what a body gives, and the answers that can be used
  *   again
  * Excludes: Permissions, captures, choosing the candidate
+ * Commit only the selected scope and dependencies. The canonical type arena can retain interned terms
+ * without retaining their failed assumptions or use sites.
  */
 
 import { design } from "../../design.js";

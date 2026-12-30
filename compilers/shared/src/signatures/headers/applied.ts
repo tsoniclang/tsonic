@@ -3,12 +3,12 @@
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
+import { is, type borrow, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { type ExternalRules, type RulesId } from "../../source/external.js";
 import type { Span } from "../../source/span.js";
 import { kindNever } from "../../types/domains/domains.js";
 import type { Environment } from "../../types/rows/environments.js";
-import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+import { StaticCalculation, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { carriesWork, refusedInput, refusedRest, Value } from "../descriptions/callbacks.js";
 import type { Headers } from "../contracts/completed.js";
 import { Given, refusedType } from "../relations/crossing.js";
@@ -27,7 +27,10 @@ export class Actuals implements ImplicitlyCopyable {
 
     project(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
         if (!headers.types().open(template)) {
-            return template;
+            const types = headers.types();
+            return is<StaticCalculation>(types.at(template).shape)
+                ? (types.calculations.answer(template) ?? template)
+                : template;
         }
         const enclosing = this.enclosing;
         const outer = enclosing === null ? template : headers.project(enclosing, template, reports, site);

@@ -1,1 +1,1 @@
-function f<N extends comptime<string>>():void{}export function main(): void {}
+function f<N extends comptime<float64>>():void{}export function main(): void {}

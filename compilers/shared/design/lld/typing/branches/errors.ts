@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: The type `Error`, `new Error(text)`, and which typed expressions can fail
  * Excludes: Where control goes
+ * Use the selected requirement signature to account for the failure of a call. No separate exception
+ * rule for operator bounds. Preserve failures from observing a tested expression even when one edge
+ * becomes impossible.
  */
 
 import { design } from "../../design.js";

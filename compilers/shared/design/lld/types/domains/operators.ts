@@ -43,6 +43,8 @@ class ArithmeticPolicy implements ImplicitlyCopyable {
 }
 
 export type { ArithmeticPolicy };
+/** [lld] A delayed integer fit uses Exact. It must not wrap like an explicit integer cast. */
+export const modeExact = new ArithmeticPolicy("Exact");
 /** [lld] The selected target supplies ordinary integer overflow behavior. */
 export const modeTarget = new ArithmeticPolicy("Target");
 export const modeWrapping = new ArithmeticPolicy("Wrapping");

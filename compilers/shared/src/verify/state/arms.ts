@@ -29,7 +29,7 @@ export function without(
         return null;
     }
     const test = fillers.only(result);
-    if (!is<Test>(test) || test.shape !== null) {
+    if (!is<Test>(test) || test.predicate !== null) {
         return null;
     }
     const slot = wholeSlot(body.rows, test.place);

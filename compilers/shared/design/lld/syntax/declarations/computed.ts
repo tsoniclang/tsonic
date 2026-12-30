@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: one arrow from a text, with the names of its type parameters, up to the end of the text
+ * Quoted parameter lists introduce ordinary parameters without an output modifier.
  * Must not: know the types of `F`
  */
 

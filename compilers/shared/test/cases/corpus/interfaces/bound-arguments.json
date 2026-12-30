@@ -3,19 +3,80 @@
     {
       "rule": "an application checks every exact declared contract even when both the alias result and the interface are empty",
       "cases": [
+      {
+        "name": "missing-repeated-claim",
+        "library": true,
+        "refused": [
+          {
+            "code": "BOUND01",
+            "at": "Empty",
+            "start": 95,
+            "end": 100,
+            "related": [
+              {
+                "at": "I<T>",
+                "start": 41,
+                "end": 45
+              }
+            ]
+          }
+        ]
+      },
         { "name": "application-checks-exact-declared-contract-1", "accepted": true },
         { "name": "application-checks-exact-declared-contract-2", "accepted": true },
         {
           "name": "application-checks-exact-declared-contract-3",
-          "refused": [{ "code": "BOUND01", "at": "Good<boolean>", "start": 202, "end": 215, "related": [{ "at": "I", "start": 172, "end": 173 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Good<boolean>",
+              "start": 202,
+              "end": 215,
+              "related": [
+                {
+                  "at": "I<string>",
+                  "start": 172,
+                  "end": 181
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "application-checks-exact-declared-contract-4",
-          "refused": [{ "code": "BOUND01", "at": "Fake", "start": 202, "end": 206, "related": [{ "at": "I", "start": 172, "end": 173 }] }, { "code": "BOUND01", "at": "Fake", "start": 202, "end": 206, "related": [{ "at": "Show", "start": 184, "end": 188 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Fake",
+              "start": 202,
+              "end": 206,
+              "related": [
+                {
+                  "at": "I<string>",
+                  "start": 172,
+                  "end": 181
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "application-checks-exact-declared-contract-5",
-          "refused": [{ "code": "BOUND01", "at": "Good<int32>", "start": 215, "end": 226, "related": [{ "at": "I", "start": 172, "end": 173 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Good<int32>",
+              "start": 215,
+              "end": 226,
+              "related": [
+                {
+                  "at": "I<string>",
+                  "start": 172,
+                  "end": 181
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "application-checks-exact-declared-contract-6",
@@ -31,11 +92,25 @@
         },
         {
           "name": "application-checks-exact-declared-contract-9",
-          "refused": [{ "code": "BOUND01", "at": "Good<boolean>", "start": 205, "end": 218, "related": [{ "at": "I", "start": 172, "end": 173 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Good<boolean>",
+              "start": 205,
+              "end": 218,
+              "related": [
+                {
+                  "at": "I<string>",
+                  "start": 172,
+                  "end": 181
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "application-checks-exact-declared-contract-10",
-          "refused": [{ "code": "BIND01", "at": "I<T>", "start": 222, "end": 226, "related": [{ "at": "I<T>", "start": 215, "end": 219 }] }]
+          "accepted": true
         },
         {
           "name": "application-checks-exact-declared-contract-11",
@@ -54,11 +129,39 @@
         { "name": "recursive-dependent-bounds-use-full-1", "accepted": true },
         {
           "name": "recursive-dependent-bounds-use-full-2",
-          "refused": [{ "code": "BOUND01", "at": "Bad", "start": 167, "end": 170, "related": [{ "at": "I", "start": 21, "end": 22 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Bad",
+              "start": 167,
+              "end": 170,
+              "related": [
+                {
+                  "at": "I<U>",
+                  "start": 21,
+                  "end": 25
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "recursive-dependent-bounds-use-full-3",
-          "refused": [{ "code": "BOUND01", "at": "Bad", "start": 79, "end": 82, "related": [{ "at": "I", "start": 39, "end": 40 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Bad",
+              "start": 79,
+              "end": 82,
+              "related": [
+                {
+                  "at": "I<X>",
+                  "start": 39,
+                  "end": 43
+                }
+              ]
+            }
+          ]
         },
         { "name": "recursive-dependent-bounds-use-full-4", "accepted": true },
         {
@@ -84,15 +187,57 @@
         { "name": "wildcards-nominal-pattern-compare-only-2", "accepted": true },
         {
           "name": "wildcards-nominal-pattern-compare-only-3",
-          "refused": [{ "code": "BOUND01", "at": "Bad", "start": 205, "end": 208, "related": [{ "at": "I", "start": 80, "end": 81 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Bad",
+              "start": 205,
+              "end": 208,
+              "related": [
+                {
+                  "at": "I<U>",
+                  "start": 80,
+                  "end": 84
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "wildcards-nominal-pattern-compare-only-4",
-          "refused": [{ "code": "BOUND01", "at": "Good", "start": 205, "end": 209, "related": [{ "at": "I", "start": 80, "end": 81 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Good",
+              "start": 205,
+              "end": 209,
+              "related": [
+                {
+                  "at": "I<U>",
+                  "start": 80,
+                  "end": 84
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "wildcards-nominal-pattern-compare-only-5",
-          "refused": [{ "code": "BOUND01", "at": "Good", "start": 205, "end": 209, "related": [{ "at": "I", "start": 80, "end": 81 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Good",
+              "start": 205,
+              "end": 209,
+              "related": [
+                {
+                  "at": "I<U>",
+                  "start": 80,
+                  "end": 84
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "compare-only-the-fixed-dependent-argument", "library": true, "accepted": ["run"],

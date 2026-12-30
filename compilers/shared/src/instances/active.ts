@@ -189,7 +189,8 @@ class Walk<Q extends Question> {
         if (is<ScalarConstant>(row)) {
             return row.value;
         }
-        return is<StaticConstant>(row) ? this.question.term(row.term, this.reports) : null;
+        const value = is<StaticConstant>(row) ? this.question.term(row.term, this.reports) : null;
+        return is<string>(value) ? null : value;
     }
 
     private constant(this: mut<Walk<Q>>, id: Id<Constant>): uint32 {
@@ -341,17 +342,20 @@ class Walk<Q extends Question> {
         this.members.facts.undo(mark);
     }
 
-    private test(this: mut<Walk<Q>>, operation: Test): void {
+    private test(this: mut<Walk<Q>>, id: OperationId, operation: Test): void {
         if (!this.asks) {
             this.note(operation.result, undecided);
             return;
         }
         const place = this.members.place(this.question, operation.place, this.reports);
-        const division = this.question.test(this.rows, operation, this.members.facts.get(place), this.reports);
+        const division = this.question.test(this.rows, id, this.members.facts.get(place), this.reports);
         if (division === null) {
             return;
         }
         this.members.refill(this.question, operation.result, this.reports);
+        if (operation.predicate !== null && division.yes !== null) {
+            this.kept.match(id, division.yes);
+        }
         this.note(operation.result, division.truth);
         let answers = new Fork<Region, TypeRow>(this.members.facts.mark());
         if (division.truth !== surelyFalse) {
@@ -411,9 +415,9 @@ class Walk<Q extends Question> {
     }
 
     // What the operation says about the slots that it fills.
-    private fills(this: mut<Walk<Q>>, operation: Operation): void {
+    private fills(this: mut<Walk<Q>>, id: OperationId, operation: Operation): void {
         if (is<Test>(operation)) {
-            this.test(operation);
+            this.test(id, operation);
             return;
         }
         if (this.members.facts.count() !== 0) {
@@ -600,7 +604,7 @@ class Walk<Q extends Question> {
 
     // Control goes on behind the operation.
     private passed(this: mut<Walk<Q>>, id: OperationId, operation: Operation): void {
-        this.fills(operation);
+        this.fills(id, operation);
         // The release of the old value has failed. The new one is stored all the same.
         if (is<Write>(operation) && this.ways.fails(id)) {
             this.go(routeError);

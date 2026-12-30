@@ -204,7 +204,10 @@ function build(
         return null;
     }
     let made = new Made();
-    if (!reports.hasErrors() && (bindings.makes() || tasks.types().computes())) {
+    if (
+        !reports.hasErrors() &&
+        (bindings.makes() || tasks.types().calculations.hasDeferred() || tasks.types().calculations.waiting())
+    ) {
         const reader = bindings.syntax().file(roots.positions.at(0)).parsed.unit().key().instance;
         let rounds = new Rounds(bindings, tasks, bodies, constants, made);
         if (!rounds.run(reader, reports) && !reports.hasErrors()) {
@@ -278,8 +281,12 @@ function build(
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
     const syntax = bindings.syntax();
     const node = bindings.nameNode(id);
-    // Comparison-only forms have names but no sites in the emitted program.
-    rows.addName(id, spelling(syntax, node), syntax.outlined(node) ? null : new Origin(node, roleWritten));
+    // Only program modules, the language body and generated text own
+    // sites. Type-only modules and comparison forms contribute names.
+    const file = syntax.unitOf(node);
+    const body = syntax.language();
+    const published = file < syntax.modules || (body !== null && file === body) || syntax.computed(node);
+    rows.addName(id, spelling(syntax, node), published ? new Origin(node, roleWritten) : null);
 }
 
 // Closed types, class constants and external members can name a class without a layout.

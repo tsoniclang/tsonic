@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: The static orders written at an atomic action
  * Excludes: The pairs that are permitted: `types/builtins/orders`
+ * Require the existing numeric domain before comparing a closed order or extracting its bits. Other
+ * static domains cannot establish an order.
  */
 
 import { design } from "../../design.js";

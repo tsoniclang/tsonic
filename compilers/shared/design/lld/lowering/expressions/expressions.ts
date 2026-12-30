@@ -49,6 +49,9 @@
  * A clone without a routine remains a plain place copy. Let Results finish
  * each reached expression once. Keep deferred initializers, choices and
  * interrupted task removal on this stack.
+ * Evaluate the observed operand exactly once. Retain its place and substituted predicate on an open
+ * Test. Preserve existing control flow and cleanup on both successors. A static method consumes only
+ * written arguments and never constructs a receiver.
  */
 
 import { design } from "../../design.js";

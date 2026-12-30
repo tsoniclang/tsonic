@@ -1,8 +1,16 @@
 import { type TypeId, type TypeRow, type TypeList } from "../rows/type-rows.js";
 import { IdList } from "../../base/identity/list.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
-import { issueSIG01, issueSIG02, issueSIG05, issueSIG11 } from "../../diagnostics/codes.js";
-import { kindSlice, kindVariable, kindVoid } from "../domains/domains.js";
+import { issueKIND01, issueSIG01, issueSIG02, issueSIG05, issueSIG11 } from "../../diagnostics/codes.js";
+import {
+    kindStaticValue,
+    kindTypeConstructor,
+    kindCondition,
+    kindApplication,
+    kindSlice,
+    kindVariable,
+    kindVoid,
+} from "../domains/domains.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
@@ -114,6 +122,16 @@ export class ValueRequirements {
         site: Span,
     ): boolean {
         const kind = types.kind(type);
+        if (
+            kind.same(kindCondition) ||
+            kind.same(kindStaticValue) ||
+            kind.same(kindTypeConstructor) ||
+            (kind.same(kindVariable) && (types.staticDomain(type) !== null || types.constructorArity(type) !== 0)) ||
+            ((kind.same(kindVariable) || kind.same(kindApplication)) && types.condition(type))
+        ) {
+            reports.report(Finding.plain(issueKIND01, site, null));
+            return false;
+        }
         if (kind.same(kindVoid)) {
             reports.report(reason.missing(site));
             return false;

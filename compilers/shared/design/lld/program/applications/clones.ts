@@ -2,6 +2,9 @@
  * Owns: The one answer to an explicit copy of a closed type: representation, instance of the hook, or a made body that
  *   is reserved once (part 26)
  * Excludes: The steps of the made body
+ * On the true edge of a mixed test clone only admitted arms. If two admitted arms have different
+ * clone implementations, use the ordinary union clone and its checked arm switch. Rejoin the result
+ * using the narrowed type. The false edge demands no clone and receives no evidence.
  */
 
 import { design } from "../../design.js";

@@ -2,6 +2,8 @@
  * Owns: which functions a library gets through an input or its result, and whether the statement about their calls
  *   permits it
  * Excludes: the calls inside of the program
+ * Describe the declared public interface claims of classes and the applicable ordinary signatures. Do
+ * not enumerate parameter assumptions as class declarations.
  */
 
 import { design } from "../../design.js";

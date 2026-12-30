@@ -4,6 +4,8 @@
  * result in the original place. Evaluate the location once, read, evaluate the right input
  * and store only after success. Keep the exclusive reservation through the write.
  * Excludes: A plain assignment
+ * Record the same Requirement as an ordinary call. Do not introduce a compound-only target or a
+ * second arithmetic promise.
  */
 
 import { design } from "../../design.js";

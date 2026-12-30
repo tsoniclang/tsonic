@@ -68,7 +68,21 @@
         { "name": "named-extent-supplies-nominal-static-2", "accepted": true },
         {
           "name": "named-extent-supplies-nominal-static-3",
-          "refused": [{ "code": "BOUND01", "at": "new Four()", "start": 202, "end": 212, "related": [{ "at": "Sized", "start": 137, "end": 142 }] }]
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "new Four()",
+              "start": 202,
+              "end": 212,
+              "related": [
+                {
+                  "at": "Sized<4>",
+                  "start": 137,
+                  "end": 145
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "compare-the-named-claim-and-the-literal", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 44 }]

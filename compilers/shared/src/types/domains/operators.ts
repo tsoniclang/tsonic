@@ -69,7 +69,7 @@ class ArithmeticPolicy implements ImplicitlyCopyable {
 
 export type { ArithmeticPolicy };
 
-const modeExact = new ArithmeticPolicy("Exact");
+export const modeExact = new ArithmeticPolicy("Exact");
 export const modeTarget = new ArithmeticPolicy("Target");
 export const modeWrapping = new ArithmeticPolicy("Wrapping");
 export const modeIEEE = new ArithmeticPolicy("IEEE");

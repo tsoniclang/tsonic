@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Selection of a type test, presence check and matched alternatives
  * Excludes: Union normalization
+ * Ask the shared condition machinery when a pattern requests public fields. Retain the exact
+ * partition for the observed region only.
  */
 
 import { design } from "../../design.js";

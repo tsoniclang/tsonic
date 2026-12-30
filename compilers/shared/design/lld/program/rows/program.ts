@@ -5,6 +5,8 @@
  * After layouts settle, close native bounds once per type and capability. Read the signature
  * premises and the actual closed fields. Never derive a new permission from a representation.
  * Excludes: Checking a driver or broker signature
+ * Expose the closed result and existing selected targets only. A writer sees neither a deferred
+ * requirement nor pending evaluation through the program interface.
  */
 
 import { design } from "../../design.js";

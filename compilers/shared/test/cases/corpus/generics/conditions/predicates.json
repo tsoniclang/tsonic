@@ -1,0 +1,294 @@
+{
+  "rules": [
+    {
+      "rule": "A disjunctive condition entails a reordered disjunction with additional alternatives.",
+      "cases": [
+        {
+          "name": "disjunction-widening-reordered",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 22
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A conjunction bound requires and grants every named interface member.",
+      "cases": [
+        {
+          "name": "conjunction-interface-members",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Knowing that a subject satisfies a condition parameter permits forwarding that proof.",
+      "cases": [
+        {
+          "name": "condition-parameter-forwarding",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A choice between classes admits either class as a type argument.",
+      "cases": [
+        {
+          "name": "disjunction-class-choice-positive",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A disjunctive premise does not entail a disjunction that drops an alternative.",
+      "cases": [
+        {
+          "name": "disjunction-rejects-missing-alternative",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Y",
+              "start": 141,
+              "end": 142,
+              "related": [
+                {
+                  "at": "T extends int32 | string",
+                  "start": 16,
+                  "end": 40
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A choice between two classes does not admit a stored union of those classes.",
+      "cases": [
+        {
+          "name": "disjunction-rejects-stored-union",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Circle | Square",
+              "start": 151,
+              "end": 166,
+              "related": [
+                {
+                  "at": "T extends Circle | Square",
+                  "start": 48,
+                  "end": 73
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A conjunction bound fails when the supplied class lacks one required member.",
+      "cases": [
+        {
+          "name": "conjunction-rejects-missing-member",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Item",
+              "start": 278,
+              "end": 282,
+              "related": [
+                {
+                  "at": "Count",
+                  "start": 179,
+                  "end": 184
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Satisfying an unknown condition parameter conveys no member access on the subject.",
+      "cases": [
+        {
+          "name": "condition-parameter-grants-no-members",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "draw",
+              "start": 169,
+              "end": 173,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Two disjunctive premises do not prove a disjunction of all conjunctions without distributing into a product.",
+      "cases": [
+        {
+          "name": "disjunction-rejects-cartesian-product",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "X",
+              "start": 229,
+              "end": 230,
+              "related": [
+                {
+                  "at": "T extends (A & C) | (A & D) | (B & C) | …",
+                  "start": 77,
+                  "end": 124
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Each conjunct follows from a different choice without enumerating products",
+      "cases": [
+        {
+          "name": "two-independent-choices",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A constructor producing a condition can be applied to a subject",
+      "cases": [
+        {
+          "name": "predicate-from-constructor",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A type is not a predicate",
+      "cases": [
+        {
+          "name": "wrong-result-kind",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "Flag",
+              "start": 159,
+              "end": 163,
+              "reason": "It does not accept every argument allowed here or guarantee the required result.",
+              "related": [
+                {
+                  "at": "C extends typefn<1, condition>",
+                  "start": 86,
+                  "end": 116
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A condition cannot be stored in a field",
+      "cases": [
+        {
+          "name": "condition-in-storage",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "Num",
+              "start": 93,
+              "end": 96,
+              "related": []
+            },
+            {
+              "code": "KIND01",
+              "at": "Num",
+              "start": 121,
+              "end": 124,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A condition can be applied in a conditional alias",
+      "cases": [
+        {
+          "name": "holds",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

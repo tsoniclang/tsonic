@@ -278,12 +278,11 @@ export function checks(
         if (!dimensions.called(types, map, numbers, row, reports)) {
             valid = false;
         }
-        // The closed members are asked for a shape later.
         if (!is<Test>(op)) {
             continue;
         }
-        if (op.shape !== null) {
-            continue;
+        if (op.predicate !== null) {
+            throw new Error("Predicate survived selection");
         }
         let arms = new IdList<TypeRow>();
         for (let j: uint32 = 0; j < op.arms.count; j += 1) {

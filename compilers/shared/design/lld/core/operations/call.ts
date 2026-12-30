@@ -4,9 +4,12 @@
  * operation and instantiated signature. Keep two ordered reads, the output slot, site and
  * failure route. Closing it yields an ordinary calculation, string join or selected static call.
  * Excludes: selection
+ * Use RequirementTarget for every supplied member including arithmetic and static
+ * members. The owner is the normalized subject, the requirement is the declared member,
+ * and head locates the assumption. Its signature fixes whether a receiver is present.
+ * There is no distinct target for a binary interface or constructor method.
  */
 
-import { OperatorBound } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { MachineTarget } from "./machine.js";
 import { type ElementUse } from "../../types/builtins/operations.js";
@@ -45,14 +48,22 @@ export class CopyTarget implements ImplicitlyCopyable {
     }
 }
 
+// [lld] A condition selects an applied interface TypeId. A finite scalar
+// [lld] dispatch uses its existing choice site. Never equate their id spaces.
 export class RequirementTarget implements ImplicitlyCopyable {
     readonly owner: TypeId;
     readonly requirement: DeclarationId;
     readonly actuals: TypeRange;
-    readonly head: NodeId;
+    readonly head: TypeId | NodeId;
     readonly signature: TypeId;
 
-    constructor(owner: TypeId, requirement: DeclarationId, actuals: TypeRange, head: NodeId, signature: TypeId) {
+    constructor(
+        owner: TypeId,
+        requirement: DeclarationId,
+        actuals: TypeRange,
+        head: TypeId | NodeId,
+        signature: TypeId,
+    ) {
         design();
     }
 }
@@ -66,7 +77,7 @@ export class EvaluationTarget implements ImplicitlyCopyable {
     }
 }
 
-export type OpenTarget = OperatorBound | RequirementTarget | EvaluationTarget | CopyTarget;
+export type OpenTarget = RequirementTarget | EvaluationTarget | CopyTarget;
 export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | MachineTarget | OpenTarget;
 
 export function openTarget(target: Target): OpenTarget | null {

@@ -1,5 +1,6 @@
 {
   "rules": [
+    { "rule": "An unconditional alias cannot immediately name itself", "cases": [{"name": "unconditional-alias-self-reference", "library": true, "refused": [{"code": "BIND03", "at": "Loop", "start": 15, "end": 19, "related": [{"at": "Loop", "start": 5, "end": 9}]}]}] },
     {
       "rule": "a declaration that the language does not have says what does its work",
       "cases": [
@@ -165,11 +166,12 @@
       ]
     },
     {
-      "rule": "a type that the language does not have says what to write",
+      "rule": "conditional types are available and tuples remain unsupported",
       "cases": [
         {
-          "name": "conditional", "library": true,
-          "refused": [{ "code": "SYN03", "at": "extends", "start": 14, "end": 21, "expected": "Semicolon", "actual": "Word", "actualSource": "extends", "reason": "There are no conditional types. Use overloads or a type function." }]
+          "name": "conditional",
+          "library": true,
+          "accepted": []
         },
         {
           "name": "tuple", "library": true,

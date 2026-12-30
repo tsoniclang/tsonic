@@ -1,3 +1,4 @@
+import { TextConstant } from "../../core/storage/constant.js";
 import type { Quotes } from "../../types/rows/type-rows.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
@@ -12,7 +13,7 @@ import {
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant } from "../../core/storage/constant.js";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Targets } from "../../lowering/frame/frame.js";
-import { Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { roleTaskSuspend } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
@@ -50,7 +51,8 @@ export class ResolvedTargets implements Targets {
         const term = this.headers.learned(node);
         const type = term === null ? null : this.headers.types().staticDomain(term);
         if (term !== null && type !== null) {
-            return new ScalarConstant(type, this.headers.types().staticValue(term));
+            const value = this.headers.types().staticValue(term);
+            return is<string>(value) ? new TextConstant(value) : new ScalarConstant(type, value);
         }
         return this.demand.asks ? new EvaluationTarget(node, false) : this.demand.answers.at(node, null);
     }

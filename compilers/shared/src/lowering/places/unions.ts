@@ -80,10 +80,10 @@ export function test(
     const source = frame.builder.rows.places.at(place).type;
     const deferred = frame.targets.open(source) || frame.targets.open(check.question.pattern);
     const matched = deferred ? check.question.pattern : check.split.matched;
-    const shape = deferred ? check.question.shape : null;
+    const test = deferred ? check.question.predicate : null;
     let arms = new IdList<TypeRow>();
-    // The instance finds the arms for a shape.
-    if (shape === null) {
+    // An open condition selects its arms during specialization.
+    if (test === null) {
         if (frame.targets.kind(matched).same(kindUnion)) {
             const count = frame.targets.alternativeCount(matched);
             for (let i: uint32 = 0; i < count; i += 1) {
@@ -97,7 +97,7 @@ export function test(
     const origin = new Origin(subject.node, roleCondition);
     frame.emitAt(
         origin,
-        new Test(result, place, matchedArms, shape === null ? null : shape.type, subject.type),
+        new Test(result, place, matchedArms, test === null ? null : test.predicate, subject.type),
         observation,
     );
     if (!deferred || !check.question.retain) {

@@ -5,6 +5,7 @@ import {
     type ConstantId,
     FilledConstant,
     ScalarConstant,
+    TextConstant,
 } from "../../core/storage/constant.js";
 import { type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { issueCONST03 } from "../../diagnostics/codes.js";
@@ -31,8 +32,8 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { noArguments, type TypeId } from "../../types/rows/type-rows.js";
-import { kindBoolean, kindCallable, kindSlice } from "../../types/domains/domains.js";
+import { noArguments, StaticValue, type TypeId } from "../../types/rows/type-rows.js";
+import { kindCallable, kindSlice } from "../../types/domains/domains.js";
 import type { Scalar } from "../../types/domains/value.js";
 import type { Bodies } from "../search/bodies.js";
 import { Demand } from "../applications/demand.js";
@@ -101,29 +102,25 @@ export class Execution {
 
     // An earlier request already paid for this value.
     private supply(this: mut<Execution>, headers: Headers, position: uint32): boolean {
-        const application = this.requests.application(position);
-        const key = application === null ? null : application.key;
+        const input = this.requests.calculation(position);
         const term =
-            key === null
+            input === null
                 ? position < this.requests.count()
                     ? headers.term(this.requests.at(position))
                     : null
-                : headers.calculated(
-                      this.requests.site(this.bindings, position).position,
-                      key.owner,
-                      key.actuals.domain,
-                  );
-        if (term === null) {
+                : headers.types().calculations.answer(input);
+        if (term === null || !is<StaticValue>(headers.types().at(term).shape)) {
             return false;
         }
         const type = headers.types().staticDomain(term);
         if (type === null) {
             throw new Error("Missing domain of an earlier value");
         }
-        const row = new ScalarConstant(type, headers.types().staticValue(term));
-        if (application !== null) {
-            this.calls.answers.learn(position, row.value.bits);
+        const value = headers.types().staticValue(term);
+        if (input !== null && !is<string>(value)) {
+            this.calls.answers.learn(position, value.bits);
         }
+        const row: Constant = is<string>(value) ? new TextConstant(value) : new ScalarConstant(type, value);
         const id = this.rows.constants.add(row);
         this.results.ready.insert(position, 0, id.position);
         return true;
@@ -543,26 +540,30 @@ export class Execution {
         }
     }
 
-    private scalar(value: ConstantId): Scalar | null {
+    private scalar(value: ConstantId): Scalar | string | null {
         const row = this.rows.constants.at(value);
-        return is<ScalarConstant>(row) && (row.value.kind.numeric() || row.value.kind.same(kindBoolean))
-            ? row.value
-            : null;
+        if (is<TextConstant>(row)) {
+            return row.value;
+        }
+        return is<ScalarConstant>(row) ? row.value : null;
     }
 
-    // An operand of a generic function has a value for each application. Every other one has this one value.
     private note(this: mut<Execution>, headers: mut<Headers>, position: uint32, value: ConstantId): void {
         const scalar = position === this.requests.end() ? null : this.scalar(value);
         if (scalar === null) {
             return;
         }
-        const application = this.requests.application(position);
-        if (application !== null) {
-            const key = application.key;
-            const node = this.requests.site(this.bindings, position);
+        const input = this.requests.calculation(position);
+        if (input !== null) {
             const known = headers.editTypes().constant(scalar);
-            headers.supply(node.position, key.owner, key.actuals.domain, known);
-            this.calls.answers.learn(position, scalar.bits);
+            if (!known.same(input)) {
+                headers.editTypes().calculations.supply(input, known);
+            }
+        }
+        if (this.requests.application(position) !== null) {
+            if (!is<string>(scalar)) {
+                this.calls.answers.learn(position, scalar.bits);
+            }
             return;
         }
         const term = headers.editTypes().constant(scalar);
