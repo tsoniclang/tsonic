@@ -699,7 +699,7 @@ temporary Rust String can satisfy a shared reference during the call.
 Refuse a returned loan into that temporary, a mutable reference to it
 or a slice requiring storage conversion.
 
-For a Rust `'static` argument check the concrete Rust representation, including erased addresses and the actual lifetime obligations they hide. Require provider evidence for opaque storage. Check Send and Sync separately.
+For a Rust `'static` argument check the concrete Rust representation, including erased addresses and the actual lifetime obligations they hide. A function or an interface value is `'static` unless its environment or an implementation has a lifetime: `Box<dyn FnMut()>` in a type argument means `+ 'static`. A part of the language type that is a loan is refused also when Rust would copy it. Require provider evidence for opaque storage. Check Send and Sync separately.
 
 ## Native ownership and initialization
 
