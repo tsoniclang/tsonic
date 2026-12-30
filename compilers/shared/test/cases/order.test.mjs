@@ -128,21 +128,26 @@ test("a static field resolves its local before or after the callee and the recor
 
 test("a refused initializer gives one finding in either order of a shift and its count", async () => {
     const cases = await readCases(["constants/requests/dependencies"]);
-    const row = cases.find(item => item.name.endsWith(":bad-value-in-a-shift"));
-    const project = projectOf(row.content);
-    for (const order of [rows => rows, orders.reversed]) {
-        const modules = project.modules.map(row => {
-            const text = moved(row.text, order);
-            assert.ok(text);
-            return { ...row, text, bytes: Buffer.from(text) };
-        });
-        const { refused } = current.check({ ...project, modules });
-        assert.deepEqual(
-            refused.map(issue => issue.code),
-            ["BODY02"],
-        );
-        const { start, end } = refused[0];
-        assert.equal(modules[0].text.slice(start, end), "16");
+    for (const [suffix, code, span] of [
+        [":bad-value-in-a-shift", "BODY02", "16"],
+        [":missing-shift-count", "BIND04", "missing"],
+    ]) {
+        const row = cases.find(item => item.name.endsWith(suffix));
+        const project = projectOf(row.content);
+        for (const order of [rows => rows, orders.reversed]) {
+            const modules = project.modules.map(row => {
+                const text = moved(row.text, order);
+                assert.ok(text);
+                return { ...row, text, bytes: Buffer.from(text) };
+            });
+            const { refused } = current.check({ ...project, modules });
+            assert.deepEqual(
+                refused.map(issue => issue.code),
+                [code],
+            );
+            const { start, end } = refused[0];
+            assert.equal(modules[0].text.slice(start, end), span);
+        }
     }
 });
 
