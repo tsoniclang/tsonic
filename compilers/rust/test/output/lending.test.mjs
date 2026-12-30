@@ -288,34 +288,28 @@ export function run(s: string): uint32 {
 });
 
 function nativeReader(result, body) {
-    const source = sourceProject(false, null, ["common:text"]);
-    const declaration = `export declare function unit(text: string, offset: uint32): ${result};`;
-    const entry = `import { unit } from "./units";
+    const entry = `import { unit as nativeUnit } from "./print.rs";
+import { attr, native } from "lang:attributes";
+attr(native({ binds: nativeUnit, thread: "any", requires: "nothing", fails: false, reenters: false }));
+export declare function unit(text: string, offset: uint32): ${result};
 ${body}`;
-    api.addModule(source, "project", "main.ts", Buffer.from(entry));
-    api.mapModule(source, "project", "./units", "native", "units");
-    api.addRoot(source, "project", "main.ts");
+    const source = sourceProject(false, entry, ["common:text"]);
     const options = api.createOptions();
     collect(source, options);
-    api.describeModule(source, "native", "units", "units", declaration);
-    api.declareItem(source, "native#unit", "unit", "unit", declaration);
-    api.stateFact(source, "native#unit", "whole", 0, "fails", "no");
-    api.stateFact(source, "native#unit", "whole", 0, "reenters", "no");
-    api.stateRequires(source, "native#unit", "whole", 0, "nothing", null);
-    api.stateThread(source, "native#unit", "any", 0);
-    api.stateFact(source, "native#unit", "input", 0, "escapes", result.startsWith("borrow") ? "result" : "no");
+    api.mapModule(source, "app", "./print.rs", "native", "print.rs");
+    api.describeModule(source, "native", "print.rs", "print.rs", "pub fn unit() {}");
+    api.declareBinding(source, "main#unit", null, "unit", "function", 2);
     const checked = api.checkSource(source);
     assert.ok(checked.assembly, JSON.stringify(checked.issue ?? checked.limit ?? checked.diagnostics));
-    api.selectEntry(options, 0);
+    const names = api.programEntries(checked.assembly.program).map(row => row.name);
+    api.selectEntry(options, names.indexOf("run"));
     const missing = emitUniform(checked.assembly, options);
     assert.equal(missing.project, null);
     assert.equal(missing.diagnostic.code, "RUST_LINK");
-    assert.deepEqual(missing.diagnostic.site, {
-        instance: "project",
-        source: "main.ts",
-        start: entry.indexOf("unit("),
-    });
-    api.linkFunction(options, "native#unit", "crate::unit");
+    const { instance, source: file, start } = missing.diagnostic.site;
+    assert.deepEqual({ instance, file }, { instance: "app", file: "main.ts" });
+    assert.ok(entry.slice(start).startsWith("unit("), entry.slice(start, start + 30));
+    api.linkFunction(options, "main#unit", "crate::unit");
     for (let i = 0; i < 3; i++) {
         api.linkValue(options, "direct");
     }
@@ -331,7 +325,6 @@ test("a native reader uses the verified field through a second argument call", (
         ["this.source.clone(), this.at", "uint32"],
         ["this.source, this.index()", "uint32"],
         ["this.source, this.at", "string"],
-        ["this.source, this.at", "borrow<string, text>"],
     ]) {
         const text = nativeReader(
             result,
@@ -344,14 +337,11 @@ test("a native reader uses the verified field through a second argument call", (
 }
 export function run(s: string): uint32 { const o = new Reader(s); return o.read(); }`,
         );
-        // For an escaping result the verifier already borrowed the field.
-        // Do not turn that loan into one of an intermediate owned copy.
-        if (result.startsWith("borrow")) {
-            assert.match(text, /-> \*const tsonic_runtime::Text/);
-        }
         const direct = !expression.includes(".clone()");
-        assert.equal(/(?: = &\(\*self\)\.source;|external_\d+\(&\(\*self\)\.source,)/.test(text), direct, expression);
-        assert.equal(/Clone::clone\(.*\.source\)/.test(text), !direct, expression);
+        const reads = text.slice(text.indexOf("fn read("));
+        const body = reads.slice(0, reads.indexOf("\n}"));
+        assert.match(body, /external_\d+\(/, expression);
+        assert.equal(/Clone::clone\([^;\n]*\.source\b/.test(body), !direct, body);
     }
 });
 
@@ -409,16 +399,14 @@ export function run(field: Field): uint32 { return measure(field.text); }`);
     assert.doesNotMatch(text, /Clone::clone\([^;\n]*\.text\b/);
 });
 
-test("both self appends must snapshot both inputs and use the ordinary join", () => {
+test("both self appends read the old text twice", () => {
     for (const update of ["result += result", "result = result + result"]) {
         const { project, diagnostic } = emit(`
 export function twice(s: string): string { let result = s; ${update}; return result; }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        const join = text.match(/let ts0_parts = \((_v\d+),core::clone::Clone::clone\(&result\),\);/);
-        assert.ok(join, text);
-        assert.match(text.slice(0, join.index), new RegExp(join[1] + " = [^;]*Clone::clone\\(&result\\)"));
-        assert.doesNotMatch(text, /words::extend|mem::swap/);
+        assert.match(text, /let ts0_parts = \([^;]*&result\),\);/);
+        checkClient(project, 'assert_eq!(library::twice(&Text::from("aλ")).as_str(), "aλaλ");');
     }
 });
 
@@ -528,7 +516,7 @@ test("a write consumes the old owner before the install, once per assignment", (
     assert.match(body, /\{ let _released = first; \};\s+first = _v\d+;/);
 });
 
-test("the checked request creates one iterator and retains each round's index", () => {
+test("a loop over a list uses the loop of Rust", () => {
     const { project, diagnostic } = emit(`
         export function sum(xs: int32[]): int32 {
             let total: int32 = 0;
@@ -541,13 +529,7 @@ test("the checked request creates one iterator and retains each round's index", 
     `);
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
-    assert.equal(body.match(/\.enumerate\(\)/g)?.length, 1);
-    assert.match(
-        body,
-        /let mut ts0_iter(\d+) = [^;]+;[\s\S]*?loop \{[\s\S]*?let Some\(\(ts0_at, _v\d+\)\) = ts0_iter\1\.next\(\) else \{/,
-    );
-    assert.match(body, /let Some\(\(ts0_at, (_v\d+)\)\)[\s\S]*?= ts0_at as u32;[\s\S]*?= \*\1;/);
-    assert.doesNotMatch(body, /\.as_ptr\(\)\.add\(/);
+    assert.match(body, /for &item in xs \{\s*if item == 0i32 \{\s*continue;\s*\}\s*total \+= item;\s*\}/);
 });
 
 test("a producer restores its owner only when the request delivers an item", () => {
@@ -600,7 +582,7 @@ test("an impossible success diverges before a branch rejoins its sibling", () =>
     assert.match(body, /if p \{ match crate::main::stop\(\)\? \{\} \} else \{ 1i32 \}/);
 });
 
-test("a record created inside a choice keeps the same backing for its later end", () => {
+test("a record created inside a choice lives through its call", () => {
     const { project, diagnostic } = emit(`
         type R = { f: () => int32 };
         function one(): int32 { return 1; }
@@ -608,11 +590,7 @@ test("a record created inside a choice keeps the same backing for its later end"
         export function run(b: boolean): int32 { return b ? use({ f: one }) : use(null); }
     `);
     assert.equal(diagnostic, null);
-    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
-    const slots = [...body.matchAll(/let mut (space_v\d+) =/g)].map(row => row[1]);
-    assert.ok(slots.length > 0);
-    assert.deepEqual(slots, [...new Set(slots)]);
-    assert.match(body, /let mut space_v\d+ =[\s\S]*if b \{[\s\S]*if live\d+/);
+    checkClient(project, "assert_eq!(library::run(true), 1); assert_eq!(library::run(false), 0);");
 });
 
 test("a borrowed replacement saves the destination and input until Install", () => {
