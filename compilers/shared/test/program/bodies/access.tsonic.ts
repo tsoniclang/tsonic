@@ -19,7 +19,7 @@ import { Background } from "../../../src/core/operations/control.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { Borrow, Copy, Move } from "../../../src/core/operations/transfer.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
-import { Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { Device, type SelectedBody } from "../../../src/program/targets/control/bodies.js";
@@ -116,27 +116,36 @@ function sourceAccess(program: Program, code: Verified, points: PointUses, maker
     throw new Error("Unexpected operand of a verified read");
 }
 
-function inputs(
-    program: Program,
-    code: Verified,
-    points: PointUses,
-    makers: Fillers,
-    children: List<Child>,
-    loads: mut<List<Load>>,
-): void {
-    const tree = code.body.structure();
-    for (let i: uint32 = 0; i < rowCount(children); i += 1) {
-        const child = rowAt(children, i);
-        const input = rowAt(tree.expressions, child.expression.position);
-        if (is<Read>(input.kind) || is<Projection<Child>>(input.kind)) {
-            // The phase of a take can belong to a nested expression even
-            // when the operand appears directly in a statement.
-            const node = child.take.node;
-            const select = is<StatementRef>(node)
-                ? is<SelectPlace>(rowAt(rowAt(tree.statements, node.position).site.phases, child.take.phase))
-                : is<SelectPlace>(rowAt(rowAt(tree.expressions, node.position).site.phases, child.take.phase));
-            const access = select ? "SelectOnly" : sourceAccess(program, code, points, makers, child);
-            appendRow(loads, new Load(child, points.parent(child.expression), access));
+class InputProof {
+    readonly points: PointUses;
+    private readonly makers: Fillers;
+
+    constructor(code: Verified) {
+        const makers = new Fillers(code.body);
+        const points = new PointUses(code, makers);
+        if (!points.valid) {
+            throw new Error("Invalid proof operand index");
+        }
+        this.points = move(points);
+        this.makers = move(makers);
+    }
+
+    collect(program: Program, code: Verified, children: List<Child>, loads: mut<List<Load>>): void {
+        const points: borrow<PointUses> = this.points;
+        const tree = code.body.structure();
+        for (let i: uint32 = 0; i < rowCount(children); i += 1) {
+            const child = rowAt(children, i);
+            const input = rowAt(tree.expressions, child.expression.position);
+            if (is<Read>(input.kind) || is<Projection<Child>>(input.kind)) {
+                // The phase of a take can belong to a nested expression even
+                // when the operand appears directly in a statement.
+                const node = child.take.node;
+                const select = is<StatementRef>(node)
+                    ? is<SelectPlace>(rowAt(rowAt(tree.statements, node.position).site.phases, child.take.phase))
+                    : is<SelectPlace>(rowAt(rowAt(tree.expressions, node.position).site.phases, child.take.phase));
+                const access = select ? "SelectOnly" : sourceAccess(program, code, points, this.makers, child);
+                appendRow(loads, new Load(child, points.parent(child.expression), access));
+            }
         }
     }
 }
@@ -211,11 +220,8 @@ export class AccessProof {
     constructor(program: Program, code: Verified, facts: Facts, body: SelectedBody) {
         const owner = body.owner;
         const tree = code.body.structure();
-        const makers = new Fillers(code.body);
-        const points = new PointUses(code, makers);
-        if (!points.valid) {
-            throw new Error("Invalid proof operand index");
-        }
+        const inputs = new InputProof(code);
+        const points: borrow<PointUses> = inputs.points;
         let statements = createList<StatementRef>();
         let expressions = createList<ExpressionRef>();
         let loads = createList<Load>();
@@ -225,7 +231,7 @@ export class AccessProof {
             const id = new StatementRef(owner, i);
             appendRow(statements, id);
             checkPhases(code, points, new StatementRef(tree.owner, i), body.statement(id).events);
-            inputs(program, code, points, makers, statementInputs(row), loads);
+            inputs.collect(program, code, statementInputs(row), loads);
         }
         let matched: uint32 = 0;
         for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
@@ -233,7 +239,7 @@ export class AccessProof {
             const ref = new ExpressionRef(owner, i);
             appendRow(expressions, ref);
             checkPhases(code, points, new ExpressionRef(tree.owner, i), body.expression(ref).events);
-            inputs(program, code, points, makers, expressionInputs(row), loads);
+            inputs.collect(program, code, expressionInputs(row), loads);
             if (is<Start<Child>>(row.kind)) {
                 const at = row.kind.task.take;
                 if (

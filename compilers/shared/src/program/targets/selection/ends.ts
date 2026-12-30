@@ -1,20 +1,22 @@
-// Part 24 §2. A selected function table can have no environment even
-// though the checked program contains other closures of the same type.
+// Part 24 §2. Unselected implementations and captures owe no release
+// through a private interface or callable in this selection.
 import { Id } from "../../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
-import { kindBlock, kindCallable } from "../../../types/domains/domains.js";
+import { kindBlock, kindCallable, kindInterface } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
+import type { DemandIndex } from "../../rows/demand.js";
 import type { Program } from "../../rows/program.js";
 import type { Outside } from "../../types/outside.js";
-import { CapturePart, copiedHandle, type TypeContents } from "../../types/type-contents.js";
+import { CapturePart, copiedHandle, ImplementationPart } from "../../types/type-contents.js";
+import type { Context } from "./cycles.js";
 import type { Dispatch } from "./dispatch.js";
 
 // Zero means no supplier. Retain the largest requirement on each node.
 const noEnvironment: uint32 = 1;
-const internalEnvironment: uint32 = 2;
+const internalParts: uint32 = 2;
 const externalSupplier: uint32 = 3;
 
 function suppliers(program: Program, bodies: BodyList, dispatch: Dispatch): Uint32Vector {
@@ -26,7 +28,7 @@ function suppliers(program: Program, bodies: BodyList, dispatch: Dispatch): Uint
         if (source >= bodies.count) {
             requirement = externalSupplier;
         } else if (source >= bodies.instances && bodies.code(program, source).body.captures.count !== 0) {
-            requirement = internalEnvironment;
+            requirement = internalParts;
         }
         if (requirement > result.at(target)) {
             result.replace(target, requirement);
@@ -35,30 +37,49 @@ function suppliers(program: Program, bodies: BodyList, dispatch: Dispatch): Uint
     return move(result);
 }
 
-function parts(program: Program, bodies: BodyList, contents: TypeContents, dispatch: Dispatch): Graph {
-    let selected = new Graph(program.types.count());
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+function parts(context: Context, index: DemandIndex, dispatch: Dispatch, known: mut<Uint32Vector>): Graph {
+    const count = context.program.types.count();
+    let selected = new Graph(count);
+    for (let i: uint32 = 0; i < count; i += 1) {
         const type = new Id<TypeRow>(i);
-        for (let e = contents.first(type); e !== 0; e = contents.next(e)) {
-            const edge = contents.edge(e);
+        for (let e = context.contents.first(type); e !== 0; e = context.contents.next(e)) {
+            const edge = context.contents.edge(e);
             const path = edge.path;
-            if (edge.owned && (!is<CapturePart>(path) || dispatch.supplies(bodies.closure(path.closure), type))) {
-                selected.connect(edge.type.position, i);
+            if (
+                !edge.owned ||
+                (is<CapturePart>(path) && !dispatch.supplies(context.bodies.closure(path.closure), type))
+            ) {
+                continue;
             }
+            if (is<ImplementationPart>(path)) {
+                if (!index.delivery(path.delivery)) {
+                    continue;
+                }
+                // A loan identifies its supplier but leaves the end with the lender.
+                const node = dispatch.nodes.value(type);
+                if (known.at(node) < internalParts) {
+                    known.replace(node, internalParts);
+                }
+                if (!index.ownsDelivery(path.delivery)) {
+                    continue;
+                }
+            }
+            selected.connect(edge.type.position, i);
         }
     }
     return move(selected);
 }
 
 export class SelectedEnds {
-    private readonly captures: Graph;
+    private readonly owners: Graph;
     private readonly internal: Uint32Vector;
     private readonly empty: Uint32Vector;
     private readonly work: Uint32Vector;
 
-    constructor(program: Program, bodies: BodyList, contents: TypeContents, dispatch: Dispatch, outside: Outside) {
-        const selected = suppliers(program, bodies, dispatch);
-        const edges = parts(program, bodies, contents, dispatch);
+    constructor(context: Context, index: DemandIndex, dispatch: Dispatch, outside: Outside) {
+        const program: borrow<Program> = context.program;
+        let selected = suppliers(program, context.bodies, dispatch);
+        const edges = parts(context, index, dispatch, selected);
         const count = program.types.count();
         let empty = zeros(count);
         let internal = zeros(count);
@@ -73,9 +94,10 @@ export class SelectedEnds {
                 empty.replace(i, 1);
                 continue;
             }
-            if (kind.same(kindCallable) && !outside.gives(type) && !contents.hasExplicitHook(type)) {
+            if ((kind.same(kindCallable) || kind.same(kindInterface)) && !outside.gives(type)) {
                 const known = selected.at(dispatch.nodes.value(type));
-                if (known === noEnvironment || known === internalEnvironment) {
+                const plan = program.rows.cleanup(type);
+                if ((known === noEnvironment || known === internalParts) && (plan === null || plan.hook === null)) {
                     internal.replace(i, 1);
                     if (known === noEnvironment) {
                         empty.replace(i, 1);
@@ -83,19 +105,19 @@ export class SelectedEnds {
                     continue;
                 }
             }
-            if (contents.directVisible(type)) {
+            if (context.contents.directVisible(type)) {
                 work.replace(i, 1);
             }
         }
         edges.spreadExcept(work, empty);
-        this.captures = move(edges);
+        this.owners = move(edges);
         this.internal = move(internal);
         this.empty = move(empty);
         this.work = move(work);
     }
 
     owned(): borrow<Graph, this> {
-        return this.captures;
+        return this.owners;
     }
 
     closed(type: TypeId): boolean {
@@ -110,6 +132,6 @@ export class SelectedEnds {
     }
 
     spread(active: mut<Uint32Vector>): void {
-        this.captures.spreadExcept(active, this.empty);
+        this.owners.spreadExcept(active, this.empty);
     }
 }

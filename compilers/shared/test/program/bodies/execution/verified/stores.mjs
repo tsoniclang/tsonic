@@ -1,32 +1,29 @@
 import assert from "node:assert/strict";
 
-// Execute proof blocks, including the write action on each actual route.
-// A failed end selects another route and can leave its write still pending.
-export function verifiedStores(api, code, literal, inputs, env) {
-    const { body, facts } = code;
-    const rows = body.rows;
-    const positions = run => rows.pool.positions.rows.slice(run.first, run.first + run.count);
-    const root = place => rows.places.rows[place.position].root.value.position;
-    const slots = new Map(positions(body.inputs).map((position, i) => [position, inputs[i]]));
-    function read(position) {
-        assert.ok(slots.has(position), "uninitialized slot " + position);
-        return slots.get(position);
+function machine(api, env, target, values) {
+    const kind = api.variantTarget(target);
+    assert.equal(kind, "MachineTarget");
+    const { action } = target.value.operation.value;
+    const [list, item, source] = values;
+    switch (action.label ?? action.value.label) {
+        case "Part":
+            return list;
+        case "Append":
+            assert.ok(Number.isInteger(item), "remaining suffix width");
+            list.items.push(...env.spread(source));
+            return;
+        case "Push":
+            list.items.push(item);
+            return;
+        case "Len":
+            return list.items.length;
+        default:
+            assert.fail("unknown verified collection operation");
     }
-    const taken = value => (api.proofConstant(value) ? literal(value.value) : read(value.value.position));
-    const operand = value => (api.proofConstant(value) ? literal(value.value) : read(root(value.value)));
-    const args = run => positions(run).map(i => taken(rows.taken.rows[i]));
-    function write(position, value) {
-        const name = rows.slots.rows[position].name?.text;
-        if (name && slots.has(position)) {
-            env.install(name);
-        }
-        if (value?.items && name) {
-            value.name = name;
-        }
-        slots.set(position, value);
-    }
+}
 
-    function route(index, way, result) {
+function storeRoutes(facts, env, { read, root, taken, write }) {
+    return function route(index, way, result) {
         const starts = [];
         for (const [i, start] of facts.starts.rows.entries()) {
             const site = start.site.value;
@@ -65,30 +62,36 @@ export function verifiedStores(api, code, literal, inputs, env) {
             assert.ok(path.to.value.error, "failure must escape");
         }
         return result;
-    }
+    };
+}
 
-    function machine(target, values) {
-        const kind = api.variantTarget(target);
-        assert.equal(kind, "MachineTarget");
-        const { action } = target.value.operation.value;
-        const [list, item, source] = values;
-        switch (action.label ?? action.value.label) {
-            case "Part":
-                return list;
-            case "Append":
-                assert.ok(Number.isInteger(item), "remaining suffix width");
-                list.items.push(...env.spread(source));
-                return;
-            case "Push":
-                list.items.push(item);
-                return;
-            case "Len":
-                return list.items.length;
-            default:
-                assert.fail("unknown verified collection operation");
+// Execute proof blocks, including the write action on each actual route.
+// A failed end selects another route and can leave its write still pending.
+export function verifiedStores(api, code, literal, inputs, env) {
+    const { body, facts } = code;
+    const rows = body.rows;
+    const positions = run => rows.pool.positions.rows.slice(run.first, run.first + run.count);
+    const root = place => rows.places.rows[place.position].root.value.position;
+    const slots = new Map(positions(body.inputs).map((position, i) => [position, inputs[i]]));
+    function read(position) {
+        assert.ok(slots.has(position), "uninitialized slot " + position);
+        return slots.get(position);
+    }
+    const taken = value => (api.proofConstant(value) ? literal(value.value) : read(value.value.position));
+    const operand = value => (api.proofConstant(value) ? literal(value.value) : read(root(value.value)));
+    const args = run => positions(run).map(i => taken(rows.taken.rows[i]));
+    function write(position, value) {
+        const name = rows.slots.rows[position].name?.text;
+        if (name && slots.has(position)) {
+            env.install(name);
         }
+        if (value?.items && name) {
+            value.name = name;
+        }
+        slots.set(position, value);
     }
 
+    const route = storeRoutes(facts, env, { read, root, taken, write });
     function block(run) {
         for (const index of positions(run)) {
             const op = rows.operations.rows[index].operation.value;
@@ -120,7 +123,7 @@ export function verifiedStores(api, code, literal, inputs, env) {
                 const call =
                     api.variantTarget(op.target) === "Instance"
                         ? env.invoke(op.target.value, values)
-                        : { returned: machine(op.target, values) };
+                        : { returned: machine(api, env, op.target, values) };
                 if ("raised" in call) {
                     return route(index, "failed", call);
                 }

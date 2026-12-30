@@ -53,7 +53,7 @@ function calls(api, events, plan) {
 
 function handle(api, emission, action) {
     const { event, group, signal, how } = action;
-    api.emissionHandle(emission, event, group.representative, group, signal, how);
+    api.emissionGroup(emission, event, group, signal, how);
 }
 
 export async function sequentialCoverage(api) {
@@ -142,7 +142,7 @@ export async function reachableEmission(api) {
         const record = api.openEmission(body, plan);
         const how = "native";
         for (const group of [null, api.nativeGroups(plan, event)[0]]) {
-            assert.throws(() => api.emissionHandle(record, event, 0, group, "completed", how), /Unreachable emission/);
+            assert.throws(() => api.emissionGroup(record, event, group, "completed", how), /Unreachable emission/);
         }
         const actions = calls(api, events, plan);
         const last = actions.find(a => a.signal !== "completed" || a.how === "impossible");
@@ -273,18 +273,15 @@ export async function emissionCoverage(api) {
                 " row 0",
         );
         assert.throws(() => api.checkEmission(omitted), expected);
-        assert.throws(
-            () => api.emissionHandle(kept, clear, 0, null, "replacement", "impossible"),
-            /Invalid disposition/,
-        );
-        assert.throws(() => api.emissionHandle(kept, clear, 0, null, "failed", "written"), /Absent emission signal/);
-        assert.throws(() => api.emissionHandle(kept, clear, 1, null, "replacement", "written"), /Invalid emission row/);
+        assert.throws(() => api.emissionHandle(kept, clear, 0, "replacement", "impossible"), /Invalid disposition/);
+        assert.throws(() => api.emissionHandle(kept, clear, 0, "failed", "written"), /Absent emission signal/);
+        assert.throws(() => api.emissionHandle(kept, clear, 1, "replacement", "written"), /Invalid emission row/);
         const foreign = all.find(action => action.event !== clear).group;
         assert.throws(
-            () => api.emissionHandle(kept, clear, 0, foreign, "replacement", "written"),
+            () => api.emissionGroup(kept, clear, foreign, "replacement", "written"),
             /Foreign emission group/,
         );
-        api.emissionHandle(omitted, clear, 0, null, "replacement", "written");
+        api.emissionHandle(omitted, clear, 0, "replacement", "written");
         api.checkEmission(omitted);
     }
     const other = await subject(api, "failure/results/waiting", "replace-during-return", rows =>
@@ -299,7 +296,7 @@ export async function emissionCoverage(api) {
     const native = api.openEmission(other.body, plan);
     for (const action of grouped) {
         if (action === shared) {
-            api.emissionHandle(native, action.event, action.group.representative, null, action.signal, action.how);
+            api.emissionHandle(native, action.event, action.group.representative, action.signal, action.how);
         } else {
             handle(api, native, action);
         }

@@ -244,9 +244,7 @@ const families = new Map([
 
 // Each name is allocated on first use, before descending into a row. Back
 // edges, repeated paths and alternate contexts reuse a name, never a subtree.
-export function bodyText(api, body) {
-    const plan = api.textCleanup(body);
-    assert.equal(plan.owner.serial, body.owner.serial);
+function renderer(api, body) {
     const ids = new Map([...families.keys()].map(k => [k, new Map()]));
     const queue = [];
     function ref(kind, id) {
@@ -308,6 +306,13 @@ export function bodyText(api, body) {
         return "{" + fields.map(([key, item]) => key + "=" + render(item, schema[kind]?.[key])).join(" ") + "}";
     }
 
+    return { ids, queue, ref, render };
+}
+
+export function bodyText(api, body) {
+    const plan = api.textCleanup(body);
+    assert.equal(plan.owner.serial, body.owner.serial);
+    const { ids, queue, ref, render } = renderer(api, body);
     const { id, number, domain, definition, form, signature, root, canSuspend, initial, cost, taskLoss } = body;
     const lines = [
         "body " +

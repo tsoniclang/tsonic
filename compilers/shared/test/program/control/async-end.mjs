@@ -96,12 +96,14 @@ export function closePermission(api) {
     ]) {
         assert.equal(api.variantOutcome(path), "Path");
         const ends = [];
-        followCleanup(api, plan, path.value.transfer.entry, null, end => {
-            const binding = api.textBinding(body, end.value.root.value.position);
-            if (binding.name === "it") {
-                ends.push(end.mayWait);
-            }
-            return null;
+        followCleanup(api, plan, path.value.transfer.entry, null, {
+            end(work) {
+                const binding = api.textBinding(body, work.value.root.value.position);
+                if (binding.name === "it") {
+                    ends.push(work.mayWait);
+                }
+                return null;
+            },
         });
         assert.deepEqual(ends, [expected]);
     }

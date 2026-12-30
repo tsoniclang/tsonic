@@ -70,9 +70,11 @@ export async function partialConstructor(api) {
     const failed = action(api, cleanup, key).failure;
     for (const failField of [false, true]) {
         const ended = [];
-        const result = followCleanup(api, cleanup, failed.entry, "range", work => {
-            ended.push(work.value);
-            return failField && ended.length === 1 ? "field" : null;
+        const result = followCleanup(api, cleanup, failed.entry, "range", {
+            end: work => {
+                ended.push(work.value);
+                return failField && ended.length === 1 ? "field" : null;
+            },
         });
         assert.equal(result, failField ? "field" : "range");
         assert.equal(ended.length, 2);
@@ -109,9 +111,11 @@ export async function listOperations(api) {
     const finish = api.textStatement(take, take.root);
     const outcome = api.eventAt(finish.events[finish.kind.value.fallthrough.phase], 0);
     const ends = [];
-    followCleanup(api, api.textCleanup(take), outcome.left.value.transfer.entry, null, work => {
-        ends.push(work.value.root.value);
-        return "popped";
+    followCleanup(api, api.textCleanup(take), outcome.left.value.transfer.entry, null, {
+        end: work => {
+            ends.push(work.value.root.value);
+            return "popped";
+        },
     });
     assert.deepEqual(ends, [last.binding]);
 }

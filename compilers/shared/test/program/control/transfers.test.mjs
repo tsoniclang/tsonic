@@ -743,8 +743,10 @@ test("a saved predicate ends its temporary at handoff before either branch", () 
             );
             assert.equal(temporary.length, 1);
             assert.equal(temporary[0].enter, null);
-            followCleanup(api, plan, finish.entry, null, work => {
-                ended.push(work.value.root.value);
+            followCleanup(api, plan, finish.entry, null, {
+                end: work => {
+                    ended.push(work.value.root.value);
+                },
             });
             assert.deepEqual(ended, [stamp]);
             const decision = body.event(test.decision);

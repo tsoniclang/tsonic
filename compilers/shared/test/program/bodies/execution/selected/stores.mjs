@@ -1,41 +1,8 @@
 import assert from "node:assert/strict";
 import { followCleanup } from "./cleanup.mjs";
 
-// Follow children, events and projected cleanup, never operation positions.
-export function selectedStores(api, body, literal, inputs, env) {
-    const cleanup = api.textCleanup(body);
-    const bindings = new Map(body.signature.parameters.map((ref, i) => [ref.position, inputs[i]]));
-    function binding(root) {
-        assert.equal(api.variantRoot(root), "BindingRef");
-        return root.value;
-    }
-    function read(ref) {
-        assert.ok(bindings.has(ref.position), "uninitialized binding " + ref.position);
-        return bindings.get(ref.position);
-    }
-    function write(ref, value) {
-        const { name } = api.textBinding(body, ref.position);
-        if (name && bindings.has(ref.position)) {
-            env.install(name);
-        }
-        if (value?.items && name) {
-            value.name = name;
-        }
-        bindings.set(ref.position, value);
-    }
-
-    function follow(key, result, pending = null) {
-        return followCleanup(
-            api,
-            cleanup,
-            key,
-            result,
-            work => env.end(read(binding(work.value.root)), work.type, work.hook),
-            pending === null ? null : { ...pending, write },
-        );
-    }
-
-    function expression(use) {
+function storeExpressions(api, body, literal, env, { binding, read, follow }) {
+    return function expression(use) {
         const { kind, events } = api.textExpression(body, use.expression);
         const op = kind.value;
         const variant = api.variantExpression(kind);
@@ -92,8 +59,40 @@ export function selectedStores(api, body, literal, inputs, env) {
             default:
                 assert.fail("unexpected store expression " + variant);
         }
+    };
+}
+
+// Follow children, events and projected cleanup, never operation positions.
+export function selectedStores(api, body, literal, inputs, env) {
+    const cleanup = api.textCleanup(body);
+    const bindings = new Map(body.signature.parameters.map((ref, i) => [ref.position, inputs[i]]));
+    function binding(root) {
+        assert.equal(api.variantRoot(root), "BindingRef");
+        return root.value;
+    }
+    function read(ref) {
+        assert.ok(bindings.has(ref.position), "uninitialized binding " + ref.position);
+        return bindings.get(ref.position);
+    }
+    function write(ref, value) {
+        const { name } = api.textBinding(body, ref.position);
+        if (name && bindings.has(ref.position)) {
+            env.install(name);
+        }
+        if (value?.items && name) {
+            value.name = name;
+        }
+        bindings.set(ref.position, value);
     }
 
+    function follow(key, result, pending = null) {
+        return followCleanup(api, cleanup, key, result, {
+            end: work => env.end(read(binding(work.value.root)), work.type, work.hook),
+            pending: pending === null ? null : { ...pending, write },
+        });
+    }
+
+    const expression = storeExpressions(api, body, literal, env, { binding, read, follow });
     function statement(ref) {
         const { kind, events } = api.textStatement(body, ref);
         const op = kind.value;

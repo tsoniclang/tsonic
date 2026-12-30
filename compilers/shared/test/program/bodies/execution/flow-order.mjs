@@ -152,7 +152,7 @@ export async function compareWaitingReturns(api) {
             trace.push(name(work.value.root.value));
             return null;
         };
-        assert.equal(followCleanup(api, cleanup, completed.value.transfer.entry, null, end), null);
+        assert.equal(followCleanup(api, cleanup, completed.value.transfer.entry, null, { end }), null);
         traces.push(trace);
     }
     assert.deepEqual(results[0], results[1]);

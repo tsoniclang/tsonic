@@ -29,7 +29,11 @@ export class Failures {
     body(number: uint32): boolean {
         design();
     }
-    /** [lld] For closed callables count only the selected owned captures and any explicit hook. */
+    /** [lld]
+     * For a closed callable or interface propagate failure from its
+     * selected owned captures or implementations. Keep explicit hooks
+     * and unknown external release failures.
+     */
     release(type: TypeId): boolean {
         design();
     }

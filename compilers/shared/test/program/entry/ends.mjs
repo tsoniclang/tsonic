@@ -22,11 +22,93 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
         );
     }
 
+    interfaceEnds(client, compile, types, range);
     environmentEnds(client, compile, range);
     captureEnds(client, compile, range);
     callableDuties(client, compile, checkDuties, closures);
     ownedEnds(client, compile, types, range);
     exportedEnds(client, compile, range);
+}
+
+function interfaceEnds(client, compile, types, range) {
+    test("private interface ends follow selected owned implementations, foreign inputs stay dynamic", () => {
+        const api = client();
+        const assembly = compile({
+            "entry.ts": `
+            interface Shape { area(): int32; }
+            class Square implements Shape {
+                n: int32;
+                constructor(n: int32) { this.n = n; }
+                area(): int32 { return this.n * this.n; }
+            }
+            class File implements Shape {
+                constructor() {}
+                area(): int32 { return 1; }
+                @drop close(this: mut<File>): void {}
+            }
+            class Broken implements Shape {
+                task: Task<void>;
+                constructor(task: owned<Task<void>>) { this.task = move(task); }
+                area(): int32 { return 2; }
+            }
+            function value(x: Shape): int32 { return x.area(); }
+            function consume(x: owned<Shape>): int32 { return x.area(); }
+            export function measure(n: int32): int32 { const s = new Square(n); return value(s); }
+            export function read(): int32 { const f = new File(); return value(f); }
+            export function plain(): int32 { return consume(new Square(3)); }
+            export function held(): int32 { return consume(new File()); }
+            export function failed(task: owned<Task<void>>): int32 { return consume(new Broken(move(task))); }
+            export function given(x: owned<Shape>): int32 { return consume(move(x)); }
+            export function unrelated(): int32 { return 0; }
+            `,
+        });
+        const { program } = assembly;
+        const ids = types(program);
+        const entries = [...api.programEntries(program)].map(row => row.name);
+        const consumer = range(api.instanceCount(program)).find(i => api.instanceText(program, i) === "consume");
+        assert.notEqual(consumer, undefined);
+        function selected(...names) {
+            const choices = names.map(name => entries.indexOf(name));
+            assert.ok(choices.every(i => i >= 0));
+            return choices.length === 1 ? api.reachOf(assembly, choices[0]) : api.reachBoth(assembly, ...choices);
+        }
+        function release(chosen, type, retain = null) {
+            assert.ok(ids.has(type), type);
+            assert.ok(retain === null || ids.has(retain), retain);
+            return [...api.releaseFacts(program, chosen, ids.get(type), retain === null ? null : ids.get(retain))];
+        }
+        // Observable work, physical work including writer retention, failure.
+        const silent = [false, false, false];
+        const total = [true, true, false];
+        const fallible = [true, true, true];
+        const measured = selected("measure");
+        assert.deepEqual(release(measured, "Shape"), silent);
+        assert.deepEqual(release(measured, "Square"), silent);
+        const borrowed = selected("read");
+        assert.deepEqual(release(borrowed, "File"), total);
+        assert.deepEqual(release(borrowed, "Shape"), silent);
+        const plain = selected("plain");
+        assert.deepEqual(release(plain, "Shape"), silent);
+        assert.deepEqual(release(plain, "Shape", "Square"), [false, true, false]);
+        assert.deepEqual(release(plain, "Shape", "File"), silent);
+        assert.deepEqual(release(selected("unrelated"), "Shape"), fallible);
+        for (const names of [["held"], ["plain", "held"], ["held", "plain"]]) {
+            assert.deepEqual(release(selected(...names), "Shape"), total, names.join(", "));
+        }
+        for (const names of [["failed"], ["held", "failed"], ["given"], ["given", "plain"]]) {
+            assert.deepEqual(release(selected(...names), "Shape"), fallible, names.join(", "));
+        }
+        // The whole-program end remains visible. Only the selected action is reduced.
+        assert.deepEqual(
+            [...api.selectedEnd(program, plain, consumer, false)],
+            [false, false, false, true, false, false],
+        );
+        assert.deepEqual([...api.selectedEnd(program, plain, consumer, true)], [false, true, false, true, true, false]);
+        assert.deepEqual(
+            [...api.selectedEnd(program, selected("held"), consumer, false)],
+            [false, true, false, true, true, false],
+        );
+    });
 }
 
 function environmentEnds(client, compile, range) {

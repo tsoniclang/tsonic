@@ -73,6 +73,82 @@ export function compareBrokerIntervals(api, body) {
     assert.deepEqual(names, ["notifications", "pending"]);
 }
 
+function selectedExchanges(api, cleanup, rows, name, contexts) {
+    const stores = new Map();
+    for (const row of rows) {
+        if (api.variantStatement(row.kind) !== "Store") {
+            continue;
+        }
+        const op = row.kind.value;
+        const base = op.place.place;
+        if (!base || base.path.length || api.variantRoot(base.root) !== "BindingRef") {
+            continue;
+        }
+        const destination = base.root.value;
+        const id = name(destination);
+        if (id !== "notifications" && id !== "pending") {
+            continue;
+        }
+        const answers = contexts(row, op.replace);
+        assert.equal(answers.length, 1);
+        const key = answers[0].replacement;
+        const installation = cleanup.entries[key.position].install;
+        assert.deepEqual(installation.destination, base);
+        assert.deepEqual(installation.at, op.install);
+        assert.ok(!stores.has(id));
+        stores.set(id, { destination, key, at: op.install, input: op.value });
+    }
+    assert.deepEqual([...stores.keys()], ["pending", "notifications"]);
+    assert.notDeepEqual(stores.get("pending").key, stores.get("notifications").key);
+
+    return stores;
+}
+
+function finalizerNotification(api, cleanup, protectedStatement, statement, contexts) {
+    const finalizerRow = statement(protectedStatement.finalizer);
+    const finalizer = finalizerRow.kind.value;
+    // Enter using the destination index, then resolve each later event
+    // against that active chain. The two normal arrivals resume at the
+    // same point but owe different continuations.
+    const enter = finalizerRow.events[finalizer.enter.phase];
+    const finish = finalizerRow.events[finalizer.fallthrough.phase];
+    // All waits enter alike. Only the failed wait still owes both
+    // outer ends on resumption. The two normal exits share local work.
+    assert.deepEqual(api.nativeGroups(cleanup, enter), [{ representative: 0, indices: [0, 1, 2] }]);
+    assert.deepEqual(api.nativeGroups(cleanup, finish), [
+        { representative: 0, indices: [0, 2] },
+        { representative: 1, indices: [1] },
+    ]);
+    const indices = new Set();
+    for (const [i, row] of contexts(finalizerRow, finalizer.enter).entries()) {
+        const active = api.eventAt(enter, i).context;
+        assert.deepEqual(active, row.context);
+        assert.equal(api.eventIndex(enter, active), i);
+        const index = api.eventIndex(finish, active);
+        assert.deepEqual(api.eventAt(finish, index).context, active);
+        indices.add(index);
+    }
+    assert.equal(indices.size, contexts(finalizerRow, finalizer.fallthrough).length);
+    const normal = contexts(finalizerRow, finalizer.fallthrough)
+        .map(row => row.context.waiting[0])
+        .filter(wait => api.variantReason(wait.pending.reason) === "Normal");
+    assert.equal(normal.length, 2);
+    for (const wait of normal) {
+        assert.deepEqual(wait.resume[0].value, protectedStatement.after);
+    }
+    const protectedRow = statement(protectedStatement.after.node.value);
+    const completed = contexts(protectedRow, protectedStatement.after);
+    assert.equal(completed.length, 1);
+    assert.ok(completed[0].completed.value.transfer.crossed.length > 0);
+    const traversal = finalizer.children.map(statement).find(row => api.variantStatement(row.kind) === "Traversal");
+    const testEvent = traversal.events.find(event => api.phaseName(event.phase) === "Test");
+    assert.ok(testEvent);
+    assert.deepEqual(api.nativeGroups(cleanup, testEvent), [{ representative: 0, indices: [0, 1, 2] }]);
+    const notify = statement(statement(traversal.kind.value.body).kind.value.children[0]);
+
+    return notify;
+}
+
 function selectedRoutes(api, body) {
     const cleanup = api.textCleanup(body);
     const statement = ref => api.textStatement(body, ref);
@@ -128,32 +204,7 @@ function selectedRoutes(api, body) {
         assert.equal(node.kind.value.target.fails, paths.length > 0);
         return paths;
     }
-    const stores = new Map();
-    for (const row of rows) {
-        if (api.variantStatement(row.kind) !== "Store") {
-            continue;
-        }
-        const op = row.kind.value;
-        const base = op.place.place;
-        if (!base || base.path.length || api.variantRoot(base.root) !== "BindingRef") {
-            continue;
-        }
-        const destination = base.root.value;
-        const id = name(destination);
-        if (id !== "notifications" && id !== "pending") {
-            continue;
-        }
-        const answers = contexts(row, op.replace);
-        assert.equal(answers.length, 1);
-        const key = answers[0].replacement;
-        const installation = cleanup.entries[key.position].install;
-        assert.deepEqual(installation.destination, base);
-        assert.deepEqual(installation.at, op.install);
-        assert.ok(!stores.has(id));
-        stores.set(id, { destination, key, at: op.install, input: op.value });
-    }
-    assert.deepEqual([...stores.keys()], ["pending", "notifications"]);
-    assert.notDeepEqual(stores.get("pending").key, stores.get("notifications").key);
+    const stores = selectedExchanges(api, cleanup, rows, name, contexts);
     const initialMap = declarations.find(
         row => api.variantStatement(row.kind) === "Declare" && name(row.kind.value.binding) === "notifications",
     );
@@ -168,46 +219,7 @@ function selectedRoutes(api, body) {
     const handler = inside.failed.value.transfer.arrival.value;
     assert.deepEqual(handler.handler, protectedStatement.handler.body);
     assert.deepEqual(handler.error, protectedStatement.handler.error);
-    const finalizerRow = statement(protectedStatement.finalizer);
-    const finalizer = finalizerRow.kind.value;
-    // Enter using the destination index, then resolve each later event
-    // against that active chain. The two normal arrivals resume at the
-    // same point but owe different continuations.
-    const enter = finalizerRow.events[finalizer.enter.phase];
-    const finish = finalizerRow.events[finalizer.fallthrough.phase];
-    // All waits enter alike. Only the failed wait still owes both
-    // outer ends on resumption. The two normal exits share local work.
-    assert.deepEqual(api.nativeGroups(cleanup, enter), [{ representative: 0, indices: [0, 1, 2] }]);
-    assert.deepEqual(api.nativeGroups(cleanup, finish), [
-        { representative: 0, indices: [0, 2] },
-        { representative: 1, indices: [1] },
-    ]);
-    const indices = new Set();
-    for (const [i, row] of contexts(finalizerRow, finalizer.enter).entries()) {
-        const active = api.eventAt(enter, i).context;
-        assert.deepEqual(active, row.context);
-        assert.equal(api.eventIndex(enter, active), i);
-        const index = api.eventIndex(finish, active);
-        assert.deepEqual(api.eventAt(finish, index).context, active);
-        indices.add(index);
-    }
-    assert.equal(indices.size, contexts(finalizerRow, finalizer.fallthrough).length);
-    const normal = contexts(finalizerRow, finalizer.fallthrough)
-        .map(row => row.context.waiting[0])
-        .filter(wait => api.variantReason(wait.pending.reason) === "Normal");
-    assert.equal(normal.length, 2);
-    for (const wait of normal) {
-        assert.deepEqual(wait.resume[0].value, protectedStatement.after);
-    }
-    const protectedRow = statement(protectedStatement.after.node.value);
-    const completed = contexts(protectedRow, protectedStatement.after);
-    assert.equal(completed.length, 1);
-    assert.ok(completed[0].completed.value.transfer.crossed.length > 0);
-    const traversal = finalizer.children.map(statement).find(row => api.variantStatement(row.kind) === "Traversal");
-    const testEvent = traversal.events.find(event => api.phaseName(event.phase) === "Test");
-    assert.ok(testEvent);
-    assert.deepEqual(api.nativeGroups(cleanup, testEvent), [{ representative: 0, indices: [0, 1, 2] }]);
-    const notify = statement(statement(traversal.kind.value.body).kind.value.children[0]);
+    const notify = finalizerNotification(api, cleanup, protectedStatement, statement, contexts);
     const branch = declarations.find(row => api.variantStatement(row.kind) === "Branch").kind.value;
     const posts = expression(expression(branch.test).kind.value.right).kind.value.left;
     const routes = {
@@ -240,27 +252,13 @@ function selectedRoutes(api, body) {
                 return run.release(name(work.value.root.value));
             };
             const pending = store && { ...store, write: destination => run.install(name(destination)) };
-            const result = followCleanup(api, cleanup, key, incoming, end, pending);
+            const result = followCleanup(api, cleanup, key, incoming, { end, pending });
             return run.result(result);
         });
     };
 }
 
-function proofRoutes(code, names) {
-    const { body, facts } = code;
-    const { rows } = body;
-    const positions = run => rows.pool.positions.rows.slice(run.first, run.first + run.count);
-    const name = place => rows.slots.rows[rows.places.rows[place.position].root.value.position].name?.text;
-    const operation = i => rows.operations.rows[i].operation.value;
-    const routes = { pending: [], notifications: [], lock: [], unlocked: [], posts: [], callback: [], finish: [] };
-    const root = positions(body.root);
-    const last = root.at(-1);
-    assert.ok(operation(last).exit);
-    const protectedBlock = root
-        .map(operation)
-        .flatMap(op => (op.body ? positions(op.body).map(operation) : []))
-        .find(op => op.finalizer);
-    const finalizer = protectedBlock.finalizer;
+function notificationCalls(finalizer, positions, operation) {
     const notifications = [];
     function calls(run) {
         for (const i of positions(run)) {
@@ -284,6 +282,25 @@ function proofRoutes(code, names) {
     }
     calls(finalizer.body);
     assert.ok(notifications.length);
+
+    return notifications;
+}
+
+function proofRoutes(code, names) {
+    const { body, facts } = code;
+    const { rows } = body;
+    const positions = run => rows.pool.positions.rows.slice(run.first, run.first + run.count);
+    const name = place => rows.slots.rows[rows.places.rows[place.position].root.value.position].name?.text;
+    const operation = i => rows.operations.rows[i].operation.value;
+    const routes = { pending: [], notifications: [], lock: [], unlocked: [], posts: [], callback: [], finish: [] };
+    const root = positions(body.root);
+    const last = root.at(-1);
+    assert.ok(operation(last).exit);
+    const protectedBlock = root
+        .map(operation)
+        .flatMap(op => (op.body ? positions(op.body).map(operation) : []))
+        .find(op => op.finalizer);
+    const notifications = notificationCalls(protectedBlock.finalizer, positions, operation);
     const at = key => facts.routes.rows[key.position];
     const action = key => facts.actions.rows[key.position];
     const release = work => facts.releases.rows[work.step.position];

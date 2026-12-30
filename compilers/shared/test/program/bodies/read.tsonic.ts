@@ -9,6 +9,7 @@ import {
     type Binding,
     type Emission,
     type Signal,
+    type Disposition,
     signalCompleted,
     signalFailed,
     signalLeft,
@@ -171,21 +172,22 @@ export function emissionReplacing(name: string): boolean {
     return emissionSignal(name).replacing();
 }
 
-export function emissionHandle(
+function emissionDisposition(how: string): Disposition {
+    return how === "written" ? writtenSignal : how === "native" ? nativeSignal : impossibleSignal;
+}
+
+export function emissionHandle(record: mut<Emission>, event: Event, index: uint32, name: string, how: string): void {
+    record.handle(event, index, emissionSignal(name), emissionDisposition(how));
+}
+
+export function emissionGroup(
     record: mut<Emission>,
     event: Event,
-    index: uint32,
-    group: NativeGroup | null,
+    group: NativeGroup,
     name: string,
     how: string,
 ): void {
-    const signal = emissionSignal(name);
-    const disposition = how === "written" ? writtenSignal : how === "native" ? nativeSignal : impossibleSignal;
-    if (group !== null) {
-        record.handle(event, group, signal, disposition);
-    } else {
-        record.handle(event, index, signal, disposition);
-    }
+    record.handle(event, group, emissionSignal(name), emissionDisposition(how));
 }
 
 export function emissionLabels(
