@@ -13,6 +13,7 @@ import {
     backingOwner,
     settle,
     called,
+    partName,
 } from "./places.js";
 import { checkedOperation, complete, checkAt } from "../statements/exits.js";
 import { decide } from "../frame/signals.js";
@@ -712,6 +713,7 @@ function writeConstruct(
     }
     const collection = kind.same(kindArray) || kind.same(kindList);
     let fields = new IdList<Expression>();
+    const before = frame.unfinishedParts();
     if (collection) {
         const value = filled(frame, type);
         settle(reading, frame, node.receiver, value);
@@ -728,7 +730,9 @@ function writeConstruct(
             if (collection) {
                 installField(reading, frame, node.receiver, part, value);
             } else {
-                recordField(frame, type, part, value, fields);
+                const last = i + 1 === rowCount(node.parts);
+                const item = last ? value : partName(reading, frame, node.receiver, part.position, value);
+                recordField(frame, type, part, item, fields);
                 complete(reading, frame, part.install);
             }
         } else if (is<AppendRange<Use>>(part)) {
@@ -758,7 +762,8 @@ function writeConstruct(
                 if (item === null) {
                     return null;
                 }
-                recordField(frame, type, field, item, fields);
+                const named = partName(reading, frame, node.receiver, field.position, item);
+                recordField(frame, type, field, named, fields);
                 complete(reading, frame, field.install);
             }
         }
@@ -767,6 +772,7 @@ function writeConstruct(
     if (collection) {
         return frame.local(node.receiver);
     }
+    frame.finishParts(before);
     return newObject(frame.link, type, move(fields));
 }
 

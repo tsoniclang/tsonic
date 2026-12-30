@@ -1,17 +1,3 @@
-reader/packages/pointers/src/index.rs	Pointer	pub struct Pointer<T>(*mut T);
-reader/packages/pointers/src/index.rs	copyPrefix	pub unsafe fn copyPrefix<T>(target: Pointer<T>, source: Pointer<T>, count: u32) {
-reader/packages/pointers/src/index.rs	copyPrefix	unsafe { source.0.copy_to_nonoverlapping(target.0, count as usize) };
-reader/packages/pointers/src/index.rs	freeBlock	pub unsafe fn freeBlock<T>(first: Pointer<T>, count: u32) {
-reader/packages/pointers/src/index.rs	freeBlock	unsafe { dealloc(first.0.cast(), layout) };
-reader/packages/pointers/src/index.rs	heapAllocate	let block = unsafe { alloc(layout) };
-reader/packages/pointers/src/index.rs	interior_offset	unsafe {
-reader/packages/pointers/src/index.rs	move_prefix_and_free_original_size	unsafe {
-reader/packages/pointers/src/index.rs	offset	Self(unsafe { self.0.offset(delta as isize) })
-reader/packages/pointers/src/index.rs	offset	pub unsafe fn offset(self, delta: i64) -> Self {
-reader/packages/pointers/src/index.rs	read	pub unsafe fn read(self) -> T { unsafe { self.0.read() } }
-reader/packages/pointers/src/index.rs	view	pub unsafe fn view<'a, T>(first: Pointer<T>, count: u32) -> &'a [T] {
-reader/packages/pointers/src/index.rs	view	unsafe { std::slice::from_raw_parts(first.0, count as usize) }
-reader/packages/pointers/src/index.rs	write	pub unsafe fn write(self, value: T) { unsafe { self.0.write(value) } }
 test/command/command.test.mjs	render	#[doc(hidden)] #[unsafe(export_name="occupied")] fn private() {}
 test/command/command.test.mjs	render	#[unsafe(no_mangle)] pub extern "C" fn exposed() {}
 test/command/manifest.test.mjs	inspectionProject	const source = "/// # Safety\n/// Call on the main thread.\npub unsafe fn restricted() {}";

@@ -10,12 +10,6 @@ const { constants, parse } = await import(new URL("./declarations.ts", shared));
 
 const approved = [
     [
-        "reader/packages/simd/src/vector.rs",
-        184,
-        "f5695d858a7d31ca3041c421c4252f680d7e9db952837e5db13a269e3523fca1",
-        "Claude 511, Ada A-2901 and A-2902, Rust LLD 8. SIMD operations without raw access.",
-    ],
-    [
         "reader/tool.rs",
         916,
         "1a8ce101d39db4be1b64fdc3d00cde1a568d7cedf8e1a8e9451a4973d599f6a3",
@@ -192,7 +186,6 @@ const approved = [
 ];
 
 const remaining = [
-    ["reader/packages/pointers/src/index.rs", 101, "296e70456884348bce5b4602483bcd2fe1f5c1ec60d14cd8e35d6c3d70ed5ad4"],
     ["reader/workspace.rs", 140, "e073da5296d3aeea65bb9804fc84d299e1a34e5ce674526e19650676a0b149ab"],
     ["runtime/collections/list.rs", 211, "811b7f7840280867e804237aa3e506dacbb604262c22bc2625b2af3b6c214c65"],
     ["runtime/sharing/atomic.rs", 47, "d2793abcb921b2a102536e60be4e95c6babc7a42cb6d1dc1d5a4423256c6e5ec"],

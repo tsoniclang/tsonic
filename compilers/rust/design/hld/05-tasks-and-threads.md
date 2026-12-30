@@ -520,3 +520,7 @@ with a surviving weak right, repeated and abandoned callbacks, and deep
 recursive release after failure. Verify order, counts, output and
 failure sites. An unlisted operation, a missing forbidden root or an
 attempt to weaken the lint fails the check.
+
+### Recursive async functions
+
+A Rust future contains the futures that it awaits. When caller and callee have the same Selection.frameCircle, the call is written `Box::pin(down(n - 1)).await`. Every other direct call stays in the frame of its caller.

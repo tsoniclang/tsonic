@@ -129,3 +129,14 @@ export function called(
 ): ExpressionId {
     design();
 }
+
+/** [lld] Name a part with a planned release when a later part can fail. The object takes it from the name. */
+export function partName(
+    reading: Reading,
+    frame: mut<Frame>,
+    receiver: BindingRef,
+    position: uint32,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}

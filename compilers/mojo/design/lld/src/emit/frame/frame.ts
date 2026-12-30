@@ -107,6 +107,22 @@ export class Frame {
     fields: Uint32Vector;
     /** [lld] During the paused close, Resumption.outstanding denotes the child already consumed by the runtime close chain. */
     outstanding: BindingRef | null;
+    /** [lld] The name of a part of an object under construction, or null. Read by selectPlace at the first field. */
+    unfinished(root: BindingRef, field: uint32): ExpressionId | null {
+        design();
+    }
+    /** [lld] Name a part that an end can reach before the object is complete. */
+    buildPart(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): ExpressionId {
+        design();
+    }
+    /** [lld] The mark that finishParts returns to. Constructions nest, so the parts form a stack. */
+    unfinishedParts(): uint32 {
+        design();
+    }
+    /** [lld] Called when the object has all of its parts. Its own name reaches them from here on. */
+    finishParts(this: mut<Frame>, first: uint32): void {
+        design();
+    }
     /** [lld] Reserve native storage for an as yet unnamed local. Inputs, aliases, activation fields and previously allocated locals already have homes. */
     reserve(this: mut<Frame>, id: BindingRef): boolean {
         design();

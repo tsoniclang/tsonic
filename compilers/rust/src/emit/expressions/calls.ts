@@ -425,6 +425,26 @@ export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>
     return is<Task>(selection.body(index, call.target.domain).form) ? index : null;
 }
 
+// The frame of the callee would contain the frame of this body again.
+function ownCircle(page: Source, callee: uint32): boolean {
+    const own = page.body.id;
+    const selection: borrow<Selection> = page.layout.selection;
+    const index = is<Id<InstanceKey>>(own)
+        ? selection.facts.bodies.instance(own)
+        : is<Id<ClosureKey>>(own)
+          ? selection.facts.bodies.closure(own)
+          : null;
+    const circle = index === null ? null : selection.frameCircle(index);
+    return circle !== null && circle === selection.frameCircle(callee);
+}
+
+function pinned(frame: mut<Frame>, value: ExpressionId): ExpressionId {
+    let inputs = new IdList<Expression>();
+    inputs.append(value);
+    const run = frame.tree.expressions.run(inputs);
+    return frame.expression(new Builtin("std::boxed::Box::pin", run, false));
+}
+
 export function rawCall(
     frame: mut<Frame>,
     page: Source,
@@ -441,10 +461,13 @@ export function rawCall(
     }
     handoff(frame, page, call, values);
     const value = invoke(frame, page, call, target, values);
-    if (value === null || future) {
-        return value;
+    if (value === null) {
+        return null;
     }
     const producer = taskBody(frame, page, call);
+    if (future) {
+        return producer !== null && ownCircle(page, producer) ? pinned(frame, value) : value;
+    }
     let result: ExpressionId = value;
     if (producer !== null) {
         const selected = page.layout.selection.body(producer, call.target.domain);

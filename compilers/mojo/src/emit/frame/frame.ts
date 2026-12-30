@@ -149,6 +149,32 @@ export class Frame {
     private resumes: Uint32Vector;
     fields: Uint32Vector;
     outstanding: BindingRef | null;
+    // Holder, field and name of each part of the objects under construction, the innermost object last.
+    private unbuilt: Uint32Vector;
+
+    // The name of a part of an object that is not finished yet.
+    unfinished(root: BindingRef, field: uint32): ExpressionId | null {
+        for (let i = this.unbuilt.count(); i > 0; i -= 3) {
+            if (this.unbuilt.at(i - 3) === root.position && this.unbuilt.at(i - 2) === field) {
+                return new Id<Expression>(this.unbuilt.at(i - 1));
+            }
+        }
+        return null;
+    }
+    buildPart(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): ExpressionId {
+        const name = this.temporary(value, false);
+        this.unbuilt.append(root.position);
+        this.unbuilt.append(field);
+        this.unbuilt.append(name.position);
+        return name;
+    }
+    unfinishedParts(): uint32 {
+        return this.unbuilt.count();
+    }
+    // The object has all of its parts, and its own name reaches them from here on.
+    finishParts(this: mut<Frame>, first: uint32): void {
+        this.unbuilt.truncate(first);
+    }
 
     reserve(this: mut<Frame>, id: BindingRef): boolean {
         const position = id.position;
@@ -272,6 +298,7 @@ export class Frame {
         this.scopes = zeros(body.canSuspend ? rowCount(cleanup.regions) : 0);
         this.declarations = createList<List<LocalDeclaration>>();
         this.starts = new Uint32Vector(0xffff_ffff);
+        this.unbuilt = new Uint32Vector(0xffff_ffff);
         this.destinations = new PairIndex();
         this.nodes = new PairIndex();
         this.constants = new PairIndex();

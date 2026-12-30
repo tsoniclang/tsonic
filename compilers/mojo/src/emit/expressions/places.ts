@@ -68,7 +68,8 @@ export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location
     for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
         const step = rowAt(place.path, i);
         if (is<FieldPath>(step)) {
-            selected = projectField(frame, type, step.index, selected);
+            const part = i === 0 && is<BindingRef>(root) ? frame.unfinished(root, step.index) : null;
+            selected = part ?? projectField(frame, type, step.index, selected);
             if (!reading.program.types.kind(type).same(kindArray) && !reading.program.types.kind(type).same(kindList)) {
                 const mode = fieldAt(reading.program, type, step.index).content;
                 borrowed = !mode.owned() && !mode.mutable();
@@ -171,7 +172,7 @@ function staysPlace(reading: Reading, frame: Frame, id: BindingRef, value: Expre
     const row = reading.body.binding(id);
     const form = frame.link.tree.form(value);
     return (
-        !row.mutable &&
+        (row.declaration === null || !row.mutable) &&
         frame.outer.at(id.position) === 0 &&
         !frame.link.inDevice() &&
         (form.followed || form.projection !== null)
@@ -491,4 +492,26 @@ export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: 
     }
     const form = loanForm(reading.program, source, false);
     return lentValue(frame.link, source, form, value);
+}
+
+// A later part can fail, and the end of the unfinished object then takes this part by its own name.
+export function partName(
+    reading: Reading,
+    frame: mut<Frame>,
+    receiver: BindingRef,
+    position: uint32,
+    value: ExpressionId,
+): ExpressionId {
+    const home = reading.body.binding(receiver);
+    const field = fieldAt(reading.program, home.type, position);
+    if (
+        !home.storage.partial ||
+        !field.content.owned() ||
+        !frame.link.layout.releasing.requiresPlan(field.type) ||
+        frame.packed(value) !== null
+    ) {
+        return value;
+    }
+    const name = frame.buildPart(receiver, position, value);
+    return take(frame.link.tree, name);
 }
