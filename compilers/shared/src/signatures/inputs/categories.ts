@@ -1,6 +1,6 @@
 // What a class of a library is: its category, and whether its values can be compared or go to other threads.
 import { StaticInput } from "../../types/formation/bounds.js";
-import { scalarChoices } from "../../types/formation/scalar-choices.js";
+import { vectorElements } from "./numeric-bounds.js";
 import { supportsPlain } from "../../types/relations/relations.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -296,7 +296,6 @@ export function checkClass(
             const input = types.bounds.domain(owner, 1);
             const extent = is<StaticInput>(input) ? input.domain : null;
             const element = types.parameterAt(owner, 0);
-            const choices = element === null ? null : scalarChoices(types, element);
             if (
                 count !== 2 ||
                 !category.same(categoryValue) ||
@@ -305,8 +304,8 @@ export function checkClass(
                 facts.encoded ||
                 bindings.fieldCount(owner) !== 0 ||
                 facts.equality ||
-                choices === null ||
-                !choices.numeric() ||
+                element === null ||
+                !vectorElements(types, element) ||
                 extent === null ||
                 !types.kind(extent).same(kindUInt32)
             ) {

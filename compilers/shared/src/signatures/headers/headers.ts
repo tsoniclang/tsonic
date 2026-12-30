@@ -43,7 +43,6 @@ import { endingTypes } from "../relations/growth.js";
 import type { Application, ConstructorUse } from "../inputs/kinds.js";
 import { checkConstructors } from "../relations/constructor-bounds.js";
 import { checkOperators, checkWrittenBounds } from "../relations/operator-bounds.js";
-import { declareNumbers } from "../inputs/numeric-bounds.js";
 import { declareLayouts, declareRecords } from "../inputs/origin-paths.js";
 import { typeOrder, type TypeStep } from "../../names/resolution/type-order.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -181,7 +180,7 @@ export class HeaderTasks {
         }
         expectDefaults(bindings, order, this.table);
         // Layouts need to know which parameters cannot contain loans.
-        if (!declareNumbers(bindings, order, this.table, reports) || !declareLayouts(bindings, this.table, reports)) {
+        if (!declareLayouts(bindings, this.table, reports)) {
             return false;
         }
         // The contract of an external operation asks which classes are copied.

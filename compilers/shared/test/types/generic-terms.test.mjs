@@ -32,6 +32,9 @@ test("a closed Pair<_, int32> template still requires opening", () => {
 test("a char contains one Unicode scalar regardless of its code unit width", () => {
     assert.equal(client.characters(), true);
 });
+test("the shared capability in two alternatives stays local to the subject", () => {
+    assert.equal(client.scopedRights(), true);
+});
 test("conditions retain their role when equality substitutes an interface", () => {
     assert.equal(client.equality(), true);
 });

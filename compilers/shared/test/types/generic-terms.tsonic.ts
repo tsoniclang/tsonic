@@ -3,7 +3,8 @@ import { IdList } from "../../src/base/identity/list.js";
 import { is, move, type uint32 } from "../../src/platform/core.js";
 import { rowCount } from "../../src/platform/list.js";
 import type { Declaration } from "../../src/names/declarations/declaration.js";
-import { domainUInt8, domainUInt32 } from "../../src/names/declarations/standard.js";
+import { CoreDeclaration } from "../../src/names/declarations/core.js";
+import { domainUInt8, domainUInt32, sendable, shareable, plainStorage } from "../../src/names/declarations/standard.js";
 import type { Node } from "../../src/syntax/nodes/node.js";
 import { ModuleKey } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
@@ -28,6 +29,8 @@ import { modeExact, convertingTo, NumericConversion } from "../../src/types/doma
 import { Request } from "../../src/types/rows/environments.js";
 import {
     Equal,
+    Capability,
+    Together,
     Claim,
     Either,
     noArguments,
@@ -38,7 +41,7 @@ import {
 } from "../../src/types/rows/type-rows.js";
 import { Apart, Blocked, match, Pattern } from "../../src/types/relations/matching.js";
 import { Substitutions } from "../../src/types/relations/substitution.js";
-import { implicitCopy, offersCopy } from "../../src/types/relations/relations.js";
+import { assumes, implicitCopy, offersCopy } from "../../src/types/relations/relations.js";
 
 const owner = new Id<Declaration>(0);
 const other = new Id<Declaration>(1);
@@ -111,6 +114,35 @@ export function scopes(): boolean {
         inherited.several() &&
         offersCopy(types, sibling, implicitCopy) &&
         !offersCopy(types, x, implicitCopy)
+    );
+}
+
+export function scopedRights(): boolean {
+    let types = new Types();
+    const x = types.parameter(owner, 0);
+    const send = types.predicate(
+        new Capability(new CoreDeclaration(new Id<CoreDeclaration>(0), "Send", sendable, "lang:capabilities")),
+    );
+    const sync = types.predicate(
+        new Capability(new CoreDeclaration(new Id<CoreDeclaration>(1), "Sync", shareable, "lang:capabilities")),
+    );
+    const plain = types.predicate(
+        new Capability(new CoreDeclaration(new Id<CoreDeclaration>(2), "Plain", plainStorage, "lang:capabilities")),
+    );
+    const bothTerms = types.list(pair(send, sync));
+    const both = types.predicate(new Together(bothTerms));
+    const otherArmTerms = types.list(pair(plain, send));
+    const otherArm = types.predicate(new Together(otherArmTerms));
+    const choiceTerms = types.list(pair(both, otherArm));
+    const choice = types.predicate(new Either(choiceTerms));
+    types.bounds.seal(null);
+    const local = subjectOf(types.bounds.enter(new Scope(other, null)), x);
+    types.bounds.assume(local, new Assumption(choice, node));
+    return (
+        assumes(types, local, sendable) &&
+        !assumes(types, x, sendable) &&
+        !assumes(types, local, shareable) &&
+        !assumes(types, local, plainStorage)
     );
 }
 

@@ -21,6 +21,7 @@ import {
     PlainCapability,
     plainStorage,
     TransferCapability,
+    ThreadCapability,
     copyable,
     implicitlyCopyable,
 } from "../../names/declarations/standard.js";
@@ -136,17 +137,24 @@ function direct(types: Types, type: TypeId, right: StorageRight): boolean {
     );
 }
 
-function carries(types: Types, predicate: TypeId, right: StorageRight): boolean {
+function carries(
+    types: Types,
+    predicate: TypeId,
+    right: CopyRequirement | PlainCapability | ThreadCapability,
+): boolean {
     const shape = types.at(predicate).shape;
     if (is<Capability>(shape)) {
         const meaning = shape.declaration.meaning;
+        if (is<ThreadCapability>(right)) {
+            return is<ThreadCapability>(meaning) && meaning.send === right.send;
+        }
         if (is<PlainCapability>(right)) {
             return is<PlainCapability>(meaning);
         }
         return is<TransferCapability>(meaning) && grantsTransfer(meaning, right.grant);
     }
     if (is<Equal>(shape)) {
-        return direct(types, shape.expected, right);
+        return !is<ThreadCapability>(right) && direct(types, shape.expected, right);
     }
     if (!is<Together | Either>(shape)) {
         return false;
@@ -169,6 +177,17 @@ function offers(types: Types, subject: Subject, right: StorageRight): boolean {
     if (!types.kind(type).open() && subjectScope(subject) === null) {
         return false;
     }
+    return assumes(types, subject, right);
+}
+
+// Project a guaranteed capability from lexical facts, including the elementary storage
+// grants. Structural thread derivation, trusted classes and method obligations stay in
+// signatures/types/threads.
+export function assumes(
+    types: Types,
+    subject: Subject,
+    right: CopyRequirement | PlainCapability | ThreadCapability,
+): boolean {
     const facts = types.bounds.conditions(subject);
     for (let i: uint32 = 0; i < rowCount(facts); i += 1) {
         if (carries(types, rowAt(facts, i).predicate, right)) {

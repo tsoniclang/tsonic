@@ -1,4 +1,3 @@
-import { IdList } from "../../base/identity/list.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
@@ -6,9 +5,9 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import { Field } from "../../syntax/nodes/declaration.js";
-import { kindNominal, kindRecord, kindVariable } from "../../types/domains/domains.js";
+import { kindNominal, kindRecord } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 import { FieldHeader } from "../types/publication.js";
 
@@ -68,13 +67,9 @@ export function shapeField(bindings: Bindings, headers: Headers, type: TypeId, n
     const types: borrow<Types> = headers.types();
     if (types.kind(type).same(kindRecord)) {
         const position = types.fieldPosition(type, name);
-        return position === null ? null : new ShapeField(position, types.argument(type, position));
-    }
-    if (types.kind(type).same(kindVariable)) {
-        const variable = types.variable(type);
-        const bound = types.bounds.shape(variable.declaration, variable.position);
-        const position = bound === null ? null : types.fieldPosition(bound, name);
-        return bound === null || position === null ? null : new ShapeField(null, types.argument(bound, position));
+        return position === null || !types.fieldAccess(type, position).owned()
+            ? null
+            : new ShapeField(position, types.argument(type, position));
     }
     if (!types.kind(type).same(kindNominal)) {
         return null;
@@ -95,44 +90,4 @@ export function shapeField(bindings: Bindings, headers: Headers, type: TypeId, n
         return new ShapeField(position, component);
     }
     return null;
-}
-
-// Whether the type has all fields of the record type, with exactly these types.
-export function hasShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): boolean {
-    const types: borrow<Types> = headers.types();
-    if (type.same(shape)) {
-        return true;
-    }
-    for (let position: uint32 = 0; position < types.recordNames(shape).count; position += 1) {
-        const field = shapeField(bindings, headers, type, types.fieldName(shape, position));
-        if (field === null || !field.type.same(types.argument(shape, position))) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// Whether a value of the type has the fields in any case: each member of a union has the shape.
-export function membersHaveShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): boolean {
-    const count = headers.types().memberCount(type);
-    for (let position: uint32 = 0; position < count; position += 1) {
-        const member = headers.types().member(type, position);
-        if (!hasShape(bindings, headers, member, shape)) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// The members of the type that have the shape, in their order.
-export function membersWithShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): IdList<TypeRow> {
-    let found = new IdList<TypeRow>();
-    const count = headers.types().memberCount(type);
-    for (let position: uint32 = 0; position < count; position += 1) {
-        const member = headers.types().member(type, position);
-        if (hasShape(bindings, headers, member, shape)) {
-            found.append(member);
-        }
-    }
-    return move(found);
 }
