@@ -58,9 +58,10 @@ export function enterCleanup(
     frame: mut<Frame>,
     departure: Departure,
     installation: Installation | null,
+    stop: EntryKey | null,
 ): void {
     const failure = rowAt(reading.cleanup.entries, departure.entry.position).failure;
-    entryBlock(reading, frame, is<EnterCleanup>(failure) ? failure.entry : departure.entry, installation);
+    entryBlock(reading, frame, is<EnterCleanup>(failure) ? failure.entry : departure.entry, installation, stop);
 }
 
 export function entryBlock(
@@ -68,9 +69,10 @@ export function entryBlock(
     frame: mut<Frame>,
     key: EntryKey,
     installation: Installation | null,
+    stop: EntryKey | null,
 ): void {
     let next = reading.cleanup.first(key);
-    while (is<EntryKey>(next)) {
+    while (is<EntryKey>(next) && (stop === null || stop.position !== next.position)) {
         const item = rowAt(reading.cleanup.entries, next.position);
 
         for (let i: uint32 = 0; i < rowCount(item.sample); i += 1) {

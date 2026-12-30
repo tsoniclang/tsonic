@@ -120,13 +120,14 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     if (is<SelectOnly>(access) || is<Lend>(access)) {
         return value;
     }
-    if (node.place === null) {
+    const lent = reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, use);
+    if (node.place === null && !(lent && is<CopyValue>(access))) {
         return onward(frame.link, type, value);
     }
     if (is<MoveValue>(access)) {
         return takeOwner(reading, frame, use, value);
     }
-    if (reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, use)) {
+    if (lent) {
         const form = loanForm(reading.program, type, false);
         if (!form.same(loanValue)) {
             return copiedArm(frame.link, type, form, value);
@@ -344,7 +345,7 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     const name = frame.name(root);
     const make = typeValue(frame.link.tree, container);
     const empty = invoke0(frame.link.tree, make);
-    if (frame.body.canSuspend || guarded) {
+    if (frame.body.canSuspend || guarded || rowCount(frame.catching) !== 0) {
         frame.prepend(root, new Variable(name, container, empty));
     } else {
         frame.statement(new Variable(name, container, empty));

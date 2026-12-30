@@ -147,7 +147,7 @@ function replaceAt(
             }
         }
         const installation = new Installation(place, given, pointer, false);
-        entryBlock(reading, frame, entry, installation);
+        entryBlock(reading, frame, entry, installation, null);
         handled(reading, frame, event, signalReplacement, writtenSignal);
         return true;
     }

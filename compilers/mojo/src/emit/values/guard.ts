@@ -4,6 +4,7 @@ import { method0, binary, reference, integer, type ExpressionId } from "../frame
 import type { NativeGroup } from "@program/targets/control/cleanup";
 import {
     Outcomes,
+    Raise,
     ReturnResult,
     type Outcome,
     type Event,
@@ -149,7 +150,7 @@ export function finishWaiting(reading: Reading, frame: mut<Frame>, id: Statement
             handled(reading, frame, event, signalCompleted, disposition(edge));
         }
         if (edge !== null && is<Path>(edge)) {
-            enterCleanup(reading, frame, edge.transfer, null);
+            enterCleanup(reading, frame, edge.transfer, null, null);
         }
         return;
     }
@@ -176,6 +177,34 @@ export function holdsResult(reading: Reading, frame: Frame, target: StatementRef
             is<ReturnResult>(pending.reason) &&
             rowAt(frame.storage, payload.position).explicitEnd
         ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether nothing follows this finalizer, because it returns, throws or jumps on every way.
+export function alwaysLeaves(reading: Reading, target: StatementRef): boolean {
+    const suite = reading.body.statement(target);
+    return is<Sequence>(suite.kind) && !eventAt(reading.body, suite.kind.fallthrough).reachable;
+}
+
+// Whether a return, or a failure, of the protected body waits for this finalizer.
+export function waitsFor(reading: Reading, target: StatementRef, returned: boolean): boolean {
+    const suite = reading.body.statement(target);
+    if (!is<Sequence>(suite.kind)) {
+        throw new Error("Expected a lexical finalizer sequence");
+    }
+    const enter = eventAt(reading.body, suite.kind.enter);
+    const rows: borrow<Outcomes | List<Outcomes>> = enter.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const context: borrow<Context> = enter.at(i).context;
+        if (rowCount(context.waiting) === 0) {
+            continue;
+        }
+        const reason = rowAt(context.waiting, 0).pending.reason;
+        if (returned ? is<ReturnResult>(reason) : is<Raise>(reason)) {
             return true;
         }
     }

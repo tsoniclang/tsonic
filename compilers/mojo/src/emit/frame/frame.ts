@@ -14,11 +14,12 @@ import {
     member,
     method0,
     reference,
+    invoke0,
 } from "./expression.js";
 import { wildcard } from "../types/typing.js";
 import { type Expression, Invoke, receiver } from "../../tree/expression.js";
 import { eventAt } from "./events.js";
-import type { Event, Guard } from "@program/targets/control/events";
+import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
 import {
     Error,
     type ImplicitlyCopyable,
@@ -29,7 +30,7 @@ import {
     type borrow,
     type owned,
 } from "@platform/core";
-import { Assign, If, type Statement, Variable, Inferred } from "../../tree/statement.js";
+import { Assign, Evaluate, If, type Statement, Variable, Inferred } from "../../tree/statement.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PackedValue } from "../values/packed.js";
@@ -38,7 +39,7 @@ import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ConstantId } from "@core/storage/constant";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
-import { runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
+import { runtimeLend, runtimeLendmut, runtimeUnreached } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import type { Type } from "../../tree/type.js";
@@ -46,6 +47,7 @@ import { runtimeCall } from "../adapters/apply.js";
 import type { Link } from "./link.js";
 import { concat, decimal } from "../../platform/format.js";
 import type { Home } from "./bindings.js";
+import { passed } from "./ends.js";
 
 // How many expressions can be inside each other. A deeper one gets a name.
 
@@ -79,13 +81,19 @@ export class Frame {
         const origin = eventAt(this.body, active.point);
         return event.index(origin.at(active.index).context);
     }
-    trailingIf(): boolean {
+    // Whether Mojo can come to the end of the block that is being written.
+    passes(): boolean {
         const size = this.statements.count();
-        if (size === 0) {
-            return false;
+        if (size === this.starts.at(this.starts.count() - 1)) {
+            return true;
         }
-        const last = this.link.tree.statementAt(this.statements.at(size - 1));
-        return is<If>(last) && last.no === null;
+        return passed(this.link, this.link.tree.statementAt(this.statements.at(size - 1)));
+    }
+    // Mojo asks for an exit where the checked program has none.
+    unreached(this: mut<Frame>): void {
+        const callee = reference(this.link.tree, this.link.runtime(runtimeUnreached));
+        const stop = invoke0(this.link.tree, callee);
+        this.statement(new Evaluate(stop, true));
     }
     mark(): uint32 {
         return this.destinations.count();
@@ -111,6 +119,9 @@ export class Frame {
     flags: PairIndex;
     samples: List<Snapshot>;
     loops: List<LoopBoundary>;
+    catching: List<CatchBoundary>;
+    /** An exit with a failure leaves the whole body. */
+    raises: boolean;
     loop: ExpressionId | null;
     pendingReturn: ReturnSlot | null;
     aliasesUsed: Uint32Vector;
@@ -236,6 +247,8 @@ export class Frame {
         this.flags = new PairIndex();
         this.samples = createList<Snapshot>();
         this.loops = createList<LoopBoundary>();
+        this.catching = createList<CatchBoundary>();
+        this.raises = false;
         this.loop = null;
         this.environment = null;
         this.pendingReturn = null;
@@ -444,15 +457,42 @@ export class LoopBoundary {
     }
 }
 
+// Where the returns of a protected body put their value. Without a place the finalizer replaces every return.
 export class ReturnSlot implements ImplicitlyCopyable {
-    readonly value: ExpressionId;
+    readonly value: ExpressionId | null;
     readonly boundary: StatementRef | null;
-    constructor(value: ExpressionId, boundary: StatementRef | null) {
+    constructor(value: ExpressionId | null, boundary: StatementRef | null) {
         this.value = value;
         this.boundary = boundary;
     }
 }
 
+// The rest of an exit, which runs behind the `try` that the exit leaves.
+export class DeferredExit implements ImplicitlyCopyable {
+    readonly entry: EntryKey;
+    readonly pending: Pending;
+    readonly arrival: Arrival;
+    readonly context: ActiveRow | null;
+    constructor(entry: EntryKey, pending: Pending, arrival: Arrival, context: ActiveRow | null) {
+        this.entry = entry;
+        this.pending = pending;
+        this.arrival = arrival;
+        this.context = context;
+    }
+}
+// A native `try` with a handler. Scopes before `inner` stand outside of it.
+export class CatchBoundary {
+    readonly loop: StatementRef;
+    readonly inner: uint32;
+    readonly selector: ExpressionId;
+    exits: List<DeferredExit>;
+    constructor(loop: StatementRef, inner: uint32, selector: ExpressionId) {
+        this.loop = loop;
+        this.inner = inner;
+        this.selector = selector;
+        this.exits = createList<DeferredExit>();
+    }
+}
 export class ActiveRow implements ImplicitlyCopyable {
     readonly point: Point;
     readonly index: uint32;

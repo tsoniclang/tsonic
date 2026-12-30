@@ -264,6 +264,7 @@ function writeLiteral(
     const actual = reading.body.expression(id).type;
     if (
         use !== null &&
+        backingOwner(reading, use) === null &&
         (!use.mode.owned() || (use.save !== null && !reading.body.binding(use.save).mode.owned())) &&
         !loanForm(reading.program, actual, false).whole
     ) {
@@ -593,7 +594,8 @@ function writeCoalesce(
         inner = armOut(frame.link, type, payload, inner);
     } else if (payload !== null && needsPayload) {
         inner = method0(frame.link.tree, value, "value");
-        if (deliveredRead(reading, node.left) && loanForm(reading.program, type, false).same(loanMaybe)) {
+        const arm = loanForm(reading.program, payload, false);
+        if (deliveredRead(reading, node.left) && !arm.whole) {
             inner = load(frame.link.tree, inner, false);
         }
         if (hasFallback && node.fallback.mode.owned() && !plainType(reading.program, payload)) {
@@ -601,6 +603,10 @@ function writeCoalesce(
         }
     } else if (!target.same(type)) {
         inner = widen(frame, type, target, transfer, inner);
+        const lent = loanForm(reading.program, target, false);
+        if (hasFallback && !transfer && node.fallback.mode.owned() && !lent.same(loanValue)) {
+            inner = copiedArm(frame.link, target, lent, inner);
+        }
     }
     if (!hasFallback) {
         if (node.acquire !== null) {

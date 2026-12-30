@@ -163,7 +163,10 @@ function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
     }
     const only = onlyArm(link.program, from);
     if (wanted.same(loanMaybe)) {
-        return value;
+        // Mojo makes one conversion by itself: from the loan of the arm, or from its origin, and not both.
+        const type = loanType(link, to, false);
+        const callee = typeValue(link.tree, type);
+        return only !== null ? value : invoke1(link.tree, callee, value);
     }
     const wide = wanted.same(loanWide);
     const arm = only ?? from;

@@ -61,7 +61,9 @@ export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
             release && row.name !== null && captureIndex(body.signature, position) === null && union(link, row.type);
         // Mojo follows a variable that it ends by itself on every way. It cannot follow a field of a frame.
         const stored =
-            field !== null && !capturedLoan && (!row.mode.owned() ? !register : !scalar(link.program.types.kind(row.type)));
+            field !== null &&
+            !capturedLoan &&
+            (!row.mode.owned() ? !register : !scalar(link.program.types.kind(row.type)));
         const guarded = stored || (release && (field !== null || rights.conditional || absentArm));
         const form = storageType(link, row, guarded);
         appendRow(result, new Home(form, field, release, guarded));

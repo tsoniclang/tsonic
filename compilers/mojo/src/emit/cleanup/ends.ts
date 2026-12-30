@@ -10,7 +10,7 @@ import {
 import { dispatched } from "../../layout/union.js";
 import { runtimeUnreached, runtimeTakefrom } from "../../runtime/catalog.js";
 import { Handler, Protect, Assign, If, Evaluate } from "../../tree/statement.js";
-import { reference, invoke0, member, method0, truth, take, unary, type ExpressionId } from "../frame/expression.js";
+import { reference, invoke0, member, method0, truth, unary, type ExpressionId } from "../frame/expression.js";
 import { followed, still, movedOut } from "../slots/moved.js";
 import type { Installation } from "../statements/stores.js";
 import { receiver, type Expression } from "../../tree/expression.js";
