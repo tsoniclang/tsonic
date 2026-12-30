@@ -22,12 +22,7 @@ export function growText(frame: mut<Frame>, source: Source, node: Interpolate<Us
 }
 
 /** [lld] The leading spread is the whole old list of this store, has the grant and no element duty, and both are the same growing form. */
-export function growsList(
-    frame: Frame,
-    source: Source,
-    id: ExpressionRef,
-    node: Construct<Use>,
-): boolean {
+export function growsList(frame: Frame, source: Source, id: ExpressionRef, node: Construct<Use>): boolean {
     design();
 }
 
