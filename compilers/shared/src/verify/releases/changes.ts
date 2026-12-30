@@ -33,7 +33,7 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Run, VerifiedPool } from "../../core/storage/run.js";
 import { CaptureSlot, InputSlot } from "../../core/storage/slot.js";
-import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { Drain, Fill } from "../places/journal.js";
 import { ForkStep, type ListStep, OwnerStep } from "../places/lists.js";
 import type { Records } from "../places/records.js";
@@ -169,9 +169,79 @@ function freshScope(records: Records, point: uint32): ScopeId | null {
     return null;
 }
 
-// Missing entries have no proof. A single read in any context keeps the
-// initial write for all activations of that lexical guard.
-function initialWrites(records: Records, facts: mut<Facts>, read: Uint32Vector): void {
+// Reads of one written finalizer share all incoming assignments, even
+// when verification can distinguish the saved transfers. Index incoming
+// edges by the local site and phase, retaining the actual writing point.
+function joinedReads(
+    records: Records,
+    facts: Facts,
+    writes: PairIndex,
+    demand: mut<PairIndex>,
+    read: mut<Uint32Vector>,
+): void {
+    const points: borrow<Points> = records.points;
+    if (!points.hasFrames()) {
+        return;
+    }
+    let incoming = new Graph(points.count());
+    for (let i: uint32 = 0; i < points.count(); i += 1) {
+        for (let j: uint32 = 0; j < points.incoming(i); j += 1) {
+            incoming.connect(points.label(i), points.from(points.predecessor(i, j)));
+        }
+    }
+    let seen = new PairIndex();
+    for (let i: uint32 = 0; i < demand.count(); i += 1) {
+        const point = demand.leftAt(i);
+        const flag = demand.rightAt(i);
+        const label = points.label(point);
+        if (read.at(flag) !== 0 || seen.insert(label, flag, 1) !== null) {
+            continue;
+        }
+        const scope = freshScope(records, point);
+        if (incoming.first(label) === 0 || (scope !== null && scope.same(facts.flags.at(new Id<Flag>(flag)).scope))) {
+            read.replace(flag, 1);
+            continue;
+        }
+        for (let edge = incoming.first(label); edge !== 0; edge = incoming.next(edge)) {
+            const from = incoming.target(edge);
+            const supply = writes.lookup(from, flag);
+            if (supply === null || supply === 0) {
+                demand.insert(from, flag, 1);
+            }
+        }
+    }
+}
+
+// Two writes have to occur on one path. Search backwards
+// from each retained write, stopping at a fresh activation. An edge back
+// to the starting write counts, two unrelated exits do not.
+function repeated(records: Records, facts: Facts, writes: PairIndex): Uint32Vector {
+    const points: borrow<Points> = records.points;
+    let found = zeros(facts.flags.count());
+    let pending = new PairIndex();
+    for (let i: uint32 = 0; i < writes.count(); i += 1) {
+        pending.insert(writes.leftAt(i), writes.rightAt(i), 1);
+    }
+    for (let i: uint32 = 0; i < pending.count(); i += 1) {
+        const point = pending.leftAt(i);
+        const flag = pending.rightAt(i);
+        const scope = freshScope(records, point);
+        if (found.at(flag) !== 0 || (scope !== null && scope.same(facts.flags.at(new Id<Flag>(flag)).scope))) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < points.incoming(point); j += 1) {
+            const from = points.from(points.predecessor(point, j));
+            if (writes.lookup(from, flag) !== null) {
+                found.replace(flag, 1);
+                break;
+            }
+            pending.insert(from, flag, 1);
+        }
+    }
+    return move(found);
+}
+
+function assignment(records: Records, facts: mut<Facts>, read: Uint32Vector, again: Uint32Vector): void {
     let entered = zeros(records.body.scopeCount());
     for (let i: uint32 = 0; i < records.points.count(); i += 1) {
         const scope = freshScope(records, i);
@@ -181,8 +251,14 @@ function initialWrites(records: Records, facts: mut<Facts>, read: Uint32Vector):
     }
     for (let i: uint32 = 0; i < facts.flags.count(); i += 1) {
         const scope = facts.flags.at(new Id<Flag>(i)).scope;
-        if (entered.at(scope.position) !== 0 && read.at(i) === 0) {
-            facts.unobserved.insert(i, 1, 1);
+        if (entered.at(scope.position) === 0) {
+            continue;
+        }
+        if (read.at(i) === 0) {
+            facts.guardProofs.insert(i, 1, 1);
+        }
+        if (again.at(i) === 0) {
+            facts.guardProofs.insert(i, 2, 1);
         }
     }
 }
@@ -192,11 +268,13 @@ function initialWrites(records: Records, facts: mut<Facts>, read: Uint32Vector):
 class Samples {
     private demand: PairIndex;
     private heads: PairIndex;
+    private clears: PairIndex;
     private groups: List<IdList<FlagChange>>;
 
     constructor() {
         this.demand = new PairIndex();
         this.heads = new PairIndex();
+        this.clears = new PairIndex();
         this.groups = createList<IdList<FlagChange>>();
     }
 
@@ -216,13 +294,44 @@ class Samples {
         }
         // Installation supplies the next occupant on both exits.
         // Consumption depends on the actual path through cleanup.
-        if (!is<Install>(work)) {
-            return;
-        }
         for (let i: uint32 = 0; i < changes.count; i += 1) {
             const id = facts.pool.at(changes, i);
-            this.write(point, facts.changes.at(id).flag, id);
+            if (is<Install>(work)) {
+                this.write(point, facts.changes.at(id).flag, id);
+            } else {
+                this.clears.insert(point, id.position, 1);
+            }
         }
+    }
+
+    // A retained but conditional change may follow another write without
+    // establishing assignment on every path into a later read.
+    private retained(facts: Facts, live: Uint32Vector): PairIndex {
+        let writes = new PairIndex();
+        for (let i: uint32 = 0; i < this.heads.count(); i += 1) {
+            const ids: borrow<IdList<FlagChange>> = rowAt(this.groups, this.heads.valueAt(i));
+            let kept = false;
+            let definite: uint32 = 0;
+            for (let j: uint32 = 0; j < ids.count(); j += 1) {
+                const id = ids.at(j);
+                if (live.at(id.position) !== 0) {
+                    kept = true;
+                    if (facts.changes.at(id).unless === null) {
+                        definite = 1;
+                    }
+                }
+            }
+            if (kept) {
+                writes.insert(this.heads.leftAt(i), this.heads.rightAt(i), definite);
+            }
+        }
+        for (let i: uint32 = 0; i < this.clears.count(); i += 1) {
+            const id = new Id<FlagChange>(this.clears.rightAt(i));
+            if (live.at(id.position) !== 0) {
+                writes.insert(this.clears.leftAt(i), facts.changes.at(id).flag.position, 0);
+            }
+        }
+        return move(writes);
     }
 
     // Install commits on both the normal and failed old end. Its write
@@ -290,11 +399,14 @@ class Samples {
                 }
             }
         }
-        initialWrites(records, facts, initial);
         residual(facts, graph, cuts, after, live);
+        const writes = this.retained(facts, live);
+        joinedReads(records, facts, writes, this.demand, initial);
+        const again = repeated(records, facts, writes);
+        assignment(records, facts, initial, again);
         for (let i: uint32 = 0; i < live.count(); i += 1) {
             if (live.at(i) === 0) {
-                facts.unobserved.insert(i, 0, 1);
+                facts.guardProofs.insert(i, 0, 1);
             }
         }
     }
