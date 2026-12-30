@@ -697,12 +697,12 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         }
         const output = source.body.signature.result.type;
         const target = is<Task>(source.body.form) ? source.program.types.argument(output, 0) : output;
-        let evaluated: uint32;
-        if (frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan") {
-            evaluated = writeUnionLoan(frame, source, value);
-        } else {
-            evaluated = writeInto(frame, source, value, target);
-        }
+        const evaluated =
+            frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan"
+                ? writeUnionLoan(frame, source, value)
+                : frame.routine.result.address && frame.routine.result.refReturn.isEmpty()
+                  ? writeStoredLoan(frame, source, value)
+                  : writeInto(frame, source, value, target);
         if (!eventAt(source.body, value.handoff).reachable) {
             finishNever(frame, evaluated);
             return;

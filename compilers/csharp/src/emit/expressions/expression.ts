@@ -6,7 +6,7 @@ import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget, ReplaceValue } from "@core/operations/machine";
 import { Host, type Target, Callable, signalFailed } from "@program/targets/control/bodies";
-import { storedInput } from "../../layout/loan.js";
+import { retainedLoan, storedInput } from "../../layout/loan.js";
 import { listHome } from "../frame/bindings.js";
 import { fieldOf, armOf, sharedField } from "../values/place.js";
 import { tagged } from "../../layout/union.js";
@@ -170,9 +170,9 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
         return frame.add(new DefaultValue());
     }
     const prior = frame.storedResult;
-    frame.storedResult = stored;
     const previous = frame.resultHome;
     const saved = use.save;
+    frame.storedResult = stored || (saved !== null && retainedLoan(source.body.binding(saved).storage));
     frame.resultHome = saved !== null && use.mode.owned() ? frame.homes.local(saved) : null;
     const value = writeExpression(frame, source, use.expression, writable);
     frame.resultHome = previous;
