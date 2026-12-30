@@ -66,7 +66,8 @@ class Continuations {
     private origins: Uint32Vector;
 
     constructor(code: Verified, outline: Outline) {
-        this.completed = code.body.operationCount();
+        const allOperations = code.body.operationCount();
+        this.completed = allOperations;
         this.blocks = this.completed + this.completed;
         this.actions = this.blocks + outline.count();
         this.routes = this.actions + code.actionCount();
@@ -532,10 +533,10 @@ export class Transfers {
 
     constructor(program: Program, code: Verified, outline: Outline, points: PointUses) {
         this.code = code;
-        const count = code.body.operationCount();
-        let moved = zeros(count);
-        let through = zeros(count);
-        let candidates = new Uint32Vector(count);
+        const allOperations = code.body.operationCount();
+        let moved = zeros(allOperations);
+        let through = zeros(allOperations);
+        let candidates = new Uint32Vector(allOperations);
         if (points.valid) {
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const op = code.body.row(id).operation;
@@ -547,7 +548,7 @@ export class Transfers {
         if (candidates.count() !== 0) {
             const sites = readers(code);
             let heads = zeros(code.body.slotCount());
-            let links = zeros(count);
+            let links = zeros(allOperations);
             let slots = new Uint32Vector(code.body.slotCount());
             for (let i: uint32 = 0; i < candidates.count(); i += 1) {
                 const id = new Id<OperationRow>(candidates.at(i));
