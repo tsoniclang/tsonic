@@ -49,7 +49,15 @@ import { Advance, Element, Scalar } from "../../../core/operations/control.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Write } from "../../../core/operations/transfer.js";
 import { ElementStep, Place, type PlaceId } from "../../../core/storage/place.js";
-import { CaptureSlot, InputSlot, isResult, isTemporary, Slot, type SlotId } from "../../../core/storage/slot.js";
+import {
+    CaptureSlot,
+    InputSlot,
+    isLocal,
+    isResult,
+    isTemporary,
+    Slot,
+    type SlotId,
+} from "../../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Facts } from "../selection/facts.js";
@@ -299,6 +307,29 @@ export class SlotState {
     }
 }
 
+// A local can be initialized and never read. Take its incoming rights
+// from the transfer itself, before a later use could narrow the choice.
+function localLoan(code: Verified, use: Use, states: mut<List<SlotState>>): void {
+    const destination = use.recipient;
+    if (!use.action.same(useTake) || use.access.owned() || !is<Id<Place>>(destination)) {
+        return;
+    }
+    const slot = wholeSlot(code.body, destination);
+    if (slot === null) {
+        return;
+    }
+    const row = code.body.slot(slot);
+    if (!isLocal(row) || row.content.owned()) {
+        return;
+    }
+    for (let i: uint32 = 0; i < use.support.count; i += 1) {
+        const right = code.support(code.at(use.support, i));
+        if (wholeSlot(code.body, right.at) !== null) {
+            appendRow(editRow(states, slot.position).rights, right);
+        }
+    }
+}
+
 function storageFacts(
     code: Verified,
     selected: Facts,
@@ -348,6 +379,7 @@ function storageFacts(
     for (let i: uint32 = 0; i < code.useCount(); i += 1) {
         const key = new Id<Use>(i);
         const use = code.use(key);
+        localLoan(code, use, states);
         // Include saved selectors and dependent backings in the same demand count.
         // A later end has a use of its own, even when it runs on a failed exit.
         if (!use.action.same(usePut) && points.valid) {

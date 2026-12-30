@@ -380,3 +380,56 @@ function savedLoan(api, source, entry) {
     const call = api.textExpression(body, base.expression).kind.value;
     return call.receiver ?? call.inputs[0];
 }
+
+export function localLoans(api) {
+    for (const mode of ["mut", "borrow"]) {
+        const source = `
+            export function sum(x: int32, y: int32, flag: boolean): int32 {
+                let left = x;
+                let right = y;
+                const unused: ${mode}<int32> = flag ? left : right;
+                return left + right;
+            }
+        `;
+        const body = api.textBody(example(api, source, "sum"), "sum", null);
+        const target = fieldOf(body, "unused");
+        const roots = target.support.map(right => {
+            assert.deepEqual(right.part, []);
+            assert.deepEqual(right.backing.path, []);
+            assert.equal(right.last, false);
+            assert.equal(right.reborrow, true);
+            return api.textBinding(body, right.backing.root.value.position).name;
+        });
+        assert.deepEqual(roots.sort(), ["left", "right"]);
+        for (const name of ["left", "right", "unused"]) {
+            const storage = fieldOf(body, name);
+            assert.equal(storage.addressRequired, mode === "mut", name);
+            assert.equal(storage.replacesInput, false);
+            assert.equal(storage.storedLoan, false);
+            assert.equal(storage.sharedCell, false);
+        }
+        for (const name of ["x", "y", "flag"]) {
+            assert.equal(fieldOf(body, name).addressRequired, false, name);
+        }
+    }
+
+    const source = `
+        class Pair {
+            n: int32;
+            constructor(value: int32) { this.n = value; }
+        }
+        export function run(): int32 {
+            let pair = new Pair(1);
+            const unused: mut<int32> = pair.n;
+            return pair.n;
+        }
+    `;
+    const body = api.textBody(example(api, source), "run", null);
+    assert.equal(fieldOf(body, "pair").addressRequired, false);
+    const loan = fieldOf(body, "unused");
+    assert.equal(loan.addressRequired, true);
+    assert.equal(loan.support.length, 1);
+    const [right] = loan.support;
+    assert.equal(api.textBinding(body, right.backing.root.value.position).name, "pair");
+    assert.equal(right.backing.path.at(-1).value.index, 0);
+}

@@ -8,7 +8,7 @@ import {
     readPassing,
     type TypeId,
 } from "../../types/rows/type-rows.js";
-import { ArrayBuild, ClosureBuild, Complete, InterfaceBuild, Widen } from "../operations/build.js";
+import { ArrayBuild, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../operations/build.js";
 import { Call, type Target } from "../operations/call.js";
 import { Background, Leave, ReturnExit } from "../operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../operations/operation.js";
@@ -63,6 +63,10 @@ import {
     Read,
     Coalesce,
     Call as InvokeValue,
+    Construct,
+    Initializer,
+    AppendRange,
+    Interpolate,
     Wait,
     type ExpressionKind,
     Scalar,
@@ -287,6 +291,18 @@ class PhaseUses {
     }
 }
 
+// A proof operation can consume an ordered prefix in one step. Each child
+// still names its own handoff, including the individual element installs.
+class OperandGroup implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly count: uint32;
+
+    constructor(point: Point, count: uint32) {
+        this.point = point;
+        this.count = count;
+    }
+}
+
 class PhaseIndex {
     private readonly serial: uint32;
     private readonly statements: Uint32Vector;
@@ -374,7 +390,7 @@ class PhaseIndex {
         makers: Fillers,
         owner: Occurrence,
         list: List<Child>,
-        invoke: Point | null,
+        group: OperandGroup | null,
     ): boolean {
         const tree = code.body.structure();
         for (let i: uint32 = 0; i < rowCount(list); i += 1) {
@@ -422,7 +438,7 @@ class PhaseIndex {
                 }
             }
             const old = rowAt(this.inputs, id.position).parent;
-            let consume = invoke === null ? take : invoke;
+            let consume = group !== null && i < group.count ? group.point : take;
             if (is<StatementRef>(owner)) {
                 const kind: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, owner.position).kind;
                 if (is<Store<Child>>(kind) && kind.value.expression.position === id.position) {
@@ -699,6 +715,67 @@ class PhaseIndex {
         return true;
     }
 
+    private aggregate(
+        this: mut<PhaseIndex>,
+        code: Verified,
+        makers: Fillers,
+        node: ExpressionRef,
+        children: List<Child>,
+    ): boolean {
+        const tree = code.body.structure();
+        const row = rowAt(tree.expressions, node.position);
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+        let group: OperandGroup | null = null;
+        const end = this.expressions.at(node.position + 1);
+        for (let i = this.expressions.at(node.position); i < end; i += 1) {
+            const phase = rowAt(this.phases, i);
+            for (let j: uint32 = 0; j < phase.operations.count(); j += 1) {
+                const id = phase.operations.at(j);
+                const op = code.body.row(id).operation;
+                if (!code.reached(id) || !is<Join | ArrayBuild>(op)) {
+                    continue;
+                }
+                if (group !== null) {
+                    return false;
+                }
+                let count = rowCount(children);
+                if (is<Join>(op)) {
+                    if (!is<Interpolate<Child>>(kind) || op.parts.count !== count) {
+                        return false;
+                    }
+                } else {
+                    if (!is<Construct<Child>>(kind)) {
+                        return false;
+                    }
+                    const receiver = kind.receiver;
+                    if (
+                        receiver.owner.serial !== this.serial ||
+                        receiver.position >= rowCount(tree.bindings) ||
+                        !rowAt(tree.bindings, receiver.position).slot.same(op.result)
+                    ) {
+                        return false;
+                    }
+                    count = 0;
+                    while (count < rowCount(kind.parts)) {
+                        const part = rowAt(kind.parts, count);
+                        if (is<AppendRange<Child>>(part)) {
+                            break;
+                        }
+                        if (!is<Initializer<Child>>(part) || part.position !== count) {
+                            return false;
+                        }
+                        count += 1;
+                    }
+                    if (op.elements.count !== count) {
+                        return false;
+                    }
+                }
+                group = new OperandGroup(tree.link(id).point, count);
+            }
+        }
+        return this.attach(code, makers, node, children, group);
+    }
+
     link(this: mut<PhaseIndex>, code: Verified, makers: Fillers): boolean {
         if (!this.indexOperations(code) || !this.attachStatements(code, makers)) {
             return false;
@@ -724,6 +801,12 @@ class PhaseIndex {
                 }
             }
             const children = expressionInputs(row);
+            if (is<Interpolate<Child> | Construct<Child>>(kind)) {
+                if (!this.aggregate(code, makers, node, children)) {
+                    return false;
+                }
+                continue;
+            }
             if (is<InvokeValue<Child, Target>>(kind) && !callHandoff(node, row.site, kind, children)) {
                 return false;
             }
@@ -747,7 +830,8 @@ class PhaseIndex {
                 }
                 invoke = suspend;
             }
-            if (!this.attach(code, makers, node, children, invoke)) {
+            const group = invoke === null ? null : new OperandGroup(invoke, rowCount(children));
+            if (!this.attach(code, makers, node, children, group)) {
                 return false;
             }
         }

@@ -127,3 +127,13 @@ test("a common handoff preserves the order of nested results of the same type", 
     assert.equal(points.orderedArguments(true, false), false);
     assert.equal(points.orderedArguments(false, true), false, "take at invocation hides the missing handoff");
 });
+
+test("a join or array build consumes each operand exactly once at its own ordinal", () => {
+    for (const array of [false, true]) {
+        assert.equal(points.groupedOperands(array, 0), true);
+        for (const fault of [1, 2, 3, 4]) {
+            assert.equal(points.groupedOperands(array, fault), false);
+        }
+    }
+    assert.equal(points.groupedOperands(true, 5), false);
+});

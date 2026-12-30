@@ -516,7 +516,10 @@ function region(exits: Departures, position: uint32, ref: GeneralRef): Region {
     let rows = createList<InitialFlag>();
     for (let i: uint32 = 0; i < flags.count(); i += 1) {
         const id = flags.at(i);
-        appendRow(rows, new InitialFlag(bit(view, id), view.code.flag(id).start, view.code.observed(id)));
+        appendRow(
+            rows,
+            new InitialFlag(bit(view, id), view.code.flag(id).start, view.code.observed(id), view.code.rewritten(id)),
+        );
     }
     const enter = exits.owners.enter(proof);
     return new Region(new ScopeRef(view.owner, position), enter === null ? null : view.point(enter), move(rows), ref);

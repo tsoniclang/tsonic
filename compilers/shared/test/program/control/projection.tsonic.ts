@@ -122,9 +122,9 @@ function example(branch: boolean, physicalOnly: boolean): CleanupPlan {
     const install = new EntryRoute(local, scope, new StepRef(replacement, 0), new Arrive(), null);
     appendRow(entries, new Entry(install, createList<Guard>(), createList<Change>(), null, null));
     let flags = createList<InitialFlag>();
-    appendRow(flags, new InitialFlag(bit, true, false));
+    appendRow(flags, new InitialFlag(bit, true, false, false));
     if (physicalOnly) {
-        appendRow(flags, new InitialFlag(skip, false, true));
+        appendRow(flags, new InitialFlag(skip, false, true, false));
     }
     let regions = createList<Region | null>();
     appendRow<Region | null>(regions, new Region(scope, null, move(flags), plan));
@@ -219,7 +219,7 @@ export function projectedJoin(keep: boolean): boolean {
     const route = new EntryRoute(key, scope, new StepRef(plan, 3), new Arrive(), null);
     appendRow(entries, new Entry(route, move(sample), createList<Change>(), null, null));
     let flags = createList<InitialFlag>();
-    appendRow(flags, new InitialFlag(bit, true, false));
+    appendRow(flags, new InitialFlag(bit, true, false, false));
     let regions = createList<Region | null>();
     appendRow<Region | null>(regions, new Region(scope, null, move(flags), new Ordered(createList<OrderedEnd>())));
     const source = new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(plans)), acquisitions());

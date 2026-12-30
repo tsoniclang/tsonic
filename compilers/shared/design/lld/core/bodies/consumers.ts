@@ -36,7 +36,9 @@ export class InputUse {
 /** [lld]
  * Skip address selectors and account separately for a saved left
  * operand and the receiving list. Bind reached operands to children
- * in order. Reject mismatched producers or a partial argument list.
+ * in order. A Join or ArrayBuild consumes the entire assigned group
+ * once. Check its arity and each producer, including repeated equal
+ * inputs. Reject a missing, extra or mismatched operand.
  */
 export function bindOperands(
     code: Verified,

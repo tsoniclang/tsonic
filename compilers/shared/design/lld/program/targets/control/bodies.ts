@@ -463,7 +463,15 @@ export class Lifetime implements ImplicitlyCopyable {
     readonly escapes: boolean;
     /** [lld] Supply Storage.directCallOnly for the occupant of this binding. */
     readonly directCallOnly: boolean;
-    constructor(occupancy: Occupancy, suspended: boolean, escapes: boolean, directCallOnly: boolean) {
+    /** [lld] Supply Storage.readOnlyInput for this signature binding. */
+    readonly readOnlyInput: boolean;
+    constructor(
+        occupancy: Occupancy,
+        suspended: boolean,
+        escapes: boolean,
+        directCallOnly: boolean,
+        readOnlyInput: boolean,
+    ) {
         design();
     }
 }
@@ -487,8 +495,12 @@ export class Storage {
      * a stored pointer or an additional field.
      *
      * Also require the original location for a scalar whose loan is
-     * stored in a keyed field, including the whole actual lent through
-     * a temporary or a forwarding input. A copy of the scalar cannot
+     * stored in a keyed field or installed as a mutable loan in a
+     * local, including the whole actual lent through a temporary or
+     * a forwarding input. For a conditional local loan keep the
+     * location of either possible source even if the local is never
+     * read. A read-only local loan alone imposes no such requirement.
+     * A copy of the scalar cannot
      * supply that location. This does not make replacesInput true.
      * Copying a scalar value into an owned field requires no such address.
      * Preserve loan identity, lifetime and backing independently
@@ -558,7 +570,30 @@ export class Storage {
      * not suffice. Preserve all capture, invocation and end obligations.
      */
     readonly directCallOnly: boolean;
-    /** [lld] Required backing and rights, including through conversions and cleanup. */
+    /** [lld]
+     * The selected body only reads this input. No reachable use observes
+     * its identity, changes it, moves it, stores it, captures it or passes
+     * it out, even through a part or a loan. Reading a scalar field and
+     * returning the comparison result is allowed. Returning the input is
+     * not. False for other bindings and whenever the proof is incomplete.
+     *
+     * This describes the callee alone. At a direct call of the selected
+     * instance a writer may represent CopyValue by the original only
+     * when the corresponding formal has this proof and the source is
+     * independently stable from observation through the last read.
+     * A private constant with no exposed mutable alias qualifies. A
+     * later argument or another input may change a local even when this
+     * formal only reads it. Neither a null save nor stability through
+     * handoff alone proves stability through the call. Preserve all
+     * saves, conversions, effects and ends. Never apply this permission
+     * to a call through a function value, an interface or a provider.
+     */
+    readonly readOnlyInput: boolean;
+    /** [lld]
+     * Required backing and rights, including through conversions and cleanup.
+     * A local initialized with a loan carries the alternatives at that
+     * installation, independently of subsequent uses.
+     */
     readonly support: List<Support>;
 
     /** [lld]

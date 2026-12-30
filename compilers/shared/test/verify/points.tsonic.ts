@@ -3,6 +3,10 @@ import { IdList } from "../../src/base/identity/list.js";
 import { Builder } from "../../src/core/bodies/builder.js";
 import {
     CallPoints,
+    Construct,
+    type ConstructionPart,
+    Initializer,
+    Interpolate,
     Call as CallExpression,
     ArmInstalls,
     Coalesce,
@@ -55,6 +59,7 @@ import {
     None,
     Verified,
 } from "../../src/core/bodies/verified.js";
+import { ArrayBuild, Join } from "../../src/core/operations/build.js";
 import { Call, type Target } from "../../src/core/operations/call.js";
 import { Arithmetic, Bound, Test as Presence, below, through } from "../../src/core/operations/compute.js";
 import { ListAction, listInsert, listLen, listPop, MachineTarget } from "../../src/core/operations/machine.js";
@@ -865,4 +870,86 @@ export function oldValue(fault: uint32): boolean {
     reached(facts, uses);
     const verified = new Verified(move(builder).finish(block, null), move(facts));
     return validPoints(verified);
+}
+
+export function groupedOperands(array: boolean, fault: uint32): boolean {
+    let stamps = new BodyStamps();
+    let builder = new Builder(stamps.next());
+    const site = new Origin(new Id<Node>(0), roleWritten);
+    const type = new Id<TypeRow>(0);
+    const scope = builder.root;
+    const root = builder.statement(site);
+    const enter = builder.point(new Enter());
+    const statement = builder.statement(site);
+    const group = builder.expression(site, type);
+    const first = builder.temporary(type, scope);
+    const second = builder.temporary(type, scope);
+    const result = builder.temporary(type, scope);
+    let ops = new IdList<OperationRow>();
+    const a = produced(builder, ops, first, 1);
+    const b = produced(builder, ops, second, 2);
+    const left = builder.point(new Install());
+    const right = builder.point(new Install());
+    const consume = builder.point(new Complete());
+    const handoff = builder.point(new Handoff());
+    let args = new IdList<Taken>();
+    args.append(builder.rows.taken.add(first));
+    if (fault !== 1) {
+        args.append(builder.rows.taken.add(second));
+    }
+    const given = builder.rows.pool.run(args);
+    const x = new Child(a, ownedPassing, array ? left : handoff, null, null);
+    const y = new Child(b, ownedPassing, array ? right : handoff, null, null);
+    const id = array
+        ? builder.append(ops, site, new ArrayBuild(result, type, given), consume)
+        : builder.append(ops, site, new Join(result, given), consume);
+    if (array) {
+        const receiver = builder.binding(fault === 5 ? first : result);
+        let parts = createList<ConstructionPart<Child>>();
+        appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(0, x, left));
+        appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(1, y, right));
+        builder.endExpression(group, new Construct<Child>(receiver, move(parts), consume));
+    } else {
+        let inputs = createList<Child>();
+        appendRow(inputs, x);
+        appendRow(inputs, y);
+        builder.endExpression(group, new Interpolate<Child>(move(inputs)));
+    }
+    const done = builder.point(new Complete());
+    builder.endStatement(statement, new Evaluate<Child>(new Child(group, ownedPassing, done, null, null)));
+    let children = createList<StatementRef>();
+    appendRow(children, statement);
+    const end = builder.point(new Complete());
+    const owner = builder.scopeRef(scope);
+    builder.endStatement(root, new Sequence(owner, move(children), enter, end));
+    const block = builder.rows.block(ops);
+    let facts = new Facts(neverFails);
+    reached(facts, new IdList<Use>());
+    reached(facts, new IdList<Use>());
+    const details = new UseDetails(
+        array ? result : new None(),
+        ownedPassing,
+        new Run<Support, VerifiedPool>(0, 0),
+        new Run<Start, VerifiedPool>(0, 0),
+    );
+    let uses = new IdList<Use>();
+    uses.append(facts.uses.add(new Use(id, 0, useTake, fault === 2 ? second : first, details)));
+    if (fault !== 3) {
+        uses.append(facts.uses.add(new Use(id, 1, useTake, fault === 2 ? first : second, details)));
+    }
+    if (fault === 4) {
+        uses.append(facts.uses.add(new Use(id, 2, useTake, first, details)));
+    }
+    reached(facts, uses);
+    const verified = new Verified(move(builder).finish(block, null), move(facts));
+    const points = new PointUses(verified);
+    if (!points.valid || fault !== 0) {
+        return points.valid;
+    }
+    return (
+        points.takes(a).count() === 1 &&
+        points.takes(a).at(0).position === 0 &&
+        points.takes(b).count() === 1 &&
+        points.takes(b).at(0).position === 1
+    );
 }
