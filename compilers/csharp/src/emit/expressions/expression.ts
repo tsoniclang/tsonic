@@ -409,7 +409,8 @@ export function writeConditional(
         frame.performed = done;
         return done;
     }
-    if (stored) {
+    // Both sides of a list belong to one storage group, so the join has their form.
+    if (stored || !frame.routine.expressionTypes[first].listForm.isEmpty()) {
         frame.type = frame.routine.expressionTypes[first];
     }
     if (frame.routine.blocks[yes].nodes.len() === 0 && frame.routine.blocks[no].nodes.len() === 0) {
@@ -423,6 +424,13 @@ export function writeConditional(
                     !frame.type.view));
         return frame.add(move(choice));
     }
+    const result = chosen(frame, yes, first, no, second);
+    frame.emit(new If(condition, yes, no));
+    return result;
+}
+
+// Both sides give their value to one local of the current type.
+function chosen(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32, second: uint32): uint32 {
     const type = frame.type;
     const temp = frame.temporary(type, "choice");
     frame.emit(new Declare(temp, null, false));
@@ -433,7 +441,6 @@ export function writeConditional(
     frame.routine.enter(no);
     frame.emit(new Assign(result, second, "="));
     frame.routine.leave();
-    frame.emit(new If(condition, yes, no));
     return result;
 }
 
@@ -957,7 +964,7 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     const descriptors =
         liveType.keyword === "global::Tsonic.Runtime.UnionLoan" &&
         (stopped || frame.routine.expressionTypes[right].keyword === liveType.keyword);
-    const target = descriptors ? liveType : outputType;
+    const target = descriptors || !liveType.listForm.isEmpty() ? liveType : outputType;
     frame.type = target;
     if (stopped) {
         frame.emit(new If(condition, empty, null));
@@ -976,15 +983,7 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
             !descriptors;
         return frame.add(move(choice));
     }
-    const slot = frame.temporary(target, "choice");
-    frame.emit(new Declare(slot, null, false));
-    const output = frame.add(new Reference(slot));
-    frame.routine.enter(empty);
-    frame.emit(new Assign(output, right, "="));
-    frame.routine.leave();
-    frame.routine.enter(present);
-    frame.emit(new Assign(output, live, "="));
-    frame.routine.leave();
+    const output = chosen(frame, empty, right, present, live);
     frame.emit(new If(condition, empty, present));
     return output;
 }

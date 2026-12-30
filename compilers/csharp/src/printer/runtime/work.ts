@@ -6,8 +6,7 @@ import { typeName, type Symbols } from "../types.js";
 // A push always ends that action. Advance before it can grow the buffer.
 export function work(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, environment: boolean): void {
     const action = environment ? `partial struct E${row.method}` : `readonly struct S${row.method}`;
-    const access = environment ? "internal" : "private";
-    lines.push(`    ${access} ${action} : global::Tsonic.Runtime.PendingAction`);
+    lines.push(`    internal ${action} : global::Tsonic.Runtime.PendingAction`);
     lines.push("    {");
     lines.push("    public static void Step(ref global::Tsonic.Runtime.Pending pending)");
     lines.push("    {");
@@ -25,7 +24,7 @@ function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
         lines.push("        if (v0.entered) { pending.Pop(); return; }");
     }
     const element = row.element;
-    const action = row.elementBinding ? "global::Tsonic.Runtime.Binding" : `S${element ?? 0}`;
+    const action = row.elementBinding ? "global::Tsonic.Runtime.Binding" : `M0.S${element ?? 0}`;
     if (element !== null) {
         lines.push(`        if (v0.Count() != 0) Work<${action}>.Push(ref pending, ref v0.DetachLast());`);
         lines.push(`        else { v0.End(${symbols.executor.policy(row.result.policy)}); pending.Pop(); }`);

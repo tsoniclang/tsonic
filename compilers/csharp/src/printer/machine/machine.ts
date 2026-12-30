@@ -49,6 +49,9 @@ function interior(row: MachineUnit, value: string): string {
     if (row.method.name === "Open") {
         return runtime + "Place.Exchange(ref " + value + ".Value, default!)";
     }
+    if (row.method.name === "Value") {
+        return value + ".Value";
+    }
     throw new Error("Expected an interior field projection");
 }
 

@@ -153,7 +153,10 @@ export function contains(input: Set<int32>, key: int32): boolean { return input.
         `class Probe {
     static void Main() {
         using var data = Api.entries();
-        if (!ReferenceEquals(data, Api.pass(data)) || Api.order(data) != 21) { throw new Exception("map"); }
+        // HLD 01, single-owner value handles: a consumed handle is empty and an owned result has a fresh one.
+        using var moved = Api.pass(data);
+        if (ReferenceEquals(data, moved) || Api.order(moved) != 21) { throw new Exception("map"); }
+        try { Api.order(data); throw new Exception("consumed"); } catch (ObjectDisposedException) {}
         using var keys = Api.keys();
         if (!Api.contains(keys, 3) || Api.contains(keys, 5)) { throw new Exception("set"); }
         keys.Dispose();

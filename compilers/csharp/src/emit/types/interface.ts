@@ -1,4 +1,6 @@
-import { resultType, scalarInput } from "../../layout/loan.js";
+import { resultType, scalarInput, storedInput } from "../../layout/loan.js";
+import { armType } from "../../layout/shape.js";
+import { Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { DeliveryKey } from "@core/storage/key";
 import type { DispatchRequest } from "../../layout/requirements.js";
@@ -47,6 +49,11 @@ export function delivery(
         }
         row.receivers.push(new Receiver(index, concrete, mode(first.content, concrete.interior)));
         row.targets.push(id.position);
+        const body = choices.selected.body(id.position, new Host());
+        const receiver = body.signature.receiver;
+        if (receiver !== null && storedInput(body, receiver, armType(layout.shapes, item.concrete))) {
+            row.receiversKept.insert(id.position);
+        }
     }
     return move(row);
 }
