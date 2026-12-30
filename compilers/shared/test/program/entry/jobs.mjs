@@ -31,8 +31,7 @@ export function addLaunch(api, project) {
     api.addDriver(project, "launch", "driver", "executor.ts", "drive");
 }
 
-export function freshJobTests(compile, client, whole) {
-    const job = { executor: "fresh", accepts: "native", calls: ["later", "foreign"], keeps: true };
+function submissionTests(compile, client, whole, job) {
     test("fresh job declarations in either source order need no wrapper without launch", () => {
         const api = client();
         for (const names of [
@@ -88,52 +87,9 @@ export function freshJobTests(compile, client, whole) {
         assert.equal(client().needsExecutorValue(program), true);
         assert.equal(client().suppliedActions(program), "--C-CE--");
     });
+}
 
-    function check(body, expected, { declarations = "", launch = true, wait = true, later = false } = {}) {
-        const tail = later ? ", n: int32" : "";
-        const native = `export declare function submit(job:owned<once<()=>void> & Send>${tail}):void;
-            export declare function wait():void;
-            export declare function number():int32;`;
-        const named = [
-            { name: "submit", id: "submit", facts: { ...whole, inputs: later ? [job, {}] : [job] } },
-            { name: "wait", id: "wait", facts: wait ? { ...whole, executor: "caller" } : whole },
-            { name: "number", id: "number", facts: { ...whole, fails: true } },
-        ];
-        const source = `import { wait, submit, number } from "./native.ts";
-            ${declarations}
-            export function run(flag: boolean): void { ${body} }`;
-        const program = compile(source, { native, named, launch, executor: wait });
-        assert.equal(client().jobs(program, later), expected);
-    }
-
-    test("fresh boundaries select each job separately and keep only used adapters", () => {
-        check("submit(() => {});", "D", { wait: false, launch: false });
-        check("submit(() => {});", "P");
-        check("submit(() => {}); submit(() => wait());", "PF");
-        check("submit(flag ? () => {} : () => wait());", "F");
-    });
-
-    test("a generic constructor preserves the worker launch through specialization", () => {
-        const native = `export declare function submit(job:owned<once<()=>void> & Send>):void;
-            export declare function wait():void;`;
-        const named = [
-            { name: "submit", id: "submit", facts: { ...whole, inputs: [job] } },
-            { name: "wait", id: "wait", facts: { ...whole, executor: "caller" } },
-        ];
-        for (const [body, expected] of [
-            ["wait();", "F"],
-            ["", "P"],
-        ]) {
-            const source = `import { wait, submit } from "./native.ts";
-                class Start<T> {
-                    constructor(job: owned<once<() => void> & Send>) { submit(move(job)); }
-                }
-                export function run(): void { new Start<int32>(() => { ${body} }); }`;
-            const program = compile(source, { native, named, executor: true, launch: true });
-            assert.equal(client().specializedJob(program), expected);
-        }
-    });
-
+function forwardingTests(compile, client, whole, job, check) {
     const pass = `type Job = once<() => void> & Send;
         function pass(job: owned<Job>): Job { return move(job); }`;
 
@@ -207,7 +163,9 @@ export function freshJobTests(compile, client, whole) {
         const program = compile(source, { native, named, executor: true });
         assert.equal(client().suppliedActions(program), "--C-" + "--?" + "----");
     });
+}
 
+function projectedJobTests(check) {
     const work = `type Job = once<() => void> & Send;
         type Work = { run: Job; finish: Job };
         function make(): Work {
@@ -282,7 +240,59 @@ export function freshJobTests(compile, client, whole) {
             { declarations },
         );
     });
+}
 
+export function freshJobTests(compile, client, whole) {
+    const job = { executor: "fresh", accepts: "native", calls: ["later", "foreign"], keeps: true };
+    submissionTests(compile, client, whole, job);
+
+    function check(body, expected, { declarations = "", launch = true, wait = true, later = false } = {}) {
+        const tail = later ? ", n: int32" : "";
+        const native = `export declare function submit(job:owned<once<()=>void> & Send>${tail}):void;
+            export declare function wait():void;
+            export declare function number():int32;`;
+        const named = [
+            { name: "submit", id: "submit", facts: { ...whole, inputs: later ? [job, {}] : [job] } },
+            { name: "wait", id: "wait", facts: wait ? { ...whole, executor: "caller" } : whole },
+            { name: "number", id: "number", facts: { ...whole, fails: true } },
+        ];
+        const source = `import { wait, submit, number } from "./native.ts";
+            ${declarations}
+            export function run(flag: boolean): void { ${body} }`;
+        const program = compile(source, { native, named, launch, executor: wait });
+        assert.equal(client().jobs(program, later), expected);
+    }
+
+    test("fresh boundaries select each job separately and keep only used adapters", () => {
+        check("submit(() => {});", "D", { wait: false, launch: false });
+        check("submit(() => {});", "P");
+        check("submit(() => {}); submit(() => wait());", "PF");
+        check("submit(flag ? () => {} : () => wait());", "F");
+    });
+
+    test("a generic constructor preserves the worker launch through specialization", () => {
+        const native = `export declare function submit(job:owned<once<()=>void> & Send>):void;
+            export declare function wait():void;`;
+        const named = [
+            { name: "submit", id: "submit", facts: { ...whole, inputs: [job] } },
+            { name: "wait", id: "wait", facts: { ...whole, executor: "caller" } },
+        ];
+        for (const [body, expected] of [
+            ["wait();", "F"],
+            ["", "P"],
+        ]) {
+            const source = `import { wait, submit } from "./native.ts";
+                class Start<T> {
+                    constructor(job: owned<once<() => void> & Send>) { submit(move(job)); }
+                }
+                export function run(): void { new Start<int32>(() => { ${body} }); }`;
+            const program = compile(source, { native, named, executor: true, launch: true });
+            assert.equal(client().specializedJob(program), expected);
+        }
+    });
+
+    forwardingTests(compile, client, whole, job, check);
+    projectedJobTests(check);
     test("outside record fields do not acquire a closed supplier from their type", () => {
         const native = "export declare function submit(job:owned<once<()=>void> & Send>):void;";
         const named = [{ name: "submit", id: "submit", facts: { ...whole, inputs: [job] } }];

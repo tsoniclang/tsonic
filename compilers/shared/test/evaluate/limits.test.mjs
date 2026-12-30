@@ -122,6 +122,11 @@ function valueActionCases() {
             6 + 1,
             48 + 32 + 48 + 32,
         ],
+    };
+}
+
+function constantActionCases() {
+    return {
         "a constant of a class": [
             (code, program) => {
                 const type = point(program);
@@ -222,6 +227,11 @@ function flowActionCases() {
             2,
             errorSlot + 32 + 8,
         ],
+    };
+}
+
+function endAndFaultCases() {
+    return {
         "a release with a hook": [
             (code, program) => {
                 closed(code, closing(program));
@@ -379,7 +389,7 @@ test("only an active union cleanup arm costs a step", () => {
 
 // An owner of a class without a hook has a plain release at the end. This is one step.
 test("each action has its cost", () => {
-    const cases = { ...valueActionCases(), ...flowActionCases() };
+    const cases = { ...valueActionCases(), ...constantActionCases(), ...flowActionCases(), ...endAndFaultCases() };
     for (const [name, [write, steps, bytes]] of Object.entries(cases)) {
         assert.deepEqual(cost(write).slice(0, 2), [steps, bytes], name);
     }
