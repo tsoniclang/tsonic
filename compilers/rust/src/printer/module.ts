@@ -1,39 +1,36 @@
 import { Authored, RustFile, RustVariant } from "./files.js";
-import { move } from "@platform/core";
-import { published } from "./types.js";
+import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { arrowType, parameter, printType, published, renderType, taskResult } from "./types.js";
 import { queues } from "./release/work.js";
 import { driverModule } from "./driver.js";
-
 import { binding, functionSpelling, typeSpelling } from "./names.js";
-import { Error, is, type mut, type uint32 } from "@platform/core";
 import { TextIndex } from "@base/text/text-index";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
-import { scalarAt, findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
+import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { concat, decimal } from "../platform/format.js";
-
 import { enumeration } from "./enum.js";
 import { attributes, exportName } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression } from "./code.js";
 import {
-    type Boundary,
-    SliceView,
-    NativeAlias,
-    LoanEnum,
-    StaticValue,
-    Notice,
-    Trait,
     Arrow,
+    type Boundary,
     Enumeration,
     Export,
+    LoanEnum,
     Module,
+    NativeAlias,
+    Notice,
+    SliceView,
     Start,
+    StaticValue,
     Struct,
+    ThreadImplementation,
+    Trait,
 } from "../tree/item.js";
 import { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
-import { sliceView, structure, trait } from "./struct.js";
-import { arrowType, parameter, renderType, printType, taskResult } from "./types.js";
+import { sliceView, structure, threadImplementation, trait } from "./struct.js";
 import { block, routineBlock, sequence } from "./statement.js";
 import type { Block } from "../tree/block.js";
 import { Writer } from "./writer.js";
@@ -346,6 +343,9 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
     }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
+        if (is<ThreadImplementation>(item)) {
+            continue;
+        }
         if (is<StaticValue>(item)) {
             storage(out, tree, item);
             if (item.lazy) {
@@ -404,6 +404,25 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
     const authored = move(out.authored);
     out.authored = move(empty);
     return new RustFile(path, text, move(variants), move(statics), move(authored));
+}
+
+// The implementations that classes promise stand apart from their structs,
+// so every other file keeps the lint against unsafe code.
+export function printThreads(tree: Tree, path: string): RustFile | null {
+    let out = new Writer();
+    let any = false;
+    for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
+        const item = tree.items.row(i);
+        if (is<ThreadImplementation>(item) && tree.usage.names(concat("crate::tsonic_types::", item.name))) {
+            threadImplementation(out, tree, item);
+            any = true;
+        }
+    }
+    if (!any) {
+        return null;
+    }
+    const authored = createList<Authored>();
+    return new RustFile(path, out.finish(), createList<RustVariant>(), createList<string>(), move(authored));
 }
 
 // Only the crate root has native adapters. Keep those private, while

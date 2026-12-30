@@ -1,40 +1,33 @@
-import type { ImplicitlyCopyable } from "@platform/core";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Source } from "../frame/source.js";
-
 import { Id } from "@base/identity/id";
-import { type Binding } from "../../tree/binding.js";
-import { type ExpressionId } from "../frame/frame.js";
-import { type Guard } from "@program/targets/control/events";
-import { is, type uint32, Error } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
-import { Ordered, OrderedStart, StepRef } from "@program/targets/control/cleanup";
-import { EntryKey as NextEntry } from "@program/targets/control/events";
-import { Hold, Declare, Assign } from "../../tree/statement.js";
-import { Type, Parameter } from "../../tree/type.js";
+import type { Binding } from "../../tree/binding.js";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import { type Departure, type EntryKey, type Guard, EntryKey as NextEntry } from "@program/targets/control/events";
+import { type List, rowAt, rowCount } from "@platform/list";
+import { type Cleanup, Ordered, OrderedStart, type Region, StepRef } from "@program/targets/control/cleanup";
+import { Assign, Declare, Hold } from "../../tree/statement.js";
+import { Parameter, Type } from "../../tree/type.js";
 import { Truth } from "../../tree/expression.js";
-
 import { writeOrdered } from "./ordered.js";
 import { writeStep } from "./general.js";
 import { applyChanges } from "./ends.js";
-
-import type { mut } from "@platform/core";
-import type { Frame } from "../frame/frame.js";
-import type { Departure, EntryKey } from "@program/targets/control/events";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Cleanup } from "@program/targets/control/cleanup";
-import type { List } from "@platform/list";
-import type { Region } from "@program/targets/control/cleanup";
 import type { BindingRef, Point } from "@core/bodies/structure";
 
 export class Prepared implements ImplicitlyCopyable {
     readonly place: ExpressionId;
-    readonly slot: BindingRef | null;
+    // Length of the selected path, which tells an end of the whole place from an end of a part.
+    readonly depth: uint32;
+    // The exchange has stored the value already.
+    installed: boolean;
     readonly value: ExpressionId;
     readonly written: BindingRef | null;
-    constructor(place: ExpressionId, value: ExpressionId, slot: BindingRef | null, written: BindingRef | null) {
+    constructor(place: ExpressionId, value: ExpressionId, depth: uint32, written: BindingRef | null) {
         this.written = written;
         this.place = place;
-        this.slot = slot;
+        this.depth = depth;
+        this.installed = false;
         this.value = value;
     }
 }

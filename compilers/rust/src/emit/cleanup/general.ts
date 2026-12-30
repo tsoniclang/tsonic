@@ -1,30 +1,38 @@
-import { Address, Builtin, Element, Load, Part, type Expression } from "../../tree/expression.js";
+import {
+    Address,
+    Builtin,
+    Element,
+    type Expression,
+    Extract,
+    Load,
+    Field as Member,
+    Part,
+    Payload,
+} from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
-import { Task, AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
-import { Raise, Finish, EntryKey } from "@program/targets/control/events";
-import { Action, Arrive, EndValue } from "@program/targets/control/cleanup";
-import { SaveEnd, ReportEnd, End as EndCall, Destroy } from "../../tree/statement.js";
-import { entryBlock, Prepared } from "./entries.js";
+import { AsyncSequence, SequenceBody, Task } from "@program/targets/control/bodies";
+import { type Departure, EntryKey, Finish, Raise } from "@program/targets/control/events";
+import {
+    Action,
+    Arrive,
+    EndValue,
+    Guarded,
+    Install,
+    type InstallValue,
+    StepRef,
+    type Work,
+} from "@program/targets/control/cleanup";
+import { Branch, End as EndCall, ReportEnd, SaveEnd } from "../../tree/statement.js";
+import { type CleanupInput, Prepared, entryBlock, sampled } from "./entries.js";
 import type { Block } from "../../tree/block.js";
-import type { CleanupInput } from "./entries.js";
 import type { Source } from "../frame/source.js";
-import type { borrow } from "@platform/core";
-import type { Work } from "@program/targets/control/cleanup";
-import type { Departure } from "@program/targets/control/events";
-import { is } from "@platform/core";
+import { Error, type borrow, is, type mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { Guarded, Install } from "@program/targets/control/cleanup";
-import { Branch } from "../../tree/statement.js";
-import { finishInterval, depart, proceed } from "../statements/exits.js";
+import { depart, finishInterval, proceed } from "../statements/exits.js";
 import { install } from "../statements/stores.js";
-import type { InstallValue } from "@program/targets/control/cleanup";
-import { Error } from "@platform/core";
-import { sampled } from "./entries.js";
-import { writeEnd, applyChanges } from "./ends.js";
-
-import type { mut } from "@platform/core";
-import type { Frame, ExpressionId } from "../frame/frame.js";
-import { StepRef } from "@program/targets/control/cleanup";
+import { applyChanges, writeEnd } from "./ends.js";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Tree } from "../../tree/tree.js";
 
 export function writeStep(
     frame: mut<Frame>,
@@ -77,56 +85,66 @@ export function writeStep(
             stop === null ||
             stop.position !== after.position ||
             stop.plan.position !== after.plan.position;
-        if (
-            inside &&
-            failed === null &&
-            after !== null &&
-            is<EndValue>(work) &&
-            is<Prepared>(input) &&
-            input.slot === null &&
-            is<Element | Part | Load>(frame.tree.expressions.at(input.place))
-        ) {
-            const following = rowAt(rowAt(page.cleanup.generals, after.plan.position).steps, after.position);
-            if (is<Action>(following) && following.failure === null && rowCount(following.before) === 0) {
-                const action: borrow<Work> = following.work;
-                if (is<Install>(action)) {
-                    const selected = rowAt(page.cleanup.entries, action.entry.position);
-                    const value: borrow<InstallValue | null> = selected.install;
-                    if (value === null || selected.key.owner.serial !== action.entry.owner.serial) {
-                        throw new Error("Missing replacement installation");
-                    }
-                    const old = exchange(frame, input);
-                    const executor = page.layout.releaseExecutor(work.type) !== null;
-                    if (page.layout.releasing.throws(work.type)) {
-                        frame.statement(new EndCall(old, null, executor));
-                    } else {
-                        const native = page.layout.drops(page.program, work.type) || !page.layout.ends(work.type);
-                        frame.statement(new Destroy(old, native, executor));
-                    }
-                    proceed(frame, page, value.at);
-                    const rest = following.success;
-                    if (rest !== null) {
-                        writeStep(frame, page, rest, input, stop);
-                    }
-                    return;
-                }
-            }
-        }
         if (inside && failed !== null && commonInstall(frame, page, step, input, stop)) {
             return;
+        }
+        let rest = input;
+        let old: ExpressionId | null = null;
+        if (is<EndValue>(work) && is<Prepared>(input) && displaced(frame, work, input) && installs(page, after, stop)) {
+            old = exchange(frame, input);
+            let done = input;
+            done.installed = true;
+            rest = done;
         }
         let residual: Block | null = null;
         if (failed !== null) {
             frame.begin();
-            depart(frame, page, failed, null, input);
+            depart(frame, page, failed, null, rest);
             residual = frame.end();
         }
-        writeEnd(frame, page, work, residual, input);
+        writeEnd(frame, page, work, residual, rest, old);
+        if (after !== null) {
+            writeStep(frame, page, after, rest, stop);
+        }
+        return;
     }
     const next = step.success;
     if (next !== null) {
         writeStep(frame, page, next, input, stop);
     }
+}
+
+// Rust cannot move out of a place that a reference reaches. The end of
+// the whole old value there takes what an exchange with the new value gives.
+function displaced(frame: Frame, end: EndValue, input: Prepared): boolean {
+    return !input.installed && rowCount(end.value.path) === input.depth && reached(frame.tree, input.place);
+}
+
+function reached(tree: Tree, place: ExpressionId): boolean {
+    const row = tree.expressions.at(place);
+    if (is<Member>(row)) {
+        return tree.isReference(row.object) || reached(tree, row.object);
+    }
+    return is<Element | Part | Load | Payload | Extract>(row);
+}
+
+// Whether the installation follows before the join of the enclosing choice.
+function installs(page: Source, from: StepRef | null, stop: StepRef | null): boolean {
+    let next = from;
+    while (next !== null) {
+        if (stop !== null && stop.position === next.position && stop.plan.position === next.plan.position) {
+            return false;
+        }
+        const step = rowAt(rowAt(page.cleanup.generals, next.plan.position).steps, next.position);
+        if (is<Guarded>(step)) {
+            return false;
+        }
+        if (is<Install>(step.work)) {
+            return true;
+        }
+        next = step.success;
+    }
+    return false;
 }
 
 // The selected end has an Install successor on both paths. Only the
@@ -183,18 +201,13 @@ function commonInstall(
         throw new Error("Missing common installation");
     }
     const saved = frame.fresh();
-    if (
-        is<Prepared>(input) &&
-        is<EndValue>(end) &&
-        input.slot === null &&
-        is<Element | Part | Load>(frame.tree.expressions.at(input.place))
-    ) {
+    if (is<Prepared>(input) && is<EndValue>(end) && displaced(frame, end, input)) {
         const old = exchange(frame, input);
         const executor = page.layout.releaseExecutor(end.type) !== null;
         frame.statement(new EndCall(old, new SaveEnd(saved), executor));
         proceed(frame, page, value.at);
     } else {
-        writeEnd(frame, page, end, new SaveEnd(saved), input);
+        writeEnd(frame, page, end, new SaveEnd(saved), input, null);
         install(frame, page, value, is<Prepared>(input) ? input : null);
     }
     const following = entry.success;

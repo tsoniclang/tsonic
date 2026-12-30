@@ -3,6 +3,7 @@ import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import {
     Call,
     type Cast,
+    Conditional,
     Element,
     type ExpressionKind,
     Field,
@@ -171,6 +172,10 @@ export function storedView(page: Source, use: Use): boolean {
     }
     if (is<Literal>(kind)) {
         return false;
+    }
+    if (is<Conditional<Use>>(kind)) {
+        // Each arm was delivered in the mode of its own use, and that is the form of the result.
+        return kind.yes.mode.read() || kind.no.mode.read();
     }
     if (is<Call<Use, Invocation>>(kind)) {
         const signature = kind.target.signature;

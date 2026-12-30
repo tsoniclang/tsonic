@@ -238,7 +238,34 @@ export class SliceView implements ImplicitlyCopyable {
     }
 }
 
+// One bound of a promise, on the actual type of the application.
+export class ThreadCondition implements ImplicitlyCopyable {
+    readonly type: Id<Type>;
+    readonly send: boolean;
+    constructor(type: Id<Type>, send: boolean) {
+        this.type = type;
+        this.send = send;
+    }
+}
+
+// The implementation of Send or Sync that a class promises for itself.
+export class ThreadImplementation implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly send: boolean;
+    readonly lifetime: boolean;
+    readonly conditions: Run<ThreadCondition>;
+    readonly place: string;
+    constructor(name: string, send: boolean, lifetime: boolean, conditions: Run<ThreadCondition>, place: string) {
+        this.name = name;
+        this.send = send;
+        this.lifetime = lifetime;
+        this.conditions = conditions;
+        this.place = place;
+    }
+}
+
 export type Item =
+    | ThreadImplementation
     | SliceView
     | NativeAlias
     | LoanEnum

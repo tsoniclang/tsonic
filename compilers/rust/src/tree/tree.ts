@@ -1,62 +1,49 @@
-import { Installed, Hold } from "./statement.js";
-import type { ClosureCase } from "./expression.js";
+import {
+    Assign,
+    Decompose,
+    Delivery,
+    type Destination,
+    Grow,
+    Handled,
+    Hold,
+    Installed,
+    type MatchArm,
+    Pair,
+    PushItem,
+    Request,
+    type Statement,
+    Store,
+} from "./statement.js";
+import {
+    Address,
+    type ClosureCase,
+    Excluded,
+    type Expression,
+    IfValue,
+    type Initializer,
+    Load,
+    type Mapping,
+    Part,
+    type Projection,
+    TailValue,
+    type TemplatePart,
+    Variable,
+    type VariantPath,
+} from "./expression.js";
 import { Queues } from "./work.js";
 import type { DriverCalls } from "./driver.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { StoredField, Supplier, PublicName, Item, TraitMethod, Variant } from "./item.js";
-
+import type { Item, PublicName, StoredField, Supplier, ThreadCondition, TraitMethod, Variant } from "./item.js";
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
-import {
-    Address,
-    IfValue,
-    Excluded,
-    TailValue,
-    Part,
-    Variable,
-    Load,
-    type Expression,
-    type Mapping,
-    type TemplatePart,
-    type Initializer,
-    type Projection,
-    type VariantPath,
-} from "./expression.js";
-
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import {
-    Branch,
-    PushItem,
-    Grow,
-    Store,
-    Return,
-    Guarded,
-    Evaluate,
-    Destroy,
-    End,
-    Cases,
-    Assign,
-    Decompose,
-    Handled,
-    Jump,
-    Pair,
-    localJump,
-    repeatLoop,
-    Resume,
-    type MatchArm,
-    Delivery,
-    Request,
-    type Repeat,
-    type Destination,
-    type Statement,
-} from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
@@ -93,6 +80,7 @@ export class Tree {
     variants: Rows<Variant>;
     projections: Rows<Projection>;
     mappings: Rows<Mapping>;
+    conditions: Rows<ThreadCondition>;
     templateParts: Rows<TemplatePart>;
     arms: Rows<MatchArm>;
     tags: Rows<VariantPath>;
@@ -376,6 +364,7 @@ export class Tree {
         this.variants = new Rows<Variant>();
         this.projections = new Rows<Projection>();
         this.mappings = new Rows<Mapping>();
+        this.conditions = new Rows<ThreadCondition>();
         this.templateParts = new Rows<TemplatePart>();
         this.arms = new Rows<MatchArm>();
         this.tags = new Rows<VariantPath>();

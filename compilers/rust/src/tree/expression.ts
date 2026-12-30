@@ -1,5 +1,5 @@
 import type { Block } from "./block.js";
-import { machinePremise, type MachineElement, type Growth } from "./instruction.js";
+import { type Growth, type MachineElement, machinePremise } from "./instruction.js";
 import type { MachineOp } from "@core/operations/machine";
 import type { Arity, ArrowForm, Parameter, Type } from "./type.js";
 import type { RoutineName } from "./routine.js";
@@ -9,6 +9,7 @@ import type { Character, Literal } from "./literal.js";
 import type { BinaryOperator } from "./operator.js";
 import type { Run } from "./run.js";
 import type { Id } from "@base/identity/id";
+
 export class Instruction implements ImplicitlyCopyable {
     readonly operation: MachineOp;
     readonly premise: string | null;
@@ -223,9 +224,12 @@ export class Minus implements ImplicitlyCopyable {
 }
 
 export class Field implements ImplicitlyCopyable {
+    // Form of a native field whose stored type differs from the source type.
+    storage: string;
     readonly object: Id<Expression>;
     readonly name: string;
     constructor(object: Id<Expression>, name: string) {
+        this.storage = "direct";
         this.object = object;
         this.name = name;
     }

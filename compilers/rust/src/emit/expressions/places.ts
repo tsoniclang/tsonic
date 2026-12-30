@@ -24,7 +24,6 @@ import {
     Cloned,
     Element,
     Extract,
-    Field,
     Filled,
     Global,
     IfValue,
@@ -45,13 +44,13 @@ import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { identity } from "../../layout/class.js";
 import { Hold } from "../../tree/statement.js";
-import { fieldPath } from "../../layout/packed.js";
 import { Forms } from "../types/typing.js";
 import { constant } from "../values/constant.js";
 import { ArmSource, common, selectArm } from "../values/arm.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { BindingRef } from "@core/bodies/structure";
+import { converts, fieldPlace, readStored } from "../values/storage.js";
 
 export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, write: boolean): ExpressionId {
     const slot = frame.name(root);
@@ -108,8 +107,7 @@ export function selectPlace(
                     continue;
                 }
             }
-            const name = fieldPath(page.program, page.layout.fields, type, part.index);
-            result = frame.expression(new Field(result, name));
+            result = fieldPlace(frame.tree, forms, result, type, part.index);
         } else if (is<SavedIndex>(part)) {
             const key = part.index;
             const index = is<BindingRef>(key) ? frame.local(key) : constant(frame.tree, forms, key);
@@ -343,6 +341,12 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     const place: borrow<Location | null> = projectionPlace(page, use);
     const expression = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+    if (converts(frame.tree, value) && !use.mode.mutable()) {
+        const stored = readStored(frame.tree, value);
+        return page.layout.pointer(expression.type, use.mode) && !is<SelectOnly>(use.access)
+            ? borrowPlace(frame, page, use, stored, true)
+            : stored;
+    }
     let selectedPlace = value;
     if (is<Read>(kind)) {
         const name = kind.root;

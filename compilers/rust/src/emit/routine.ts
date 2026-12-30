@@ -76,7 +76,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     const receiver = signature.receiver;
     if (receiver !== null) {
-        parameter(frame, page, inputs, receiver, bound ? inputLoan(origins, true, 0) : null);
+        parameter(frame, page, inputs, receiver, bound ? inputLoan(page.layout, outputType, origins, true, 0) : null);
     }
     for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
         const index = receiver === null ? i : i + 1;
@@ -85,7 +85,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
             page,
             inputs,
             rowAt(signature.parameters, i),
-            bound ? inputLoan(origins, receiver !== null, index) : null,
+            bound ? inputLoan(page.layout, outputType, origins, receiver !== null, index) : null,
         );
     }
     const held = effects.waits && !effects.yields;
@@ -125,7 +125,8 @@ function parameter(
     let type = frame.type(page, id);
     if (loan !== null) {
         type.bound = loan.bound;
-        type.carriedOnly = loan.carriedOnly;
+        type.address = loan.address;
+        type.content = loan.content;
     }
     inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
 }

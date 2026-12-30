@@ -27,7 +27,6 @@ import {
     Element,
     Excluded,
     type Expression,
-    Field,
     Global,
     IfValue,
     Initializer,
@@ -101,7 +100,6 @@ import type { ClosureKey } from "@core/storage/key";
 import { BindingRef, type ExpressionRef, Point, sameNode, samePoint } from "@core/bodies/structure";
 import { Arity } from "../../tree/type.js";
 import { identity, localField } from "../../layout/class.js";
-import { fieldPath } from "../../layout/packed.js";
 import { environmentName } from "../../layout/environment.js";
 import { arrowPath, closureName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
@@ -128,6 +126,7 @@ import {
 } from "./places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { afterValue, checkedValue } from "./results.js";
+import { fieldPlace } from "../values/storage.js";
 
 export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
     const value = writeUse(frame, page, use, null);
@@ -373,11 +372,7 @@ function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Rea
     const root = node.root;
     if (is<BindingRef>(root)) {
         const home = ownerValue(frame, root, false, false);
-        if (!rowAt(frame.storage, root.position).vacant) {
-            return readMember(frame, page, page.body.expression(id).type, root, home);
-        }
-        const contents = frame.expression(new Method(home, "as_mut"));
-        return frame.expression(new Method(contents, "unwrap"));
+        return readMember(frame, page, page.body.expression(id).type, root, home);
     }
     return frame.expression(new Global(root.position, false, page.layout.lazyConstants.at(root.position) !== 0));
 }
@@ -403,8 +398,7 @@ function writeProjection(
                 return receiverField(frame, page, root, part.position, false);
             }
         }
-        const name = fieldPath(page.program, page.layout.fields, type, part.position);
-        return frame.expression(new Field(value, name));
+        return fieldPlace(frame.tree, forms, value, type, part.position);
     }
     if (is<ThroughLoan>(part)) {
         return page.layout.pointer(type, node.base.mode) || frame.tree.isReference(value)

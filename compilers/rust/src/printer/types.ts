@@ -1,14 +1,11 @@
-import { queueName } from "./release/header.js";
-import { endCall, endTail, releaseHeader, header } from "./release/header.js";
+import { endCall, endTail, header, queueName, releaseHeader } from "./release/header.js";
 import { binding, bindingAttributes, origin, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import type { Arrow } from "../tree/item.js";
-
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
-
 import type { Writer } from "./writer.js";
 
 export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
@@ -98,7 +95,9 @@ export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: bool
         return;
     }
     const spelling = out.surface ? published(tree, name) : name;
-    const address = bound && !type.carriedOnly;
+    const reference = type.name === "&" || type.name === "&mut";
+    const address = bound && type.address;
+    const inside = bound && (!reference || type.content);
     if (address && type.name === "&") {
         out.text("&'a");
     } else if (address && type.name === "&mut") {
@@ -120,11 +119,11 @@ export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: bool
     } else {
         out.text(generic ? "<" : " ");
     }
-    renderType(out, tree, tree.types.at(inner), bound);
+    renderType(out, tree, tree.types.at(inner), inside);
     const second = type.second;
     if (second !== null) {
         out.text(", ");
-        renderType(out, tree, tree.types.at(second), bound);
+        renderType(out, tree, tree.types.at(second), inside);
     }
     if (generic) {
         out.text(">");

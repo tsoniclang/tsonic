@@ -16,7 +16,7 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { viewName } from "../../layout/view.js";
 import { routinePath } from "../../selection/members.js";
 import { signatureLoan } from "../../layout/origins.js";
-import { SliceView, Trait, TraitEnd, TraitCall, TraitMethod } from "../../tree/item.js";
+import { SliceView, Trait, TraitCall, TraitEnd, TraitMethod } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { type Forms, contentType, valueType } from "./typing.js";
@@ -37,12 +37,13 @@ function method(
     let inputs = new IdList<Type>();
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
         const input = forms.program.input(forms.program.at(signature.inputs, i));
-        const loan = signatureLoan(forms.program, signature, i);
+        const loan = signatureLoan(forms.program, forms.layout, signature, i);
         let type = contentType(tree, forms, input.type, input.content, loan.bound);
         if (type === null) {
             return null;
         }
-        type.carriedOnly = loan.carriedOnly;
+        type.address = loan.address;
+        type.content = loan.content;
         inputs.append(tree.types.add(type));
     }
     const plain = forms.layout.plainMethod(forms.program, key);
@@ -67,7 +68,7 @@ function method(
     const run = tree.types.run(inputs);
     if (id === null) {
         let item = new TraitMethod(null, run, result, access, plain);
-        item.borrowsSelf = signatureLoan(forms.program, signature, 0).bound;
+        item.borrowsSelf = signatureLoan(forms.program, forms.layout, signature, 0).bound;
         return item;
     }
     const instance = forms.program.instance(id);
@@ -85,7 +86,7 @@ function method(
         count,
     );
     let item = new TraitMethod(call, run, result, access, plain);
-    item.borrowsSelf = signatureLoan(forms.program, signature, 0).bound;
+    item.borrowsSelf = signatureLoan(forms.program, forms.layout, signature, 0).bound;
     return item;
 }
 

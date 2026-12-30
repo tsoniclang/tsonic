@@ -1,13 +1,23 @@
-import type { ImplicitlyCopyable } from "@platform/core";
-import { Jump, LoopHead, localJump, repeatLoop } from "../../tree/statement.js";
-import { move, is, Error } from "@platform/core";
-import { createList, rowCount, rowAt } from "@platform/list";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import {
+    Assign,
+    Declare,
+    Finish,
+    Hold,
+    Jump,
+    LoopHead,
+    type Resume,
+    type Statement,
+    Storage,
+    localJump,
+    repeatLoop,
+} from "../../tree/statement.js";
+import { type List, createList, rowAt, rowCount } from "@platform/list";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { PairIndex } from "@base/identity/pair-index";
-
 import { Binding } from "../../tree/binding.js";
-import { Type, Parameter } from "../../tree/type.js";
+import { Parameter, Type } from "../../tree/type.js";
 import { environmentName } from "../../layout/environment.js";
 import { concat } from "../../platform/format.js";
 import { Forms, contentType } from "../types/typing.js";
@@ -22,13 +32,9 @@ import {
     StatementRef,
     samePoint,
 } from "@core/bodies/structure";
-import type { mut, owned, uint32 } from "@platform/core";
-import type { List } from "@platform/list";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
-
 import type { Block } from "../../tree/block.js";
-import { Assign, Declare, Finish, Hold, Storage, type Resume, type Statement } from "../../tree/statement.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
@@ -74,6 +80,8 @@ export class Frame {
     sample: PairIndex;
     routes: List<FinalizerRoute>;
     private loops: Uint32Vector;
+    private labels: uint32;
+    private labelsAtLoop: Uint32Vector;
     private exits: Uint32Vector;
     private continues: Uint32Vector;
     environment: Id<Binding> | null;
@@ -126,10 +134,6 @@ export class Frame {
         if (type === null) {
             throw new Error("Missing Rust storage type");
         }
-        if (rowAt(this.storage, id.position).vacant && type.inner !== null) {
-            const slot = this.tree.types.add(new Type("Option", type.inner, null, null));
-            return new Type("&mut", slot, null, null);
-        }
         return type;
     }
 
@@ -160,6 +164,8 @@ export class Frame {
         this.sample = new PairIndex();
         this.routes = createList<FinalizerRoute>();
         this.loops = new Uint32Vector(0xffff_ffff);
+        this.labels = 0;
+        this.labelsAtLoop = new Uint32Vector(0xffff_ffff);
         this.exits = new Uint32Vector(0xffff_ffff);
         this.continues = new Uint32Vector(0xffff_ffff);
         this.environment = null;
@@ -174,14 +180,23 @@ export class Frame {
             this.boundScopes.replace(scope, 1);
         }
     }
+    // A labelled block separates a loop from a jump inside of the block.
+    openLabel(this: mut<Frame>): void {
+        this.labels += 1;
+    }
+    closeLabel(this: mut<Frame>): void {
+        this.labels -= 1;
+    }
     openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
         this.loops.append(label);
+        this.labelsAtLoop.append(this.labels);
         this.exits.extend(label + 1);
         this.continues.extend(label + 1);
         this.exits.replace(label, 0);
         this.continues.replace(label, direct ? 0 : 1);
     }
     closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
+        this.labelsAtLoop.pop();
         if (this.loops.pop() !== label) {
             throw new Error("Unbalanced Rust loop");
         }
@@ -235,7 +250,8 @@ export class Frame {
             const label = value.label;
             const stop = value.target === "break 'outer";
             const direct = this.continues.at(label) === 0;
-            if (direct && depth !== 0 && this.loops.at(depth - 1) === label) {
+            const inside = depth !== 0 && this.labelsAtLoop.at(depth - 1) === this.labels;
+            if (direct && inside && this.loops.at(depth - 1) === label) {
                 this.pending.append(this.tree.addStatement(localJump(label, stop), true));
                 return;
             }

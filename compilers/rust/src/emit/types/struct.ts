@@ -2,34 +2,34 @@ import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
 import { Id } from "@base/identity/id";
 import type { ClosureKey } from "@core/storage/key";
-import { callerArgument, bodyExecutor } from "../../layout/driver.js";
+import { bodyExecutor, callerArgument } from "../../layout/driver.js";
 import { packing } from "./packing.js";
 import { publicWord } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
-import { Cleanup as CleanupRow, type ClassLayout } from "@core/storage/layout";
+import { type ClassLayout, Cleanup as CleanupRow } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { Cleanup, NativeDrop, Descent, CopyForm, NativeAlias, Struct, StructForm } from "../../tree/item.js";
+import { Cleanup, CopyForm, Descent, NativeAlias, NativeDrop, Struct, StructForm } from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { siteOf, Refusal } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import { fieldName, identity } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
 import { descendingField, schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
-
 import { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
 import { globals } from "../values/constant.js";
 import { trait } from "./interface.js";
-import { kindRecord, kindInterface, kindCallable, kindList } from "@types/domains/domains";
+import { kindCallable, kindInterface, kindList, kindRecord } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
-import { Forms, valueType, contentType, nativeArgument, rustPath } from "./typing.js";
+import { Forms, contentType, nativeArgument, rustPath } from "./typing.js";
+import { threadPromises } from "./promise.js";
 
 export function emitTypes(program: Program, forms: mut<Layout>, structs: OutputStructs): Tree | Refusal {
     let tree = new Tree();
@@ -164,7 +164,7 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
         return problem;
     }
     tree.items.add(row);
-    return null;
+    return threadPromises(tree, typesOf, type, row.form.lifetime) ? null : internal("condition of a promise", site);
 }
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.

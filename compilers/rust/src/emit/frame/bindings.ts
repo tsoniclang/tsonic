@@ -12,10 +12,8 @@ import type { Program } from "@program/rows/program";
 export class Home {
     readonly explicitEnd: boolean;
 
-    readonly vacant: boolean;
-    constructor(explicitEnd: boolean, vacant: boolean) {
+    constructor(explicitEnd: boolean) {
         this.explicitEnd = explicitEnd;
-        this.vacant = vacant;
     }
 }
 
@@ -36,7 +34,6 @@ export function homes(
         const id = new BindingRef(body.owner, i);
         const row = binding(body, id);
         const store: borrow<SharedStorage> = row.storage;
-        const vacant = store.replacesInput && layout.ends(row.type) && !layout.drops(program, row.type);
         const explicitEnd = row.mode.owned() && layout.ends(row.type);
         const word = row.name;
         const name = word === null ? null : new LocalName(publicIdentifier(word), row.declaration === null, true);
@@ -54,7 +51,7 @@ export function homes(
         if (layout.pointer(row.type, row.mode)) {
             tree.markReference(home);
         }
-        appendRow(result, new Home(explicitEnd, vacant));
+        appendRow(result, new Home(explicitEnd));
     }
     return move(result);
 }

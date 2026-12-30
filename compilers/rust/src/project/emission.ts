@@ -1,21 +1,18 @@
-import { type Assembly } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
 import { driverCalls } from "../emit/adapters/driver.js";
 import type { OutputStructs } from "../selection/structs.js";
-import { exposeTypes, Spellings } from "./exposure.js";
+import { Spellings, exposeTypes } from "./exposure.js";
 import type { Instance } from "@core/bodies/function";
 import { kindTask } from "@types/domains/domains";
 import type { Entry } from "@program/rows/boundary";
-import { StaticValue, type Export, Module, Notice } from "../tree/item.js";
+import { type Export, Module, Notice } from "../tree/item.js";
 import { printType } from "../printer/types.js";
 import { Writer } from "../printer/writer.js";
 import { type FieldName, localField } from "../layout/class.js";
-
 import { callbacks } from "../selection/once.js";
 import { checkArguments } from "../selection/arguments.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
-import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/rows/program";
-
+import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
 import { descendingField } from "../emit/releases/step.js";
@@ -25,20 +22,18 @@ import { resolved } from "../layout/attributes.js";
 import { EntryContext, Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat } from "../platform/format.js";
-import { printModule, requiresBoundary, unicodeModule } from "../printer/module.js";
+import { printModule, printThreads, requiresBoundary, unicodeModule } from "../printer/module.js";
 import type { Selection } from "@program/targets/control/select";
 import { type Providers, resolveLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
-import { filePath, OutputModules, type OutputModule, rootNames } from "../selection/modules.js";
+import { type OutputModule, OutputModules, filePath, rootNames } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
 import { entryPoint } from "../emit/adapters/entry.js";
 import { Forms } from "../emit/types/typing.js";
-
 import { Tree } from "../tree/tree.js";
 import { RustFile } from "../printer/files.js";
 import { RustExport, RustManifest } from "./manifest.js";
 import { startModule } from "./start.js";
-
 import { publicIdentifier, validModulePrefix } from "../selection/names.js";
 import { itemNames } from "../selection/members.js";
 
@@ -153,6 +148,12 @@ function addTypes(root: mut<Tree>, types: Tree, manifest: mut<RustManifest>, fil
     root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
     appendRow(manifest.files, "tsonic_types.rs");
     appendRow(files, printModule(types, null, "tsonic_types.rs", "tsonic_types::", root));
+    const threads = printThreads(types, "tsonic_threads.rs");
+    if (threads !== null) {
+        root.items.add(new Module("tsonic_threads", "tsonic_threads.rs"));
+        appendRow(manifest.files, "tsonic_threads.rs");
+        appendRow(files, move(threads));
+    }
 }
 
 function addModules(

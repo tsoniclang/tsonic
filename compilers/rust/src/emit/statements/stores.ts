@@ -1,9 +1,9 @@
 import { eventAt, handled, outcomesAt } from "../frame/events.js";
 import { signalReplacement, writtenSignal } from "@program/targets/control/bodies";
 import { proceed, splitSignal } from "./exits.js";
-import { Deref, type Location, type Use } from "@program/targets/control/events";
-import { Error, type borrow, is, type mut } from "@platform/core";
-import { Load, Optional, Part, Variable } from "../../tree/expression.js";
+import type { Location, Use } from "@program/targets/control/events";
+import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
+import { Optional, Part, Variable } from "../../tree/expression.js";
 import { Prepared, entryBlock } from "../cleanup/entries.js";
 import { rowAt, rowCount } from "@platform/list";
 import { Action, Install, type InstallValue, StepRef } from "@program/targets/control/cleanup";
@@ -15,6 +15,7 @@ import { Forms } from "../types/typing.js";
 import { constant } from "../values/constant.js";
 import { Hold, Store } from "../../tree/statement.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
+import { writeStored } from "../values/storage.js";
 
 // A bare same-home transfer has no native store. Its installation
 // event is still consumed, including when it belongs to a general plan.
@@ -33,11 +34,12 @@ export function replace(
     page: Source,
     node: WrittenStore<Use> | WrittenUpdate<Use>,
     place: ExpressionId,
-    value: ExpressionId,
+    given: ExpressionId,
 ): void {
     const at = is<WrittenStore<Use>>(node) ? node.replace : node.replace;
     const installation = is<WrittenStore<Use>>(node) ? node.install : node.install;
     const event = eventAt(page.body, at);
+    const value = writeStored(frame.tree, place, given);
     const selected: borrow<Location | null> = is<WrittenStore<Use>>(node) ? node.place.place : node.place.place;
     const root = selected === null ? null : selected.root;
     const written = is<BindingRef>(root) ? root : null;
@@ -89,13 +91,8 @@ export function replace(
         frame.statement(new Hold(saved, installed));
         staged = frame.tree.read(saved);
     }
-    let slot: BindingRef | null = null;
-    if (selected !== null && rowCount(selected.path) === 1 && is<Deref>(rowAt(selected.path, 0))) {
-        if (written !== null && rowAt(frame.storage, written.position).vacant) {
-            slot = written;
-        }
-    }
-    const input = new Prepared(destination, staged, slot, written);
+    const depth: uint32 = selected === null ? 0 : rowCount(selected.path);
+    const input = new Prepared(destination, staged, depth, written);
     if (splitSignal(frame, page, event, signalReplacement, input)) {
         return;
     }
@@ -104,6 +101,10 @@ export function replace(
 }
 
 export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {
+    if (prepared !== null && prepared.installed) {
+        proceed(frame, page, work.at);
+        return;
+    }
     const destination = prepared === null ? location(frame, page, work.destination) : prepared.place;
     const source = work.source;
     const value =
@@ -117,19 +118,11 @@ export function install(frame: mut<Frame>, page: Source, work: InstallValue, pre
     if (value === null) {
         throw new Error("Missing Rust installation source");
     }
-    const slot = prepared === null ? null : prepared.slot;
-    if (slot === null) {
-        if (!sameHome(frame, destination, value)) {
-            let store = new Store(destination, value);
-            const written = prepared === null ? null : prepared.written;
-            store.authored = written === null ? null : frame.name(written);
-            frame.statement(store);
-        }
-    } else {
-        const owner = frame.local(slot);
-        const target = frame.expression(new Load(owner, true));
-        const occupied = frame.expression(new Optional(value));
-        frame.statement(new Store(target, occupied));
+    if (!sameHome(frame, destination, value)) {
+        let store = new Store(destination, value);
+        const written = prepared === null ? null : prepared.written;
+        store.authored = written === null ? null : frame.name(written);
+        frame.statement(store);
     }
     proceed(frame, page, work.at);
 }

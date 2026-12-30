@@ -1,3 +1,5 @@
+import type { Layout } from "./layout.js";
+import type { TypeId } from "@types/rows/type-rows";
 import type { ResultBinding } from "@types/rows/origins";
 import type { CallSignature } from "@core/storage/signature";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
@@ -12,30 +14,42 @@ export function originIndex(parameter: uint32 | null, receiver: boolean): uint32
 
 export class InputLoan implements ImplicitlyCopyable {
     readonly bound: boolean;
-    readonly carriedOnly: boolean;
+    readonly address: boolean;
+    readonly content: boolean;
 
-    constructor(bound: boolean, carriedOnly: boolean) {
-        this.bound = bound;
-        this.carriedOnly = carriedOnly;
+    constructor(address: boolean, content: boolean) {
+        this.bound = address || content;
+        this.address = address;
+        this.content = content;
     }
 }
 
-// A result borrowed through a field can outlive the address used
-// to access the containing value. A direct loan also needs that address.
-export function inputLoan(binding: ResultBinding, receiver: boolean, index: uint32): InputLoan {
+// A direct origin lends the address used to access the input. A carried
+// origin lends what the input refers to, and can outlive that address. An
+// exclusive reference to a value with a lifetime needs both to agree.
+export function inputLoan(
+    layout: Layout,
+    result: TypeId,
+    binding: ResultBinding,
+    receiver: boolean,
+    index: uint32,
+): InputLoan {
+    let direct = false;
     let carried = false;
     for (let i: uint32 = 0; i < binding.count(); i += 1) {
         const origin = binding.at(i);
         if (originIndex(origin.parameter, receiver) === index) {
-            if (!origin.carried) {
-                return new InputLoan(true, false);
+            if (origin.carried) {
+                carried = true;
+            } else {
+                direct = true;
             }
-            carried = true;
         }
     }
-    return new InputLoan(carried, carried);
+    return new InputLoan(direct, carried || (direct && !binding.access.read() && layout.lifetime(result)));
 }
 
-export function signatureLoan(program: Program, signature: CallSignature, index: uint32): InputLoan {
-    return inputLoan(program.types.binding(signature.origins), signature.receiver, index);
+export function signatureLoan(program: Program, layout: Layout, signature: CallSignature, index: uint32): InputLoan {
+    const binding = program.types.binding(signature.origins);
+    return inputLoan(layout, signature.result, binding, signature.receiver, index);
 }

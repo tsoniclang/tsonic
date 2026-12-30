@@ -52,7 +52,9 @@ export class Type implements ImplicitlyCopyable {
     // relation of this occurrence. Cached value rows never acquire a binding.
     lifetime: boolean;
     bound: boolean;
-    carriedOnly: boolean;
+    // Which part of a reference the relation ties: its address, its content or both.
+    address: boolean;
+    content: boolean;
     readonly name: string;
 
     readonly inner: Id<Type> | null;
@@ -63,7 +65,8 @@ export class Type implements ImplicitlyCopyable {
 
     constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
         this.lifetime = false;
-        this.carriedOnly = false;
+        this.address = true;
+        this.content = true;
         this.bound = false;
         this.second = second;
         this.extent = extent;

@@ -141,6 +141,7 @@ import type { ConstantId } from "@core/storage/constant";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
 import { finalizerExit, residual, throughFinalizer } from "./finalizers.js";
+import { readStored } from "../values/storage.js";
 
 export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef): void {
     if (!page.body.statement(id).reachable) {
@@ -412,7 +413,8 @@ function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Up
     const place = operand(frame, page, node.place);
     point(frame, page, node.old);
     const saved = node.saved;
-    const old = saved === null ? place : save(frame, page, saved, place);
+    const read = readStored(frame.tree, place);
+    const old = saved === null ? read : save(frame, page, saved, read);
     const right = operand(frame, page, node.right);
     const event = eventAt(page.body, node.compute);
     const op = arithmetic(node.operation);
@@ -628,7 +630,9 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
     }
     const start = rowCount(frame.routes);
     frame.begin();
+    frame.openLabel();
     protectedBody(frame, page, node);
+    frame.closeLabel();
     const body = frame.end();
     const limit = rowCount(frame.routes);
     let forward = native && page.body.signature.fails && eventAt(page.body, node.after).reachable;
@@ -997,10 +1001,18 @@ function protectedBody(frame: mut<Frame>, page: Source, node: Protected): void {
     const error = handler.error;
     const name = frame.handler(handler.body.position, error);
     const incoming = frame.assembled;
+    frame.openLabel();
     const body = block(frame, page, node.body);
+    const fallsThrough = completes(frame, page, node.body);
+    if (!fallsThrough) {
+        frame.closeLabel();
+    }
     const afterBody = frame.assembled;
     frame.assembled = incoming;
     const caught = block(frame, page, handler.body);
+    if (fallsThrough) {
+        frame.closeLabel();
+    }
     if (!completes(frame, page, handler.body)) {
         frame.assembled = afterBody;
     }
@@ -1009,6 +1021,5 @@ function protectedBody(frame: mut<Frame>, page: Source, node: Protected): void {
         frame.statement(new Group(body, true));
         return;
     }
-    const fallsThrough = completes(frame, page, node.body);
     frame.statement(new Handled(name, body, caught, fallsThrough));
 }

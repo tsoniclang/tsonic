@@ -17,7 +17,7 @@ import {
 import { BindingRef } from "@core/bodies/structure";
 import type { CallSignature } from "@core/storage/signature";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { deliverUnion } from "../values/union.js";
+import { deliverUnion, storedView } from "../values/union.js";
 import type { Source } from "../frame/source.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import {
@@ -31,19 +31,41 @@ import { jobAt } from "../operations/job.js";
 import { Id } from "@base/identity/id";
 import { rowAt, rowCount } from "@platform/list";
 import type { ClosureId, ClosureKey, InstanceKey } from "@core/storage/key";
-import { ListAction, MachineTarget, ReplaceValue, listInsert, listPush } from "@core/operations/machine";
-import { Address, Builtin, Dispatch, type Expression, Indirect, Invoke, Launch, Truth } from "../../tree/expression.js";
+import { MachineTarget } from "@core/operations/machine";
+import {
+    Address,
+    Builtin,
+    Dispatch,
+    type Expression,
+    Indirect,
+    Invoke,
+    Launch,
+    Truth,
+    Variable,
+} from "../../tree/expression.js";
 import { arrowPath, externalName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { callerArgument } from "../../layout/driver.js";
 import { eventAt } from "../frame/events.js";
-import { machineCall } from "../operations/machine.js";
+import { machineCall, storedInput } from "../operations/machine.js";
 import { Hold } from "../../tree/statement.js";
 import { operand } from "./expression.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
 import { Forms } from "../types/typing.js";
 import { stable } from "../values/constant.js";
+import { kindUnion } from "@types/domains/domains";
+
+// A union has no pointer form, so its read input still names the place of the
+// owner here. Holding it takes the address. The view of its arm follows at the handoff.
+function heldInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    const type = page.body.expression(use.expression).type;
+    const lent = is<Lend>(use.access) && use.mode.read() && use.place !== null;
+    if (!lent || !page.program.types.kind(type).same(kindUnion) || storedView(page, use)) {
+        return value;
+    }
+    return borrowPlace(frame, page, use, value, true);
+}
 
 export function prepareCall(
     frame: mut<Frame>,
@@ -68,7 +90,8 @@ export function prepareCall(
         const laterValue = through !== null && (!is<Lend>(use.access) || is<Immediate>(use.activation));
         if (use.save === null && (laterValue || (holdsOwner && use.place === null && !use.mode.mutable()))) {
             const name = frame.fresh();
-            frame.statement(new Hold(name, value));
+            const input = heldInput(frame, page, use, value);
+            frame.statement(new Hold(name, input));
             const observed = frame.tree.read(name);
             values.append(jobAt(frame, page, call.target, i, observed));
         } else {
@@ -127,15 +150,7 @@ export function handoff(
                 wanted = page.program.types.parameterType(signature, i - offset);
                 address = page.layout.pointer(wanted, page.program.types.parameterAccess(signature, i - offset));
             } else if (is<MachineTarget>(call.target.target)) {
-                const operation = call.target.target.operation;
-                if (is<ReplaceValue>(operation) && i === 1) {
-                    wanted = call.target.target.type;
-                } else if (
-                    is<ListAction>(operation) &&
-                    ((i === 1 && listPush.same(operation.action)) || (i === 2 && listInsert.same(operation.action)))
-                ) {
-                    wanted = page.program.types.argument(call.target.target.type, 0);
-                }
+                wanted = storedInput(page.program.types, call.target.target, i);
             }
         } else {
             const slot = signature.receiver && receiver === null ? i + 1 : i;
@@ -220,6 +235,10 @@ export function invoke(
         const form = page.layout.arrow(page.program, type);
         if (!form.pointer) {
             frame.tree.usage.invoke(arrowPath(type));
+        }
+        const home = frame.tree.expressions.at(target);
+        if ((form.exclusive || form.consumes) && is<Variable>(home) && !home.take) {
+            frame.tree.markWrite(home.name);
         }
         let indirect = new Indirect(target, args, form.plain ? null : fails);
         indirect.form = form;

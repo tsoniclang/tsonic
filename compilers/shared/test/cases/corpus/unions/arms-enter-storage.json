@@ -1,0 +1,20 @@
+{
+  "rules": [
+    {
+      "rule": "a value that enters storage of a union type is one of its arms there, whichever operation stores it",
+      "cases": [
+        {
+          "name": "every-way-into-storage", "library": true, "accepted": ["run", "wait"],
+          "calls": [
+            { "call": "run", "with": [0, true], "gives": 103 }, { "call": "run", "with": [1, true], "gives": 104507 },
+            { "call": "run", "with": [2, true], "gives": 106 }, { "call": "run", "with": [3, true], "gives": 307 },
+            { "call": "run", "with": [4, true], "gives": 108 }, { "call": "run", "with": [4, false], "gives": 203 },
+            { "call": "run", "with": [5, true], "gives": 301102 }, { "call": "run", "with": [6, true], "gives": 204 },
+            { "call": "run", "with": [7, true], "gives": 309402 }, { "call": "run", "with": [8, true], "gives": 402105 },
+            { "call": "wait", "with": [4], "gives": 104 }
+          ]
+        }
+      ]
+    }
+  ]
+}

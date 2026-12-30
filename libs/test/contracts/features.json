@@ -212,6 +212,22 @@
         "js": "JS_PROVIDER"
     },
     {
+        "entry": "threads/promise-of-a-class.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/promise-local-only.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/promise-refused.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
         "entry": "threads/not-sendable.ts",
         "expect": "SEND01",
         "timeoutMs": 15000

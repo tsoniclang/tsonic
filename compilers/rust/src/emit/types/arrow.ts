@@ -1,11 +1,10 @@
 import type { Dispatch } from "@program/targets/selection/dispatch";
 import { Host } from "@program/targets/control/bodies";
 import type { Layout } from "../../layout/layout.js";
-import type { Environments } from "../../layout/environment.js";
+import { type Environments, environmentName } from "../../layout/environment.js";
 import type { Closure } from "@core/bodies/function";
-import { Arity } from "../../tree/type.js";
+import { Arity, type Type } from "../../tree/type.js";
 import { ClosureCase, FunctionValue } from "../../tree/expression.js";
-import { environmentName } from "../../layout/environment.js";
 import type { ClosureKey } from "@core/storage/key";
 import { invocationEffect } from "../adapters/plain.js";
 import { bodyExecutor, executorReference, valueExecutor } from "../../layout/driver.js";
@@ -16,23 +15,25 @@ import type { borrow, mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { resultPassing } from "../../layout/loan.js";
 import { inputLoan } from "../../layout/origins.js";
-import { arrowName, supplierTag, arrowPath } from "../../selection/names.js";
+import { arrowName, arrowPath, supplierTag } from "../../selection/names.js";
 import { Arrow, Supplier } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
-import type { Type } from "../../tree/type.js";
-import { contentType, type Forms } from "./typing.js";
+import { type Forms, contentType } from "./typing.js";
 
 export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolean): boolean {
     let inputs = new IdList<Type>();
+    const origins = forms.program.types.resultBinding(id);
+    const output = forms.program.types.resultType(id);
     for (let i: uint32 = 0; i < forms.program.types.parameterCount(id); i += 1) {
         const input = forms.program.types.parameterType(id, i);
         const access = forms.program.types.parameterAccess(id, i);
-        const loan = inputLoan(forms.program.types.resultBinding(id), false, i);
+        const loan = inputLoan(forms.layout, output, origins, false, i);
         let type = contentType(tree, forms, input, access, loan.bound);
         if (type === null) {
             return false;
         }
-        type.carriedOnly = loan.carriedOnly;
+        type.address = loan.address;
+        type.content = loan.content;
         inputs.append(tree.types.add(type));
     }
     if (valueExecutor(forms.layout.selection, id)) {

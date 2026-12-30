@@ -42,3 +42,5 @@ runtime/storage/machine.rs	access	unsafe { &mut *cell.get() }
 runtime/storage/machine.rs	inspect	pub unsafe fn inspect<T>(cell: &UnsafeCell<T>) -> &T {
 runtime/storage/machine.rs	inspect	unsafe { &*cell.get() }
 src/printer/machine.ts	MachinePrinter	out.text("unsafe { ");
+| Rust | promise of a class: `implements Unsafe<Send>` or `Unsafe<Sync>` | one `unsafe impl` per closed type and capability, only for a class that writes the promise and only when shared grants the capability to this closed type, in `tsonic_threads.rs` alone, class and line in the proof beside it, no second solver in Rust; Ada A-3245, Claude B-2682, Jeswin by the standing yes for deliberate unsafe |
+src/printer/struct.ts	threadImplementation	out.text("unsafe impl ");

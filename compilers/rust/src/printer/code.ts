@@ -1,78 +1,81 @@
-import { Absurd, Excluded, Truth, TailValue, IfValue, Fallible } from "../tree/expression.js";
+import {
+    Absurd,
+    Adapt,
+    Address,
+    AtomicMethod,
+    Binary,
+    Builtin,
+    ByteStep,
+    Callback,
+    Captured,
+    Cast,
+    Cloned,
+    Common,
+    Converted,
+    Dispatch,
+    Element,
+    Excluded,
+    type Expression,
+    Extract,
+    Fallible,
+    Field,
+    Filled,
+    Foreign,
+    FunctionValue,
+    Global,
+    IfValue,
+    Indirect,
+    Instruction,
+    Invoke,
+    Launch,
+    Lent,
+    Load,
+    Matches,
+    Method,
+    Minus,
+    NativeField,
+    NativeResult,
+    Negated,
+    ObjectValue,
+    Optional,
+    Part,
+    Payload,
+    PendingPart,
+    Receiver,
+    Remap,
+    RuntimeOperation,
+    TailValue,
+    Template,
+    TextValue,
+    Truth,
+    Tuple,
+    Variable,
+    Vector,
+} from "../tree/expression.js";
 import { block, sequence } from "./statement.js";
 import type { ArrowForm } from "../tree/type.js";
-import { Instruction } from "../tree/expression.js";
 import { MachinePrinter } from "./machine.js";
-import { functionItem, jobEnd, beginTask, openCall, closeCall, taskResult } from "./types.js";
+import { beginTask, closeCall, functionItem, jobEnd, openCall, taskResult } from "./types.js";
 import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
-import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
+import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import { groupElements, groupedElement } from "./access.js";
-import {
-    ByteStep,
-    RuntimeOperation,
-    AtomicMethod,
-    Part,
-    Callback,
-    Converted,
-    Tuple,
-    NativeField,
-    Lent,
-    Global,
-    Adapt,
-    Launch,
-    Common,
-    Dispatch,
-    Captured,
-    FunctionValue,
-    Indirect,
-    Remap,
-    Extract,
-    Matches,
-    Optional,
-    Payload,
-    Filled,
-    Foreign,
-    NativeResult,
-    Receiver,
-    Field,
-    ObjectValue,
-    Cast,
-    Minus,
-    Method,
-    Address,
-    Element,
-    Load,
-    Vector,
-    Binary,
-    Builtin,
-    Invoke,
-    Cloned,
-    type Expression,
-    Negated,
-    Template,
-    TextValue,
-    PendingPart,
-    Variable,
-} from "../tree/expression.js";
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
-import { binding, payloadVariant, globalName, pattern, routinePath } from "./names.js";
+import { binding, globalName, pattern, payloadVariant, routinePath } from "./names.js";
 import { byteStep, character, quote, textValue } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
+
 export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     printExpression(out, tree, id, true);
 }
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
     if (is<Absurd>(row)) {
-        // Rust itself sees that a type without values has no successor, and warns about the match that says so.
-        out.text("{ #[allow(unreachable_code)] { match ");
-        expression(out, tree, row.value);
-        return out.text(" {} } }");
+        return absurd(out, tree, row);
     }
     if (is<Excluded>(row)) {
         out.text("unreachable!()");
@@ -182,6 +185,28 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         invocation(out, tree, row, propagate);
     }
 }
+// Rust itself sees that a direct call of a type without values has no
+// successor, and warns about the match that says so.
+function absurd(out: mut<Writer>, tree: Tree, row: Absurd): void {
+    const value = tree.expressions.at(row.value);
+    const direct = (is<Builtin>(value) && !value.propagate) || (is<Invoke>(value) && !value.fails);
+    if (direct) {
+        out.text("{");
+        out.depth += 1;
+        out.line();
+        out.text("#[allow(unreachable_code)]");
+        out.line();
+    }
+    out.text("match ");
+    expression(out, tree, row.value);
+    out.text(" {}");
+    if (direct) {
+        out.depth -= 1;
+        out.line();
+        out.text("}");
+    }
+}
+
 function ifValue(out: mut<Writer>, tree: Tree, row: IfValue): void {
     const yes = row.yes;
     if (yes === null) {

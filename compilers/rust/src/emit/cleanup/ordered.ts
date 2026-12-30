@@ -1,22 +1,14 @@
-import { is, Error } from "@platform/core";
-import { OrderedStart } from "@program/targets/control/cleanup";
-import { Task, AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
-import { Raise } from "@program/targets/control/events";
-import { PassEnd, Remember, type EndFailure } from "../../tree/statement.js";
-import type { CleanupInput } from "./entries.js";
+import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
+import { type Entry, type Ordered, OrderedStart } from "@program/targets/control/cleanup";
+import { AsyncSequence, SequenceBody, Task } from "@program/targets/control/bodies";
+import { type Departure, Raise } from "@program/targets/control/events";
+import { Branch, type EndFailure, Endings, PassEnd, Remember } from "../../tree/statement.js";
+import { type CleanupInput, sampled } from "./entries.js";
 import type { Source } from "../frame/source.js";
-import type { borrow } from "@platform/core";
-import type { Departure } from "@program/targets/control/events";
-import { type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { Endings, Branch } from "../../tree/statement.js";
-import { directFinish, depart } from "../statements/exits.js";
-import { sampled } from "./entries.js";
-import { writeEnd, applyChanges } from "./ends.js";
-
-import type { mut } from "@platform/core";
+import { depart, directFinish } from "../statements/exits.js";
+import { applyChanges, writeEnd } from "./ends.js";
 import type { Frame } from "../frame/frame.js";
-import type { Entry, Ordered } from "@program/targets/control/cleanup";
 
 export function writeOrdered(frame: mut<Frame>, page: Source, entry: Entry, order: Ordered, input: CleanupInput): void {
     const failure: borrow<Departure | null> = entry.onFailure;
@@ -55,7 +47,7 @@ export function writeOrdered(frame: mut<Frame>, page: Source, entry: Entry, orde
         }
         applyChanges(frame, action.before);
         const residual: EndFailure = action.fails ? (combined ? new Remember() : failed) : null;
-        writeEnd(frame, page, action.work, residual, input);
+        writeEnd(frame, page, action.work, residual, input, null);
         if (test !== null) {
             const yes = frame.end();
             frame.statement(new Branch(test, yes, empty));

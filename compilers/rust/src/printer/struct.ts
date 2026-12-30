@@ -3,13 +3,22 @@ import { TaskStart } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { cleanupBody, descent, structureStep } from "./release/step.js";
 import { concat, decimal } from "../platform/format.js";
-import { type Cleanup, Descent, NativeDrop, type SliceView, type Struct, type Trait } from "../tree/item.js";
+import {
+    type Cleanup,
+    Descent,
+    NativeDrop,
+    type SliceView,
+    type Struct,
+    type ThreadImplementation,
+    type Trait,
+} from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
 import { functionSpelling, mixedCase, typeSpelling } from "./names.js";
 import { closeCall, openCall, printType, renderType } from "./types.js";
 import type { Writer } from "./writer.js";
+import { quote } from "./words.js";
 
 function packed(out: mut<Writer>, tree: Tree, row: Struct): void {
     const plan = row.packing;
@@ -407,4 +416,28 @@ function record(out: mut<Writer>, tree: Tree, row: Struct, first: uint32): void 
     out.depth -= 1;
     out.line();
     out.text("}");
+}
+
+export function threadImplementation(out: mut<Writer>, tree: Tree, row: ThreadImplementation): void {
+    const capability = row.send ? "Send" : "Sync";
+    out.text("// SAFETY: the class promises ");
+    out.text(capability);
+    out.text(" for its fields and methods at ");
+    quote(out, row.place);
+    out.line();
+    out.text("unsafe impl ");
+    out.text(capability);
+    out.text(" for crate::tsonic_types::");
+    out.text(row.name);
+    if (row.lifetime) {
+        out.text("<'_>");
+    }
+    for (let i: uint32 = 0; i < row.conditions.count; i += 1) {
+        const condition = tree.conditions.at(tree.conditions.item(row.conditions, i));
+        out.text(i === 0 ? " where " : ", ");
+        printType(out, tree, tree.types.at(condition.type));
+        out.text(condition.send ? ": Send" : ": Sync");
+    }
+    out.text(" {}");
+    out.line();
 }

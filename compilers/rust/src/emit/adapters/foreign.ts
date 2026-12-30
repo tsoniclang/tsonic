@@ -14,32 +14,31 @@ import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import { findUnits, lastUnits, sliceUnits, unitLength } from "@platform/strings";
-import { is, type borrow, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { constantAccess, type Link, type Links } from "../../selection/links.js";
+import { type Link, type Links, constantAccess } from "../../selection/links.js";
 import { arrowPath, externalName } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
 import {
     Adapt,
     Callback,
-    Indirect,
-    Converted,
     Completion,
     type Expression,
     Foreign,
     ForeignName,
+    Indirect,
     Launch,
     NativeResult,
     Variable,
 } from "../../tree/expression.js";
 import { Convention, Effects, Routine } from "../../tree/routine.js";
-import { Declare, Assign, Return, type Statement } from "../../tree/statement.js";
+import { Assign, Declare, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ArrowForm, Parameter, Type } from "../../tree/type.js";
 import { Forms, contentType, nativeArgument, rustPath } from "../types/typing.js";
-import { children, convert, Side } from "./conversion.js";
+import { Side, children, convert } from "./conversion.js";
 
 function nativeEffects(fails: boolean, isolated: boolean, inline: boolean): Effects {
     return new Effects(fails, new Convention(false, false, false, isolated), null, inline);
@@ -273,7 +272,7 @@ function argumentsOf(
             continue;
         }
         const scoped = receiverJob(program, id);
-        const loan = signatureLoan(program, signature, i);
+        const loan = signatureLoan(program, forms.layout, signature, i);
         let type =
             scoped && i === 0
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
@@ -283,7 +282,8 @@ function argumentsOf(
         if (type === null) {
             return internal("native argument", site);
         }
-        type.carriedOnly = loan.carriedOnly;
+        type.address = loan.address;
+        type.content = loan.content;
         const name = tree.bindings.add(new Binding(null, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {
@@ -327,7 +327,7 @@ function argumentsOf(
                 tree.usage.invoke(arrowPath(item));
             }
         }
-        let side = new Side(input.type, type, true, !signatureLoan(program, signature, i).bound, null);
+        let side = new Side(input.type, type, true, !signatureLoan(program, forms.layout, signature, i).bound, null);
         side.executor = external.rules.input(i).executor;
         side.retained = external.rules.input(i).retained;
         // A by-value native parameter may receive a read loan of a Copy
