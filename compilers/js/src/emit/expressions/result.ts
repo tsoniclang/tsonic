@@ -18,7 +18,7 @@ import { present } from "../values/union.js";
 import { content, held } from "../values/place.js";
 import { Address, Stored } from "../frame/address.js";
 import { Closed } from "../frame/closed.js";
-import { released } from "../cleanup/release.js";
+import { environmentEnd } from "../cleanup/release.js";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Types } from "@types/formation/formation";
 import { kindVoid } from "@types/domains/domains";
@@ -90,9 +90,11 @@ export function consumed(frame: mut<Frame>, source: Source, type: TypeId, callee
     }
     const body = frame.link.tree.block(items);
     const context = new Closed(source.program, source.layout, frame.executor);
+    const end = environmentEnd(frame.link, context, type, callee);
     let ends = new IdList<Statement>();
-    ends.append(frame.link.tree.addStatement(new Evaluate(released(frame.link, context, type, callee))));
-    frame.finalize(body, frame.link.tree.block(ends));
+    ends.append(frame.link.tree.addStatement(new Evaluate(end)));
+    const finalizer = frame.link.tree.block(ends);
+    frame.finalize(body, finalizer);
     return result;
 }
 
