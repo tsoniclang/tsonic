@@ -349,6 +349,8 @@ A native file is ordinary JavaScript. It knows nothing of the runtime of the out
 
 **A class of the program is passed on as it is,** also if it contains bytes or a task. Its form is not promised. So a function of the library that wants to give such an object to its native file gives it the fields as inputs, or a record type.
 
+**A result that is owned.** A native file gives up an object that it returns as an owned value. The program may change it or give it to somebody else, and the output makes no copy for protection. A file that keeps the object and changes it later breaks its declaration. If it has to keep the object, it returns a copy or declares the result as a loan.
+
 **Native fields.** The native declaration describes spelling, type and write access, including frozen fields. Check any supplied field links against it. Report a missing required link or a mismatch at the field declaration with JS_PROVIDER. A constructor may create fields directly. Never run a wrapper to inspect a sample value.
 
 **Backing and lifetime.** Pass an authorized changing view of `xs.slice(a,b)` as exactly the selected bytes or `{data,start,count}`. No access to spare capacity. Never substitute a copied value where the declaration promises retained identity or visible writes. Require a suitable handle or a compatible binding for such a promise. For an opaque npm input with no such promise keep the declared copy boundary. Never infer retention from the returned JS object. Keep each retained callback in the registering thread's native registration until detach and last invocation.
