@@ -96,7 +96,7 @@ function location(source: Location): Location {
 
 function end(work: Work): End {
     if (is<EndValue>(work)) {
-        return new EndValue(location(work.value), work.type, work.hook, work.storageOnly);
+        return new EndValue(location(work.value), work.type, work.hook, work.storageOnly, work.mayWait);
     }
     if (is<EndRange>(work)) {
         return work;
