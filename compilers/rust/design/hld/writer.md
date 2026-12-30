@@ -396,7 +396,7 @@ Frame records whether an emitted Finish occurs in the prefix. Routine carries th
 
 ```rust
 fn read(p: &Pair, executor: Executor) -> impl Future<Output = Delivery<i32>> + 'static + use<> {
-    let saved = p.x.wrapping_add(p.y);
+    let saved = p.x + p.y;
     let first = later(executor);
     async move {
         receive!(first, error => { return Delivery::Failed(error); },
