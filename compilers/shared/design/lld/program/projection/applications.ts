@@ -3,7 +3,7 @@
  * Excludes: Source selection
  */
 
-import type { Quotes } from "../../types/formation/quotations.js";
+import type { Quotes } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
 import { type RequirementTarget, SlotTarget } from "../../core/operations/call.js";
 import type { Projection } from "../../instances/witnesses.js";

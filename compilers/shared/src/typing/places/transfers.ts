@@ -30,6 +30,7 @@ import {
     Element,
     type ExpressionId,
     Faulty,
+    QuotedRead,
     Present,
     Projection,
     Read,
@@ -94,12 +95,20 @@ export class Explicit implements ImplicitlyCopyable {
                 return null;
             }
             if (!rights(context, rows, value).movable) {
-                reports.report(Finding.plain(issueMOVE01, site, syntax.span(this.callee)));
+                reports.report(
+                    Finding.plain(
+                        issueMOVE01,
+                        site,
+                        syntax.span(is<QuotedRead>(form) ? form.declaration : this.callee),
+                    ),
+                );
                 return null;
             }
         } else if (!supportsCopy(context.headers.types(), value.type, explicitCopy, reports, site)) {
             if (!reports.stopped()) {
-                reports.report(Finding.plain(issueCAP04, site, syntax.span(this.callee)));
+                reports.report(
+                    Finding.plain(issueCAP04, site, syntax.span(is<QuotedRead>(form) ? form.declaration : this.callee)),
+                );
             }
             return null;
         }

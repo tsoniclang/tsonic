@@ -139,13 +139,16 @@ export class Annotations {
             return;
         }
         const mode = modeOf(binding);
-        if (mode === null || (mode === quotedMode && !bindings.quoted(parameter))) {
+        if (
+            mode === null ||
+            (mode === quotedMode && !bindings.quoted(parameter) && !bindings.quotedConstant(parameter))
+        ) {
             return;
         }
         this.conventions.insert(application.position, mode, parameter.position);
     }
 
-    // Whether the mode stands where it can: directly at a parameter.
+    // Whether this direct annotation admits the mode.
     permits(application: NodeId, target: CoreDeclaration): boolean {
         const mode = modeOf(target);
         return mode !== null && this.conventions.lookup(application.position, mode) !== null;

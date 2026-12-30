@@ -1,3 +1,6 @@
+import { modeName } from "../bindings/quoted.js";
+import { Local } from "../../syntax/nodes/statement.js";
+import { localConst } from "../../syntax/tokens/operation-roles.js";
 import type { SlashBinding } from "../bindings/ambient.js";
 import type { Item } from "../../source/items.js";
 import { Member } from "../../syntax/nodes/expression.js";
@@ -524,6 +527,20 @@ export class Bindings {
             return null;
         }
         return this.rows.quoted.signed(this.tree, signature, slot);
+    }
+
+    quotedConstant(node: NodeId): boolean {
+        const data = this.tree.production(node);
+        if (is<Local>(data)) {
+            if (!data.role.same(localConst) || hasParts(this.tree, data.name.of(node))) {
+                return false;
+            }
+        } else if (!is<ModuleConstant>(data) || hasParts(this.tree, data.name.of(node))) {
+            return false;
+        }
+        const head = modeName(this.tree, node);
+        const binding = head === null ? null : this.coreType(head);
+        return binding !== null && binding.isQuotedAccess();
     }
 
     // Whether it is an `ast` parameter. The signature does not have it.

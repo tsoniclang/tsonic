@@ -425,6 +425,12 @@ export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId, ne
         if (is<ParameterValue | QuotedValue | BinderValue>(value)) {
             return running;
         }
+        if (is<ConstantValue>(value) && bindings.quotedConstant(bindings.definition(value.owner))) {
+            continue;
+        }
+        if (is<LocalValue>(value) && bindings.quotedConstant(value.site)) {
+            continue;
+        }
         if (is<ConstantValue>(value) && bindings.associated(value.owner) !== null) {
             return running;
         }

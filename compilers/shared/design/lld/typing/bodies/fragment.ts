@@ -14,6 +14,16 @@ import { type ExpressionId } from "../rows/expressions.js";
 import type { Unresolved } from "../rows/returned.js";
 import { Return, type StatementId } from "../rows/statements.js";
 
+/** [lld] Bind the checked tree to the declaration. Both local and module quotes have no run-time initializer. */
+export function declareQuote(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    reports: mut<Reports>,
+): boolean {
+    design();
+}
+
 export class Result {
     readonly output: BodyResult;
     readonly annotation: NodeId;

@@ -393,6 +393,9 @@ export class Ranges {
                 position = form.body.of(target).position - 1;
                 continue;
             }
+            if (is<Local>(form) && bindings.quotedConstant(target)) {
+                this.annotations.authorize(bindings, target);
+            }
             const written = writtenType(syntax, target, self);
             if (written !== null) {
                 if (!this.resolveRange(bindings, types, written, reports)) {

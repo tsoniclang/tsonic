@@ -19,6 +19,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { moduleQuotes } from "../applications/translation.js";
 import { bindDeviceBodies, compareForms } from "../../signatures/relations/form.js";
 import { checkPublicForms } from "../../signatures/relations/portable.js";
 import { InspectedHeaders } from "../../signatures/types/annotations.js";
@@ -108,6 +109,9 @@ function constructors(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, reports:
     }
     const syntax = bindings.syntax();
     if (!bindDeviceBodies(bindings, headers, reports)) {
+        return false;
+    }
+    if (!moduleQuotes(bindings, headers, reports)) {
         return false;
     }
     if (syntax.modules !== syntax.formEnd() && !compareForms(bindings, headers, reports)) {

@@ -542,7 +542,12 @@ export class Forms {
         const headers: borrow<Headers> = sides.headers;
         const type = headers.at(left);
         const other = headers.at(right);
-        return is<ConstantHeader>(type) && is<ConstantHeader>(other) && this.same(sides, type.type, other.type, site);
+        if (!is<ConstantHeader>(type) || !is<ConstantHeader>(other) || !this.same(sides, type.type, other.type, site)) {
+            return false;
+        }
+        const a = headers.types().quoted.named(sides.bindings.definition(left));
+        const b = headers.types().quoted.named(sides.bindings.definition(right));
+        return a === null ? b === null : b !== null && a.same(b);
     }
 
     private members(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): void {

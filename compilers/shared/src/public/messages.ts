@@ -525,13 +525,13 @@ function groupA(code: string): string {
         return "An AST cannot show this type.";
     }
     if (code === "AST03") {
-        return "An ast parameter takes an arrow that is written at the call and has one expression.";
+        return "An ast input needs a single-expression arrow, a quoted constant or a quoted parameter.";
     }
     if (code === "AST04") {
         return "The code for an ast parameter cannot have this.";
     }
     if (code === "AST05") {
-        return "An ast parameter cannot stand here.";
+        return "Write ast<F> directly at a named const or a parameter of a function or method with a body.";
     }
     if (code === "AST06") {
         return "The limit for types was reached while following this class for an AST.";

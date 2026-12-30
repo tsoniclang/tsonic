@@ -95,6 +95,18 @@ export class Partition implements ImplicitlyCopyable {
     }
 }
 
+// An interned nonempty sequence of trees or forwarded inputs.
+export class Quotes implements ImplicitlyCopyable {
+    readonly first: uint32;
+    readonly count: uint32;
+    readonly firstSite: uint32;
+    constructor(first: uint32, count: uint32, firstSite: uint32) {
+        this.firstSite = firstSite;
+        this.first = first;
+        this.count = count;
+    }
+}
+
 export class TypeRange implements ImplicitlyCopyable {
     readonly domain: uint32;
     readonly start: uint32;

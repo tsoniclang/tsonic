@@ -43,9 +43,8 @@ import { Annotations } from "../inputs/type-syntax.js";
 
 // Resolve a written head against the declarations already collected.
 // The scratch list and the obligation journal belong to this formation pass.
-const quotedPlace = "ast<F> stands directly at a parameter of a function or a method with a body.";
-const quotedType =
-    "An ast parameter takes an arrow, so its type is a function type, as in ast<(user: User) => boolean>.";
+const quotedPlace = "Write ast<F> directly at a named const or a parameter of a function or method with a body.";
+const quotedType = "The type inside ast must be a function type, as in ast<(user: User) => boolean>.";
 
 const loanInside = "A loan is no part of another type. If it can be missing, write borrow<V | null>.";
 
@@ -248,7 +247,7 @@ export class NamedTypes {
         return types.library(libraryKind(target), this.items);
     }
 
-    // `ast<F>` at a parameter. The type of the parameter is `F`.
+    // The function type of a quoted argument or constant is F.
     private quoted(node: NodeId, target: CoreDeclaration, types: Types, reports: mut<Reports>): TypeId | null {
         const syntax = this.bindings.syntax();
         if (

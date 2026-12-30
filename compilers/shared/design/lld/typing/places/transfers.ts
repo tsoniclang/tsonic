@@ -23,6 +23,7 @@ export class Explicit implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Relate an invalid move or clone of a quotation to the name that supplied the checked arrow. */
     select(context: Context, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         design();
     }

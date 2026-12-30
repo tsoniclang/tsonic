@@ -8,7 +8,7 @@ before(async () => {
     api = await compileClient("test/program/ownership/loans.tsonic.ts", { roots: ["src/index.ts"] });
 });
 
-function checked(modules) {
+function check(modules) {
     const project = api.createProject(false);
     addSchema(api, project);
     api.limitSource(project, 10, 1000000, 100000, 100);
@@ -18,7 +18,11 @@ function checked(modules) {
         api.addModule(project, "app", name + ".ts", Buffer.from(source + graphImports));
     }
     api.addRoot(project, "app", "entry.ts");
-    const { assembly, diagnostics } = api.checkSource(project);
+    return api.checkSource(project);
+}
+
+function checked(modules) {
+    const { assembly, diagnostics } = check(modules);
     const program = assembly?.program ?? null;
     assert.ok(program, JSON.stringify([...diagnostics].map(row => [row.code, row.site.start, row.site.end])));
     return program;
@@ -41,10 +45,10 @@ const holds = "function holds<T>(test: ast<(x: T) => boolean>): string { return 
 const shown = "function shown(test: FunctionAst): string { return 'one'; }\n";
 const run = body => shown + holds + body;
 
-test("each call that writes an arrow for an ast parameter has an instance of the function", () => {
+test("equal checked quotation trees select the same instance", () => {
     assert.deepEqual(
         functions(run("export function run(): string { return holds<int32>(x => x > 1) + holds<int32>(x => x > 1); }")),
-        ["holds<int32>", "holds<int32>", "run"],
+        ["holds<int32>", "run"],
     );
     // The function around the call gives the types. With the same types it is the same instance.
     const around = "function around<T>(): string { return holds<T>(x => true); }\n";
@@ -57,6 +61,33 @@ test("each call that writes an arrow for an ast parameter has an instance of the
         ),
         ["around<int32>", "around<int64>", "holds<int32>", "holds<int64>", "run"],
     );
+});
+
+test("a forwarded quotation, an inline tree and a constant share one recursive instance", () => {
+    const source = run(`
+        const first: ast<(x: int32) => boolean> = x => x > 1;
+        function recur<T>(q: ast<(v: T) => boolean>, n: int32): string {
+            if (n > 0) return recur<T>(q, n - 1);
+            return holds(q);
+        }
+        export function run(): string {
+            const second: ast<(z: int32) => boolean> = z => (z > 1);
+            return recur(first, 2) + recur(second, 3) + recur<int32>(y => y > 1, 0) + holds(first);
+        }
+    `);
+    assert.deepEqual(functions(source), ["holds<int32>", "recur<int32>", "run"]);
+});
+
+test("the whole ordered list of quoted trees identifies an instance", () => {
+    const source = `
+        function pair(a: ast<(x: int32) => boolean>, b: ast<(x: int32) => boolean>): uint32 {
+            return comptime(a.inputs.len()) + comptime(b.inputs.len());
+        }
+        const q: ast<(x: int32) => boolean> = x => x > 1;
+        const r: ast<(x: int32) => boolean> = x => x > 2;
+        export function run(): uint32 { return pair(q, q) + pair(q, r) + pair(r, q) + pair(q, x => x > 2); }
+    `;
+    assert.deepEqual(functions(source), ["pair", "pair", "pair", "run"]);
 });
 
 test("nothing of the function or the class around an arrow gives a further instance", () => {
@@ -100,4 +131,21 @@ test("a function with an ast parameter and a function of the compiler are no ent
         }),
         ["plain", "run"],
     );
+});
+
+test("an invalid call or transfer points back to the quoted declaration", () => {
+    for (const [use, code] of [
+        ["test(1)", "CALL01"],
+        ["move(test)", "MOVE01"],
+        ["test.clone()", "CAP04"],
+    ]) {
+        const source = `import { move } from "lang:ownership"; const test: ast<(x: int32) => boolean> = x => x > 1;
+            export function run(): void { const bad = ${use}; }`;
+        const { issue, diagnostics } = check({ entry: source });
+        assert.equal(issue, null);
+        assert.deepEqual(
+            [...diagnostics].map(row => [row.code, row.site.start, row.related[0]?.start]),
+            [[code, source.lastIndexOf("test"), source.indexOf("test")]],
+        );
+    }
 });

@@ -1,3 +1,4 @@
+import { namedQuote } from "../calls/quoting.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -274,6 +275,15 @@ export class Request implements ImplicitlyCopyable {
         if (is<Family>(value)) {
             return this.function(context, rows, value, reports);
         }
+        const named = namedQuote(context, this.node);
+        if (named !== null) {
+            const quoted = context.bindings.quotedClass();
+            const header = quoted === null ? null : context.headers.at(quoted);
+            if (!is<ClassHeader>(header)) {
+                throw new Error("Missing class of a quoted arrow");
+            }
+            return rows.expression(this.node, header.type, new QuotedRead(named.source, named.declaration));
+        }
         if (is<ConstantValue>(value)) {
             return this.constant(context, rows, value);
         }
@@ -301,12 +311,7 @@ export class Request implements ImplicitlyCopyable {
             return faulty(context, rows, this.node);
         }
         if (is<QuotedValue>(value)) {
-            const quoted = context.bindings.quotedClass();
-            const header = quoted === null ? null : context.headers.at(quoted);
-            if (!is<ClassHeader>(header)) {
-                throw new Error("Missing class of a quoted arrow");
-            }
-            return rows.expression(this.node, header.type, new QuotedRead(value.position));
+            return faulty(context, rows, this.node);
         }
         const local = rows.locals.resolve(value);
         if (local === null) {

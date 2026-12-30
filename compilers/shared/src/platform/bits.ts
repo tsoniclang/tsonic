@@ -1,3 +1,4 @@
+import { hashPair } from "./words.js";
 import type { ImplicitlyCopyable, uint32 } from "./core.js";
 
 // Most significant word first. Narrow values have zeroes above their own width.
@@ -28,6 +29,10 @@ export class NumericBits implements ImplicitlyCopyable {
             return false;
         }
         return width === 32 || (width < 32 && this.word3 >> width === 0);
+    }
+
+    hash(): uint32 {
+        return hashPair(hashPair(this.word0, this.word1), hashPair(this.word2, this.word3));
     }
 
     same(other: NumericBits): boolean {

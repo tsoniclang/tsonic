@@ -1,4 +1,3 @@
-import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueAST03, issueAST04 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -8,15 +7,18 @@ import { hasParts } from "../../names/declarations/destructuring.js";
 import { parameters } from "../../names/bindings/inputs.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList } from "../../platform/list.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { Application } from "../../signatures/headers/specialize.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
+import { ConstantValue, LocalValue, QuotedValue } from "../../names/declarations/symbol.js";
 import { Block } from "../../syntax/nodes/statement.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { type Quotation, Quotes } from "../../types/formation/quotations.js";
+import type { Quotes } from "../../types/rows/type-rows.js";
+import { type QuotationId, type QuoteRef, QuoteSlot } from "../../types/formation/quotations.js";
 import { accepts } from "../../types/relations/relations.js";
-import type { TypeRow } from "../../types/rows/type-rows.js";
+import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { PartialCall } from "../inputs/callee.js";
 import { DeclaredCall, type Invocation, OpenCall, type Selection } from "./calls.js";
@@ -29,6 +31,54 @@ import type { Selected } from "../rows/targets.js";
 
 const oneArrow = "Write an arrow with one expression here, as in u => u.age >= 18.";
 const noParts = "An AST has inputs and no patterns. Give the input one name.";
+
+export class NamedQuote implements ImplicitlyCopyable {
+    readonly declaration: NodeId;
+    readonly type: TypeId;
+    readonly source: QuoteRef;
+
+    readonly place: NodeId;
+    constructor(declaration: NodeId, type: TypeId, source: QuoteRef, place: NodeId) {
+        this.declaration = declaration;
+        this.type = type;
+        this.source = source;
+        this.place = place;
+    }
+}
+
+export function namedQuote(context: Context, node: NodeId): NamedQuote | null {
+    const bindings: borrow<Bindings> = context.bindings;
+    if (bindings.quotedClass() === null) {
+        return null;
+    }
+    const syntax = bindings.syntax();
+    const at = ungroup(syntax, node);
+    if (!bindings.reads(at)) {
+        return null;
+    }
+    const value = bindings.value(at);
+    if (is<QuotedValue>(value)) {
+        const declaration = quotedNode(bindings, context.declaration, value.position);
+        const type = context.headers.typeAt(declaration);
+        return type === null ? null : new NamedQuote(declaration, type, new QuoteSlot(value.position), declaration);
+    }
+    const site = is<LocalValue>(value)
+        ? value.site
+        : is<ConstantValue>(value)
+          ? bindings.definition(value.owner)
+          : null;
+    if (site === null) {
+        return null;
+    }
+    const id = context.headers.types().quoted.named(site);
+    if (id === null) {
+        return null;
+    }
+    const type = context.headers.typeAt(syntax.child(site, 1));
+    return type === null
+        ? null
+        : new NamedQuote(syntax.child(site, 0), type, id, ungroup(syntax, syntax.child(site, 2)));
+}
 
 export function quotedNode(bindings: Bindings, id: DeclarationId, index: uint32): NodeId {
     const definition = bindings.definition(id);
@@ -43,6 +93,23 @@ export function quotedNode(bindings: Bindings, id: DeclarationId, index: uint32)
 function arrowAt(syntax: Syntax, node: NodeId): Arrow | null {
     const data = syntax.production(ungroup(syntax, node));
     return is<Arrow>(data) ? data : null;
+}
+
+function direct(syntax: Syntax, node: NodeId): boolean {
+    const arrow = arrowAt(syntax, node);
+    return (
+        arrow !== null &&
+        arrow.suspension === null &&
+        !is<Block>(syntax.production(arrow.body.of(ungroup(syntax, node))))
+    );
+}
+
+export function requireArrow(syntax: Syntax, node: NodeId, declared: NodeId, reports: mut<Reports>): boolean {
+    if (direct(syntax, node)) {
+        return true;
+    }
+    reports.report(Finding.hinted(issueAST03, syntax.span(node), syntax.span(declared), oneArrow));
+    return false;
 }
 
 // The functions of the group that can take as many arguments as the call has.
@@ -76,8 +143,9 @@ function among(context: Context, rows: TypedRows, call: Invocation, group: Overl
         if (quoted.count() === 0 || others.count() === 0) {
             continue;
         }
-        const arrow = arrowAt(bindings.syntax(), call.written(bindings.syntax(), slot)) !== null;
-        rest = arrow ? move(quoted) : move(others);
+        const node = call.written(bindings.syntax(), slot);
+        const code = arrowAt(bindings.syntax(), node) !== null || namedQuote(context, node) !== null;
+        rest = code ? move(quoted) : move(others);
     }
     return rest.count() === 0 ? null : rest.at(0);
 }
@@ -112,18 +180,12 @@ export function quoting(
     let sound = true;
     for (let index: uint32 = 0; index < result.quoted; index += 1) {
         const node = result.quotedArgument(bindings, index);
-        const arrow = arrowAt(syntax, node);
         if (
-            arrow !== null &&
-            arrow.suspension === null &&
-            !is<Block>(syntax.production(arrow.body.of(ungroup(syntax, node))))
+            namedQuote(context, node) === null &&
+            !requireArrow(syntax, node, quotedNode(bindings, id, index), reports)
         ) {
-            continue;
+            sound = false;
         }
-        reports.report(
-            Finding.hinted(issueAST03, syntax.span(node), syntax.span(quotedNode(bindings, id, index)), oneArrow),
-        );
-        sound = false;
     }
     return sound ? result : null;
 }
@@ -198,7 +260,28 @@ function checkedArrow(
     return null;
 }
 
-// Checks the arrows against the types of the `ast` parameters and writes their rows. Null after a finding.
+// Check and publish one directly written arrow. The same path admits constants and inline arguments.
+export function writtenQuote(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    input: Destination,
+    reports: mut<Reports>,
+): QuotationId | null {
+    const arrow = ungroup(context.bindings.syntax(), node);
+    if (!alone(context, arrow, reports)) {
+        return null;
+    }
+    const own = checkedArrow(context, rows, new ArrowSite(arrow, node, false), input, reports);
+    const id = own === null ? null : quotation(context, own, arrow, rows.quotations, reports);
+    if (id === null) {
+        return null;
+    }
+    let types = context.headers.editTypes();
+    return types.quoted.intern(rows.quotations, id);
+}
+
+// Every element of the list denotes checked code. No expression is passed at run time.
 export function takeQuotes(
     context: mut<Context>,
     rows: mut<TypedRows>,
@@ -206,23 +289,42 @@ export function takeQuotes(
     call: Invocation,
     reports: mut<Reports>,
 ): Quotes | null {
-    const first = rows.quotations.count();
+    let inputs = createList<QuoteRef>();
+    let places = new IdList<Node>();
     let sound = true;
     for (let index: uint32 = 0; index < call.quoted && !reports.stopped(); index += 1) {
         const input = quotedInput(context, target, index, call.call, reports);
         const node = call.quotedArgument(context.bindings, index);
-        const arrow = ungroup(context.bindings.syntax(), node);
-        const own =
-            input === null || !alone(context, arrow, reports)
-                ? null
-                : checkedArrow(context, rows, new ArrowSite(arrow, node, false), input, reports);
-        if (own === null || quotation(context, own, arrow, rows.quotations, reports) === null) {
+        if (input === null) {
             sound = false;
+            continue;
+        }
+        const named = namedQuote(context, node);
+        if (named !== null) {
+            if (
+                !accepts(context.headers.types(), input.type, named.type, reports, context.bindings.syntax().span(node))
+            ) {
+                if (!reports.stopped()) {
+                    input.reject(context, node, named.type, reports);
+                }
+                sound = false;
+            } else {
+                appendRow(inputs, named.source);
+                places.append(named.place);
+            }
+            continue;
+        }
+        const written = writtenQuote(context, rows, node, input, reports);
+        if (written === null) {
+            sound = false;
+        } else {
+            appendRow<QuoteRef>(inputs, written);
+            places.append(ungroup(context.bindings.syntax(), node));
         }
     }
     if (!sound || reports.stopped()) {
         return null;
     }
-    const start = new Id<Quotation>(first);
-    return new Quotes(rows.quotations.at(start).place, start, call.quoted);
+    let types = context.headers.editTypes();
+    return types.quoted.pack(inputs, places);
 }

@@ -694,6 +694,9 @@ export class SignatureFormation {
             );
             return null;
         }
+        if (constant && parent === null && bindings.quotedConstant(definition)) {
+            this.annotations.authorize(bindings, definition);
+        }
         let reader = this.reader();
         if (
             !reader.resolveRange(bindings, types, new WrittenRange(annotation.position, end, self, null, null), reports)

@@ -106,6 +106,11 @@ export class VisibleNames {
         design();
     }
 
+    /** [lld]
+     * Resolve the graph vocabulary in the module in force. A displaced header
+     * contributes the checked quotation for comparison. It has no separate
+     * reader and its body-only imports are not followed.
+     */
     quote(this: mut<VisibleNames>, site: NodeId): void {
         design();
     }
