@@ -12,7 +12,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import { Binding } from "../../tree/binding.js";
 import { Type } from "../../tree/type.js";
 import type { Source } from "./source.js";
-import type { FinalizeAt, Guard, Location } from "@program/targets/control/events";
+import type { FinalizeAt, Guard, Location, Use } from "@program/targets/control/events";
 import type { ClosureId } from "@core/storage/key";
 import { type BindingRef, type ExpressionRef, Point, type ScopeRef, StatementRef } from "@core/bodies/structure";
 import type { Cleanup } from "@program/targets/control/cleanup";
@@ -182,6 +182,26 @@ export class Frame {
     }
     /** [lld] Allocate or read the native home. Keep authored spelling and case, quoting reserved words. */
     local(this: mut<Frame>, id: BindingRef): ExpressionId {
+        design();
+    }
+    /** [lld] Count an open statement whose parts run on some paths only: a branch, a choice, a loop, a traversal or a protected body. */
+    enterBranch(this: mut<Frame>, inside: boolean): void {
+        design();
+    }
+    /** [lld] Close the statement that enterBranch counted. */
+    leaveBranch(this: mut<Frame>, inside: boolean): void {
+        design();
+    }
+    /** [lld] Record the number of open branches at the declaration of a local with a first value. */
+    startValue(this: mut<Frame>, id: BindingRef): void {
+        design();
+    }
+    /** [lld] The name of a whole local whose store stands under the same number of open branches as its declaration while the name has no read yet. Otherwise null. Only the lint allowance of Rust depends on this, never the text of a value. */
+    unreadStart(this: mut<Frame>, place: Use): Id<Binding> | null {
+        design();
+    }
+    /** [lld] After the store: leave the start of the name if the value and the replacement added no read to the given count. */
+    replaceStart(this: mut<Frame>, start: Id<Binding> | null, reads: uint32): void {
         design();
     }
     /** [lld] Start a conditional result in the current expression. Nested choices share one declaration boundary. */

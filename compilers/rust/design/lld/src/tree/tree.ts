@@ -117,6 +117,21 @@ export class Tree {
         design();
     }
 
+    /** [lld] The number of reads of an authored name that the tree has so far. */
+    reads(id: Id<Binding>): uint32 {
+        design();
+    }
+
+    /** [lld] Record that the first value of the name is replaced before anything reads it. */
+    leaveStart(this: mut<Tree>, id: Id<Binding>): void {
+        design();
+    }
+
+    /** [lld] Whether leaveStart has recorded the name. */
+    unreadStart(id: Id<Binding>): boolean {
+        design();
+    }
+
     observedName(id: Id<Binding>): boolean {
         design();
     }

@@ -21,7 +21,8 @@ export function lendArms(frame: mut<Frame>, node: Conditional<Use>): void {
 
 /** [lld]
  * The fallback of a coalescing read. If the present arm lends a member of a stored union and the fallback owns its value, the fallback
- * gets a name in its arm and is lent. Otherwise the value is unchanged.
+ * gets a name in its arm and is lent. A fallback that can be null as well keeps its Option: a stored view of it stands as it is, and an
+ * owned one is lent through as_ref. Otherwise the value is unchanged.
  */
 export function lentFallback(
     frame: mut<Frame>,
