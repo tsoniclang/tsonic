@@ -63,11 +63,15 @@ export function nativeElements(frame: Frame, source: Source, loop: Walk, shape: 
         loop.deliver.sourceUnchanged &&
         is<Elements>(protocol) &&
         protocol.index === null &&
-        frame.homes.key(loop.item) === null &&
-        !local.mutable &&
-        !cell(source.program.types, local) &&
+        plainItem(frame, source, loop) &&
         (!is<CopyValue>(loop.deliver.access) || same(source.layout, local.type))
     );
+}
+
+// The variable of a native loop can be the item itself.
+function plainItem(frame: Frame, source: Source, loop: Walk): boolean {
+    const local = source.body.binding(loop.item);
+    return frame.homes.key(loop.item) === null && !local.mutable && !cell(source.program.types, local);
 }
 
 export function controlledRequest(frame: Frame, source: Source, loop: Walk): boolean {
@@ -275,7 +279,9 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     const controlled = controlledRequest(frame, source, loop);
     const foreign = controlled && is<Producer>(protocol) && source.layout.outside.gives(type);
     const supply = foreign ? opened(frame, source, loop, collection.value) : collection.value;
-    const sequence = direct || is<Cursor<Use>>(protocol) ? supply : frame.keep(supply, "items");
+    // A native loop reads its iterable once.
+    const once = direct || is<Cursor<Use> | Scalars>(protocol) || (is<Producer>(protocol) && !controlled);
+    const sequence = once ? supply : frame.keep(supply, "items");
     frame.enter();
     if (!controlled) {
         nativeRequest(frame, source, loop);
@@ -312,6 +318,9 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
             const item = frame.link.tree.addExpression(new Element(base, at));
             deliver(frame, source, loop, new Stored(item, null));
         }
+    } else if (is<Producer>(protocol) && !is<CopyValue>(loop.deliver.access) && plainItem(frame, source, loop)) {
+        iterator = frame.homes.name(loop.item);
+        complete(frame, source, loop.deliver.point);
     } else {
         iterator = frame.link.tree.bindings.add(new Binding("item"));
         let value = reference(frame.link.tree, iterator);

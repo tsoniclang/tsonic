@@ -1,6 +1,7 @@
 import { conversionRule, convertPreserve } from "@types/domains/domains";
 import type { Link } from "../frame/link.js";
 import type { NumericConversion, NumericOperation } from "@types/domains/operators";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import {
     domainFloat16,
@@ -296,7 +297,22 @@ function multiply(
         return signed(domain) ? value : wrap(frame.link.tree, domain, value);
     }
     const value = binary(frame.link.tree, operatorMultiply, left, right);
-    return wrap(frame.link.tree, domain, value);
+    return reduced(frame, domain, value);
+}
+
+// Reduces a wide result, and remembers what it was before. A sum that takes the result can use that.
+function reduced(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId): ExpressionId {
+    const result = wrap(frame.link.tree, domain, value);
+    if (wide(domain)) {
+        frame.exact.insert(result.position, 0, value.position);
+    }
+    return result;
+}
+
+// The result of a nested operation of the same width without its last reduction. The outer one gives the same number.
+function exact(frame: Frame, value: ExpressionId): ExpressionId {
+    const found = frame.exact.lookup(value.position, 0);
+    return found === null ? value : new Id<Expression>(found);
 }
 
 function raised(
@@ -353,6 +369,12 @@ export function arithmetic(
     }
     if (operator.same(opMultiply)) {
         return multiply(frame, operation, left, right);
+    }
+    if (wide(domain) && !bitwise(operator)) {
+        const first = exact(frame, left);
+        const second = exact(frame, right);
+        const sum = binary(frame.link.tree, symbol(operator), first, second);
+        return reduced(frame, domain, sum);
     }
     const value = binary(frame.link.tree, symbol(operator), left, right);
     if (bitwise(operator)) {

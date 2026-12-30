@@ -366,21 +366,15 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
 
 export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
     const target = selectedAddress(frame, source, node.place);
-    let before = content(frame.link.tree, target);
-    const saved = node.saved;
-    if (saved !== null) {
-        const home = frame.homes.base(saved);
-        const name = frame.homes.name(saved);
-        frame.statement(new Constant(name, before));
-        before = home;
-    }
+    const before = content(frame.link.tree, target);
     frame.enter();
     complete(frame, source, node.old);
     const input = writeWhole(frame, source, node.right);
     const right = frame.leave();
     const point = eventAt(source.body, node.compute);
     const protects = explicitWork(frame, source, point, failed);
-    const old = saved !== null || (right.count() === 0 && !protects) ? before : frame.keep(before, "old");
+    // JavaScript reads the old value before the right operand, so only a statement between them needs a name.
+    const old = right.count() === 0 && !protects ? before : frame.keep(before, "old");
     for (let i: uint32 = 0; i < right.count(); i += 1) {
         frame.include(right.at(i));
     }
@@ -412,11 +406,16 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     } else {
         nativeStep(frame, source, begin, failed);
     }
-    const first = whole.before(frame, at);
-    declare(frame, source, node.left, new Stored(first, null));
+    // Nobody can read a half without a name.
+    if (source.body.binding(node.left).name !== null) {
+        const first = whole.before(frame, at);
+        declare(frame, source, node.left, new Stored(first, null));
+    }
     complete(frame, source, node.begin);
-    const second = whole.after(frame, at, null);
-    declare(frame, source, node.right, new Stored(second, null));
+    if (source.body.binding(node.right).name !== null) {
+        const second = whole.after(frame, at, null);
+        declare(frame, source, node.right, new Stored(second, null));
+    }
     complete(frame, source, node.end);
 }
 
@@ -575,7 +574,7 @@ export function writeTraversal(
     id: StatementRef,
     node: Traversal<Use, Suspension, ItemDelivery>,
 ): void {
-    const input = writeUse(frame, source, node.source);
+    const input = writeWhole(frame, source, node.source);
     const explicit = node.close !== null && is<Cursor<Use>>(node.protocol);
     if (explicit) {
         frame.enter();

@@ -68,6 +68,8 @@ export class Frame {
     steps: PairIndex;
     // Uses that a consumer takes whole: one, or two if it also takes the original of a copy.
     direct: PairIndex;
+    // The wide result of an operation before its reduction, by the reduced expression.
+    exact: PairIndex;
     // A local that the next store declares.
     unset: BindingRef | null;
     guards: PairIndex;
@@ -102,6 +104,7 @@ export class Frame {
         this.labels = new PairIndex();
         this.steps = new PairIndex();
         this.direct = new PairIndex();
+        this.exact = new PairIndex();
         this.unset = null;
         this.guards = new PairIndex();
         this.samples = createList<PairIndex>();

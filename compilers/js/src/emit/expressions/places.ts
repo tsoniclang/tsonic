@@ -162,7 +162,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
     }
     if (frame.homes.unnamed(id)) {
         ready = lentName(frame, source, use, ready);
-        if (home.mode.owned() && ready.key === null && taken(frame, source, use, home.type)) {
+        if (home.mode.owned() && ready.key === null && taken(frame, source, use, id)) {
             return ready;
         }
         if (standsFor(frame, source, use, id, ready)) {
@@ -193,11 +193,11 @@ function lentName(frame: mut<Frame>, source: Source, use: Use, value: Stored): S
 }
 
 // The consumer uses the operand at once, and nothing else reads its home.
-function taken(frame: Frame, source: Source, use: Use, type: TypeId): boolean {
+function taken(frame: Frame, source: Source, use: Use, id: BindingRef): boolean {
     return (
         !is<Lend>(use.access) &&
         takes(frame, use, is<SelectOnly>(use.access) ? takesOriginal : takesValue) &&
-        !source.layout.releasing.has(type)
+        (!source.layout.releasing.has(source.body.binding(id).type) || !source.ends(id))
     );
 }
 
