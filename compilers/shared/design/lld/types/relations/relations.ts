@@ -15,7 +15,12 @@ import type { Subject } from "../formation/bounds.js";
 import { design } from "../../design.js";
 import type { Types } from "../formation/formation.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
-import { type TransferCapability, copyable, implicitlyCopyable } from "../../names/declarations/standard.js";
+import {
+    type ThreadCapability,
+    type TransferCapability,
+    copyable,
+    implicitlyCopyable,
+} from "../../names/declarations/standard.js";
 import { type TypeId } from "../rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
@@ -50,6 +55,13 @@ export function joinAbsence(
     reports: mut<Reports>,
     site: Span,
 ): TypeId | null {
+    design();
+}
+
+// [lld] Project only a stated Send or Sync from the same lexical facts as the storage
+// grants. Structural thread derivation, trusted classes and method obligations stay in
+// signatures/types/threads.
+export function assumesThread(types: Types, subject: Subject, capability: ThreadCapability): boolean {
     design();
 }
 
