@@ -250,8 +250,24 @@
         },
           {"name": "comptime-and-typefn", "library": true, "accepted": []},
         {
-          "name": "typefn-comptime-uint32-box", "library": true,
-          "refused": [{"code": "KIND02", "at": "Box", "start": 81, "end": 84, "related": [{"at": "Box", "start": 6, "end": 9}]}]
+          "name": "typefn-comptime-uint32-box",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "Box",
+              "start": 81,
+              "end": 84,
+              "reason": "It does not accept every argument allowed here or guarantee the required result.",
+              "related": [
+                {
+                  "at": "F extends typefn<[comptime<uint32>]>",
+                  "start": 23,
+                  "end": 59
+                }
+              ]
+            }
+          ]
         },
           {"name": "a-type-parameter", "library": true, "accepted": []},
         {

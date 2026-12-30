@@ -234,11 +234,12 @@
               "at": "Flag",
               "start": 159,
               "end": 163,
+              "reason": "It does not accept every argument allowed here or guarantee the required result.",
               "related": [
                 {
-                  "at": "Check",
-                  "start": 80,
-                  "end": 85
+                  "at": "C extends typefn<1, condition>",
+                  "start": 86,
+                  "end": 116
                 }
               ]
             }

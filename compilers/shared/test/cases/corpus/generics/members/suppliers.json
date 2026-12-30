@@ -407,26 +407,12 @@
       ]
     },
     {
-      "rule": "Different applications of one requirement stay distinct even with identical signatures.",
+      "rule": "One method reached through aliases of two applications has one result when its projected signatures agree.",
       "cases": [
         {
           "name": "distinct-applications",
           "library": true,
-          "refused": [
-            {
-              "code": "CALL04",
-              "at": "x.m()",
-              "start": 131,
-              "end": 136,
-              "related": [
-                {
-                  "at": "m",
-                  "start": 21,
-                  "end": 22
-                }
-              ]
-            }
-          ]
+          "accepted": []
         }
       ]
     },
@@ -447,6 +433,54 @@
                   "at": "m",
                   "start": 50,
                   "end": 51
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The result cannot select between distinct projections of one method.",
+      "cases": [
+        {
+          "name": "distinct-results",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL04",
+              "at": "x.m()",
+              "start": 95,
+              "end": 100,
+              "related": [
+                {
+                  "at": "m",
+                  "start": 17,
+                  "end": 18
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An exact match in a different input of each candidate does not order them.",
+      "cases": [
+        {
+          "name": "swapped-inputs",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL04",
+              "at": "x.m(1, 1)",
+              "start": 147,
+              "end": 156,
+              "related": [
+                {
+                  "at": "m",
+                  "start": 61,
+                  "end": 62
                 }
               ]
             }

@@ -30,8 +30,18 @@
           "calls": [{"call": "run", "gives": 1}]
         },
         {
-          "name": "cannot-infer-which-hole", "library": true,
-          "refused": [{"code": "CALL06", "at": "made(new Pair<int32, string>())", "start": 126, "end": 157, "related": [{"at": "F extends typefn<1>", "start": 34, "end": 53}]}]
+          "name": "cannot-infer-which-hole",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL06",
+              "at": "made",
+              "start": 126,
+              "end": 130,
+              "reason": "Write a partial application explicitly, for example Pair<_, string>.",
+              "related": []
+            }
+          ]
         },
         {
           "name": "explicit-hole-determines-head", "library": true, "accepted": ["run"],

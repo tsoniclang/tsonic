@@ -186,11 +186,12 @@
               "at": "Pair",
               "start": 204,
               "end": 208,
+              "reason": "It does not accept every argument allowed here or guarantee the required result.",
               "related": [
                 {
-                  "at": "Pair",
-                  "start": 63,
-                  "end": 67
+                  "at": "H extends typefn<[M: typefn<1>, T: _]>",
+                  "start": 130,
+                  "end": 168
                 }
               ]
             }
@@ -210,11 +211,12 @@
               "at": "Box",
               "start": 187,
               "end": 190,
+              "reason": "It does not accept every argument allowed here or guarantee the required result.",
               "related": [
                 {
-                  "at": "Box",
-                  "start": 57,
-                  "end": 60
+                  "at": "F extends typefn<[N: comptime<uint32>]>",
+                  "start": 121,
+                  "end": 160
                 }
               ]
             }
@@ -258,11 +260,12 @@
               "at": "Id",
               "start": 166,
               "end": 168,
+              "reason": "It does not accept every argument allowed here or guarantee the required result.",
               "related": [
                 {
-                  "at": "Both",
-                  "start": 105,
-                  "end": 109
+                  "at": "F extends typefn<1, Clone>",
+                  "start": 110,
+                  "end": 136
                 }
               ]
             }
