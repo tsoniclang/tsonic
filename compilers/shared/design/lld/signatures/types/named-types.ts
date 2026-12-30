@@ -8,6 +8,9 @@
 
 import { design } from "../../design.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
+import type { DeclaredType } from "../../names/declarations/symbol.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
+import type { Span } from "../../source/span.js";
 import { type mut } from "../../platform/core.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
@@ -16,6 +19,24 @@ import type { Types } from "../../types/formation/formation.js";
 import { Kinds } from "../inputs/kinds.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { Annotations } from "../inputs/type-syntax.js";
+
+// Both written applications and calls use this path. Null supplies the whole
+// head, including defaulted slots. A partial has one entry per explicit hole.
+export class ConstructorHead {
+    constructor(syntax: Syntax, source: DeclaredType, template: TypeId) {
+        design();
+    }
+
+    abstract(
+        types: mut<Types>,
+        substitutions: mut<Substitutions>,
+        argumentsList: TypeList | null,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        design();
+    }
+}
 
 export class NamedTypes {
     constructor(

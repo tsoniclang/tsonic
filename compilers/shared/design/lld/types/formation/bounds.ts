@@ -181,14 +181,6 @@ export class TypeBounds {
         design();
     }
 
-    declareNonType(this: mut<TypeBounds>, owner: DeclarationId): void {
-        design();
-    }
-
-    takesTypes(owner: DeclarationId): boolean {
-        design();
-    }
-
     expectDefault(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void {
         design();
     }

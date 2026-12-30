@@ -190,7 +190,7 @@ export class Headers {
         design();
     }
 
-    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId): TypeId | null {
+    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId, reports: mut<Reports>): TypeId | null {
         design();
     }
 
