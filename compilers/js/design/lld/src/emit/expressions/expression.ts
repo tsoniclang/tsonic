@@ -213,7 +213,7 @@ export function writeWhole(frame: mut<Frame>, source: Source, use: Use): Stored 
     design();
 }
 
-/** [lld] Use the formal at this receiver-inclusive position in the closed invocation. List and slice actions use the evaluated collection. A dispatch receiver uses the evaluated interface view. Keep the selected location for whole exchange and carrier operations. Unknown, indirect and external calls retain their declared convention. */
+/** [lld] Use the formal at this receiver-inclusive position in the closed invocation. List and slice actions use the evaluated collection. A dispatch receiver uses the evaluated interface view. Keep the selected location for whole exchange and carrier operations. Unknown, indirect and external calls retain their declared convention. Mark the use in Frame.direct with takesPlace for the place of a whole exchange, with takesOriginal if original or passing holds, otherwise with takesValue. */
 function callInput(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, index: uint32): Stored {
     design();
 }

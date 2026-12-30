@@ -15,7 +15,7 @@ import type { Stored } from "../frame/address.js";
 /** [lld] The selected traversal with its named request and exact access at delivery. */
 export type Walk = Traversal<Use, Suspension, ItemDelivery>;
 
-/** [lld] Bind the item and any supplied index at delivery. Preserve backing for an escaping or address-sensitive read loan. Only MoveValue consumes. */
+/** [lld] Bind the item and any supplied index at delivery. Preserve backing for an escaping or address-sensitive read loan. Only MoveValue consumes. A value that can be repeated stands for an item without a name of the author. */
 export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: Stored): void {
     design();
 }
@@ -50,7 +50,7 @@ export function close(frame: mut<Frame>, source: Source, loop: Walk): void {
     design();
 }
 
-/** [lld] Evaluate the supplied cursor advance once. Save its whole result and key, complete the named request, then test for null at Cursor.advance.decision. On yes, exhaust and break. On no, complete the decision before delivery. Never repeat exhaustion after the loop. */
+/** [lld] Evaluate the supplied cursor advance once and take its result whole. Save its whole result and key, complete the named request, then test for null at Cursor.advance.decision. On yes, exhaust and break. On no, complete the decision before delivery. Never repeat exhaustion after the loop. */
 export function advanceCursor(frame: mut<Frame>, source: Source, loop: Walk, cursor: Cursor<Use>): void {
     design();
 }

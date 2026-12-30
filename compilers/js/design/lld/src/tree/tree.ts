@@ -36,6 +36,16 @@ export class Tree {
         design();
     }
 
+    /** [lld] The declaration of this binding has its value and is a constant unless an assignment targets it. */
+    declareOnce(this: mut<Tree>, binding: Id<Binding>): void {
+        design();
+    }
+
+    /** [lld] Whether the binding was marked by declareOnce and no Assign in the tree targets it. Only the printer asks, after the module is complete. */
+    neverAssigned(binding: Id<Binding>): boolean {
+        design();
+    }
+
     /** [lld] Record the native value and its reference, repetition and effect properties at construction. */
     addExpression(this: mut<Tree>, expression: Expression): Id<Expression> {
         design();

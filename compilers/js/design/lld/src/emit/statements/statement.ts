@@ -39,7 +39,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Enter the named scope even if empty. Initialize the region once. The active native finalizer enters directly, without executing a transfer on its entry row. Emit children in order and transfer at fallthrough. Open native intervals only between reachable children. Leave a declaration without a value to the next child if that child stores the whole binding without a condition. Its end stays on the fallthrough. Write the selected departure even on a resumesWaiting fallthrough. Its success chain can have residual work. Use resumeWaiting after that cleanup. */
+/** [lld] Enter the named scope even if empty. Initialize the region once. The active native finalizer enters directly, without executing a transfer on its entry row. Emit children in order and transfer at fallthrough. Open native intervals only between reachable children. Leave a declaration without a value to the next child if that child stores the whole binding without a condition. Before a decomposition fill Frame.partNames. Its end stays on the fallthrough. Write the selected departure even on a resumesWaiting fallthrough. Its success chain can have residual work. Use resumeWaiting after that cleanup. */
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     design();
 }
@@ -49,12 +49,12 @@ export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRe
     design();
 }
 
-/** [lld] Evaluate the optional initializer, then initialize its previously chosen home at complete. Leave a failed acquisition outside the live interval. */
+/** [lld] Evaluate the optional initializer with Frame.declaring set to this statement, then initialize its previously chosen home at complete. Restore the previous declaration afterwards. Leave a failed acquisition outside the live interval. */
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     design();
 }
 
-/** [lld] Save count at acquisition, hold skipped positions and any unclaimed tail in source order. Complete the source handoff after acquiring the parts. Use ArrayPattern for private dense consecutive immutable destinations without a count check, acquisition work or holes. A missing counted position supplies null. Otherwise bind once, preserving selectors, holes, defaults, checks, acquisitions and rest in the selected order. */
+/** [lld] Declare a part under the local in Frame.partNames if there is one, and let its name stand for the part. Save count at acquisition, hold skipped positions and any unclaimed tail in source order. Complete the source handoff after acquiring the parts. Use ArrayPattern for private dense consecutive immutable destinations without a count check, acquisition work or holes. A missing counted position supplies null. Otherwise bind once, preserving selectors, holes, defaults, checks, acquisitions and rest in the selected order. */
 export function writeDestructure(frame: mut<Frame>, source: Source, id: StatementRef, node: Destructure<Use>): void {
     design();
 }
@@ -182,6 +182,16 @@ export function loopBody(
     body: StatementRef,
     onContinue: Point,
 ): void {
+    design();
+}
+
+/** [lld] Record in Frame.partNames each part without a name of the author that one of the directly following declarations takes whole. The part is a binding without a cell or a key, its type is its own copy and equals the type of the local, and the local has no cell and no key. Stop at the first other statement. */
+function nameParts(frame: mut<Frame>, source: Source, node: Sequence, position: uint32): void {
+    design();
+}
+
+/** [lld] The home that a decomposition declares for this part: its local in Frame.partNames, or its own home. */
+function partHome(frame: Frame, source: Source, slot: BindingRef): BindingRef {
     design();
 }
 

@@ -17,6 +17,11 @@ export function original(source: Source, node: Call<Use, Invocation>, index: uin
     design();
 }
 
+/** [lld] Whether a Lend input can go to the call without a home of its own: the result is owned and its type contains no loan, so nothing reaches the value after the call. */
+export function passing(source: Source, node: Call<Use, Invocation>, index: uint32): boolean {
+    design();
+}
+
 /** [lld] The local or input at the root of a private place that is reached by fields and loans. */
 function privateRoot(source: Source, use: Use): BindingRef | null {
     design();

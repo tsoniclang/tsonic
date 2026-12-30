@@ -43,6 +43,10 @@ export class Frame {
     active: StatementRef | null;
     /** [lld] Destination while preparing a store value, for exact Event.giveTo matching. */
     storing: StatementRef | null;
+    /** [lld] The declaration whose initial value is written now, for exact matching in declaredBy. */
+    declaring: StatementRef | null;
+    /** [lld] The local that a following declaration gives to an unnamed part of a decomposition, by the position of the part. */
+    partNames: PairIndex;
     /** [lld] Optional binding holding the prefix only on a granted arm. */
     prefix: Id<Binding> | null;
     /** [lld] The list type of the prefix. The destination can be an untagged union that holds the list. */

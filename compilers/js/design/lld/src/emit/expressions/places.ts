@@ -2,7 +2,7 @@ import { design } from "../../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import type { BindingRef } from "@core/bodies/structure";
-import type { Use } from "@program/targets/control/events";
+import type { Event, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Address, Stored } from "../frame/address.js";
@@ -24,7 +24,7 @@ export function keyedLoan(frame: mut<Frame>, source: Source, use: Use, address: 
 }
 
 /** [lld] Apply the access at observe. Copy the required parts, keep backing for Lend, transfer only at handoff for MoveValue and omit the load for SelectOnly. */
-/** [lld] Load a value read from a binding in its storage representation and convert to the selected expression type before copying. Keep a place or keyed loan in its native address representation. */
+/** [lld] Load a value read from a binding in its storage representation and convert to the selected expression type before copying. Keep a place or keyed loan in its native address representation. With takesPlace give the name of a local without a cell. */
 export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
     design();
 }
@@ -47,20 +47,23 @@ export function takes(frame: Frame, use: Use, what: uint32): boolean {
 /** [lld] Mark in Frame.direct for a consumer that takes the value of an operand whole. */
 export const takesValue: uint32 = 1;
 
-/** [lld] The same mark for a CopyValue input whose original can stand for the copy. */
+/** [lld] The same mark for a CopyValue input whose original can stand for the copy, and for a Lend input whose loan ends with the consumer. */
 export const takesOriginal: uint32 = 2;
+
+/** [lld] The same mark for a consumer that reads and writes the place itself, so that a local without a cell needs no pair. */
+export const takesPlace: uint32 = 3;
 
 /** [lld] The loan of a whole owned local forbids its replacement, so give its name as a value that can be repeated. */
 function lentName(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
     design();
 }
 
-/** [lld] Whether the consumer uses this copied or moved value at once and its type has no observable end. */
+/** [lld] Whether the consumer uses this copied or moved value at once and its type has no observable end. A lent value needs the wider mark, no cell and no location. */
 function taken(frame: Frame, source: Source, use: Use, id: BindingRef): boolean {
     design();
 }
 
-/** [lld] Whether a value that can be repeated replaces the declaration. A pending payload, a home that changes and the name of a moved owner keep theirs. */
+/** [lld] Whether a value that can be repeated replaces the declaration. A loan always can. A pending payload, an owned home that changes and the name of a moved owner keep theirs. */
 function standsFor(frame: Frame, source: Source, use: Use, id: BindingRef, value: Stored): boolean {
     design();
 }
@@ -72,5 +75,10 @@ function pendingOperand(frame: Frame, source: Source, use: Use, id: BindingRef):
 
 /** [lld] Initialize the selected receiver or save once. Use a routine home if the same binding receives the pending transfer. Otherwise reserve an arm save immediately outside the outermost arm. Preserve an already established receiver at the subsequent save. */
 export function establish(frame: mut<Frame>, source: Source, use: Use, id: BindingRef, value: Stored): void {
+    design();
+}
+
+/** [lld] The local of the declaration that is written now, if this operand is its whole initial value and the operation can declare it before its last effect. It is a constant without a cell or a key, of the type of the operand, outside of a conditional arm, and neither the operation nor its observation writes a statement after it. */
+export function declaredBy(frame: Frame, source: Source, use: Use, event: Event): BindingRef | null {
     design();
 }
