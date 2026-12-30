@@ -17,6 +17,20 @@ def _lendstate[T: Movable & Deinitable](ref place: Atomic[T]) -> Pointer[Atomic[
     """Only the atomic operations and the OS lock over an atomic word can mutate this cell."""
     ...
 
+# Keep the cell with the conversion to constrain its type without a reverse dependency on slots.
+@fieldwise_init
+struct Interior[T: Movable](Movable, Deinitable where conforms_to(T, Deinitable)):
+    var value: Self.T
+
+    def opencell(deinit self) -> Self.T:
+        """Consume the cell and transfer its sole occupant."""
+        ...
+
+# Inventory | _lendinterior | unsafe_mut_cast[True] | 1 | accesscell alone. The raw author excludes conflicting grants for the lifetime of the loan.
+def _lendinterior[T: Movable](ref cell: Interior[T]) -> Pointer[T, Change]:
+    """Grant only the existing occupant of Interior. Keep the address and origin. An ordinary field is not an Interior."""
+    ...
+
 def lendmaybe[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[T]) -> Optional[Pointer[T, origin_of(place.value())]]:
     """Lend a present payload through its immutable projected origin. Construct the optional explicitly."""
     ...

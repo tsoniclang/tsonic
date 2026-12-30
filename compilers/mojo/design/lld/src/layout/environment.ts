@@ -3,7 +3,7 @@
  * Excludes: Walking producer operations or computing the suppliers of a job.
  */
 
-import type { ImplicitlyCopyable, mut } from "@platform/core";
+import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { Releasing } from "./release.js";
 import { design } from "../../design.js";
