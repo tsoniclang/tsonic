@@ -57,11 +57,11 @@
         },
         {
           "name": "input-element-after-partial-write", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "xs[0]", "start": 551, "end": 556, "related": [{ "at": "xs[0].a.n", "start": 534, "end": 543 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new Many(xs[0].a.n)", "start": 525, "end": 544, "related": [{ "at": "xs: mut<Two[]>", "start": 491, "end": 505 }] }]
         },
         {
           "name": "input-element-after-other-change", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "xs[0]", "start": 551, "end": 556, "related": [{ "at": "xs[1].a.n", "start": 534, "end": 543 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new Many(xs[1].a.n)", "start": 525, "end": 544, "related": [{ "at": "xs: mut<Two[]>", "start": 491, "end": 505 }] }]
         },
         {
           "name": "separate-element-arguments", "library": true,
@@ -75,15 +75,15 @@
       "cases": [
         {
           "name": "retained-in-list-whole", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "xs", "start": 602, "end": 604, "related": [{ "at": "xs[0].a.n", "start": 586, "end": 595 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new Many(xs[0].a.n)", "start": 577, "end": 596, "related": [{ "at": "xs: mut<Two[]>", "start": 543, "end": 557 }] }]
         },
         {
           "name": "retained-in-list-different", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "xs", "start": 602, "end": 604, "related": [{ "at": "xs[1].a.n", "start": 586, "end": 595 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new Many(xs[1].a.n)", "start": 577, "end": 596, "related": [{ "at": "xs: mut<Two[]>", "start": 543, "end": 557 }] }]
         },
         {
           "name": "retained-in-list-join-changed", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "xs", "start": 625, "end": 627, "related": [{ "at": "xs[0].a.n", "start": 607, "end": 616 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new Many(xs[0].a.n)", "start": 598, "end": 617, "related": [{ "at": "xs: mut<Two[]>", "start": 543, "end": 557 }] }]
         },
         {
           "name": "retained-in-list-dormant", "library": true,
