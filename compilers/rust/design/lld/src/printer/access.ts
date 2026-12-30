@@ -10,6 +10,7 @@ import type { Run } from "../tree/run.js";
 import type { Writer } from "./writer.js";
 import { type Expression } from "../tree/expression.js";
 import type { Id } from "@base/identity/id";
+import type { HeldPart } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
@@ -29,6 +30,11 @@ export class ArmPrinter {
 
     /** [lld] Whether reach would print this place. Asked before a postfix, which needs parentheses around it. */
     reaches(tree: Tree, id: Id<Expression>): boolean {
+        design();
+    }
+
+    /** [lld] Print the let statement of a held arm: one match whose pattern lends each part under its own name. */
+    held(out: mut<Writer>, tree: Tree, parts: Run<HeldPart>): void {
         design();
     }
 

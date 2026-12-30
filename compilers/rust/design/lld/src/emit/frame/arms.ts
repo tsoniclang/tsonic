@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: The loans of whole arms that several uses below one arm share, and the uses that go through them.
+ * Owns: The match that gives several parts of one arm a loan each, and the uses that go through it.
  * Excludes: Which places a loan covers. Shared has decided that every use is allowed.
  */
 
@@ -10,8 +10,8 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { ImplicitlyCopyable, mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { ArmPath, Deref, FieldPath, Location, SavedIndex } from "@program/targets/control/events";
-import type { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
+import type { HeldMatch } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 
 type ArmStep = FieldPath | SavedIndex | ArmPath | Deref;
@@ -26,26 +26,16 @@ export class ArmPlace {
     }
 }
 
-/** [lld] Where a loan of an arm stands among the statements of its block. Made by HeldArms.next only. */
-export class HeldPosition implements ImplicitlyCopyable {
-    readonly statement: uint32;
-    readonly serial: uint32;
-    /** [lld] The number of arms in the path. */
-    readonly arms: uint32;
-
-    constructor(statement: uint32, serial: uint32, arms: uint32) {
-        design();
-    }
-}
-
-/** [lld] One use of a place, as frame passes it to HeldArms.reach. */
+/** [lld] One use of a place, as frame passes it to HeldArms.reach and HeldArms.enter. */
 export class ArmAccess implements ImplicitlyCopyable {
     /** [lld] The number of statements before this use. */
     readonly statement: uint32;
-    /** [lld] The use is a shared loan, which can live on beside a reading use of the whole union. */
-    readonly shared: boolean;
+    /** [lld] The row of the used place. Null if the use is a move. */
+    readonly value: Id<Expression> | null;
+    /** [lld] The use changes its place, by a loan or by a store. */
+    readonly changes: boolean;
 
-    constructor(statement: uint32, shared: boolean) {
+    constructor(statement: uint32, value: Id<Expression> | null, changes: boolean) {
         design();
     }
 }
@@ -61,8 +51,14 @@ export function armRows(tree: Tree, place: Location, value: Id<Expression>): IdL
     design();
 }
 
-/** [lld] The arms that one routine holds. A loan is entered with each changing loan below an arm and written only if a second use
- * goes through it. Owned by frame, which tells it about blocks, loops and the cut of a prefix. */
+/** [lld] Whether this row selects an arm in order to change it. Called by frame. */
+export function writesArm(tree: Tree, id: Id<Expression>): boolean {
+    design();
+}
+
+/** [lld] The arms that one routine holds. Each changing loan below an arm begins a match, which is written only if a second use needs
+ * it. The uses are collected until the block of the match closes. Then the parts are known, and the row of each use becomes a read
+ * of its part. Owned by frame, which tells it about blocks, loops and the cut of a prefix. */
 export class HeldArms {
     constructor() {
         design();
@@ -96,26 +92,9 @@ export class HeldArms {
         design();
     }
 
-    /** [lld] The statement at this position lends an arm that nothing else needs. Frame leaves it out of the block. */
-    unused(statement: uint32): boolean {
-        design();
-    }
-
-    /** [lld] The position for the next loan. Called directly before add. */
-    next(this: mut<HeldArms>, statement: uint32, arms: uint32): HeldPosition {
-        design();
-    }
-
-    /** [lld] Enter the loan of an arm that a changing loan selected. The first row belongs to that loan and reads the name as soon as
-     * the arm has a second use. The other row stays the direct selection. */
-    add(
-        this: mut<HeldArms>,
-        place: owned<ArmPlace>,
-        name: Id<Binding>,
-        selected: Id<Expression>,
-        direct: Id<Expression>,
-        at: HeldPosition,
-    ): void {
+    /** [lld] Begin the match of one arm at this statement. The row is empty until settle writes it. Called by frame, which enters the
+     * changing loan directly afterwards. */
+    add(this: mut<HeldArms>, tree: mut<Tree>, place: owned<ArmPlace>, statement: uint32): Id<HeldMatch> {
         design();
     }
 
@@ -125,13 +104,31 @@ export class HeldArms {
     }
 
     /** [lld] End every held arm of a binding that is used as a whole. Called by Frame.reachWhole. */
-    reachWhole(this: mut<HeldArms>, tree: mut<Tree>, root: BindingRef, statement: uint32): void {
+    reachWhole(this: mut<HeldArms>, root: BindingRef, statement: uint32): void {
         design();
     }
 
     /** [lld] Let a use go through the innermost held arm of its place, and end each held arm that it conflicts with. Gives the number
      * of arms of the place that the held one covers. */
-    reach(this: mut<HeldArms>, tree: mut<Tree>, place: Location, rows: IdList<Expression> | null, at: ArmAccess): uint32 {
+    reach(this: mut<HeldArms>, tree: Tree, place: Location, rows: IdList<Expression> | null, at: ArmAccess): uint32 {
+        design();
+    }
+
+    /** [lld] Enter one use of the held arm with this number. The arm row is the one that selects the arm in the row of the use. */
+    enter(
+        this: mut<HeldArms>,
+        tree: Tree,
+        index: uint32,
+        place: Location,
+        arm: Id<Expression>,
+        at: ArmAccess,
+    ): void {
+        design();
+    }
+
+    /** [lld] Write the matches that began at or after this statement: choose their parts and point each use to its part. Called by
+     * frame before it forms the block. */
+    settle(this: mut<HeldArms>, tree: mut<Tree>, statement: uint32): void {
         design();
     }
 }

@@ -36,6 +36,35 @@ export class Hold implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] One part of a held arm: the name that lends it, and the place that selects it from the union. Made by emit/frame/arms. */
+export class HeldPart implements ImplicitlyCopyable {
+    readonly name: Id<Binding>;
+    readonly place: Id<Expression>;
+    readonly write: boolean;
+
+    constructor(name: Id<Binding>, place: Id<Expression>, write: boolean) {
+        design();
+    }
+}
+
+/** [lld] The parts that one match lends. No part contains another. Without a part nothing needs the match. */
+export class HeldMatch implements ImplicitlyCopyable {
+    readonly parts: Run<HeldPart>;
+
+    constructor(parts: Run<HeldPart>) {
+        design();
+    }
+}
+
+/** [lld] The place of such a match among the statements. Its row is written after the uses are known. */
+export class HoldArm implements ImplicitlyCopyable {
+    readonly match: Id<HeldMatch>;
+
+    constructor(match: Id<HeldMatch>) {
+        design();
+    }
+}
+
 export class Assign implements ImplicitlyCopyable {
     assembly: boolean;
     /** [lld] Set only by the typed declaration with this binding. */
@@ -481,6 +510,7 @@ export type Statement =
     | Store
     | Declare
     | Hold
+    | HoldArm
     | Assign
     | Evaluate
     | Return

@@ -34,7 +34,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           places.ts               Prepared Rust lvalues and observations.
           results.ts              Results of statements and arms that reach no value.
         frame/
-          arms.ts                 Loans of whole arms that several uses below one arm share.
+          arms.ts                 The match that lends several parts of one arm.
           bindings.ts             Native homes for the selected declarations, implicit inputs and storage obligations.
           events.ts               Direct phase and context reads in the current activation.
           frame.ts                The native routine, current block and named joins under construction.

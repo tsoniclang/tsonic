@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type Destination, type MatchArm, type Statement } from "./statement.js";
+import { type Destination, type HeldMatch, HeldPart, MatchArm, type Statement } from "./statement.js";
 import {
     type ClosureCase,
     type Expression,
@@ -66,6 +66,9 @@ export class Tree {
     conditions: Rows<ThreadCondition>;
     templateParts: Rows<TemplatePart>;
     arms: Rows<MatchArm>;
+    /** [lld] The matches of held arms and their parts. A match is empty until all uses of its arm are known. */
+    holds: Rows<HeldMatch>;
+    heldParts: Rows<HeldPart>;
     tags: Rows<VariantPath>;
 
     bindPattern(this: mut<Tree>, slot: Id<Binding>): void {

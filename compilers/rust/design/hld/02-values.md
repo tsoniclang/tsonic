@@ -154,13 +154,21 @@ Use a pattern on the selected payload. Hold the matched borrow, split disjoint f
       p.n
 
   An arm inside of an arm stands in the same pattern. The pattern ends early where Rust cannot continue it: at an arm that is stored in a block, at a packed field and at a union of loans, whose arms are references already. A scrutinee that is a value and not a place is lent, and the pattern takes its default binding.
-- Rust reads the variant for each match and refuses that while a changing loan below the arm lives: two patterns for `x` and `y` of one arm end in E0503, "cannot use `*u` because it was mutably borrowed", as soon as the first loan is a changing one. So one match has to give the arm, and nothing asks the union again while the loan of the arm lives. Where a second use below the same arm follows, one loan of the whole arm stands before the first loan, and both go through it:
+- Rust reads the variant for each match and refuses that while a changing loan below the arm lives: two patterns for `x` and `y` of one arm end in E0503, "cannot use `*u` because it was mutably borrowed", as soon as the first loan is a changing one. So one match gives every part that is used while such a loan can live, and nothing asks the union again until the match has ended:
 
-      let arm = match *u { X::A(ref mut payload) => payload, _ => unreachable!() };
-      let p = &mut arm.x;
-      let q = &mut arm.y;
+      let s = match *u { X::A(A { a: P { x: ref payload, .. }, .. }) => payload, _ => unreachable!() };
+      let (y, p) = match *u { X::A(A { a: P { y: ref mut y, .. }, p: ref p, .. }) => (y, p), _ => unreachable!() };
+      add(&mut *y, p.n);
+      whole(u) + s.n
 
-  This holds for any number of fields, for a loan that starts later, for the arguments of one call, for a loan that a call returned and for a read beside a changing loan. An arm inside of an arm has a loan of its own, which goes through the outer one. Without a second use the first loan keeps its single pattern. A use that conflicts with the held arm, such as a read of the whole union, ends it: shared has proved that no loan below it lives there. After such a use the next one asks the union again. In a loop the uses of an arm that was held before the loop ask the union again if the loop has such a use, since the next round would meet it. A conflict in one branch does not end the held arm for the other branch.
+  Rust follows the loan of each part by itself. So the earlier loan `s` stays usable, and after the last use of `y` the whole union can be read while `s` and `p` still live. A loan of the whole arm would cover `s` too and is refused with E0502.
+- **The parts** are the deepest places that are used below the arm and do not contain each other. Where `a` and `a.x` are both used, `a` is the part. The pattern ends early where Rust cannot continue it, as for a single place. A part has the strongest access of its uses, and a shared use of a changing part is `&*x`.
+- **The match begins** at the first changing loan below the arm and is written only if a second use follows. Otherwise the loan keeps its single pattern. It ends at a use that conflicts with all its changing loans: a read of the whole union, or a place that contains or lies inside of every changed part. Shared has proved that none of these loans lives there. After that the next use asks the union again. It also ends with the call for whose arguments it began, unless the result of the call lends. In a loop the uses of a match from before the loop ask the union again if the loop has a conflict, since the next round would meet it. A conflict in one branch does not end the match for the other branch. An arm inside of an arm has a match of its own, which goes through the part of the outer one.
+- **Known open form.** A part is changed first and lent shared afterwards, a changing loan of a neighbour lives across both, and the whole union is read while the shared loan still lives:
+
+      let y: mut<C> = u.a.y;  add(u.a.x, 1);  const s: borrow<C> = u.a.x;  add(y, u.p.n);  const w = whole(u);  return s.n + w;
+
+  Shared accepts it. Rust has no safe form of it with patterns: `x` needs a changing loan in the match, and `s` then keeps that loan alive at the read of the union.
 - The value that a constructor has completed on one way and not on another stands in an `Option` beside its parts. A use of one field takes a pattern into it, `match value { Some(Pair { a: ref mut part, .. }) => part, None => … }`, and lends the slot as little as a union.
 - Use a pattern at the place. Combine a proved conversion into a Rust match only if the order and access stay identical. Missing alternatives in the native match must be excluded by the checked proof. Use a safe invariant failure for an impossible arm. Do not introduce unsafe unreachable code to satisfy exhaustiveness.
 - `Widen` from a payload can be `Union_2::Int32_1adaaabc(x)`. A conversion between enums remaps each checked arm. Share one conversion only for identical source and target representation, access and admitted alternatives.
