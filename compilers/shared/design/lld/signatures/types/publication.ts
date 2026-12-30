@@ -17,6 +17,24 @@ import type { ClassRule } from "../inputs/categories.js";
 import type { ReturnSource } from "./results.js";
 import { type ParameterList, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 
+import type { SignatureFormation } from "./annotations.js";
+import { Substitutions } from "../../types/relations/substitution.js";
+
+// [lld] Keep only published declarations and the corresponding receiver projections.
+export class InspectedHeaders {
+    // [lld] Retain the checked projections only for an inspection.
+    substitutions: Substitutions | null;
+    rows: Declarations | null;
+    constructor() {
+        design();
+    }
+
+    // [lld] Consume formation after the last body and retain its checked cache.
+    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: owned<SignatureFormation>): void {
+        design();
+    }
+}
+
 export class CallableHeader implements ImplicitlyCopyable {
     readonly signature: TypeId;
     readonly receiver: PassingMode | null;

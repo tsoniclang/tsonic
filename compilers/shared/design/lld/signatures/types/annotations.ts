@@ -12,7 +12,7 @@
  */
 
 import { design } from "../../design.js";
-import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { Requests, type BodyAnnotation } from "./requests.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
@@ -23,7 +23,6 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Scope, ScopeId, Assumption } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Kinds } from "../inputs/kinds.js";
-import type { Declarations } from "./publication.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { Annotations } from "../inputs/type-syntax.js";
 
@@ -33,21 +32,6 @@ class SignatureWork {
     kinds: Kinds;
 
     constructor() {
-        design();
-    }
-}
-
-// [lld] Keep only published declarations and the corresponding receiver projections.
-export class InspectedHeaders {
-    // [lld] Retain the checked projections only for an inspection.
-    substitutions: Substitutions | null;
-    rows: Declarations | null;
-    constructor() {
-        design();
-    }
-
-    // [lld] Consume formation after the last body and retain its checked cache.
-    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: owned<SignatureFormation>): void {
         design();
     }
 }
@@ -174,6 +158,21 @@ export class SignatureFormation {
         design();
     }
 
+    // [lld] Resolve a known declaration's unapplied constructor through the same
+    // abstraction as a written type. Never infer a constructor by inverting its result.
+    constructorType(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        owner: DeclarationId,
+        types: mut<Types>,
+        written: NodeId,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        design();
+    }
+
+    // [lld] Reserve the head of a conditional alias here, even for an empty binder list,
+    // before preparing any alias results. The header scheduler never interprets a range.
     binders(
         this: mut<SignatureFormation>,
         bindings: Bindings,

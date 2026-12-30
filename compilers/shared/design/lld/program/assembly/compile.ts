@@ -7,7 +7,7 @@
  * without making their source positions part of the emitted program.
  */
 
-import type { InspectedHeaders } from "../../signatures/types/annotations.js";
+import type { InspectedHeaders } from "../../signatures/types/publication.js";
 import type { Sources } from "../templates/sources.js";
 import type { Types } from "../../types/formation/formation.js";
 import { design } from "../../design.js";
