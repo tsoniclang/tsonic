@@ -575,8 +575,11 @@ export class NativeField implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A closure that a native function calls. suppliedExecutor: the last input is a loan of the executor that this caller gives. Its
+ * type is written, since Rust infers no loan that holds for every call where the closure stands first in a tuple. */
 export class Callback implements ImplicitlyCopyable {
     retainExecutor: boolean;
+    suppliedExecutor: boolean;
     readonly source: Id<Expression>;
     readonly local: Id<Binding>;
     readonly inputs: Run<Binding>;
@@ -593,13 +596,15 @@ export class Callback implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Two native homes of a field. Only a conditional completion requires a presence test. */
+/** [lld] Two native homes of a field. Only a conditional completion requires a presence test. The structure names the pattern that
+ * lends one field of the assembled value and leaves its neighbours free. */
 export class Part implements ImplicitlyCopyable {
     readonly whole: boolean;
     readonly owner: Id<Binding>;
     readonly local: Id<Binding>;
     readonly name: string;
     readonly write: boolean;
+    structure: string | null;
     constructor(owner: Id<Binding>, local: Id<Binding>, name: string, write: boolean, whole: boolean) {
         design();
     }

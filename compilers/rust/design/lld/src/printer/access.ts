@@ -38,6 +38,11 @@ export class ArmPrinter {
     }
 }
 
+/** [lld] The pattern that ends at one field of a struct. Used below an arm and inside of a value that a constructor assembles. */
+export function fieldPattern(structure: string, name: string, inner: string): string {
+    design();
+}
+
 export function groupElements(out: mut<Writer>, tree: Tree, run: Run<Expression>): Uint32Vector | null {
     design();
 }

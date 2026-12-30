@@ -182,6 +182,10 @@ export class Frame {
     reachArms(this: mut<Frame>, place: Location, value: ExpressionId | null, loan: PassingMode | null): void {
         design();
     }
+    /** [lld] A use of a whole binding. It ends each held arm inside of it. Called by values/held. */
+    reachWhole(this: mut<Frame>, root: BindingRef): void {
+        design();
+    }
     /** [lld] End the held arms from this number on. Called after a call whose result lends nothing. */
     releaseArms(this: mut<Frame>, from: uint32): void {
         design();

@@ -124,6 +124,11 @@ export class HeldArms {
         design();
     }
 
+    /** [lld] End every held arm of a binding that is used as a whole. Called by Frame.reachWhole. */
+    reachWhole(this: mut<HeldArms>, tree: mut<Tree>, root: BindingRef, statement: uint32): void {
+        design();
+    }
+
     /** [lld] Let a use go through the innermost held arm of its place, and end each held arm that it conflicts with. Gives the number
      * of arms of the place that the held one covers. */
     reach(this: mut<HeldArms>, tree: mut<Tree>, place: Location, rows: IdList<Expression> | null, at: ArmAccess): uint32 {

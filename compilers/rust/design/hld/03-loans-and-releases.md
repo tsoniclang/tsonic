@@ -250,7 +250,8 @@ Declare borrowed fields with lifetimes. Use `View<'a,'b>` for independently avai
 
 For an owned input or result with planned release, the Rust boundary
 uses `tsonic_runtime::Owned<T>`. Store the value and its release function
-together. Where that release needs an executor, for example because it ends a task, use
+together. A task or an asynchronous sequence keeps the executor from its own call and needs no other for its end, so it stands in
+`Owned` too. Where the release itself needs an executor, for example because a hook starts a task, use
 `tsonic_runtime::OwnedWith<T, E>`. It keeps a clone of the executor beside the value and allocates nothing.
 The wrapper of the entry then takes the executor as its last input, also when the function itself does not:
 
