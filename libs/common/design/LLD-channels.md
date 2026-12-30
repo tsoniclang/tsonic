@@ -15,7 +15,9 @@ const service = slot<Service>(executor, startService);
 The example calls belong in function bodies. The selectors are empty
 value-class constants. Select by nominal type. A number or string cannot
 select a lifetime. The slot overloads in common:threads choose a reservation in
-platform:loop. The checked type key comes from typeid. The process
+platform:loop. The reserve overload derives the checked key from typeid
+of the complete allocation type. No public numeric key can select a
+different payload. The process
 overload stores an Arc, the thread and executor overloads store an Rc.
 The platform sees allocation identities and retirement actions. Only
 the caller of the common overload runs the factory.
