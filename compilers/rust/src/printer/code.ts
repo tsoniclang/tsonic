@@ -247,7 +247,9 @@ function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
         return out.text(numberText(row, true));
     }
     const grouped =
-        is<Cast | Minus | Remap | IfValue | Fallible | TailValue>(row) || (is<Extract>(row) && row.consume) || (is<Binary>(row) && !row.operator.method);
+        is<Cast | Minus | Remap | IfValue | Fallible | TailValue>(row) ||
+        (is<Extract>(row) && row.consume) ||
+        (is<Binary>(row) && !row.operator.method);
     if (grouped) {
         out.text("(");
     }

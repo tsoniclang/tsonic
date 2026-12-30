@@ -97,7 +97,16 @@ import { bound as checkBound } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { rawCall, taskBody } from "./calls.js";
 import { installField, installGroup, appendRange, receiverField, completeReceiver } from "./construction.js";
-import { save, readAddress, observe, ownerValue, projectionPlace, borrowPlace, coercedItem, bindValue } from "./places.js";
+import {
+    save,
+    readAddress,
+    observe,
+    ownerValue,
+    projectionPlace,
+    borrowPlace,
+    coercedItem,
+    bindValue,
+} from "./places.js";
 
 import {
     Literal,
@@ -244,9 +253,19 @@ function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
     const saved = page.body.binding(temporary);
     const row = page.body.expression(use.expression);
     const storage = saved.storage;
-    if (use.convert !== null || !is<CopyValue>(use.access) || !saved.type.same(row.type) ||
-        saved.mutable || saved.mode.mutable() || storage.addressRequired || storage.captured ||
-        storage.conditional || storage.suspended || storage.escapes || storage.requiresBacking) {
+    if (
+        use.convert !== null ||
+        !is<CopyValue>(use.access) ||
+        !saved.type.same(row.type) ||
+        saved.mutable ||
+        saved.mode.mutable() ||
+        storage.addressRequired ||
+        storage.captured ||
+        storage.conditional ||
+        storage.suspended ||
+        storage.escapes ||
+        storage.requiresBacking
+    ) {
         return false;
     }
     if (!page.program.types.kind(row.type).numeric()) {
@@ -260,8 +279,14 @@ function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
         return false;
     }
     const source = page.body.binding(kind.root);
-    return !source.mutable && !source.mode.mutable() && !source.storage.addressRequired &&
-        !source.storage.captured && !source.storage.replacesInput && source.type.same(saved.type);
+    return (
+        !source.mutable &&
+        !source.mode.mutable() &&
+        !source.storage.addressRequired &&
+        !source.storage.captured &&
+        !source.storage.replacesInput &&
+        source.type.same(saved.type)
+    );
 }
 
 export function writeExpression(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {

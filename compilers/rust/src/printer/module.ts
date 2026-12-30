@@ -98,7 +98,8 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     }
     const task = row.effects.waits && !row.effects.yields;
     const prefix = row.prefix;
-    const unit = row.result.name === "()" && !row.effects.fails && !row.effects.waits && !row.effects.yields && prefix === null;
+    const unit =
+        row.result.name === "()" && !row.effects.fails && !row.effects.waits && !row.effects.yields && prefix === null;
     out.text(unit ? ")" : ") -> ");
     if (prefix !== null) {
         out.text("impl core::future::Future<Output = ");

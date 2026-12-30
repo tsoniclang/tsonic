@@ -281,10 +281,24 @@ function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, 
     const home = rowAt(frame.storage, id.position);
     const original = root.storage;
     const destination = given.storage;
-    return home.field === null && !home.guarded && !original.sharedCell && !original.addressRequired &&
-        !original.captured && !original.suspended && !destination.addressRequired && !destination.sharedCell &&
-        !destination.requiresBacking && !destination.captured && !destination.suspended && !destination.escapes &&
-        !destination.conditional && !destination.partial && !destination.storedLoan && !destination.interfaceLoan;
+    return (
+        home.field === null &&
+        !home.guarded &&
+        !original.sharedCell &&
+        !original.addressRequired &&
+        !original.captured &&
+        !original.suspended &&
+        !destination.addressRequired &&
+        !destination.sharedCell &&
+        !destination.requiresBacking &&
+        !destination.captured &&
+        !destination.suspended &&
+        !destination.escapes &&
+        !destination.conditional &&
+        !destination.partial &&
+        !destination.storedLoan &&
+        !destination.interfaceLoan
+    );
 }
 
 export function savedOperand(

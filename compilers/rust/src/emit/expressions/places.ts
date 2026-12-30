@@ -210,8 +210,10 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
         if (is<MachineTarget>(kind.target.target)) {
             return projection(kind.target.target) !== null;
         }
-        return is<Callable>(kind.target.target) &&
-            pointer(page.program, expression.type, page.program.types.resultBinding(signature).access, page.layout);
+        return (
+            is<Callable>(kind.target.target) &&
+            pointer(page.program, expression.type, page.program.types.resultBinding(signature).access, page.layout)
+        );
     }
     return pointer(page.program, expression.type, signature.content, page.layout);
 }

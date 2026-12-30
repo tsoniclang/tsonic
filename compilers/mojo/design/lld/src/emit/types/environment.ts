@@ -70,12 +70,7 @@ export function endsThrowing(link: Link, id: ClosureId): boolean {
 }
 
 /** [lld] Consume the typed environment once and call its one selected end with the supplied executor if required. Preserve its declared failure convention. */
-export function endObject(
-    link: mut<Link>,
-    id: ClosureId,
-    object: ExpressionId,
-    loop: ExpressionId | null,
-): Statement {
+export function endObject(link: mut<Link>, id: ClosureId, object: ExpressionId, loop: ExpressionId | null): Statement {
     design();
 }
 

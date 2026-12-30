@@ -147,6 +147,12 @@ function failureHandler(reading: Reading, frame: mut<Frame>, event: Event, depar
 }
 
 /** [lld] Split.begin is the splitting operation. When its selected failure outcome is live, check the supplied position inclusively against the source length with splitcheck through checkedOperation. Keep the original site and the original failure route. Account for an impossible failure and complete the event before either half. */
-export function checkSplit(reading: Reading, frame: mut<Frame>, point: Point, base: ExpressionId, at: ExpressionId): void {
+export function checkSplit(
+    reading: Reading,
+    frame: mut<Frame>,
+    point: Point,
+    base: ExpressionId,
+    at: ExpressionId,
+): void {
     design();
 }
