@@ -770,10 +770,13 @@ function entryHomes(view: Observations): List<InputHome> | null {
     return move(homes);
 }
 
-function signature(view: Observations, id: BodyId, homes: owned<List<InputHome>>): Signature {
+function signature(view: Observations, id: BodyId, homes: owned<List<InputHome>>, storage: StorageUses): Signature {
     const output = is<Id<InstanceKey>>(id) ? view.program.instance(id).signature : view.program.closure(id).signature;
     const body: borrow<Body> = view.code.body;
-    const result = new Result(output.result, output.content, output.origins);
+    const loans = output.content.owned()
+        ? null
+        : storage.loans(view.selected.loans.nodes.slots.result(view.program, view.selected.bodies, view.number));
+    const result = new Result(output.result, output.content, output.origins, loans);
     const convention = new ReturnConvention(result, view.selected.failures.body(view.number));
     let receiver: BindingRef | null = null;
     let parameters = createList<BindingRef>();
@@ -932,5 +935,11 @@ export function publishBody(
         move(locals),
         taskLoss(view, fields),
     );
-    return new SelectedBody(identity, move(execution), move(name), signature(view, id, move(homes)), move(rows));
+    return new SelectedBody(
+        identity,
+        move(execution),
+        move(name),
+        signature(view, id, move(homes), storage),
+        move(rows),
+    );
 }

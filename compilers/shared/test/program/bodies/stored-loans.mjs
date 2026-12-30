@@ -433,3 +433,43 @@ export function localLoans(api) {
     assert.equal(api.textBinding(body, right.backing.root.value.position).name, "pair");
     assert.equal(right.backing.path.at(-1).value.index, 0);
 }
+
+export async function resultLoans(api) {
+    const source = await readFile(
+        "test/cases/corpus/loans/origins/loan-lifetimes/view-of-part-of-returned-loan.ts",
+        "utf8",
+    );
+    const paths =
+        source +
+        `
+        type W = { left: F, right: F };
+        export function retained(r: W): int32 {
+            const n = id(r.left).parsed.n;
+            const v = new V(id(r.right).parsed);
+            return n + v.p.n;
+        }
+        export function immediate(r: W): int32 { return id(r.right).parsed.n; }
+    `;
+    const check = (body, stored, delivered) => {
+        assert.equal(body.signature.result.storedLoan, stored, body.definition.name);
+        assert.equal(body.signature.result.interfaceLoan, delivered, body.definition.name);
+    };
+    const retained = example(api, paths, "retained");
+    check(api.textBody(retained, "id", null), true, false);
+    check(api.textBody(retained, "retained", null), false, false);
+    check(api.textBody(example(api, paths, "immediate"), "id", null), false, false);
+    check(api.textMethod(example(api, paths, "f"), "at", null), true, false);
+
+    const generic = await readFile("test/cases/corpus/generics/instances/claims/type-parameter.ts", "utf8");
+    const forwarded =
+        generic +
+        `
+        function give(x: A): borrow<A, x> { return x; }
+        function relay(x: A): borrow<A, x> { return give(x); }
+        export function send(x: A): string { return first(relay(x)); }
+    `;
+    const sent = example(api, forwarded, "send");
+    check(api.textBody(sent, "give", null), false, true);
+    check(api.textBody(sent, "relay", null), false, true);
+    check(api.textBody(sent, "send", null), false, false);
+}

@@ -86,10 +86,15 @@ export class Result implements ImplicitlyCopyable {
     readonly mode: PassingMode;
     readonly origins: ResultBindingId;
 
-    constructor(type: TypeId, mode: PassingMode, origins: ResultBindingId) {
+    readonly storedLoan: boolean;
+    readonly interfaceLoan: boolean;
+
+    constructor(type: TypeId, mode: PassingMode, origins: ResultBindingId, loans: LoanNeeds | null) {
         this.type = type;
         this.mode = mode;
         this.origins = origins;
+        this.storedLoan = loans !== null && loans.stored;
+        this.interfaceLoan = loans !== null && loans.interfaceLoan;
     }
 }
 

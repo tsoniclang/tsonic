@@ -60,6 +60,7 @@ import {
     constantLoans,
     interfaceLoans,
     localLoans,
+    resultLoans,
     savedBase,
     sliceBacking,
     storedExternal,
@@ -177,6 +178,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("preserve whole replacement across union narrowing", () => narrowedAddress(api));
     await context.test("publish escaping module constants for each selection", () => constantLoans(api));
     await context.test("retain the backing through each slice that supplies a surviving view", () => sliceBacking(api));
+    await context.test("publish selected caller demands on the signature of a returned loan", () => resultLoans(api));
     await context.test("keep both sources of a loan installed in an unread local", () => localLoans(api));
     await context.test("preserve the supplying loan for a borrowed interface delivery", () => interfaceLoans(api));
     await context.test("publish the whole loan support of a saved projection base", () => savedBase(api));
