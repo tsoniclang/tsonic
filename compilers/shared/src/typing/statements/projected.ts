@@ -177,29 +177,21 @@ function replacement(
     return rows.expression(row.node, row.type, selected);
 }
 
-export function projectedWrite(
-    context: mut<Context>,
-    rows: mut<TypedRows>,
-    node: NodeId,
-    action: Store | Settling | Update | Extend | Combine,
-    reports: mut<Reports>,
-): Store | Settling | Update | Extend | Combine | Sequence | null {
-    const target = assigned(action);
-    let parts = new IdList<TypedExpression>();
+// Collect from the leaf so a built-in destination stays on its normal path.
+function receiver(
+    context: Context,
+    rows: TypedRows,
+    target: ExpressionId,
+    parts: mut<IdList<TypedExpression>>,
+): ExpressionId | null {
     let current = target;
     let projected = false;
-    // Parts are collected leaf first. A store only needs the read path up to
-    // its last built-in bounds check. An update needs the whole path.
-    let lastIndex: uint32 | null = null;
     while (true) {
         const part = rows.expressions.at(current).meaning;
         if (is<Projection>(part)) {
             parts.append(current);
             current = part.base;
         } else if (is<Element>(part)) {
-            if (lastIndex === null) {
-                lastIndex = parts.count();
-            }
             parts.append(current);
             current = part.base;
         } else if (is<View>(part)) {
@@ -213,9 +205,23 @@ export function projectedWrite(
             break;
         }
     }
-    if (!projected) {
+    return projected ? current : null;
+}
+
+export function projectedWrite(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    action: Store | Settling | Update | Extend | Combine,
+    reports: mut<Reports>,
+): Store | Settling | Update | Extend | Combine | Sequence | null {
+    const target = assigned(action);
+    let parts = new IdList<TypedExpression>();
+    const base = receiver(context, rows, target, parts);
+    if (base === null) {
         return action;
     }
+    let current: ExpressionId = base;
     let steps = new IdList<TypedStatement>();
     const root: TypedExpression = rows.expressions.at(current);
     if (!is<Read | Building>(root.meaning)) {
@@ -226,8 +232,8 @@ export function projectedWrite(
     let stable = true;
     let old = current;
     let write = current;
-    const readThrough: uint32 = is<Store>(action) ? (lastIndex ?? parts.count()) : 0;
-    let pending = false;
+    const update = !is<Store>(action);
+    let prefix = true;
     for (let i = parts.count(); i > 0; i -= 1) {
         const id = parts.at(i - 1);
         const row: TypedExpression = rows.expressions.at(id);
@@ -237,26 +243,20 @@ export function projectedWrite(
             : is<DirectCall>(part) && part.count === 2
               ? rows.argument(part.first, 1)
               : null;
-        const needsRead = i > readThrough;
-        if (index !== null && pending) {
-            // Finish the earlier access before the next key can run.
-            old = save(rows, steps, old, readPassing, reserve, false);
-            pending = false;
-        }
         const saved = index === null ? null : key(context, rows, steps, index, reserve, reports);
         if (reports.stopped()) {
             return null;
         }
         write = path(rows, id, write, saved, null);
         if (is<DirectCall>(part)) {
+            prefix = false;
             stable = false;
-            if (needsRead) {
+            if (update) {
                 const method = reading(context, row.node, part.target, reports);
                 if (method === null) {
                     return null;
                 }
                 old = path(rows, id, old, saved, method);
-                pending = true;
             }
         } else {
             if (is<Element>(part)) {
@@ -265,17 +265,14 @@ export function projectedWrite(
             if (stable) {
                 reserve = write;
             }
-            if (needsRead) {
+            if (prefix || update) {
                 old = path(rows, id, old, saved, null);
-                if (is<Element>(part)) {
-                    pending = true;
-                    if (is<Store>(action) && i - 1 === readThrough) {
-                        // Check without copying or consuming the element.
-                        save(rows, steps, old, readPassing, reserve, false);
-                        pending = false;
-                    }
-                }
             }
+        }
+        // Finish the receiver before later keys. Beyond the first operator
+        // only an update walks the read path. The store uses the saved keys.
+        if (i > 1 && (prefix || update) && is<Element | DirectCall>(part)) {
+            old = save(rows, steps, old, readPassing, reserve, false);
         }
     }
     if (rows.replaces(target)) {

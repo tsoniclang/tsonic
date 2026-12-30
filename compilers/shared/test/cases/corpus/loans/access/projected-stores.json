@@ -221,7 +221,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": 0
+              "gives": 11
             }
           ]
         },
@@ -234,7 +234,20 @@
           "calls": [
             {
               "call": "run",
-              "gives": 0
+              "gives": 11
+            }
+          ]
+        },
+        {
+          "name": "plain-store",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12924
             }
           ]
         }

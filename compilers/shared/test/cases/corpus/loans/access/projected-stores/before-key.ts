@@ -36,5 +36,9 @@ export function run(): int32 {
     try {
         rs[1][key(c)] += side(c);
     } catch (e) {}
-    return c.n;
+    let r = new Row();
+    try {
+        r[3] = side(c);
+    } catch (e) {}
+    return c.n + 10 * r.writes;
 }
