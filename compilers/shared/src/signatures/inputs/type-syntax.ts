@@ -4,7 +4,6 @@ import {
     TypeApplication,
     GroupedType,
     IntersectionType,
-    Entry,
     UnionType,
     FunctionType,
     TypeSequence,
@@ -19,12 +18,7 @@ import {
     openExtent,
     StaticAtom,
 } from "../../syntax/tokens/leaves.js";
-import {
-    routineMethod,
-    routineRequirement,
-    sequenceEntries,
-    sequenceRecord,
-} from "../../syntax/tokens/declaration-roles.js";
+import { routineMethod, routineRequirement, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
 import { Parameter, Routine } from "../../syntax/nodes/declaration.js";
 import { parameters as inputRange } from "../../names/bindings/inputs.js";
 import {
@@ -39,14 +33,7 @@ import {
     type TypeList,
 } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
-import {
-    issueAST05,
-    issueBOUND01,
-    issueKIND01,
-    issueSIG01,
-    issueSIG08,
-    issueSUSPEND01,
-} from "../../diagnostics/codes.js";
+import { issueAST05, issueBOUND01, issueSIG01, issueSIG08, issueSUSPEND01 } from "../../diagnostics/codes.js";
 import {
     kindAbsence,
     kindArray,
@@ -602,14 +589,6 @@ export class TypeReader {
         }
         if (is<TypeSequence>(kind) && kind.role.same(sequenceRecord)) {
             return this.record(node, types, reports);
-        }
-        // A declaration of the program can have the name `typefn`, and it takes no entries.
-        if (is<Entry>(kind)) {
-            return null;
-        }
-        if (is<TypeSequence>(kind) && kind.role.same(sequenceEntries)) {
-            reports.report(Finding.plain(issueKIND01, syntax.span(node), null));
-            return null;
         }
         throw new Error("Unexpected type syntax");
     }

@@ -9,7 +9,7 @@ import {
     type uint32,
 } from "../../platform/core.js";
 import { type Syntax } from "../../syntax/tree/tree.js";
-import { sequenceRecordField } from "../../syntax/tokens/declaration-roles.js";
+import { sequenceEntries, sequenceRecordField } from "../../syntax/tokens/declaration-roles.js";
 import {
     TypeSequence,
     TypeApplication,
@@ -23,6 +23,8 @@ import { Parameter } from "../../syntax/nodes/declaration.js";
 import { Parts } from "../../syntax/nodes/parts.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type DeclaredType, TypeBinder } from "../../names/declarations/symbol.js";
+import { issueKIND01 } from "../../diagnostics/codes.js";
+import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Types } from "../../types/formation/formation.js";
 import { kindVariable } from "../../types/domains/domains.js";
@@ -222,6 +224,9 @@ export class Preparation {
                 inputs.append(input);
             } else if (is<Parameter>(form)) {
                 this.annotations.authorize(bindings, input);
+            } else if (is<TypeSequence>(form) && form.role.same(sequenceEntries)) {
+                reports.report(Finding.plain(issueKIND01, syntax.span(input), null));
+                return false;
             } else if (is<TypeSequence>(form) && form.role.same(sequenceRecordField)) {
                 this.annotations.loans.authorize(bindings, syntax.child(input, 1), false);
             } else if (is<IntersectionType>(form) && !this.kinds.condition(input)) {

@@ -49,6 +49,31 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Literal, positiveWord, readLiteral } from "../../types/domains/literals.js";
 
+// Stop at atoms. Kind syntax in an atom's arguments belongs to that atom.
+function mixedKind(bindings: Bindings, root: NodeId): NodeId | null {
+    const syntax = bindings.syntax();
+    const end = syntax.subtreeEnd(root);
+    let next = root.position;
+    let mixed = false;
+    while (next < end) {
+        const site = new Id<Node>(next);
+        const data = syntax.production(site);
+        if (is<IntersectionType | UnionType | GroupedType>(data)) {
+            mixed = mixed || !is<GroupedType>(data);
+            next += 1;
+        } else {
+            if (mixed) {
+                const role = bindings.coreType(headOf(syntax, site));
+                if (role !== null && (role.isCondition() || role.isConstructorBound() || role.isComptimeOperation())) {
+                    return site;
+                }
+            }
+            next = syntax.subtreeEnd(site);
+        }
+    }
+    return null;
+}
+
 function readArity(bindings: Bindings, bound: NodeId, reports: mut<Reports>): uint32 {
     const syntax = bindings.syntax();
     const head = headOf(syntax, bound);
@@ -329,6 +354,11 @@ export class Kinds {
         const count = boundCount(syntax, binder);
         for (let i: uint32 = 0; i < count; i += 1) {
             const bound = boundAt(syntax, binder, i);
+            const mixed = mixedKind(inputs.bindings, bound);
+            if (mixed !== null) {
+                this.roles.insert(binder.position, 2, 0);
+                return reports.report(Finding.plain(issueKIND01, syntax.span(mixed), null));
+            }
             const head = headOf(syntax, bound);
             const role = inputs.bindings.coreType(head);
             if (role === null || (!role.isCondition() && !role.isConstructorBound() && !role.isComptimeOperation())) {

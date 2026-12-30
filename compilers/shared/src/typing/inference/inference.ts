@@ -12,11 +12,14 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type ui
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
+import { Call, Construct } from "../../syntax/nodes/expression.js";
+import { appendText, createText, finishText } from "../../platform/unicode.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { kindCallable, kindUnion, hasElements, kindSlice } from "../../types/domains/domains.js";
-import { type Subject, type SubjectId, subjectScope, subjectType } from "../../types/formation/bounds.js";
+import { ValueInput, type Subject, type SubjectId, subjectScope, subjectType } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 import {
+    ClassType,
     ownedPassing,
     ParameterList,
     PassingMode,
@@ -528,6 +531,63 @@ export class Inference {
         return this.slots.filled !== before;
     }
 
+    // Suggest only holes at unrestricted positions of the written head.
+    // The pending equation remains unsolved.
+    private partial(context: Context, index: uint32, node: NodeId): Finding | null {
+        const syntax = context.bindings.syntax();
+        const types = context.headers.types();
+        const call = syntax.production(node);
+        if (!is<Call>(call)) {
+            return null;
+        }
+        for (let i: uint32 = 0; i < rowCount(this.slots.applications); i += 1) {
+            const equation: InputEquation = rowAt(this.slots.applications, i);
+            const head = types.applicationHead(equation.pattern);
+            const slot = this.slots.variable(types, head);
+            const shape = types.at(equation.actual).shape;
+            const made = syntax.production(equation.site);
+            if (slot === null || slot !== index || !is<ClassType>(shape) || !is<Construct>(made)) {
+                continue;
+            }
+            const target = made.target.of(equation.site);
+            const width = types.constructorArity(head);
+            const count = shape.actuals.count;
+            if (width === 0 || width >= count || syntax.childCount(target) !== count + 1) {
+                continue;
+            }
+            const name = syntax.span(syntax.child(target, 0));
+            const source = syntax.fileOf(target).parsed.unit().text();
+            let hint = createText();
+            appendText(hint, "Write a partial application explicitly, for example ");
+            appendText(hint, source.slice(name.start(), name.end()) ?? "");
+            appendText(hint, "<");
+            let holes: uint32 = 0;
+            for (let j: uint32 = 0; j < count; j += 1) {
+                if (j !== 0) {
+                    appendText(hint, ", ");
+                }
+                const parameter = types.parameterAt(shape.declaration, j);
+                if (
+                    holes < width &&
+                    parameter !== null &&
+                    is<ValueInput>(types.bounds.domain(shape.declaration, j)) &&
+                    rowCount(types.bounds.conditions(parameter)) === 0
+                ) {
+                    appendText(hint, "_");
+                    holes += 1;
+                } else {
+                    const part = syntax.span(syntax.child(target, j + 1));
+                    appendText(hint, source.slice(part.start(), part.end()) ?? "");
+                }
+            }
+            if (holes === width) {
+                appendText(hint, ">.");
+                return Finding.hinted(issueCALL06, syntax.span(call.callee.of(node)), null, finishText(hint));
+            }
+        }
+        return null;
+    }
+
     // The finding for a parameter without a type, with the claims that are possible.
     private open(syntax: Syntax, node: NodeId, binder: NodeId): Finding {
         if (rowCount(this.possible) === 0) {
@@ -564,7 +624,12 @@ export class Inference {
             // A receiver may already have supplied a concrete argument before this trial began.
             const site = slot.site ?? (this.slots.variable(context.headers.types(), slot.type) === null ? node : null);
             if (site === null) {
-                reports.report(this.open(syntax, node, binder));
+                const suggestion = this.partial(context, i, node);
+                if (suggestion !== null) {
+                    reports.report(suggestion);
+                } else {
+                    reports.report(this.open(syntax, node, binder));
+                }
                 return null;
             }
             const evidence: SubjectId | null = rowAt(this.observed, i);

@@ -257,10 +257,10 @@
           "name": "bounds-value-namespace-ordinary-types-5",
           "refused": [
             {
-              "code": "CAP01",
-              "at": "comptime",
+              "code": "KIND01",
+              "at": "comptime<boolean>",
               "start": 21,
-              "end": 29,
+              "end": 38,
               "related": []
             }
           ]
