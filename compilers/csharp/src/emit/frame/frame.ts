@@ -23,14 +23,14 @@ import { internal } from "../../selection/diagnostic.js";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { StatementRef } from "@core/bodies/structure";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import { FinalizeAt } from "@program/targets/control/events";
 
 export class Frame {
     variants: TypeId[];
     requests: Requirements;
     site: SourceSite;
-    readonly homes: Homes;
+    homes: Homes;
     routine: Routine;
     emission: Emission;
     finalizers: uint32[];
@@ -117,6 +117,26 @@ export class Frame {
 
     keep(this: mut<Frame>, value: uint32): uint32 {
         return this.hold(value, "");
+    }
+
+    // Another local for the binding of a returned value, used until the caller restores the first one.
+    departureLocal(this: mut<Frame>, binding: BindingRef): uint32 {
+        const type = this.routine.variables[this.homes.local(binding)].type;
+        const local = this.routine.variables.len();
+        this.routine.variables.push(new Variable(type, "", this.routine.current));
+        this.homes.rebind(binding, local);
+        return local;
+    }
+
+    declare(this: mut<Frame>, local: uint32, value: uint32): uint32 {
+        this.routine.variables[local].name = distinct("value", this.routine.taken);
+        const site = this.routine.expressionSites[value];
+        this.routine.add(new Declare(local, value, false), site);
+        const outer = this.type;
+        this.type = this.routine.variables[local].type;
+        const result = this.value(new Reference(local), site);
+        this.type = outer;
+        return result;
     }
 
     hold(this: mut<Frame>, value: uint32, mode: string): uint32 {

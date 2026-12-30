@@ -12,7 +12,7 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import { eventAt } from "../frame/events.js";
 import { placeText } from "../frame/link.js";
 import { Growth, MachineElement } from "../../tree/instruction.js";
-import { Adapt, type Expression, Field, Instruction } from "../../tree/expression.js";
+import { Adapt, type Expression, Field, Instruction, Load } from "../../tree/expression.js";
 import type { Run } from "../../tree/run.js";
 import {
     Atomic,
@@ -29,12 +29,14 @@ import {
     listInsert,
     listPop,
     listPush,
+    projection,
     storagePut,
     validMachineShape,
     validWord,
     Storage,
 } from "@core/operations/machine";
 import { pointerClass } from "../../layout/class.js";
+import { kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Types } from "@types/formation/formation";
 
@@ -120,6 +122,11 @@ export function machineCall(
         frame.tree.moduleBoundary = true;
     }
     const result = frame.expression(native);
+    const lent = projection(target);
+    if (lent !== null && lent.read() && kind.same(kindUnion)) {
+        // The result refers to the stored union. Its user makes the loan of the arms from that place.
+        return frame.expression(new Load(result, true));
+    }
     // A list stores its items plainly. An optional value of the same type keeps a boxed one.
     return is<ListAction>(op) && listPop.same(op.action) && layout.boxes.has(type)
         ? frame.expression(new Adapt(result, "option-block"))

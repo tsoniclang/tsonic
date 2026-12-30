@@ -30,6 +30,44 @@ const taskLosses = new Map([
         [["f"], ["pau", "main"], [153, 169], [163, 168]],
     ],
     ["ownership/control/departures:l17", [["run"], ["observe"], [131, 143], null]],
+    [
+        "concurrency/sequences/operand-ends:wait-and-cancel",
+        [["run"], ["read", "pause", "readBoth"], [612, 622], [592, 602]],
+    ],
+    [
+        "concurrency/sequences/operand-ends:failed-end-before-offer",
+        [
+            ["rows", "run"],
+            ["read", "pending", "make"],
+            [494, 495],
+            [479, 488],
+        ],
+    ],
+]);
+
+// The programs above whose own entry point loses the task, with the sites in the source as it is written.
+const calledLosses = new Map([
+    [
+        "failure/releases/failed-releases:failed-task-in-synchronous-drop",
+        [
+            [354, 380],
+            [370, 379],
+        ],
+    ],
+    [
+        "concurrency/sequences/operand-ends:wait-and-cancel",
+        [
+            [591, 601],
+            [571, 581],
+        ],
+    ],
+    [
+        "concurrency/sequences/operand-ends:failed-end-before-offer",
+        [
+            [480, 481],
+            [465, 474],
+        ],
+    ],
 ]);
 
 const withCalls = await calledCases();
@@ -38,11 +76,10 @@ const called = withCalls.filter(row => !taskLosses.has(row.name));
 test("every called case gives its specified results or its exact JavaScript refusal", async t => {
     await agrees(compiler(api, emit), called);
     const refused = withCalls.filter(row => taskLosses.has(row.name));
-    assert.deepEqual(
-        refused.map(row => row.name),
-        ["failure/releases/failed-releases:failed-task-in-synchronous-drop"],
-    );
-    checkCalledTaskLoss(refused[0].content);
+    assert.deepEqual(refused.map(row => row.name).sort(), [...calledLosses.keys()].sort());
+    for (const { name, content } of refused) {
+        checkCalledTaskLoss(content, ...calledLosses.get(name));
+    }
     t.diagnostic(called.length + " executed, " + refused.length + " refused with both sites checked");
     t.diagnostic(checkForms(withCalls));
 });
@@ -135,8 +172,8 @@ function loss({ project, diagnostic }, primary, related) {
     return null;
 }
 
-// Opening the library below inserts "export " before pending, shifting both spans by seven.
-function checkCalledTaskLoss(content) {
+// Opening the library below inserts "export " before each earlier function, shifting both spans by seven for each.
+function checkCalledTaskLoss(content, primary, related) {
     const { assembly } = api.checkSource(build(api, projectOf(content)));
     assert.ok(assembly);
     const entries = api.programEntries(assembly.program);
@@ -144,7 +181,7 @@ function checkCalledTaskLoss(content) {
         entries.map(entry => entry.name),
         ["run"],
     );
-    loss(output(assembly, [0]), [354, 380], [370, 379]);
+    loss(output(assembly, [0]), primary, related);
 }
 
 for (const [name, [lost, others, primary, related]] of taskLosses) {

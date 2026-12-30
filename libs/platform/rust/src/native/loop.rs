@@ -77,7 +77,7 @@ impl<H, T> Drop for ProcessReservation<H, T> {
     }
 }
 
-type Retire = Box<dyn FnOnce() -> Result<(), Failure>>;
+type Retire = Box<dyn FnOnce(&Executor) -> Result<(), Failure>>;
 
 #[derive(Default)]
 struct Slots {
@@ -110,19 +110,24 @@ impl Slots {
     }
 }
 
-fn close(local: &Local) -> Result<(), Failure> {
+fn close(local: &Local, executor: &Executor) -> Result<(), Failure> {
     let jobs = local.borrow_mut().detach();
     let mut result = Ok(());
-    for retire in jobs.into_iter().rev() { remember(&mut result, retire()); }
+    for retire in jobs.into_iter().rev() { remember(&mut result, retire(executor)); }
     result
 }
 
 struct ThreadSlots(Local);
 
+impl ThreadSlots {
+    // A checked thread job needs no executor. The input has the form of every kept job.
+    fn close(&self) -> Result<(), Failure> { close(&self.0, &Executor::default()) }
+}
+
 impl Drop for ThreadSlots {
     fn drop(&mut self) {
         // Foreign threads have no language caller at their TLS destructor.
-        if let Err(error) = close(&self.0) { eprintln!("{error}"); }
+        if let Err(error) = self.close() { eprintln!("{error}"); }
     }
 }
 
@@ -130,7 +135,7 @@ thread_local! {
     static THREAD: ThreadSlots = ThreadSlots(Local::default());
 }
 
-pub fn endthread() -> Result<(), Failure> { THREAD.with(|slots| close(&slots.0)) }
+pub fn endthread() -> Result<(), Failure> { THREAD.with(ThreadSlots::close) }
 
 // Stored Rust futures retain the same local table. The source driver alone closes it.
 #[derive(Clone, Default)]
@@ -139,7 +144,7 @@ pub struct Executor(Local);
 impl Executor {
     pub fn new() -> Self { Self::default() }
     pub fn enter(&self, body: impl FnOnce(&Self) -> Result<(), Failure>) -> Result<(), Failure> { body(self) }
-    pub fn close(&mut self) -> Result<(), Failure> { close(&self.0) }
+    pub fn close(&mut self) -> Result<(), Failure> { close(&self.0, self) }
 }
 
 pub struct Reservation<H, T> {
@@ -158,11 +163,13 @@ impl<H, T> Reservation<H, T> {
 
     /// # Safety
     /// The job must retire this identity once when its scope closes.
-    pub unsafe fn publish(mut self, id: Allocation<H, T>, retire: Retire) {
+    pub unsafe fn publish(
+        mut self, id: Allocation<H, T>, retire: impl FnOnce(&Executor) -> Result<(), Failure> + 'static,
+    ) {
         assert!(self.current.is_none());
         let mut slots = self.local.borrow_mut();
         *slots.entries.get_mut(&self.key).unwrap() = Some(id.erased());
-        slots.retirement.push(retire);
+        slots.retirement.push(Box::new(retire));
         self.current = Some(id);
     }
 }
@@ -203,7 +210,7 @@ mod tests {
             let retired = count.clone();
             let thread = crate::threads::start(move || {
                 THREAD.with(|slots| {
-                    slots.0.borrow_mut().retirement.push(Box::new(move || {
+                    slots.0.borrow_mut().retirement.push(Box::new(move |_| {
                         retired.fetch_add(1, SeqCst);
                         if end_fails { Err(failed("retire")) } else { Ok(()) }
                     }));
@@ -227,7 +234,7 @@ mod tests {
             let mut slots = driver.0.borrow_mut();
             assert_eq!(slots.reserve(7).unwrap(), None);
             slots.entries.insert(7, Some(address));
-            slots.retirement.push(Box::new(move || {
+            slots.retirement.push(Box::new(move |_| {
                 count.set(count.get() + 1);
                 Ok(())
             }));

@@ -11,7 +11,7 @@ import { runtimeFailure } from "../../runtime/catalog.js";
 import { faultFile } from "../../runtime/files.js";
 import { absent } from "../../tree/literal.js";
 import { armTag } from "../../layout/union.js";
-import { armOut } from "../values/arm.js";
+import { armPlace, UnionBase } from "../expressions/unions.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { intrinsicInt, intrinsicOptional } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
@@ -84,7 +84,7 @@ function detail(link: mut<Link>, code: ExpressionId, union: TypeId, kind: Kind):
         const tag = member(link.tree, code, "tag");
         const number = integer(link.tree, armTag(link.program, type));
         const present = binary(link.tree, operatorEqual, tag, number);
-        const payload = armOut(link, union, type, code);
+        const payload = armPlace(link, new UnionBase(union, code, true), type);
         const owned = kind.same(kindString) ? method0(link.tree, payload, "copy") : payload;
         const value = valueType(link, type);
         const optional = link.typeOf1(intrinsicOptional, value);

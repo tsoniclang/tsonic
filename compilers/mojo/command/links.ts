@@ -111,29 +111,27 @@ function classes(
             continue;
         }
         const row = reader.handles[declarations[id]];
-        const item = new ExternalType(program, id, layout);
+        const item = new ExternalType(program, options.links, id, layout);
         const struct: borrow<DocStruct | null> = structOf(reader.documents[row.module], row.name);
         if (struct === null) {
-            return output.refuseAt(
-                item.instance,
-                item.source,
-                item.start,
-                code,
-                `${row.module} has no struct ${row.name}`,
-            );
+            output.refuseAt(item.instance, item.source, item.start, code, `${row.module} has no struct ${row.name}`);
+            return;
         }
         if (struct.parameters.len() !== item.parameters) {
             const reason = `${row.name} needs ${item.parameters} type parameter(s), found ${struct.parameters.len()}`;
-            return output.refuseAt(item.instance, item.source, item.start, code, reason);
+            output.refuseAt(item.instance, item.source, item.start, code, reason);
+            return;
         }
         if (item.identity && !struct.identifiable) {
-            return output.refuseAt(item.instance, item.source, item.start, code, `${row.name} requires Identifiable`);
+            output.refuseAt(item.instance, item.source, item.start, code, `${row.name} requires Identifiable`);
+            return;
         }
         for (let j: uint32 = 0; j < rowCount(item.fields); j += 1) {
             const field = rowAt(item.fields, j);
             const problem = fieldProblem(struct, item.receiver, field.name, field.type);
             if (problem !== null) {
-                return output.refuseAt(item.instance, item.source, field.start, code, problem);
+                output.refuseAt(item.instance, item.source, field.start, code, problem);
+                return;
             }
         }
         if (linked.insert(id)) {
@@ -184,7 +182,7 @@ export function supplied(
             parameters(options, row, key.position);
             continue;
         }
-        const site = new ExternalSite(program, external);
+        const site = new ExternalSite(program, options.links, external);
         const contract = declaration(site, row, external.rules.effects.needsExecutor);
         const match = implement(contract, reader.documents[row.module], row);
         if (is<string>(match)) {

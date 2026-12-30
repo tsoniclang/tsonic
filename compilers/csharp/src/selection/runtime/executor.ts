@@ -34,6 +34,7 @@ export function adapterInputs(program: Program, selected: Selection, type: strin
         }
         const entry = rules.input(i).executor;
         if (entry !== null) {
+            row.inputs[i].fresh = entry.fresh;
             if (!entry.fresh) {
                 row.inputs[i].entry = type;
             }

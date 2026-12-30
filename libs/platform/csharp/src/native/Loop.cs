@@ -82,7 +82,7 @@ public sealed class ProcessReservation<H, T> : Owner
 
 // A thread or executor is confined to one owner. An outstanding
 // initialization of the same key can only be recursive.
-internal sealed class ScopeSlots : IDisposable
+internal sealed class ScopeSlots
 {
     private readonly Dictionary<uint, Entry> slots = new();
     private Entry? last;
@@ -92,7 +92,7 @@ internal sealed class ScopeSlots : IDisposable
     {
         internal readonly uint Key = key;
         internal object? Identity;
-        internal Action? End;
+        internal Action<Executor>? End;
         internal Entry? Prior;
     }
 
@@ -110,7 +110,7 @@ internal sealed class ScopeSlots : IDisposable
         return reservation;
     }
 
-    internal void Publish(Entry slot, object identity, Action retire)
+    internal void Publish(Entry slot, object identity, Action<Executor> retire)
     {
         ObjectDisposedException.ThrowIf(closed, this);
         slot.Identity = identity;
@@ -121,7 +121,7 @@ internal sealed class ScopeSlots : IDisposable
 
     internal void Rollback(Entry entry) => slots.Remove(entry.Key);
 
-    public void Dispose()
+    internal void Close(Executor executor)
     {
         if (closed) return;
         closed = true;
@@ -131,7 +131,7 @@ internal sealed class ScopeSlots : IDisposable
         {
             var entry = last;
             last = entry.Prior;
-            try { entry.End!(); }
+            try { entry.End!(executor); }
             catch (Exception error) { failure = error; }
         }
         if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
@@ -154,7 +154,7 @@ public sealed class Reservation<H, T> : Owner
 
     public Allocation<H, T>? current() => value;
 
-    public void publish(Allocation<H, T> id, Action retire)
+    public void publish(Allocation<H, T> id, Action<Executor> retire)
     {
         var owner = registry ?? throw new InvalidOperationException("Not a vacant reservation");
         owner.Publish(entry!, id, retire);
@@ -179,7 +179,10 @@ public static class Loop
 
     public static void endthread()
     {
-        try { local?.Dispose(); }
+        var slots = local;
+        if (slots is null) return;
+        // A checked thread job needs no executor. The input has the form of every kept job.
+        try { slots.Close(new Executor()); }
         finally { local = null; }
     }
 }
@@ -226,7 +229,7 @@ public sealed class Executor : Owner
         if (running) throw new InvalidOperationException("Executor is running");
         if (closed) return;
         closed = true;
-        slots.Dispose();
+        slots.Close(this);
     }
 
     public override void Dispose() => close();

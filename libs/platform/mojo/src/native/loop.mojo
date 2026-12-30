@@ -6,34 +6,33 @@ from tsonic_runtime.block import Block
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.inbox import Lock, Raw
 from tsonic_runtime.pool import publishthread, threadstate, retirethread
-from tsonic_runtime.task import Transfer
 from .allocation import Allocation
 from .threads import Lock as Grant
 
 
 @fieldwise_init
-struct _Job[J: Transfer](Movable):
+struct _Job[J: Entry](Movable):
     # A job with no captured data still needs a stable identity.
     var present: Bool
     var action: Self.J
 
-    def retire(deinit self) raises Failure:
-        _ = self.action^.run().open("")
+    def retire(deinit self, executor: Executor) raises Failure:
+        self.action^.invoke(executor)
 
 
-def _retire[J: Transfer](at: Raw) raises Failure:
+def _retire[J: Entry](at: Raw, executor: Executor) raises Failure:
     # The pointer and the consuming function were registered together.
     var ptr = at.unsafe_bitcast[_Job[J]]()
     var job = ptr.unsafe_take_pointee()
     ptr.unsafe_free()
-    job^.retire()
+    job^.retire(executor)
 
 
 struct _End(Movable):
     var at: Raw
-    var run: def(Raw) raises Failure thin -> None
+    var run: def(Raw, Executor) raises Failure thin -> None
 
-    def __init__[J: Transfer](out self, var job: J):
+    def __init__[J: Entry](out self, var job: J):
         # Nonempty storage of the exact wrapper type, consumed by _retire.
         var ptr = unsafe_alloc[_Job[J]](1)
         ptr.unsafe_write(_Job[J](True, job^))
@@ -60,7 +59,8 @@ def _end_cell[H: Movable, T: Movable](at: Raw) -> Optional[Failure]:
     if cell.on_exit:
         var end = cell.on_exit.take()
         try:
-            end.run(end.at)
+            # A checked thread job needs no executor. The input has the form of every kept job.
+            end.run(end.at, Executor())
         except error:
             return error^
     return None
@@ -169,7 +169,7 @@ struct _State(Movable):
         self.closed = False
 
 
-trait Entry(Movable):
+trait Entry(Deinitable, Movable):
     def invoke(deinit self, executor: Executor) raises Failure:
         ...
 
@@ -197,7 +197,7 @@ struct Executor(Movable):
         while len(self.state[].ends):
             var end = self.state[].ends.pop()
             try:
-                end.run(end.at)
+                end.run(end.at, self)
             except error:
                 pending = error^
         if pending:
@@ -233,9 +233,9 @@ struct Reservation[H: Movable, T: Movable](Movable):
     def current(self) -> Optional[Allocation[Self.H, Self.T]]:
         return self._slot[].id.copy()
 
-    def publish[J: Transfer, //](
+    def publish[J: Entry, //](
         deinit self, id: Allocation[Self.H, Self.T], var retire: J
-    ) where J.Result == NoneType:
+    ):
         var end = _End(retire^)
         if self._executor:
             self._executor.value()[].ends.append(end^)

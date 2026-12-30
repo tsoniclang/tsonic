@@ -22,7 +22,7 @@
     ["runtime/async/Wait.cs", 105, "4d123f2ff360a1674bab4bdfe806e6a4256c0bf295dd5cfc1ce2a752cf8f9db3", "Claude and Ada, 29 December 2026, A-2829 and 508, package frames and late result delivery"],
     ["runtime/async/Registration.cs", 65, "7c602386b5a037f6e56a0bc4bb67083feb36d01ec2a7376f6b19d446c94a8253", "Claude and Ada, 29 December 2026, A-2822"],
     ["runtime/collections/Slice.cs", 117, "b6f6eedb40dd9f6cb2ce56273e7c032d8eebd7f26482085069b50b8416d6f252", "Claude and Ada, 29 December 2026, A-2817"],
-    ["runtime/numbers/Number.cs", 72, "b62d408fa5c745f29a3169bf80c06057cc3c17c4346c867ea5a406fa5aa1b1c9", "Claude and Ada 65, 68 and 121. Checked numeric conversion at its original site."],
+    ["runtime/numbers/Number.cs", 90, "d0ffad98f035a0fa0fc9277ece2c8c58cd493a1aaa3bbfe5c377af12e1076f9f", "Claude and Ada, 30 December 2026, A-3269. Checked numeric conversion at its original site, and the power of whole numbers."],
     ["runtime/numbers/Scalar.cs", 14, "2485d40f8128fa9623577c1cff513af04360a44fa7675ff623e0e5cd5b2b527b", "Claude and Ada, 29 December 2026, A-2817"],
     ["runtime/storage/Block.cs", 107, "95f3bb728428de75f0ff7592210d22623ac97a0b6b0a242c3abc4ee112e57118", "Claude and Ada, 29 December 2026, A-2817"],
     ["runtime/storage/Interior.cs", 16, "d001fdccd58b23fb62824470758fd4d7fb3e399caf1db3f9283d17d25f122981", "Claude and Ada, 29 December 2026, A-2817"],

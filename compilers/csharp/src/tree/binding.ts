@@ -20,6 +20,7 @@ export class Transport implements ImplicitlyCopyable {
     extent: uint32 | null;
     callback: uint32 | null;
     entry: string;
+    fresh: boolean;
     exportOnly: boolean;
     needsFrame: boolean;
     retained: boolean;
@@ -41,6 +42,7 @@ export class Transport implements ImplicitlyCopyable {
         this.extent = null;
         this.callback = null;
         this.entry = "";
+        this.fresh = false;
         this.exportOnly = false;
         this.needsFrame = false;
         this.retained = false;

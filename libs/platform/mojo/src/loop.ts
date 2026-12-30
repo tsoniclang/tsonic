@@ -17,7 +17,7 @@ import { Allocation } from "./allocation";
 attr(native({ binds: NativeExecutor, category: "owner", release: "platform" }), {
     constructor: native({
         thread: "any",
-        fails: true,
+        fails: false,
         reenters: false,
         requires: { text: "Create one executor for this driver entry. Close it before thread retirement." },
     }),
@@ -94,13 +94,50 @@ attr(
                     text: "Publish into this vacant scope only. Retire the identity in the supplied job exactly once.",
                 },
             }),
-            { retire: native({ keeps: true, calls: ["later"], accepts: "native" }) },
+            { retire: native({ executor: "owner", keeps: true, calls: ["later"], accepts: "native" }) },
         ],
     },
 );
-export declare class Reservation<H, T> implements ThreadBound {
+export declare class ExecutorReservation<H, T> implements ThreadBound {
     current(): Allocation<H, T> | null;
-    publish(this: owned<Reservation<H, T>>, id: Allocation<H, T>, retire: owned<once<() => void>>): void;
+    publish(this: owned<ExecutorReservation<H, T>>, id: Allocation<H, T>, retire: owned<once<() => void>>): void;
+}
+
+// The slots of a thread outlive its last executor, so a retirement can neither need one nor fail.
+attr(
+    native({
+        binds: NativeReservation,
+        category: "owner",
+        release: "platform",
+        types: [
+            { takes: "any", storage: "exposed" },
+            { takes: "any", storage: "exposed" },
+        ],
+    }),
+    {
+        current: native({
+            receiver: { escapes: "no" },
+            thread: "any",
+            requires: "nothing",
+            fails: false,
+            reenters: false,
+        }),
+        publish: [
+            native({
+                thread: "any",
+                fails: false,
+                reenters: false,
+                requires: {
+                    text: "Publish into this vacant scope only. Retire the identity in the supplied job exactly once.",
+                },
+            }),
+            { retire: native({ executor: "none", keeps: true, calls: ["later"], accepts: "no" }) },
+        ],
+    },
+);
+export declare class ThreadReservation<H, T> implements ThreadBound {
+    current(): Allocation<H, T> | null;
+    publish(this: owned<ThreadReservation<H, T>>, id: Allocation<H, T>, retire: owned<once<() => void>>): void;
 }
 
 // Detached readers can outlive the main thread. Once published, this
@@ -164,7 +201,7 @@ attr(
     }),
     { scope: native({ escapes: "no" }) },
 );
-export declare function reserve<H, T>(scope: ThreadScope, key: uint32): Reservation<H, T>;
+export declare function reserve<H, T>(scope: ThreadScope, key: uint32): ThreadReservation<H, T>;
 attr(
     native({
         binds: reserve_executor,
@@ -177,4 +214,4 @@ attr(
     }),
     { scope: native({ escapes: "no" }) },
 );
-export declare function reserve<H, T>(scope: ExecutorScope, key: uint32): Reservation<H, T>;
+export declare function reserve<H, T>(scope: ExecutorScope, key: uint32): ExecutorReservation<H, T>;

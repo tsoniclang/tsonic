@@ -1,4 +1,5 @@
-import { executor, slot } from "../threads";
+import type { Arc } from "../arc";
+import { process, slot } from "../threads";
 import { stack } from "platform:diagnostics";
 import { ConsoleState } from "./state";
 
@@ -6,9 +7,8 @@ function create(): ConsoleState {
     return new ConsoleState();
 }
 
-export function defaultState(): ConsoleState {
-    const state = slot<ConsoleState>(executor, create);
-    return state.value.clone();
+export function defaultState(): Arc<ConsoleState> {
+    return slot<ConsoleState>(process, create);
 }
 
 export function traceText(message: string | null): string {

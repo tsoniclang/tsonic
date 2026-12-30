@@ -13,7 +13,6 @@ import {
     type TypeTest,
 } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
-import { MachineTarget, projection } from "@core/operations/machine";
 import { Callable, type Invocation, type Target } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
 import { type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
@@ -184,7 +183,8 @@ export function storedView(page: Source, use: Use): boolean {
             if (is<Callable>(target)) {
                 return page.program.types.resultBinding(signature).access.read();
             }
-            return is<MachineTarget>(target) && projection(target) !== null;
+            // A built-in operation refers to the stored union itself. It has made no loan of the arms.
+            return false;
         }
         return signature.content.read();
     }

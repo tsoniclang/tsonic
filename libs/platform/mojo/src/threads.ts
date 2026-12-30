@@ -49,8 +49,8 @@ export declare function scope(body: (s: Group) => void): void;
 // Each Lock tracks the actual execution holding it. enter returns false
 // only for reentry. Another execution waits until the grant is returned.
 attr(native({ binds: nativeLock, category: "owner", release: "platform" }), {
-    constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
-    enter: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: true, reenters: false }),
+    constructor: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
+    enter: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
     leave: native({
         receiver: { escapes: "no" },
         thread: "any",
@@ -68,7 +68,7 @@ export declare class Lock implements Unsafe<Send>, Unsafe<Sync> {
 // The first wait fixes the lock identity. A foreign lock returns false
 // with the grant untouched. Reacquire before returning true or failing.
 attr(native({ binds: nativeWaitSet, category: "owner", release: "platform" }), {
-    constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
+    constructor: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
     wait: [
         native({
             receiver: { escapes: "no" },

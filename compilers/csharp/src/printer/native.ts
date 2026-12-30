@@ -280,7 +280,9 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
             inputs.push(`new global::System.Action<${input.entry}>(cb${i}.Invoke)`);
             continue;
         }
-        const caller = callback !== null && symbols.executor.callback(callback) ? "__executor, " : "";
+        const needed = callback !== null && symbols.executor.callback(callback);
+        // The selected launch gives a job for another thread its own executor. The job never reads this input.
+        const caller = !needed ? "" : input.fresh ? "null!, " : "__executor, ";
         if (callback !== null && input.conversion === "Delegates") {
             before.push(`var calls${i} = new ${input.native}[Capacity.Length(a${i}.Count())];`);
             before.push(

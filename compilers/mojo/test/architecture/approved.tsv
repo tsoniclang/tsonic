@@ -1,4 +1,5 @@
 file	lines	sha256	decision
+design/lld/platform/threads.mojo	7	4c2332a5458f3adbabbffccb705a9735063964a10f7d2ad2d89485b5708b3f9c	Claude, 30 December 2026. Design signatures of the platform threads, without a body.
 reader/digest.mojo	82	5004bcaf7777c70b62c53927ee54f1bfa339fb79361a79022c9768f1c1882bec	Claude and Ada, 29 December 2026, Milo part-286, replies 572 and 573, A-2961. Checked digest conversion.
 runtime/async/frame.mojo	712	8cb49b23b6b8bbfd764839dcac2f3f08e57a3271b0978235228a9b04c33e8b8d	Claude and Ada, 29 December 2026, part-239 and A-2894. Owner registration, takeover and refusal.
 runtime/async/inbox.mojo	71	65a0c6120d632398b5ca92d19c8ae334bbcd04e02693f50aea0a62b826050d6c	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.

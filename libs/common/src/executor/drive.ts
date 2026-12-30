@@ -1,5 +1,5 @@
 import { now } from "platform:clock";
-import { eventOwner } from "../events/program";
+import { currentOwner } from "../events/program";
 import { notifyEnding } from "../process/status";
 import { operators } from "lang:arithmetic";
 import { Clone } from "lang:capabilities";
@@ -65,7 +65,7 @@ function drain(loop: Loop): void {
                 if (!notified) {
                     notified = true;
                     try {
-                        notifyEnding(eventOwner(), true, 0);
+                        notifyEnding(currentOwner(), true, 0);
                     } catch (error) {
                         loop.report(move(error), false);
                     }
@@ -92,7 +92,7 @@ export function drive(loop: Loop): int32 {
     } catch (error) {
         loop.report(move(error), true);
     }
-    const code = notifyEnding(eventOwner(), false, loop.failed() ? 1 : 0);
+    const code = notifyEnding(currentOwner(), false, loop.failed() ? 1 : 0);
     loop.checkFailure();
     return code;
 }

@@ -204,6 +204,10 @@ export class Homes {
         return this.variables[id.position];
     }
 
+    rebind(this: mut<Homes>, id: BindingRef, local: uint32): void {
+        this.variables[id.position] = local;
+    }
+
     private reserveLocal(body: SelectedBody, layout: mut<Layout>, row: Routine, id: BindingRef): uint32 | null {
         const at = body.binding(id).declaration;
         if (at === null) {

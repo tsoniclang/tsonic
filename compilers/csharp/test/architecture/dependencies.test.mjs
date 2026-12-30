@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { dependency, host, root } from "../../build/command-package.mjs";
-import { assemble, commandLibraries, inspectorReferences } from "../../build/target.mjs";
+import { assemble, inspectorReferences } from "../../build/target.mjs";
 import { installProviders } from "../support/project.mjs";
 
 const workspace = process.env.TSONIC_WORKSPACE ?? resolve("../..");
@@ -29,7 +29,10 @@ const ours = new Map([
     ["@tsonic/node-js", dependency("node-js", "libs/modules/node/js")],
     ["@tsonic/globals-js", join(workspace, "libs/modules/js/js")],
     ["@tsonic/platform-js", dependency("platform-js", "libs/platform/js")],
-    ...Array.from(commandLibraries(providers[0][1]), ([name, path]) => ["@tsonic/" + name, path]),
+    ...providers.map(([name, path]) => ["@tsonic/" + name, path]),
+    ["@tsonic/common", join(workspace, "libs/common")],
+    ["@tsonic/platform-csharp", join(workspace, "libs/platform/csharp")],
+    ["@tsonic/service", process.env.TSONIC_SERVICE ?? join(workspace, "libs/service")],
 ]);
 
 // Follow the other platform links in common and service without making

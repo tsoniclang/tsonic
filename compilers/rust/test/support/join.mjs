@@ -124,7 +124,7 @@ function batch(rows, release) {
         );
         dependencies.push(`${name} = { path = "${name}" }`);
         if (row.calls.length) {
-            lines.push(name + "::ts0_client::client(heap::measure);");
+            lines.push(`if first <= ${index} { ${name}::ts0_client::client(heap::measure); }`);
         }
     }
     const sources = new Map(rows.map(({ output }, index) => [index, output.files]));
@@ -156,6 +156,7 @@ ${dependencies.join("\n")}
 fn main() {
     drop(std::io::stdout().lock());
     let _owner = std::thread::current();
+    let first = std::env::args().nth(1).map_or(0, |word| word.parse::<usize>().unwrap());
     ${lines.join("\n    ")}
 }
 `,
@@ -168,30 +169,51 @@ fn main() {
     if (model) {
         assert.ok(["stacked", "tree"].includes(model), model);
     }
-    const run = model ? miri(folder, model === "tree") : execute(folder, built.executable, []);
-    assert.equal(run.status, 0, run.stderr);
-    assert.equal(run.stderr, "");
-    const answers = run.stdout
-        .trimEnd()
-        .split("\n")
-        .map(line => JSON.parse(line));
-    assert.equal(
-        answers.length,
-        rows.reduce((count, row) => count + row.calls.length, 0),
-    );
-    return { answers: rows.map(row => answers.splice(0, row.calls.length)), warnings: built.warnings };
+    const start = first =>
+        model ? miri(folder, model === "tree", execute, [first]) : execute(folder, built.executable, [String(first)]);
+    return { ...runRows(rows, start), warnings: built.warnings };
+}
+
+// A program that stops with a panic ends the process. Its own case gets the
+// report, and the same executable goes on with the case after it.
+export function runRows(rows, start) {
+    const answers = [];
+    const stopped = new Map();
+    while (answers.length < rows.length) {
+        const run = start(answers.length);
+        const lines = run.stdout.split("\n").filter(line => line !== "");
+        while (answers.length < rows.length && lines.length >= rows[answers.length].calls.length) {
+            const { calls } = rows[answers.length];
+            // The process has ended inside this case or directly after its last answer.
+            if (run.status !== 0 && lines.length === calls.length) {
+                break;
+            }
+            answers.push(lines.splice(0, calls.length).map(line => JSON.parse(line)));
+        }
+        if (run.status === 0) {
+            assert.equal(run.stderr, "");
+            assert.equal(answers.length, rows.length);
+            assert.equal(lines.length, 0);
+            break;
+        }
+        assert.ok(answers.length < rows.length, run.stderr);
+        stopped.set(answers.length, run.stderr.trim());
+        answers.push(null);
+    }
+    return { answers, stopped };
 }
 
 // Re-number a smaller group after each rejection. Keep row names and
 // original indices so a second failure cannot displace an earlier one.
-export function groups(rows, compile) {
+// A caller that passes `failures` gets them there, with the results of all other rows.
+export function groups(rows, compile, failures = null) {
     const results = new Array(rows.length);
-    const failures = [];
+    const found = failures ?? [];
     const authored = { unused_variables: new Set(), unused_assignments: new Set() };
     for (let start = 0; start < rows.length; start += 32) {
         let pending = rows.slice(start, start + 32).map((row, i) => ({ row, index: start + i }));
         while (pending.length) {
-            const { answers, rejected, warnings } = compile(pending.map(item => item.row));
+            const { answers, rejected, warnings, stopped = new Map() } = compile(pending.map(item => item.row));
             for (const [i, diagnostics] of warnings ?? []) {
                 for (const warning of diagnostics) {
                     authored[warning.code].add(JSON.stringify([pending[i].index, warning]));
@@ -199,15 +221,18 @@ export function groups(rows, compile) {
             }
             if (!rejected) {
                 assert.equal(answers.length, pending.length);
-                pending.forEach(({ index }, i) => {
+                pending.forEach(({ row, index }, i) => {
                     results[index] = answers[i];
+                    if (stopped.has(i)) {
+                        found.push(row.name + " " + stopped.get(i));
+                    }
                 });
                 break;
             }
             assert.ok(rejected.size > 0);
             for (const [i, diagnostic] of rejected) {
                 assert.ok(pending[i], "invalid Cargo case index " + i);
-                failures.push(pending[i].row.name + " " + diagnostic);
+                found.push(pending[i].row.name + " " + diagnostic);
             }
             pending = pending.filter((_, i) => !rejected.has(i));
         }
@@ -221,10 +246,12 @@ export function groups(rows, compile) {
             authored.unused_assignments.size,
         );
     }
-    assert.equal(failures.length, 0, failures.join("\n"));
+    if (failures === null) {
+        assert.equal(found.length, 0, found.join("\n"));
+    }
     return results;
 }
 
-export function runAll(rows, release = process.env.TSONIC_RUST_CASE_RELEASE === "1") {
-    return groups(rows, batchRows => batch(batchRows, release));
+export function runAll(rows, release = process.env.TSONIC_RUST_CASE_RELEASE === "1", failures = null) {
+    return groups(rows, batchRows => batch(batchRows, release), failures);
 }

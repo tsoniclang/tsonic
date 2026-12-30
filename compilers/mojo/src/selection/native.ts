@@ -23,6 +23,7 @@ import { loanForm, loanMaybe, loanPointer } from "../layout/loan.js";
 import { onlyArm } from "../layout/union.js";
 import { concat, decimal } from "../platform/format.js";
 import { RuntimeName } from "../runtime/catalog.js";
+import { SuppliedLinks } from "./links.js";
 
 // An input as the author of a native file writes it. `type` is empty if the type has no form there.
 export class ExternalInput implements ImplicitlyCopyable {
@@ -61,7 +62,7 @@ export class ExternalSite {
     readonly providers: List<uint32>;
     readonly rawSpan: boolean;
 
-    constructor(program: Program, external: External) {
+    constructor(program: Program, names: SuppliedLinks, external: External) {
         const module = program.module(external.module);
         const signature = external.signature;
         this.id = external.rules.id;
@@ -90,7 +91,7 @@ export class ExternalSite {
                     this.inputs,
                     new ExternalInput(
                         "imm",
-                        nativeClass(program, external, input.type, "DeviceType"),
+                        nativeClass(program, names, external, input.type, "DeviceType"),
                         false,
                         false,
                         true,
@@ -99,7 +100,7 @@ export class ExternalSite {
                 continue;
             }
             if (input.content.mutable() && program.types.kind(input.type).same(kindSlice)) {
-                const item = signatureType(program, external, program.types.argument(input.type, 0));
+                const item = signatureType(program, names, external, program.types.argument(input.type, 0));
                 appendRow(this.inputs, new ExternalInput("imm", around("MutSpan", item), false, false, false));
                 continue;
             }
@@ -110,7 +111,7 @@ export class ExternalSite {
                     device === null ? callbackKind(program, external, position, input.type, owned) : "DeviceCallback";
                 const available =
                     device !== null ||
-                    (nativeCallback(program, input.type) && callableInput(external, position, owned));
+                    (nativeCallback(program, names, input.type) && callableInput(external, position, owned));
                 appendRow(
                     this.inputs,
                     new ExternalInput(owned ? "var" : "imm", available ? kind : "", true, false, false),
@@ -121,8 +122,8 @@ export class ExternalSite {
                 program.types.kind(input.type).same(kindList) &&
                 program.types.kind(program.types.argument(input.type, 0)).same(kindCallable);
             const text = input.content.read()
-                ? readType(program, external, input.type)
-                : signatureType(program, external, input.type);
+                ? readType(program, names, external, input.type)
+                : signatureType(program, names, external, input.type);
             // An inferred native parameter can receive a program class without naming it.
             const form = text === "" && program.classLayout(input.type) !== null ? argumentName(input.type) : text;
             appendRow(this.inputs, new ExternalInput(convention, form, false, callbacks, false));
@@ -135,8 +136,11 @@ export class ExternalSite {
         const reference = !span && !signature.content.owned();
         const result =
             span && signature.content.mutable()
-                ? around("MutSpan", signatureType(program, external, program.types.argument(signature.result, 0)))
-                : signatureType(program, external, signature.result);
+                ? around(
+                      "MutSpan",
+                      signatureType(program, names, external, program.types.argument(signature.result, 0)),
+                  )
+                : signatureType(program, names, external, signature.result);
         this.providers = resultProviders(program, external);
         this.rawSpan = span && (external.rules.effects.condition !== null || role === "read");
         this.result = new ExternalInput(reference ? "ref" : "", result, callback, false, false);
@@ -245,7 +249,7 @@ export class ExternalType {
     readonly receiver: string;
     fields: List<ExternalField>;
 
-    constructor(program: Program, id: string, layout: ClassLayout) {
+    constructor(program: Program, names: SuppliedLinks, id: string, layout: ClassLayout) {
         const site = program.site(layout.origin);
         const module = program.module(site.module);
         this.id = id;
@@ -255,7 +259,7 @@ export class ExternalType {
         this.name = layout.name;
         this.parameters = program.types.argumentCount(layout.type);
         this.identity = layout.form.compares;
-        this.receiver = nativeClass(program, layout, layout.type, layout.name);
+        this.receiver = nativeClass(program, names, layout, layout.type, structName(names, id, layout.name));
         this.fields = createList<ExternalField>();
         for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
             const field = program.field(program.at(layout.fields, i));
@@ -264,20 +268,23 @@ export class ExternalType {
             }
             const origin = field.origin;
             const start = origin === null ? site.start : program.site(origin).start;
-            appendRow(this.fields, new ExternalField(field.name, signatureType(program, layout, field.type), start));
+            appendRow(
+                this.fields,
+                new ExternalField(field.name, signatureType(program, names, layout, field.type), start),
+            );
         }
     }
 }
 
 // A native trait cannot refer to a generated type or to the frame of an asynchronous result.
-function nativeCallback(program: Program, type: TypeId): boolean {
+function nativeCallback(program: Program, names: SuppliedLinks, type: TypeId): boolean {
     const result = program.types.resultType(type);
-    if (program.types.kind(result).same(kindTask) || signatureType(program, null, result) === "") {
+    if (program.types.kind(result).same(kindTask) || signatureType(program, names, null, result) === "") {
         return false;
     }
     for (let position: uint32 = 0; position < program.types.parameterCount(type); position += 1) {
         const input = program.types.parameterType(type, position);
-        if (program.types.kind(input).same(kindTask) || signatureType(program, null, input) === "") {
+        if (program.types.kind(input).same(kindTask) || signatureType(program, names, null, input) === "") {
             return false;
         }
     }
@@ -285,15 +292,15 @@ function nativeCallback(program: Program, type: TypeId): boolean {
 }
 
 // A nullable loan carries the address of the arm, never a copy of its owner.
-function readType(program: Program, external: External, type: TypeId): string {
+function readType(program: Program, names: SuppliedLinks, external: External, type: TypeId): string {
     const arm = onlyArm(program, type);
     if (arm === null || !loanForm(program, type, false).same(loanMaybe)) {
-        return signatureType(program, external, type);
+        return signatureType(program, names, external, type);
     }
     if (!loanForm(program, arm, false).same(loanPointer)) {
         return "";
     }
-    const name = signatureType(program, external, arm);
+    const name = signatureType(program, names, external, arm);
     return name === "" ? "" : concat(concat("Optional[Pointer[", name), ", ImmUnsafeAnyOrigin]]");
 }
 
@@ -330,7 +337,19 @@ function argumentName(type: TypeId): string {
     return concat("@", decimal(type.position));
 }
 
-function nativeClass(program: Program, external: NativeOwner | null, type: TypeId, name: string): string {
+// Two classes without a body can bind one struct. A class that no file supplies keeps its declared name.
+function structName(names: SuppliedLinks, id: string, declared: string): string {
+    const link = names.typeOf(id);
+    return link === null ? declared : link.name;
+}
+
+function nativeClass(
+    program: Program,
+    names: SuppliedLinks,
+    external: NativeOwner | null,
+    type: TypeId,
+    name: string,
+): string {
     const count = program.types.argumentCount(type);
     if (count === 0) {
         return name;
@@ -342,15 +361,15 @@ function nativeClass(program: Program, external: NativeOwner | null, type: TypeI
         }
         const part = program.types.argument(type, i);
         const value = nativeCount(program, part);
-        const known = value === null ? signatureType(program, external, part) : decimal(value);
+        const known = value === null ? signatureType(program, names, external, part) : decimal(value);
         text = concat(text, known === "" ? argumentName(part) : known);
     }
     return concat(text, "]");
 }
 
 // Keep the same application through every container. A callback trait has no such parameters.
-function signatureType(program: Program, external: NativeOwner | null, type: TypeId): string {
-    const known = nativeType(program, external, type);
+function signatureType(program: Program, names: SuppliedLinks, external: NativeOwner | null, type: TypeId): string {
+    const known = nativeType(program, names, external, type);
     if (known !== "" || external === null || !actual(program, external, type)) {
         return known;
     }
@@ -358,7 +377,7 @@ function signatureType(program: Program, external: NativeOwner | null, type: Typ
     return count === null ? argumentName(type) : decimal(count);
 }
 
-function nativeType(program: Program, external: NativeOwner | null, type: TypeId): string {
+function nativeType(program: Program, names: SuppliedLinks, external: NativeOwner | null, type: TypeId): string {
     const kind = program.types.kind(type);
     const name = typeName(program, type);
     if (name !== null) {
@@ -369,11 +388,19 @@ function nativeType(program: Program, external: NativeOwner | null, type: TypeId
     }
     const externalName = foreignClassName(program, type);
     if (externalName !== null) {
-        return nativeClass(program, external, type, externalName);
+        const layout = program.classLayout(type);
+        const id = layout === null ? null : layout.form.external;
+        return nativeClass(
+            program,
+            names,
+            external,
+            type,
+            id === null ? externalName : structName(names, id, externalName),
+        );
     }
     const arm = onlyArm(program, type);
     if (arm !== null) {
-        return around("Optional", signatureType(program, external, arm));
+        return around("Optional", signatureType(program, names, external, arm));
     }
     if (
         !kind.same(kindList) &&
@@ -384,7 +411,7 @@ function nativeType(program: Program, external: NativeOwner | null, type: TypeId
     ) {
         return "";
     }
-    const inside = signatureType(program, external, program.types.argument(type, 0));
+    const inside = signatureType(program, names, external, program.types.argument(type, 0));
     if (kind.same(kindList)) {
         return around("List", inside);
     }
@@ -408,18 +435,20 @@ export function moduleValue(program: Program, type: TypeId): string {
         const layout = program.classLayout(type);
         return layout === null ? "" : (layout.form.external ?? "");
     }
-    return signatureType(program, null, type);
+    return signatureType(program, new SuppliedLinks(), null, type);
 }
 
 export function externalSites(program: Program): List<ExternalSite> {
+    const names = new SuppliedLinks();
     let result = createList<ExternalSite>();
     for (let position: uint32 = 0; position < program.externals(); position += 1) {
-        appendRow(result, new ExternalSite(program, program.external(new Id<ExternalKey>(position))));
+        appendRow(result, new ExternalSite(program, names, program.external(new Id<ExternalKey>(position))));
     }
     return move(result);
 }
 
 export function externalTypes(program: Program): List<ExternalType> {
+    const names = new SuppliedLinks();
     let result = createList<ExternalType>();
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(position));
@@ -428,7 +457,7 @@ export function externalTypes(program: Program): List<ExternalType> {
         }
         const id = layout.form.external;
         if (id !== null) {
-            appendRow(result, new ExternalType(program, id, layout));
+            appendRow(result, new ExternalType(program, names, id, layout));
         }
     }
     return move(result);

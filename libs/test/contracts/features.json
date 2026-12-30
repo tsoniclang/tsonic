@@ -177,6 +177,13 @@
         "stdout": "retired\n"
     },
     {
+        "entry": "threads/slot-retirement.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER",
+        "stdout": "local end\nlocal end\n"
+    },
+    {
         "entry": "threads/slot-once.ts",
         "expect": "pass",
         "timeoutMs": 15000,

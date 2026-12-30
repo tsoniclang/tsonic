@@ -679,7 +679,8 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
 }
 
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
-    const task = transferUse(frame, source, node.task);
+    const operand = transferUse(frame, source, node.task);
+    const task = completedValue(frame, source, node.task.handoff, operand);
     const driver = source.layout.selection.facts.driver;
     const producer: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(
         node.task.expression,

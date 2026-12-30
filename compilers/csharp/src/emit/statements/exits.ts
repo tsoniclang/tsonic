@@ -44,7 +44,7 @@ import { eventAt, handled, emitGroup } from "../frame/events.js";
 import { rowCount, rowAt, type List } from "@platform/list";
 import { signalLeft, SequenceBody, AsyncSequence, signalCompleted, Task } from "@program/targets/control/bodies";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { StatementRef } from "@core/bodies/structure";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import { Type } from "../../tree/type.js";
 import { distinct } from "../../tree/item.js";
 
@@ -99,7 +99,10 @@ export function leaving(
         const groups = source.cleanup.nativeGroups(event);
         const count = rowCount(groups);
         frame.routine.leave();
-        let held = payload !== null && count > 1 ? holdResult(frame, event, payload, mode) : payload;
+        const binding = payload === null || count === 0 ? null : resultBinding(frame, event, mode);
+        const shared = binding === null ? null : frame.homes.local(binding);
+        const local = binding === null ? null : frame.departureLocal(binding);
+        let held = payload !== null && count > 1 ? holdResult(frame, local, payload, mode) : payload;
         let installed = false;
         let redirected: uint32 = 0;
         for (let j: uint32 = 0; j < count; j += 1) {
@@ -153,6 +156,9 @@ export function leaving(
             emitGroup(frame, event, group, count, arm);
             frame.routine.leave();
         }
+        if (binding !== null && shared !== null) {
+            frame.homes.rebind(binding, shared);
+        }
         if (redirected !== 0 && redirected === count) {
             frame.routine.appendPrefix(prefix);
             if (count > 1) {
@@ -164,7 +170,7 @@ export function leaving(
         if (frame.routine.blocks[prefix].nodes.len() === 0) {
             return new WrittenExit(held, false);
         }
-        const result = held === null || count > 1 || installed ? held : holdResult(frame, event, held, mode);
+        const result = held === null || count > 1 || installed ? held : holdResult(frame, local, held, mode);
         frame.routine.appendPrefix(prefix);
         return new WrittenExit(result, false);
     }
@@ -173,28 +179,23 @@ export function leaving(
     return new WrittenExit(payload, false);
 }
 
-// The value that leaves while the owners of the body end. A failing end releases it under the binding that the
-// departure names, so the value takes the home of that binding.
-function holdResult(frame: mut<Frame>, event: Event, value: uint32, mode: string): uint32 {
+// A failing end releases the value that leaves under the binding that the departure names. The binding gets a local
+// of this departure while its cleanup is written, because every return of the body has the same binding.
+function resultBinding(frame: Frame, event: Event, mode: string): BindingRef | null {
     const outcome: borrow<Outcome | null> = event.at(0).left;
-    if (!mode.isEmpty() || !is<Path>(outcome)) {
-        return frame.hold(value, mode);
+    if (!mode.isEmpty() || !is<Path>(outcome) || is<FinalizeAt>(outcome.transfer.arrival)) {
+        return null;
     }
     const pending = outcome.transfer.pending;
     const payload = pending.payload;
     if (payload === null || !is<ReturnResult>(pending.reason) || !pending.mode.owned()) {
-        return frame.hold(value, mode);
+        return null;
     }
-    const home = frame.homes.local(payload);
-    if (frame.pendingResults.contains(home)) {
-        return frame.hold(value, mode);
-    }
-    frame.emit(new Declare(home, value, false));
-    const outer = frame.type;
-    frame.type = frame.routine.variables[home].type;
-    const result = frame.add(new Reference(home));
-    frame.type = outer;
-    return result;
+    return frame.pendingResults.contains(frame.homes.local(payload)) ? null : payload;
+}
+
+function holdResult(frame: mut<Frame>, local: uint32 | null, value: uint32, mode: string): uint32 {
+    return local === null ? frame.hold(value, mode) : frame.declare(local, value);
 }
 
 export class WrittenExit implements ImplicitlyCopyable {

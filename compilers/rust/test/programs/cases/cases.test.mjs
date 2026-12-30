@@ -4,7 +4,7 @@ import * as api from "@tsonic/rust";
 import { runClient } from "../../support/build.mjs";
 import { caseApi, engine, selected, shared, sourceProject } from "../../support/adapter.mjs";
 import { interpreterCases } from "../../support/miri.mjs";
-import { groups, runAll } from "../../support/join.mjs";
+import { groups, runAll, runRows } from "../../support/join.mjs";
 
 const { requests } = await shared("comparison/judge.mjs");
 const { calledCases, everyOutput, runCalls } = await shared("runner.mjs");
@@ -15,7 +15,10 @@ const pending = [];
 test("shared calls agree with the case results and pending inventory", async context => {
     const called = await calledCases();
     const cases = [...interpreterCases(called, context), ...returnedLoans()];
-    const { ran, wrong } = await runCalls(engine(), cases, { runAll, pending });
+    const failures = [];
+    const every = rows => runAll(rows, undefined, failures);
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll: every, pending });
+    wrong.push(...failures);
     context.diagnostic(ran + " cases ran");
     assert.ok(ran > 0);
     assert.equal(wrong.length, 0, wrong.join("\n"));
@@ -109,6 +112,37 @@ test("rejected Rust crates keep their names and later cases still run", () => {
             }),
         /driver/,
     );
+});
+
+test("a program that stops with a panic keeps its name and the others keep their results", () => {
+    const rows = [1, 2, 1, 2].map((count, i) => ({ name: "row-" + i, calls: new Array(count) }));
+    const line = (row, call) => JSON.stringify({ gives: row * 10 + call }) + "\n";
+    const starts = [];
+    const { answers, stopped } = runRows(rows, first => {
+        starts.push(first);
+        if (first === 0) {
+            return { status: 101, stdout: line(0, 0) + line(1, 0), stderr: "overflow\n" };
+        }
+        if (first === 2) {
+            return { status: 101, stdout: line(2, 0), stderr: "live blocks\n" };
+        }
+        return { status: 0, stdout: line(3, 0) + line(3, 1), stderr: "" };
+    });
+    assert.deepEqual(starts, [0, 2, 3]);
+    assert.deepEqual(answers, [[{ gives: 0 }], null, null, [{ gives: 30 }, { gives: 31 }]]);
+    assert.deepEqual(
+        [...stopped],
+        [
+            [1, "overflow"],
+            [2, "live blocks"],
+        ],
+    );
+    const failures = [];
+    assert.deepEqual(
+        groups(rows, () => ({ answers, stopped }), failures),
+        answers,
+    );
+    assert.deepEqual(failures, ["row-1 overflow", "row-2 live blocks"]);
 });
 
 // The normal call runner selects only the entry points it invokes.

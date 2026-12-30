@@ -45,7 +45,9 @@ prints the final duration and removes the label. Duplicate labels and end
 without start print the platform warning on the error output. `group` and
 `groupCollapsed` indent grouped output and `groupEnd` ends one level. `dir`
 writes a text value in compact text form. Output is line-buffered by the
-platform.
+platform. On C#, Rust and Mojo all threads of a process share the groups,
+counters and timers of the one console. On JavaScript each worker has the
+console of its host.
 
 **Ownership and errors.** Join input parts in Tsonic. The only host
 entry in `./console/output.js` returns the current console. Call its

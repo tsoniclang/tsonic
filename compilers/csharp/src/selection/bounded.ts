@@ -22,6 +22,12 @@ export function providerCall(program: Program, row: External, link: Supplier): b
             return true;
         }
     }
+    // A job for a worker or for a scope has its own native form, also without a platform type beside it.
+    for (let i: uint32 = 0; i < row.rules.parameterCount(); i += 1) {
+        if (row.rules.parameter(i).executor !== null) {
+            return true;
+        }
+    }
     const owner = row.application.owner;
     if (
         row.rules.effects.needsExecutor ||
@@ -154,7 +160,11 @@ function action(program: Program, layout: mut<Layout>, row: External, i: uint32,
     if (entry !== null && !entry.fresh) {
         const owner = row.application.owner;
         const executor = layout.shapes.selected.facts.driver.executor;
-        if (!row.signature.receiver || owner === null || executor === null || !owner.same(executor) || slot.retained) {
+        if (executor === null) {
+            return null;
+        }
+        // A kept action gets the executor from the scope that retires it, an entry from its receiver.
+        if (!slot.retained && (!row.signature.receiver || owner === null || !owner.same(executor))) {
             return null;
         }
         const caller = definition(program, layout, executor);
