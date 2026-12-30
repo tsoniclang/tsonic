@@ -1,6 +1,6 @@
 import type { StepRef } from "@program/targets/control/cleanup";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
-import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Cleanup, Entry } from "@program/targets/control/cleanup";
 /** [lld] Read the point attached to the selected construct. Numeric positions only index one family of one stamped body. */
 import { design } from "../../../design.js";
 import type { Frame } from "./frame.js";
@@ -8,7 +8,7 @@ import type { Source } from "./source.js";
 import type { Point, StatementRef } from "@core/bodies/structure";
 import type { borrow, uint32 } from "@platform/core";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Arrival, EntryKey, Departure, FinalizeAt, Event } from "@program/targets/control/events";
+import type { Arrival, EntryKey, Departure, FinalizeAt, Event, Guard } from "@program/targets/control/events";
 
 /** [lld] Select the statement or expression by point.node, then its event by point.phase. Use the original site including any foreign module. */
 export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
@@ -45,7 +45,20 @@ export function bypassesCatch(frame: Frame, departure: Departure): boolean {
     design();
 }
 
-/** [lld] Given an effective key from Cleanup.first or Entry.success, follow resolved success references. A native finally handles only the ordered suffix open in this lexical frame. Null limits admit only NoWork. */
+/** [lld] The mark in Frame.limits for a scope whose one end the native loop writes. No end and no flag of that scope is written. */
+export const loopLimit: uint32 = 0xffff_fffe;
+
+/** [lld] Whether the native loop makes this flag unnecessary. */
+export function loopEnds(limits: Uint32Vector, guard: Guard): boolean {
+    design();
+}
+
+/** [lld] Whether the entry samples or changes a flag that the output has. */
+function flagged(entry: Entry, limits: Uint32Vector | null): boolean {
+    design();
+}
+
+/** [lld] Given an effective key from Cleanup.first or Entry.success, follow resolved success references. A native finally handles only the ordered suffix open in this lexical frame, and a native loop handles the end of its source with its flags. Null limits admit only NoWork. */
 export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vector | null): boolean {
     design();
 }

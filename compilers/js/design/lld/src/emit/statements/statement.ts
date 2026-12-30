@@ -39,7 +39,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Enter the named scope even if empty. Initialize the region once. The active native finalizer enters directly, without executing a transfer on its entry row. Emit children in order and transfer at fallthrough. Open native intervals only between reachable children. Leave a declaration without a value to the next child if that child stores the whole binding without a condition. Before a decomposition fill Frame.partNames. Its end stays on the fallthrough. Write the selected departure even on a resumesWaiting fallthrough. Its success chain can have residual work. Use resumeWaiting after that cleanup. */
+/** [lld] Choose the native producer loops among the children. Enter the named scope even if empty. Initialize the region once. The active native finalizer enters directly, without executing a transfer on its entry row. Emit children in order and transfer at fallthrough. Open native intervals only between reachable children. Leave a declaration without a value to the next child if that child stores the whole binding without a condition. Before a decomposition fill Frame.partNames. Its end stays on the fallthrough. Write the selected departure even on a resumesWaiting fallthrough. Its success chain can have residual work. Use resumeWaiting after that cleanup. */
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     design();
 }

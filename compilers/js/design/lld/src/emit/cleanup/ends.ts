@@ -1,6 +1,6 @@
 import type { Sequence } from "@core/bodies/statements";
 import type { ExpressionId } from "../frame/expression.js";
-/** [lld] At fresh routine activation declare every guard once. Set only guards with initialRead and null Region.enter here, before any unopened close or entry change. */
+/** [lld] At fresh routine activation reserve every guard once. Give a value only to guards with initialRead and null Region.enter here, before any unopened close or entry change. */
 export function initialize(frame: mut<Frame>, source: Source): void {
     design();
 }

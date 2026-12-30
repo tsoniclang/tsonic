@@ -14,9 +14,23 @@ import type { Link } from "./link.js";
 import { type List } from "@platform/list";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Emission } from "@program/targets/control/bodies";
+import type { Guard } from "@program/targets/control/events";
 import type { SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
 import type { TypeId } from "@types/rows/type-rows";
+
+/** [lld] One reserved flag of the cleanup, with its value at routine entry and whether the output uses it. */
+export class LiveFlag {
+    readonly id: Id<Binding>;
+    /** [lld] Null if the first write is a later one. */
+    readonly initial: boolean | null;
+    used: boolean;
+
+    /** [lld] Start as unused. */
+    constructor(id: Id<Binding>, initial: boolean | null) {
+        design();
+    }
+}
 
 export class FaultSite implements ImplicitlyCopyable {
     readonly operation: string;
@@ -61,7 +75,7 @@ export class Frame {
     closing: Id<Binding> | null;
     /** [lld] Per-finalizer native selectors for entries with several destinations. */
     selectors: PairIndex;
-    /** [lld] Per scope, first ordered end handled by an open native finally, initially the end count. Ineligible scopes have no native suffix. */
+    /** [lld] Per scope, first ordered end handled by an open native finally, initially the end count. Ineligible scopes have no native suffix. loopLimit marks a scope whose one end the native loop writes. */
     limits: Uint32Vector;
     labels: PairIndex;
     /** [lld] Loops whose header has the step, so that a native continue runs it. */
@@ -72,8 +86,6 @@ export class Frame {
     exact: PairIndex;
     /** [lld] A local whose declaration is left to the store that follows. */
     unset: BindingRef | null;
-    /** [lld] Native booleans indexed by scope and flag. */
-    guards: PairIndex;
     /** [lld] Snapshots valid only in the current cleanup entry. */
     samples: List<PairIndex>;
     /** [lld] Actual nesting at the current child, including the depth of an enclosing closure creation. */
@@ -91,6 +103,16 @@ export class Frame {
 
     /** [lld] Reserve one routine-local selector binding by finalizer statement identity. */
     selector(this: mut<Frame>, body: StatementRef): Id<Binding> {
+        design();
+    }
+
+    /** [lld] Reserve the flag of one InitialFlag with the value for routine entry. finish declares it only if flag was asked for it. */
+    guard(this: mut<Frame>, guard: Guard, initial: boolean | null): void {
+        design();
+    }
+
+    /** [lld] The native boolean of a guard, which the body now uses. */
+    flag(this: mut<Frame>, guard: Guard): Id<Binding> {
         design();
     }
 

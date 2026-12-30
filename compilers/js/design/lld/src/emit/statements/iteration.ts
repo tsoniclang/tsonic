@@ -7,7 +7,7 @@ import { design } from "../../../design.js";
 import type { mut, ImplicitlyCopyable } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Loop, Cursor, Traversal } from "@core/bodies/statements";
+import type { Loop, Cursor, Sequence, Traversal } from "@core/bodies/statements";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Stored } from "../frame/address.js";
 
@@ -25,8 +25,23 @@ export function nativeElements(frame: Frame, source: Source, loop: Walk, shape: 
     design();
 }
 
-/** [lld] Use an explicit request for every cursor, for a producer whose saved source has an end in the cleanup projection, or for work at a producer request or its suspension. These requests own their normal exhaustion inside the loop. */
+/** [lld] Use an explicit request for every cursor, for a producer whose saved source has an end that chooseLoops did not leave to the loop, or for work at a producer request or its suspension. These requests own their normal exhaustion inside the loop. */
 export function controlledRequest(frame: Frame, source: Source, loop: Walk): boolean {
+    design();
+}
+
+/** [lld] Before the first event of a sequence mark the scopes of its producer loops with loopLimit where closedByLoop holds and the request has no explicit work without their flags. */
+export function chooseLoops(frame: mut<Frame>, source: Source, node: Sequence): void {
+    design();
+}
+
+/** [lld] Mark one loop, or restore the limit of its scope. */
+function chooseLoop(frame: mut<Frame>, source: Source, loop: Walk): void {
+    design();
+}
+
+/** [lld] Whether the request or its suspension has explicit work after a failure or at its completion. */
+function requestWork(frame: Frame, source: Source, loop: Walk): boolean {
     design();
 }
 

@@ -1,4 +1,4 @@
-import type { Point, ScopeRef } from "@core/bodies/structure";
+import type { BindingRef, Point, ScopeRef } from "@core/bodies/structure";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 /** [lld] Share one native end suffix for each ordered region in its lexical environment. */
 import { design } from "../../../design.js";
@@ -20,6 +20,16 @@ export function writeOrdered(
 
 /** [lld] Select native layout for ordered regions. Reject native nesting when explicit successor, finalizer selection or onFailure work must follow an end. Read no statements or transfer sites to establish lifetime. */
 export function nativeLimits(source: Source): Uint32Vector {
+    design();
+}
+
+/** [lld] Whether the native loop over this source ends it. Its region has this one end, no explicit work follows it on any way out, and the end cannot fail. A flag of the end is the state that the native iterator has anyway. An end that can fail stays explicit, because a native loop keeps the failure of its body. */
+export function closedByLoop(frame: Frame, source: Source, owner: BindingRef): boolean {
+    design();
+}
+
+/** [lld] Whether no entry that ends this scope has explicit work after it. */
+function lastWork(frame: Frame, source: Source, scope: ScopeRef): boolean {
     design();
 }
 
