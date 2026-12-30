@@ -55,6 +55,14 @@ export class Chains {
         design();
     }
 
+    /** [lld]
+     * Establish reborrow before interning a slot as a place. An explicit
+     * granted place identifies the backing. A slot inferred from a region
+     * proves only whose lifetime supports the value. Recreating the loan
+     * requires an exact grant at every link, no required parent and no
+     * further projection through a parent. Forwarding cannot restore
+     * permission lost earlier in the chain.
+     */
     publish(
         this: mut<Chains>,
         records: Records,

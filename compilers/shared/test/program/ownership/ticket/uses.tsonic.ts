@@ -130,10 +130,10 @@ export function saved(f: mut<Facts>, change: string): Run<LivePlace, VerifiedPoo
     if (change === "circular" || change === "cycle") {
         const self = new Id<Support>(f.supports.count());
         const next = change === "cycle" ? new Id<Support>(self.position + 1) : self;
-        const parent = new SupportDetails(next, new Run<Step, VerifiedPool>(0, 0), true);
+        const parent = new SupportDetails(next, new Run<Step, VerifiedPool>(0, 0), true, false);
         rights.append(f.supports.add(new Support(place, place, readPassing, parent, null)));
         if (change === "cycle") {
-            const back = new SupportDetails(self, new Run<Step, VerifiedPool>(0, 0), true);
+            const back = new SupportDetails(self, new Run<Step, VerifiedPool>(0, 0), true, false);
             rights.append(f.supports.add(new Support(place, place, readPassing, back, null)));
         }
     }
