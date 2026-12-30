@@ -328,6 +328,8 @@ Use the reader export selected by `binds` with the authored contract and exact i
 
 ## Errors at a native boundary
 
-`Error` of Mojo and `Failure` of the program are two types. A native function that raises `Error` is called under a `try`, and its handler converts the error once with `fromnative`. After that only `Failure` exists.
+`Error` of Mojo and `Failure` of the program are two types. A native function that raises `Error` is called under a `try`, and its handler converts the error once with `fromnative`. After that only `Failure` exists. The call gets a `try` of its own whose handler does only `raise fromnative(error^, place)`, also inside of a function that already raises `Failure` and inside of an end. The methods and fields of Mojo’s own `Error` that a program reads, such as `text`, come from the converted failure.
+
+A raw pointer in a native signature has the untracked origin of its access: `Pointer[T, MutUntrackedOrigin]` for a result, and for an input also `ImmUntrackedOrigin`.
 
 The reader compares each public field that an external class declares with the documented field of the native struct, also if the program never reads the field. A missing field and a different type are `MOJO_LINK` at the declaration of the field.

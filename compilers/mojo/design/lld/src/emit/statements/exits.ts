@@ -1,16 +1,35 @@
-import { type LoopBoundary } from "../frame/frame.js";
-import { type uint32 } from "@platform/core";
 import { design } from "../../../design.js";
-import { type TypeId } from "@types/rows/type-rows";
-import { type Point, type StatementRef } from "@core/bodies/structure";
-import { type Event, type Outcome, type Departure, type Pending, type Arrival } from "@program/targets/control/events";
-import { type Signal } from "@program/targets/control/bodies";
-import { type ExpressionId } from "../frame/expression.js";
-import { type Frame } from "../frame/frame.js";
-import { Handler } from "../../tree/statement.js";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Point, StatementRef } from "@core/bodies/structure";
+import {
+    type Event,
+    type Outcome,
+    type Departure,
+    type Pending,
+    type Arrival,
+    FinalizeAt,
+    type Use,
+    MeasuredLength,
+    ReturnResult,
+    Finish,
+} from "@program/targets/control/events";
+import type { Signal, Target } from "@program/targets/control/bodies";
+import type { ExpressionId } from "../frame/expression.js";
+import { type Frame, type CatchBoundary, LoopBoundary } from "../frame/frame.js";
+import { Handler, If, Assign, Return } from "../../tree/statement.js";
+import { Id } from "@base/identity/id";
 import type { Installation } from "../statements/stores.js";
 import type { Reading } from "../frame/source.js";
-import { type ImplicitlyCopyable, type mut } from "@platform/core";
+import { type ImplicitlyCopyable, type mut, type uint32, is } from "@platform/core";
+import type { Link } from "../frame/link.js";
+import type { Type } from "../../tree/type.js";
+import { handled } from "../frame/signals.js";
+import { inGroup, preserve } from "../values/guard.js";
+import { projection } from "@core/operations/machine";
+import { Call } from "@core/bodies/expressions";
+import { CallSignature } from "@core/storage/signature";
+import { PassOn } from "@program/targets/control/cleanup";
+import { entryBlock, enterCleanup } from "../cleanup/entries.js";
 
 /** [lld] Save the pending payload and destination. Pass the full departure to enterCleanup before applying any changes. Keep the enclosing context across a caught failure. */
 export function depart(
@@ -20,6 +39,16 @@ export function depart(
     installation: Installation | null,
     failure: ExpressionId | null,
 ): void {
+    design();
+}
+
+/** [lld] Whether an exit of the protected body `[inner, end)` has an end outside of it that can fail. Only then does the `try` need a CatchBoundary. */
+export function crossesHandler(reading: Reading, inner: uint32, end: uint32): boolean {
+    design();
+}
+
+/** [lld] Behind the `try`, run the rest of each exit under a test of the selector. `only` says that nothing else can follow, so the last exit needs no test. */
+export function finishExits(reading: Reading, frame: mut<Frame>, boundary: CatchBoundary, only: boolean): void {
     design();
 }
 
@@ -65,6 +94,21 @@ export function onFailure(
     design();
 }
 
+/** [lld] The selected external function raises an error of Mojo and not the Failure of the program. */
+export function raisesNative(link: Link, target: Target): boolean {
+    design();
+}
+
+/** [lld] Write the call of a function that raises an error of Mojo in a `try` of its own, whose handler raises the Failure of the program with the place of the call. The result is a new name. Null for a call without a result. */
+export function translated(
+    frame: mut<Frame>,
+    form: Id<Type> | null,
+    call: ExpressionId,
+    place: ExpressionId,
+): ExpressionId | null {
+    design();
+}
+
 /** [lld] Retain the success value across the handler for this call only. Use CallSignature.content on direct and slot calls, the callable result binding on indirect calls and the shared projection for a machine operation. The latter carries its carrier type, which is not a callable signature. Leave successful completion to writeCall or its saved use, where the target binding is available. After evaluating the direct call, enter every supplied replacement once even when the call cannot fail. Hold a result across this work. Clear the detachment after the selected entry. A failed end uses its own handler. Record failed at native propagation or explicit protection, and replacement independently at entryBlock. Clearing with no direct failure still owes replacement. When the machine call embodies an earlier bounds check, its check event owns the corresponding failure. Use the checked point, never the existence of a replacement, for this branch. For a typed indirect result consume the selected result access via the shared read, mutable or owned passing witness. Construct no passing facts in the target. Call.bounds names the check performed by the machine operation. Take that event directly for its failure and completion while retaining the distinct invocation event. Never search neighboring events. If the failed outcome has different groups, protect one call and dispatch the caught failure by its selected context. The first row alone cannot determine the fate of another waiting owner. */
 export function callResult(
     reading: Reading,
@@ -88,11 +132,6 @@ export function passThrough(reading: Reading, frame: Frame, departure: Departure
 
 /** [lld] HLD 03 Jumps across loops. Start one lexical boundary for each native loop and traversal. Keep its statements together while emitting the body. */
 export function openLoop(frame: mut<Frame>, loop: StatementRef): void {
-    design();
-}
-
-/** [lld] Assign one signal per distinct selected destination and jump kind. Reuse that signal for every such edge crossing this same boundary. */
-function signalFor(boundary: mut<LoopBoundary>, loop: StatementRef, again: boolean): uint32 {
     design();
 }
 
@@ -122,17 +161,11 @@ export function checkedOperation(
     design();
 }
 
-/** [lld] A lexical finalizer with an active native selector can need several different transfers at an interior event. Read Cleanup.nativeGroups only on a multirow event. Use a single selected row in a separately written suspension context. */
-function grouped(reading: Reading, frame: Frame, event: Event): boolean {
-    design();
-}
-
 /** [lld] One outcome that several native routes share. `resumes` says that its path enters the cleanup of the body that waited. */
 export class GroupedOutcome implements ImplicitlyCopyable {
     readonly signal: Signal;
     readonly failure: ExpressionId | null;
     readonly resumes: boolean;
-
     constructor(signal: Signal, failure: ExpressionId | null, resumes: boolean) {
         design();
     }
@@ -140,11 +173,6 @@ export class GroupedOutcome implements ImplicitlyCopyable {
 
 /** [lld] Emit the selected outcome of each supplied native group exactly once under the active selector. Apply the representative row only inside its own arm and restore the outer context afterwards. Read Signal.outcome from that row and give Emission.handle the exact group. Use inGroup and an exhaustive last arm. An empty path needs no instructions. A completed resuming fallthrough performs cleanup only. Handle failure using the same caught value and keep the call outside this selection. */
 export function groupTransfer(reading: Reading, frame: mut<Frame>, event: Event, outcome: GroupedOutcome): void {
-    design();
-}
-
-/** [lld] Protect one failing operation when its departure needs native instructions or has different native groups. The handler forwards the actual exception once to the active row. Apply equally to calls, bounds and checked scalar operations. */
-function failureHandler(reading: Reading, frame: mut<Frame>, event: Event, departure: Departure): Handler {
     design();
 }
 
@@ -156,5 +184,37 @@ export function checkSplit(
     base: ExpressionId,
     at: ExpressionId,
 ): void {
+    design();
+}
+
+/** [lld] The caught error as the Failure of the program. */
+function caughtFailure(
+    reading: Reading,
+    frame: mut<Frame>,
+    departure: Departure | Event,
+    installation: Installation | null,
+    native: ExpressionId | null,
+): Handler {
+    design();
+}
+
+/** [lld] Assign one signal per distinct selected destination and jump kind. Reuse that signal for every such edge crossing this same boundary. */
+function signalFor(boundary: mut<LoopBoundary>, loop: StatementRef, again: boolean): uint32 {
+    design();
+}
+
+/** [lld] A lexical finalizer with an active native selector can need several different transfers at an interior event. Read Cleanup.nativeGroups only on a multirow event. Use a single selected row in a separately written suspension context. */
+function grouped(reading: Reading, frame: Frame, event: Event): boolean {
+    design();
+}
+
+/** [lld] Protect one failing operation when its departure needs native instructions or has different native groups. The handler forwards the actual exception once to the active row. Apply equally to calls, bounds and checked scalar operations. The caught error gets a name only if the handler reads it. With `native` the call raises an error of Mojo, and the handler first makes the Failure of the program from it with this place. */
+function failureHandler(
+    reading: Reading,
+    frame: mut<Frame>,
+    event: Event,
+    departure: Departure,
+    native: ExpressionId | null,
+): Handler {
     design();
 }

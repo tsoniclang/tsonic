@@ -1,9 +1,9 @@
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type mut, type uint32 } from "@platform/core";
+import { type mut, type uint32, is } from "@platform/core";
 import type { Binding } from "../../tree/binding.js";
-import { type Expression } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
 import type { BinaryOperator, UnaryOperator } from "../../tree/operator.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
@@ -17,9 +17,11 @@ export function temporaryName(tree: Tree, value: ExpressionId): boolean {
 export function reference(tree: mut<Tree>, binding: Id<Binding>): ExpressionId {
     design();
 }
+
 export function text(tree: mut<Tree>, value: string): ExpressionId {
     design();
 }
+
 export function truth(tree: mut<Tree>, value: boolean): ExpressionId {
     design();
 }
@@ -30,6 +32,11 @@ export function binary(
     left: ExpressionId,
     right: ExpressionId,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] The opposite of a condition. A second `not` is removed, and `is` and `is not` change into each other. */
+export function negated(tree: mut<Tree>, operand: ExpressionId): ExpressionId {
     design();
 }
 
@@ -71,18 +78,23 @@ export function invoke3(
 export function integer(tree: mut<Tree>, value: uint32): ExpressionId {
     design();
 }
+
 export function member(tree: mut<Tree>, value: ExpressionId, name: string): ExpressionId {
     design();
 }
+
 export function load(tree: mut<Tree>, pointer: ExpressionId, change: boolean | null): ExpressionId {
     design();
 }
+
 export function take(tree: mut<Tree>, place: ExpressionId): ExpressionId {
     design();
 }
+
 export function named(tree: mut<Tree>, name: string, value: ExpressionId): ExpressionId {
     design();
 }
+
 export function typeValue(tree: mut<Tree>, type: Id<Type>): ExpressionId {
     design();
 }

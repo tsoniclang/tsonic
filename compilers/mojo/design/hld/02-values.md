@@ -177,6 +177,8 @@ Decode only the written prefix of the floating-point formatter’s digit buffer 
 Check mixed literals, Unicode, both booleans, limits of the integer
 widths, negative zero and a changed source used twice. Also check a
 failed later operand, append to self and a field of a receiver.
+**Conversion between unions.** An arm changes its storage with its union. Where the two unions store the arm differently, take the arm out of the source and build the destination from it, one test for each arm that the conversion allows. The last arm needs no test.
+
 **Text growth.** Follow §6 at each Write. In `s=s+(p?part():".")` save only the chosen suffix. Check lengths at the original cuts. Retain required inputs through suspension. A failing `part` leaves `s` intact. With `Event.giveTo` for the matching store use `s += suffix` only at Replace. Test uniqueness there, counting all retained copies. Grow geometrically or detach once. Without permission emit ordinary Copy and Join at native cost.
 
 For `s=s+s` perform the second read at its checked cut. Take `Event.giveTo` for the matching store as supplied. Never infer it from that read.
@@ -251,6 +253,12 @@ Select each field by its logical position in the class. Use the
 plan's offset, size and capped alignment for storage. Preserve logical
 positions in all expressions, initializers and deprecation labels.
 Evaluate each receiver, index and value once in source order.
+
+The stored unit is `Scalar[_unit[alignment]]`, the unsigned number of that
+many bytes. One function copies the leaves of a field. It asks reflection
+for the native type of the field by its full name with the module: a
+number, a Bool and an array of the standard library go as whole bytes,
+and every other struct goes field by field, because it can have gaps.
 
 Mojo 1.3 can raise alignment with `@align` but cannot lower it.
 Keep each naturally placed field typed. For a field whose required

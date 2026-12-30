@@ -131,6 +131,8 @@ a record, and a function type with both a captured and an empty
 alternative. Inspect the generated types and run the chosen calls.
 - **Why a number.** Mojo 1.3.0 refuses a function whose address is needed to instantiate that function. A recursive function that makes a closure around a call of itself can create such a cycle. Direct calls in a cycle are allowed. [P31](../measurements.md) compares five numbered alternatives with calls through an address.
 - Number selected alternatives. Use part 1 §3 for executor demand and the checked effects for failure. A known supplier permits direct invocation.
+- **An arrow that is only called.** Shared says so with `Storage.directCallOnly`. The arrow is then its native function, and a call names that function. Its captures stand in a struct in a local variable, lent to each call. It needs no block on the heap and no function value.
+- **A function that is called once.** The call takes the owned captures, and the end of the function value afterwards ends only what is left. So each owned capture that needs an end stands in a `Keep` of the environment. Without a call that end takes all of them.
 - Lend the selected environment by its typed origin. A change loan addresses the variable. Only the owner ends the environment.
 - **Storage.** Use the selected sharing, escape and suspension answers for the environment. Preserve a stable origin wherever a capture needs an address. An independent environment has a single typed owner.
 - Use Outside.gives on the closed type to admit an incoming supplier. Give it a typed receiver, a call entry and one consuming end. Preserve the source signature, results, failure and executor answers for each entry.
@@ -428,5 +430,8 @@ for an immutable loan. Never add a copy operation to a ticket.
 - A handler that does not read its error is written `except:`.
 - Behind a call that never returns, and at the end of a function or a frame step that no way reaches, write `unreached()` where Mojo asks for a result. The last arm of a chain that takes the rest is an `else`.
 - An input with the name of an argument convention, such as `read`, is written in backticks and with its convention: ``imm `read`: T``.
+- An exit out of a `try` with a handler runs the ends that stand outside of that `try` behind it, so that a failure of such an end does not come to this handler. The `try` then stands in a loop with one round, and a number tells which exit was taken. Only an exit with a failing end outside needs this.
+- A handler that waits keeps its error in an optional: `except error:` stores it, and the handler runs behind the `try`.
+- Write the opposite of a condition without a second `not`.
 - Two mutable places of one array or list in one call are both lent with `lendmut` before the call.
 - Two objects of a class are compared with `sameobject`. Native `==` is only for a type whose native struct has the trait `Equatable`.

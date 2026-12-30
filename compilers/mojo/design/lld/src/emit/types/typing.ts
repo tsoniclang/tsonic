@@ -6,11 +6,17 @@
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { mut, uint32 } from "@platform/core";
+import { type mut, type uint32, type borrow, is } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { RuntimeName } from "../../runtime/catalog.js";
 import { Parameter, SignatureInput, Type } from "../../tree/type.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+
+/** [lld] A type of the runtime with one type argument. */
+export function runtime1(link: mut<Link>, name: RuntimeName, first: Id<Type>): Id<Type> {
+    design();
+}
 
 /** [lld] The storage of an owned variable that knows whether a value is in it: KeepMaybe for `T | null` with a planned release, Keep for every other type. */
 export function keepType(link: mut<Link>, type: TypeId, inside: Id<Type>): Id<Type> {

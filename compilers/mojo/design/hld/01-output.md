@@ -46,6 +46,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           unions.ts              Projection of a common field and conversion between closed unions
         frame/                the state of the writer for one body
           bindings.ts            Native homes for the selected declarations, implicit inputs and storage obligations
+          ends.ts                Whether native control can reach the end of a written block
           events.ts              Direct phase and context reads in the current activation
           expression.ts         short names for making rows of the tree
           frame.ts               The native routine, current block and named joins under construction
@@ -66,11 +67,14 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           moved.ts              moves out of a place
           parts.ts              the fields of an owned record that is taken apart
         statements/
+          arrows.ts              The declaration of an arrow that is only called
           exits.ts               Mojo transfers out of lexical constructs and through a saved finalizer
           choices.ts             What is proved about a choice, and the tests of its labels
           iteration.ts           Native phases of a traversal, including the close edge
+          leaving.ts             Loop tests, returns, throws, jumps and the close of a sequence body
           statement.ts           The single recursive dispatcher for selected statements
           stores.ts              The replacement cut and the single installation into a prepared place
+          updates.ts             Destructuring, pattern checks, stores, updates and splits as statements
         suspension/
           close.ts               Unopened and paused close with a single owner
           resume.ts              Typed activation fields and continuation placement
@@ -361,9 +365,9 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `driver.ts`, `entry.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `roots.ts`, `runtime.ts`, `slice.ts`, `view.ts` |
 | `src/emit/cleanup` | `entries.ts`, `ends.ts`, `ordered.ts`, `general.ts` |
 | `src/emit/expressions` | `expression.ts`, `places.ts`, `calls.ts`, `construction.ts` |
-| `src/emit/statements` | `choices.ts`, `statement.ts`, `iteration.ts`, `stores.ts`, `exits.ts` |
+| `src/emit/statements` | `arrows.ts`, `choices.ts`, `exits.ts`, `iteration.ts`, `leaving.ts`, `statement.ts`, `stores.ts`, `updates.ts` |
 | `src/emit/suspension` | `close.ts`, `resume.ts` |
-| `src/emit/frame` | `bindings.ts`, `events.ts`, `expression.ts`, `frame.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
+| `src/emit/frame` | `bindings.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `list.ts`, `machine.ts`, `word.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts` |

@@ -3,14 +3,20 @@
  * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.
  */
 
-import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { mut, uint32 } from "@platform/core";
-import type { Frame } from "../frame/frame.js";
-import type { ExpressionId } from "../frame/expression.js";
-import type { Location, Use } from "@program/targets/control/events";
-import type { BindingRef } from "@core/bodies/structure";
+import { type Location, type Use, CopyValue, Lend, SelectOnly } from "@program/targets/control/events";
+import { type Frame, heldAs, holding } from "../frame/frame.js";
+import { type uint32, type mut, is } from "@platform/core";
+import type { Reading } from "../frame/source.js";
 import type { TypeId } from "@types/rows/type-rows";
+import { type ExpressionId, reference, load, member } from "../frame/expression.js";
+import { BindingRef } from "@core/bodies/structure";
+import { insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
+import { unionInput } from "../values/union.js";
+import { Read } from "@core/bodies/expressions";
+import { copiedArm } from "../values/arm.js";
+import { scalar } from "../../layout/union.js";
+import { still } from "../slots/moved.js";
 
 /** [lld] Address the evaluated root and path with their original saved selectors. The first Deref of a binding is represented by its exposed local. Later dereferences open the stored pointer at the selected member. Do not fetch contents or activate a later right. */
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
@@ -24,6 +30,11 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
 
 /** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. Store with heldAs and holding using the destination mode. Return the exposed native place, including when a guarded slot supplies the pointer. A whole loan is never wrapped in lend or subscripted. Fill an enclosing Keep in place without another declaration. Declare a local conditional container outside branch guards. Keep every fill and replacement in the selected arm. For a local initialized loan pointer use an inferred variable so Mojo tracks the initializer origin through projections and last use. A cell, conditional home, field or function signature supplies its own checked carrier type at the store or return. For a declared binding in a suspendable body reserve its lexical storage before the first write. A field, alias or existing reservation already has a home. Keep synthetic temporaries at the operation unless a selected guard or backing requires a wider home. */
 export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Put a value into the variable of a binding: a constant alias, a filled Keep, a field of the frame or a new native name. A loan that stays a place becomes a native reference (`ref name = place`), because Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. The caller that needs to read the variable uses `save`. */
+export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     design();
 }
 
@@ -44,11 +55,6 @@ export function readCarrier(reading: Reading, use: Use): boolean {
 
 /** [lld] Declare an empty Keep for each owned local in Use.support whose backing has no earlier native home. The chosen branch fills that exact local and the loan remains valid through its shared handoff. Never compute support by scanning either branch. */
 export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
-    design();
-}
-
-/** [lld] Decide whether the native scalar name at an observation can also name its save. Only a direct Read of a nonmutable scalar binding, emitted as a native reference of exactly the saved type, qualifies. Reject a mutable loan, move, computed expression, projected place, cell, addressable backing, capture or retained home. Require an ordinary unguarded local save with no independent storage demand. Never search later siblings for possible writes. */
-function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, value: ExpressionId): boolean {
     design();
 }
 
@@ -100,5 +106,15 @@ export function deliveredRead(reading: Reading, use: Use): boolean {
 
 /** [lld] Lend an owner once at a read boundary. Preserve an existing read view. Declarations, stores, returns, conversions and direct call inputs all use this rule before unionInput. */
 export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] The loan is never replaced, no wait and no device body needs it as a value, and its place needs no new evaluation. */
+function staysPlace(reading: Reading, frame: Frame, id: BindingRef, value: ExpressionId): boolean {
+    design();
+}
+
+/** [lld] Decide whether the native scalar name at an observation can also name its save. Only a direct Read of a nonmutable scalar binding, emitted as a native reference of exactly the saved type, qualifies. Reject a mutable loan, move, computed expression, projected place, cell, addressable backing, capture or retained home. Require an ordinary unguarded local save with no independent storage demand. Never search later siblings for possible writes. */
+function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, value: ExpressionId): boolean {
     design();
 }

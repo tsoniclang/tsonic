@@ -4,7 +4,8 @@
  */
 
 import { design } from "../../design.js";
-import { type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
+import type { ImplicitlyCopyable, borrow, mut, uint32 } from "@platform/core";
+import type { Program } from "@program/rows/program";
 import type { Releasing } from "./release.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClosureId } from "@core/storage/key";
@@ -31,9 +32,10 @@ export class Environments {
     constructor(selection: Selection) {
         design();
     }
-    /** [lld] Walk Selection.environment(key) in order once after computing origin requirements and release layouts. Use the capture count for native record presence. Decide required ends, both origin modes including nested types, native release, executor and failure together. The escape of a nested capture binding concerns uses in the nested body. It cannot prove that the constructing call outlives the environment. A worker reads the selected suppliers on its own call. */
+    /** [lld] Walk Selection.environment(key) in order once after computing origin requirements and release layouts. Use the capture count for native record presence. Decide required ends, both origin modes including nested types, native release, executor and failure together. The escape of a nested capture binding concerns uses in the nested body. It cannot prove that the constructing call outlives the environment. A worker reads the selected suppliers on its own call. For a function that is called once also record each owned capture that needs an end: the call takes it, and the function value can still end without a call. */
     capture(
         this: mut<Environments>,
+        program: Program,
         key: ClosureId,
         reads: Uint32Vector,
         changes: Uint32Vector,
@@ -45,7 +47,7 @@ export class Environments {
     convention(id: ClosureId): CaptureConvention {
         design();
     }
-    /** [lld] Use the selected host signature capture at this position and its Storage.movesOutOfCapture. Only such a capture needs to represent a vacant interval inside the surviving environment. An environment used only for a device launch has no host capture moves. */
+    /** [lld] Use the selected host signature capture at this position and its Storage.movesOutOfCapture. Only such a capture needs to represent a vacant interval inside the surviving environment. An environment used only for a device launch has no host capture moves. The same holds for each owned capture of a function that is called once: a call takes it, and the function value can still end without a call. */
     kept(id: ClosureId, position: uint32): boolean {
         design();
     }

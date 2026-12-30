@@ -4,16 +4,20 @@
  */
 
 import { design } from "../../../design.js";
-import type { Id } from "@base/identity/id";
-import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { Cleanup, Step, StepRef, Work } from "@program/targets/control/cleanup";
-import type { TypeId } from "@types/rows/type-rows";
-import type { BindingRef } from "@core/bodies/structure";
-import type { borrow, mut, uint32 } from "@platform/core";
+import type { Binding, SelectedBody, Storage } from "@program/targets/control/bodies";
 import type { List } from "@platform/list";
-import type { Binding, SelectedBody } from "@program/targets/control/bodies";
+import { type borrow, type mut, type uint32, is } from "@platform/core";
+import type { Id } from "@base/identity/id";
+import { BindingRef, type Point } from "@core/bodies/structure";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
+import type { ClosureId } from "@core/storage/key";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
+import type { TypeId } from "@types/rows/type-rows";
+import { frameField } from "../../selection/frames.js";
+import { scalar } from "../../layout/union.js";
+import type { Outcome } from "@program/targets/control/events";
 
 /** [lld] The physical representation chosen once for this binding. */
 export class Home {
@@ -21,12 +25,20 @@ export class Home {
     readonly type: Id<Type> | null;
     /** [lld] Field in the typed activation when storage crosses a pause. */
     readonly field: uint32 | null;
-    /** [lld] Keep only an empty slot with an end, a loan or storage without a native zero. Suspended plain scalars use ordinary fields. */
-    readonly guarded: boolean;
     /** [lld] This storage requires a consuming use at its projected end. */
     readonly explicitEnd: boolean;
+    /** [lld] Keep only an empty slot with an end, a loan or storage without a native zero. Suspended plain scalars use ordinary fields. */
+    readonly guarded: boolean;
+    /** [lld] The arrow that this local names if every use of it is a direct call. The variable then holds the struct with the captures, or nothing. */
+    readonly arrow: ClosureId | null;
     /** [lld] Record only native choices. The selected binding retains its own rights. */
-    constructor(type: Id<Type> | null, field: uint32 | null, explicitEnd: boolean, guarded: boolean) {
+    constructor(
+        type: Id<Type> | null,
+        field: uint32 | null,
+        explicitEnd: boolean,
+        guarded: boolean,
+        arrow: ClosureId | null,
+    ) {
         design();
     }
 }
@@ -38,6 +50,26 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
 
 /** [lld] Use body.bindings in position order. Give a Keep only to a field of a frame and to an owner with a planned release whose end depends on the way. Every other owner is a variable that Mojo follows. Choose scalar, origin-qualified reference, stable cell, separate initialized parts or frame field. Preserve backing for storage.requiresBacking, escape and address demand. Permit list specialization only from storage.list. Use facts.contents.hasRestrictedField and hasExplicitHook for owned contents. A suspended native routine enters step through its activation. Its unchanged register inputs and scalar captures travel by value from the wrapper even when consumed before the first pause. Do not carry a mutable loan, a box or an owner with an end as a register. Retained homes still follow Storage.suspended. Use frameField for both the maker boundary and a pause. Entry fields are requested by an actual step access, an explicit end or an installation, never by naming a parameter of the maker. A borrowed capture arrives in its final held representation. Give it a populated field in the maker without an empty container. */
 export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
+    design();
+}
+
+/** [lld] Mark the operands of a loop test that the test leaves on more than one way. A union with a planned release needs a KeepMaybe there: with an absent operand nothing is to end, and Mojo asks for the end of every value that it follows. */
+export function guardTest(link: mut<Link>, body: SelectedBody, decision: Point, storage: mut<List<Home>>): void {
+    design();
+}
+
+/** [lld] Call once after the projection of the cleanup and before the frame is made. Give each flagged owner with an explicit end a Keep. Mojo has no drop flag, so a followed value would have to end on both sides of the test. The cleanup itself does not depend on this choice. */
+export function guardFlagged(link: mut<Link>, body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
+    design();
+}
+
+/** [lld] Supply each binding with an explicit physical end once. Automatic native destruction suffices only with the required visibility, support and timing. */
+export function retained(body: SelectedBody, storage: List<Home>): List<BindingRef> {
+    design();
+}
+
+/** [lld] One native type for the value and its vacancy wrapper. A variable shared by closures has the type of its value. In an activation declaration use the corresponding Self origin parameters throughout the nested type. The maker supplies their actual arguments. */
+export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id<Type> {
     design();
 }
 
@@ -61,17 +93,7 @@ function markEnd(work: Work, marks: mut<Uint32Vector>): void {
     design();
 }
 
-/** [lld] Call once after the projection of the cleanup and before the frame is made. Give each flagged owner with an explicit end a Keep. Mojo has no drop flag, so a followed value would have to end on both sides of the test. The cleanup itself does not depend on this choice. */
-export function guardFlagged(link: mut<Link>, body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
-    design();
-}
-
-/** [lld] Supply each binding with an explicit physical end once. Automatic native destruction suffices only with the required visibility, support and timing. */
-export function retained(body: SelectedBody, storage: List<Home>): List<BindingRef> {
-    design();
-}
-
-/** [lld] One native type for the value and its vacancy wrapper. A variable shared by closures has the type of its value. In an activation declaration use the corresponding Self origin parameters throughout the nested type. The maker supplies their actual arguments. */
-export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id<Type> {
+/** [lld] The operands without a name whose scope this way leaves and whose type is a union with a planned release. */
+function markCrossed(link: mut<Link>, body: SelectedBody, way: Outcome | null, marks: mut<Uint32Vector>): void {
     design();
 }

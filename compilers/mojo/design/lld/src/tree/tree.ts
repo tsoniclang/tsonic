@@ -1,13 +1,11 @@
-import type { ImplicitlyCopyable } from "@platform/core";
-import type { Load } from "./expression.js";
 import { design } from "../../design.js";
 import type { SourceSite } from "@program/rows/program";
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
+import { type ImplicitlyCopyable, type mut, type uint32, is } from "@platform/core";
+import { Load, type Expression } from "./expression.js";
 import type { IdList } from "@base/identity/list";
-import type { mut, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import { Block } from "./block.js";
-import type { Expression } from "./expression.js";
 import type { Item, Method, StructField } from "./item.js";
 import { Rows } from "./rows.js";
 import type { Deprecation } from "./routine.js";
@@ -28,17 +26,32 @@ export class NativeForm implements ImplicitlyCopyable {
         followed: boolean,
         projection: Load | null,
     ) {
-        this.literal = literal;
-        this.contextual = contextual;
-        this.staticText = staticText;
-        this.followed = followed;
-        this.projection = projection;
+        design();
     }
 }
 
 export class Tree {
-    /** [lld] The single insertion point for native expressions. Publish its form at the same position as the row. Record literal, contextual list and static text separately. A choice is static text exactly when both children are. Read prior child forms in constant time and never inspect a finished subtree to guess how a value is represented. */
-    addExpression(this: mut<Tree>, row: Expression): Id<Expression> {
+    bindings: Rows<Binding>;
+    expressions: Rows<Expression>;
+    parameters: Rows<Parameter>;
+    fields: Rows<StructField>;
+    methods: Rows<Method>;
+    cases: Rows<MatchCase>;
+    types: Rows<Type>;
+    /** [lld] The first field that a move takes out of a Keep whose type Mojo ends by itself. `emitSelected` refuses the program there with MOJO_MOVE. */
+    hole: SourceSite | null;
+    usesIdentity: boolean;
+    items: Rows<Item>;
+    notes: Rows<Deprecation>;
+    constructor() {
+        design();
+    }
+    /** [lld] Whether an expression names this binding. The printer writes `_` for a name that nothing uses, and `except:` for an unused error. */
+    used(binding: Id<Binding>): boolean {
+        design();
+    }
+    /** [lld] Register a binding known to hold a source text constant before creating references to it. */
+    markText(this: mut<Tree>, binding: Id<Binding>): void {
         design();
     }
     /** [lld] Record the Keep whose content this expression shows, at the creation of the expression. */
@@ -53,41 +66,19 @@ export class Tree {
     form(id: Id<Expression>): NativeForm {
         design();
     }
-    /** [lld] Register a binding known to hold a source text constant before creating references to it. */
-    markText(this: mut<Tree>, binding: Id<Binding>): void {
+    /** [lld] The single insertion point for native expressions. Publish its form at the same position as the row. Record literal, contextual list and static text separately. A choice is static text exactly when both children are. Read prior child forms in constant time and never inspect a finished subtree to guess how a value is represented. */
+    addExpression(this: mut<Tree>, row: Expression): Id<Expression> {
         design();
     }
-
-    bindings: Rows<Binding>;
-    expressions: Rows<Expression>;
-    parameters: Rows<Parameter>;
-    fields: Rows<StructField>;
-    methods: Rows<Method>;
-    cases: Rows<MatchCase>;
-    types: Rows<Type>;
-    /** [lld] The first field that a move takes out of a Keep whose type Mojo ends by itself. `emitSelected` refuses the program there with MOJO_MOVE. */
-    hole: SourceSite | null;
-    /** True as soon as an emitted import requests the project identity. */
-    usesIdentity: boolean;
-    items: Rows<Item>;
-    notes: Rows<Deprecation>;
-
-    constructor() {
-        design();
-    }
-
     addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
         design();
     }
-
     statementAt(id: Id<Statement>): Statement {
         design();
     }
-
     block(this: mut<Tree>, statements: IdList<Statement>): Block {
         design();
     }
-
     statement(block: Block, position: uint32): Statement {
         design();
     }

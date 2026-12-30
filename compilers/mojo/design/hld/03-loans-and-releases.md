@@ -109,7 +109,7 @@ Bind a native reference after any preceding private check handler. Assign throug
 
 ### Local references
 
-A loan used only as a place stays a place. For a stable local with an initialized declaration, bind `ref name = place` on its successful edge. Use Storage for mutability, sharing, holes, escape and suspension requirements. There is no scan of definitions. A read through a loan can copy a scalar only under the first row of the table above. For results use the given origins. For a projection crossing suspension follow [part 3A](03a-projections.md). A saved coordinate adds no origin parameter of its own.
+A loan used only as a place stays a place. For a stable local with an initialized declaration, bind `ref name = place` on its successful edge. A pointer in a variable is only for a loan that is replaced, lives over a wait or is an element or a field whose place needs a new evaluation. Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin, so a value with a planned release could not end behind such a pointer. A reference does not do this. Use Storage for mutability, sharing, holes, escape and suspension requirements. There is no scan of definitions. A read through a loan can copy a scalar only under the first row of the table above. For results use the given origins. For a projection crossing suspension follow [part 3A](03a-projections.md). A saved coordinate adds no origin parameter of its own.
 ## 4. Loans that can be missing
 
 A loan for reading that can be missing is a loan of a union with `null`. Mojo needs a form for the loan of every union, so this section has them all.
@@ -211,6 +211,10 @@ Mojo checks consumption of `not Deinitable` structs on every path (P1). A diagno
 
 **Calls.** `save(load(),parse())` leaves the first owner with the caller until the invocation cut. A failed parse takes its cleanup edge. Once save takes it, even a failed save has no caller end for this owner. Retain any borrowed carrier until after the call and through its error cleanup.
 
+### Answers before an end
+
+An end can take away what a condition or a result reads. Read the answer first and give it a name, then run the ends: `var t_1 = weak.upgrade() is not None`, the end, `if t_1:`. This holds for a comparison with `null`, `is<T>`, `??`, `&&`, `||`, a label test and a loop condition. A literal needs no name.
+
 ### Private handlers
 
 Decide the two parts of a local binding when writing it. A private handler protects an operation or translates a native failure. Its top-level typed locals belong to the surrounding block. Start a declaration list before writing the operation. Send the typed declaration there and only the initializer assignment to the protected body at its evaluation point. An uninitialized binding contributes no statement to the body. Do not inspect a completed body to turn declarations into assignments.
@@ -229,10 +233,11 @@ Use `Optional[T]` for a whole saved position that can be vacant. Initialize once
 
 **Kept storage.** An owned variable or input whose type Mojo ends by itself is an ordinary `var`. This also holds when a branch, a loop or a `try` takes it or one of its fields and fills it again. Mojo follows the variable and each field of it on every way, and the checked program always fills a missing field before the variable is used or ends.
 
-`Keep[T]` holds an owned variable for one of two reasons only:
+`Keep[T]` holds an owned variable for one of three reasons only:
 
 - The storage lives over a wait. Mojo does not follow a field of a frame.
-- The type has a planned release and the end depends on the way. Shared supplies the flags of that end.
+- The type has a planned release and the end depends on the way. Shared supplies the flags of that end. This includes an operand of a loop test whose two exits both leave its scope.
+- It is an owned capture of an arrow whose body takes it out of the environment, or of a function that is called once. A call takes the capture, and the function value can still end without a call.
 
 `there` asks for its content. Take the value whole with `home.take()`. Never take it out of the place that `at()` shows, because the home would still count it as there.
 

@@ -2,11 +2,16 @@ import { design } from "../../design.js";
 import type { PackedField } from "@core/storage/packed";
 import type { ClassLayout, Field } from "@core/storage/layout";
 import type { Run, ProgramPool } from "@core/storage/run";
-import { type uint32 } from "@platform/core";
+import type { uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function rawPointer(layout: ClassLayout | null): boolean {
+    design();
+}
+
+/** [lld] Whether two values of this class are the same only as objects. */
+export function identity(program: Program, id: TypeId): boolean {
     design();
 }
 

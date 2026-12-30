@@ -3,30 +3,44 @@
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 
-import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
-import type { SourceSite } from "@program/rows/program";
-import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { Frame } from "../frame/frame.js";
-import type { ExpressionId } from "../frame/expression.js";
+import { type ImplicitlyCopyable, type uint32, type mut, is } from "@platform/core";
+import type { SourceSite } from "@program/rows/program";
+import { type ExpressionId, member } from "../frame/expression.js";
+import type { Reading } from "../frame/source.js";
+import {
+    type Expression as SelectedExpression,
+    type Invocation,
+    type Submissions,
+    Device,
+    Callable,
+    Forward,
+} from "@program/targets/control/bodies";
 import type { Call } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
-import type { Expression as SelectedExpression, Invocation } from "@program/targets/control/bodies";
-import type { IdList } from "@base/identity/list";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import type { ClosureId } from "@core/storage/key";
+import type { Frame } from "../frame/frame.js";
+import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { CallSignature } from "@core/storage/signature";
 
 /** [lld] One evaluated invocation. Retain a native callee only for direct routines and callable values. Intrinsic, foreign, dispatch and device adapters own their invocation and take no synthetic callee. Retain the evaluated callee, original site and selected device diagnostic independently of child calls. */
 export class PreparedCall implements ImplicitlyCopyable {
     readonly target: ExpressionId | null;
     readonly callee: ExpressionId | null;
+    /** [lld] The callee is an arrow that is only called. `target` is then its native function and `callee` the struct with its captures, or null without captures. */
+    readonly direct: boolean;
     readonly site: SourceSite;
     readonly diagnostic: string | null;
-    constructor(target: ExpressionId | null, callee: ExpressionId | null, site: SourceSite, diagnostic: string | null) {
-        this.target = target;
-        this.callee = callee;
-        this.site = site;
-        this.diagnostic = diagnostic;
+    constructor(
+        target: ExpressionId | null,
+        callee: ExpressionId | null,
+        direct: boolean,
+        site: SourceSite,
+        diagnostic: string | null,
+    ) {
+        design();
     }
 }
 
@@ -42,6 +56,11 @@ export class Formal implements ImplicitlyCopyable {
 
 /** [lld] The input at `position` of `Call.inputs`. A CallSignature has its inputs in the program, after the receiver if it is a separate operand. A called value has them in its function type. Null for a machine operation, whose signature is only its result type. */
 export function formalInput(reading: Reading, call: Call<Use, Invocation>, position: uint32): Formal | null {
+    design();
+}
+
+/** [lld] The arrow behind a callee whose every use is a direct call, by `Frame.arrow`. Null for every other callee. */
+export function directCallee(reading: Reading, frame: Frame, call: Call<Use, Invocation>): ClosureId | null {
     design();
 }
 

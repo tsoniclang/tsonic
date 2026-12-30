@@ -3,15 +3,18 @@
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 
-import type { List } from "@platform/list";
-import type { uint32, mut } from "@platform/core";
-import type { Point, ExpressionRef } from "@core/bodies/structure";
-import type { Block } from "../../tree/block.js";
-import type { Suspension, Use } from "@program/targets/control/events";
-import type { TypeId } from "@types/rows/type-rows";
-import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type {
+import { type ExpressionRef, samePoint, type Point } from "@core/bodies/structure";
+import { type ExpressionId, integer, list, take, binary, member, load } from "../frame/expression.js";
+import { type uint32, type mut, is, move } from "@platform/core";
+import type { List } from "@platform/list";
+import { type Use, MoveValue, SelectOnly, Lend, type Suspension } from "@program/targets/control/events";
+import { type Frame, exposed, holding } from "../frame/frame.js";
+import type { Reading } from "../frame/source.js";
+import {
+    FunctionValue,
+    type ThroughLoan,
+    SharedField,
     Literal,
     Read,
     Projection,
@@ -27,22 +30,36 @@ import type {
     Construct,
     Fill,
     Interpolate,
-    FunctionValue,
     Call,
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import type { Invocation } from "@program/targets/control/bodies";
-import type { Frame } from "../frame/frame.js";
-import type { ExpressionId } from "../frame/expression.js";
+import { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
+import { takeOwner, readInput, observe, save } from "./places.js";
+import { complete } from "../statements/exits.js";
+import { decide } from "../frame/signals.js";
+import { tagged, absence, scalar } from "../../layout/union.js";
+import { constantLoan, kept, inMemory } from "../values/constant.js";
+import { armPlace, sharedPlace } from "./unions.js";
+import type { TypeId } from "@types/rows/type-rows";
+import { test } from "../values/union.js";
+import { typedAs, single, convert, relation, operands } from "../values/number.js";
+import { deviceLoan, deviceRead } from "../adapters/checks.js";
+import { callInput, prepareCall, handoff, invoke, formalInput } from "./calls.js";
+import { Forward, type Invocation } from "@program/targets/control/bodies";
+import { identity } from "../../layout/class.js";
+import type { Block } from "../../tree/block.js";
+import { absent } from "../../tree/literal.js";
+import { If, Evaluate } from "../../tree/statement.js";
+import { retained } from "../adapters/roots.js";
+import { armOut } from "../values/arm.js";
+import { filled } from "../values/array.js";
+import { join } from "../values/text.js";
+import { view } from "../values/view.js";
 
 /** [lld] Visit this child at its source position. A Lend with an owned Use.save fills that backing before observing the loan. Use the saved place directly and never move the backing into the borrower. Apply observe, save, selectors, support, activation, decision and handoff as given. When a collection receiver is itself the selected save, the constructed home already exists. Pass that home to the consumer once. Carry an owned saved argument by move at handoff. A SelectOnly use of a saved result or a constructed receiver selects its home even if the home holds an owned value. Only a consuming use may move it. A void or stopped child has no native value. A stored loan or loan-returning call supplies its exposed place. Preserve the address of a selected loan field for installation. Observe an optional arm through value() on a read. A moving use takes the initialized arm once through take(). The projection delivers the owned result and observe must not take it again. Save a successful call result before its invoke cleanup can name the saved binding. Preserve the point order of invocation, observation and handoff. A wait with a driver-owned home completes invocation directly. For a copied observation lent through a saved read, install the selected wholeBacking owner first. Borrow only that saved place. An owned operand with a read destination must likewise supply addressable storage. A selected save can be a wider owner than the operand. Convert to its actual declared union at the saving site, before a loan is taken. Use a named whole backing for a copied or moved value passed as a loan even with no separate saved operand. Preserve its lifetime through the last access. */
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
-    design();
-}
-
-/** [lld] Evaluate and observe one operand. At a presence test leave the saved value in its selected home until the present arm takes it. For ordinary delivery transfer a consuming saved operand to its consumer. Never defer the observation itself. Use the stored type for the transfer after a save. Even a null or scalar arm may now be inside a noncopyable owner. Read Literal.install and FunctionValue.complete once the native value is available. Preserve the handoff of a cast, Scalar.compute, and the separate Use.convert before its consumer. A point shared with observation is completed once. A discarded call result can have one point for both Call.invoke and Use.observe (135). Bind its result before the completion. Compare the supplied points with samePoint and complete that shared point once at observation. Distinct invocation and observation points remain ordered. For list.pop() the removed owner must end once before the next statement. */
-function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: boolean): ExpressionId | null {
     design();
 }
 
@@ -55,6 +72,27 @@ export function writeExpression(
 ): ExpressionId | null {
     design();
 }
+
+/** [lld] Evaluate the captures of a function value once, in their order, with the mode of each capture. */
+export function captureValues(reading: Reading, frame: mut<Frame>, node: FunctionValue<Use>): IdList<Expression> {
+    design();
+}
+
+/** [lld] Demand a native value for this operand and reject an absent result. */
+export function required(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId {
+    design();
+}
+
+/** [lld] A run of alternative keys is one short-circuit search. Evaluate the next key only on a miss and complete the reached tests in reverse order before the joint decision. */
+export function writeKeys(reading: Reading, frame: mut<Frame>, keys: List<Use>, at: uint32, found: ExpressionId): void {
+    design();
+}
+
+/** [lld] Evaluate and observe one operand. At a presence test leave the saved value in its selected home until the present arm takes it. For ordinary delivery transfer a consuming saved operand to its consumer. Never defer the observation itself. Use the stored type for the transfer after a save. Even a null or scalar arm may now be inside a noncopyable owner. Read Literal.install and FunctionValue.complete once the native value is available. Preserve the handoff of a cast, Scalar.compute, and the separate Use.convert before its consumer. A point shared with observation is completed once. A discarded call result can have one point for both Call.invoke and Use.observe (135). Bind its result before the completion. Compare the supplied points with samePoint and complete that shared point once at observation. Distinct invocation and observation points remain ordered. For list.pop() the removed owner must end once before the next statement. */
+function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: boolean): ExpressionId | null {
+    design();
+}
+
 /** [lld] Dispatch one reachable form. The caller owns inline sequencing after the native form is written. */
 function writeExpressionForm(
     reading: Reading,
@@ -220,13 +258,8 @@ function writeWait(
     design();
 }
 
-/** [lld] Demand a native value for this operand and reject an absent result. */
-export function required(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId {
-    design();
-}
-
-/** [lld] Read a complete fixed array in source order when no partial receiver can be observed. Only direct initializers qualify. Use the delivered type of each element, including the type of a selected owned union save, for insertion. The result of the native literal is installed in the same receiver as other aggregate constructions. */
-function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>, type: TypeId): ExpressionId | null {
+/** [lld] Reserve one native destination at the type of this join before writing its alternatives. */
+function joinPlace(reading: Reading, frame: mut<Frame>, id: ExpressionRef, arm: Use): ExpressionId | null {
     design();
 }
 
@@ -239,17 +272,12 @@ class Join {
     }
 }
 
-/** [lld] Reserve one native destination at the type of this join before writing its alternatives. */
-function joinPlace(reading: Reading, frame: mut<Frame>, id: ExpressionRef, arm: Use): ExpressionId | null {
-    design();
-}
-
 /** [lld] Store the chosen value, complete its supplied handoff and then commit the matching optional installation. A stopped arm performs none of these. */
 function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, installation: Point | null): Block {
     design();
 }
 
-/** [lld] A run of alternative keys is one short-circuit search. Evaluate the next key only on a miss and complete the reached tests in reverse order before the joint decision. */
-export function writeKeys(reading: Reading, frame: mut<Frame>, keys: List<Use>, at: uint32, found: ExpressionId): void {
+/** [lld] Read a complete fixed array in source order when no partial receiver can be observed. Only direct initializers qualify. Use the delivered type of each element, including the type of a selected owned union save, for insertion. The result of the native literal is installed in the same receiver as other aggregate constructions. */
+function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>, type: TypeId): ExpressionId | null {
     design();
 }
