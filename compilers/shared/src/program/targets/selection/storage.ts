@@ -288,14 +288,15 @@ function storedInput(binding: ResultBinding, receiver: boolean, row: uint32): ui
     return parameter === null ? 0 : receiver ? parameter + 1 : parameter;
 }
 
+function keyedScalar(program: Program, type: TypeId): boolean {
+    const kind = program.types.kind(type);
+    return kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString);
+}
+
 // A keyed scalar field has one representation for every instance.
 // Even a read-only use must retain the actual location.
 function keyed(program: Program, type: TypeId): uint32 {
-    const kind = program.types.kind(type);
-    if (kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString)) {
-        return storesLoan | needsAddress;
-    }
-    return storesLoan;
+    return keyedScalar(program, type) ? storesLoan | needsAddress : storesLoan;
 }
 
 function storedOrigins(program: Program, type: TypeId, nodes: LoanNodes, stored: mut<Uint32Vector>): void {
@@ -388,10 +389,10 @@ class Referents {
         this.replaced = move(replaced);
     }
 
-    // A later direct use cannot cancel a boundary's location requirement.
-    requireAddress(this: mut<Referents>, node: uint32, boundary: boolean): void {
-        if (boundary || this.address.at(node) === 0) {
-            this.address.replace(node, boundary ? byLocation : onReplacement);
+    // A later direct use cannot cancel an existing location requirement.
+    requireAddress(this: mut<Referents>, node: uint32, fixed: boolean): void {
+        if (fixed || this.address.at(node) === 0) {
+            this.address.replace(node, fixed ? byLocation : onReplacement);
         }
     }
 
@@ -707,7 +708,9 @@ class Lists {
                 referents.stored.replace(node, 1);
             }
             if (row.content.mutable() && (is<InputSlot>(row.role) || isLocal(row) || isResult(row))) {
-                referents.requireAddress(node, boundary && is<InputSlot>(row.role) && !kind.same(kindSlice));
+                const input = boundary && is<InputSlot>(row.role) && !kind.same(kindSlice);
+                const local = isLocal(row) && keyedScalar(this.program, row.type);
+                referents.requireAddress(node, input || local);
             }
             if (!row.content.owned() || kind.same(kindSlice)) {
                 if (is<CaptureSlot>(row.role) || isResult(row) || this.selected.loans.compared(node)) {

@@ -24,7 +24,11 @@ import type { Initializations } from "./exits.js";
  * One row per verified slot. Combine selected loan writes with captures,
  * conditional presence, live parts, use counts and support across pauses.
  * Each dependent selector or backing is also a demand. Keep the rights
- * at their source slot. Mark the backing of a result as escaping.
+ * at their source slot. Also attach the whole loan rights of a verified
+ * transfer to its local destination. A choice between two loans supplies
+ * both alternatives even when the destination is never read. Exclude
+ * transfers into parts, owned values and rights for nested parts.
+ * Mark the backing of a result as escaping.
  */
 export class SlotState {
     captured: boolean;
