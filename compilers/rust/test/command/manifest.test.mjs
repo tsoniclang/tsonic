@@ -297,7 +297,7 @@ test("an unsafe Rust import keeps its thread premise and a written declaration k
         function call(path) {
             write(
                 "src/main.ts",
-                'import { restricted } from "' +
+                'import { unsafe } from "lang:unsafe"; import { restricted } from "' +
                     path +
                     '"; export function main(): void { unsafe(() => restricted()); }',
             );
@@ -310,7 +310,7 @@ test("an unsafe Rust import keeps its thread premise and a written declaration k
         function transfer(body, path = "calc") {
             write(
                 "src/main.ts",
-                'import { twice } from "calc"; import { restricted } from "' +
+                'import { drop } from "lang:classes"; import { Send } from "lang:capabilities"; import { move } from "lang:ownership"; import { unsafe } from "lang:unsafe"; import { twice } from "calc"; import { restricted } from "' +
                     path +
                     '";' +
                     "class Work { @drop end(this: mut<Work>): void { " +
@@ -329,7 +329,8 @@ test("an unsafe Rust import keeps its thread premise and a written declaration k
         write(
             "src/local.ts",
             `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, thread: "program", requires: { text: "Call on the main thread." } }));
+import { restricted as nativeRestricted } from "./local.rs";
+attr(native({ binds: nativeRestricted, fails: false, thread: "program", requires: { text: "Call on the main thread." } }));
 export declare function restricted(): void;`,
         );
         write("src/local.rs", source);
@@ -347,7 +348,8 @@ test("a retained native callback carries an explicit static bound at its own pos
         write(
             "src/local.ts",
             `import { attr, native } from "lang:attributes";
-attr(native({ thread: "program", requires: "nothing", fails: false }),
+import { keep as nativeKeep } from "./local.rs";
+attr(native({ binds: nativeKeep, thread: "program", requires: "nothing", fails: false }),
     { f: native({ keeps: true, calls: ["later"], accepts: "native" }) });
 export declare function keep(n: int32, f: owned<() => int32>): void;`,
         );

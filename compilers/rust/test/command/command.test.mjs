@@ -5,13 +5,18 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { execute, runtime } from "../support/build.mjs";
+import { execute } from "../support/build.mjs";
 import { installProvider } from "../../build/native-command.mjs";
 import { executable, commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
 import { documentation } from "../../reader/tool.mjs";
 
 const markers = 'import { attr, native } from "lang:attributes";\n';
-const plain = 'attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false }));\n';
+// A declaration names its native function, which comes from the native file by an ordinary import.
+function binding(file, names) {
+    return markers + `import { ${names.map(name => `${name} as native_${name}`).join(", ")} } from "./${file}.rs";\n`;
+}
+const plain = name =>
+    `attr(native({ binds: native_${name}, thread: "any", requires: "nothing", fails: false, reenters: false }));\n`;
 
 function project(folder, library = false) {
     function write(path, text) {
@@ -69,19 +74,22 @@ test("reached siblings share a probe, repeated package modules have one manifest
     const build = run("build");
     assert.equal(build.status, 0, build.stderr);
     const root = readFileSync(join(app, "out/rust/main.rs"), "utf8");
-    assert.match(root, /#\[path = "\.\.\/\.\.\/src\/render\.rs"\] (?:pub )?mod app_render_native;/);
-    assert.match(root, /crate::app_render_native::render\(/);
-    assert.match(root, /mod app_shared_native;/);
-    assert.match(root, /mod app_data_native;/);
-    assert.match(readFileSync(join(app, "out/rust/tsonic_types.rs"), "utf8"), /crate::app_data_native::Pair/);
+    const mounted = name => {
+        const row = new RegExp(`#\\[path = "\\.\\./\\.\\./src/${name}\\.rs"\\] mod (\\w+);`).exec(root);
+        assert.ok(row, name);
+        return row[1];
+    };
+    assert.ok(root.includes(`crate::${mounted("render")}::render(`));
+    assert.ok(root.includes(`crate::${mounted("shared")}::shared(`));
+    assert.ok(readFileSync(join(app, "out/rust/tsonic_types.rs"), "utf8").includes(`crate::${mounted("data")}::Pair`));
     assert.match(root, /calc::take::<i32>\(/);
     assert.match(root, /calc::take::<String>\(/);
-    assert.doesNotMatch(root, /\bapp_unused_native\b|src\/unused\.rs|\bunused\b/);
+    assert.doesNotMatch(root, /::unused\(/);
     const { packages } = JSON.parse(readFileSync(join(app, "out/rust/manifest.json"), "utf8"));
-    assert.equal(packages.length, 1);
-    assert.equal(packages[0].name, "reader-math");
-    assert.equal(packages[0].version, "1.2.3");
-    assert.match(packages[0].checksum, /^[0-9a-f]{64}$/);
+    const rows = packages.filter(row => row.name === "reader-math");
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].version, "1.2.3");
+    assert.match(rows[0].checksum, /^[0-9a-f]{64}$/);
     write("src/render.rs", "pub fn render(n:i32)->i64 {n as i64}");
     const check = run("check");
     assert.equal(check.status, 1, check.stderr);
@@ -152,8 +160,8 @@ test("an installed package accepts a detached future but refuses one capturing i
     );
     write(root + "src/native.rs", "pub mod left; pub mod right;");
     const future = (name, fails) =>
-        markers +
-        `attr(native({ fails: ${fails}, thread: "program", requires: "nothing", reenters: false }));
+        binding(name, [name]) +
+        `attr(native({ binds: native_${name}, fails: ${fails}, thread: "program", requires: "nothing", reenters: false }));
 export declare function ${name}(text: string): Task<void>;`;
     for (const name of ["left", "right"]) {
         write(root + "src/" + name + ".ts", future(name, false));
@@ -191,14 +199,15 @@ export async function main(): Task<void> { await left("one"); await right("two")
     );
     const missing = build();
     assert.equal(missing.status, 1);
-    assert.match(missing.stderr, /undeclared failure/);
+    assert.match(missing.stderr, /right\.ts:.*RUST_LINK.*fallible native call needs a failure edge/);
     write(root + "src/right.ts", future("right", true));
     const both = build();
     assert.equal(both.status, 0, both.stderr);
     const client = readFileSync(join(app, "Cargo.toml"), "utf8")
         .replace('path="out/rust/main.rs"', 'path="app/out/rust/main.rs"')
         .replace('path="node_modules/provider"', 'path="app/node_modules/provider"')
-        .replace('path="node_modules/@tsonic/rust/runtime"', "path=" + JSON.stringify(runtime));
+        .replace('path="node_modules/@tsonic/platform-rust"', 'path="app/node_modules/@tsonic/platform-rust"')
+        .replace('path="node_modules/@tsonic/rust/runtime"', 'path="app/node_modules/@tsonic/rust/runtime"');
     writeFileSync(join(dir, "Cargo.toml"), client);
     for (const at of ["", "entry", "poll"]) {
         const run = execute(dir, "cargo", ["run", "--offline", "--quiet"], { FAIL_AT: at });
@@ -218,23 +227,32 @@ export async function main(): Task<void> { await left("one"); await right("two")
 
 function nativeFiles(write) {
     for (const name of ["render", "shared", "unused"]) {
-        write("src/" + name + ".ts", markers + plain + `export declare function ${name}(n: int32): int32;`);
+        write(
+            "src/" + name + ".ts",
+            binding(name, [name]) + plain(name) + `export declare function ${name}(n: int32): int32;`,
+        );
     }
     write(
         "src/data.ts",
-        markers +
+        binding("data", ["Pair"]) +
             `import { Copy } from "lang:capabilities";
-attr(native({ category: "value" }));
+attr(native({ binds: native_Pair, category: "value" }));
 export declare class Pair implements Copy { left: int32; }`,
     );
-    write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair { pub left: i32 }");
+    write(
+        "src/data.rs",
+        "#[derive(Clone, Copy)] pub struct Pair { pub left: i32 } pub fn make(n:i32)->Pair { Pair { left:n } }",
+    );
     write(
         "src/make.ts",
-        markers + 'import { Pair } from "./data";\n' + plain + "export declare function make(n: int32): Pair;",
+        binding("data", ["make"]) +
+            'import { Pair } from "./data";\n' +
+            plain("make") +
+            "export declare function make(n: int32): Pair;",
     );
-    write("src/make.rs", "use crate::app_data_native::Pair; pub fn make(n:i32)->Pair { Pair { left:n } }");
-    write("src/render.rs", "pub fn render(n:i32)->i32 {crate::app_shared_native::shared(n)}");
+    write("src/render.rs", "pub fn render(n:i32)->i32 {n}");
     write("src/shared.rs", "pub fn shared(n:i32)->i32 {n/2}");
+    write("src/unused.rs", "pub fn unused(n:i32)->i32 {n}");
 }
 
 test("a macro implementation discharges the bound only for its closed scalar", async () => {
@@ -242,8 +260,8 @@ test("a macro implementation discharges the bound only for its closed scalar", a
     const write = project(app);
     write(
         "src/lane.ts",
-        markers +
-            `attr(native({ types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }));
+        binding("lane", ["width"]) +
+            `attr(native({ binds: native_width, types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function width<T extends int32 | int64>(): uint32;`,
     );
     write(
@@ -275,8 +293,8 @@ test("a native closure can borrow a function during the call", async () => {
     const write = project(app);
     write(
         "src/run.ts",
-        markers +
-            `attr(native({ thread: "program", requires: "nothing" }),
+        binding("run", ["run"]) +
+            `attr(native({ binds: native_run, thread: "program", requires: "nothing" }),
     { visit: native({ escapes: "no", calls: ["during", "repeated"], accepts: "passes" }) });
 export declare function run(visit: (word: string) => void): void;`,
     );
@@ -304,12 +322,12 @@ test("static methods with the same name retain distinct owners without instances
     const names = ["First", "Second"];
     write(
         "src/values.ts",
-        markers +
+        binding("values", names) +
             names
                 .map(
-                    n => `attr(native({ category: "owner", release: "platform" }),
-    { constructor: ${operation}, read: ${operation} });
-export declare class ${n} { private constructor(); static read(): int32; }`,
+                    n => `attr(native({ binds: native_${n}, category: "owner", release: "platform" }),
+    { read: ${operation} });
+export declare class ${n} { static read(): int32; }`,
                 )
                 .join("\n"),
     );
@@ -332,13 +350,13 @@ export declare class ${n} { private constructor(); static read(): int32; }`,
 test("an unreachable first overload keeps its source position", async () => {
     const app = temporaryDirectory("rust overload ");
     const write = project(app);
-    const tag = 'attr(native({ thread: "any", requires: "nothing" }));\n';
+    const tag = name => `attr(native({ binds: native_${name}, thread: "any", requires: "nothing" }));\n`;
     write(
         "src/tag.ts",
-        markers +
-            tag +
+        binding("tag", ["tag", "tag_1"]) +
+            tag("tag") +
             "export declare function tag(v: string): string;\n" +
-            tag +
+            tag("tag_1") +
             "export declare function tag(v: int32): string;",
     );
     write(
@@ -362,13 +380,16 @@ test("native Send and Sync need the corresponding closed language proof", async 
     function build(bound, type) {
         write(
             "src/lane.ts",
-            markers +
-                `attr(native({ types: [{ takes: "any" }], thread: "any", requires: "nothing" }));
+            binding("lane", ["width"]) +
+                `import { Send, Sync } from "lang:capabilities";
+attr(native({ binds: native_width, types: [{ takes: "any" }], thread: "any", requires: "nothing" }));
 export declare function width<T extends ${bound}>(): uint32;`,
         );
         write(
             "src/main.ts",
-            'import { width } from "./lane"; class Cell { value: int32; constructor() { this.value = 0; } } export function main(): void { const n = width<' +
+            'import { width } from "./lane"; ' +
+                "class Cell { value: int32; constructor() { this.value = 0; } } " +
+                "export function main(): void { const n = width<" +
                 type +
                 ">(); }",
         );
@@ -376,11 +397,12 @@ export declare function width<T extends ${bound}>(): uint32;`,
     }
     const good = build("Send & Sync", "Cell");
     assert.equal(good.status, 0, good.stderr);
+    // Only this function asks for the capabilities of this class. The libraries of the program prove int32 themselves.
     for (const [bound, missing] of [
         ["Send", "Sync"],
         ["Sync", "Send"],
     ]) {
-        const result = build(bound, "int32");
+        const result = build(bound, "Cell");
         assert.equal(result.status, 1, result.stderr);
         assert.match(result.stderr, new RegExp("RUST_LINK.*requires .*" + missing));
     }
@@ -389,16 +411,16 @@ export declare function width<T extends ${bound}>(): uint32;`,
 test("the adapter lends a temporary option containing a copied native handle", async () => {
     const app = temporaryDirectory("rust option ");
     const write = project(app);
-    const operation = 'native({ thread: "program", requires: "nothing", fails: false, reenters: false })';
+    const facts = 'thread: "program", requires: "nothing", fails: false, reenters: false';
     write(
         "src/port.ts",
-        markers +
+        binding("port", ["Port", "make", "send"]) +
             `import { Copy } from "lang:capabilities";
-attr(native({ category: "handle", identity: true }), { constructor: ${operation} });
-export declare class Port implements Copy { private constructor(); }
-attr(${operation});
+attr(native({ binds: native_Port, category: "handle", identity: true }));
+export declare class Port implements Copy {}
+attr(native({ binds: native_make, ${facts} }));
 export declare function make(): Port;
-attr(${operation}, { port: native({ escapes: "no" }) });
+attr(native({ binds: native_send, ${facts} }), { port: native({ escapes: "no" }) });
 export declare function send(port: Port | null): boolean;`,
     );
     write(
@@ -417,7 +439,7 @@ export function main(): void {
     );
     const result = spawnSync(process.execPath, [await executable(), "build"], { cwd: app, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
-    assert.match(readFileSync(join(app, "out/rust/main.rs"), "utf8"), /Clone::clone\(item.as_ref\(\)\)/);
+    assert.match(readFileSync(join(app, "out/rust/main.rs"), "utf8"), /::send\(&\(\w+\)\.cloned\(\)\)/);
 });
 
 test("owned nullable scalars use Rust Option by value", async () => {
@@ -425,8 +447,8 @@ test("owned nullable scalars use Rust Option by value", async () => {
     const write = project(app);
     write(
         "src/set.ts",
-        markers +
-            `attr(native({ thread: "any", requires: "nothing" }));
+        binding("set", ["set"]) +
+            `attr(native({ binds: native_set, thread: "any", requires: "nothing" }));
 export declare function set(flag: owned<boolean | null>, size: owned<uint32 | null>): void;`,
     );
     write("src/set.rs", "pub fn set(_flag: Option<bool>, _size: Option<u32>) {}");
@@ -443,8 +465,8 @@ test("native Text distinguishes a shared read from a consumed handle", async () 
     const write = project(app);
     write(
         "src/path.ts",
-        markers +
-            `attr(native({ thread: "any", requires: "nothing" }));
+        binding("path", ["put"]) +
+            `attr(native({ binds: native_put, thread: "any", requires: "nothing" }));
 export declare function put(a: string, b: owned<string>): void;`,
     );
     write("src/path.rs", "use tsonic_runtime::Text; pub fn put(_a: &Text, _b: Text) {}");
@@ -480,8 +502,10 @@ test("a mismatched native field fails at the declaration before output", async (
     const app = temporaryDirectory("rust native field ");
     const cli = await executable();
     const write = project(app);
-    write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair { pub left: i64 }");
-    write("src/make.rs", "use crate::app_data_native::Pair; pub fn make(n:i32)->Pair { Pair { left:n.into() } }");
+    write(
+        "src/data.rs",
+        "#[derive(Clone, Copy)] pub struct Pair { pub left: i64 } pub fn make(n:i32)->Pair { Pair { left:n.into() } }",
+    );
     for (const mode of ["check", "build"]) {
         const run = spawnSync(process.execPath, [cli, mode], { cwd: app, encoding: "utf8" });
         assert.notEqual(run.status, 0, run.stdout);
@@ -496,7 +520,9 @@ test("private containment needs no Rust field but a public readonly field does",
     const write = project(app);
     write(
         "src/data.ts",
-        `import { Copy } from "lang:capabilities";
+        binding("data", ["Pair"]) +
+            `import { Copy } from "lang:capabilities";
+attr(native({ binds: native_Pair, category: "value" }));
 export declare class Pair implements Copy {
         readonly left: int32;
         private holds: int32;
@@ -505,8 +531,7 @@ export declare class Pair implements Copy {
     const check = () => spawnSync(process.execPath, [cli, "check"], { cwd: app, encoding: "utf8" });
     const valid = check();
     assert.equal(valid.status, 0, valid.stderr);
-    write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair {}");
-    write("src/make.rs", "use crate::app_data_native::Pair; pub fn make(_n:i32)->Pair { Pair {} }");
+    write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair {} pub fn make(_n:i32)->Pair { Pair {} }");
     const missing = check();
     assert.notEqual(missing.status, 0);
     assert.match(missing.stderr, /data\.ts:.*RUST_LINK.*lacks public field left/);
@@ -823,7 +848,10 @@ test("a native file beside a folder and two paths with one Rust spelling keep th
         const write = project(dir);
         const imports = [];
         for (const [i, path] of ["pair", "pair/item", "pair_item"].entries()) {
-            write(`src/${path}.ts`, markers + plain + "export declare function read(): int32;");
+            write(
+                `src/${path}.ts`,
+                binding(path.split("/").at(-1), ["read"]) + plain("read") + "export declare function read(): int32;",
+            );
             write(`src/${path}.rs`, `pub fn read() -> i32 { ${i} }`);
             imports.push(`import { read as read${i} } from "./${path}";`);
         }
