@@ -34,6 +34,23 @@ differ. A constructor that always returns `int32` is enough to show why.
    tag tests. Rust, C# and Mojo must check the static domain before reading
    a native integer argument, while JavaScript needs no new operation.
 
+## Equality inside a declaration
+
+A written equality is one obligation on the parameter that declares it.
+Within that declaration and its nested scopes it is evidence in both
+directions. Keep the reverse premise local, even when the other side is
+an enclosing parameter or a concrete type. It gives no rights to a sibling
+or a caller. It adds no second obligation to the argument list.
+
+```ts
+function need<V extends Send>(x: V): void {}
+function relay<U, T extends U & Send>(x: U): void { need<U>(x); }
+function outside<U>(x: U): void { need<U>(x); }
+```
+
+Accept relay. Every permitted T is U and has Send, so U has Send.
+Refuse the call inside outside. Its U has no such premise.
+
 ## Consequences
 
 | Part | Application of the rules | Work specific to the form |
