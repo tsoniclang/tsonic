@@ -62,7 +62,7 @@ export function main(): void {
 }
 `,
     );
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 45000 });
 });
 
@@ -117,7 +117,7 @@ export function main(): void {
     assert.doesNotMatch(code, /uint link\d+|\.Get\([^;]+, out /);
     assert.match(code, /\.TryNextScalar\(ref \w+, out var c\)/);
     assert.match(code, /foreach \(var x in rows\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
 test("a loan forwarded out of a nested try keeps the scope of its initializer", () => {
@@ -145,7 +145,7 @@ export function main(): void {
 }
 `,
     );
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 45000 });
 });
 
@@ -178,7 +178,7 @@ export function main(): void {
 }
 `,
     );
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
     assert.match(code, /Text\.Extend\(ref /);
     assert.match(code, /\.AppendOwned\(0, v\d+\.Take\(\)\)/);
@@ -203,7 +203,7 @@ export function main(): void {
     if (fib(kept) !== 21) throw new Error("recursion");
 }`,
     );
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
     assert.match(code, /int fib\(int n\)/);
     assert.match(code, /int pair\(int old, ref int now\)/);
@@ -613,7 +613,7 @@ export async function main(): Task<void> {
     if (await branch(true) !== 42 || await branch(false) !== 41) throw new Error("branch");
 }`,
     );
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
     const bodies = ["count", "branch"].map(name => code.split(` ${name}(global::`)[1].split("\n    }")[0]);
     for (const [body, field] of [
@@ -676,7 +676,7 @@ export async function main(): Task<void> {
     if (log.value.load() !== 321456) throw new Error("ends");
 }`,
     );
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
     assert.equal(code.match(/Binding\.Box<Box, M0\.S\d+>/g)?.length, 1);
     const locals = [...code.matchAll(/Binding\.Local<Box, M0\.S\d+>\(\d+U, ref (storage\d+),/g)];

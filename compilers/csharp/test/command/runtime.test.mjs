@@ -109,7 +109,7 @@ test("a live endpoint lease delays retirement and projects only its exact closed
     writeFileSync(path, source.replace("binds: NativeLease.file", "binds: NativeLease.socket"));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        endpointProgram.replace(/    const resource:[^}]+/, "    resourceOf(lease); return 1;\n"),
+        endpointProgram.replace(/    const resource:[\s\S]*?return -1;\n/, "    resourceOf(lease);\n    return 1;\n"),
     );
     const bad = spawnSync(process.execPath, [entry, "build"], { cwd, timeout: 60000, encoding: "utf8" });
     assert.equal(bad.status, 1);
