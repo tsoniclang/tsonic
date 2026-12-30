@@ -95,9 +95,25 @@ export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated
     if (!repeated || use.save !== null) {
         return target;
     }
-    const operand: borrow<Expression> = frame.routine.expressions[target];
-    if (is<Reference>(operand)) {
-        return target;
+    let base = target;
+    while (true) {
+        const operand: borrow<Expression> = frame.routine.expressions[base];
+        if (is<FieldAccess>(operand)) {
+            base = operand.receiver;
+            continue;
+        }
+        if (is<Reference>(operand)) {
+            if (base === target) {
+                return target;
+            }
+            if (!operand.constant && !operand.address && !operand.take && operand.fields.len() === 0) {
+                const root = frame.routine.variables[operand.slot];
+                if (root.localStorage && root.mode.isEmpty() && !root.captured && !root.type.address) {
+                    return target;
+                }
+            }
+        }
+        break;
     }
     return frame.hold(target, "ref ");
 }

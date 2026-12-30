@@ -178,13 +178,18 @@ function batch(rows, results, generated) {
                   "-o",
                   "native",
                   "-p:PublishAot=true",
+                  "-p:AllowUnsafeBlocks=false",
                   "-p:IlcSingleThreaded=true",
                   "--nologo",
                   "-clp:ErrorsOnly",
               ],
               900,
           )
-        : execute(cwd, ["build", "Example.csproj", "-m:1", "--nologo", "-clp:ErrorsOnly"], generated ? 600 : 160);
+        : execute(
+              cwd,
+              ["build", "Example.csproj", "-m:1", "-p:AllowUnsafeBlocks=false", "--nologo", "-clp:ErrorsOnly"],
+              generated ? 600 : 160,
+          );
     if (log !== null) {
         const errors = new Map();
         for (const line of log.split("\n")) {

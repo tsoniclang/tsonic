@@ -23,7 +23,7 @@ for (const direct of [false, true]) {
                         {
                             name: "step",
                             owner: "Tsonic.Exports.Example.Probe",
-                            executor: "global::@System.@Threading.@CancellationTokenSource",
+                            executor: "global::CaseExecutor",
                             method: "step",
                         },
                         { name: "run", owner: "Tsonic.Exports.Example.Probe", executor: "", method: "run" },
@@ -33,7 +33,12 @@ for (const direct of [false, true]) {
                             path: "generated/Exports.cs",
                             text: `namespace Tsonic.Exports.Example {
 public static class Probe {
-    public static global::System.Threading.Tasks.Task<int> step(global::System.Threading.CancellationTokenSource caller) {
+    private static global::CaseExecutor? previous;
+    public static global::System.Threading.Tasks.Task<int> step(global::CaseExecutor caller) {
+        bool again = previous != null;
+        if (again && !global::System.Object.ReferenceEquals(previous, caller)) {
+            throw new global::System.InvalidOperationException("executor changed between calls");
+        }
         var result = new global::System.Threading.Tasks.TaskCompletionSource<int>();
         int owner = global::System.Environment.CurrentManagedThreadId;
         int closed = 0;
@@ -52,7 +57,7 @@ public static class Probe {
                 global::System.Threading.ThreadPool.QueueUserWorkItem(_ => CaseFrames.wakeFrame(ticket));
                 return -1;
             }
-            if (caller.IsCancellationRequested) {
+            if (again) {
                 CaseFrames.stopFrame(ticket, caller);
                 if (closed != 1) { throw new global::System.InvalidOperationException("released inside poll"); }
                 return 0;
@@ -63,9 +68,8 @@ public static class Probe {
             if (++closed != 2) { throw new global::System.InvalidOperationException("release count"); }
             CaseFrames.stopFrame(ticket, caller);
             CaseFrames.wakeFrame(ticket);
-            int value = caller.IsCancellationRequested ? 2 : 1;
-            caller.Cancel();
-            result.SetResult(value);
+            previous = caller;
+            result.SetResult(again ? 2 : 1);
         }
         ticket = CaseFrames.registerFrame(Poll, End, true, caller);
         return result.Task;
