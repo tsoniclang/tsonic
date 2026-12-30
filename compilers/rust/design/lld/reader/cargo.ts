@@ -17,6 +17,11 @@ export class Tools {
         design();
     }
 
+    /** The report of the compiler for a folder that was checked. Folders with one report share their standard library. */
+    compiler(folder: string): string {
+        design();
+    }
+
     missing(this: mut<Tools>, folder: string, project: boolean): string | null {
         design();
     }

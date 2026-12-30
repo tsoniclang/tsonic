@@ -108,6 +108,27 @@ or let a probe for a different folder satisfy the check.
   unresolved declaration gives RUST_LINK, an unsupported signature format
   gives RUST_VERSION. Never fall back to an older answer.
 
+The reader keeps each document of this command with its index of public paths.
+The key is the working folder, the crate name and the producer folder. For a
+crate of the standard library the key is the crate name and the compiler
+report instead of a folder. Every module of that crate and every later
+question use the kept document, so one command inspects a crate once. This
+also holds for a crate that no later command may reuse. One command thereby
+gives one answer about a crate, even if a file changes while it runs.
+
+`reader/tool` asks the toolchain each question once per command: the report
+of a compiler, its installation folder, and the Cargo graph of a folder for a
+target. It also keeps the digest of each input file with the identity, size
+and change times of the file, and reads the file again when one of them
+differs. `begin` forgets all of this. The reader calls it when it starts. A
+failed question is asked again. The manifests outside of the registry belong
+to the key of an inspection, so the graph needs no second question after it.
+
+An inspection works in a folder of its own. Remove that folder at the end of
+the inspection, also after a failure.
+
+Form the names of the items for the requested module only.
+
 Each inspection registers the file list of its document once in the reader.
 Collect distinct input paths across crates, native files and manifests before
 reporting them to the command. Preserve each spelling so the command can check

@@ -7,6 +7,9 @@ import { attr, native } from "lang:attributes";
 
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
 export declare function version(): string;
+/** Starts a new reader. Forgets all answers of the tools, so each reader asks every question once. */
+attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
+export declare function begin(): void;
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
 export declare function toolVersion(folder: string, name: string): string;
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));

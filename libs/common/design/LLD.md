@@ -129,7 +129,7 @@ Use the language characterCount and byteCount properties, at16 and offset16. Ret
 
 ### Integers
 
-In numbers/integer.ts use one ASCII decimal scan, with a single optional leading sign and at least one digit. Reject malformed text or out-of-range magnitudes with null. Check the cutoff before multiplication. Signed limits differ by one. Unsigned negative zero is zero. Produce a typed operation for each signed and unsigned width through 64. Formatting takes int64 or uint64 after widening and emits unpadded decimal digits with a minus only when needed. Handle the signed minimum by unsigned magnitude arithmetic. No integer parse, interpolation, floating conversion or host locale in the implementation.
+In numbers/integer.ts use one ASCII decimal scan, with a single optional leading sign and at least one digit. Reject malformed text or out-of-range magnitudes with null. Check the cutoff before multiplication. Signed limits differ by one. Unsigned negative zero is zero. Produce a typed operation for each signed and unsigned width through 128. The scan is one function over the unsigned type of the magnitude. Widths through 32 bits use uint32, 64 bits use uint64, and only 128 bits use uint128. A narrow parse never pays for wider arithmetic, which is an allocated number on JavaScript. Formatting takes int64 or uint64 after widening and emits unpadded decimal digits with a minus only when needed. Handle the signed minimum by unsigned magnitude arithmetic. No integer parse, interpolation, floating conversion or host locale in the implementation.
 
 ### Floating text
 

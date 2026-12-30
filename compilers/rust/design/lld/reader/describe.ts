@@ -8,6 +8,7 @@ import { Tools } from "./cargo";
 import { Marker } from "./markers";
 import { Document } from "./document";
 import { Homes } from "./homes";
+import { Loaded } from "./loaded";
 import { Crate, Library, Link, Item } from "./links";
 
 export function applicationModules(folder: string, modules: string[], reader: mut<Reader>): Library[] {
@@ -42,6 +43,25 @@ export class Reader {
         design();
     }
 
+    /** Inspects the crate unless this command already did. Empty if its document is there, else the reason. */
+    load(this: mut<Reader>, folder: string, root: string, producer: string): string {
+        design();
+    }
+
+    /** Registers the input files and the linker symbols of an inspected crate. */
+    enter(this: mut<Reader>, loaded: Loaded): void {
+        design();
+    }
+
+    /** Takes a loaded document out while the reader works with it. `keep` puts it back. */
+    take(this: mut<Reader>, folder: string, root: string, producer: string): Loaded {
+        design();
+    }
+
+    keep(this: mut<Reader>, folder: string, root: string, producer: string, loaded: owned<Loaded>): void {
+        design();
+    }
+
     standardHomes(this: mut<Reader>, doc: Document, homes: Homes): void {
         design();
     }
@@ -54,7 +74,8 @@ export class Reader {
         design();
     }
 
-    indexAliases(this: mut<Reader>, doc: Document, root: string): void {
+    /** Enters the aliases of a crate once. */
+    indexAliases(this: mut<Reader>, loaded: mut<Loaded>, root: string): void {
         design();
     }
 

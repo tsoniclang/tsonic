@@ -28,6 +28,8 @@ export class Homes {
     derives: Set<string>;
     redirects: Map<string, string>;
     imported: Map<string, string>;
+    /** The rows of `imported` that come from other crates of this command. */
+    taken: Set<string>;
     owners: Map<uint32, string>;
     paths: Map<uint32, string>;
 
