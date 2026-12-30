@@ -280,7 +280,7 @@ export function fieldProblem(struct: DocStruct, receiver: string, name: string, 
 // Mojo doc lists the parameter and the convention separately. Only
 // its signature names the origin attached to the input's place.
 function fromPlace(row: DocFunction, slot: uint32, origin: string): boolean {
-    const input = row.inputs[slot];
+    const input: borrow<DocInput> = row.inputs[slot];
     if (input.convention !== "ref") {
         return false;
     }
