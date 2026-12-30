@@ -122,8 +122,14 @@ of a compiler, its installation folder, and the Cargo graph of a folder for a
 target. It also keeps the digest of each input file with the identity, size
 and change times of the file, and reads the file again when one of them
 differs. `begin` forgets all of this. The reader calls it when it starts. A
-failed question is asked again. The manifests outside of the registry belong
-to the key of an inspection, so the graph needs no second question after it.
+failed question is asked again.
+
+Keep the graph together with the contents of the files that decided it: the
+lock, the workspace manifest, every manifest outside of the registry and the
+settings of Cargo. Refuse the graph if one of them changed while Cargo ran.
+Compare the contents again before and after each inspection. If they differ,
+refuse with "Dependency inputs changed during documentation inspection". The
+selected features and the identity of a document thereby come from one moment.
 
 An inspection works in a folder of its own. Remove that folder at the end of
 the inspection, also after a failure.
@@ -551,7 +557,8 @@ assignment (`field-write`). Evaluate the receiver once. A `constant`
 recipe names a value directly and accepts no arguments. The receiver is a mutable loan for a write.
 Borrow only a directly represented field. A converted field needs a
 fresh value on read. Preserve each lifetime parameter of a foreign
-owner as a private loan. Return an owner carrying a loan only where
+owner as a private loan, for a data enum in the class of every case.
+Return an owner carrying a loan only where
 the corresponding origin can be named.
 
 For a public type alias introduced by a Rust use declaration, publish
