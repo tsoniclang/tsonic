@@ -264,19 +264,24 @@ export class ObservedCall {
         return !reports.stopped();
     }
     project(headers: mut<Headers>, ordinary: InstanceKey, reports: mut<Reports>): CallProjection | null {
+        const before = reports.findingCount();
+        if (this.valid(headers, ordinary, reports)) {
+            return new CallProjection(ordinary, false, null);
+        }
+        if (reports.stopped() || reports.findingCount() !== before) {
+            return null;
+        }
         const key = this.members(headers, ordinary, reports);
         if (key === null) {
             return null;
         }
         const site = this.bindings.syntax().span(this.node);
-        if (!this.valid(headers, key, reports)) {
-            if (!reports.stopped()) {
+        const same = key.actuals.start === ordinary.actuals.start && key.actuals.domain === ordinary.actuals.domain;
+        if (same || !this.valid(headers, key, reports)) {
+            if (!reports.stopped() && reports.findingCount() === before) {
                 reports.report(Finding.plain(issueBOUND01, site, this.enclosing));
             }
             return null;
-        }
-        if (key.actuals.start === ordinary.actuals.start && key.actuals.domain === ordinary.actuals.domain) {
-            return new CallProjection(ordinary, false, null);
         }
         const old = signature(this.bindings, headers, ordinary, site, reports);
         const next = signature(this.bindings, headers, key, site, reports);

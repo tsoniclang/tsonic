@@ -575,6 +575,60 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "Two uses of one open call select different arguments and return the surviving values.",
+      "cases": [
+        {
+          "name": "live-union-distinct",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 103
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An unrelated observation keeps a valid call with an invariant result.",
+      "cases": [
+        {
+          "name": "live-union-ordinary",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Failure from a narrower call reaches the handler before the result is widened.",
+      "cases": [
+        {
+          "name": "live-union-failure",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
     }
   ]
 }

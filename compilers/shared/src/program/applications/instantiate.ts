@@ -168,6 +168,8 @@ class Filling {
         for (let i: uint32 = 0; i < rowCount(calls); i += 1) {
             const use: DeclaredUse = rowAt(calls, i);
             const id = use.target;
+            // The two Id specializations occupy different union arms. Select the
+            // payload before reading its position in the corresponding table.
             const position = is<Id<InstanceKey>>(id) ? id.position : id.position;
             const observed = use.observed;
             const defined = is<Id<InstanceKey>>(id);

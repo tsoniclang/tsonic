@@ -14,6 +14,7 @@ import {
     InterfaceHeader,
     OpenFunction,
     type Header,
+    type InspectedHeaders,
 } from "../types/publication.js";
 import {
     definitionName,
@@ -57,7 +58,6 @@ import { endingTypes } from "../relations/growth.js";
 import type { Application, ConstructorUse } from "../inputs/kinds.js";
 import { admitsMethod, checkApplications } from "../relations/constructor-bounds.js";
 import { coherent } from "../relations/outputs.js";
-import { reserveAlias } from "../types/ranges.js";
 import { checkCaptures, reduce } from "../relations/reduction.js";
 import { binarySlot } from "../relations/operator-bounds.js";
 import { Proven, supplier } from "../relations/conditions.js";
@@ -97,7 +97,7 @@ import { expectDefaults, formDefaults } from "../contracts/defaults.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "../types/capabilities.js";
 import { Assumption, Scope, type ScopeId } from "../../types/formation/bounds.js";
 import { ConditionalType } from "../../syntax/nodes/type-syntax.js";
-import { type InspectedHeaders, Premises, SignatureFormation } from "../types/annotations.js";
+import { Premises, SignatureFormation } from "../types/annotations.js";
 
 export class HeaderTasks {
     private rows: Declarations;
@@ -145,9 +145,6 @@ export class HeaderTasks {
             }
             if (!this.signatures.binders(bindings, id, this.table, reports)) {
                 return false;
-            }
-            if (is<TypeAlias>(data)) {
-                reserveAlias(bindings, id, this.table, this.signatures.annotations);
             }
             if (
                 is<Aggregate>(data) &&

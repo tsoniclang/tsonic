@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { distinctCalls, inferredCalls } from "./readings/generics.mjs";
 import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
 import { compare } from "../../cases/comparison/compare.mjs";
@@ -39,7 +40,6 @@ import {
     repeatedTest,
     inputConversions,
     decidedTests,
-    inferredCalls,
     emptyArms,
     retainedPart,
     callableLinks,
@@ -181,6 +181,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("repeated narrowed calls select exactly one body at the surviving type", () =>
         inferredCalls(api),
     );
+    await context.test("observation sites split only the calls that need a narrower proof", () => distinctCalls(api));
     await context.test("specialized tests retain only live decisions", () => decidedTests(api));
     await context.test("an empty arm returns to the common completion with its cleanup", () => emptyArms(api));
     await context.test("release just the saved element of a retained list", () => retainedPart(api));

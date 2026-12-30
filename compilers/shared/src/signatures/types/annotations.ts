@@ -1,7 +1,8 @@
 import type { Span } from "../../source/span.js";
 import { fit, FitSite } from "../../types/formation/static.js";
-import { Ranges } from "./ranges.js";
-import { is, move, Error, type borrow, type origins, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { Ranges, reserveAlias } from "./ranges.js";
+import { ConstructorHead } from "./named-types.js";
+import { is, move, Error, type borrow, type origins, type mut, type uint32 } from "../../platform/core.js";
 import { Requests, WrittenRange, type BodyAnnotation } from "./requests.js";
 import { isStaticLiteral } from "../inputs/static.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -28,7 +29,7 @@ import {
     type TypeRow,
     type TypeList,
 } from "../../types/rows/type-rows.js";
-import { typeSource } from "../../names/declarations/symbol.js";
+import { DeclaredType, typeSource } from "../../names/declarations/symbol.js";
 import { scalarChoices } from "../../types/formation/scalar-choices.js";
 import { assumes } from "../../types/relations/relations.js";
 import { plainStorage } from "../../names/declarations/standard.js";
@@ -58,7 +59,6 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Application, binaryResult, declareBound, Kinds, omissions } from "../inputs/kinds.js";
 import { lentPosition, storagePosition, ValueRequirements } from "../../types/relations/requirements.js";
-import type { Declarations } from "./publication.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { ArrowInputs, ComputedHeader, compareComputed } from "./computed.js";
 import { closeOrigins } from "../inputs/origin-paths.js";
@@ -77,25 +77,6 @@ class SignatureWork {
         this.requests = new Requests();
         this.items = new IdList<TypeRow>();
         this.kinds = new Kinds();
-    }
-}
-
-export class InspectedHeaders {
-    substitutions: Substitutions | null;
-    rows: Declarations | null;
-
-    constructor() {
-        this.substitutions = null;
-        this.rows = null;
-    }
-
-    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: owned<SignatureFormation>): void {
-        const fresh = new Substitutions(null);
-        let finished = move(formation);
-        const projections = move(finished.substitutions);
-        finished.substitutions = move(fresh);
-        this.substitutions = move(projections);
-        this.rows = move(rows);
     }
 }
 
@@ -392,6 +373,24 @@ export class SignatureFormation {
         return this.resume(bindings, types, range, reports) && before === reports.findingCount();
     }
 
+    constructorType(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        owner: DeclarationId,
+        types: mut<Types>,
+        written: NodeId,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        const syntax = bindings.syntax();
+        const target = new DeclaredType(owner, bindings.definition(owner));
+        const template = this.annotations.get(target.site);
+        if (template === null || typeParameterCount(syntax, target.site) === 0) {
+            return null;
+        }
+        const head = new ConstructorHead(syntax, target, template);
+        return head.abstract(types, this.substitutions, null, reports, syntax.span(written));
+    }
+
     binders(
         this: mut<SignatureFormation>,
         bindings: Bindings,
@@ -400,6 +399,7 @@ export class SignatureFormation {
         reports: mut<Reports>,
     ): boolean {
         const syntax = bindings.syntax();
+        reserveAlias(bindings, id, types, this.annotations);
         const list = typeParameters(syntax, bindings.definition(id));
         if (list === null) {
             return true;

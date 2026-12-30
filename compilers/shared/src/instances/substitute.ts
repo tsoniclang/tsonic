@@ -154,6 +154,8 @@ function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRow
 }
 
 function prepared(fields: SharedFields, map: Relocation, op: Borrow | Copy | Move, rows: mut<BodyRows>): Operation {
+    // These are distinct operation payloads. Tsonic needs the arm for
+    // each field read, even though all three use the names result and place.
     const slot = is<Borrow>(op) ? op.result : is<Copy>(op) ? op.result : op.result;
     const type = map.view(slot.position);
     if (type === null) {

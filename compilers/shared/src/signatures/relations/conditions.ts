@@ -631,6 +631,24 @@ class Proof {
         return true;
     }
 
+    // An omitted interface argument may still be its own self, even when the
+    // subject is closed. Project it before checking suppliers or deciding absence.
+    private claim(this: mut<Proof>, goal: Goal, contract: TypeId): void {
+        if (!this.headers.types().open(contract)) {
+            this.claims(goal, contract);
+            return;
+        }
+        const owner = this.headers.types().nominalOwner(contract);
+        const relative = this.headers.editTypes().environment(owner, new IdList<TypeRow>(), goal.type);
+        const projected = this.headers.project(relative, contract, this.reports, this.site);
+        if (projected === null) {
+            this.submit(invalid);
+            return;
+        }
+        const test = this.headers.editTypes().predicate(new Claim(projected));
+        this.claims(new Goal(goal.type, test, goal.branch), projected);
+    }
+
     private claims(this: mut<Proof>, goal: Goal, contract: TypeId): void {
         const owner = this.headers.types().nominalOwner(contract);
         if (this.headers.types().kind(goal.type).same(kindInterface)) {
@@ -680,7 +698,7 @@ class Proof {
             const answer = this.fields(goal, shape.record);
             this.submit(answer);
         } else if (is<Claim>(shape)) {
-            this.claims(goal, shape.contract);
+            this.claim(goal, shape.contract);
         } else {
             const answer = this.unknown(goal);
             this.submit(answer);

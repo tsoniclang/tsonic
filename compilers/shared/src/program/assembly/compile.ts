@@ -22,7 +22,7 @@ import { type borrow, Error, is, move, type mut, type owned, type uint32 } from 
 import { moduleQuotes } from "../applications/translation.js";
 import { bindDeviceBodies, compareForms } from "../../signatures/relations/form.js";
 import { checkPublicForms } from "../../signatures/relations/portable.js";
-import { InspectedHeaders } from "../../signatures/types/annotations.js";
+import { InspectedHeaders } from "../../signatures/types/publication.js";
 import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
 import type { Sources } from "../templates/sources.js";
