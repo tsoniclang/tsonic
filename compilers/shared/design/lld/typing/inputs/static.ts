@@ -10,7 +10,8 @@
 import { design } from "../../design.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type mut } from "../../platform/core.js";
+import { type mut, type uint32 } from "../../platform/core.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
@@ -18,6 +19,11 @@ import type { TypedRows } from "../rows/body.js";
 import { type ExpressionId } from "../rows/expressions.js";
 import type { LocalId } from "../rows/locals.js";
 import type { Context } from "../context/context.js";
+
+// [lld] The first explicit input in either a type application or a call's argument list.
+export function argumentStart(syntax: Syntax, list: NodeId): uint32 {
+    design();
+}
 
 export function decisive(types: Types, type: TypeId): boolean {
     design();

@@ -41,11 +41,6 @@ export function requiredCount(syntax: Syntax, declaration: NodeId): uint32 {
     design();
 }
 
-// [lld] The first explicit input in either a type application or a call's argument list.
-export function argumentStart(syntax: Syntax, list: NodeId): uint32 {
-    design();
-}
-
 export function writtenCount(syntax: Syntax, use: NodeId): uint32 {
     design();
 }

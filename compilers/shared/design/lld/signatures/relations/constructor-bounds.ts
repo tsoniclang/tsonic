@@ -1,4 +1,6 @@
 /** [lld]
+ * An ordinary constructor entry requires a value at the written argument, even for
+ * an unconstrained entry. Constructor, condition and static entries keep their own domains.
  * Distinguish an unsatisfied entry bound from an incompatible entry
  * kind or result promise. Relate the restriction that ruled out a tuple.
  * Normalize an argument when a written application demands evidence for it.

@@ -145,7 +145,7 @@ export class Headers {
         design();
     }
 
-    requirePattern(this: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+    requireInput(this: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         design();
     }
 

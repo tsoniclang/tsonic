@@ -202,6 +202,12 @@ export class HeaderInputs {
         design();
     }
 
+    // [lld] A closed application encountered while forming a header becomes the next prerequisite.
+    // [lld] Retain accepted inputs and earlier annotations. Resume only after checking the answer.
+    wait(this: mut<HeaderInputs>, prior: Pending, calculation: Request): Pending {
+        design();
+    }
+
     advance(this: mut<HeaderInputs>, request: Pending): Pending | null {
         design();
     }
