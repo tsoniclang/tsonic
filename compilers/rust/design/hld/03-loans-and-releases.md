@@ -36,7 +36,9 @@ An exclusive reference fixes the lifetimes inside of what it refers to. A functi
 
     fn base<'a, 'b>(row: &'a mut Row<'b>, trace: &Trace) -> &'a mut Row<'b>
 
-With one name for both, `row` would stay lent for as long as the trace inside of it lives, and nothing could use it after the call. This holds for functions, methods, traits and function types where every origin of the result lends its own address. A result that an argument carries inside of itself keeps one name, because its address comes out of the content.
+With one name for both, `row` would stay lent for as long as the trace inside of it lives, and nothing could use it after the call. This holds for functions, methods, traits and function types where every origin of the result lends its own address. A result that an argument carries inside of itself keeps one name, because its address comes out of the content. The wrapper of a public entry names the same lifetimes as the function that it calls, in its inputs and in its result.
+
+The release of a result with a task inside needs the executor of the caller. A public entry has no name for that executor in its result type, so such a result is refused at the entry.
 
 For a direct call whose granted reference operands are distinct mutable elements of one fixed array, list or slice, group the checked constant ElementSteps on the same stable Rust place. The verifier already granted their exclusive use together. Do not derive disjointness for a saved subscript, a computed base, a raw address, a dynamic bound or a different storage root. An argument of this kind is not saved before the call, since selecting it has no effect. Introduce uninitialized argument bindings in a block around the call. Initialize the group with one get_disjoint_mut at the first reference argument, in argument order. Pass its elements at their original positions. A failed lookup contradicts the verified constant positions. Keep every other operand, error and release at its existing position. A direct read through a reference has no grouping as a complete expression. Keep parentheses where a field or other postfix operation needs the dereferenced place.
 
