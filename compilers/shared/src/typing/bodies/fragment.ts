@@ -5,7 +5,7 @@ import { issueLOCAL03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { hasParts } from "../../names/declarations/destructuring.js";
 import { BinderValue, LocalValue, ParameterValue, QuotedValue } from "../../names/declarations/symbol.js";
-import { kindBoolean, kindVoid } from "../../types/domains/domains.js";
+import { staticKind, kindVoid } from "../../types/domains/domains.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { is, move, type mut, type owned } from "../../platform/core.js";
 import type { ModuleConstant } from "../../syntax/nodes/declaration.js";
@@ -177,7 +177,7 @@ function around(
     for (let i = source.position; i < end; i += 1) {
         const node = new Id<Node>(i);
         const value = context.bindings.reads(node) ? context.bindings.value(node) : null;
-        if (is<BinderValue | ParameterValue | QuotedValue>(value)) {
+        if (is<ParameterValue | QuotedValue>(value) || (is<BinderValue>(value) && context.application === null)) {
             return false;
         }
         if (!is<LocalValue>(value)) {
@@ -237,7 +237,7 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     const types = context.headers.types();
     if (
         types.open(type) ||
-        (numericChoices(types, context.declared(type), false) === null && !types.kind(type).same(kindBoolean))
+        (numericChoices(types, context.declared(type), false) === null && !staticKind(types.kind(type)))
     ) {
         return null;
     }

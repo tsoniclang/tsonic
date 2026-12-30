@@ -18,6 +18,7 @@ import { Field } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import {
     Application,
+    conditionTerms,
     Claim,
     Either,
     Together,
@@ -209,12 +210,10 @@ export class Walk {
                     if (!this.claimed(new Named(site, actual), seen, work, reports)) {
                         return false;
                     }
-                } else {
-                    const terms = is<Together>(shape) ? shape.terms : is<Either>(shape) ? shape.terms : null;
-                    if (terms !== null) {
-                        for (let j = terms.count; j > 0; j -= 1) {
-                            pending.append(this.headers.types().argument(terms, j - 1));
-                        }
+                } else if (is<Together | Either>(shape)) {
+                    const terms = conditionTerms(shape);
+                    for (let j = terms.count; j > 0; j -= 1) {
+                        pending.append(this.headers.types().argument(terms, j - 1));
                     }
                 }
             }

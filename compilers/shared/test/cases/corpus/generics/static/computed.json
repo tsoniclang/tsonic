@@ -33,6 +33,7 @@
         { "name": "static-open-inline-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
         { "name": "static-boolean-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
         { "name": "static-open-fit", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
+        { "name": "static-opaque-distinct", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "static-open-direct-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         { "name": "static-open-param", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         { "name": "static-open-effects", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }] },
@@ -56,17 +57,13 @@
         { "name": "static-open-record-annotation", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         {
           "name": "static-open-distinct-fields", "library": true,
-          "refused": [{ "code": "BODY02", "at": "new int32[p.h]()", "start": 143, "end": 159, "expected": "Array", "actual": "Array", "expectedSource": "int32[local constant]", "actualSource": "int32[local constant]", "related": [{ "at": "int32[p.w]", "start": 130, "end": 140 }] }]
+          "refused": [{ "code": "BODY02", "at": "new int32[p.h]()", "start": 143, "end": 159, "expected": "Array", "actual": "Array", "expectedSource": "int32[.w(N)]", "actualSource": "int32[.h(N)]", "related": [{ "at": "int32[p.w]", "start": 130, "end": 140 }] }]
         }
       ]
     },
     {
       "rule": "A required size rejects run-time dependencies, invalid conversions, moves and faults at their source.",
       "cases": [
-        {
-          "name": "static-opaque-distinct", "library": true,
-          "refused": [{ "code": "BODY02", "at": "new int32[y]()", "start": 105, "end": 119, "expected": "Array", "actual": "Array", "expectedSource": "int32[local constant]", "actualSource": "int32[local constant]", "related": [{ "at": "int32[x]", "start": 94, "end": 102 }] }]
-        },
         {
           "name": "static-negative", "library": true,
           "refused": [{ "code": "CONST03", "at": "width", "start": 128, "end": 133, "reason": "-1 does not fit uint32.", "related": [] }]

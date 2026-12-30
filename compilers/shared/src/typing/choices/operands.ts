@@ -299,8 +299,11 @@ export class Request implements ImplicitlyCopyable {
                 return rows.expression(this.node, domain, types.staticValue(term));
             }
             if (context.application !== null) {
-                const argument = types.argument(context.application.actuals, types.variable(term).position);
-                return rows.expression(this.node, domain, types.staticValue(argument));
+                const argument = context.headers.project(context.application, term, reports, syntax.span(this.node));
+                if (argument === null || !is<StaticValue>(context.headers.types().at(argument).shape)) {
+                    return faulty(context, rows, this.node);
+                }
+                return rows.expression(this.node, domain, context.headers.types().staticValue(argument));
             }
             return rows.expression(this.node, domain, new StaticRead(term, value.site));
         }

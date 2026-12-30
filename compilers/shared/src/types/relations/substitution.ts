@@ -811,6 +811,22 @@ export class Substitutions {
                 if (result === null) {
                     return null;
                 }
+                const action = step.target.context.action;
+                if (
+                    types.calculations.resolving &&
+                    is<Environment>(action) &&
+                    !action.local &&
+                    !action.asked &&
+                    !action.actuals.open &&
+                    !types.open(result) &&
+                    is<StaticCalculation>(types.at(result).shape)
+                ) {
+                    const origin = types.calculations.definition(step.target.type, action.owner);
+                    if (origin !== null && reports.suspend()) {
+                        types.calculations.blocked = new Request(result, action, origin, site);
+                        return null;
+                    }
+                }
                 // Images that depend on a pending calculation or unprojected
                 // result path belong only to this walk.
                 const shape = types.at(result).shape;

@@ -176,6 +176,7 @@ export class Calculations {
     defer(this: mut<Calculations>, index: uint32): void {
         const use = this.at(index);
         const owner = use.environment.owner.position;
+        this.origins.insert(use.term.position, owner + 1, use.node.position);
         if (this.sites.insert(use.node.position, 0, index) !== null) {
             return;
         }
@@ -192,6 +193,13 @@ export class Calculations {
     deferred(owner: DeclarationId, position: uint32): Request | null {
         const index = this.deferredUses.lookup(owner.position, position);
         return index === null ? null : rowAt(this.pending, index);
+    }
+
+    // The initializer of a checked body, separate from the member path
+    // at key zero. Projection uses it only with the same formal owner.
+    definition(term: TypeId, owner: DeclarationId): NodeId | null {
+        const index = this.origins.lookup(term.position, owner.position + 1);
+        return index === null ? null : new Id<Node>(index);
     }
 
     hasDeferred(): boolean {

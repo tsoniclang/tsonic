@@ -547,7 +547,11 @@ function value(context: mut<Context>, site: NodeId, binder: NodeId | null, repor
         if (context.headers.learned(site) === null && unavailable(context, site, site, reports)) {
             return null;
         }
-        return originalTerm(context, site);
+        const term = originalTerm(context, site);
+        if (term === null) {
+            reports.report(Finding.plain(issueCONST03, syntax.span(site), null));
+        }
+        return term;
     }
     const source = context.bindings.inputSource(site);
     if (is<ConstantValue>(source)) {

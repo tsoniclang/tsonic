@@ -8,7 +8,7 @@ import { Id } from "../../base/identity/id.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { chargeExpression } from "../../diagnostics/dimensions.js";
 import { Assignment } from "../../syntax/nodes/statement.js";
-import { issueCONST03, issueNUM01, issueUNSAFE02 } from "../../diagnostics/codes.js";
+import { issueNUM01, issueUNSAFE02 } from "../../diagnostics/codes.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -729,8 +729,9 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
         const meaning = rows.expressions.at(id).meaning;
         const term = checkedTerm(context, rows, id);
         if (term === null) {
-            reports.report(Finding.plain(issueCONST03, context.bindings.syntax().span(node), null));
-            return;
+            // Resolution owns a single finding with the path to the
+            // first unavailable input, even for a compound extent.
+            continue;
         }
         if (!is<Required | StaticRead>(meaning)) {
             rows.expression(node, type, new Required(first, id, false));

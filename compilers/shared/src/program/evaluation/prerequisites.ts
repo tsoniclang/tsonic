@@ -803,7 +803,9 @@ export class Order {
                     return false;
                 }
                 appendRow<Step>(this.work, question);
-                appendRow<Step>(this.work, new NeedType(question.node, question.owner));
+                if (bindings.associated(question.owner) !== null) {
+                    appendRow<Step>(this.work, new NeedType(question.node, question.owner));
+                }
                 continue;
             }
             if (!done && !this.recovered(tasks, reports)) {
