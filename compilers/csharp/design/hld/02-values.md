@@ -540,7 +540,7 @@ no duplication path, even inside a wider storage record.
 | FilledConstant | `const a = new uint8[16]()` | Extent, zeros and changed positions | Allocate the zero array, then apply changed positions in order. |
 | CallableConstant | `const f = twice` | Selected instance or external | Use a method group for the selected supplier. |
 | Category.Value | `hostPoint()` | External ClassForm | Use the selected value layout and independent copy policy. |
-| Category.Owner | `open()` | External ClassForm | Keep a single transferred resource and its checked terminal action. |
+| Category.Owner | `open()` | External ClassForm | Keep a single transferred resource and its checked terminal action. A struct stays inline in ForeignValue. |
 | Category.Handle | `window()` | External ClassForm | Keep the actual CLR object reference. |
 | Layout.ClassLayout | `new X()` | Program layout by closed type | Use the ordered fields and ClassForm identity. |
 | Layout.InterfaceLayout | `r.read()` | Program layout by closed type | Use the requirement slots of the selected deliveries. |

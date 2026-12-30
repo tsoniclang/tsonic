@@ -1,4 +1,5 @@
 import { design } from "../../design.js";
+import type { Declarations } from "../layout/platform.js";
 import type { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import type { SourceSite } from "@program/targets/refusal";
@@ -35,7 +36,7 @@ export class Supplier {
 
 export class OutputNames {
     images: Map<uint32, string>;
-    declarations: Map<string, string>;
+    declarations: Declarations;
     sourceStorage: Map<string, string>;
     sourceFields: Map<string, string>;
     owners: Map<uint32, string>;

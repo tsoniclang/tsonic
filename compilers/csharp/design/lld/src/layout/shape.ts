@@ -1,4 +1,5 @@
 import { design } from "../../design.js";
+import type { Declarations } from "./platform.js";
 import { type Carrier } from "@types/rows/carrier";
 import type { Scalar } from "@types/domains/value";
 import { Literal } from "../tree/expression.js";
@@ -37,7 +38,7 @@ export function prepareShapes(
     program: Program,
     selected: Selection,
     owners: Map<uint32, string>,
-    declarations: Map<string, string>,
+    declarations: Declarations,
 ): ShapeTable {
     design();
 }
@@ -63,7 +64,8 @@ export function backedElement(program: Program, id: TypeId, type: Type): boolean
     design();
 }
 
-export function foreignType(): Type {
+/** [lld] Foreign for a class, ForeignValue over the CLR name of the struct for a struct owner. */
+export function foreignType(shapes: Shapes, type: TypeId): Type {
     design();
 }
 

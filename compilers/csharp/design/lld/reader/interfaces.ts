@@ -5,6 +5,7 @@ export function base(doc: Document, type: uint32): string {
     design();
 }
 
+/** [lld] The type names Tsonic.Native.Owner in its own interface rows, and the inspected image defines that interface. IDisposable alone is no evidence. */
 export function providerOwner(doc: Document, row: uint32): boolean {
     design();
 }

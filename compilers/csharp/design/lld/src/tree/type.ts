@@ -39,6 +39,12 @@ export class Type implements ImplicitlyCopyable {
     storage(): boolean {
         design();
     }
+    /** [lld] A platform owner: Foreign for a class, ForeignValue<T> for a struct. */
+    foreign(): boolean {
+        design();
+    }
+    /** [lld] The platform owner is a struct and stays inline. */
+    foreignValue: boolean;
     indirect: boolean;
     separate: boolean;
     address: boolean;

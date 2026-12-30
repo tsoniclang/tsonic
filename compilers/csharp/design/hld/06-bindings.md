@@ -370,6 +370,28 @@ Keep the compilation digest on that module so a missing declaration
 is diagnosed against the import. A declaration in a sibling file does
 not satisfy that import or extend an installed namespace.
 
+## Struct owners
+
+A struct owner stays inline. ForeignValue<T> in `storage/ForeignValue.cs`
+holds the struct and one bit that says whether the place still owns it.
+A default struct has no agreed meaning in provider code, so a vacant
+place never calls Dispose. No operation creates an object or boxes the struct.
+
+| Source use | Generated argument |
+| --- | --- |
+| owned input | `a0.Value`, then `a0.Detach()` after the last conversion that can fail |
+| `mut` input | `ref a0.Value` |
+| read input | `in a0.Read` |
+| method that changes the struct | `a0.Value.leave()` |
+| readonly method | `a0.Read.held()` |
+| result | `ForeignValue<Grant>.Create(call)` |
+| end | `End()` calls `Dispose` on the stored struct through its type parameter |
+
+A by-value struct parameter takes ownership. A lent input requires a `ref`
+or `in` parameter. A link that would lend by value is refused, because
+the callee would hold a second owner. A lent optional struct owner has
+no CLR form and is refused too. ScopeBody accepts classes only.
+
 ## Bounded provider signatures
 
 Shared 14 §4 and [part 5a](05a-executor-boundary.md#bounded-native-inputs)
@@ -398,8 +420,12 @@ invokes every join before returning. Borrowed data stays in the checked
 managed owner through the join. No borrowed stack reference enters the
 worker delegate. Do not recover a closure by adjacency.
 
-A provider class directly deriving from the runtime Owner base is a
-noncopyable platform owner with IDisposable cleanup. Use its actual
+A provider class or struct that names Tsonic.Native.Owner directly among
+its interfaces is a noncopyable platform owner. Owner extends
+IDisposable, and Dispose is its end. The inspected source image must
+define that interface. IDisposable alone, an inherited implementation or
+an interface of the same name in another assembly gives no ownership. The reader
+takes the evidence from the interface rows. Use its actual
 reader identity for the class, each generic application and each
 member. Forward the exact payload representation as a generic argument,
 including a type with a release policy. Check every method and owner

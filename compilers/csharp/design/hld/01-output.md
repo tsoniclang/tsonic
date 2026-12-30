@@ -47,6 +47,7 @@ Check the remaining files against this list in both directions.
         Block.cs
         Capacity.cs
         Foreign.cs
+        ForeignValue.cs
         Handles.cs
         Interior.cs
         Loan.cs

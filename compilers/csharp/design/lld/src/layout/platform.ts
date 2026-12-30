@@ -20,3 +20,27 @@ export function identifier(name: string): boolean {
 export function qualified(name: string): string | null {
     design();
 }
+
+/** [lld] The CLR name of each linked class by its external id. value tells a struct owner from a class. */
+export class Declarations {
+    private names: Map<string, string>;
+    private values: Set<string>;
+    constructor() {
+        design();
+    }
+    get(key: string): string | null {
+        design();
+    }
+    containsKey(key: string): boolean {
+        design();
+    }
+    set(this: mut<Declarations>, key: string, name: string): void {
+        design();
+    }
+    markValue(this: mut<Declarations>, key: string): void {
+        design();
+    }
+    value(key: string): boolean {
+        design();
+    }
+}
