@@ -1,7 +1,7 @@
 file	lines	sha256	decision
 design/lld/platform/threads.mojo	7	4c2332a5458f3adbabbffccb705a9735063964a10f7d2ad2d89485b5708b3f9c	Claude, 30 December 2026. Design signatures of the platform threads, without a body.
 reader/digest.mojo	82	5004bcaf7777c70b62c53927ee54f1bfa339fb79361a79022c9768f1c1882bec	Claude and Ada, 29 December 2026, Milo part-286, replies 572 and 573, A-2961. Checked digest conversion.
-runtime/async/frame.mojo	712	8cb49b23b6b8bbfd764839dcac2f3f08e57a3271b0978235228a9b04c33e8b8d	Claude and Ada, 29 December 2026, part-239 and A-2894. Owner registration, takeover and refusal.
+runtime/async/frame.mojo	841	f6e2735f2e36d288592e345ee2e0c0fca56a518253e5c6ea0445ca61f864d7df	Claude and Ada, 30 December 2026. Frame storage and its places over a wait.
 runtime/async/inbox.mojo	71	65a0c6120d632398b5ca92d19c8ae334bbcd04e02693f50aea0a62b826050d6c	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
 runtime/async/pool.mojo	447	eaef003ea6bd454a8fc55add107a7a1adc1c061851e56248995598b8c050bc0d	Claude and Ada, 29 December 2026, Milo part-245 and replies 513 and 516, A-2905. No immutable slot loan across a join wait.
 runtime/async/producer.mojo	141	83cd8df6b2eca45a791eb1b78fccc147a6f58a75bb30fc95d93f0a881fcf0d73	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
@@ -10,6 +10,7 @@ runtime/collections/list.mojo	213	91089d3cb6b969374c9185220309188d11804eed48def8
 runtime/numbers/number_text.mojo	242	0fe8da6a7ec0bf6f0dae9296c3d9d32413e4681ac9623d2a9018a76714ebc217	Claude and Ada, 29 December 2026, Milo part-285, replies 571 and 573, A-2961. Checked digit prefix.
 runtime/storage/place.mojo	273	ee4673ea7a83c9e79d9219abf91d64d19c1fcceafd1c33b8d91e8f3fe19c3cb9	Claude and Ada, 30 December 2026, 2685002a80. An optional loan has the wildcard at once, lend and lendmut keep the real origin.
 runtime/text/text.mojo	27	51a2b09d11a90adf5bcda8f710c3591338ef5cc538cf097d170db1b15d7f69d3	Claude and Ada, 29 December 2026, Milo part-285, replies 571 and 573, A-2961. Native String construction.
+runtime/storage/packed.mojo	130	ce455c59804ab33bb6a4c25ec54613f155a3b5e73eb25ec815137109dcbfe648	Claude and Ada, 30 December 2026. A once function with owned captures.
 test/command/callbacks/src/edge.mojo	34	e40cc3733b88c57e611306b92d02529e0fbdb9040de550d5220279e3d50dc521	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
 test/command/callbacks/src/listener.mojo	9	28b03e6874aee45d3509a4f00d03fbe4543e5fe8b0fea03ae7dec7d6313fab84	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
 test/command/callbacks/src/problems.mojo	33	1d0774cf7966207c2b72b43a23740c3981ceeb03efcfb9a53183ffdef264f35f	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
