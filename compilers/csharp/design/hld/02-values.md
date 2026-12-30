@@ -133,7 +133,10 @@ Read HasValue and only the proven payload. Require support across the connected
 representation, including calls and storage. A mutable arm location or a
 non-nullable generic constraint can require a tag and separate typed fields.
 For general sums use one tag per closed alternative, no overlapping fields and
-§12 for size. Absence has no payload. Its unit reads as zero or a shared readonly
+§12 for size. A union and the same union with null have one struct, because the tag of
+null is zero in both. Types.withoutAbsence names it. Adding null and removing it after a test
+are the same value, and the two types have one placement even if only one is in a cycle.
+Absence has no payload. Its unit reads as zero or a shared readonly
 zero for a loan. Project only the active arm.
 
 Use the C# 15 non-boxing pattern for disjoint CLR arms when conversions

@@ -10,6 +10,11 @@ export function tagged(program: Program, type: TypeId): boolean {
     design();
 }
 
+/** [lld] Whether both types have one struct: equal types, or a union and the same union with null. */
+export function sameStruct(program: Program, first: TypeId, second: TypeId): boolean {
+    design();
+}
+
 export function armTag(program: Program, arm: TypeId): uint32 {
     design();
 }
