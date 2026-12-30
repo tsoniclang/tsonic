@@ -5,7 +5,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { execute } from "../support/build.mjs";
+import { execute, runtime } from "../support/build.mjs";
 import { installProvider } from "../../build/native-command.mjs";
 import { executable, commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
 import { documentation } from "../../reader/tool.mjs";
