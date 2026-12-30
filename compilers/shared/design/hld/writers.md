@@ -94,7 +94,7 @@ record the directed edges, including cycles.
 | Reader | Inputs that must be accounted for |
 | --- | --- |
 | Mojo | The selected `mojo doc` input, package contents, imports and their resolution beside the source and through the actual include paths, toolchain and standard modules. The same operation serves a single file, an installed package and std. |
-| Rust | Inspect core and std under the actual toolchain, sysroot and target. For crates preserve the locked offline graph, package instances, features, Cargo configuration and native or generated inputs of [Rust part 6](../../../rust/design/lld/06-libraries.md). An unaccounted build script or procedural macro prevents reuse. |
+| Rust | Inspect core and std under the actual toolchain, sysroot and target. For crates preserve the locked offline graph, package instances, features, Cargo configuration and native or generated inputs of [Rust part 6](../../../rust/design/hld/06-libraries.md). An unaccounted build script or procedural macro prevents reuse. |
 | C# | When reusing a metadata document, first validate the effective SDK project and restore state. Include the selected framework, assemblies and resolved reference closure. Keep missing and stale assembly diagnostics. |
 | JavaScript | Apply the same rule to any reusable reader document. Keep dependency resolution and source locations specific to this installation. |
 

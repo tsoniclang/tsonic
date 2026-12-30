@@ -72,7 +72,7 @@ export function first(text: string): string {
 }
 ```
 
-`start` and `end` are functions that the prelude supplies for a string. A local variable with one of these names hides the function, and `text.start()` is then refused with `FIELD04`. Choose another name for the variable, as `from` above.
+`start` and `end` are functions that `common:prelude` supplies for a string. A local variable with one of these names hides the function, and `text.start()` is then refused with `FIELD04`. Choose another name for the variable, as `from` above.
 
 Move one whole character with `next()` or `previous()`. Trying to move past either end gives `null`. The two positions in `slice` include the start and exclude the end.
 

@@ -95,7 +95,7 @@ Import the others from their module.
 | Module | Use |
 | --- | --- |
 | `common:prelude` | [Text](../basics/string-operations.md), [maps](../collections/maps.md), [sets](../collections/sets.md), [patterns](../basics/regular-expressions.md) and `Index` |
-| `common:collections`, `common:text`, `common:pattern`, `common:index` | Import single names of the prelude in a package that does not use it |
+| `common:collections`, `common:text`, `common:pattern`, `common:index` | Import single names of `common:prelude` in a package that does not use it |
 | `common:checked` | [Report integer overflow](../basics/arithmetic.md#stop-on-overflow) |
 | `common:ownership` | [Replace a value](../ownership/replace.md) and keep the old one |
 | `common:rc`, `common:arc` | [Share ownership](../concurrency/shared.md) on one thread or between threads |

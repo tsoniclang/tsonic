@@ -101,8 +101,10 @@ To run the handbook examples as tests, build the target and its libraries in thi
 
 ```sh
 TSONIC_JS=compilers/js/dist/start.mjs node tests/handbook/handbook.mjs --target=js
-TSONIC_MOJO="$(command -v mojo)" node tests/handbook/handbook.mjs --target=mojo
+TSONIC_MOJO_COMMAND=compilers/mojo/dist/start.mjs node tests/handbook/handbook.mjs --target=mojo
 ```
+
+[Handbook examples](tests/TESTING.md#handbook-examples) names the variables of each target and describes the check.
 
 ## License
 
