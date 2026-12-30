@@ -110,7 +110,6 @@ export function deliveryTrace(program: Program, owner: BodyStamp): string {
 
 export function requirements(program: Program, name: string): string {
     const facts = select(program);
-    const uses = facts.storage;
     for (let i: uint32 = 0; i < facts.bodies.count; i += 1) {
         if (!facts.index.body(i)) {
             continue;
@@ -125,9 +124,9 @@ export function requirements(program: Program, name: string): string {
                 continue;
             }
             const node = facts.loans.nodes.slot(i, slot);
-            const needs = uses.needs(i, node);
+            const needs = facts.storage.needs(i, node);
             let trace = createText();
-            if (uses.requiresBacking(node)) {
+            if (facts.storage.requiresBacking(node)) {
                 appendText(trace, "backing ");
             }
             if (facts.contents.hasRestrictedField(row.type)) {

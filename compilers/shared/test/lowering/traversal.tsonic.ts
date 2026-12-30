@@ -228,7 +228,7 @@ function sample(names: boolean): TypedBody {
     const current = rows.expression(site, output, new Read(result));
     const value = rows.expression(site, element, new Read(item));
     let children = new IdList<TypedStatement>();
-    children.append(rows.statement(site, new Declaration(result, initial)));
+    children.append(rows.statement(site, new Declaration(result, initial, null)));
     const test = names ? rows.expression(site, text, "bcd") : zero;
     const comparison = names
         ? new Comparison(relationEqual, compareText, value, test)
