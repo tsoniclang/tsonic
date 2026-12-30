@@ -299,7 +299,7 @@ A type used only for layout does not acquire a release routine. Require a consum
 
 **A departure through a handler.** A `return`, `break` or `continue` out of a native `try` with a handler can cross scopes outside of the `try` whose releases can fail. Their failure must not reach that handler. Leave the `try` first by `break` out of a loop around it with the number of the departure, and run the releases of the outer scopes after it.
 
-**A finalizer that always leaves.** Nothing follows such a finalizer. A failure of the body ends in an empty handler before the `finally`. A value that the body returns is evaluated and discarded, and the body then leaves the `try` by `break`.
+**A finalizer that always leaves.** Nothing follows such a finalizer. A failure of the body ends in an empty handler before the `finally`. A value that the body returns is evaluated and discarded, and the body then leaves the `try` by `break`. A returned owner with a release of its own is no such value: it waits in its home, the finalizer runs after the loop, and each way of the finalizer releases the owner that waits on it.
 
 **One run.** Generate each action once per execution. A fallible action whose continuation still has work needs a narrow native handler. Its failure successor may differ from its success suffix. Share code only where the checked continuations agree. A direct raise is valid only for an immediate escape with nothing left to do. For `throw e` followed by a fallible b and an infallible a on both routes, write
 
