@@ -71,6 +71,11 @@ export class Sources {
         design();
     }
 
+    /** [lld]
+     * A checked body is finished if its translation is complete or its check already
+     * reported a finding. Forget refused declarations together with the findings
+     * discarded after a speculative search. An awaiting translation remains open.
+     */
     finished(id: DeclarationId): boolean {
         design();
     }
