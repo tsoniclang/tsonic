@@ -24,7 +24,7 @@ export class CallbackInput {
 
     constructor(
         source: Id<Expression>,
-        accessor: string | null,
+        ownedValue: boolean,
         conversions: List<string>,
         executor: CallbackExecutor | null,
         retained: boolean,
@@ -37,7 +37,7 @@ export class CallbackInput {
 export function invokeCallback(
     tree: mut<Tree>,
     local: Id<Binding>,
-    ownedValue: boolean,
+    accessor: string | null,
     args: IdList<Expression>,
     form: ArrowForm,
 ): Id<Expression> {
