@@ -6,8 +6,11 @@ const numbers = [...integers, ...floats];
 const variable = type => "v" + type;
 const width = type => Number(type.match(/\d+/)[0]);
 
+const wrapping = { "+": "wrappingAdd", "-": "wrappingSubtract", "*": "wrappingMultiply" };
+
 const common = `
     import { reference, drop } from "lang:classes";
+    import { wrappingAdd, wrappingSubtract, wrappingMultiply, wrappingNegate } from "lang:arithmetic";
     class Log {
         stop:int32; counted:int32; items:int32[4096];
         longCount:int32; longs:uint64[512]; floatCount:int32; floats:float64[512];
@@ -37,7 +40,7 @@ const common = `
         @drop end(this:mut<Owner>):void {this.number=0;}
     }
     type Pair={first:Owner,second:Owner};
-    function consume(it:owned<Owner>, n:int32):int32 { return it.number+n; }
+    function consume(it:owned<Owner>, n:int32):int32 { return wrappingAdd(it.number,n); }
     class Reporter {
         destination:mut<int32>; n:int32;
         constructor(d:mut<int32>, n:int32) {this.destination=d;this.n=n;}
@@ -55,7 +58,7 @@ const common = `
     }
     function change(e:mut<Edit>,n:int32):void {e.change(n);}
     function at(a:mut<int32[5]>,index:uint32):mut<int32,a> {return a[index];}
-    function inspect(p:Point, n:int32):int32 {return p.x+p.y+n;}
+    function inspect(p:Point, n:int32):int32 {return wrappingAdd(wrappingAdd(p.x,p.y),n);}
     function same(x:Node,y:Node):boolean {return x===y;}
 `;
 
@@ -119,11 +122,15 @@ class Mixed extends Writer {
         return type === "int32" ? this.one(["p.x", "line.to.y", "a.value", "vint32", ...bits]) : variable(type);
     }
 
+    // Each argument is a bit, including in calls from another body. The ordinary
+    // calculation is in [-2,2]. Only its sum with the full-width sample may overflow.
     initial() {
         const fields = numbers.map(t => "let " + variable(t) + ":" + t + "=" + this.number(t) + ";");
         return (
             fields.join("\n") +
             `
+            const delta:int32=(i+j)*(k-l);
+            note(log,wrappingAdd(vint32,-delta));
             let p:Point={x:i,y:j}; let line=shape.clone(); let word:string="雪";
             let small=comptime(known); let large=comptime(zeros); let chosen:Choice=null;
             let a=new Node(l); let b=new Node(k); let truth:boolean=i===j;
@@ -165,20 +172,25 @@ class Mixed extends Writer {
             left = variable(type);
         const op = this.one(["+", "-", "*", "/", "%", ...(whole ? ["&", "|", "^", "<<", ">>"] : [])]);
         const right = op.length === 2 ? "vuint32" : "right";
-        const value = left + " " + op + " " + right;
+        // Division and remainder have defined results even at signed minimum
+        // divided by -1, and both have a defined fault for a zero divisor.
+        const value =
+            whole && wrapping[op] ? wrapping[op] + "(" + left + "," + right + ")" : left + " " + op + " " + right;
         return "const right:" + type + "=" + this.number(type) + ";" + left + "=" + value + ";";
     }
 
     update() {
         const to = this.one(["a.value", "p.x", "line.from.x", "small[2]", "large[3]"]);
-        return "let slot:mut<int32>=" + to + "; slot" + this.one(["+=", "-=", "*="]) + "vint32;";
+        const operation = wrapping[this.one(["+", "-", "*"])];
+        return "let slot:mut<int32>=" + to + "; slot=" + operation + "(slot,vint32);";
     }
 
     single() {
         const type = this.one(numbers),
             name = variable(type);
         const op = this.one(floats.includes(type) ? ["+", "-"] : ["+", "-", "~"]);
-        return name + "=" + op + name + ";";
+        const value = op === "-" && integers.includes(type) ? "wrappingNegate(" + name + ")" : op + name;
+        return name + "=" + value + ";";
     }
 
     conversion() {
@@ -201,7 +213,7 @@ class Mixed extends Writer {
         return "p=line.from.clone(); line.from.x+=1; line.to=p.clone(); note(log,p.x);";
     }
     loan() {
-        return "let v:mut<int32>=at(small,vuint32%5); v+=vint32; note(log,v);";
+        return "let v:mut<int32>=at(small,vuint32%5); v=wrappingAdd(v,vint32); note(log,v);";
     }
     elements() {
         const [array, length] = this.one([
@@ -209,7 +221,8 @@ class Mixed extends Writer {
             ["large", 40],
         ]);
         const i = this.pick(3) ? String(this.pick(length)) : "vuint32";
-        return "const index:uint32=" + i + ";" + array + "[index]+=j; note(log," + array + "[index]);";
+        const place = array + "[index]";
+        return "const index:uint32=" + i + ";" + place + "=wrappingAdd(" + place + ",j); note(log," + place + ");";
     }
     union() {
         return "chosen=" + this.one(["i", "word", "null"]) + "; note(log,choice(chosen));";
@@ -230,9 +243,8 @@ class Mixed extends Writer {
         const op = this.one(["+", "-", "*"]);
         return (
             "let act=(n:int32):int32=>{vint32=" +
-            "vint32" +
-            op +
-            "n" +
+            wrapping[op] +
+            "(vint32,n)" +
             ";note(log,vint32);return vint32;};act(i);act(j);"
         );
     }
