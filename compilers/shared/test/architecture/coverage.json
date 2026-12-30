@@ -186,6 +186,7 @@
         "functions/arguments/calls.json",
         "functions/arguments/entry.json",
         "functions/arguments/named-arguments.json",
+        "functions/arguments/operand-order.json",
         "functions/arguments/parameters.json",
         "functions/arguments/written-types.json",
         "functions/control/branches.json",
