@@ -628,9 +628,10 @@ export function resolve(context: mut<Context>, site: NodeId, reports: mut<Report
 // Candidates can have different static arguments and proof scopes.
 // The declaration keeps its template through all these reads.
 export function resolvedType(context: mut<Context>, site: NodeId, reports: mut<Reports>): TypeId | null {
-    if (!resolve(context, site, reports)) {
-        return null;
-    }
+    return resolve(context, site, reports) ? normalize(context, site, reports) : null;
+}
+
+function normalize(context: mut<Context>, site: NodeId, reports: mut<Reports>): TypeId | null {
     const template = context.headers.typeAt(site);
     if (template === null || !context.headers.types().open(template)) {
         return template;
@@ -659,11 +660,14 @@ export function writtenType(
             ? null
             : fit(context.headers.editTypes(), term, domain, context.bindings.syntax().span(site), reports);
     }
-    const written = resolvedType(context, site, reports);
-    if (written === null && (reports.stopped() || context.headers.typeAt(site) !== null)) {
+    if (!resolve(context, site, reports)) {
         return null;
     }
-    if (written !== null) {
+    if (context.headers.typeAt(site) !== null) {
+        const written = normalize(context, site, reports);
+        if (written === null) {
+            return null;
+        }
         if (domain === null || context.headers.types().staticDomain(written) === null) {
             return written;
         }
