@@ -137,4 +137,22 @@ export class Dispatch {
     seenType(pair: uint32): TypeId {
         design();
     }
+
+    /** [lld]
+     * Count distinct direct pairs of interface views at reached nonidentity
+     * Widen operations in the same walk as callable pairs. No new concrete
+     * supplier or requirement implementation is introduced by this change
+     * of view. Each pair is ordered from supplier to seen type.
+     */
+    interfaceCount(): uint32 {
+        design();
+    }
+    /** [lld] Original interface view, including its guarantees. */
+    interfaceSupplier(pair: uint32): TypeId {
+        design();
+    }
+    /** [lld] Interface view after the same widening. */
+    interfaceSeen(pair: uint32): TypeId {
+        design();
+    }
 }
