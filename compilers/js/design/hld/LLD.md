@@ -131,6 +131,12 @@ At a direct host instance call identify the receiver or parameter by the same fo
 
 While writing one Store value, Frame keeps the destination StatementRef. Open a native statement buffer for that value. Only a matching Event.giveTo on a whole first list range with identity element copies and no native end may reserve a prefix binding. Declare it before replaying the buffer. The selected arm saves the evaluated prefix at the range install and completes that event. All subsequent parts populate the ordinary staged receiver. Until installation the original list remains unchanged. An arm with no grant leaves the prefix undefined. Inside the store installation append the held suffix once to a present prefix, using the existing array or byte append operation, and store the combined list. Otherwise install the full prepared value. No binding is emitted for a store without a grant. Clear the association after replacement, including conditional stores.
 
+Use the fifth NativeSlots argument to request the selected async end permission described in [Ending an async sequence](#ending-an-async-sequence).
+
+At a machine call read the invocation point and result type from the expression of its Use. For a list removal with Use.discarded, no Use.save and no native release for the result, keep the evaluated arguments, bounds check and splice. Omit the result selection at index zero. Preserve that selection for a saved, released or observed value. Packed storage keeps its helper. Never infer demand by walking outward from the call.
+
+For a lent literal the JavaScript activation or the object itself keeps the value alive across suspension, including when Use.literalLoanEscapes is true. No temporary native pointer to literal storage escapes. Use the selected constantLoanEscapes for named constants, including a binding retained over a wait.
+
 ### Native identities
 
 Homes retains the original JS binding of every declared local or parameter and the key binding of each two-input location. Declaration writers request these identities by BindingRef. Captures and receiver expressions require no new declaration.

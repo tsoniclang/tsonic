@@ -26,13 +26,13 @@ import type {
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { uint32, mut } from "@platform/core";
 import type { Suspension, Use } from "@program/targets/control/events";
-import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
+import type { Forward, Invocation } from "@program/targets/control/bodies";
 import type { Stored } from "../frame/address.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
 /** [lld] Dispatch the selected expression directly. Keep recursion in this file and use native fragments for children requiring preparation. */
-/** [lld] Read body.expression(use.expression) at the visit. Carry the Use to a staged receiver. Dispatch by its closed kind, passing Expression.kernel to the call or function value. Keep the parent site and pending context across each child. Pass location demand to forms that select the resulting operand. */
+/** [lld] Read body.expression(use.expression) at the visit. Carry the Use to a staged receiver. Dispatch by its closed kind, passing the selected Use to the call and Expression.kernel to the function value. Keep the parent site and pending context across each child. Pass location demand to forms that select the resulting operand. */
 export function writeExpression(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
     design();
 }
@@ -164,13 +164,7 @@ export function writeFunctionValue(
 }
 
 /** [lld] Evaluate callee, receiver and inputs once in order. Use directMachine for a list operand consumed once at the invocation. Keep a failed argument inside its own region. At Call.bounds check the prepared inputs before transfer, with the caller still owning them. Complete the check on success, then hand off and invoke. */
-export function writeCall(
-    frame: mut<Frame>,
-    source: Source,
-    id: ExpressionRef,
-    node: Call<Use, Invocation>,
-    kernel: Forward | Submissions | null,
-): Stored {
+export function writeCall(frame: mut<Frame>, source: Source, use: Use, node: Call<Use, Invocation>): Stored {
     design();
 }
 
