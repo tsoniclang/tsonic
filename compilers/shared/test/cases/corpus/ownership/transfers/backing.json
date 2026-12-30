@@ -85,9 +85,18 @@
           "name": "retained-in-list-join-changed", "library": true,
           "refused": [{ "code": "ACCESS03", "at": "xs", "start": 625, "end": 627, "related": [{ "at": "xs[0].a.n", "start": 607, "end": 616 }] }]
         },
-        { "name": "retained-in-list-dormant", "library": true, "accepted": ["run"] },
-        { "name": "retained-in-list-replace", "library": true, "accepted": ["run"] },
-        { "name": "retained-in-list-join-replaced", "library": true, "accepted": ["run"] },
+        {
+          "name": "retained-in-list-dormant", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new Many(xs[0].a.n)", "start": 577, "end": 596, "related": [{ "at": "xs: mut<Two[]>", "start": 543, "end": 557 }] }]
+        },
+        {
+          "name": "retained-in-list-replace", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new Many(xs[0].a.n)", "start": 577, "end": 596, "related": [{ "at": "xs: mut<Two[]>", "start": 543, "end": 557 }] }]
+        },
+        {
+          "name": "retained-in-list-join-replaced", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new Many(xs[0].a.n)", "start": 598, "end": 617, "related": [{ "at": "xs: mut<Two[]>", "start": 543, "end": 557 }] }]
+        },
         { "name": "retained-in-list-join", "library": true, "accepted": ["run"] }
       ]
     },

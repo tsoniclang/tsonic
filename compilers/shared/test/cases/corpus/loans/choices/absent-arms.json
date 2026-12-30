@@ -88,8 +88,14 @@
           "name": "place-without-the-payload-21", "library": true,
           "refused": [{ "code": "LOAN02", "at": "g.v.n", "start": 311, "end": 316, "related": [{ "at": "let g = new V(k);", "start": 190, "end": 207 }] }]
         },
-        { "name": "place-without-the-payload-22", "library": true, "accepted": true },
-        { "name": "place-without-the-payload-23", "library": true, "accepted": ["f"] },
+        {
+          "name": "place-without-the-payload-22", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "a.n", "start": 360, "end": 363, "related": [{ "at": "const a: borrow<A> = c.a;", "start": 318, "end": 343 }] }]
+        },
+        {
+          "name": "place-without-the-payload-23", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "a.n", "start": 333, "end": 336, "related": [{ "at": "const a: borrow<A> = c.a;", "start": 291, "end": 316 }] }]
+        },
         {
           "name": "place-without-the-payload-23-loses-backing", "library": true,
           "refused": [{ "code": "LOAN02", "at": "a.n", "start": 340, "end": 343, "related": [{ "at": "const a: borrow<A> = c.a;", "start": 291, "end": 316 }] }]
