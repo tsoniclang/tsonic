@@ -1,5 +1,5 @@
 import { reduce } from "../../signatures/relations/reduction.js";
-import { Proven, Question as ProofQuestion, prove } from "../../signatures/relations/conditions.js";
+import { appliedPromise, Proven, Question as ProofQuestion, prove } from "../../signatures/relations/conditions.js";
 import { checkArgument } from "../../signatures/relations/constructor-bounds.js";
 import type { Environment } from "../../types/rows/environments.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -316,6 +316,10 @@ export function memberClaims(context: mut<Context>, subject: Subject, site: Node
     let pending = new IdList<TypeRow>();
     let seen = new PairIndex();
     const span = context.bindings.syntax().span(site);
+    const promise = appliedPromise(context.headers, subjectType(subject), span, reports);
+    if (promise !== null) {
+        pending.append(promise);
+    }
     const count = rowCount(context.headers.types().bounds.conditions(subject));
     for (let end = count; end > 0; end -= 1) {
         const term: TypeId = rowAt(context.headers.types().bounds.conditions(subject), end - 1).predicate;

@@ -20,8 +20,11 @@ import {
     subjectScope,
 } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { Environment } from "../../types/rows/environments.js";
+import type { Span } from "../../source/span.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
 import {
+    children,
+    singleChild,
     noArguments,
     type TypeId,
     type TypeList,
@@ -29,21 +32,11 @@ import {
     type TypeRange,
     Variable,
 } from "../../types/rows/type-rows.js";
-import { Filled } from "../contracts/applications.js";
+import { Filled, tuple } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
 
 const asksMore = "It does not accept every argument allowed here or guarantee the required result.";
-
-export class GivenConstructor implements ImplicitlyCopyable {
-    readonly type: TypeId;
-    readonly parameter: Variable;
-
-    constructor(type: TypeId, parameter: Variable) {
-        this.type = type;
-        this.parameter = parameter;
-    }
-}
 
 function domain(types: Types, parameter: Variable): ConstructorInput {
     const input = types.bounds.domain(parameter.declaration, parameter.position);
@@ -60,36 +53,6 @@ function suppliedEntries(types: Types, type: TypeId): TypeRange {
     return types.constructorInfo(type).entries;
 }
 
-// Domain entries are declaration parameters, not consecutive hole indices.
-// Keep fixed inputs of a partially applied nominal head in the substitution.
-function tuple(types: mut<Types>, entries: TypeRange, argumentsList: TypeList, result: TypeId | null): Environment {
-    const first = types.variable(types.argument(entries, 0));
-    const owner = first.declaration;
-    const nominal = result !== null && types.kind(result).same(kindNominal) && types.nominalOwner(result).same(owner);
-    let args = new IdList<TypeRow>();
-    let next: uint32 = 0;
-    for (let i: uint32 = 0; i < entries.count; i += 1) {
-        const variable = types.variable(types.argument(entries, i));
-        while (next < variable.position) {
-            if (result !== null && nominal && next < types.argumentCount(result)) {
-                args.append(types.argument(result, next));
-            } else {
-                args.append(types.parameter(owner, next));
-            }
-            next += 1;
-        }
-        args.append(argumentsList.at(i));
-        next += 1;
-    }
-    if (result !== null && nominal) {
-        while (next < types.argumentCount(result)) {
-            args.append(types.argument(result, next));
-            next += 1;
-        }
-    }
-    return types.environment(owner, args, null);
-}
-
 function arbitrary(types: Types, entries: TypeRange): TypeList {
     let args = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < entries.count; i += 1) {
@@ -98,7 +61,7 @@ function arbitrary(types: Types, entries: TypeRange): TypeList {
     return move(args);
 }
 
-function compatible(types: Types, parameter: Variable, actual: TypeId, pending: mut<List<GivenConstructor>>): boolean {
+function compatible(types: Types, parameter: Variable, actual: TypeId, pending: mut<List<Filled>>): boolean {
     const expected = types.bounds.domain(parameter.declaration, parameter.position);
     if (is<ConstructorInput>(expected)) {
         if (types.constructorArity(actual) !== expected.entries.count) {
@@ -106,7 +69,7 @@ function compatible(types: Types, parameter: Variable, actual: TypeId, pending: 
         }
         // The supplier consumes the agreed tuple. Its demand on a constructor
         // argument is the premise of the next comparison, reversing direction.
-        appendRow(pending, new GivenConstructor(actual, parameter));
+        appendRow(pending, new Filled(parameter, actual, null, null));
         return true;
     }
     const domain = types.staticDomain(actual);
@@ -120,22 +83,17 @@ function compatible(types: Types, parameter: Variable, actual: TypeId, pending: 
 }
 
 class Trial implements ImplicitlyCopyable {
-    readonly use: GivenConstructor;
+    readonly use: Filled;
     readonly site: NodeId;
-    constructor(use: GivenConstructor, site: NodeId) {
+    constructor(use: Filled, site: NodeId) {
         this.use = use;
         this.site = site;
     }
 
-    check(
-        bindings: Bindings,
-        headers: mut<Headers>,
-        pending: mut<List<GivenConstructor>>,
-        reports: mut<Reports>,
-    ): NodeId | null {
+    check(bindings: Bindings, headers: mut<Headers>, pending: mut<List<Filled>>, reports: mut<Reports>): NodeId | null {
         const asked = this.use.parameter;
         const required = domain(headers.types(), asked);
-        const given = this.use.type;
+        const given = subjectType(this.use.actual);
         const count = required.entries.count;
         const at = bindings.syntax().span(this.site);
         const declaration = bindings.nameNode(asked.declaration);
@@ -169,7 +127,14 @@ class Trial implements ImplicitlyCopyable {
         }
         const promise = required.promise;
         if (promise !== null) {
-            const answer = prove(bindings, headers, new Question(result, promise, noArguments, this.site), reports);
+            const enclosing = this.use.enclosing;
+            const local = this.use.scope;
+            const outer = enclosing === null ? promise : headers.project(enclosing, promise, reports, at);
+            const needed = outer === null || local === null ? outer : headers.project(local, outer, reports, at);
+            if (needed === null) {
+                return declaration;
+            }
+            const answer = prove(bindings, headers, new Question(result, needed, noArguments, this.site), reports);
             if (!is<Proven>(answer)) {
                 return declaration;
             }
@@ -181,13 +146,13 @@ class Trial implements ImplicitlyCopyable {
 export function takesAll(
     bindings: Bindings,
     headers: mut<Headers>,
-    use: GivenConstructor,
+    use: Filled,
     site: NodeId,
     reports: mut<Reports>,
 ): boolean {
     const initial = headers.claimMark();
     const before = reports.findingCount();
-    let pending = createList<GivenConstructor>();
+    let pending = createList<Filled>();
     appendRow(pending, use);
     while (rowCount(pending) !== 0 && !reports.stopped()) {
         const trial = new Trial(popRow(pending), site);
@@ -211,23 +176,77 @@ export function takesAll(
 export function uniformSupplier(
     bindings: Bindings,
     headers: mut<Headers>,
-    use: GivenConstructor,
-    member: NodeId,
+    parameter: Variable,
+    request: Question,
     reports: mut<Reports>,
 ): NodeId | null {
-    const required = domain(headers.types(), use.parameter);
-    const promise = required.promise;
-    if (promise === null || headers.types().constructorArity(use.type) !== required.entries.count) {
+    const required = domain(headers.types(), parameter);
+    const given = subjectType(request.subject);
+    if (required.promise === null || headers.types().constructorArity(given) !== required.entries.count) {
         return null;
     }
     const actuals = arbitrary(headers.types(), required.entries);
-    const result = headers.openConstructor(use.type, actuals, reports, bindings.syntax().span(member));
-    if (result === null) {
+    const member = request.site;
+    const at = bindings.syntax().span(member);
+    const applied = headers.openConstructor(given, actuals, reports, at);
+    const result = applied === null ? null : reduce(bindings, headers, applied, at, reports);
+    if (result === null || !headers.types().kind(result).same(kindNominal)) {
         return null;
     }
-    const request = new Question(result, promise, noArguments, member);
-    const answer = supplier(bindings, headers, request, member, reports);
+    const demand = new Question(result, request.predicate, noArguments, member);
+    const answer = supplier(bindings, headers, demand, member, reports);
     return is<Proven>(answer) ? answer.supplier : null;
+}
+
+export function arbitraryApplication(types: mut<Types>, formal: TypeId): TypeId {
+    if (!types.kind(formal).same(kindVariable) || types.constructorArity(formal) === 0) {
+        return formal;
+    }
+    const entries = domain(types, types.variable(formal)).entries;
+    const argumentsList = arbitrary(types, entries);
+    return types.application(formal, argumentsList);
+}
+
+export function independent(
+    types: Types,
+    formal: TypeId,
+    signature: TypeId,
+    site: Span,
+    reports: mut<Reports>,
+): boolean {
+    const entries = domain(types, types.variable(formal)).entries;
+    let seen = new PairIndex();
+    let pending = new IdList<TypeRow>();
+    pending.append(signature);
+    while (pending.count() !== 0) {
+        const current = pending.pop();
+        if (!types.open(current) || seen.insert(current.position, 0, 0) !== null) {
+            continue;
+        }
+        if (!reports.admitWork(chargeConformance, entries.count, site)) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < entries.count; i += 1) {
+            if (current.same(types.argument(entries, i))) {
+                return false;
+            }
+        }
+        const part = singleChild(types.at(current).shape);
+        if (part !== null) {
+            pending.append(part);
+        }
+        const parts = children(types.at(current).shape);
+        if (parts === null) {
+            continue;
+        }
+        if (!reports.admitWork(chargeConformance, parts.count, site)) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < parts.count; i += 1) {
+            pending.append(types.argument(parts, i));
+        }
+    }
+    return true;
 }
 
 export function checkArgument(
@@ -244,8 +263,7 @@ export function checkArgument(
     const formal = filled.parameter;
     const input = headers.types().bounds.domain(formal.declaration, formal.position);
     if (is<ConstructorInput>(input)) {
-        const use = new GivenConstructor(actual, formal);
-        return takesAll(bindings, headers, use, site, reports) || !reports.stopped();
+        return takesAll(bindings, headers, filled, site, reports) || !reports.stopped();
     }
     const syntax = bindings.syntax();
     if (is<StaticInput>(input)) {

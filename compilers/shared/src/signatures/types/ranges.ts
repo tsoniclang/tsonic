@@ -36,6 +36,7 @@ import {
     typeHeadName,
     typeNameRole,
     primitiveSelfType,
+    primitiveVoidType,
 } from "../../syntax/tokens/leaves.js";
 import { Identifier, type Production } from "../../syntax/nodes/production.js";
 import { IdList } from "../../base/identity/list.js";
@@ -933,6 +934,10 @@ export class Ranges {
         }
         const marker = receiver !== null && staticRequirement(bindings, definition);
         if (receiver !== null && !marker) {
+            const annotation = syntax.production(syntax.child(receiver, 1));
+            if (is<Primitive>(annotation) && annotation.same(primitiveVoidType)) {
+                return reports.report(Finding.plain(issueSIG07, syntax.span(syntax.child(receiver, 0)), null));
+            }
             start = receiver.position;
         }
         const whole = new WrittenRange(start, end, self, null, null);

@@ -24,6 +24,7 @@ import {
 import { libraryWord, libraryTask } from "../../names/declarations/standard.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
 import {
+    issueSIG05,
     issueCAP01,
     issueKIND01,
     issueKIND02,
@@ -445,7 +446,11 @@ export class NamedTypes {
                     : definitionName(syntax, source),
         );
         if (contract && value === null) {
-            reports.report(Finding.plain(issueCAP01, syntax.span(head), declared));
+            if (this.annotations.requiresStatic(typeSource(target).owner)) {
+                reports.report(Finding.plain(issueSIG05, syntax.span(head), null));
+            } else {
+                reports.report(Finding.plain(issueCAP01, syntax.span(head), declared));
+            }
             return null;
         }
         if (

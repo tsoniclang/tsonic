@@ -1,3 +1,6 @@
+import { Finding } from "../../diagnostics/finding.js";
+import { issueBOUND01 } from "../../diagnostics/codes.js";
+import { uniformSupplier } from "../../signatures/relations/constructor-bounds.js";
 import { Id } from "../../base/identity/id.js";
 import { NumericOperation } from "../../types/domains/operators.js";
 import { Proven, Question, supplier } from "../../signatures/relations/conditions.js";
@@ -254,14 +257,28 @@ export class Methods implements Projection {
         const predicate = this.headers.editTypes().predicate(new Claim(contract));
         const member = this.bindings.definition(target.requirement);
         const question = new Question(receiver, predicate, noArguments, member);
-        const proof = supplier(this.bindings, this.headers, question, member, reports);
-        if (!is<Proven>(proof) || proof.supplier === null) {
-            if (reports.stopped()) {
+        let chosen = member;
+        if (this.headers.types().constructorArity(receiver) !== 0) {
+            const parameter = this.headers.types().variable(target.owner);
+            const source = uniformSupplier(this.bindings, this.headers, parameter, question, reports);
+            if (source === null) {
+                if (!reports.stopped()) {
+                    reports.report(Finding.plain(issueBOUND01, this.site, null));
+                }
                 return null;
             }
-            throw new Error("Missing supplier for a proven requirement");
+            chosen = source;
+        } else {
+            const proof = supplier(this.bindings, this.headers, question, member, reports);
+            if (!is<Proven>(proof) || proof.supplier === null) {
+                if (reports.stopped()) {
+                    return null;
+                }
+                throw new Error("Missing supplier for a proven requirement");
+            }
+            chosen = proof.supplier;
         }
-        const method = this.bindings.ownerOf(proof.supplier);
+        const method = this.bindings.ownerOf(chosen);
         if (method === null) {
             throw new Error("Missing supplier declaration");
         }

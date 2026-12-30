@@ -62,7 +62,7 @@ import type { Declarations } from "./publication.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { ArrowInputs, ComputedHeader, compareComputed } from "./computed.js";
 import { closeOrigins } from "../inputs/origin-paths.js";
-import { Annotations, callable, CallableSite, parameterList } from "../inputs/type-syntax.js";
+import { Annotations, callable, CallableSite, parameterList, staticRequirement } from "../inputs/type-syntax.js";
 
 const withoutConstructor = "The class needs a constructor that gets what this field borrows.";
 const sharedObject =
@@ -545,6 +545,10 @@ export class SignatureFormation {
                 index += 1
             ) {
                 const method = syntax.definition(index);
+                if (staticRequirement(bindings, method)) {
+                    this.annotations.declareStatic(id);
+                    return true;
+                }
                 if (typeParameterCount(syntax, method) !== 0) {
                     return true;
                 }

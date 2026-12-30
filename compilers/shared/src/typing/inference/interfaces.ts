@@ -3,6 +3,7 @@ import type { SlotOperator } from "../../syntax/tokens/operators.js";
 import { issueSEND01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { sendable, shareable } from "../../names/declarations/standard.js";
+import { arbitraryApplication, independent } from "../../signatures/relations/constructor-bounds.js";
 import { ThreadClaim } from "../../signatures/types/threads.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -79,7 +80,8 @@ export function requiredMembers(
     const first = rowCount(rows.requirements);
     const node = is<RequiredOperator>(name) ? name.node : name;
     const site = context.bindings.syntax().span(node);
-    const subject = receiver.id === null ? context.declared(type) : context.observed(rows, receiver.id);
+    const applied = receiver.id === null ? arbitraryApplication(context.headers.editTypes(), type) : type;
+    const subject = receiver.id === null ? context.declared(applied) : context.observed(rows, receiver.id);
     const claims = memberClaims(context, subject, node, reports);
     for (let i: uint32 = 0; i < claims.count(); i += 1) {
         const contract = claims.at(i);
@@ -106,8 +108,11 @@ export function requiredMembers(
             ) {
                 continue;
             }
-            const requirement = projectMember(context, type, contract, method, reports);
-            if (requirement !== null) {
+            const requirement = projectMember(context, applied, contract, method, reports);
+            if (
+                requirement !== null &&
+                (type.same(applied) || independent(context.headers.types(), type, requirement.signature, site, reports))
+            ) {
                 appendRow(rows.requirements, requirement);
             }
         }

@@ -105,6 +105,14 @@ export class Annotations {
     private conventions: PairIndex;
     private interfaces: PairIndex;
 
+    declareStatic(this: mut<Annotations>, id: DeclarationId): void {
+        this.interfaces.insert(id.position, 1, 0);
+    }
+
+    requiresStatic(id: DeclarationId): boolean {
+        return this.interfaces.lookup(id.position, 1) !== null;
+    }
+
     declareInterface(this: mut<Annotations>, id: DeclarationId, template: TypeId): void {
         this.interfaces.insert(id.position, 0, template.position);
     }

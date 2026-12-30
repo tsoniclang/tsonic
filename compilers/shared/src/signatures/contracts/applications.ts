@@ -1,5 +1,6 @@
+import { kindNominal } from "../../types/domains/domains.js";
 import type { Subject } from "../../types/formation/bounds.js";
-import { type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
+import { type TypeId, type TypeRange, type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
 import { type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -8,6 +9,41 @@ import type { Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import type { Application } from "../inputs/kinds.js";
+
+// Domain entries are declaration parameters, not consecutive hole indices.
+// Keep fixed inputs of a partially applied nominal head in the substitution.
+export function tuple(
+    types: mut<Types>,
+    entries: TypeRange,
+    argumentsList: TypeList,
+    result: TypeId | null,
+): Environment {
+    const first = types.variable(types.argument(entries, 0));
+    const owner = first.declaration;
+    const nominal = result !== null && types.kind(result).same(kindNominal) && types.nominalOwner(result).same(owner);
+    let args = new IdList<TypeRow>();
+    let next: uint32 = 0;
+    for (let i: uint32 = 0; i < entries.count; i += 1) {
+        const variable = types.variable(types.argument(entries, i));
+        while (next < variable.position) {
+            if (result !== null && nominal && next < types.argumentCount(result)) {
+                args.append(types.argument(result, next));
+            } else {
+                args.append(types.parameter(owner, next));
+            }
+            next += 1;
+        }
+        args.append(argumentsList.at(i));
+        next += 1;
+    }
+    if (result !== null && nominal) {
+        while (next < types.argumentCount(result)) {
+            args.append(types.argument(result, next));
+            next += 1;
+        }
+    }
+    return types.environment(owner, args, null);
+}
 
 export class Filled implements ImplicitlyCopyable {
     readonly parameter: Variable;

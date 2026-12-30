@@ -13,6 +13,7 @@ import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindAbsence, kindVoid, kindInterface } from "../../types/domains/domains.js";
 import {
+    ConstructorInput,
     Assumption,
     Scope,
     type Subject,
@@ -26,6 +27,8 @@ import { match, Pattern, Apart, Blocked } from "../../types/relations/matching.j
 import { supportsCopy, supportsPlain, CopyRequirement } from "../../types/relations/relations.js";
 import { RecordFields } from "../../types/rows/records.js";
 import {
+    Application,
+    Variable,
     Capability,
     Claim,
     Equal,
@@ -39,7 +42,7 @@ import {
     type TypeRow,
 } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
-import type { Filled } from "../contracts/applications.js";
+import { tuple, type Filled } from "../contracts/applications.js";
 import type { MethodPair } from "../contracts/interfaces.js";
 import { Premises } from "../types/annotations.js";
 import { ThreadClaim } from "../types/threads.js";
@@ -48,6 +51,29 @@ import { slotsOnly } from "../contracts/interfaces.js";
 import type { OperatorEvidence } from "../contracts/contracts.js";
 import { accessSupplier, AccessSlot, binarySlot, BinarySlot, independentResult } from "./operator-bounds.js";
 import { prepareShape } from "./shapes.js";
+
+export function appliedPromise(headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+    const application = headers.types().at(type).shape;
+    if (!is<Application>(application)) {
+        return null;
+    }
+    const formal = headers.types().at(application.head).shape;
+    if (!is<Variable>(formal)) {
+        return null;
+    }
+    const input = headers.types().bounds.domain(formal.declaration, formal.position);
+    if (!is<ConstructorInput>(input) || input.promise === null) {
+        return null;
+    }
+    const promise = input.promise;
+    const entries = input.entries;
+    let actuals = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < entries.count; i += 1) {
+        actuals.append(headers.types().argument(type, i));
+    }
+    const scope = tuple(headers.editTypes(), entries, actuals, null);
+    return headers.project(scope, promise, reports, site);
+}
 
 export class Question implements ImplicitlyCopyable {
     readonly subject: Subject;
@@ -428,7 +454,8 @@ class Proof {
         }
         const parent = this.bindings.parent(required);
         if (parent === null || !parent.same(this.headers.types().nominalOwner(offered))) {
-            return no;
+            // This is a prerequisite of the supplier, not the demanded member.
+            return answer;
         }
         if (site === null) {
             return new Proven(
@@ -723,6 +750,10 @@ class Proof {
         for (let i = count; i > 0; i -= 1) {
             const predicate: TypeId = rowAt(this.headers.types().bounds.conditions(subject), i - 1).predicate;
             this.facts(goal, predicate, goal.branch === 0);
+        }
+        const promise = appliedPromise(this.headers, goal.type, this.site, this.reports);
+        if (promise !== null) {
+            this.facts(goal, promise, goal.branch === 0);
         }
         let path = goal.branch;
         while (path !== 0) {
