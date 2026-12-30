@@ -198,7 +198,7 @@ export class Frame {
 }
 
 export function mark(source: Source, site: SourceSite): Line {
-    const program = source.program;
+    const program: borrow<Program> = source.program;
     const start = source.layout.shapes.selected.facts.driver.start;
     if (start !== null) {
         // The module of the driver is generated. No file bears its label.
