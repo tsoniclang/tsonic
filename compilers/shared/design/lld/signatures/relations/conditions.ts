@@ -34,7 +34,10 @@
  * unique projections to outputs, public fields to shape-bounds, transfer and plain laws to
  * types/relations/relations, capability classification to types/capabilities, thread laws to
  * types/threads and slot selection to operator-bounds. Re-enter through the same work list for nested
- * obligations. No leaf owns a second solver.
+ * obligations. No leaf owns a second solver. With only computed requirements
+ * a structural proof demands each slot. Put candidate prerequisites on this
+ * same work list. Check its result only after exactly one supplier remains.
+ * Candidate obligations belong only to the selected proof.
  */
 
 import { design } from "../../design.js";
