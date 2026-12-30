@@ -7,6 +7,7 @@ import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { type Fillers } from "../../../core/bodies/fillers.js";
 import type { ActionId } from "../../../core/bodies/release.js";
+import type { Transfers } from "../selection/transfers.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Use, Verified } from "../../../core/bodies/verified.js";
 import type { OperationId } from "../../../core/operations/operation.js";
@@ -28,11 +29,12 @@ import type { Access } from "./events.js";
  * operand's take. A destructive load must consume the place there.
  * Distinguish passing a result from consuming its source. Follow
  * a retained take through its exact binding or unpacked field only.
+ * Obtain the access of each implicit acquisition from Transfers.
  * Return null on missing evidence. Observations publishes the answer.
  */
 export function modeOf(
     program: Program,
-    code: Verified,
+    transfers: Transfers,
     points: PointUses,
     makers: Fillers,
     child: Child,

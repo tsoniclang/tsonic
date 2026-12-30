@@ -1,0 +1,43 @@
+/** [lld]
+ * Owns: Decide which implicit acquisitions can take an owned place at selection.
+ * Excludes: Changing the checked instructions or selecting native storage.
+ */
+import { design } from "../../../design.js";
+import type { PointUses } from "../../../core/bodies/uses.js";
+import type { Verified } from "../../../core/bodies/verified.js";
+import type { OperationId } from "../../../core/operations/operation.js";
+import type { borrow } from "../../../platform/core.js";
+import type { Outline } from "../../rows/outline.js";
+import type { Program } from "../../rows/program.js";
+
+/** [lld]
+ * Keep the original acquisition point. For an implicit copy of a non-scalar
+ * determine whether a subsequent demand for the old occupant is reachable.
+ * Restrict transfers to independent owned roots and their fields. Keep the
+ * checked access on a borrowed, captured, indexed or observably ended owner.
+ * Count overlapping paths in either direction, but allow independent fields.
+ *
+ * Traverse the proved continuations backwards from each requirement, joining
+ * by union. Separate entering a compound operation from completing it. Include
+ * empty blocks, back edges, both arms, handlers, finalizers and their resumes,
+ * failed ends, suspension, resume and close. An installation cuts off demand
+ * only for the installed place and its descendants on its successful path.
+ * Reaching the acquisition again through a back edge counts as a later use.
+ *
+ * Require the old occupant at reads, takes, observable ends and through the
+ * extent of dependent loans, captures, selectors, backing and saved places.
+ * A plain end imposes no read. A read supplied by a stable loan keeps its
+ * source through handoff. Never transfer a place used by such an observation.
+ * Compute once for the body and use the same decisions for access and homes.
+ */
+export class Transfers {
+    readonly code: borrow<Verified, code>;
+    constructor(program: Program, code: Verified, outline: Outline, points: PointUses) {
+        design();
+    }
+
+    /** [lld] True only for an implicit acquisition selected as a transfer. */
+    moves(id: OperationId): boolean {
+        design();
+    }
+}

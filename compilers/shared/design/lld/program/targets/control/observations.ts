@@ -24,6 +24,7 @@ import type { Binding, Domain, InputHome } from "./bodies.js";
 import type { ItemDelivery, Location, MeasuredLength, Resumption, Use } from "./events.js";
 
 /** [lld]
+ * Establish transfer and home requirements before publishing any child access.
  * Carry outstanding observations forward over the checked paths. At a write,
  * move, call, end or pause, save a value at its observation if delaying the read
  * can change its value, rights or fault. At a join intersect permissions and

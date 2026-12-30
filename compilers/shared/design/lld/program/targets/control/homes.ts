@@ -9,12 +9,13 @@ import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Fillers } from "../../../core/bodies/fillers.js";
 import type { Support } from "../../../core/bodies/release.js";
+import type { Transfers } from "../selection/transfers.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { BindingRef, BodyStamp, ScopeRef } from "../../../core/bodies/structure.js";
 import type { Program } from "../../rows/program.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
-import type { borrow, uint32 } from "../../../platform/core.js";
+import type { borrow, mut, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Facts } from "../selection/facts.js";
 import type { Outline } from "../../rows/outline.js";
@@ -130,6 +131,14 @@ export class Homes {
      * source on all routes if any one needs it, including after a failed end.
      */
     computed(write: OperationId): boolean {
+        design();
+    }
+
+    /** [lld]
+     * Account for selected transfers exactly as for destructive loads.
+     * An input must own its value and moving a field leaves a partial owner.
+     */
+    transferred(this: mut<Homes>, transfers: Transfers): void {
         design();
     }
 
