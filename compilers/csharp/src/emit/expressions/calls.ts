@@ -47,7 +47,6 @@ import { closePaused } from "../suspension/close.js";
 import { BindingRef, Observe, samePoint, type Point } from "@core/bodies/structure";
 import type { Selection } from "@program/targets/control/select";
 import { observe, save } from "./places.js";
-import { conversion } from "../values/number.js";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
     const bounds = call.bounds;

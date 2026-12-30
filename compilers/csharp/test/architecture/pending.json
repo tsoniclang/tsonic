@@ -1,5 +1,4 @@
 {
-  "backend/test/programs/memory.test.mjs": ["\"{ if (data != null) Live--; NativeMemory.$1(data); }\",","/=> NativeMemory\\.(AlignedFree|Free)\\(data\\);/g,"],
   "backend/test/runtime/probe.mjs": ["<AllowUnsafeBlocks>true</AllowUnsafeBlocks>"],
   "libs/packages/memory/test/native/Probe.cs": ["NativeMemory.Free(data);","finally { unsafe { NativeMemory.Free((void*)data); } }","unsafe","unsafe","unsafe { NativeMemory.Free((void*)data); }","unsafe { NativeMemory.Free((void*)fixedData); }","void* data = NativeMemory.AllocZeroed(expected, 1);"],
   "libs/packages/pointers/test/cost/pointers.cs": ["finally { NativeMemory.Free(arena); }","static unsafe class PointersHand","var arena = (uint*)NativeMemory.Alloc(4095, sizeof(uint));"],

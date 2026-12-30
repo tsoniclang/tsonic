@@ -241,6 +241,14 @@ export function stableHome(frame: mut<Frame>, slot: uint32): void {
     frame.routine.variables[slot].backing = backing;
 }
 
+export function selectContext(frame: mut<Frame>, selector: uint32 | null, context: uint32): void {
+    if (selector !== null) {
+        const place = frame.add(new Reference(selector));
+        const choice = frame.add(new Syntax([`${context}U`], []));
+        frame.emit(new Assign(place, choice, "="));
+    }
+}
+
 export function redirect(
     frame: mut<Frame>,
     destination: FinalizeAt,
@@ -262,11 +270,7 @@ export function redirect(
             frame.routine.appendPrefix(prefix);
         }
         const selector = frame.joins[i].selector;
-        if (selector !== null) {
-            const place = frame.add(new Reference(selector));
-            const choice = frame.add(new Syntax([`${destination.context}U`], []));
-            frame.emit(new Assign(place, choice, "="));
-        }
+        selectContext(frame, selector, destination.context);
         if (prefix !== null) {
             jumpToJoin(frame, i);
         }

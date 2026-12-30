@@ -9,7 +9,6 @@ import { work, policy } from "./runtime/work.js";
 import { operand } from "./code.js";
 import { type Routine, Direct, ReadyTask, IteratorBody, GatedBody } from "../tree/routine.js";
 import { Symbols, typeName } from "./types.js";
-import { type Type } from "../tree/type.js";
 import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { control, unopened } from "./control.js";

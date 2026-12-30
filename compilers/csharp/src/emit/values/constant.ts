@@ -4,7 +4,6 @@ import { activeType } from "@program/types/type-contents";
 import { rowAt, rowCount } from "@platform/list";
 import { internal } from "../../selection/diagnostic.js";
 import type { Shapes } from "../../layout/size.js";
-import { Invoke, Reference } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import {
     type Constant,

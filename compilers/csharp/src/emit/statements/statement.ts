@@ -1,4 +1,4 @@
-import { type Frame, mark, discard, retainLocal, redirect } from "../frame/frame.js";
+import { type Frame, mark, discard, retainLocal, selectContext } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { StatementRef, Enter } from "@core/bodies/structure";
 import {
@@ -36,7 +36,6 @@ import {
     type Event,
     Outcomes,
     Raise as NativeRaise,
-    FinalizeAt,
 } from "@program/targets/control/events";
 import { rowAt, rowCount, type List } from "@platform/list";
 import { declareGuards, completeAt, completedAt } from "../cleanup/entries.js";
@@ -969,10 +968,8 @@ function protectedBody(frame: mut<Frame>, source: Source, node: Protected, entry
     const error = frame.add(new Syntax(["", ".Exception"], [held]));
     const target = frame.add(new Reference(fault));
     frame.emit(new Assign(target, error, "="));
-    const last = node.finalizer;
-    if (last !== null) {
-        redirect(frame, new FinalizeAt(last, raised), null, null, null);
-    }
+    const selector = frame.joins[frame.joins.len() - 1].selector;
+    selectContext(frame, selector, raised);
     frame.routine.leave();
     let guard = new Try(outside, local, block, null);
     if (wrap) {

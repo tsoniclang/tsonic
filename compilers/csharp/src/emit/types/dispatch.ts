@@ -9,7 +9,6 @@ import type { Alternatives } from "../../layout/view.js";
 import { Id } from "@base/identity/id";
 import { Host } from "@program/targets/control/bodies";
 import { rowCount } from "@platform/list";
-import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Refusal } from "@program/targets/refusal";
 import type { TypeRow } from "@types/rows/type-rows";

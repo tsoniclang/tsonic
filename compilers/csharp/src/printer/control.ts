@@ -1,4 +1,3 @@
-import { unitLength } from "@platform/strings";
 import { Evaluate, Assign } from "../tree/statement.js";
 import type { Case, Statement, Reader } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
@@ -55,6 +54,17 @@ export function actions(symbols: mut<Symbols>, lines: mut<string[]>, row: Routin
     }
 }
 
+function fitsLine(line: string): boolean {
+    let width: uint32 = 0;
+    for (const character of line) {
+        if (width === 100 || character.code === 10 || character.code === 13) {
+            return false;
+        }
+        width += 1;
+    }
+    return true;
+}
+
 function render(
     symbols: mut<Symbols>,
     lines: mut<string[]>,
@@ -109,7 +119,7 @@ function render(
             continue;
         }
         const compact = is<Try>(value) ? simpleBlock(symbols, row, value.body) : null;
-        const inlineBody = compact !== null && unitLength(prefix) + 4 + unitLength(compact) <= 100;
+        const inlineBody = compact !== null && fitsLine(prefix + "try " + compact);
         if (compact !== null && inlineBody) {
             lines.push(prefix + "try " + compact);
         } else {
@@ -133,7 +143,7 @@ function render(
             const last = value.finalizer;
             if (last !== null) {
                 const tail = simpleBlock(symbols, row, last);
-                if (tail !== null && unitLength(prefix) + 8 + unitLength(tail) <= 100) {
+                if (tail !== null && fitsLine(prefix + "finally " + tail)) {
                     stack.push(new Piece(prefix, "finally " + tail, null));
                 } else {
                     braces(stack, row, prefix, last);
@@ -367,7 +377,7 @@ function catches(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: st
         const fault = guard.fault;
         const brief = fault === null ? simpleBlock(symbols, row, caught) : null;
         const header = `catch (${symbols.support("Fault")}) `;
-        if (brief !== null && unitLength(header) + unitLength(prefix) + unitLength(brief) <= 100) {
+        if (brief !== null && fitsLine(prefix + header + brief)) {
             stack.push(new Piece(prefix, header + brief, null));
         } else {
             stack.push(new Piece(prefix, "}", null));

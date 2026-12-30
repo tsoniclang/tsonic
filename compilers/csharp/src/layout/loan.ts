@@ -2,7 +2,6 @@ import { rowAt, rowCount } from "@platform/list";
 import type { BindingRef } from "@core/bodies/structure";
 import {
     type Result,
-    type Binding,
     type SelectedBody,
     type Storage,
     Task,
