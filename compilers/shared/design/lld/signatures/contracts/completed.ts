@@ -208,6 +208,11 @@ export class Headers {
     editScalarCalls(this: mut<Headers>): mut<ScalarCalls> {
         design();
     }
+    // [lld] Resolve lexical assumptions at a use, preserving an explicit inner proof scope.
+    subjectAt(bindings: Bindings, site: NodeId, subject: Subject): Subject {
+        design();
+    }
+
     types(): borrow<Types> {
         design();
     }

@@ -15,6 +15,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
+import type { ScopeId } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Kinds } from "../inputs/kinds.js";
 import type { Declarations } from "./publication.js";
@@ -184,11 +185,9 @@ export class SignatureFormation {
         design();
     }
 
-    formedBound(bindings: Bindings, bound: NodeId): TypeId | null {
-        design();
-    }
-
-    boundType(
+    // [lld] Read a condition in its own role. Keep equality on ordinary type parameters even when
+    // substituted by an interface value. Keep type arguments in their declared roles.
+    condition(
         this: mut<SignatureFormation>,
         bindings: Bindings,
         types: mut<Types>,
@@ -196,6 +195,35 @@ export class SignatureFormation {
         self: TypeId | null,
         reports: mut<Reports>,
     ): TypeId | null {
+        design();
+    }
+
+    // [lld] Form each written requirement on its unique formal once, retaining its site.
+    // Constructor entries have separate formals. A result promise belongs to its input domain.
+    declareConditions(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        id: DeclarationId,
+        types: mut<Types>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    // [lld] After all written obligations, seal their index and establish lexical reverse
+    // evidence for unconditional equalities. Do not publish entry premises to the enclosing
+    // declaration. No reverse fact becomes an extra caller obligation.
+    sealConditions(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        types: mut<Types>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    // [lld] The innermost declaration view. Null where written facts suffice.
+    scope(bindings: Bindings, owner: DeclarationId | null): ScopeId | null {
         design();
     }
 

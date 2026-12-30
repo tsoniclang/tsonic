@@ -11,7 +11,9 @@
  * Check well-formedness of all arms. Invalid work never selects a false branch.
  * Charge an explicit work list by subject, condition, scope and requested projection.
  * Track active keys, reject circular justification and cache completed proofs only
- * within their premises. Propagate the first blocked dependency to the caller.
+ * within their premises. A blocked circular path cannot be reused after its
+ * active premise completes. Inherit lexical equality from the use site unless
+ * a more specific proof scope is supplied. Propagate the first blocked dependency to the caller.
  * Excludes: template selection by result, changing a declaration or a global search
  * Prove existence and demand a specific supplier through one work list. A supplier includes its
  * ordered specialization. A proof of a predicate alone need not name a method. An unresolved claim is
