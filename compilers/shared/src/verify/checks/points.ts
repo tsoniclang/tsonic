@@ -1,5 +1,5 @@
 import { Id } from "../../base/identity/id.js";
-import { wholeSlot } from "../../core/bodies/fillers.js";
+import { Fillers, wholeSlot } from "../../core/bodies/fillers.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type Place, TargetStep } from "../../core/storage/place.js";
@@ -608,7 +608,7 @@ export function validPoints(code: Verified): boolean {
     if (!storage(code)) {
         return false;
     }
-    const points = new PointUses(code);
+    const points = new PointUses(code, new Fillers(code.body));
     if (!points.valid || !expressions(code, points)) {
         return false;
     }

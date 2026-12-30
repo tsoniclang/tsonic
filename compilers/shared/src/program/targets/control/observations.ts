@@ -256,8 +256,8 @@ export class Observations {
         this.domain = domain;
         this.owner = owner;
         this.code = code;
-        const points = new PointUses(code);
         const makers = new Fillers(code.body);
+        const points = new PointUses(code, makers);
         const tree = code.body.structure();
         let modes = createList<Access>();
         let unresolved: ExpressionRef | null = null;
