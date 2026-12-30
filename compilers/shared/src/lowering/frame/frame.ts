@@ -22,7 +22,8 @@ import type {
 import type { LoopId, ScopeId } from "../../core/storage/marks.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Origin, type OriginRole, roleOmitted, roleWritten } from "../../core/storage/origin.js";
-import type { Step } from "../../core/storage/place.js";
+import type { Step, Taken } from "../../core/storage/place.js";
+import { Write } from "../../core/operations/transfer.js";
 import { Slot, type SlotId, SlotName } from "../../core/storage/slot.js";
 import { chargeBodies } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -430,6 +431,22 @@ export class Frame {
         const scope = this.scope();
         const block = this.end();
         this.emit(origin, new Scope(scope, block), new ProofOnly());
+    }
+
+    // Only the acquired task or item crosses the expression boundary. If an
+    // end fails before suspension, its enclosing owner still owes that value.
+    endOperand(this: mut<Frame>, origin: Origin, transfer: Point, value: Taken | null): Taken | null {
+        let held: Taken | null = value;
+        if (is<Id<Slot>>(value)) {
+            const outer = rowAt(this.blocks, rowCount(this.blocks) - 2).scope;
+            const type = this.builder.rows.slots.at(value).type;
+            const slot = this.builder.temporary(type, outer);
+            const destination = this.builder.place(slot);
+            this.emitAt(origin, new Write(destination, value, null), transfer);
+            held = slot;
+        }
+        this.endExpression(origin);
+        return held;
     }
 
     temporary(this: mut<Frame>, type: TypeId): SlotId {

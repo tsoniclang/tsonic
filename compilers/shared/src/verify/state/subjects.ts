@@ -233,7 +233,7 @@ export class Subjects {
     // Whether the value can be in an arm of a union that needs less than the type says. The walk for the effects asks this too: a
     // value that is known to need nothing does not fail there.
     varies(id: SubjectId): boolean {
-        return this.evidence.armCount(this.type(id)) !== 0 && this.finishes(id);
+        return !this.duty(id).same(dutyNothing) && this.evidence.armCount(this.type(id)) !== 0;
     }
 
     fieldCount(id: SubjectId): uint32 {

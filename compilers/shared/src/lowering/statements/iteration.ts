@@ -14,7 +14,6 @@ import type { Child, Pause } from "../../core/bodies/links.js";
 import { Read } from "../../core/bodies/expressions.js";
 import { LocalDeclaration } from "../../core/bodies/builder.js";
 import {
-    Offer,
     Evaluate,
     LoopControl,
     Producer,
@@ -23,6 +22,7 @@ import {
     TraversalBounds,
 } from "../../core/bodies/statements.js";
 import { Move, Write } from "../../core/operations/transfer.js";
+import { beginOffer, offer } from "../expressions/suspension.js";
 import { pause } from "../frame/occurrences.js";
 import { Block } from "../../core/storage/block.js";
 import { Test } from "../../core/operations/compute.js";
@@ -36,7 +36,6 @@ import {
     Produce,
     Scalar,
     Scope,
-    Yield,
 } from "../../core/operations/control.js";
 import type { LoopId, ScopeId } from "../../core/storage/marks.js";
 import { Origin, roleTemporary, roleWritten } from "../../core/storage/origin.js";
@@ -341,17 +340,13 @@ export function relay(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: 
     const deliver = delivery(frame, origin, item, next);
 
     frame.occurrences.statement(frame.builder, origin);
-    frame.beginExpression();
+    beginOffer(frame);
     frame.occurrences.expression(frame.builder, origin, action.element);
     const place = frame.builder.place(item);
     const value = action.copy ? copied(frame, node, place).slot : explicit(frame, node, place, true);
     const use = new Read(binding, frame.builder.acquisition(null));
     frame.occurrences.endExpression(frame.builder, use, ownedPassing, null);
-    const transfer = frame.builder.point(new Acquire());
-    const child = frame.occurrences.child(transfer);
-    const waiting = pause(frame.builder);
-    frame.emitAt(origin, new Yield(value), waiting.suspend);
-    frame.endExpression(origin);
-    frame.occurrences.endStatement(frame.builder, new Offer<Child, Pause>(child, transfer, waiting));
+    const result = offer(frame, origin, value);
+    frame.occurrences.endStatement(frame.builder, move(result));
     walk.close(frame, new Producer(), binding, deliver);
 }

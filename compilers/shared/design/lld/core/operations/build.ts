@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
-import type { QuotationId } from "../../types/formation/quotations.js";
+import type { QuoteRef } from "../../types/formation/quotations.js";
 import type { ImplicitlyCopyable } from "../../platform/core.js";
 import type { ClosureId, DeliveryId } from "../storage/key.js";
 import type { Origin } from "../storage/origin.js";
@@ -104,9 +104,9 @@ export class Join implements ImplicitlyCopyable {
 export class Quoted implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly type: TypeId;
-    readonly quotation: QuotationId;
+    readonly quotation: QuoteRef;
 
-    constructor(result: SlotId, type: TypeId, quotation: QuotationId) {
+    constructor(result: SlotId, type: TypeId, quotation: QuoteRef) {
         design();
     }
 }

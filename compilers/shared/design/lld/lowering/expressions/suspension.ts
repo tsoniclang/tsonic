@@ -3,6 +3,7 @@
  * Excludes: Rules
  */
 
+import type { Origin } from "../../core/storage/origin.js";
 import { design } from "../../design.js";
 import type { Offer } from "../../core/bodies/statements.js";
 import type { Child, Pause } from "../../core/bodies/links.js";
@@ -30,6 +31,9 @@ export function own(frame: mut<Frame>, locals: Locals): void {
 }
 
 /** [lld]
+ * Acquire the task and finish its operand before the wait. A failure at this boundary
+ * leaves the acquired task owed to the enclosing scope. A successful handoff gives the
+ * frame only the task and owners still live outside its operand.
  * Keep the task child and its suspend, resume and close points. Immediate
  * delivery and resumed delivery continue after the same evaluated prefix.
  * An operand that never delivers a task ends before the wait is formed.
@@ -39,7 +43,23 @@ export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null
 }
 
 /** [lld]
- * Require a delivered operand before recording the Yield at its pause.
+ * Begin the offer lifetime, then its nested operand. The offer retains the
+ * acquired value until acceptance or close. A normal resumption completes
+ * this offer before any enclosing sequence or traversal can fall through.
+ */
+export function beginOffer(frame: mut<Frame>): void {
+    design();
+}
+
+/** [lld] Close the operand, suspend in the offer scope, then leave that scope on resumption. */
+export function offer(frame: mut<Frame>, origin: Origin, value: Taken): Offer<Child, Pause> {
+    design();
+}
+
+/** [lld]
+ * Require a delivered operand before recording the Yield at its pause. Close the operand
+ * at Acquire for both direct and relayed offers. Any intervening failed end prevents
+ * suspension. No close or resume edge repeats an end completed at acquisition.
  * Convert the child before its transfer and attach it to that point. The producer retains
  * the offer until acceptance, including on failed delivery and close.
  */

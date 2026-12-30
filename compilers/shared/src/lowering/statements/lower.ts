@@ -118,7 +118,7 @@ import { type Enclosed, Frame, Numbers, Surroundings, type Targets } from "../fr
 import { relay, Walk } from "./iteration.js";
 import { guard, jump } from "./loops.js";
 import { split } from "./splits.js";
-import { give, own, start } from "../expressions/suspension.js";
+import { beginOffer, give, own, start } from "../expressions/suspension.js";
 import { widenInput } from "../places/unions.js";
 import { constant, install } from "../values/values.js";
 
@@ -711,7 +711,7 @@ function step(frame: mut<Frame>, rows: TypedRows, id: StatementId, names: mut<Pa
     } else if (is<Throw>(action)) {
         thrown(frame, rows, row.node, action);
     } else if (is<Yielding>(action)) {
-        frame.beginExpression();
+        beginOffer(frame);
         const value = expression(frame, rows, action.value);
         if (frame.stopped()) {
             return;
@@ -719,11 +719,11 @@ function step(frame: mut<Frame>, rows: TypedRows, id: StatementId, names: mut<Pa
         if (value === null) {
             const origin = new Origin(row.node, roleWritten);
             frame.endExpression(origin);
+            frame.endExpression(origin);
             frame.occurrences.interrupted(frame.builder, origin, frame.targets.primitive(kindNever));
             return;
         }
         const offer = give(frame, rows, row.node, action, value);
-        frame.endExpression(new Origin(row.node, roleWritten));
         frame.occurrences.endStatement(frame.builder, move(offer));
     } else if (is<Protect>(action)) {
         guarded(frame, rows, row.node, action);
