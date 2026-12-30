@@ -1,6 +1,10 @@
 /** [lld]
  * An application selected in a static input has a value family at its head.
  * Record that use as a mandatory expression with the original input domain.
+ * A formal can be declared after its use. Keep each candidate family and
+ * its type alternative until the formal's bound has a resolved identity.
+ * Finish these choices before collecting expression dependencies, also in
+ * late text. A forward declaration has the same inputs as an earlier one.
  * Nested arguments retain the formal roles of their own callable.
  * Resolve each supplied position even when the remaining arguments need equality evidence.
  * Data and work: Walk occurrences in source order and record type and value answers
