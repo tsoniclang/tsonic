@@ -525,6 +525,10 @@ attributes. No AllowUnsafeBlocks in ordinary projects. Ignore literal data
 and comments in emitted C#. Check qualified, escaped, aliased and static
 imports. Include negative controls for each forbidden family. A package
 decision never widens this ordinary-output boundary.
+The runtime file `storage/ForeignValue.cs` has the only two uses of
+UnscopedRef: `Value` and `Read` lend the inline struct for the lifetime of
+the place that holds it. The C# compiler checks this lifetime. The test
+names both lines exactly, and generated output still refuses UnscopedRef.
 
 Require zero forbidden sites in ordinary templates and generated output.
 The core decision for [part 10](10-target-access.md#approval-boundary) is restricted to a separate compiler
