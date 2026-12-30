@@ -42,8 +42,9 @@ export class CleanupPlan {
      * storageOnly EndValue by its location's root binding. Omit only
      * unretained physical duties and their dependent changes. Preserve
      * observable infallible ends, independent changes, samples and destinations.
-     * Retain the guards read by surviving conditions and unless tests,
-     * including the writes on which those guards depend. Project the samples
+     * Retain the guards read by surviving conditions, unless tests and
+     * explicit frame installations, including the writes they depend on.
+     * Removing an end cannot remove a guard read by an installation. Project the samples
      * and changes together. A change alone keeps an entry effective even
      * when its last physical action disappears. Drop a choice only when both
      * resulting arms agree. Redirect Guarded.join through omitted work
