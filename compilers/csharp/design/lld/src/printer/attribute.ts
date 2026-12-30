@@ -18,6 +18,7 @@ export class Notices {
     }
 }
 
+/** [lld] Use the numeric printer for scalar arguments in constant context. */
 export function attributes(rows: Attribute[], position: uint32 | null): string {
     design();
 }

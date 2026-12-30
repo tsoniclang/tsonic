@@ -66,6 +66,13 @@ Use static bits at specialization only. Apply section 3 to a class without a nat
 
 **Divergence.** A native diverging expression coerces to `Infallible`. If the checked call has no normal successor, emit its failure and release edges and finish the impossible success path with `unreachable!()`. A broken native promise must never lead to unchecked execution.
 
+**Floating literals.** Spell finite f32 and f64 constants from their
+selected bits with the platform decimal formatter. Preserve signed zero.
+Include a suffix for single precision and where a method receiver needs
+an explicit type. Add a decimal point to an unsuffixed integral spelling
+without an exponent. Keep the original bits for infinities, NaN payloads
+and both short formats.
+
 **Small numbers.** `numbers/small.rs` owns both encodings. Use the
 rounded bits in `Program` for a constant. Convert a runtime value from
 the exact integer or from the sign, significand and exponent of its

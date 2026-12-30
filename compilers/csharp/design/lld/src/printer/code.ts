@@ -46,7 +46,7 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
     design();
 }
 
-/** [lld] Pass the enclosing unchecked context only through compatible modular operations. Preserve its original parentheses, conversions and source site. Other operands use the normal printer. */
+/** [lld] Omit a redundant conversion on a native floating sign. Pass the enclosing unchecked context only through compatible modular operations. Preserve its original parentheses, conversions and source site. Other operands use the normal printer. */
 function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapped: boolean): string {
     design();
 }
