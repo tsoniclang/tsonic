@@ -8,7 +8,7 @@ live in [lld](lld) under the same paths as `src`. This map gives their dependenc
 ## Measurements
 
 Compare the same paths on `08d9f70d0c` and in the proposed design. Count physical
-lines including descriptions, with zero for new files. Source counts for syntax and names are measured. The other budgets estimate
+lines including descriptions, with zero for new files. Source counts for syntax, names and types are measured. The other budgets estimate
 the finished implementation. Replace estimates with measurements at completion.
 The table excludes tests, writer changes, the handbook, and common.
 
@@ -16,7 +16,7 @@ The table excludes tests, writer changes, the handbook, and common.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | syntax | 9 | 3075 | 3212 | 680 | 747 |
 | names | 8 | 3027 | 3275 | 748 | 791 |
-| types | 15 | 4217 | 5200 | 1969 | 2161 |
+| types | 15 | 4217 | 5058 | 1969 | 2173 |
 | signatures | 28 | 11880 | 13000 | 2641 | 2786 |
 | typing | 28 | 8442 | 9400 | 2552 | 2618 |
 | core | 2 | 403 | 430 | 255 | 261 |
@@ -24,7 +24,7 @@ The table excludes tests, writer changes, the handbook, and common.
 | instances | 8 | 2797 | 2850 | 721 | 730 |
 | program | 16 | 6903 | 7350 | 1950 | 1998 |
 | public | 1 | 644 | 680 | 9 | 12 |
-| Total | 118 | 43149 | 47177 | 11819 | 12407 |
+| Total | 118 | 43149 | 47035 | 11819 | 12419 |
 
 | Responsibility | Source before | LLD before | LLD after | Disposition |
 | --- | ---: | ---: | ---: | --- |
@@ -116,7 +116,7 @@ the layer of their owner, including callers whose own signatures stay fixed.
 - `names/resolution/`  `resolve-names`, `type-order`
 
 - `types/builtins/`  `open-numbers`
-- `types/domains/`  `domains`, `operators`
+- `types/domains/`  `domains`, `operators`, `operators`
 - `types/formation/`  `bounds`, `equations`, `formation`, `scalar-choices`, `static`
 - `types/relations/`  `matching`, `relations`, `requirements`, `substitution`, `type-text`
 - `types/rows/`  `environments`, `type-rows`

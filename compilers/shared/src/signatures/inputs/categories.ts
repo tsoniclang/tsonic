@@ -47,8 +47,7 @@ import {
     numeric,
 } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import { children } from "../../types/relations/substitution.js";
-import { Signature, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { children, Signature, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Annotations } from "./type-syntax.js";
 
 export class ClassRule implements ImplicitlyCopyable {

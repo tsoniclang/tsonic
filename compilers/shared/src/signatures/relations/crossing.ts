@@ -13,8 +13,7 @@ import {
     kindUnion,
     kindVoid,
 } from "../../types/domains/domains.js";
-import { children } from "../../types/relations/substitution.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { children, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { itemOf, plain } from "../inputs/categories.js";
 import type { Headers } from "../contracts/completed.js";
 import { FieldHeader } from "../types/publication.js";

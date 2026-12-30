@@ -1,0 +1,281 @@
+import { Id } from "../../src/base/identity/id.js";
+import { IdList } from "../../src/base/identity/list.js";
+import { is, move, type uint32 } from "../../src/platform/core.js";
+import { rowCount } from "../../src/platform/list.js";
+import type { Declaration } from "../../src/names/declarations/declaration.js";
+import { domainUInt8, domainUInt32 } from "../../src/names/declarations/standard.js";
+import type { Node } from "../../src/syntax/nodes/node.js";
+import { ModuleKey } from "../../src/source/project.js";
+import { Span } from "../../src/source/span.js";
+import { ProjectLimits, AnalysisLimits, EvaluationLimits, SourceLimits } from "../../src/source/limits.js";
+import { Counter } from "../../src/diagnostics/counter.js";
+import { budgetWork } from "../../src/diagnostics/dimensions.js";
+import { Reports } from "../../src/diagnostics/reports.js";
+import { Assumption, Scope, subjectOf, ConstructorInput, ValueInput } from "../../src/types/formation/bounds.js";
+import { Types } from "../../src/types/formation/formation.js";
+import { scalarChoices } from "../../src/types/formation/scalar-choices.js";
+import {
+    kindAbsence,
+    kindInt32,
+    kindInterface,
+    kindNominal,
+    kindNever,
+    kindString,
+    kindUInt8,
+} from "../../src/types/domains/domains.js";
+import { Scalar } from "../../src/types/domains/value.js";
+import { modeExact, convertingTo, NumericConversion } from "../../src/types/domains/operators.js";
+import { Request } from "../../src/types/rows/environments.js";
+import {
+    Equal,
+    Claim,
+    Either,
+    noArguments,
+    StaticCalculation,
+    TypeRange,
+    type TypeId,
+    type TypeRow,
+} from "../../src/types/rows/type-rows.js";
+import { Apart, Blocked, match, Pattern } from "../../src/types/relations/matching.js";
+import { Substitutions } from "../../src/types/relations/substitution.js";
+import { implicitCopy, offersCopy } from "../../src/types/relations/relations.js";
+
+const owner = new Id<Declaration>(0);
+const other = new Id<Declaration>(1);
+const node = new Id<Node>(2);
+const site = new Span(new ModuleKey("app", "entry", 0), 4, 5);
+
+function reports(): Reports {
+    const most: uint32 = 100000;
+    const limits = new ProjectLimits(
+        new SourceLimits(1, 0xffff_ffff, most, 100),
+        new AnalysisLimits(512, most, 100),
+        new EvaluationLimits(0, 0, 0),
+    );
+    return new Reports(limits, new Counter(budgetWork, most));
+}
+
+function one(item: TypeId): IdList<TypeRow> {
+    let items = new IdList<TypeRow>();
+    items.append(item);
+    return move(items);
+}
+
+function pair(left: TypeId, right: TypeId): IdList<TypeRow> {
+    let items = one(left);
+    items.append(right);
+    return move(items);
+}
+
+export function scopes(): boolean {
+    let types = new Types();
+    const x = types.parameter(owner, 0);
+    const integer = types.primitive(kindInt32);
+    const text = types.primitive(kindString);
+    const a = types.predicate(new Equal(integer));
+    const b = types.predicate(new Equal(text));
+    const arms = types.list(pair(a, b));
+    const either = types.predicate(new Either(arms));
+    const parent = types.bounds.enter(new Scope(owner, null));
+    const root = subjectOf(parent, x);
+    types.bounds.assume(root, new Assumption(either, node));
+    types.bounds.seal(parent);
+    const child = types.bounds.enter(new Scope(other, parent));
+    const local = subjectOf(child, x);
+    const sibling = subjectOf(types.bounds.enter(new Scope(other, parent)), x);
+    const first = types.bounds.identify(local);
+    types.bounds.assume(local, new Assumption(a, node));
+    types.bounds.assume(local, new Assumption(a, new Id<Node>(3)));
+    types.bounds.seal(child);
+    const id = types.bounds.identify(local);
+    const set = scalarChoices(types, local);
+    const inherited = scalarChoices(types, sibling);
+    return (
+        first.same(id) &&
+        rowCount(types.bounds.conditions(local)) === 2 &&
+        rowCount(types.bounds.conditions(sibling)) === 1 &&
+        rowCount(types.bounds.conditions(x)) === 0 &&
+        set !== null &&
+        set.numeric() &&
+        inherited !== null &&
+        inherited.several() &&
+        offersCopy(types, sibling, implicitCopy) &&
+        !offersCopy(types, x, implicitCopy)
+    );
+}
+
+export function equality(): boolean {
+    let types = new Types();
+    const x = types.parameter(owner, 0);
+    const term = types.predicate(new Equal(x));
+    const contract = types.nominal(other, new IdList<TypeRow>(), kindInterface);
+    const equality = types.predicate(new Equal(contract));
+    const claim = types.predicate(new Claim(contract));
+    const env = types.environment(owner, one(contract), null);
+    let work = new Substitutions(null);
+    let errors = reports();
+    const result = work.project(types, env, term, errors, site);
+    return result !== null && result.same(equality) && !result.same(claim);
+}
+
+export function partial(): boolean {
+    let types = new Types();
+    const fn = types.parameter(owner, 0);
+    const x = types.parameter(other, 1);
+    const first = types.primitive(kindInt32);
+    const last = types.primitive(kindString);
+    const entries = types.list(one(x));
+    types.bounds.declareDomain(owner, 0, new ConstructorInput(entries, new ValueInput(), null));
+    const template = types.nominal(other, pair(first, x), kindNominal);
+    const constructor = types.constructorType(other, entries, template);
+    const free = types.parameter(owner, 1);
+    const openTemplate = types.nominal(other, pair(free, x), kindNominal);
+    const open = types.constructorType(other, entries, openTemplate);
+    if (types.open(constructor) || !types.open(open) || open.same(constructor)) {
+        return false;
+    }
+    const app = types.application(fn, one(last));
+    const env = types.environment(owner, one(constructor), null);
+    let work = new Substitutions(null);
+    let errors = reports();
+    const result = work.project(types, env, app, errors, site);
+    const expected = types.nominal(other, pair(first, last), kindNominal);
+    return result !== null && result.same(expected);
+}
+
+export function nested(): boolean {
+    let types = new Types();
+    const a = types.parameter(owner, 0);
+    const b = types.parameter(other, 1);
+    const integer = types.primitive(kindInt32);
+    const text = types.primitive(kindString);
+    const pairType = types.nominal(other, pair(a, b), kindNominal);
+    const innerEntries = types.list(one(b));
+    const inner = types.constructorType(other, innerEntries, pairType);
+    const store = new Id<Declaration>(2);
+    const template = types.nominal(store, pair(a, inner), kindNominal);
+    const outerEntries = types.list(one(a));
+    const outer = types.constructorType(owner, outerEntries, template);
+    const routine = new Id<Declaration>(3);
+    const f = types.parameter(routine, 0);
+    const own = types.parameter(routine, 1);
+    types.bounds.declareDomain(routine, 0, new ConstructorInput(outerEntries, new ValueInput(), null));
+    const call = types.application(f, one(own));
+    const left = types.environment(routine, pair(outer, integer), null);
+    const right = types.environment(routine, pair(outer, text), null);
+    let work = new Substitutions(null);
+    let errors = reports();
+    const x = work.project(types, left, call, errors, site);
+    const y = work.project(types, right, call, errors, site);
+    if (x === null || y === null || x.same(y) || types.open(x) || types.open(y)) {
+        return false;
+    }
+    const first = types.constructorInfo(types.argument(x, 1));
+    const last = types.constructorInfo(types.argument(y, 1));
+    return (
+        types.open(inner) &&
+        !types.open(outer) &&
+        types.argument(first.template, 0).same(integer) &&
+        types.argument(last.template, 0).same(text) &&
+        types.argument(first.template, 1).same(b) &&
+        types.argument(last.template, 1).same(b)
+    );
+}
+
+export function terms(): boolean {
+    let types = new Types();
+    const letter = types.constant(Scalar.character(97));
+    const text = types.constant("a");
+    const first = types.constant("a\u0000b");
+    const second = types.constant("a\u0000b");
+    const input = types.constant(Scalar.typeKey(256));
+    const operands = types.list(one(input));
+    const domain = types.primitive(kindUInt8);
+    const fit = new NumericConversion(domainUInt32, domainUInt8, modeExact);
+    const cast = convertingTo(domainUInt32, domainUInt8);
+    const exact = types.computation(new StaticCalculation(fit, operands, domain));
+    const explicit = types.computation(new StaticCalculation(cast, operands, domain));
+    const again = types.computation(new StaticCalculation(cast, operands, domain));
+    const env = types.environment(owner, one(text), null);
+    types.calculations.request(new Request(explicit, env, node, site));
+    const mark = types.calculations.mark();
+    types.calculations.request(new Request(exact, env, new Id<Node>(5), site));
+    types.calculations.rewind(mark);
+    types.calculations.request(new Request(again, env, new Id<Node>(7), site));
+    const a = types.calculations.next();
+    const b = types.calculations.next();
+    const zero = types.constant(Scalar.number(domainUInt8, Scalar.typeKey(0).bits));
+    types.calculations.supply(explicit, zero);
+    const value = types.calculations.answer(again);
+    return (
+        !letter.same(text) &&
+        first.same(second) &&
+        !first.same(text) &&
+        !exact.same(explicit) &&
+        again.same(explicit) &&
+        a !== null &&
+        b !== null &&
+        a.node.same(node) &&
+        b.node.position === 7 &&
+        !types.calculations.waiting() &&
+        value !== null &&
+        value.same(zero) &&
+        types.calculations.answer(exact) === null
+    );
+}
+
+export function matches(): boolean {
+    let types = new Types();
+    let errors = reports();
+    const x = types.parameter(owner, 0);
+    const y = types.parameter(owner, 1);
+    const integer = types.primitive(kindInt32);
+    const text = types.primitive(kindString);
+    const captures = types.list(one(x));
+    const pattern = types.nominal(other, pair(x, x), kindNominal);
+    const same = types.nominal(other, pair(integer, integer), kindNominal);
+    const distinct = types.nominal(other, pair(integer, text), kindNominal);
+    const open = types.nominal(other, pair(y, integer), kindNominal);
+    const found = match(types, new Pattern(same, pattern, captures), site, errors);
+    const apart = match(types, new Pattern(distinct, pattern, captures), site, errors);
+    const blocked = match(types, new Pattern(open, pattern, captures), site, errors);
+    const recursive = match(types, new Pattern(y, open, noArguments), site, errors);
+    const contradictory = match(types, new Pattern(pattern, distinct, noArguments), site, errors);
+    return (
+        is<TypeRange>(found) &&
+        types.argument(found, 0).same(integer) &&
+        is<Apart>(apart) &&
+        is<Blocked>(blocked) &&
+        is<Apart>(recursive) &&
+        is<Apart>(contradictory)
+    );
+}
+
+export function residual(): boolean {
+    let types = new Types();
+    let errors = reports();
+    const x = types.parameter(owner, 0);
+    const absent = types.primitive(kindAbsence);
+    const integer = types.primitive(kindInt32);
+    const text = types.primitive(kindString);
+    const captures = types.list(one(x));
+    const pattern = types.union(pair(x, absent), errors, site);
+    const rest = types.union(pair(integer, text), errors, site);
+    if (pattern === null || rest === null) {
+        return false;
+    }
+    const all = types.union(pair(rest, absent), errors, site);
+    if (all === null) {
+        return false;
+    }
+    const found = match(types, new Pattern(all, pattern, captures), site, errors);
+    const empty = match(types, new Pattern(absent, pattern, captures), site, errors);
+    const missing = match(types, new Pattern(integer, pattern, captures), site, errors);
+    return (
+        is<TypeRange>(found) &&
+        types.argument(found, 0).same(rest) &&
+        is<TypeRange>(empty) &&
+        types.kind(types.argument(empty, 0)).same(kindNever) &&
+        is<Apart>(missing)
+    );
+}

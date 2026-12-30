@@ -9,8 +9,9 @@ import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindCallable, kindUnion } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import { children, sameHead } from "../../types/relations/substitution.js";
+import { sameHead } from "../../types/relations/substitution.js";
 import {
+    children,
     Application,
     PassingMode,
     Signature,

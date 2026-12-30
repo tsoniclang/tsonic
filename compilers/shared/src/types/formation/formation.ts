@@ -11,9 +11,10 @@ import type { NumericDomain, ThreadCapability, TransferCapability } from "../../
 import { move, Error, is, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { TypeBounds } from "./bounds.js";
+import { TypeBounds, ConditionInput, ConstructorInput, StaticInput } from "./bounds.js";
 import {
     kindChar,
+    kindCondition,
     kindAbsence,
     kindBoolean,
     kindArray,
@@ -34,7 +35,10 @@ import {
 } from "../domains/domains.js";
 import { Carrier, carrierKind } from "../rows/carrier.js";
 import { Calculations, Environments, type Environment } from "../rows/environments.js";
-import { ScalarSet } from "../builtins/open-numbers.js";
+import { createNames, internName, type Names } from "../../platform/names.js";
+import { Equations } from "./equations.js";
+import { NumericOperation, NumericConversion } from "../domains/operators.js";
+import type { NumericBits } from "../../platform/bits.js";
 import {
     OriginLayouts,
     ResultBindings,
@@ -47,6 +51,17 @@ import { Sequences } from "../rows/sequences.js";
 import { nameRow, type RecordNames, recordPosition, type StepId } from "../domains/steps.js";
 import {
     Application,
+    children,
+    conditionTerms,
+    singleChild,
+    Equal,
+    Claim,
+    Fields,
+    Capability,
+    Together,
+    SelectedCall,
+    type Predicate,
+    type CalculationOp,
     ClassType,
     ConstructorType,
     InterfaceType,
@@ -95,7 +110,12 @@ export class Types {
     private applications: PairIndex;
     private bitPatterns: BitIndex;
     private constants: PairIndex;
+    equations: Equations;
     calculations: Calculations;
+    private predicates: PairIndex;
+    private texts: Names;
+    private prefixes: PairIndex;
+    private computations: PairIndex;
     private qualified: Contracts;
     private signatures: PairIndex;
     private results: PairIndex;
@@ -125,7 +145,12 @@ export class Types {
         this.applications = new PairIndex();
         this.bitPatterns = new BitIndex();
         this.constants = new PairIndex();
+        this.equations = new Equations();
         this.calculations = new Calculations();
+        this.predicates = new PairIndex();
+        this.texts = createNames();
+        this.prefixes = new PairIndex();
+        this.computations = new PairIndex();
         this.qualified = new Contracts();
         this.signatures = new PairIndex();
         this.results = new PairIndex();
@@ -152,27 +177,12 @@ export class Types {
     open(type: TypeId): boolean {
         return this.at(type).open;
     }
-    scalars(type: TypeId): ScalarSet | null {
-        const shape: borrow<Type> = this.at(type).shape;
-        if (is<Variable>(shape)) {
-            return shape.asked ? null : this.bounds.numbers(shape.declaration, shape.position);
-        }
-        return ScalarSet.member(this.kind(type));
-    }
-    // Arithmetic and numeric literals require every alternative to be numeric.
-    numbers(type: TypeId): ScalarSet | null {
-        const set = this.scalars(type);
-        return set !== null && set.numeric() ? set : null;
-    }
     numericDomain(type: TypeId): NumericDomain {
         const domain = numeric(this.kind(type));
         if (domain === null) {
             throw new Error("Expected a numeric type");
         }
         return domain;
-    }
-    openNumbers(type: TypeId): ScalarSet | null {
-        return this.kind(type).numeric() ? null : this.numbers(type);
     }
     // Use the same loanless parameters as the declared layouts when projecting open types.
     arbitrary(type: TypeId): boolean {
@@ -288,67 +298,122 @@ export class Types {
         this.primitives.append(id);
         return id;
     }
-    // Each calculation belongs to one source site. Only the application supplies its value.
-    computation(this: mut<Types>, owner: DeclarationId, site: uint32, domain: TypeId): TypeId {
-        const known = this.calculations.bySite.lookup(site, domain.position);
+    condition(type: TypeId): boolean {
+        const shape = this.at(type).shape;
+        if (is<Variable>(shape)) {
+            return is<ConditionInput>(this.bounds.domain(shape.declaration, shape.position));
+        }
+        if (is<Application>(shape)) {
+            const head = this.at(shape.head).shape;
+            if (is<Variable>(head)) {
+                const input = this.bounds.domain(head.declaration, head.position);
+                return is<ConstructorInput>(input) && is<ConditionInput>(input.result);
+            }
+            return is<ConstructorType>(head) && this.condition(head.template);
+        }
+        return this.kind(type).same(kindCondition);
+    }
+
+    predicate(this: mut<Types>, condition: Predicate): TypeId {
+        let tag: uint32 = 0;
+        let key: uint32 = 0;
+        let term: TypeId | null = null;
+        let open = false;
+        let patterned = false;
+        if (is<Equal>(condition)) {
+            term = condition.expected;
+        } else if (is<Claim>(condition)) {
+            tag = 1;
+            term = condition.contract;
+        } else if (is<Fields>(condition)) {
+            tag = 2;
+            term = condition.record;
+        } else if (is<Capability>(condition)) {
+            tag = 3;
+            key = condition.declaration.id.position;
+        } else {
+            tag = is<Together>(condition) ? 4 : 5;
+            const terms = conditionTerms(condition);
+            key = terms.domain;
+            open = terms.open;
+            patterned = terms.patterned;
+        }
+        if (term !== null) {
+            key = term.position;
+            open = this.open(term);
+            patterned = this.patterned(term);
+        }
+        const index = this.count();
+        const known = this.predicates.insert(tag, key, index);
         if (known !== null) {
             return new Id<TypeRow>(known);
         }
-        let slot: uint32 = 0;
-        while (this.calculations.computations.lookup(owner.position, slot) !== null) {
-            slot += 1;
+        return this.rows.add(new TypeRow(condition, open, patterned, null));
+    }
+
+    // Zero starts a sequence. Its first word distinguishes the four operation forms.
+    private word(this: mut<Types>, prior: uint32, item: uint32): uint32 {
+        const next = this.prefixes.count() + 1;
+        return this.prefixes.insert(prior, item, next) ?? next;
+    }
+
+    private textKey(this: mut<Types>, text: string): uint32 {
+        const key = internName(this.texts, text);
+        if (key === null) {
+            throw new Error("Exhausted text identities");
         }
-        const term = this.rows.add(
-            new TypeRow(new StaticCalculation(owner, site, domain, slot, null), true, false, null),
-        );
-        this.calculations.bySite.insert(site, domain.position, term.position);
-        this.calculations.computations.insert(owner.position, slot, term.position);
-        return term;
+        return key;
     }
 
-    projected(this: mut<Types>, shape: StaticCalculation, receiver: TypeId): TypeId {
-        const term = this.computation(shape.declaration, shape.site, shape.domain);
-        const next = this.count();
-        return this.calculations.project(term, receiver, next) ?? this.rows.add(new TypeRow(shape, true, false, null));
+    private operationKey(this: mut<Types>, op: CalculationOp): uint32 {
+        if (is<SelectedCall>(op)) {
+            const start = this.word(0, 0);
+            const target = this.word(start, op.target.position);
+            const receiver = this.word(target, op.self === null ? 0 : op.self.position + 1);
+            return this.word(receiver, op.actuals.domain);
+        }
+        if (is<NumericOperation>(op)) {
+            const start = this.word(0, 1);
+            const name = this.textKey(op.operator.label);
+            const operation = this.word(start, name);
+            const domain = this.word(operation, op.domain.position);
+            const policy = this.textKey(op.policy.label);
+            return this.word(domain, policy);
+        }
+        if (is<NumericConversion>(op)) {
+            const start = this.word(0, 2);
+            const from = this.word(start, op.from.position);
+            const to = this.word(from, op.to.position);
+            const policy = this.textKey(op.policy.label);
+            return this.word(to, policy);
+        }
+        const start = this.word(0, 3);
+        return this.word(start, op.position);
     }
 
-    converted(this: mut<Types>, source: TypeId, parameter: Variable, domain: TypeId): TypeId {
-        const known = this.calculations.conversions.lookup(source.position, domain.position);
+    computation(this: mut<Types>, calculation: StaticCalculation): TypeId {
+        const operation = this.operationKey(calculation.operation);
+        const expression = this.word(operation, calculation.operands.domain);
+        const index = this.count();
+        const known = this.computations.insert(expression, calculation.domain.position, index);
         if (known !== null) {
             return new Id<TypeRow>(known);
         }
-        const shape = new StaticCalculation(
-            parameter.declaration,
-            source.position,
-            domain,
-            parameter.position,
-            parameter,
-        );
-        const term = this.rows.add(new TypeRow(shape, true, false, null));
-        this.calculations.conversions.insert(source.position, domain.position, term.position);
-        return term;
-    }
-
-    computes(): boolean {
-        return this.calculations.computations.count() !== 0;
-    }
-
-    calculation(owner: DeclarationId, slot: uint32): StaticCalculation | null {
-        const index = this.calculations.computations.lookup(owner.position, slot);
-        if (index === null) {
-            return null;
+        const op = calculation.operation;
+        let open = calculation.operands.open;
+        let patterned = calculation.operands.patterned;
+        if (is<SelectedCall>(op)) {
+            open = open || op.actuals.open || (op.self !== null && this.open(op.self));
+            patterned = patterned || op.actuals.patterned || (op.self !== null && this.patterned(op.self));
         }
-        const shape: borrow<Type> = this.at(new Id<TypeRow>(index)).shape;
-        if (!is<StaticCalculation>(shape)) {
-            throw new Error("Expected a static calculation");
-        }
-        return shape;
+        return this.rows.add(new TypeRow(calculation, open, patterned, null));
     }
 
     staticDomain(term: TypeId): TypeId | null {
-        const shape: borrow<Type> = this.at(term).shape;
+        const shape = this.at(term).shape;
         if (is<Variable>(shape)) {
-            return this.bounds.binderDomain(shape.declaration, shape.position);
+            const input = this.bounds.domain(shape.declaration, shape.position);
+            return is<StaticInput>(input) ? input.domain : null;
         }
         if (is<StaticCalculation>(shape)) {
             return shape.domain;
@@ -356,27 +421,37 @@ export class Types {
         return is<StaticValue>(shape) ? shape.domain : null;
     }
 
-    staticValue(term: TypeId): Scalar {
-        const shape: borrow<Type> = this.at(term).shape;
+    staticValue(term: TypeId): Scalar | string {
+        const shape = this.at(term).shape;
         if (!is<StaticValue>(shape)) {
             throw new Error("Not a closed static argument");
         }
-        const domain = numeric(this.kind(shape.domain));
-        return domain === null ? Scalar.logical(shape.bits.word3 === 1) : Scalar.number(domain, shape.bits);
+        const payload = shape.payload;
+        if (is<string>(payload)) {
+            return payload;
+        }
+        const kind = this.kind(shape.domain);
+        if (kind.same(kindChar)) {
+            return Scalar.character(payload.word3);
+        }
+        const domain = numeric(kind);
+        return domain === null ? Scalar.logical(payload.word3 === 1) : Scalar.number(domain, payload);
     }
 
-    constant(this: mut<Types>, value: Scalar): TypeId {
-        if (!value.kind.numeric() && !value.kind.same(kindBoolean)) {
+    constant(this: mut<Types>, value: Scalar | string): TypeId {
+        const kind = is<string>(value) ? kindString : value.kind;
+        if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindChar) && !kind.same(kindString)) {
             throw new Error("Invalid static scalar");
         }
-        const domain = this.primitive(value.kind);
-        const key = value.kind.same(kindBoolean) ? value.bits.word3 : this.bitPatterns.intern(value.bits);
+        const domain = this.primitive(kind);
+        const payload: NumericBits | string = is<string>(value) ? value : value.bits;
+        const key = is<string>(payload) ? this.textKey(payload) : this.bitPatterns.intern(payload);
         const index = this.count();
         const prior = this.constants.insert(domain.position, key, index);
         if (prior !== null) {
             return new Id<TypeRow>(prior);
         }
-        return this.rows.add(new TypeRow(new StaticValue(domain, value.bits), false, false, null));
+        return this.rows.add(new TypeRow(new StaticValue(domain, payload), false, false, null));
     }
 
     wildcard(this: mut<Types>): TypeId {
@@ -389,18 +464,77 @@ export class Types {
     constructorArity(type: TypeId): uint32 {
         const shape: borrow<Type> = this.at(type).shape;
         if (is<Variable>(shape)) {
-            return this.bounds.binderArity(shape.declaration, shape.position);
+            const input = this.bounds.domain(shape.declaration, shape.position);
+            return is<ConstructorInput>(input) ? input.entries.count : 0;
         }
-        return is<ConstructorType>(shape) ? shape.arity : 0;
+        return is<ConstructorType>(shape) ? shape.entries.count : 0;
     }
 
-    constructorType(this: mut<Types>, owner: DeclarationId, arity: uint32, template: TypeId): TypeId {
+    // Only the free variables of a constructor can hold up specialization.
+    // Nested abstractions add their own binders for the duration of that walk.
+    private free(template: TypeId, entries: TypeRange, bound: mut<PairIndex>): boolean {
+        const mark = bound.count();
+        for (let i: uint32 = 0; i < entries.count; i += 1) {
+            bound.insert(this.argument(entries, i).position, 0, 0);
+        }
+        let pending = new IdList<TypeRow>();
+        let seen = new PairIndex();
+        pending.append(template);
+        while (pending.count() !== 0) {
+            const type = pending.pop();
+            if (!this.open(type) || seen.insert(type.position, 0, 0) !== null) {
+                continue;
+            }
+            const shape = this.at(type).shape;
+            if (is<Variable | SelfType>(shape)) {
+                if (bound.lookup(type.position, 0) === null) {
+                    return true;
+                }
+                continue;
+            }
+            if (is<ConstructorType>(shape)) {
+                if (this.free(shape.template, shape.entries, bound)) {
+                    return true;
+                }
+                continue;
+            }
+            const extra = singleChild(shape);
+            if (extra !== null) {
+                pending.append(extra);
+            }
+            const range = children(shape);
+            if (range !== null) {
+                for (let i: uint32 = 0; i < range.count; i += 1) {
+                    pending.append(this.argument(range, i));
+                }
+            }
+            if (is<StaticCalculation>(shape) && is<SelectedCall>(shape.operation)) {
+                const args = shape.operation.actuals;
+                for (let i: uint32 = 0; i < args.count; i += 1) {
+                    pending.append(this.argument(args, i));
+                }
+            }
+        }
+        while (bound.count() > mark) {
+            bound.pop();
+        }
+        return false;
+    }
+
+    constructorType(this: mut<Types>, owner: DeclarationId, entries: TypeRange, template: TypeId): TypeId {
         const index = this.count();
-        const prior = this.constructors.insert(owner.position, arity, index);
+        const head = this.word(0, 4);
+        const family = this.word(head, owner.position);
+        const key = this.word(family, entries.domain);
+        const prior = this.constructors.insert(key, template.position, index);
         if (prior !== null) {
             return new Id<TypeRow>(prior);
         }
-        return this.rows.add(new TypeRow(new ConstructorType(owner, arity, template), false, false, null));
+        const shape = new ConstructorType(owner, entries, template);
+        const patterned = this.patterned(template);
+        let bound = new PairIndex();
+        const open = this.free(template, entries, bound);
+        return this.rows.add(new TypeRow(shape, open, patterned, null));
     }
 
     constructorInfo(type: TypeId): ConstructorType {
@@ -413,8 +547,7 @@ export class Types {
 
     application(this: mut<Types>, head: TypeId, argumentsList: TypeList): TypeId {
         if (
-            !is<Variable>(this.at(head).shape) ||
-            argumentsList.count() === 0 ||
+            !is<Variable | ConstructorType>(this.at(head).shape) ||
             this.constructorArity(head) !== argumentsList.count()
         ) {
             throw new Error("Invalid abstract application");
@@ -613,11 +746,16 @@ export class Types {
     }
 
     size(term: TypeId): uint32 | null {
-        if (this.open(term) || !this.kind(term).same(kindStaticValue)) {
+        const shape = this.at(term).shape;
+        if (is<StaticCalculation>(shape)) {
+            const answer = this.calculations.answer(term);
+            return answer === null ? null : this.size(answer);
+        }
+        if (!is<StaticValue>(shape)) {
             return null;
         }
         const value = this.staticValue(term);
-        if (!value.kind.same(kindUInt32)) {
+        if (is<string>(value) || !value.kind.same(kindUInt32)) {
             throw new Error("Not an extent");
         }
         return value.bits.word3;
@@ -628,7 +766,12 @@ export class Types {
         if (is<ConstructorType>(shape)) {
             return true;
         }
-        return is<StaticValue>(shape) && this.kind(shape.domain).same(kindUInt32) && shape.bits.word3 === 0;
+        return (
+            is<StaticValue>(shape) &&
+            this.kind(shape.domain).same(kindUInt32) &&
+            !is<string>(shape.payload) &&
+            shape.payload.word3 === 0
+        );
     }
     private specialized(range: TypeRange): boolean {
         if (range.patterned) {

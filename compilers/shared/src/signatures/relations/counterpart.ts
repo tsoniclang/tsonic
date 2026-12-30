@@ -9,12 +9,12 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { children } from "../../types/relations/substitution.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { LoanPath, ResultBinding } from "../../types/rows/origins.js";
 import { declaredField, type StepId } from "../../types/domains/steps.js";
 import type { Headers } from "../contracts/completed.js";
 import {
+    children,
     Application,
     ClassType,
     ConstructorType,

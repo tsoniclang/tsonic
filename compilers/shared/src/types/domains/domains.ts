@@ -120,6 +120,7 @@ export const kindNominal = new Kind(new Builtin(12));
 export const kindInterface = new Kind(new Builtin(13));
 export const kindWildcard = new Kind(new Builtin(14));
 export const kindVariable = new Kind(new Builtin(15));
+export const kindCondition = new Kind(new Builtin(17));
 export const kindApplication = new Kind(new Builtin(16));
 
 export function numeric(kind: Kind): NumericDomain | null {
@@ -184,6 +185,9 @@ export function labelOf(kind: Kind): TypeKind {
     }
     if (kind.same(kindApplication)) {
         return "Application";
+    }
+    if (kind.same(kindCondition)) {
+        return "Condition";
     }
     throw new Error("Expected a type");
 }

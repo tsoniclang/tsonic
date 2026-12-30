@@ -1,6 +1,14 @@
-import { fit } from "../formation/static.js";
+import { StaticInput, ConditionInput, ConstructorInput } from "../formation/bounds.js";
 import {
     Application,
+    ConstructorType,
+    Equal,
+    Claim,
+    Fields,
+    Together,
+    Either,
+    SelectedCall,
+    noArguments,
     ClassType,
     InterfaceType,
     LibraryType,
@@ -10,7 +18,8 @@ import {
     UnionType,
     Variable,
     StaticCalculation,
-    type Type,
+    children,
+    singleChild,
     type TypeRange,
     sameTypeId,
     type TypeId,
@@ -31,7 +40,7 @@ import type { Span } from "../../source/span.js";
 import { is, move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, popRow, rowCount, type List } from "../../platform/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { RequiredSize, type Environment } from "../rows/environments.js";
+import type { Environment } from "../rows/environments.js";
 import type { Types } from "../formation/formation.js";
 import { sized, type SubstitutionMark, type ValuePosition, type ValueRequirements } from "./requirements.js";
 
@@ -117,32 +126,6 @@ export function sameHead(types: Types, pattern: TypeId, actual: TypeId): boolean
     return is<Application>(p) && is<Application>(a) && p.head.same(a.head);
 }
 
-// The types that a type is made of. The result of a function type is not one of them.
-export function children(shape: Type): TypeRange | null {
-    if (is<Signature>(shape)) {
-        return shape.inputs;
-    }
-    if (is<UnionType>(shape)) {
-        return shape.alternatives;
-    }
-    if (is<Application>(shape)) {
-        return shape.actuals;
-    }
-    if (is<LibraryType>(shape)) {
-        return shape.actuals;
-    }
-    if (is<InterfaceType>(shape)) {
-        return shape.actuals;
-    }
-    if (is<ClassType>(shape)) {
-        return shape.actuals;
-    }
-    if (is<RecordType>(shape)) {
-        return shape.fields;
-    }
-    return null;
-}
-
 // Reuse the original constructor when mapping its children in either direction.
 export function assembledType(
     types: mut<Types>,
@@ -160,10 +143,7 @@ export function assembledType(
         return types.library(kind, items);
     }
     if (is<ClassType>(shape)) {
-        const nominal = types.nominal(shape.declaration, items, kindNominal);
-        const actuals = types.actuals(nominal);
-        types.calculations.require(shape.declaration, actuals, site);
-        return nominal;
+        return types.nominal(shape.declaration, items, kindNominal);
     }
     if (is<InterfaceType>(shape)) {
         return types.nominal(shape.declaration, items, kindInterface);
@@ -173,6 +153,10 @@ export function assembledType(
     }
     if (is<RecordType>(shape)) {
         return types.recordOf(shape.names, items);
+    }
+    if (is<Together | Either>(shape)) {
+        const terms = types.list(items);
+        return types.predicate(is<Together>(shape) ? new Together(terms) : new Either(terms));
     }
     throw new Error("Unexpected substitution target");
 }
@@ -295,10 +279,17 @@ export class Substitutions {
         if (types.kind(actual).same(kindWildcard)) {
             return true;
         }
-        if (
-            types.constructorArity(actual) !== types.bounds.binderArity(owner, slot) ||
-            !sameTypeId(types.staticDomain(actual), types.bounds.binderDomain(owner, slot))
-        ) {
+        const input = types.bounds.domain(owner, slot);
+        if (is<ConstructorInput>(input)) {
+            return types.constructorArity(actual) === input.entries.count;
+        }
+        if (is<StaticInput>(input)) {
+            return sameTypeId(types.staticDomain(actual), input.domain);
+        }
+        if (is<ConditionInput>(input)) {
+            return types.condition(actual);
+        }
+        if (types.constructorArity(actual) !== 0 || types.staticDomain(actual) !== null || types.condition(actual)) {
             return false;
         }
         if (this.obligations === null) {
@@ -428,13 +419,30 @@ export class Substitutions {
             return false;
         }
         const target = types.constructorInfo(head);
-        if (!this.validate(types, target.declaration, argumentsList, reports, site)) {
+        if (types.equations.at(target.declaration, 0) !== null) {
+            const application = types.application(head, argumentsList);
+            this.cache.insert(context.scope, type.position, application.position);
+            return true;
+        }
+        if (!reports.admitWork(chargeSubstitution, target.entries.count, site)) {
             return false;
         }
-        if (!reports.admitWork(chargeSubstitution, 1, site)) {
-            return false;
+        // A partial application leaves holes in a declaration's original order.
+        // Fixed positions already occur in the template and remain untouched.
+        let actuals = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < target.entries.count; i += 1) {
+            const entry = types.variable(types.argument(target.entries, i));
+            const argument = argumentsList.at(i);
+            if (!this.accepts(types, entry, argument, reports, site)) {
+                return false;
+            }
+            while (actuals.count() < entry.position) {
+                const slot = actuals.count();
+                actuals.append(types.parameter(target.declaration, slot));
+            }
+            actuals.append(argument);
         }
-        const environment = types.environment(target.declaration, argumentsList, null);
+        const environment = types.environment(target.declaration, actuals, null);
         const source = new Visit(environment, target.template);
         appendRow<Step>(pending, new Resume(visit, source));
         appendRow<Step>(pending, source);
@@ -451,6 +459,22 @@ export class Substitutions {
         const type = step.target.type;
         const scope = step.target.context.scope;
         const shape = types.at(type).shape;
+        if (is<Equal>(shape)) {
+            const expected = mapped(this.cache, scope, shape.expected);
+            return types.predicate(new Equal(expected));
+        }
+        if (is<Claim>(shape)) {
+            const contract = mapped(this.cache, scope, shape.contract);
+            return types.predicate(new Claim(contract));
+        }
+        if (is<Fields>(shape)) {
+            const record = mapped(this.cache, scope, shape.record);
+            return types.predicate(new Fields(record));
+        }
+        if (is<ConstructorType>(shape)) {
+            const template = mapped(this.cache, scope, shape.template);
+            return types.constructorType(shape.declaration, shape.entries, template);
+        }
         const width = step.parts.count;
         if (is<Signature>(shape)) {
             let parameters = new ParameterList();
@@ -469,55 +493,28 @@ export class Substitutions {
             this.items.append(mapped(this.cache, scope, child));
         }
         if (is<StaticCalculation>(shape)) {
-            const owner = types.nominal(shape.declaration, this.items, kindNominal);
-            const actuals = types.actuals(owner);
-            return this.memberSize(types, shape, actuals, site, reports);
+            const operands = types.list(this.items);
+            const op = shape.operation;
+            let operation = op;
+            if (is<SelectedCall>(op)) {
+                const receiver = op.self === null ? null : mapped(this.cache, scope, op.self);
+                this.items.clear();
+                for (let i: uint32 = 0; i < op.actuals.count; i += 1) {
+                    this.items.append(mapped(this.cache, scope, types.argument(op.actuals, i)));
+                }
+                const actuals = types.list(this.items);
+                operation = new SelectedCall(op.target, receiver, actuals);
+            }
+            const result = types.computation(new StaticCalculation(operation, operands, shape.domain));
+            return types.calculations.answer(result) ?? result;
         }
         return assembledType(types, type, this.items, reports, site);
     }
 
-    // An open receiver carries its own arguments. A closed one needs the declaration's value before fitting.
-    private memberSize(
-        this: mut<Substitutions>,
-        types: mut<Types>,
-        shape: StaticCalculation,
-        actuals: TypeRange,
-        site: Span,
-        reports: mut<Reports>,
-    ): TypeId | null {
-        if (actuals.open) {
-            this.items.clear();
-            let original = true;
-            for (let i: uint32 = 0; i < actuals.count; i += 1) {
-                const argument = types.argument(actuals, i);
-                const parameter = types.parameterAt(shape.declaration, i);
-                if (parameter === null || !argument.same(parameter)) {
-                    original = false;
-                }
-                this.items.append(argument);
-            }
-            if (original) {
-                return types.computation(shape.declaration, shape.site, shape.domain);
-            }
-            const owner = types.nominal(shape.declaration, this.items, kindNominal);
-            return types.projected(shape, owner);
+    private descend(types: Types, context: Environment, range: TypeRange, pending: mut<List<Step>>): void {
+        for (let end = range.count; end > 0; end -= 1) {
+            appendRow<Step>(pending, new Visit(context, types.argument(range, end - 1)));
         }
-        const term = types.calculations.calculated(shape.site, null, actuals.domain);
-        if (term !== null) {
-            const input = types.calculations.input(shape.site);
-            const before = reports.findingCount();
-            const value = fit(types, term, shape.domain, input ?? site, reports);
-            if (value === null && input !== null) {
-                let places = createList<Span>();
-                appendRow(places, site);
-                reports.attachRequests(before, move(places));
-            }
-            return value;
-        }
-        if (reports.suspend()) {
-            types.calculations.pending = new RequiredSize(shape.site, actuals, site);
-        }
-        return null;
     }
 
     private visit(
@@ -531,54 +528,35 @@ export class Substitutions {
         const type = target.type;
         const context = target.context;
         const shape = types.at(type).shape;
-        const receiver = is<StaticCalculation>(shape) ? types.calculations.receiver(type) : null;
-        const parts = receiver === null ? children(shape) : types.actuals(receiver);
-        if (parts !== null) {
-            if (!reports.admitWork(chargeSubstitution, parts.count, site)) {
+        const parts = children(shape);
+        const bound = is<ConstructorType>(shape) && shape.declaration.same(context.owner) && !context.asked;
+        const extra = bound ? null : singleChild(shape);
+        const op = is<StaticCalculation>(shape) ? shape.operation : null;
+        const actuals = is<SelectedCall>(op) ? op.actuals : noArguments;
+        if (parts !== null || extra !== null) {
+            const range = parts ?? noArguments;
+            const work = range.count + actuals.count;
+            if (!reports.admitWork(chargeSubstitution, extra === null ? work : work + 1, site)) {
                 return false;
             }
-            appendRow<Step>(pending, new Rebuild(target, parts));
-            const extra = is<Signature>(shape) ? shape.result : is<Application>(shape) ? shape.head : null;
+            appendRow<Step>(pending, new Rebuild(target, range));
             if (extra !== null) {
-                if (!reports.admitWork(chargeSubstitution, 1, site)) {
-                    return false;
-                }
                 appendRow<Step>(pending, new Visit(context, extra));
             }
-            for (let end = parts.count; end > 0; end -= 1) {
-                appendRow<Step>(pending, new Visit(context, types.argument(parts, end - 1)));
-            }
+            this.descend(types, context, actuals, pending);
+            this.descend(types, context, range, pending);
             return true;
         }
         let image = type;
-        if (is<StaticCalculation>(shape) && shape.parameter !== null) {
-            const variable = shape.parameter;
-            if (!context.local && variable.declaration.same(context.owner) && variable.asked === context.asked) {
-                const actual = types.substitutionArgument(context, variable.position);
-                const result = fit(types, actual, shape.domain, site, reports);
-                if (result === null) {
-                    return false;
-                }
-                image = result;
-            }
-        } else if (context.local) {
-            if (is<StaticCalculation>(shape) && shape.declaration.same(context.owner) && shape.slot < context.count) {
-                image = types.substitutionArgument(context, shape.slot);
-            }
-        } else if (
-            is<StaticCalculation>(shape) &&
-            shape.declaration.same(context.owner) &&
-            !context.asked &&
-            types.calculations.associated(shape.site)
-        ) {
-            const value = this.memberSize(types, shape, context.actuals, site, reports);
-            if (value === null) {
-                return false;
-            }
-            image = value;
-        } else if (is<SelfType>(shape) && context.self !== null && shape.owner.same(context.owner)) {
+        if (is<SelfType>(shape) && context.self !== null && shape.owner.same(context.owner)) {
             image = context.self;
-        } else if (is<Variable>(shape) && shape.declaration.same(context.owner) && shape.asked === context.asked) {
+        } else if (
+            is<Variable>(shape) &&
+            !context.local &&
+            shape.declaration.same(context.owner) &&
+            shape.asked === context.asked &&
+            shape.position < context.count
+        ) {
             image = types.substitutionArgument(context, shape.position);
         }
         this.cache.insert(context.scope, type.position, image.position);

@@ -4,11 +4,13 @@ import { issueCONST03, issueKIND03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
+import { modeExact, NumericConversion } from "../domains/operators.js";
+import { IdList } from "../../base/identity/list.js";
 import { fitInteger } from "../domains/arithmetic.js";
 import { floating, numeric } from "../domains/domains.js";
 import { whole } from "../domains/integers.js";
 import { Scalar } from "../domains/value.js";
-import { StaticCalculation, Variable, type TypeId } from "../rows/type-rows.js";
+import { StaticCalculation, StaticValue, type TypeId, type TypeRow } from "../rows/type-rows.js";
 import type { Types } from "./formation.js";
 
 // A static input is fitted by value, after the calculation in its own domain.
@@ -29,20 +31,18 @@ export function fit(
         reports.report(Finding.plain(issueKIND03, site, null));
         return null;
     }
-    const shape = types.at(term).shape;
-    if (domain !== null && is<Variable>(shape)) {
-        return types.converted(term, shape, domain);
+    if (domain !== null && !is<StaticValue>(types.at(term).shape)) {
+        let operands = new IdList<TypeRow>();
+        operands.append(term);
+        const range = types.list(operands);
+        const operation = new NumericConversion(from, to, modeExact);
+        return types.computation(new StaticCalculation(operation, range, domain));
     }
-    if (domain !== null && is<StaticCalculation>(shape)) {
-        return shape.parameter === null
-            ? types.computation(shape.declaration, shape.site, domain)
-            : types.converted(term, shape.parameter, domain);
-    }
-    if (types.open(term)) {
+    const value = types.staticValue(term);
+    if (is<string>(value)) {
         reports.report(Finding.plain(issueKIND03, site, null));
         return null;
     }
-    const value = types.staticValue(term);
     const bits = fitInteger(value.bits, from, to);
     if (bits !== null) {
         return types.constant(Scalar.number(to, bits));

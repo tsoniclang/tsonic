@@ -299,12 +299,7 @@ export class Components {
 }
 export class TypeBounds {
     private constructor();
-    declareTransfer(
-        this: mut<TypeBounds>,
-        owner: DeclarationId,
-        slot: uint32 | null,
-        capability: TransferCapability,
-    ): void;
+    declareTransfer(this: mut<TypeBounds>, owner: DeclarationId, capability: TransferCapability): void;
 }
 export class TransferCapability {
     private constructor();

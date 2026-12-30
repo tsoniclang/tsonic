@@ -13,8 +13,8 @@ import { DeclaredType, Family, firstSource } from "../../names/declarations/symb
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
-import { children } from "../../types/relations/substitution.js";
 import {
+    children,
     Application,
     ClassType,
     ConstructorType,

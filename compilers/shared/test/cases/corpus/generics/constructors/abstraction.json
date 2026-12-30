@@ -161,6 +161,24 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "The inner constructor captures the outer entry without capturing the caller's own parameter of the same name.",
+      "cases": [
+        {
+          "name": "nested-captured-entry",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
     }
   ]
 }

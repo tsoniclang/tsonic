@@ -97,7 +97,7 @@ test("a record can be copied as all its fields can", () => {
         number = types.primitive(kindInt32),
         text = types.primitive(kindString);
     const owner = new DeclarationId(0);
-    types.bounds.declareTransfer(owner, null, explicitCopy.grant);
+    types.bounds.declareTransfer(owner, explicitCopy.grant);
     const handle = types.nominal(owner, listOf(), kindNominal),
         list = types.library(kindList, listOf(number));
     const plain = recordOf(types, ["a", number], ["b", text]);
