@@ -22,13 +22,13 @@ import {
     StatementRef,
     samePoint,
 } from "@core/bodies/structure";
-import type { borrow, mut, owned, uint32 } from "@platform/core";
+import type { mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 
 import type { Block } from "../../tree/block.js";
-import { Assign, Declare, Finish, Hold, type Resume, type Statement } from "../../tree/statement.js";
+import { Assign, Declare, Finish, Hold, Storage, type Resume, type Statement } from "../../tree/statement.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
@@ -66,6 +66,7 @@ export class Frame {
     private pending: IdList<Statement>;
     private choices: uint32;
     private reservations: IdList<Statement>;
+    private guardedSaves: PairIndex;
     private direct: PairIndex;
     private flags: PairIndex;
     private parts: PairIndex;
@@ -151,6 +152,7 @@ export class Frame {
         this.pending = new IdList<Statement>();
         this.choices = 0;
         this.reservations = new IdList<Statement>();
+        this.guardedSaves = new PairIndex();
         this.direct = new PairIndex();
         this.flags = new PairIndex();
         this.parts = new PairIndex();
@@ -256,18 +258,24 @@ export class Frame {
     openChoice(this: mut<Frame>): void {
         this.choices += 1;
     }
-    saveOwner(this: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): ExpressionId {
+    guardedSave(id: BindingRef): boolean {
+        return this.guardedSaves.lookup(id.position, 0) !== null;
+    }
+    saveOwner(this: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): void {
         const name = this.name(id);
-        if (this.choices === 0 || this.tree.bindings.at(name).manual) {
+        if (this.choices === 0) {
             this.statement(new Hold(name, value));
-        } else {
-            const parameter = new Parameter(name, this.type(page, id));
-            const declaration = this.tree.addStatement(new Declare(parameter), false);
-            this.reservations.append(declaration);
-            // The declaration is evaluated afresh on each visit to the choice.
-            this.pending.append(this.tree.addStatement(new Assign(name, value), false));
+            return;
         }
-        return this.local(id);
+        const parameter = new Parameter(name, this.type(page, id));
+        if (this.tree.bindings.at(name).manual) {
+            this.guardedSaves.insert(id.position, 0, 1);
+            this.reservations.append(this.tree.addStatement(new Storage(parameter, false), false));
+        } else {
+            this.reservations.append(this.tree.addStatement(new Declare(parameter), false));
+        }
+        // The declaration is evaluated afresh on each visit to the choice.
+        this.pending.append(this.tree.addStatement(new Assign(name, value), false));
     }
     closeChoice(this: mut<Frame>): void {
         this.choices -= 1;

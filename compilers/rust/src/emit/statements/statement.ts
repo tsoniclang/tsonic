@@ -296,7 +296,7 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
             const name = frame.name(binding);
             frame.tree.markWrite(name);
         }
-        if (dynamic && binding !== null) {
+        if ((dynamic || skipped !== null) && binding !== null) {
             const param = new Parameter(frame.name(binding), frame.type(page, binding));
             frame.statement(new Local(param));
         }

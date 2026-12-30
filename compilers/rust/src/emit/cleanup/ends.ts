@@ -19,7 +19,6 @@ import type { Frame } from "../frame/frame.js";
 import type { End } from "@program/targets/control/cleanup";
 import type { Change } from "@program/targets/control/events";
 import type { List } from "@platform/list";
-import type { SourceSite } from "@program/rows/program";
 
 export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndFailure, input: CleanupInput): void {
     if (is<EndValue>(end)) {

@@ -364,3 +364,54 @@ export async function run(n: int32): Task<int32> {
         { runAll },
     );
 });
+
+test("a boxed interface and its read parameter preserve a loan stored by the implementor", async () => {
+    const declarations = `class Row {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+interface Shape { size(): int32; }
+class Square implements Shape {
+    row: borrow<Row, row>;
+    constructor(row: Row) { this.row = row; }
+    size(): int32 { return this.row.n; }
+}
+function size(shape: Shape): int32 { return shape.size(); }`;
+    await runSet(
+        engine(),
+        [
+            {
+                name: "local borrowed object",
+                source: `${declarations}
+export function run(): int32 {
+    const row = new Row(4);
+    const value: Shape = new Square(row);
+    return size(value);
+}`,
+                calls: [{ call: "run", gives: 4 }],
+            },
+            {
+                name: "result containing a borrowed object",
+                source: `${declarations}
+class Plain implements Shape {
+    constructor() {}
+    size(): int32 { return 2; }
+}
+function make(plain: boolean, row: Row): Shape {
+    if (plain) return new Plain();
+    return new Square(row);
+}
+export function run(plain: boolean): int32 {
+    const row = new Row(4);
+    const value = make(plain, row);
+    return size(value);
+}`,
+                calls: [
+                    { call: "run", with: [true], gives: 2 },
+                    { call: "run", with: [false], gives: 4 },
+                ],
+            },
+        ],
+        { runAll },
+    );
+});

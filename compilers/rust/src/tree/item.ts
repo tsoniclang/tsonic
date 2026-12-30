@@ -402,8 +402,10 @@ export class Trait implements ImplicitlyCopyable {
 
     send: boolean;
     sync: boolean;
+    lifetime: boolean;
     constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd) {
         this.parents = null;
+        this.lifetime = false;
         this.send = false;
         this.sync = false;
         this.name = name;

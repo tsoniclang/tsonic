@@ -62,7 +62,6 @@ import {
     Element,
     Load,
     Matches,
-    type VariantPath,
     type Expression,
     FunctionValue as Arrow,
     Captured,
@@ -206,7 +205,12 @@ function finishUse(
             saved.mode.owned() &&
             saved.storage.conditional &&
             pointer(page.program, saved.type, use.mode, page.layout);
-        delivered = saveOwner ? frame.saveOwner(page, temporary, actual) : save(frame, page, temporary, actual);
+        if (saveOwner) {
+            frame.saveOwner(page, temporary, actual);
+            delivered = ownerValue(frame, temporary, false, use.mode.mutable());
+        } else {
+            delivered = save(frame, page, temporary, actual);
+        }
     }
     if (conversion !== null) {
         if (temporary === null) {
@@ -700,7 +704,10 @@ function writeFunctionValue(
     }
     let fields = new IdList<Initializer>();
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
-        const capture = operand(frame, page, rowAt(node.captures, i));
+        const use = rowAt(node.captures, i);
+        const slot = rowAt(page.layout.selection.environment(target), i);
+        const supplied = operand(frame, page, use);
+        const capture = deliverUnion(frame, page, use, supplied, slot.type);
         const value = captureSlot(page.layout.selection, target, i) ? frame.expression(new Optional(capture)) : capture;
         fields.append(frame.tree.initializers.add(new Initializer(localField(i), value)));
     }

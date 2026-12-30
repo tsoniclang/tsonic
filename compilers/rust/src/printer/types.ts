@@ -25,15 +25,15 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     printType(out, tree, row.type);
 }
 
-function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32): void {
+function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32, bound: boolean): void {
     if (extent === 0) {
         out.text("tsonic_runtime::Empty<");
-        printType(out, tree, element);
+        renderType(out, tree, element, bound);
         out.text(">");
         return;
     }
     out.text("[");
-    printType(out, tree, element);
+    renderType(out, tree, element, bound);
     out.text("; ");
     out.text(decimal(extent));
     out.text("]");
@@ -47,7 +47,19 @@ export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: bool
     const inner = type.inner;
     const extent = type.extent;
     if (extent !== null && inner !== null) {
-        return arrayType(out, tree, tree.types.at(inner), extent);
+        return arrayType(out, tree, tree.types.at(inner), extent, bound);
+    }
+    if ((type.name === "boxed-object" || type.name === "read-object") && inner !== null) {
+        const box = type.name === "boxed-object";
+        out.text(box ? "::std::boxed::Box<dyn " : "(dyn ");
+        renderType(out, tree, tree.types.at(inner), false);
+        if (type.lifetime) {
+            out.text(bound ? " + 'a" : " + '_");
+        } else if (!box) {
+            out.text(" + 'static");
+        }
+        out.text(box ? ">" : ")");
+        return;
     }
     if (type.name === "once" && inner !== null) {
         out.text("impl FnOnce() -> ");
@@ -76,7 +88,7 @@ export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: bool
         const target = tree.types.at(inner).inner;
         out.text(type.name === "optional-ref" ? "Option<&" : "Option<&'a ");
         if (target !== null) {
-            printType(out, tree, tree.types.at(target));
+            renderType(out, tree, tree.types.at(target), type.name === "optional-bound");
         }
         out.text(">");
         return;
@@ -568,17 +580,8 @@ export function published(tree: Tree, name: string): string {
     for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
         const row = tree.publicNames.row(i);
         const path = concat("crate::tsonic_types::", row.target);
-        if (name === concat("::std::boxed::Box<dyn ", concat(path, ">"))) {
-            return concat("::std::boxed::Box<dyn crate::types::", concat(row.name, ">"));
-        }
         if (name === path) {
             return concat("crate::types::", row.name);
-        }
-        if (name === concat("dyn ", path)) {
-            return concat("dyn crate::types::", row.name);
-        }
-        if (name === concat("(dyn ", concat(path, " + 'static)"))) {
-            return concat("(dyn crate::types::", concat(row.name, " + 'static)"));
         }
     }
     return name;

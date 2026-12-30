@@ -11,7 +11,7 @@ import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import type { Work } from "@program/targets/control/cleanup";
 import type { Departure } from "@program/targets/control/events";
-import { is, type uint32 } from "@platform/core";
+import { is } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Guarded, Install } from "@program/targets/control/cleanup";
 import { Branch } from "../../tree/statement.js";

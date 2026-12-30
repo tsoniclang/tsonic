@@ -18,7 +18,7 @@ import { jobAt } from "../operations/job.js";
 import { Id } from "@base/identity/id";
 import { rowCount, rowAt } from "@platform/list";
 import { is, Error, type uint32 } from "@platform/core";
-import { type InstanceKey, type ExternalKey, type ClosureKey, type ClosureId } from "@core/storage/key";
+import { type InstanceKey, type ClosureKey, type ClosureId } from "@core/storage/key";
 import { MachineTarget, ReplaceValue, ListAction, listPush, listInsert } from "@core/operations/machine";
 import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
 import {
@@ -44,7 +44,7 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 
 import type { Call } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
-import type { Expression as SelectedExpression, Invocation } from "@program/targets/control/bodies";
+import type { Invocation } from "@program/targets/control/bodies";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 

@@ -31,8 +31,8 @@ export function pointer(program: Program, type: TypeId, mode: PassingMode, layou
     return !kind.same(kindAbsence) && !kind.numeric() && !kind.same(kindChar) && !kind.same(kindBoolean);
 }
 
-export function viewAddress(program: Program, layout: Layout, type: TypeId): boolean {
-    if (layout.sliced(type)) {
+export function viewAddress(program: Program, layout: Layout | null, type: TypeId): boolean {
+    if (layout !== null && layout.sliced(type)) {
         return true;
     }
     if (!program.types.kind(type).same(kindUnion)) {
@@ -43,7 +43,7 @@ export function viewAddress(program: Program, layout: Layout, type: TypeId): boo
         if (absence(program, part)) {
             continue;
         }
-        if (layout.sliced(part) || pointer(program, part, readPassing, layout)) {
+        if ((layout !== null && layout.sliced(part)) || pointer(program, part, readPassing, layout)) {
             return true;
         }
     }

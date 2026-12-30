@@ -55,7 +55,7 @@ export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, w
     const slot = frame.name(root);
     const home = frame.tree.receiverUse(slot, take, write);
     const binding = frame.tree.bindings.at(slot);
-    if (!binding.manual || (binding.local === null && binding.capture === null)) {
+    if (!binding.manual || (binding.local === null && binding.capture === null && !frame.guardedSave(root))) {
         return home;
     }
     const selected = frame.expression(new Method(home, take ? "take" : write ? "as_mut" : "as_ref"));
@@ -323,12 +323,20 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         // carries only loans and scalars.
         return value;
     }
-    const observed = frame.tree.isReference(value) && is<CopyValue>(use.access) ? frame.tree.dereference(value) : value;
+    const callLoan =
+        is<CopyValue>(use.access) &&
+        is<Call<Use, Invocation>>(kind) &&
+        storedView(page, use) &&
+        pointer(page.program, expression.type, readPassing, page.layout);
+    const observed =
+        callLoan || (frame.tree.isReference(value) && is<CopyValue>(use.access))
+            ? frame.tree.dereference(value)
+            : value;
     if (
         is<CopyValue>(use.access) &&
-        (!use.last || is<Global>(frame.tree.expressions.at(observed))) &&
+        (callLoan || !use.last || is<Global>(frame.tree.expressions.at(observed))) &&
         !page.layout.bitwise(page.body.expression(use.expression).type) &&
-        use.place !== null
+        (use.place !== null || callLoan)
     ) {
         return frame.expression(new Cloned(observed));
     }

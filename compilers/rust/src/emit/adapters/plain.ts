@@ -2,14 +2,12 @@ import { type SelectedBody, Host, Task, AsyncSequence, SequenceBody } from "@pro
 import type { Selection } from "@program/targets/control/select";
 import { bodyExecutor, externalExecutor, valueExecutor } from "../../layout/driver.js";
 import { Arity } from "../../tree/type.js";
-import type { BodyForm } from "@core/bodies/function";
-import type { TypeId } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { CallableConstant } from "@core/storage/constant";
 import type { InstanceKey } from "@core/storage/key";
 import type { Forms } from "../types/typing.js";
-import { Instance, type Closure } from "@core/bodies/function";
-import { is, type borrow, type uint32 } from "@platform/core";
+import { Instance } from "@core/bodies/function";
+import { is, type borrow } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { concat } from "../../platform/format.js";
 import { routinePath } from "../../selection/members.js";

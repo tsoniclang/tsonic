@@ -111,6 +111,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
     let finish = new TraitEnd(false, plan.throws(id), walk, false, forms.layout.releaseExecutor(id));
     finish.group = plan.group(id);
     let declaration = new Trait(viewName(id), null, declared, finish);
+    declaration.lifetime = forms.layout.lifetime(id);
     declaration.send = forms.program.threadQualified(id, sendable);
     declaration.sync = forms.program.threadQualified(id, shareable);
     let parents = new IdList<string>();

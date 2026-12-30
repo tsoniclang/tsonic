@@ -7,7 +7,7 @@ import { rowCount, rowAt } from "@platform/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import { pointer } from "./loan.js";
+import { pointer, viewAddress } from "./loan.js";
 import type { ClosureId } from "@core/storage/key";
 
 import type { Selection } from "@program/targets/control/select";
@@ -116,6 +116,7 @@ export class Environments {
                 }
                 if (
                     pointer(program, capture.type, capture.content, null) ||
+                    (capture.content.read() && viewAddress(program, null, capture.type)) ||
                     selected.facts.contents.containsLoan(capture.type)
                 ) {
                     this.scope(number, true);

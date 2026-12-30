@@ -25,7 +25,6 @@ import { sealRoutine, needsFrame } from "./routine.js";
 
 import type { mut, uint32 } from "@platform/core";
 import type { Domain } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/control/select";
 import { Refusal } from "@program/targets/refusal";
 import type { Routine } from "../tree/routine.js";
 import type { Link } from "./frame/link.js";

@@ -51,10 +51,11 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const outputType = is<Task>(body.form) ? page.program.types.argument(result.type, 0) : result.type;
     const origins = page.program.types.binding(result.origins);
     const bound =
-        origins.count() !== 0 &&
-        (pointer(page.program, outputType, result.mode, page.layout) ||
-            page.layout.lifetime(outputType) ||
-            (result.mode.read() && viewAddress(page.program, page.layout, outputType)));
+        (result.mode.owned() && page.layout.lifetime(outputType)) ||
+        (origins.count() !== 0 &&
+            (pointer(page.program, outputType, result.mode, page.layout) ||
+                page.layout.lifetime(outputType) ||
+                (result.mode.read() && viewAddress(page.program, page.layout, outputType))));
     const output = contentType(frame.tree, forms, outputType, result.mode, bound);
     if (output === null) {
         return internal("selected result representation", body.definition.site);
