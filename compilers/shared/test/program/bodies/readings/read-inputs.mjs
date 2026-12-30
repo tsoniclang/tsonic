@@ -37,7 +37,7 @@ function stableSources(api) {
     for (const name of ["read", "other", "later", "receiver", "replaced", "moved", "value"]) {
         const source = types + "export function run(): int32 { " + programs[name][0] + " }";
         const result = selection(api, { library: true, source }, "run");
-        const body = api.textBody(result, "run", null);
+        const body = api.textBody(result, name === "value" ? "apply" : "run", null);
         const argumentsOfCalls = body.rows.expressions
             .filter(row => api.variantExpression(row.kind) === "Call")
             .flatMap(row => row.kind.value.inputs);
@@ -53,6 +53,14 @@ function stableSources(api) {
                 reads.map(input => input.sourceUnchanged),
                 [true, true, false],
             );
+        } else if (name === "replaced") {
+            // The old p needs a save. The scalar read from fresh(p) is already after that replacement.
+            const [prior, current] = body.rows.expressions
+                .filter(row => api.variantExpression(row.kind) === "Call")
+                .find(row => row.kind.value.inputs.length === 2).kind.value.inputs;
+            assert.ok(prior.save);
+            assert.equal(prior.sourceUnchanged, false);
+            assert.deepEqual(stable, [current]);
         } else {
             assert.equal(stable.length, 0, name);
         }
