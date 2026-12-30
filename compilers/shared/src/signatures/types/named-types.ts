@@ -41,7 +41,7 @@ import { type NodeId } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Types } from "../../types/formation/formation.js";
-import { Kinds } from "../inputs/kinds.js";
+import { Kinds, omissions } from "../inputs/kinds.js";
 import { inputPosition, lentPosition, sized } from "../../types/relations/requirements.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { closeOrigins } from "../inputs/origin-paths.js";
@@ -142,7 +142,10 @@ export class ConstructorHead {
         if (entries.count() === 0) {
             return null;
         }
-        if (argumentsList !== null && !substitutions.complete(types, owner, actuals, reports, site)) {
+        if (
+            argumentsList !== null &&
+            !substitutions.complete(types, omissions(this.syntax, owner), actuals, reports, site)
+        ) {
             return null;
         }
         const bound = types.environment(owner, actuals, null);
@@ -491,16 +494,9 @@ export class NamedTypes {
             }
             return null;
         }
-        if (supplied > required || supplied < least) {
-            reports.report(
-                Finding.difference(
-                    issueSIG03,
-                    syntax.span(node),
-                    declared,
-                    supplied < least ? least : required,
-                    supplied,
-                ),
-            );
+        const pattern = supplied > 0 && bindings.wildcardOwner(syntax.child(node, 1)) !== null;
+        if (supplied > required || (supplied < required && (pattern || binder !== null))) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(node), declared, required, supplied));
             return null;
         }
         const template = value ?? this.annotations.get(bindingSite);
@@ -553,27 +549,13 @@ export class NamedTypes {
         }
         const source = typeSource(target);
         if (open) {
-            const count = typeParameterCount(syntax, source.site);
-            const least = requiredCount(syntax, source.site);
-            if (supplied < least || supplied > count) {
-                reports.report(
-                    Finding.difference(
-                        issueSIG03,
-                        site,
-                        syntax.span(this.bindings.nameNode(source.owner)),
-                        supplied < least ? least : count,
-                        supplied,
-                    ),
-                );
-                return null;
-            }
             if (this.substitutions.bind(types, source.owner, this.items, reports, site) === null) {
                 return null;
             }
             const named = new ConstructorHead(syntax, source, template);
             return named.abstract(types, this.substitutions, this.items, reports, site);
         }
-        if (!this.substitutions.complete(types, source.owner, this.items, reports, site)) {
+        if (!this.substitutions.complete(types, omissions(syntax, source.owner), this.items, reports, site)) {
             return null;
         }
         const bound = this.substitutions.bind(types, source.owner, this.items, reports, site);

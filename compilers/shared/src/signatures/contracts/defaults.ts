@@ -33,7 +33,7 @@ export function expectDefaults(bindings: Bindings, order: List<TypeStep>, types:
     }
     for (let position: uint32 = 0; position < rowCount(order); position += 1) {
         const step = rowAt(order, position);
-        const list = step.defaults ? typeParameters(syntax, bindings.definition(step.declaration)) : null;
+        const list = step.completion ? typeParameters(syntax, bindings.definition(step.declaration)) : null;
         for (let slot: uint32 = 0; list !== null && slot < syntax.childCount(list); slot += 1) {
             const binder = syntax.child(list, slot);
             const written = defaultOf(syntax, binder);

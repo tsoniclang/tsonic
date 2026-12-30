@@ -1,3 +1,4 @@
+import type { Omitted } from "../../types/relations/substitution.js";
 import { ConstructorHead } from "../types/named-types.js";
 import { subjectOf, subjectScope, subjectType, type ScopeId, type Subject } from "../../types/formation/bounds.js";
 import type { OperatorUse, OperatorEvidence } from "./contracts.js";
@@ -195,14 +196,8 @@ export class Headers {
     }
 
     // Puts the default types behind the arguments that a use writes. False if one of them has a finding.
-    complete(
-        this: mut<Headers>,
-        declaration: DeclarationId,
-        actuals: mut<TypeList>,
-        reports: mut<Reports>,
-        site: Span,
-    ): boolean {
-        return this.formation.substitutions.complete(this.table, declaration, actuals, reports, site);
+    complete(this: mut<Headers>, inputs: Omitted, actuals: mut<TypeList>, reports: mut<Reports>, site: Span): boolean {
+        return this.formation.substitutions.complete(this.table, inputs, actuals, reports, site);
     }
 
     actuals(this: mut<Headers>, syntax: Syntax, application: Application, reports: mut<Reports>): TypeList | null {

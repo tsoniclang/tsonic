@@ -1,3 +1,4 @@
+import { Omitted } from "../../types/relations/substitution.js";
 import { isStaticLiteral } from "./static.js";
 import type { Annotations } from "./type-syntax.js";
 import {
@@ -25,10 +26,10 @@ import {
     boundCount,
     entriesOf,
     nextBinder,
-    requiredOf,
+    requiredCount,
     writtenCount,
 } from "../../names/bindings/arguments.js";
-import { typeParameters, headOf } from "../../names/bindings/inputs.js";
+import { typeParameterCount, typeParameters, headOf } from "../../names/bindings/inputs.js";
 import { StaticInput } from "../../names/declarations/symbol.js";
 import { issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
 import { Id } from "../../base/identity/id.js";
@@ -36,7 +37,7 @@ import { chargeHeaders, chargeLiteral } from "../../diagnostics/dimensions.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { kindVariable } from "../../types/domains/domains.js";
 import { appendRow, createList, type List } from "../../platform/list.js";
-import { type DeclarationId } from "../../names/declarations/declaration.js";
+import { type DeclarationId, definitionName } from "../../names/declarations/declaration.js";
 import { type NodeId, type Node } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
@@ -95,6 +96,16 @@ class DeclarationInputs {
         this.owner = owner;
         this.next = next;
     }
+}
+
+export function omissions(syntax: Syntax, owner: DeclarationId): Omitted {
+    const source = syntax.definition(owner.position);
+    return new Omitted(
+        owner,
+        typeParameterCount(syntax, source),
+        requiredCount(syntax, source),
+        syntax.span(definitionName(syntax, source)),
+    );
 }
 
 // The arguments of a type parameter for a type constructor, as in `F<X>`.
@@ -331,7 +342,7 @@ export class Kinds {
             throw new Error("Missing kind parameters");
         }
         const count = writtenCount(syntax, target);
-        if (count > syntax.childCount(parameters) || count < requiredOf(syntax, parameters)) {
+        if (count > syntax.childCount(parameters)) {
             return true;
         }
         appendRow<Application | ConstructorUse>(this.applications, new Application(owner, target, null));

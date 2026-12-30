@@ -14,7 +14,7 @@ import {
 } from "../../platform/core.js";
 import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { Contract as Aggregate } from "../../syntax/nodes/declaration.js";
-import { requiredCount, writtenCount } from "../../names/bindings/arguments.js";
+import { writtenCount } from "../../names/bindings/arguments.js";
 import { typeParameterCount, headOf } from "../../names/bindings/inputs.js";
 import { type TypeId, type TypeRow, type TypeList } from "../../types/rows/type-rows.js";
 import { typeSource } from "../../names/declarations/symbol.js";
@@ -326,14 +326,13 @@ export class Contracts {
         const site = syntax.span(claim);
         const arity = typeParameterCount(syntax, typeSource(role).site);
         const count = writtenCount(syntax, claim);
-        const least = requiredCount(syntax, typeSource(role).site);
         if (count !== 0 && arity === 0) {
             return reports.report(
                 Finding.difference(issueSIG04, syntax.span(head), declared, "TypeConstructor", "Type"),
             );
         }
-        if (count > arity || count < least) {
-            return reports.report(Finding.difference(issueSIG03, site, declared, count < least ? least : arity, count));
+        if (count > arity) {
+            return reports.report(Finding.difference(issueSIG03, site, declared, arity, count));
         }
         const self = receiver;
         let argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);

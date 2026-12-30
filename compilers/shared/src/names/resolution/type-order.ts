@@ -69,14 +69,14 @@ export class ConstructorPlaces {
     }
 }
 
-// The constraints of a declaration and the target of an alias, or the default types of its parameters.
+// The head and domains of a declaration, followed by its conditions and defaults.
 export class TypeStep implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
-    readonly defaults: boolean;
+    readonly completion: boolean;
 
-    constructor(declaration: DeclarationId, defaults: boolean) {
+    constructor(declaration: DeclarationId, completion: boolean) {
         this.declaration = declaration;
-        this.defaults = defaults;
+        this.completion = completion;
     }
 }
 
@@ -88,7 +88,7 @@ const refused: uint32 = 3;
 
 function indexOf(step: TypeStep): uint32 {
     const first = step.declaration.position * 2;
-    return step.defaults ? first + 1 : first;
+    return step.completion ? first + 1 : first;
 }
 
 // Enumerate only the annotations needed to form this declaration. A reference
@@ -107,7 +107,7 @@ class Dependencies {
         const data = syntax.production(definition);
         this.step = step;
         this.parameters = typeParameters(syntax, definition);
-        this.alias = is<TypeAlias>(data) && !step.defaults ? data.target.of(definition) : null;
+        this.alias = is<TypeAlias>(data) && !step.completion ? data.target.of(definition) : null;
         this.parameter = this.parameters === null ? 0 : this.parameters.position;
         this.position = 0;
         this.end = 0;
@@ -123,12 +123,9 @@ class Dependencies {
                 break;
             }
             this.parameter = binder.position + 1;
-            if (this.step.defaults) {
-                const written = defaultOf(syntax, binder);
-                if (written !== null) {
-                    return written;
-                }
-                continue;
+            if (this.step.completion) {
+                this.parameter = syntax.subtreeEnd(binder);
+                return binder;
             }
             const bound = bindings.staticBound(binder);
             if (bound !== null && syntax.childCount(bound) === 2) {
@@ -177,17 +174,18 @@ function needed(syntax: Syntax, definition: NodeId): boolean {
     return is<TypeAlias>(syntax.production(definition)) || typeParameters(syntax, definition) !== null;
 }
 
-function hasDefaults(syntax: Syntax, definition: NodeId): boolean {
+function hasCompletion(syntax: Syntax, definition: NodeId): boolean {
     const list = typeParameters(syntax, definition);
     for (let slot: uint32 = 0; list !== null && slot < syntax.childCount(list); slot += 1) {
-        if (defaultOf(syntax, syntax.child(list, slot)) !== null) {
+        const binder = syntax.child(list, slot);
+        if (defaultOf(syntax, binder) !== null || boundCount(syntax, binder) !== 0) {
             return true;
         }
     }
     return false;
 }
 
-// The defaults on a circle are not in the order. An alias on one is, because a finding does not end the check.
+// Completion steps on a circle are not in the order. An alias on one is, because a finding does not end the check.
 export function typeOrder(bindings: Bindings, reports: mut<Reports>): List<TypeStep> | null {
     const syntax = bindings.syntax();
     if (reports.stopped()) {
@@ -204,7 +202,7 @@ export function typeOrder(bindings: Bindings, reports: mut<Reports>): List<TypeS
         if (
             states.at(index) !== notVisited ||
             !needed(syntax, definition) ||
-            (start.defaults && !hasDefaults(syntax, definition))
+            (start.completion && !hasCompletion(syntax, definition))
         ) {
             continue;
         }
@@ -215,7 +213,7 @@ export function typeOrder(bindings: Bindings, reports: mut<Reports>): List<TypeS
             const from = frame.step;
             const base = indexOf(new TypeStep(from.declaration, false));
             // The defaults of a declaration can mention the declaration itself.
-            if (from.defaults && states.at(base) === notVisited) {
+            if (from.completion && states.at(base) === notVisited) {
                 states.replace(base, onPath);
                 appendRow(path, move(frame));
                 appendRow(path, new Dependencies(new TypeStep(from.declaration, false), syntax));
@@ -241,10 +239,10 @@ export function typeOrder(bindings: Bindings, reports: mut<Reports>): List<TypeS
             if (!is<DeclaredType>(binding) || !needed(syntax, binding.site)) {
                 continue;
             }
-            // Even a partial application needs the target before it can use its defaults.
+            // A short application can need both an equality and a default.
             const head = new TypeStep(binding.owner, false);
             const target =
-                partial && states.at(indexOf(head)) !== onPath && hasDefaults(syntax, binding.site)
+                partial && states.at(indexOf(head)) !== onPath && hasCompletion(syntax, binding.site)
                     ? new TypeStep(binding.owner, true)
                     : head;
             const status = states.at(indexOf(target));
@@ -267,7 +265,7 @@ export function typeOrder(bindings: Bindings, reports: mut<Reports>): List<TypeS
 function refuse(path: List<Dependencies>, target: TypeStep, states: mut<Uint32Vector>): void {
     for (let index = rowCount(path); index > 0; index -= 1) {
         const step = rowAt(path, index - 1).step;
-        if (step.defaults) {
+        if (step.completion) {
             states.replace(indexOf(step), refused);
         }
         if (indexOf(step) === indexOf(target)) {

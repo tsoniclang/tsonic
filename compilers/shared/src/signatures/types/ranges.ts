@@ -70,7 +70,7 @@ import type { NodeId, Node } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Types } from "../../types/formation/formation.js";
-import { Kinds } from "../inputs/kinds.js";
+import { Kinds, omissions } from "../inputs/kinds.js";
 import {
     inputPosition,
     lentPosition,
@@ -401,20 +401,13 @@ export class Ranges {
                     }
                     args.append(item);
                 }
-                const arity = bindings.typeCount(target.owner);
-                if (args.count() > arity) {
-                    reports.report(
-                        Finding.difference(
-                            issueSIG03,
-                            syntax.span(node),
-                            syntax.span(bindings.nameNode(target.owner)),
-                            arity,
-                            args.count(),
-                        ),
-                    );
+                const inputs = omissions(syntax, target.owner);
+                const at = syntax.span(node);
+                if (args.count() > inputs.count) {
+                    reports.report(Finding.difference(issueSIG03, at, inputs.declared, inputs.count, args.count()));
                     return null;
                 }
-                if (!this.substitutions.complete(types, target.owner, args, reports, syntax.span(node))) {
+                if (!this.substitutions.complete(types, inputs, args, reports, at)) {
                     return null;
                 }
                 const claim = types.nominal(target.owner, args, kindInterface);

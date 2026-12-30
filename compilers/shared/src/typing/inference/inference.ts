@@ -1,3 +1,4 @@
+import { determined } from "../../types/relations/substitution.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -8,7 +9,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { typeParameters } from "../../names/bindings/inputs.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, exchangeRow, type List, rowAt, rowCount, popRow } from "../../platform/list.js";
+import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -16,10 +17,6 @@ import { kindCallable, kindUnion, hasElements, kindSlice } from "../../types/dom
 import { type Subject, type SubjectId, subjectScope, subjectType } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 import {
-    Equal,
-    Either,
-    Together,
-    conditionTerms,
     ownedPassing,
     ParameterList,
     PassingMode,
@@ -95,57 +92,6 @@ export class ReadyArrow {
         this.pattern = pattern;
         this.body = move(body);
     }
-}
-
-// A conjunction can determine its subject with any equality. An
-// alternative must determine the same subject along every path.
-class EqualityStep implements ImplicitlyCopyable {
-    readonly term: TypeId;
-    readonly fold: boolean;
-
-    constructor(term: TypeId, fold: boolean) {
-        this.term = term;
-        this.fold = fold;
-    }
-}
-
-function determined(types: Types, predicate: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
-    let pending = createList<EqualityStep>();
-    let answers = createList<TypeId | null>();
-    appendRow(pending, new EqualityStep(predicate, false));
-    while (rowCount(pending) !== 0) {
-        const step = popRow(pending);
-        const shape = types.at(step.term).shape;
-        if (!is<Together | Either>(shape)) {
-            appendRow<TypeId | null>(answers, is<Equal>(shape) ? shape.expected : null);
-            continue;
-        }
-        const parts = conditionTerms(shape);
-        if (!step.fold) {
-            if (!reports.admitWork(chargeCandidate, parts.count, site)) {
-                return null;
-            }
-            appendRow(pending, new EqualityStep(step.term, true));
-            for (let i: uint32 = 0; i < parts.count; i += 1) {
-                appendRow(pending, new EqualityStep(types.argument(parts, i), false));
-            }
-            continue;
-        }
-        let result: TypeId | null = null;
-        let conflict = false;
-        for (let i: uint32 = 0; i < parts.count; i += 1) {
-            const term: TypeId | null = popRow(answers);
-            if (term === null) {
-                conflict = conflict || is<Either>(shape);
-            } else if (result !== null && !result.same(term)) {
-                conflict = true;
-            } else {
-                result = term;
-            }
-        }
-        appendRow<TypeId | null>(answers, conflict ? null : result);
-    }
-    return popRow(answers);
 }
 
 export class Inference {

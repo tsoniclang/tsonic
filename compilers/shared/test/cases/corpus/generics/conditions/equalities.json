@@ -4,17 +4,24 @@
       "rule": "An omitted ordinary type argument is filled by an equality constraint on a written parameter.",
       "cases": [
         {
-          "name": "equality-fills-omitted-type-argument",
-          "library": true,
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 7
-            }
-          ]
+          "name": "equality-fills-omitted-type-argument", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "forward-chain-omitted-trailing", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "unresolved-cycle-sig03", "library": true,
+          "refused": [{"code": "SIG03", "at": "Cycle<int32>", "start": 54, "end": 66, "related": [{"at": "Cycle", "start": 5, "end": 10}]}]
+        },
+        {
+          "name": "explicit-wrong-v-bound01", "library": true,
+          "refused": [{"code": "BOUND01", "at": "string", "start": 54, "end": 60, "related": [{"at": "V extends X", "start": 14, "end": 25}]}]
+        },
+        {
+          "name": "default-w-supplies-omitted-v", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },

@@ -185,8 +185,11 @@ export class HeaderTasks {
         for (let position: uint32 = 0; position < rowCount(order); position += 1) {
             const step = rowAt(order, position);
             const id = step.declaration;
-            if (step.defaults) {
-                if (!this.inputs.defaults(bindings, id, reports)) {
+            if (step.completion) {
+                if (
+                    !this.signatures.declareConditions(bindings, id, this.table, reports) ||
+                    !this.inputs.defaults(bindings, id, reports)
+                ) {
                     return false;
                 }
                 if (
@@ -210,12 +213,6 @@ export class HeaderTasks {
                 return false;
             }
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) {
-                return false;
-            }
-        }
-        for (let position: uint32 = 0; position < bindings.count(); position += 1) {
-            const id = bindings.declarationAt(position);
-            if (!this.signatures.declareConditions(bindings, id, this.table, reports)) {
                 return false;
             }
         }

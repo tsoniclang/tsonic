@@ -56,7 +56,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
-import { Application, Kinds } from "../inputs/kinds.js";
+import { Application, Kinds, omissions } from "../inputs/kinds.js";
 import { lentPosition, storagePosition, ValueRequirements } from "../../types/relations/requirements.js";
 import type { Declarations } from "./publication.js";
 import { Substitutions } from "../../types/relations/substitution.js";
@@ -818,7 +818,8 @@ export class SignatureFormation {
                 argumentsList.append(actual);
             }
         }
-        return owner === null || this.substitutions.complete(types, owner, argumentsList, reports, syntax.span(claim))
+        return owner === null ||
+            this.substitutions.complete(types, omissions(syntax, owner), argumentsList, reports, syntax.span(claim))
             ? move(argumentsList)
             : null;
     }

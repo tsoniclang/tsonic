@@ -47,7 +47,7 @@ import type { CoreDeclaration } from "../declarations/core.js";
 import { nameId, spelling, type Declaration, type DeclarationId, pointed } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
 import { distinctFields, namesFields } from "../declarations/fields.js";
-import { boundCount, requiredOf } from "../bindings/arguments.js";
+import { boundCount } from "../bindings/arguments.js";
 import { moduleReceiver, parameters, typeNames, typeParameters } from "../bindings/inputs.js";
 import type { Links } from "../modules/links.js";
 import { TypeScopes } from "../bindings/heads.js";
@@ -218,11 +218,7 @@ export class Resolver {
         offset: uint32,
     ): void {
         const count = this.names.syntax.childCount(list);
-        if (
-            formal !== null &&
-            (count > this.names.syntax.childCount(formal) + offset ||
-                count < requiredOf(this.names.syntax, formal) + offset)
-        ) {
+        if (formal !== null && count > this.names.syntax.childCount(formal) + offset) {
             return;
         }
         for (let index = offset; index < count; index += 1) {

@@ -8,7 +8,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { SignatureFormation } from "../types/annotations.js";
-import type { Application } from "../inputs/kinds.js";
+import { type Application, omissions } from "../inputs/kinds.js";
 
 // Domain entries are declaration parameters, not consecutive hole indices.
 // Keep fixed inputs of a partially applied nominal head in the substitution.
@@ -88,7 +88,13 @@ export function actualsOf(
         }
         actuals.append(actual);
     }
-    return formation.substitutions.complete(types, owner, actuals, reports, syntax.span(application.target))
+    return formation.substitutions.complete(
+        types,
+        omissions(syntax, owner),
+        actuals,
+        reports,
+        syntax.span(application.target),
+    )
         ? move(actuals)
         : null;
 }

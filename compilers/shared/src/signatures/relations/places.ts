@@ -1,3 +1,4 @@
+import { omissions } from "../inputs/kinds.js";
 // The parts of the result of an external operation, in the order in which its declaration writes them. An alias is opened at
 // each use. Nothing is counted in a closed type, where two parts can have become one.
 import { chargeHeaders } from "../../diagnostics/dimensions.js";
@@ -181,7 +182,7 @@ class Reader {
             }
             actuals.append(actual);
         }
-        if (!headers.complete(target.owner, actuals, reports, this.site)) {
+        if (!headers.complete(omissions(syntax, target.owner), actuals, reports, this.site)) {
             return false;
         }
         const environment = headers.editTypes().environment(target.owner, actuals, null);

@@ -37,7 +37,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { projectedBinding, ResultProjection } from "./origin-projection.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
-import { issueSIG10 } from "../../diagnostics/codes.js";
+import { issueSIG03, issueSIG10 } from "../../diagnostics/codes.js";
 import { kindInterface, kindNominal, kindVariable, kindWildcard } from "../domains/domains.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -53,11 +53,118 @@ import {
     type owned,
     type uint32,
 } from "../../platform/core.js";
-import { appendRow, createList, popRow, rowCount, type List } from "../../platform/list.js";
+import { appendRow, createList, popRow, rowCount, rowAt, type List } from "../../platform/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Environment } from "../rows/environments.js";
 import type { Types } from "../formation/formation.js";
 import { sized, type SubstitutionMark, type ValuePosition, type ValueRequirements } from "./requirements.js";
+
+export class Omitted implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly count: uint32;
+    readonly required: uint32;
+    readonly declared: Span;
+
+    constructor(owner: DeclarationId, count: uint32, required: uint32, declared: Span) {
+        this.owner = owner;
+        this.count = count;
+        this.required = required;
+        this.declared = declared;
+    }
+}
+
+// A conjunction can determine its subject with any equality. An
+// alternative must determine the same subject along every path.
+class EqualityStep implements ImplicitlyCopyable {
+    readonly term: TypeId;
+    readonly fold: boolean;
+
+    constructor(term: TypeId, fold: boolean) {
+        this.term = term;
+        this.fold = fold;
+    }
+}
+
+export function determined(types: Types, predicate: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+    let pending = createList<EqualityStep>();
+    let answers = createList<TypeId | null>();
+    appendRow(pending, new EqualityStep(predicate, false));
+    while (rowCount(pending) !== 0) {
+        const step = popRow(pending);
+        const shape = types.at(step.term).shape;
+        if (!is<Together | Either>(shape)) {
+            appendRow<TypeId | null>(answers, is<Equal>(shape) ? shape.expected : null);
+            continue;
+        }
+        const parts = conditionTerms(shape);
+        if (!step.fold) {
+            if (!reports.admitWork(chargeSubstitution, parts.count, site)) {
+                return null;
+            }
+            appendRow(pending, new EqualityStep(step.term, true));
+            for (let i: uint32 = 0; i < parts.count; i += 1) {
+                appendRow(pending, new EqualityStep(types.argument(parts, i), false));
+            }
+            continue;
+        }
+        let result: TypeId | null = null;
+        let conflict = false;
+        for (let i: uint32 = 0; i < parts.count; i += 1) {
+            const term: TypeId | null = popRow(answers);
+            if (term === null) {
+                conflict = conflict || is<Either>(shape);
+            } else if (result !== null && !result.same(term)) {
+                conflict = true;
+            } else {
+                result = term;
+            }
+        }
+        appendRow<TypeId | null>(answers, conflict ? null : result);
+    }
+    return popRow(answers);
+}
+
+// Decide readiness on the declaration template, before caller terms are
+// substituted. A caller can itself mention parameters of the same owner.
+function ready(types: Types, scope: Environment, term: TypeId, reports: mut<Reports>, site: Span): boolean {
+    let work = new IdList<TypeRow>();
+    let seen = new PairIndex();
+    work.append(term);
+    while (work.count() !== 0) {
+        const id = work.pop();
+        if (!types.open(id) || seen.insert(id.position, 0, 0) !== null) {
+            continue;
+        }
+        if (!reports.admitWork(chargeSubstitution, 1, site)) {
+            return false;
+        }
+        const shape = types.at(id).shape;
+        if (is<Variable>(shape) && shape.declaration.same(scope.owner) && shape.position < scope.actuals.count) {
+            const actual = types.argument(scope.actuals, shape.position);
+            if (types.kind(actual).same(kindWildcard)) {
+                return false;
+            }
+            continue;
+        }
+        const single = singleChild(shape);
+        if (single !== null) {
+            work.append(single);
+        }
+        const parts = children(shape);
+        if (parts !== null) {
+            for (let i: uint32 = 0; i < parts.count; i += 1) {
+                work.append(types.argument(parts, i));
+            }
+        }
+        if (is<StaticCalculation>(shape) && is<SelectedCall>(shape.operation)) {
+            const actuals = shape.operation.actuals;
+            for (let i: uint32 = 0; i < actuals.count; i += 1) {
+                work.append(types.argument(actuals, i));
+            }
+        }
+    }
+    return true;
+}
 
 export class Renaming implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -540,26 +647,79 @@ export class Substitutions {
         return types.environment(owner, actuals, null);
     }
 
-    // Puts the defaults behind the arguments that a use writes. False if one of them has a finding.
+    private solution(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        scope: Environment,
+        slot: uint32,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        const formal = types.parameterAt(scope.owner, slot);
+        if (formal === null) {
+            return null;
+        }
+        const count = rowCount(types.bounds.conditions(formal));
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const test: TypeId = rowAt(types.bounds.conditions(formal), i).predicate;
+            const candidate = determined(types, test, site, reports) ?? test;
+            if (!ready(types, scope, candidate, reports, site)) {
+                continue;
+            }
+            const value = this.project(types, scope, candidate, reports, site);
+            if (value === null) {
+                return null;
+            }
+            const answer = candidate.same(test) ? determined(types, value, site, reports) : value;
+            if (answer !== null) {
+                return answer;
+            }
+        }
+        const fallback = types.bounds.defaultType(scope.owner, slot);
+        return fallback !== null && ready(types, scope, fallback, reports, site)
+            ? this.project(types, scope, fallback, reports, site)
+            : null;
+    }
+
     complete(
         this: mut<Substitutions>,
         types: mut<Types>,
-        owner: DeclarationId,
+        inputs: Omitted,
         actuals: mut<TypeList>,
         reports: mut<Reports>,
         site: Span,
     ): boolean {
-        while (types.bounds.hasDefault(owner, actuals.count())) {
-            const template = types.bounds.defaultType(owner, actuals.count());
-            if (template === null) {
+        const first = actuals.count();
+        if (first >= inputs.count) {
+            return true;
+        }
+        const hole = types.wildcard();
+        while (actuals.count() < inputs.count) {
+            actuals.append(hole);
+        }
+        let left = inputs.count - first;
+        while (left !== 0) {
+            const before = left;
+            if (!reports.admitWork(chargeSubstitution, inputs.count - first, site)) {
                 return false;
             }
-            const environment = types.environment(owner, actuals, null);
-            const type = this.project(types, environment, template, reports, site);
-            if (type === null) {
+            for (let slot = first; slot < inputs.count; slot += 1) {
+                if (!actuals.at(slot).same(hole)) {
+                    continue;
+                }
+                const scope = types.environment(inputs.owner, actuals, null);
+                const answer = this.solution(types, scope, slot, reports, site);
+                if (answer !== null && !answer.same(hole)) {
+                    actuals.replace(slot, answer);
+                    left -= 1;
+                }
+            }
+            if (left === before) {
+                if (first < inputs.required && !reports.stopped()) {
+                    reports.report(Finding.difference(issueSIG03, site, inputs.declared, inputs.required, first));
+                }
                 return false;
             }
-            actuals.append(type);
         }
         return true;
     }

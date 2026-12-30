@@ -26,7 +26,7 @@ import {
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { requiredCount } from "../../names/bindings/arguments.js";
+import { omissions } from "../../signatures/inputs/kinds.js";
 import { typeParameterCount, typeParameters, parameters } from "../../names/bindings/inputs.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
@@ -126,21 +126,11 @@ export class WrittenArguments implements ImplicitlyCopyable {
         const syntax = context.bindings.syntax();
         const expected = typeParameterCount(syntax, context.bindings.definition(this.declaration));
         const count = syntax.childCount(this.supplied) - this.first;
-        const least: uint32 =
-            this.first === 0 ? 0 : requiredCount(syntax, context.bindings.definition(this.declaration));
-        if (count <= expected && count >= least) {
+        if (count <= expected) {
             return true;
         }
         const declared = syntax.span(context.bindings.nameNode(this.declaration));
-        reports.report(
-            Finding.difference(
-                issueSIG03,
-                syntax.span(this.supplied),
-                declared,
-                count < least ? least : expected,
-                count,
-            ),
-        );
+        reports.report(Finding.difference(issueSIG03, syntax.span(this.supplied), declared, expected, count));
         return false;
     }
 
@@ -192,7 +182,7 @@ export class WrittenArguments implements ImplicitlyCopyable {
             return move(actuals);
         }
         const site = context.bindings.syntax().span(this.supplied);
-        if (!context.headers.complete(this.declaration, actuals, reports, site)) {
+        if (!context.headers.complete(omissions(syntax, this.declaration), actuals, reports, site)) {
             return null;
         }
         const scope = context.headers.bind(this.declaration, actuals, reports, site);
