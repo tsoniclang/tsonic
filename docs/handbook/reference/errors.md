@@ -175,7 +175,7 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `ATTR03` | Use constant arguments that select one signature and a unique name for each C symbol. |
 | `CONST01` | State a type so that inferring it no longer depends on itself. |
 | `CONST02` | Break the dependency between unfinished constant values. |
-| `CONST03` | Use a calculation and result the compiler can [evaluate](../compile-time/comptime.md). |
+| `CONST03` | Use a calculation and result the compiler can [evaluate](../compile-time/comptime.md). For an integer result outside its type, choose a larger type or [wrapping](../basics/arithmetic.md#overflow-in-constants). |
 | `CONST04` | Check the reported failure in the required calculation. |
 | `AST01` | Inspect the type or expression during compilation. |
 | `AST02` | Choose a type supported by [type inspection](../compile-time/ast.md). |
