@@ -1,7 +1,7 @@
-import { checkRest, parameterList, staticRequirement } from "../inputs/type-syntax.js";
+import { checkRest, parameterList } from "../inputs/type-syntax.js";
 import { noSource } from "../inputs/origins.js";
 import { fit } from "../../types/formation/static.js";
-import { routineRequirement, routineMethod, contractInterface } from "../../syntax/tokens/declaration-roles.js";
+import { routineMethod, contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { is, move, Error, type origins, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Headers, Members } from "../contracts/completed.js";
 import {
@@ -41,7 +41,6 @@ import {
     type TypeId,
     type TypeList,
     type TypeRow,
-    type PassingMode,
 } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -75,6 +74,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { Types } from "../../types/formation/formation.js";
 import {
     ConstantAnswer,
+    conditionPart,
     defaultPart,
     domainPart,
     Failed,
@@ -170,7 +170,9 @@ export class HeaderTasks {
             const id = step.declaration;
             if (step.completion) {
                 if (
-                    !this.signatures.declareConditions(bindings, id, this.table, reports) ||
+                    !this.inputs.conditions(bindings, id, reports) ||
+                    (!this.inputs.waitsForConditions(id) &&
+                        !this.signatures.declareConditions(bindings, id, this.table, reports)) ||
                     !this.inputs.defaults(bindings, id, reports)
                 ) {
                     return false;
@@ -449,7 +451,7 @@ export class HeaderTasks {
             const input = this.table.input(type, this.table.parameterCount(type) - 1);
             checkRest(syntax, definition, this.table, input, reports);
         }
-        const receiver = is<Routine>(data) ? this.receiverOf(bindings, id, data) : null;
+        const receiver = this.signatures.annotations.receiver(bindings, definition);
         let external: RulesId | null = null;
         if (
             is<Routine>(data) &&
@@ -482,16 +484,6 @@ export class HeaderTasks {
         return !reports.stopped();
     }
 
-    // The access of `this`. Null for a function without it.
-    private receiverOf(bindings: Bindings, id: DeclarationId, data: Routine): PassingMode | null {
-        const syntax = bindings.syntax();
-        const role = data.modifiers.role;
-        return role.same(routineMethod) ||
-            (role.same(routineRequirement) && !staticRequirement(bindings, bindings.definition(id)))
-            ? this.signatures.annotations.receiverAccess(syntax, syntax.definition(id.position))
-            : null;
-    }
-
     // A function that does not write its result. Without a value in a `return` the result is known at once.
     private unwritten(
         this: mut<HeaderTasks>,
@@ -514,7 +506,7 @@ export class HeaderTasks {
                 return !reports.stopped();
             }
         }
-        const receiver = this.receiverOf(bindings, id, data);
+        const receiver = this.signatures.annotations.receiver(bindings, definition);
         this.rows.open(new OpenFunction(id, receiver, move(inputs)));
         if (inferred(syntax, bindings.definition(id))) {
             return true;
@@ -622,6 +614,12 @@ export class HeaderTasks {
         const id = subject.declaration;
         if (subject.part.same(domainPart)) {
             return this.signatures.declareKinds(bindings, id, this.table, reports);
+        }
+        if (subject.part.same(conditionPart)) {
+            return (
+                this.signatures.declareConditions(bindings, id, this.table, reports) &&
+                this.signatures.sealDeclaration(bindings, id, this.table, reports)
+            );
         }
         if (subject.part.same(defaultPart)) {
             return formDefaults(bindings, id, this.table, this.signatures, reports);

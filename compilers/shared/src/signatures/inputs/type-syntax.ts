@@ -211,6 +211,18 @@ export class Annotations {
         return readPassing;
     }
 
+    receiver(bindings: Bindings, definition: NodeId): PassingMode | null {
+        const syntax = bindings.syntax();
+        const data = syntax.production(definition);
+        if (!is<Routine>(data)) {
+            return null;
+        }
+        const role = data.modifiers.role;
+        return role.same(routineMethod) || (role.same(routineRequirement) && !staticRequirement(bindings, definition))
+            ? this.receiverAccess(syntax, definition)
+            : null;
+    }
+
     receiverAccess(syntax: Syntax, definition: NodeId): PassingMode {
         const data = syntax.production(definition);
         if (
@@ -319,12 +331,7 @@ export function callable(
     if (items === null) {
         return null;
     }
-    const receiver =
-        is<Routine>(data) &&
-        (data.modifiers.role.same(routineMethod) ||
-            (data.modifiers.role.same(routineRequirement) && !staticRequirement(bindings, node)))
-            ? annotations.receiverAccess(syntax, node)
-            : null;
+    const receiver = annotations.receiver(bindings, node);
     const origins = new CallableOrigins(node, owner, receiver, items, result);
     const binding = resultBinding(bindings, types, annotations.loans, origins, reports);
     if (binding === null) {

@@ -31,7 +31,9 @@ import {
     writtenCount,
 } from "../../names/bindings/arguments.js";
 import { typeParameterCount, typeParameters, headOf } from "../../names/bindings/inputs.js";
-import { StaticInput } from "../../names/declarations/symbol.js";
+import { Routine } from "../../syntax/nodes/declaration.js";
+import { routineRequirement } from "../../syntax/tokens/declaration-roles.js";
+import { StaticInput, TypeBinder } from "../../names/declarations/symbol.js";
 import { issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
 import { Id } from "../../base/identity/id.js";
 import { chargeHeaders, chargeLiteral } from "../../diagnostics/dimensions.js";
@@ -109,8 +111,8 @@ function ungrouped(syntax: Syntax, written: NodeId): NodeId {
 
 export function declareBound(
     syntax: Syntax,
-    types: mut<Types>,
-    formal: TypeId,
+    types: Types,
+    facts: mut<List<Assumption>>,
     fact: Assumption,
     reports: mut<Reports>,
 ): boolean {
@@ -120,7 +122,7 @@ export function declareBound(
         const part: Assumption = popRow(pending);
         const shape = types.at(part.predicate).shape;
         if (!is<Together>(shape)) {
-            types.bounds.assume(formal, part);
+            appendRow(facts, part);
             continue;
         }
         const terms = shape.terms;
@@ -135,6 +137,31 @@ export function declareBound(
         }
     }
     return true;
+}
+
+// A requirement constrains just the result formal of its binary slot.
+export function binaryResult(bindings: Bindings, id: DeclarationId, types: mut<Types>): void {
+    const group = bindings.operatorMethod(id);
+    if (group === null || group.slot.operation === null) {
+        return;
+    }
+    const syntax = bindings.syntax();
+    const method = bindings.definition(id);
+    const routine = syntax.production(method);
+    const owner = bindings.parent(id);
+    if (
+        owner === null ||
+        !is<Routine>(routine) ||
+        !routine.modifiers.role.same(routineRequirement) ||
+        routine.result === null
+    ) {
+        return;
+    }
+    const result = ungrouped(syntax, routine.result.of(method));
+    const binder = bindings.sourceType(result);
+    if (is<TypeBinder>(binder) && binder.declaration.owner.same(owner)) {
+        types.layouts.declareLoanless(owner, binder.position);
+    }
 }
 
 export function omissions(syntax: Syntax, owner: DeclarationId): Omitted {

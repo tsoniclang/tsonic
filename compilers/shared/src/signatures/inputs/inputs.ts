@@ -6,7 +6,7 @@ import { Identifier } from "../../syntax/nodes/production.js";
 import { TypeAlias, ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { evaluated } from "../../names/declarations/destructuring.js";
 import { bodyOf } from "../../names/bindings/locals.js";
-import { defaultOf, nextBinder } from "../../names/bindings/arguments.js";
+import { boundAt, boundCount, defaultOf, nextBinder } from "../../names/bindings/arguments.js";
 import { parameters, typeParameters } from "../../names/bindings/inputs.js";
 import { is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type ConstantValue, type Family, type TypeBinder, typeSource } from "../../names/declarations/symbol.js";
@@ -38,10 +38,11 @@ export class HeaderPart implements ImplicitlyCopyable {
     }
 }
 
-// The types of its static parameters, the defaults of its type parameters, and everything else.
+// Domains, conditions and defaults can each have separate prerequisites.
 export const domainPart = new HeaderPart(0);
 export const defaultPart = new HeaderPart(1);
 const headerPart = new HeaderPart(2);
+export const conditionPart = new HeaderPart(3);
 
 export class Subject implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
@@ -408,21 +409,12 @@ export class HeaderInputs {
         const block = bodyOf(syntax, definition);
         const body = block === null ? end : block.position;
         let places = new ConstructorPlaces();
-        let separate: NodeId | null = null;
         for (let position = first; position < end; position += 1) {
             const site = new Id<Node>(position);
             const form = syntax.production(site);
-            if (separate !== null && separate.same(site)) {
-                position = syntax.subtreeEnd(site) - 1;
-                continue;
-            }
             const runs =
                 position >= body || (is<ModuleConstant>(kind) && evaluated(syntax, definition, kind, position));
             if (header && is<TypeParameter>(form)) {
-                separate = defaultOf(syntax, site);
-                if (bindings.staticBound(site) === null) {
-                    continue;
-                }
                 position = syntax.subtreeEnd(site) - 1;
                 continue;
             }
@@ -474,9 +466,11 @@ export class HeaderInputs {
             if (dependency !== null) {
                 this.add(subject, new NeedHeader(site, dependency));
             }
-            const defaults = partial ? this.lookup(owner, defaultPart) : null;
-            if (defaults !== null) {
-                this.add(subject, new NeedHeader(site, defaults));
+            if (partial) {
+                const completion = this.lookup(owner, defaultPart) ?? this.lookup(owner, conditionPart);
+                if (completion !== null) {
+                    this.add(subject, new NeedHeader(site, completion));
+                }
             }
         }
         return true;
@@ -521,6 +515,44 @@ export class HeaderInputs {
         return this.lookup(id, domainPart) !== null;
     }
 
+    conditions(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        if (!bindings.hasInputCandidates()) {
+            return true;
+        }
+        const syntax = bindings.syntax();
+        const list = typeParameters(syntax, bindings.definition(id));
+        if (list === null) {
+            return true;
+        }
+        const subject = new Subject(id, conditionPart);
+        const domain = this.lookup(id, domainPart);
+        if (domain !== null) {
+            this.add(subject, new NeedHeader(bindings.nameNode(id), domain));
+        }
+        const parent = bindings.parent(id);
+        const outer = parent === null ? null : this.lookup(parent, conditionPart);
+        if (outer !== null) {
+            this.add(subject, new NeedHeader(bindings.nameNode(id), outer));
+        }
+        for (let i: uint32 = 0; i < syntax.childCount(list); i += 1) {
+            const binder = syntax.child(list, i);
+            if (bindings.staticBound(binder) !== null) {
+                continue;
+            }
+            for (let j: uint32 = 0; j < boundCount(syntax, binder); j += 1) {
+                const bound = boundAt(syntax, binder, j);
+                if (!this.collect(bindings, subject, bound.position, syntax.subtreeEnd(bound), reports)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    waitsForConditions(id: DeclarationId): boolean {
+        return this.lookup(id, conditionPart) !== null;
+    }
+
     defaults(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const list = typeParameters(syntax, bindings.definition(id));
@@ -528,7 +560,7 @@ export class HeaderInputs {
             return true;
         }
         const subject = new Subject(id, defaultPart);
-        let domain = this.lookup(id, domainPart);
+        let domain = this.lookup(id, conditionPart) ?? this.lookup(id, domainPart);
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const written = defaultOf(syntax, syntax.child(list, slot));
             if (written === null) {
@@ -557,7 +589,9 @@ export class HeaderInputs {
         if (!bindings.hasInputCandidates()) {
             return true;
         }
-        const domain = this.lookup(id, domainPart);
+        const parent = bindings.parent(id);
+        const outer = parent === null ? null : this.lookup(parent, conditionPart);
+        const domain = this.lookup(id, conditionPart) ?? this.lookup(id, domainPart) ?? outer;
         const subject = new Subject(id, headerPart);
         if (domain !== null) {
             this.add(subject, new NeedHeader(bindings.nameNode(id), domain));

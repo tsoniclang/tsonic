@@ -271,19 +271,45 @@ export class TypeBounds {
         return new Id<Scope>(next);
     }
 
+    private includes(facts: List<Assumption>, fact: Assumption): boolean {
+        for (let i: uint32 = 0; i < rowCount(facts); i += 1) {
+            if (rowAt(facts, i).predicate.same(fact.predicate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    publish(this: mut<TypeBounds>, formal: TypeId, facts: owned<List<Assumption>>): void {
+        if (this.subjects.lookup(0, formal.position) !== null) {
+            throw new Error("Already registered formal evidence");
+        }
+        let fresh = new Evidence(formal);
+        for (let i: uint32 = 0; i < rowCount(facts); i += 1) {
+            const fact: Assumption = rowAt(facts, i);
+            if (!this.includes(fresh.facts, fact)) {
+                appendRow(fresh.facts, fact);
+            }
+        }
+        this.subjects.insert(0, formal.position, rowCount(this.entries));
+        this.sealed.insert(0, formal.position + 1, 0);
+        appendRow(this.entries, move(fresh));
+    }
+
     assume(this: mut<TypeBounds>, subject: Subject, fact: Assumption): void {
         const scope = subjectScope(subject);
-        if (this.sealed.lookup(region(scope), 0) !== null) {
+        if (
+            this.sealed.lookup(region(scope), 0) !== null ||
+            (scope === null && this.sealed.lookup(0, subjectType(subject).position + 1) !== null)
+        ) {
             throw new Error("Sealed type evidence");
         }
         const index = this.identify(subject).position;
         const prior = this.conditions(subject);
-        const count = rowCount(prior);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            if (rowAt(prior, i).predicate.same(fact.predicate)) {
-                return;
-            }
+        if (this.includes(prior, fact)) {
+            return;
         }
+        const count = rowCount(prior);
         // Copy the inherited view only when this scope adds its first distinct fact.
         if (count !== 0 && rowCount(rowAt(this.entries, index).facts) === 0) {
             let view = createList<Assumption>();
