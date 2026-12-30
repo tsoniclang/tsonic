@@ -61,6 +61,7 @@ export class Raise implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] An empty second block is no second block. */
 export class If implements ImplicitlyCopyable {
     compileTime: boolean;
     readonly test: Id<Expression>;
