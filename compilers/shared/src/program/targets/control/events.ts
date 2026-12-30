@@ -138,11 +138,13 @@ export class Operand implements ImplicitlyCopyable {
     readonly access: Access;
     readonly mode: PassingMode;
     readonly last: boolean;
-    constructor(expression: ExpressionRef, access: Access, mode: PassingMode, last: boolean) {
+    readonly discarded: boolean;
+    constructor(expression: ExpressionRef, access: Access, mode: PassingMode, last: boolean, discarded: boolean) {
         this.expression = expression;
         this.access = access;
         this.mode = mode;
         this.last = last;
+        this.discarded = discarded;
     }
 }
 
@@ -197,6 +199,7 @@ export class Use {
     readonly wholeBacking: Location | null;
     readonly activation: Activation | null;
     readonly literalLoanEscapes: boolean;
+    readonly discarded: boolean;
     readonly last: boolean;
     readonly handoff: Point;
     readonly decision: Point | null;
@@ -227,6 +230,7 @@ export class Use {
         this.activation = move(activation);
         this.literalLoanEscapes = literalLoanEscapes;
         this.last = operand.last;
+        this.discarded = operand.discarded;
         this.handoff = points.handoff;
         this.decision = points.decision;
         this.convert = points.convert;

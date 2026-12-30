@@ -669,8 +669,8 @@ export class Observations {
         }
     }
 
-    private observation(ref: ExpressionRef, saved: BindingRef | null): Point {
-        if (saved !== null && this.discarded(ref)) {
+    private observation(ref: ExpressionRef, saved: BindingRef | null, discarded: boolean): Point {
+        if (saved !== null && discarded) {
             const slot = new Id<Slot>(this.homes.slots.at(saved.position));
             const maker = this.makers.source(slot);
             if (maker !== null && this.homes.required(slot.position) && this.code.reached(maker)) {
@@ -982,7 +982,8 @@ export class Observations {
             support = this.baseSupport(ref, saved);
             last = last && rowCount(support) === 0;
         }
-        const observed = this.point(this.observation(ref, saved));
+        const discarded = this.discarded(ref);
+        const observed = this.point(this.observation(ref, saved, discarded));
         const test = child.decision;
         const times = new UsePoints(
             observed,
@@ -997,7 +998,7 @@ export class Observations {
             move(support),
             backing === null ? null : this.location(backing),
         );
-        const input = new Operand(this.local(ref), action, mode, last);
+        const input = new Operand(this.local(ref), action, mode, last, discarded);
         return new ChildUse(input, times, move(locations), move(activation), this.literalEscapes(ref, action));
     }
 
