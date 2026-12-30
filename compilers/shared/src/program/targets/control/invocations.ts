@@ -72,7 +72,11 @@ function input(
     for (let i: uint32 = 0; i < rowCount(found); i += 1) {
         const supplier = rowAt(found, i);
         const needs = supplier.callExecutor || supplier.endExecutor;
-        if (owner !== null && !owner && (needs || supplier.endFails || view.selected.failures.body(supplier.invocation))) {
+        if (
+            owner !== null &&
+            !owner &&
+            (needs || supplier.endFails || view.selected.failures.body(supplier.invocation))
+        ) {
             const reason = needs
                 ? "This action needs an executor. Use an executor scope for its retirement."
                 : "This action can fail. Use an executor scope for its retirement.";
@@ -88,7 +92,12 @@ function input(
         if (seen.insert(supplier.invocation, flags, 0) === null) {
             appendRow(
                 result,
-                new CallbackSupplier(supplier.invocation, supplier.callExecutor, supplier.endExecutor, (owner ?? false) && needs),
+                new CallbackSupplier(
+                    supplier.invocation,
+                    supplier.callExecutor,
+                    supplier.endExecutor,
+                    (owner ?? false) && needs,
+                ),
             );
         }
     }
