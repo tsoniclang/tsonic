@@ -43,6 +43,8 @@ export class Ledger {
     readonly comparisons: borrow<Comparisons, records>;
     point: uint32 | null;
     observing: uint32 | null;
+    /** [lld] Pairs of a broken field cell and its conflicting operation, collected during the final loan walk. */
+    brokenFields: PairIndex;
     uses: UseEvidence;
     readonly suppliers: borrow<Suppliers, suppliers>;
     storage: origins<Storage, course>;

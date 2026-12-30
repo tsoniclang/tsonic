@@ -20,7 +20,8 @@ import type { Outline } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
 import type { Child } from "../../../core/bodies/links.js";
 import type { Facts } from "../selection/facts.js";
-import type { Access } from "./events.js";
+import type { Access, Separation } from "./events.js";
+import type { ExpressionRef } from "../../../core/bodies/structure.js";
 
 /** [lld]
  * Establish the access of a child from its own acquisition and operand
@@ -137,5 +138,14 @@ export function requiresSave(
     site: OperationId,
     operands: PointUses | null,
 ): boolean {
+    design();
+}
+
+/** [lld]
+ * Map the verified read of an independent holder field to the boundary
+ * point and its index among the fields at that same event. Return null
+ * for an unrelated expression, including a new value of the same slot.
+ */
+export function separated(code: Verified, points: PointUses, ref: ExpressionRef): Separation | null {
     design();
 }
