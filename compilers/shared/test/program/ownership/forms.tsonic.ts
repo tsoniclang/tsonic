@@ -203,10 +203,10 @@ function control(rows: mut<BodyRows>): boolean {
     const loop = new Id<LoopMark>(0);
     const input = rows.taken.add(right);
     const args = rows.pool.single(input);
-    const chosen = new ValueTarget(left, null, true);
+    const chosen = new ValueTarget(left, null, mutablePassing);
     const call = new Call(result, chosen, args);
     return (
-        chosen.exclusive &&
+        chosen.mode.mutable() &&
         matches(rows, call, 2, true) &&
         matches(rows, new Scope(new Id<ScopeMark>(1), body), 0, false) &&
         matches(rows, new Choose(a, body, body), 1, false) &&
@@ -401,7 +401,7 @@ export function indexedUses(): boolean {
     const args = rows.pool.single(arg);
     const call = proofOperation(
         rows,
-        new OperationRow(origin, new Call(result, new ValueTarget(left, null, false), args)),
+        new OperationRow(origin, new Call(result, new ValueTarget(left, null, readPassing), args)),
     );
     const empty = new Run<Slot, BodyPool>(0, 0);
     const body = proofBody(move(rows), empty, empty, null, new Block(0, 0));

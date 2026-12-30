@@ -23,7 +23,7 @@ import { move, type uint32 } from "../../../src/platform/core.js";
 import { settled } from "../../../src/program/types/declarations.js";
 import { kindInt32, kindString } from "../../../src/types/domains/domains.js";
 import { Types } from "../../../src/types/formation/formation.js";
-import { noArguments, Quotes, type TypeRow } from "../../../src/types/rows/type-rows.js";
+import { noArguments, Quotes, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 
 export function identities(): boolean {
     let types = new Types();
@@ -119,11 +119,11 @@ export function open(): uint32 {
     const asked = new EvaluationTarget(node, false);
     const body = new Id<InstanceKey>(0);
     let digits: uint32 = both(body);
-    digits = digits * 10 + both(new ValueTarget(value, null, false));
-    digits = digits * 10 + both(new ValueTarget(value, body, false));
+    digits = digits * 10 + both(new ValueTarget(value, null, readPassing));
+    digits = digits * 10 + both(new ValueTarget(value, body, readPassing));
     digits = digits * 10 + both(made);
-    digits = digits * 10 + both(new ValueTarget(value, made, false));
+    digits = digits * 10 + both(new ValueTarget(value, made, readPassing));
     digits = digits * 10 + both(asked);
-    digits = digits * 10 + both(new ValueTarget(value, asked, false));
+    digits = digits * 10 + both(new ValueTarget(value, asked, readPassing));
     return digits * 10 + both(new RequirementTarget(integer, new Id<Declaration>(0), noArguments, node, integer));
 }

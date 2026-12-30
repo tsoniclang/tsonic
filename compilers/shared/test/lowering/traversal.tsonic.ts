@@ -168,9 +168,6 @@ class Types implements Targets {
     convertsContract(from: TypeId, to: TypeId): boolean {
         return false;
     }
-    callableOnce(type: TypeId): boolean {
-        throw new Error("Unexpected callableOnce");
-    }
     input(type: TypeId, position: uint32): Input {
         throw new Error("Unexpected input");
     }

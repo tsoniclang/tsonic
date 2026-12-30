@@ -1,4 +1,5 @@
 import { proofOperation } from "../../lowering/proof.tsonic.js";
+import { mutablePassing, readPassing } from "../../../src/types/rows/type-rows.js";
 import { Id } from "../../../src/base/identity/id.js";
 import {
     storageAllocate,
@@ -366,13 +367,13 @@ export function callsInstance(draft: mut<Draft>, result: uint32, target: uint32)
     calls(draft, result, new Id<InstanceKey>(target));
 }
 export function callsValue(draft: mut<Draft>, result: uint32, callee: uint32, exclusive: boolean): void {
-    calls(draft, result, new ValueTarget(slotAt(callee), null, exclusive));
+    calls(draft, result, new ValueTarget(slotAt(callee), null, exclusive ? mutablePassing : readPassing));
 }
 export function callsExternal(draft: mut<Draft>, result: uint32, target: uint32): void {
     calls(draft, result, new Id<ExternalKey>(target));
 }
 export function callsConstant(draft: mut<Draft>, result: uint32, callee: uint32): void {
-    calls(draft, result, new ValueTarget(new Id<Constant>(callee), null, false));
+    calls(draft, result, new ValueTarget(new Id<Constant>(callee), null, readPassing));
 }
 function builtIn(name: string): BuiltIn {
     if (name === "init") {
