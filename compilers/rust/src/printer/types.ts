@@ -86,9 +86,10 @@ export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: bool
         return;
     }
     const spelling = out.surface ? published(tree, name) : name;
-    if (bound && type.name === "&") {
+    const address = bound && !type.carriedOnly;
+    if (address && type.name === "&") {
         out.text("&'a");
-    } else if (bound && type.name === "&mut") {
+    } else if (address && type.name === "&mut") {
         out.text("&'a mut");
     } else {
         out.text(spelling);

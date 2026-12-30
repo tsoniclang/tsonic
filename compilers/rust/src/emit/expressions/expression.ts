@@ -18,7 +18,7 @@ import { relationEqual } from "@types/domains/operators";
 import { Absurd, Excluded, Method, Instruction } from "../../tree/expression.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Departure } from "@program/targets/control/events";
-import type { Source } from "../frame/source.js";
+import { callerLoan, type Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import { kindVoid, kindNever, floating, numeric } from "@types/domains/domains";
 import type { ExpressionKind } from "@core/bodies/expressions";
@@ -54,6 +54,7 @@ import {
     Negated,
     Truth,
     IfValue,
+    Cloned,
     TailValue,
     Field,
     Global,
@@ -555,6 +556,18 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     const saved = node.left.save;
     let test = copy ? frame.expression(new Method(left, "cloned")) : left;
     if (
+        !copy &&
+        inner !== null &&
+        consumer.mode.owned() &&
+        is<Lend>(node.left.access) &&
+        saved === null &&
+        !storedView(page, node.left) &&
+        page.program.implicit(inner) &&
+        !page.layout.bitwise(inner)
+    ) {
+        test = frame.expression(new Cloned(left));
+    }
+    if (
         acquire !== null &&
         saved !== null &&
         page.body.binding(saved).storage.conditional &&
@@ -762,37 +775,22 @@ function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: St
 
 // Keep a direct call that borrows its parent's own storage inside the
 // pinned continuation. Its arguments have already been evaluated here.
-function inPlaceChild(page: Source, call: Call<Use, Invocation>): boolean {
-    if (call.callee !== null) {
-        return true;
-    }
-    const receiver: borrow<Use | null> = call.receiver;
-    if (receiver !== null && !receiver.mode.owned()) {
-        return true;
-    }
-    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
-        const input = rowAt(call.inputs, i);
-        const type = page.body.expression(input.expression).type;
-        if (!input.mode.owned() && pointer(page.program, type, input.mode, page.layout)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 export function directFuture(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     const selected = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = selected.kind;
-    if (
-        selected.reachable &&
-        is<Call<Use, Invocation>>(kind) &&
-        !kind.target.retainsTask &&
-        taskBody(frame, page, kind) !== null
-    ) {
+    if (selected.reachable && is<Call<Use, Invocation>>(kind) && !kind.target.retainsTask) {
+        const producer = taskBody(frame, page, kind);
+        if (producer === null) {
+            return null;
+        }
         const future = writeCall(frame, page, use, kind, true);
         const cut = frame.boundary;
-        if (future !== null && is<Point>(cut) && sameNode(cut.node, use.handoff.node) && inPlaceChild(page, kind)) {
-            frame.crossValue(cut, future, true);
+        if (future !== null && is<Point>(cut) && sameNode(cut.node, use.handoff.node)) {
+            const child = page.layout.selection.body(producer, kind.target.domain);
+            const taskForm = child.form;
+            if (is<Task>(taskForm) && taskForm.prefix === null && callerLoan(page.program, page.layout, child)) {
+                frame.crossValue(cut, future, true);
+            }
         }
         const task = finishUse(frame, page, use, future, null);
         if (task === null) {

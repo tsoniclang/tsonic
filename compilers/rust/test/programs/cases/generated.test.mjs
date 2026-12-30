@@ -326,3 +326,41 @@ export async function run(index: uint32): Task<int32> {
         { runAll },
     );
 });
+
+test("a prefix crosses whole control statements and calls an independent child before its wait", async () => {
+    await runSet(
+        engine(),
+        [
+            {
+                name: "prefix decision, loop, protected region and child",
+                turn: true,
+                source: `import { later } from "./turn";
+async function child(xs: int32[]): Task<int32> {
+    const n = xs[0];
+    await later();
+    return n;
+}
+async function parent(xs: int32[]): Task<int32> {
+    if (xs[0] < 0) return 0;
+    let total: int32 = 0;
+    for (let i = 0; i < 3; i += 1) { total += xs[0]; }
+    try { total += xs[0]; } finally { total += xs[1]; }
+    const selected = xs[1] > 0 && total > 0;
+    const ownedList: int32[] = [selected ? total : 1];
+    return await child(ownedList);
+}
+export async function run(n: int32): Task<int32> {
+    let xs: int32[] = [n, 1];
+    const pending = parent(xs);
+    xs[0] = 7;
+    return (await move(pending)) * 10 + xs[0];
+}`,
+                calls: [
+                    { call: "run", with: [-1], gives: 7 },
+                    { call: "run", with: [2], gives: 97 },
+                ],
+            },
+        ],
+        { runAll },
+    );
+});

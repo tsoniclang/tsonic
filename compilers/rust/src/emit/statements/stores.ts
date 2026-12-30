@@ -4,7 +4,7 @@ import { proceed, splitSignal } from "../statements/exits.js";
 import type { Location } from "@program/targets/control/events";
 import type { borrow } from "@platform/core";
 import { Deref } from "@program/targets/control/events";
-import { Part, Load, Optional } from "../../tree/expression.js";
+import { Part, Load, Optional, Variable } from "../../tree/expression.js";
 import { Prepared } from "../cleanup/entries.js";
 import { rowAt, rowCount } from "@platform/list";
 import { Action, Install, StepRef } from "@program/targets/control/cleanup";
@@ -25,6 +25,18 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 
 import type { InstallValue } from "@program/targets/control/cleanup";
 
+// A bare same-home transfer has no native store. Its installation
+// event is still consumed, including when it belongs to a general plan.
+function sameHome(frame: Frame, place: ExpressionId, value: ExpressionId): boolean {
+    const left = frame.tree.expressions.at(place);
+    const right = frame.tree.expressions.at(value);
+    if (!is<Variable>(left) || !is<Variable>(right) || left.name.position !== right.name.position) {
+        return false;
+    }
+    const binding = frame.tree.bindings.at(left.name);
+    return !binding.manual && binding.capture === null && !right.take && !right.write;
+}
+
 export function replace(
     frame: mut<Frame>,
     page: Source,
@@ -38,7 +50,9 @@ export function replace(
     const selected: borrow<Location | null> = is<WrittenStore<Use>>(node) ? node.place.place : node.place.place;
     const root = selected === null ? null : selected.root;
     const written = is<BindingRef>(root) ? root : null;
+    const unchanged = sameHome(frame, place, value);
     if (
+        !unchanged &&
         written !== null &&
         selected !== null &&
         rowCount(selected.path) === 0 &&
@@ -60,9 +74,11 @@ export function replace(
     const installed = occupied ? frame.expression(new Optional(value)) : value;
     const entry = outcomesAt(page.body, event, frame.context).replacement;
     if (entry === null) {
-        let store = new Store(destination, installed);
-        store.authored = written === null ? null : frame.name(written);
-        frame.statement(store);
+        if (!unchanged) {
+            let store = new Store(destination, installed);
+            store.authored = written === null ? null : frame.name(written);
+            frame.statement(store);
+        }
         proceed(frame, page, installation);
         return;
     }
@@ -74,7 +90,7 @@ export function replace(
         direct = is<Action>(step) && is<Install>(step.work) && rowCount(step.before) === 0;
     }
     let staged = installed;
-    if (!direct) {
+    if (!direct && !unchanged) {
         const saved = frame.fresh();
         frame.statement(new Hold(saved, installed));
         staged = frame.tree.read(saved);
@@ -109,10 +125,12 @@ export function install(frame: mut<Frame>, page: Source, work: InstallValue, pre
     }
     const slot = prepared === null ? null : prepared.slot;
     if (slot === null) {
-        let store = new Store(destination, value);
-        const written = prepared === null ? null : prepared.written;
-        store.authored = written === null ? null : frame.name(written);
-        frame.statement(store);
+        if (!sameHome(frame, destination, value)) {
+            let store = new Store(destination, value);
+            const written = prepared === null ? null : prepared.written;
+            store.authored = written === null ? null : frame.name(written);
+            frame.statement(store);
+        }
     } else {
         const owner = frame.local(slot);
         const target = frame.expression(new Load(owner, true));

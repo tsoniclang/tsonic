@@ -24,14 +24,7 @@ import { writeEnd, applyChanges } from "./ends.js";
 
 import type { mut } from "@platform/core";
 import type { Frame, ExpressionId } from "../frame/frame.js";
-import { type GeneralRef, StepRef } from "@program/targets/control/cleanup";
-
-export function writeGeneral(frame: mut<Frame>, page: Source, plan: GeneralRef): void {
-    const planBody = rowAt(page.cleanup.generals, plan.position);
-    if (rowCount(planBody.steps) !== 0) {
-        writeStep(frame, page, new StepRef(plan, 0), null, null);
-    }
-}
+import { StepRef } from "@program/targets/control/cleanup";
 
 export function writeStep(
     frame: mut<Frame>,

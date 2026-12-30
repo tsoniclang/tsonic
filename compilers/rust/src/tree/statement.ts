@@ -174,10 +174,6 @@ export class Jump implements ImplicitlyCopyable {
     }
 }
 
-export function exitChoice(label: uint32): Jump {
-    return new Jump(label, "break 'choice");
-}
-
 export function localJump(label: uint32, exit: boolean): Jump {
     return exit ? new Jump(label, "break") : new Jump(label, "continue");
 }

@@ -1,4 +1,4 @@
-import { lends } from "../layout/origins.js";
+import { inputLoan, type InputLoan } from "../layout/origins.js";
 import { pointer, viewAddress } from "../layout/loan.js";
 import type { RoutineName } from "../tree/routine.js";
 import type { Source } from "./frame/source.js";
@@ -75,7 +75,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     const receiver = signature.receiver;
     if (receiver !== null) {
-        parameter(frame, page, inputs, receiver, bound && lends(origins, true, 0));
+        parameter(frame, page, inputs, receiver, bound ? inputLoan(origins, true, 0) : null);
     }
     for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
         const index = receiver === null ? i : i + 1;
@@ -84,7 +84,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
             page,
             inputs,
             rowAt(signature.parameters, i),
-            bound && lends(origins, receiver !== null, index),
+            bound ? inputLoan(origins, receiver !== null, index) : null,
         );
     }
     const held = effects.waits && !effects.yields;
@@ -118,10 +118,13 @@ function parameter(
     page: Source,
     inputs: mut<IdList<Parameter>>,
     id: BindingRef,
-    bound: boolean,
+    loan: InputLoan | null,
 ): void {
     const name = frame.name(id);
     let type = frame.type(page, id);
-    type.bound = bound;
+    if (loan !== null) {
+        type.bound = loan.bound;
+        type.carriedOnly = loan.carriedOnly;
+    }
     inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
 }

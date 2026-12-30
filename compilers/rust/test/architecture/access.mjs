@@ -13,7 +13,6 @@ const reference = [
     "control/control",
     "operations/compute",
     "operations/machine",
-    "operations/machine-input",
     "operations/prefix",
     "types/struct",
 ];

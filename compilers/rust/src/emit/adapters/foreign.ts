@@ -6,7 +6,7 @@ import { addresses, runtimeBody } from "./runtime.js";
 import { boundFresh, boundReceiver } from "@source/external";
 import { concat } from "../../platform/format.js";
 import { once } from "../../selection/once.js";
-import { lendsInput } from "../../layout/origins.js";
+import { signatureLoan } from "../../layout/origins.js";
 import { internal } from "../../selection/diagnostic.js";
 import type { Run } from "../../tree/run.js";
 import type { Id } from "@base/identity/id";
@@ -273,15 +273,17 @@ function argumentsOf(
             continue;
         }
         const scoped = receiverJob(program, id);
-        const type =
+        const loan = signatureLoan(program, signature, i);
+        let type =
             scoped && i === 0
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
                 : scoped && i === 1
                   ? new Type("tsonic_runtime::scope::Job<'scope>", null, null, null)
-                  : contentType(tree, forms, input.type, input.content, lendsInput(program, signature, i));
+                  : contentType(tree, forms, input.type, input.content, loan.bound);
         if (type === null) {
             return internal("native argument", site);
         }
+        type.carriedOnly = loan.carriedOnly;
         const name = tree.bindings.add(new Binding(null, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {
@@ -325,7 +327,7 @@ function argumentsOf(
                 tree.usage.invoke(arrowPath(item));
             }
         }
-        let side = new Side(input.type, type, true, !lendsInput(program, signature, i), null);
+        let side = new Side(input.type, type, true, !signatureLoan(program, signature, i).bound, null);
         side.executor = external.rules.input(i).executor;
         side.retained = external.rules.input(i).retained;
         // A by-value native parameter may receive a read loan of a Copy

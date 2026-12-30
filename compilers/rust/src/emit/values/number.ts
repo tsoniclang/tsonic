@@ -64,14 +64,6 @@ import {
     rustCheckedMul,
 } from "../../tree/operator.js";
 
-// The target pointer width is 64 bits. Keep the sign in both directions.
-export function fieldWidth(tree: mut<Tree>, value: Id<Expression>, signed: boolean, store: boolean): Id<Expression> {
-    if (store) {
-        return tree.expressions.add(new Cast(value, signed ? "isize" : "usize"));
-    }
-    return tree.expressions.add(new Cast(value, signed ? "i64" : "u64"));
-}
-
 export function relation(which: Relation): BinaryOperator {
     if (which.same(relationLess)) {
         return rustLess;

@@ -14,6 +14,7 @@ import {
     Filled,
     Vector,
     Optional,
+    IfValue,
     FunctionValue as NativeFunction,
 } from "../../tree/expression.js";
 import { ConstructorBody } from "@program/targets/control/bodies";
@@ -354,7 +355,7 @@ export function bindValue(
                 coercedItem(page, page.program.types.argument(binding.type, 0))));
     let initialized = new Hold(frame.name(id), value);
     initialized.authored = authored;
-    if (vector || callable || none || contract || is<Filled>(source)) {
+    if (vector || callable || none || contract || is<Filled>(source) || (is<IfValue>(source) && kind.same(kindUnion))) {
         initialized.annotation = frame.type(page, id);
     }
     frame.statement(initialized);
