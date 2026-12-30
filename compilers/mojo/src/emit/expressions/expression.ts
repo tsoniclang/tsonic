@@ -66,6 +66,7 @@ import {
     invoke,
     formalInput,
     directCallee,
+    directCaptures,
     deviceText,
 } from "./calls.js";
 import { Device, type Target, type Submissions, Forward, type Invocation } from "@program/targets/control/bodies";
@@ -319,6 +320,12 @@ function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read, use: Use | 
     return value;
 }
 
+// The variable of a field whose record has been taken apart.
+function ownPart(reading: Reading, frame: Frame, base: Use, field: uint32): ExpressionId | null {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(base.expression).kind;
+    return is<Read>(kind) && is<BindingRef>(kind.root) ? frame.unfinished(kind.root, field) : null;
+}
+
 function writeProjection(
     reading: Reading,
     frame: mut<Frame>,
@@ -330,7 +337,8 @@ function writeProjection(
     const type = reading.body.expression(node.base.expression).type;
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
     if (is<Field>(part)) {
-        const value = projectField(frame, type, part.position, base);
+        const value =
+            ownPart(reading, frame, node.base, part.position) ?? projectField(frame, type, part.position, base);
         const kind = reading.program.types.kind(type);
         if (kind.same(kindList) || kind.same(kindArray)) {
             return value;
@@ -870,7 +878,8 @@ function writeCall(
     let args = new IdList<Expression>();
     const direct = directCallee(reading, frame, node);
     const named = direct !== null && captureCount(frame.link, direct) === 0;
-    const callable = callee === null || named ? null : required(reading, frame, callee);
+    const lent = callee === null || direct === null ? null : directCaptures(reading, frame, callee, direct);
+    const callable = callee === null || named ? null : (lent ?? required(reading, frame, callee));
     if (receiver !== null) {
         const value = required(reading, frame, receiver);
         args.append(callInput(reading, frame, node, receiver, value));
@@ -896,6 +905,9 @@ function writeCall(
         target = reference(frame.link.tree, name);
     }
     const prepared = new PreparedCall(target, callable, direct !== null, expr.site, deviceText(reading, node));
+    if (node.bounds !== null) {
+        checkAt(reading, frame, node.bounds, args.at(0));
+    }
     handoff(reading, frame, node, args);
     const value = invoke(reading, frame, node, prepared, args);
     const result = value !== null && node.target.retainsTask ? retained(frame, node.target, expr.type, value) : value;

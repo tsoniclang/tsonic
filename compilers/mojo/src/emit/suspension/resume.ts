@@ -221,7 +221,7 @@ export function offer(reading: Reading, frame: mut<Frame>, wait: Suspension, ite
     const active = activeCase(frame, wait);
     const state = headField(frame, "state");
     const label = frame.destination(wait.resume, active.context);
-    const result = baseField(frame, "value");
+    const result = member(frame.link.tree, concreteBase(frame), "value");
     const given = method1(frame.link.tree, result, "fill", item);
     frame.statement(new Evaluate(given, true));
     suspend(reading, frame, wait, active);
@@ -229,16 +229,21 @@ export function offer(reading: Reading, frame: mut<Frame>, wait: Suspension, ite
     enterResume(reading, frame, wait, active);
     resume(reading, frame, wait, active);
 }
+// The base of this frame with the type of its result, also where the frame has origins of its own.
+function concreteBase(frame: mut<Frame>): ExpressionId {
+    const self = frame.link.tree.addExpression(receiver);
+    const field = member(frame.link.tree, self, "base");
+    const inner = frame.link.program.types.argument(frame.body.signature.result.type, 0);
+    const value = valueType(frame.link, inner);
+    const binding = frame.link.runtime(runtimeBase);
+    const form = frame.link.typeOf1(binding, value);
+    return concreteField(frame.link, form, field);
+}
+
 export function finishStep(frame: mut<Frame>, item: ExpressionId | null, closing: boolean): void {
     if (!closing && is<Task>(frame.body.form)) {
         const result = item ?? frame.link.tree.addExpression(absent);
-        const self = frame.link.tree.addExpression(receiver);
-        const field = member(frame.link.tree, self, "base");
-        const inner = frame.link.program.types.argument(frame.body.signature.result.type, 0);
-        const value = valueType(frame.link, inner);
-        const binding = frame.link.runtime(runtimeBase);
-        const form = frame.link.typeOf1(binding, value);
-        const base = concreteField(frame.link, form, field);
+        const base = concreteBase(frame);
         const finish = method1(frame.link.tree, base, "completed", result);
         frame.statement(new Return(finish));
         return;

@@ -46,6 +46,7 @@ import type { Block } from "../../tree/block.js";
 import type { Type } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
 import type { Link } from "./link.js";
+import type { Splits } from "../../selection/splits.js";
 import { concat, decimal } from "../../platform/format.js";
 import type { Home } from "./bindings.js";
 import { passed } from "./ends.js";
@@ -151,6 +152,8 @@ export class Frame {
     outstanding: BindingRef | null;
     // Holder, field and name of each part of the objects under construction, the innermost object last.
     private unbuilt: Uint32Vector;
+    private blockParts: Uint32Vector;
+    splits: Splits | null;
 
     // The name of a part of an object that is not finished yet.
     unfinished(root: BindingRef, field: uint32): ExpressionId | null {
@@ -167,6 +170,12 @@ export class Frame {
         this.unbuilt.append(field);
         this.unbuilt.append(name.position);
         return name;
+    }
+    // A field with a variable of its own from here to the end of the block.
+    part(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): void {
+        this.unbuilt.append(root.position);
+        this.unbuilt.append(field);
+        this.unbuilt.append(value.position);
     }
     unfinishedParts(): uint32 {
         return this.unbuilt.count();
@@ -299,6 +308,8 @@ export class Frame {
         this.declarations = createList<List<LocalDeclaration>>();
         this.starts = new Uint32Vector(0xffff_ffff);
         this.unbuilt = new Uint32Vector(0xffff_ffff);
+        this.blockParts = new Uint32Vector(0xffff_ffff);
+        this.splits = null;
         this.destinations = new PairIndex();
         this.nodes = new PairIndex();
         this.constants = new PairIndex();
@@ -427,11 +438,13 @@ export class Frame {
         this.segments.append(this.statements.count());
         this.resumes.append(0);
         this.starts.append(this.statements.count());
+        this.blockParts.append(this.unbuilt.count());
     }
     end(this: mut<Frame>): Block {
         this.segments.pop();
         this.resumes.pop();
         const start = this.starts.pop();
+        this.unbuilt.truncate(this.blockParts.pop());
         let items = new IdList<Statement>();
         if (this.starts.count() === 0) {
             for (let i: uint32 = 0; i < this.prefix.count(); i += 1) {

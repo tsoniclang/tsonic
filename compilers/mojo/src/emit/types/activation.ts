@@ -1,7 +1,7 @@
 import type { ClosureKey } from "@core/storage/key";
 import { concreteField, heldAs, holding, fieldName, type Frame } from "../frame/frame.js";
 import { captureIndex, inputFor } from "../../selection/frames.js";
-import { storageType, type Home } from "../frame/bindings.js";
+import { fieldForm, type Home } from "../frame/bindings.js";
 import { captureName } from "./environment.js";
 import { flagField } from "../cleanup/entries.js";
 import {
@@ -104,7 +104,7 @@ export function activation(
             continue;
         }
         const row = rowAt(body.bindings, i);
-        const type = storageType(link, row, field.guarded);
+        const type = fieldForm(link, row, field);
         rows.append(link.tree.fields.add(new StructField(fieldName(field.field), type)));
     }
     link.inside = outer;
