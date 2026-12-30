@@ -1,3 +1,4 @@
+import { WrappingOperator } from "../../names/declarations/core.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueAST04 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -169,6 +170,9 @@ function openName(operation: OpenOperation): string | null {
     if (is<Relation>(form)) {
         return relationName(form);
     }
+    if (is<WrappingOperator>(form)) {
+        return null;
+    }
     return is<NumericDomain>(form) ? "convert" : operatorName(form);
 }
 
@@ -338,6 +342,9 @@ class Walk {
         }
         if (is<Comparison>(form)) {
             return this.operation(comparisonName(form), row.type, form.left, form.right);
+        }
+        if (is<Calculation | UnaryCalculation>(form) && is<Call>(context.bindings.syntax().production(row.node))) {
+            return otherForm;
         }
         if (is<Calculation>(form)) {
             return this.operation(operatorName(form.operation.operator), row.type, form.left, form.right);

@@ -1,3 +1,4 @@
+import { WrappingOperator } from "../../names/declarations/core.js";
 import { shiftLimit } from "../rows/bounds.js";
 import { issueBODY03 } from "../../diagnostics/codes.js";
 import { Advice } from "../../diagnostics/detail.js";
@@ -170,10 +171,10 @@ export function secondType(types: Types, operator: NumericOperator, first: TypeI
 
 export class ArithmeticRequest implements ImplicitlyCopyable {
     readonly node: NodeId;
-    readonly operator: NumericOperator;
+    readonly operator: NumericOperator | WrappingOperator;
     readonly expected: Expectation;
 
-    constructor(node: NodeId, operator: NumericOperator, expected: Expectation) {
+    constructor(node: NodeId, operator: NumericOperator | WrappingOperator, expected: Expectation) {
         this.node = node;
         this.operator = operator;
         this.expected = expected;
@@ -213,7 +214,9 @@ export function arithmetic(
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const first = types.kind(left.type);
-    const operator = request.operator;
+    const requested = request.operator;
+    const operator = is<WrappingOperator>(requested) ? requested.operator : requested;
+    const integers = is<WrappingOperator>(requested) || integerOnly(operator);
     let type = left.type;
     if (first.same(kindNever)) {
         if (right !== null && !shift(operator) && !operator.same(opPower)) {
@@ -225,19 +228,19 @@ export function arithmetic(
         }
     }
     const set = types.numbers(type);
-    const wrong = set === null || !integerOnly(operator) ? null : set.first(false);
+    const wrong = set === null || !integers ? null : set.first(false);
     if (set === null || wrong !== null) {
-        const expected = integerOnly(operator) ? "Integer" : "Numeric";
+        const expected = integers ? "Integer" : "Numeric";
         const actual =
             wrong !== null && types.openNumbers(left.type) !== null
                 ? types.existingPrimitive(new Kind(wrong))
                 : left.type;
-        reports.report(operandMismatch(context, syntax.child(request.node, 0), actual, expected, null));
+        reports.report(operandMismatch(context, left.node, actual, expected, null));
         return null;
     }
     // The exponent of an integer is a count and that of a float is a float, so the bound has to be one or the other.
     if (operator.same(opPower) && set.first(false) !== null && set.first(true) !== null) {
-        const site = syntax.span(syntax.child(request.node, 0));
+        const site = syntax.span(left.node);
         reports.report(
             Finding.advised(new Advice(issueBODY03.diagnostic, "Integer", term(context, type), mixedPower), site, null),
         );
@@ -246,16 +249,16 @@ export function arithmetic(
     if (right !== null && !types.kind(right.type).same(kindNever)) {
         const required = secondType(types, operator, type);
         if (!right.type.same(required)) {
-            const firstSite = syntax.child(request.node, 0);
-            reports.report(
-                operandMismatch(context, syntax.child(request.node, 1), right.type, term(context, required), firstSite),
-            );
+            const firstSite = left.node;
+            reports.report(operandMismatch(context, right.node, right.type, term(context, required), firstSite));
             return null;
         }
     }
     const domain = numeric(types.kind(type));
     if (domain === null) {
-        return new OpenOperation(operator, type);
+        return new OpenOperation(requested, type);
     }
-    return NumericOperation.select(operator, domain);
+    return is<WrappingOperator>(requested)
+        ? NumericOperation.wrapping(requested, domain)
+        : NumericOperation.select(operator, domain);
 }

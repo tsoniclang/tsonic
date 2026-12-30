@@ -38,13 +38,16 @@ import { NewError } from "../branches/errors.js";
 import { acknowledged, refused } from "../calls/externals.js";
 import {
     IdentityRead,
+    Calculation,
+    UnaryCalculation,
+    OpenCalculation,
     DefaultObject,
     type ExpressionId,
     Faulty,
     type TypedExpression,
     View,
 } from "../rows/expressions.js";
-import { Destination, faulty } from "../places/findings.js";
+import { Destination, faulty, operandMismatch, term } from "../places/findings.js";
 import { refine } from "../places/places.js";
 import { writtenType, present } from "../inputs/static.js";
 import { Explicit } from "../places/transfers.js";
@@ -59,6 +62,7 @@ import {
     Method,
     Ready,
     FirstInput,
+    WrappingInput,
     Require,
     Settle,
     Through,
@@ -70,6 +74,9 @@ import { offered } from "../rows/offers.js";
 import { argumentAt, ResourceMember, ResourceUse } from "../resources/resources.js";
 import { LiteralInput, writtenNumber } from "../values/literals.js";
 import { ArraySite, waiting } from "../calls/waiting.js";
+import { opNegate, opPower } from "../../syntax/tokens/operators.js";
+import { OpenOperation } from "../../types/builtins/open-numbers.js";
+import { arithmetic, ArithmeticRequest, secondType } from "../values/operators.js";
 import { Request } from "../choices/operands.js";
 import { quoting } from "../calls/quoting.js";
 import { sourceElement } from "../collections/spread.js";
@@ -186,7 +193,34 @@ export class Calls {
         name: CoreDeclaration,
         reports: mut<Reports>,
     ): boolean {
-        if (name.isTypeIdentity()) {
+        const wrapping = name.wrapping();
+        if (wrapping !== null) {
+            const syntax = context.bindings.syntax();
+            const head = invocation.callee(syntax);
+            const unary = wrapping.operator.same(opNegate);
+            if (invocation.acknowledged()) {
+                reports.report(refused(syntax, invocation.call, syntax.span(head)));
+            } else if (invocation.primitiveArity(syntax, head, unary ? 1 : 2, 1, reports)) {
+                const written = invocation.typeArgument(syntax);
+                const type = written === null ? null : argumentAt(context, written, head, reports);
+                if (written === null || type !== null) {
+                    const left = invocation.argument(context.bindings, 0);
+                    const tree = context.bindings.syntax();
+                    const bare = type === null && this.stack.peers.inspect(tree, left, reports) !== null;
+                    const rightFirst =
+                        bare &&
+                        !unary &&
+                        !wrapping.operator.same(opPower) &&
+                        this.stack.peers.inspect(tree, invocation.argument(context.bindings, 1), reports) === null;
+                    const input = rightFirst ? invocation.argument(context.bindings, 1) : left;
+                    const expected = bare && !rightFirst ? invocation.expected : type;
+                    this.stack.push(new WrappingInput(invocation, wrapping, type, rightFirst, null));
+                    this.stack.push(new Request(input, expected, false));
+                    return true;
+                }
+            }
+            this.stack.results.append(faulty(context, rows, invocation.node));
+        } else if (name.isTypeIdentity()) {
             const syntax = context.bindings.syntax();
             const head = invocation.callee(syntax);
             const site = invocation.typeArgument(syntax);
@@ -391,6 +425,65 @@ export class Calls {
     }
 
     // A replacement uses the declared place even under a refinement. Other calls use the actual input.
+    wrappingInput(
+        this: mut<Calls>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        task: WrappingInput,
+        reports: mut<Reports>,
+    ): void {
+        const invocation = task.invocation;
+        const given = this.stack.results.pop();
+        const input = rows.expressions.at(given);
+        const types = context.headers.types();
+        const explicit = task.type;
+        if (is<Faulty>(input.meaning)) {
+            this.stack.results.append(faulty(context, rows, invocation.node));
+            return;
+        }
+        const first = task.first;
+        if (
+            first === null &&
+            explicit !== null &&
+            !input.type.same(explicit) &&
+            !types.kind(input.type).same(kindNever)
+        ) {
+            reports.report(operandMismatch(context, input.node, input.type, term(context, explicit), null));
+            this.stack.results.append(faulty(context, rows, invocation.node));
+            return;
+        }
+        const operator = task.declaration.operator;
+        if (first === null && !operator.same(opNegate)) {
+            const other = invocation.argument(context.bindings, task.rightFirst ? 0 : 1);
+            const expected = secondType(types, operator, explicit ?? input.type);
+            this.stack.push(new WrappingInput(invocation, task.declaration, explicit, task.rightFirst, given));
+            this.stack.push(new Request(other, expected, false));
+            return;
+        }
+        const left = first === null || task.rightFirst ? given : first;
+        const right = first === null || task.rightFirst ? first : given;
+        const request = new ArithmeticRequest(invocation.node, task.declaration, explicit ?? invocation.expected);
+        const operation = arithmetic(
+            context,
+            request,
+            rows.expressions.at(left),
+            right === null ? null : rows.expressions.at(right),
+            reports,
+        );
+        if (operation === null) {
+            this.stack.results.append(faulty(context, rows, invocation.node));
+        } else if (is<OpenOperation>(operation)) {
+            this.stack.results.append(
+                rows.expression(invocation.node, operation.type, new OpenCalculation(operation, left, right, false)),
+            );
+        } else {
+            const result = types.existingPrimitive(new Kind(operation.domain));
+            const meaning: UnaryCalculation | Calculation =
+                right === null ? new UnaryCalculation(operation, left) : new Calculation(operation, left, right, false);
+            this.stack.results.append(rows.expression(invocation.node, result, meaning));
+        }
+    }
+
     firstInput(
         this: mut<Calls>,
         context: mut<Context>,

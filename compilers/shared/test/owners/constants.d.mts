@@ -46,6 +46,7 @@ export const kindNominal: Kind;
 export const kindString: Kind;
 export const kindVoid: Kind;
 export const modeIEEE: ArithmeticPolicy;
+export const modeTarget: ArithmeticPolicy;
 export const modeWrapping: ArithmeticPolicy;
 export const mutablePassing: PassingMode;
 export const opAdd: NumericOperator;

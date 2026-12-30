@@ -1,3 +1,4 @@
+import { WrappingOperator } from "../../names/declarations/core.js";
 import {
     domainAt,
     domainFloat16,
@@ -177,7 +178,7 @@ export class OpenNumber implements ImplicitlyCopyable {
 }
 
 // An operator, a comparison, or the target of a conversion.
-type OpenForm = NumericOperator | Relation | NumericDomain;
+type OpenForm = NumericOperator | WrappingOperator | Relation | NumericDomain;
 
 // A comparison after its type is known.
 export class ClosedRelation implements ImplicitlyCopyable {
@@ -204,6 +205,9 @@ export class OpenOperation implements ImplicitlyCopyable {
 
     close(domain: NumericDomain): ClosedOperation {
         const form = this.form;
+        if (is<WrappingOperator>(form)) {
+            return NumericOperation.wrapping(form, domain);
+        }
         if (is<NumericOperator>(form)) {
             return NumericOperation.select(form, domain);
         }

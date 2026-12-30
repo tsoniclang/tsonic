@@ -1,7 +1,15 @@
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { issueLINK07, issueAST05, issueBODY05, issueCODE01, issueLOCAL01 } from "../../diagnostics/codes.js";
+import {
+    issueCONST03,
+    issueLINK07,
+    issueAST05,
+    issueBODY05,
+    issueCODE01,
+    issueLOCAL01,
+} from "../../diagnostics/codes.js";
+import { Advice } from "../../diagnostics/detail.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
@@ -395,7 +403,18 @@ export class Request implements ImplicitlyCopyable {
             return rows.expression(this.node, operation.type, open);
         }
         const result = types.existingPrimitive(new Kind(operation.domain));
-        return rows.expression(this.node, result, new UnaryCalculation(operation, input));
+        const computed = rows.expression(this.node, result, new UnaryCalculation(operation, input));
+        const overflow = rows.known.overflow(computed);
+        if (overflow !== null) {
+            const advice = new Advice(
+                issueCONST03,
+                overflow.domain.name(),
+                null,
+                "The integer result does not fit the selected type.",
+            );
+            reports.report(Finding.advised(advice, context.bindings.syntax().span(this.node), null));
+        }
+        return computed;
     }
 }
 
@@ -513,7 +532,18 @@ export class Operands implements ImplicitlyCopyable {
             return rows.expression(node, logical, new Comparison(relation, operation.domain, this.left, this.right));
         }
         const result = types.existingPrimitive(new Kind(operation.domain));
-        return rows.expression(node, result, new Calculation(operation, this.left, this.right, fails));
+        const computed = rows.expression(node, result, new Calculation(operation, this.left, this.right, fails));
+        const overflow = rows.known.overflow(computed);
+        if (overflow !== null) {
+            const advice = new Advice(
+                issueCONST03,
+                overflow.domain.name(),
+                null,
+                "The integer result does not fit the selected type.",
+            );
+            reports.report(Finding.advised(advice, context.bindings.syntax().span(node), null));
+        }
+        return computed;
     }
 
     choice(

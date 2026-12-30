@@ -1,7 +1,7 @@
 {
   "rules": [
     {
-      "rule": "an integer has a count as its exponent and wraps",
+      "rule": "integer power has a count as its exponent and can explicitly wrap",
       "cases": [
         { "name": "small", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 81 }] },
         { "name": "exponent-0-and-1", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 93 }] },

@@ -36,7 +36,7 @@ export const modules = {
     "diagnostics/counter.ts": "Counter",
     "diagnostics/refusal.ts": "LimitIssue Usage",
     "types/domains/operators.ts":
-        "ArithmeticPolicy NumericConversion NumericOperation Fault faultConversionRange faultShiftRange faultZeroDivisor modeIEEE modeWrapping policy",
+        "ArithmeticPolicy NumericConversion NumericOperation Fault faultConversionRange faultShiftRange faultZeroDivisor modeIEEE modeTarget modeWrapping policy",
     "syntax/tokens/operators.ts":
         "NumericOperator comparison opAdd opBitAnd opBitOr opBitXor opComplement opDivide opGreater opGreaterEqual opLess opLessEqual opMultiply opNegate opPower opRemainder opShiftLeft opShiftRight opShiftRightUnsigned opSubtract shift",
     "base/order/order.ts": "OrderedPositions",
@@ -82,7 +82,7 @@ export const modules = {
     "syntax/tokens/scan.ts": "Scanner",
     "syntax/events/file.ts": "ParsedFile SyntaxFile",
     "syntax/tree/tree.ts": "Syntax",
-    "types/domains/arithmetic.ts": "Calculation fitInteger",
+    "types/domains/arithmetic.ts": "Calculation IntegerOverflow fitInteger",
     "types/builtins/faults.ts": "arithmeticFails conversionFails",
     "types/formation/bounds.ts": "TypeBounds",
     "types/formation/formation.ts": "Types",

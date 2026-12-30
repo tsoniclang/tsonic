@@ -264,6 +264,10 @@ export class DimensionSites implements Sites {
         return new Locations(this.syntax.span(position), this.syntax.span(origin.node));
     }
 
+    operation(origin: Origin): Span {
+        return this.syntax.span(origin.node);
+    }
+
     shift(origin: Origin): Locations {
         const statement = this.syntax.production(origin.node);
         const node = is<Evaluation>(statement) ? statement.expression.of(origin.node) : origin.node;

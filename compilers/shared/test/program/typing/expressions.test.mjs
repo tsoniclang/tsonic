@@ -179,3 +179,21 @@ test("a description pays per position and visits equal types once", () => {
         assert.equal(describe(type, work - 1, extra), false, type);
     }
 });
+
+test("ordinary integer constants must fit even in an inactive arm", () => {
+    for (const value of ["int8(127) + 1", "int8(-128) - 1", "int8(-128) * -1", "-int8(-128)", "int8(2) ** 7"]) {
+        assert.equal(check("int8", value), "CONST03", value);
+        assert.equal(check("int8", "true ? int8(1) : (" + value + ")"), "CONST03", value);
+    }
+    assert.equal(check("int8", "int8(-2) ** 7"), "Int8");
+    assert.equal(routine("return x + 1;", "int8", "x:int8"), "Int8");
+});
+
+test("wrapping arithmetic infers a literal from either peer and requires an integer", () => {
+    const declaration = 'import { wrappingAdd as sum, wrappingPower as pow } from "lang:arithmetic";';
+    assert.equal(check("uint8", "sum(1,uint8(255))", declaration), "UInt8");
+    assert.equal(check("uint8", "sum<uint8>(255,1)", declaration), "UInt8");
+    assert.equal(check("uint8", "pow(uint8(2),uint32(300))", declaration), "UInt8");
+    assert.equal(check("uint8", "pow(uint8(2),int8(1))", declaration), "BODY03");
+    assert.equal(check("float64", "sum(float64(1),float64(2))", declaration), "BODY03");
+});

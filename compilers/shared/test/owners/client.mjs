@@ -125,6 +125,7 @@ export const {
     kindVoid,
     leftValue,
     modeIEEE,
+    modeTarget,
     modeWrapping,
     mutablePassing,
     newSpan,
