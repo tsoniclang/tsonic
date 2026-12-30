@@ -203,6 +203,24 @@ Use native waiting or iteration only when start timing, suspension, resumption, 
 
 For `use(first(), await second())`, save the first value before starting the second. On immediate delivery continue once. On suspension carry the first value with its support. Failure or close before handoff ends it in the caller. Success transfers it once. No state machine is a second input language for writers.
 
+### Replacement in explicit frame storage
+
+A writer that manages initialized storage in a frame may request the prior
+occupancy of a store or update. Limit the answer to bindings live at a
+resumption. It covers the exact destination, including a field. Each install
+of that write in cleanup gives the same decision for its incoming path.
+
+Use the ownership checker's state before replacement. For a vacant place
+initialize it directly. For an occupied place end the old value on assignment.
+Only when the incoming paths disagree, sample a presence guard before changing
+the place. Use the same subject and flag changes as the release proof. Reserve
+the guard before publishing transfers so it includes earlier moves and
+installations, through loops, failure and suspension.
+
+The ordinary selection exposes no additional guards or changes. An explicit
+frame request preserves the normal release order and never schedules a second
+end of a value already released by the plan.
+
 ### Deliveries and contexts
 
 An event with one context supplies Outcomes directly. An ordinary body has one empty context. Use a list only when the same event has multiple contexts. Keep nested protecting points, pending values, continuations and closing points innermost first. Read completed, failed, left, yes, no, exhausted or closed by name. A null field is inapplicable. Impossible is an applicable outcome that verification excluded. The replacement field names the local entry for a store or update.
