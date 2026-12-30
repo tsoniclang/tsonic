@@ -9,6 +9,12 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+// The files of a project without the store of the readers, which any command may fill.
+async function projectOf(folder) {
+    const files = Object.entries((await treeOf(folder)) ?? {});
+    return Object.fromEntries(files.filter(([path]) => !path.startsWith("node_modules/.cache/")));
+}
+
 const marks = /^(== |~ |-- |\$ |! |> |= |\+ |- |\.\.\.$)/;
 
 export function casesOf(text) {
@@ -84,10 +90,10 @@ export async function exercise(command, { steps }, folder) {
         } else if (step.absent !== undefined) {
             assert.deepEqual(existsSync(join(folder, step.absent)), false, step.absent);
         } else {
-            const before = step.run[0] === "check" ? await treeOf(folder) : null;
+            const before = step.run[0] === "check" ? await projectOf(folder) : null;
             const { code, output, errors } = await command(folder, step.run);
             if (before !== null) {
-                assert.deepEqual(await treeOf(folder), before, "check changed the folder");
+                assert.deepEqual(await projectOf(folder), before, "check changed the folder");
             }
             const actual = step.open ? errors.slice(0, step.errors.length) : errors;
             assert.deepEqual(

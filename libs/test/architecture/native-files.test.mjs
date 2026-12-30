@@ -188,8 +188,8 @@ const approved = [
     [
         "platform/mojo/src/native/threads.mojo",
         293,
-        "57d576e2b78451e46d3c1c3e7eb75377fd2cd6e3a21f1fdf7a5bc1219fb66369",
-        "Claude and Ada, 29 December 2026, A-2848 and A-2850. Stable join rights and a synchronous scope callback.",
+        "901c0b093d84ad7b0be987453791b231a8d64fca4069609b398deea708eec65a",
+        "Claude and Ada, 30 December 2026, A-2848, A-2850 and A-2966. Stable join rights, a synchronous scope callback and shared state behind a lock.",
     ],
     [
         "platform/mojo/src/native/word_ops.mojo",
