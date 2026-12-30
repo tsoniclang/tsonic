@@ -52,17 +52,29 @@ export function direct(shapes: Shapes, selection: Selection, body: SelectedBody,
     return is<ObjectShape | ListShape | ArrayShape | FunctionShape>(shape);
 }
 
+function formalAt(body: SelectedBody, position: uint32): BindingRef {
+    const receiver = body.signature.receiver;
+    return position === 0 && receiver !== null
+        ? receiver
+        : rowAt(body.signature.parameters, receiver === null ? position : position - 1);
+}
+
+export function readOnlyArgument(selection: Selection, id: InstanceId, position: uint32): boolean {
+    const number = selection.facts.bodies.instance(id);
+    if (!selection.facts.index.body(number)) {
+        return false;
+    }
+    const body = selection.body(number, new Host());
+    return body.binding(formalAt(body, position)).storage.readOnlyInput;
+}
+
 export function directArgument(shapes: Shapes, selection: Selection, id: InstanceId, position: uint32): boolean {
     const number = selection.facts.bodies.instance(id);
     if (!selection.facts.index.body(number)) {
         return false;
     }
     const body = selection.body(number, new Host());
-    const receiver = body.signature.receiver;
-    const formal =
-        position === 0 && receiver !== null
-            ? receiver
-            : rowAt(body.signature.parameters, receiver === null ? position : position - 1);
+    const formal = formalAt(body, position);
     return direct(shapes, selection, body, formal);
 }
 

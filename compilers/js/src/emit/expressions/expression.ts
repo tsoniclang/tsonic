@@ -21,8 +21,9 @@ import { explicitWork } from "../cleanup/groups.js";
 import { complete, quiet } from "../cleanup/entries.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
-import { directArgument } from "../../layout/loans/forms.js";
+import { directArgument, readOnlyArgument } from "../../layout/loans/forms.js";
 import {
+    CopyValue,
     Deref,
     Lend,
     SelectOnly,
@@ -205,6 +206,11 @@ function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored,
             return completedValue(frame, source, use.convert, saved);
         }
     }
+    return finishObservation(frame, source, use, saved);
+}
+
+function finishObservation(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+    let saved = value;
     if (quiet(frame, source, use.observe)) {
         nativeStep(frame, source, eventAt(source.body, use.observe), completed);
     } else {
@@ -910,6 +916,24 @@ export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: Typ
     return represented(frame, source, from, target, value);
 }
 
+function constantInput(source: Source, invocation: Invocation, use: Use, index: uint32): boolean {
+    const target: borrow<Target> = invocation.target;
+    if (!is<Id<InstanceKey>>(target) || !is<Host>(invocation.domain) || !is<CopyValue>(use.access)) {
+        return false;
+    }
+    const row = source.body.expression(use.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    if (!is<Read>(kind) || source.layout.releasing.has(row.type)) {
+        return false;
+    }
+    const root = kind.root;
+    return (
+        !is<BindingRef>(root) &&
+        !source.layout.selection.constantLoanEscapes(root) &&
+        readOnlyArgument(source.layout.selection, target, index)
+    );
+}
+
 function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
     const target: borrow<Target> = invocation.target;
     if (is<MachineTarget>(target)) {
@@ -921,7 +945,14 @@ function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, us
     if (use.mode.mutable() && is<Id<InstanceKey>>(target) && is<Host>(invocation.domain)) {
         pass = !directArgument(source.layout.shapes, source.layout.selection, target, index);
     }
-    const input = operand(frame, source, use, pass);
+    let input: Stored;
+    if (constantInput(source, invocation, use, index)) {
+        const raw = writeExpression(frame, source, use, false);
+        const saved = save(frame, source, use, raw);
+        input = finishObservation(frame, source, use, saved);
+    } else {
+        input = operand(frame, source, use, pass);
+    }
     const type = is<CallSignature>(signature)
         ? source.program.input(source.program.at(signature.inputs, index)).type
         : source.program.types.parameterType(signature, index);

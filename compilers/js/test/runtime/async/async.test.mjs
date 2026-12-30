@@ -28,11 +28,26 @@ test("a late result has one release, even if cleanup itself fails", async () => 
     assert.deepEqual(seen, [3]);
 });
 
-test("a nonwaiting return queues behind next and leaves a late rejection to Node", () => {
+function checkLateReturn(body) {
     const library = new URL("../../../dist/runtime/library.mjs", import.meta.url);
+    const iterable = new URL("../../../dist/runtime/iterable.mjs", import.meta.url);
     const source = `
         import assert from "node:assert/strict";
         import { returnIterator } from ${JSON.stringify(library.href)};
+        import { asyncItems } from ${JSON.stringify(iterable.href)};
+        ${body}
+    `;
+    const child = spawnSync(
+        process.execPath,
+        ["--max-old-space-size=128", "--unhandled-rejections=throw", "--input-type=module", "-e", source],
+        { encoding: "utf8" },
+    );
+    assert.ifError(child.error);
+    assert.equal(child.status, 0, child.stderr);
+}
+
+test("a nonwaiting return queues behind next and leaves a late rejection to Node", () => {
+    checkLateReturn(`
         const events = [], gate = Promise.withResolvers();
         const failure = new Error("abandoned");
         process.once("unhandledRejection", reason => {
@@ -56,14 +71,7 @@ test("a nonwaiting return queues behind next and leaves a late rejection to Node
         await new Promise(setImmediate);
         assert.deepEqual(events, ["closed", "reported"]);
         assert.equal((await iterator.next()).done, true);
-    `;
-    const child = spawnSync(
-        process.execPath,
-        ["--max-old-space-size=128", "--unhandled-rejections=throw", "--input-type=module", "-e", source],
-        { encoding: "utf8" },
-    );
-    assert.ifError(child.error);
-    assert.equal(child.status, 0, child.stderr);
+    `);
 });
 
 test("a waiting end skips only a missing method and calls a present method once on its owner", async () => {
@@ -228,9 +236,21 @@ test("unread converted foreign bytes forward optional return without opening the
     await assert.rejects(returnIterator(it, true), /close/);
     await it.return();
     assert.deepEqual(seen, ["end"]);
-    returnIterator(asyncItems(sequence, convert));
-    await new Promise(setImmediate);
-    assert.deepEqual(seen, ["end", "end"]);
+    checkLateReturn(`
+        const failure = new Error("close");
+        const events = [];
+        process.once("unhandledRejection", reason => {
+            assert.equal(reason, failure);
+            events.push("reported");
+        });
+        const sequence = {
+            [Symbol.asyncIterator]() { assert.fail("opened"); },
+            async return() { await null; events.push("end"); throw failure; },
+        };
+        returnIterator(asyncItems(sequence, data => ({ data, count: data.length })));
+        await new Promise(setImmediate);
+        assert.deepEqual(events, ["end", "reported"]);
+    `);
 });
 
 test("synchronous item conversion closes once with the last failure", () => {

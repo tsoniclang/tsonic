@@ -318,7 +318,7 @@ test("direct operands keep their position across failures and later writes", () 
     );
 });
 
-test("a guarded old end rejoins at one installation and keeps the failure departure", () => {
+test("a guarded old end rejoins at one installation", () => {
     const output = traced(
         `
         class Part {
@@ -332,26 +332,11 @@ test("a guarded old end rejoins at one installation and keeps the failure depart
             item = new Part(2);
             return item.n;
         }
-        class Checked {
-            n: int32;
-            constructor(n: int32) { this.n = n; }
-            @drop end(this: mut<Checked>): void {
-                note(this.n);
-                if (this.n === 1) throw new Error("old");
-            }
-        }
-        export function fail(take: boolean): void {
-            let value = new Checked(1);
-            if (take) { const previous = move(value); }
-            value = new Checked(2);
-        }
         `,
-        ["run", "fail"],
+        ["run"],
         `
         assert.equal(api.run(false), 2); events(1, 2);
         assert.equal(api.run(true), 2); events(1, 2);
-        assert.throws(() => api.fail(false), /old/); events(1, 2);
-        assert.throws(() => api.fail(true), /old/); events(1);
         `,
     );
     const body = sourceOf(output).match(/^function run\([^]*?^}/m)[0];

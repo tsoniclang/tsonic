@@ -235,6 +235,48 @@ test("an async sequence is an async iterable, and leaving the loop ends it", () 
     );
 });
 
+test("a guarded old end that fails installs the prepared sequence before unwinding", () => {
+    const output = foreign(
+        `
+        import { rows } from "./foreign.js";
+        export function fail(take: boolean): void {
+            let value = rows(1);
+            if (take) { const previous = move(value); }
+            value = rows(2);
+        }
+    `,
+        ["fail"],
+        [{ declaration: "rows(id: int32): Sequence<int32>", parameters: { id: lent }, rules: fails }],
+        {
+            native: `
+        export const log = [];
+        export function rows(id) {
+            return {
+                next() { throw new Error("opened"); },
+                [Symbol.iterator]() { return this; },
+                return() {
+                    log.push(id);
+                    if (id === 1) throw new Error("old");
+                    return { done: true };
+                }
+            };
+        }
+    `,
+        },
+    );
+    exercise(
+        output,
+        `
+        import { log } from "./provided.js";
+        assert.throws(() => api.fail(false), /old/);
+        assert.deepEqual(log, [1, 2]);
+        log.length = 0;
+        assert.throws(() => api.fail(true), /old/);
+        assert.deepEqual(log, [1]);
+    `,
+    );
+});
+
 test("unread converted bytes wait for the provider return and never open its iterator", () => {
     const output = foreign(
         `
