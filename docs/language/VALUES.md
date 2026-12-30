@@ -106,9 +106,10 @@ order of evaluation or the point at which the new value is stored.
 
 * If every operand is a [constant](GENERICS.md#constant-expressions),
   reject overflow at the operation. Check each intermediate result, also
-  in run-time code and in an arm that may never execute. Check dependent
-  constants at each selected type and value. The sign of a signed minimum
-  literal belongs to its formation.
+  in run-time code and in an arm that may never execute. If the operands
+  depend on a generic instance, [check each instance that keeps the
+  operation](GENERICS.md#constant-expressions). The sign of a signed
+  minimum literal belongs to its formation.
 * Required evaluation also rejects any ordinary overflow it encounters
   while executing a calculation. Folding must preserve these checks.
 * Otherwise the target and build determine what happens on overflow. A
