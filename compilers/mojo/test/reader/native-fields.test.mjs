@@ -151,7 +151,9 @@ export function main(): void {
         );
         const { code, errors } = run(at, "build");
         assert.equal(code, problem === null ? 0 : 1, errors);
-        if (problem !== null) assert.match(errors, problem);
+        if (problem !== null) {
+            assert.match(errors, problem);
+        }
     });
 }
 

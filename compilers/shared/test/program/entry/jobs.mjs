@@ -33,7 +33,9 @@ export function drive(job: owned<once<() => Task<void>>>): void {
 export function addLaunch(api, project, worker = true) {
     api.addModule(project, "driver", "executor.ts", Buffer.from(launch));
     api.addDriver(project, "launch", "driver", "executor.ts", "drive");
-    if (worker) api.addDriver(project, "worker", "driver", "executor.ts", "work");
+    if (worker) {
+        api.addDriver(project, "worker", "driver", "executor.ts", "work");
+    }
 }
 
 function submissionTests(compile, client, whole, job) {
