@@ -1,5 +1,6 @@
 import type { ExpressionId } from "../frame/expression.js";
 import type { Point } from "@core/bodies/structure";
+import type { TypeId } from "@types/rows/type-rows";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { IdList } from "@base/identity/list";
@@ -22,6 +23,11 @@ export function delivery(frame: mut<Frame>, source: Source, event: Event, value:
 }
 /** [lld] Whether protectedOperation puts the operation into a block: replacement work, failure work or a rejection that is received. */
 export function enclosed(frame: Frame, source: Source, event: Event): boolean {
+    design();
+}
+
+/** [lld] Put the invocation of a consumed function value into a `try` whose `finally` ends the environment that a repeatable body leaves. A value from a consuming body has ended its captures already, and its own flag makes this end empty. */
+export function consumed(frame: mut<Frame>, source: Source, type: TypeId, callee: ExpressionId, value: Stored): Stored {
     design();
 }
 

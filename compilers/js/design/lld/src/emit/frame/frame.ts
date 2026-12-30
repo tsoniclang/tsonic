@@ -143,6 +143,11 @@ export class Frame {
         design();
     }
 
+    /** [lld] Give the value a name of its own, also if it can be repeated. The old content of a place needs it before the store. */
+    name(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
+        design();
+    }
+
     keep(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
         design();
     }

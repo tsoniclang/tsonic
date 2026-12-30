@@ -210,6 +210,8 @@ A hidden pointer can outlive Mojo’s last visible read. Keep stable backing and
 
 **A type is planned as a whole.** Follow Cleanup for every owned function and interface, even for an empty environment. A known nonthrowing environment can end directly. Otherwise the number in the value selects the release ([part 4](04-functions.md#6-function-values)). An owned interface owns its object. A loan copies the dispatch fields and carries no obligation to release the object.
 
+A type that copies implicitly has no planned end, and that holds for a union of such types too: `Allocation | null` stays an `Optional[Allocation]`, also where the address in it leads back to a type that owns the union. The shared compiler plans no end for it, so a home that must be emptied would stay full at the end of its scope.
+
 Mojo checks consumption of `not Deinitable` structs on every path (P1). A diagnostic indicates a compiler defect. Dispatch descriptors copy their fields. Their ends and those of manual storage rely on the plan.
 
 **Calls.** `save(load(),parse())` leaves the first owner with the caller until the invocation cut. A failed parse takes its cleanup edge. Once save takes it, even a failed save has no caller end for this owner. Retain any borrowed carrier until after the call and through its error cleanup.

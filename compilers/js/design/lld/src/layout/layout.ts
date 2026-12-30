@@ -7,6 +7,7 @@ import { Releasing } from "@program/targets/releasing";
 import { Classes } from "./classes.js";
 import { FixedTypes } from "./fixed.js";
 import { Shapes } from "./model/shape.js";
+import { Suppliers } from "./suppliers.js";
 import { Tags } from "./model/union.js";
 
 export class Layout {
@@ -18,6 +19,7 @@ export class Layout {
     readonly fixed: FixedTypes;
     readonly outside: borrow<Outside, selection>;
     readonly releasing: origins<Releasing, selection>;
+    readonly suppliers: Suppliers;
     readonly worker: boolean;
 
     /** [lld] Choose layout from closed types and selection.facts. Use Facts.contents.hasRestrictedField and hasExplicitHook for owned containment. Per-binding storage remains on the selected binding. */
