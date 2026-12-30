@@ -9,6 +9,7 @@ import { type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Link } from "../frame/link.js";
 
+export const countName = "count";
 export const codeName = "code";
 /** [lld] The call on a thread of its own, without the executor of a caller. */
 export const launchName = "launch";

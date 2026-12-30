@@ -130,6 +130,11 @@ Check a returned function, a choice between local suppliers through
 a record, and a function type with both a captured and an empty
 alternative. Inspect the generated types and run the chosen calls.
 - **Why a number.** Mojo 1.3.0 refuses a function whose address is needed to instantiate that function. A recursive function that makes a closure around a call of itself can create such a cycle. Direct calls in a cycle are allowed. [P31](../measurements.md) compares five numbered alternatives with calls through an address.
+- A supplier keeps one number across all the types that receive it.
+  The shared dispatch links give the alternatives of each type after
+  widening. An input that changes its function or interface type changes
+  its descriptor once, keeping the same environment, receiver and end.
+  A local read keeps the origin of the actual pointer or span.
 - Number selected alternatives. Use part 1 §3 for executor demand and the checked effects for failure. A known supplier permits direct invocation.
 - **An arrow that is only called.** Shared says so with `Storage.directCallOnly`. The arrow is then its native function, and a call names that function. Its captures stand in a struct in a local variable, lent to each call. It needs no block on the heap and no function value.
 - **A function that is called once.** The call takes the owned captures, and the end of the function value afterwards ends only what is left. So each owned capture that needs an end stands in a `Keep` of the environment. Without a call that end takes all of them.
