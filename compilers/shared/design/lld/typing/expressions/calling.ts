@@ -1,4 +1,9 @@
 /** [lld]
+ * Route a bound WrappingOperator to arithmetic before ordinary overload or carrier lookup.
+ * Check one operand for negation and two otherwise. Type the value operands as peers, using the
+ * selected integer type for literals. An explicit type argument, if supplied, fixes that type.
+ * Power's second operand is uint32. Visit each operand once in source order. Complete the same
+ * typed numeric expression as for an operator. No call to a library body remains in this case.
  * Owns: The steps of a call and of an array literal: what is called, and which inputs wait for it
  * Excludes: Selection of a declaration, operators
  */

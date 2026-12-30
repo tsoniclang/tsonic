@@ -41,14 +41,14 @@ For `f(xs[next()], await step())` the first child owns the receiver evaluation, 
 
 The fixed input contains an Account with a checked positive deposit and a balance, `sum` over positive signed 32-bit elements, `longest` retaining the first name or a later exact match for `"bcd"`, and a caller. The name of the last function does not authorize a length comparison. Preserve its short circuit, string ownership and nullable result.
 
-In `sum` the root declares `total`, traverses `xs` and returns `total`. The traversal has a single source, an element request, item binding `x`, conditional child, normal exhaustion and no observable close. Delivery lends each element. The comparison and wrapping signed addition copy the observed integer. No use requests the index. The source stays unchanged and the loan needs neither an address nor escape, so Rust and C# can represent the item by value.
+In `sum` the root declares `total`, traverses `xs` and returns `total`. The traversal has a single source, an element request, item binding `x`, conditional child, normal exhaustion and no observable close. Delivery lends each element. The comparison and ordinary signed addition copy the observed integer. No use requests the index. The source stays unchanged and the loan needs neither an address nor escape, so Rust and C# can represent the item by value.
 
 ```rust
 pub fn sum(xs: &Vec<i32>) -> i32 {
     let mut total = 0i32;
     for &x in xs {
         if x > 0 {
-            total = total.wrapping_add(x);
+            total += x;
         }
     }
     total
@@ -62,13 +62,13 @@ static int Sum(ReadOnlySpan<int> xs)
     foreach (int x in xs)
     {
         if (x > 0)
-            total = unchecked(total + x);
+            total += x;
     }
     return total;
 }
 ```
 
-JavaScript can use `for (const x of xs)` for an ordinary unmodified dense array when the iterator and close have the required behavior. Apply the selected 32-bit wrap to the addition. Mojo can use direct iteration and a native sized accumulator with the specified overflow behavior. A custom cursor still makes its own selected calls.
+JavaScript can use `for (const x of xs)` for an ordinary unmodified dense array when the iterator and close have the required behavior. Use JavaScript’s 32-bit reduction after the addition. Mojo can use direct iteration and a native sized accumulator with the specified overflow behavior. A custom cursor still makes its own selected calls.
 
 ## 3. Retiring the broker
 
@@ -138,7 +138,7 @@ fn retire(broker: &Broker, error: Option<Failure>, ending: bool, exec: &Executor
                     let mut i = 1u32;
                     while i < count(pending.len()) {
                         (at(&pending, i, s329)?.resume)(Some(fresh(&message, e329)), exec)?;
-                        i = i.wrapping_add(1);
+                        i += 1;
                     }
                 }
                 prior
@@ -213,7 +213,7 @@ static void Retire(Broker broker, Fault? error, bool ending, Executor exec)
                         At(pending, 0, s324).Resume(Fresh(message, e324), exec);
                     else
                         At(pending, 0, s326).Resume(Take(ref error), exec);
-                    for (uint i = 1; i < pending.Length; i = unchecked(i + 1))
+                    for (uint i = 1; i < pending.Length; i++)
                         At(pending, i, s329).Resume(Fresh(message, e329), exec);
                 }
             }

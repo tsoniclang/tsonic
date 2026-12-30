@@ -17,7 +17,7 @@ those settings needs an import.
 | `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `Plain`, `ThreadBound`, `MustNotSuspend` and `NonNull` |
 | `lang:classes` | `reference`, `drop` and `finish` |
 | `lang:sequences` | `Sequence` and `AsyncSequence` |
-| `lang:arithmetic` | `operators` |
+| `lang:arithmetic` | `operators`, `wrappingAdd`, `wrappingSubtract`, `wrappingMultiply`, `wrappingNegate`, `wrappingPower` |
 | `lang:comptime` | `typefn`, `comptime`, `code` and `has` |
 | `lang:ast` and `common:ast` | Import `ast` and `typeid` from the former and the description types from the latter |
 | `lang:unsafe` | `unsafe` and `Unsafe` |
@@ -55,6 +55,7 @@ The words `boolean`, `string`, `null`, `void` and `never` are part of the [type 
 | `int8`, `int16`, `int32`, `int64` | `int64(count)` | [Signed number types](../basics/numbers.md) and their conversions |
 | `uint8`, `uint16`, `uint32`, `uint64` | `uint32(code)` | [Unsigned number types](../basics/numbers.md) and their conversions |
 | `float16`, `bfloat16`, `float32`, `float64` | `float64(total)` | [Floating types and conversions](../basics/conversions.md) |
+| `add` from `common:wrapping` | `add(count, 1)` | [Keep the low bits](../basics/arithmetic.md#recognise-overflow) |
 | `add` from `common:checked` | `add(count, 1)` | [Report overflow](operators.md#check-integer-overflow) |
 | `operators` | `static [operators.add]` | [Define a binary operation](../types/operators.md) on a class |
 | `add`, `subtract`, `multiply`, `divide`, `remainder` | `operators.remainder` | Members of `operators` for `+`, `-`, `*`, `/` and `%` respectively |

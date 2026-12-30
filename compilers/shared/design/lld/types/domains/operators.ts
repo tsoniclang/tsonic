@@ -6,6 +6,7 @@
 
 import { design } from "../../design.js";
 import { type NumericOperator } from "../../syntax/tokens/operators.js";
+import type { WrappingOperator } from "../../names/declarations/core.js";
 import { type NumericDomain } from "../../names/declarations/standard.js";
 import { type ImplicitlyCopyable } from "../../platform/core.js";
 
@@ -42,9 +43,16 @@ class ArithmeticPolicy implements ImplicitlyCopyable {
 }
 
 export type { ArithmeticPolicy };
+/** [lld] The selected target supplies ordinary integer overflow behavior. */
+export const modeTarget = new ArithmeticPolicy("Target");
 export const modeWrapping = new ArithmeticPolicy("Wrapping");
 export const modeIEEE = new ArithmeticPolicy("IEEE");
 
+/** [lld]
+ * For ordinary integer Add, Subtract, Multiply, Negate and Power select Target. Preserve
+ * Wrapping for integer Divide, Remainder and ShiftLeft, Exact for the other integer operations
+ * and IEEE for floats. IntegerModulo conversions keep their independent Wrapping policy.
+ */
 export function policy(operator: NumericOperator, domain: NumericDomain): ArithmeticPolicy {
     design();
 }
@@ -58,7 +66,13 @@ export class NumericOperation implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Ordinary syntax, including an update or a closed integer operator bound, uses policy. */
     static select(operator: NumericOperator, domain: NumericDomain): NumericOperation {
+        design();
+    }
+
+    /** [lld] Use the declaration's operator and Wrapping. Only an integer domain is admissible. */
+    static wrapping(declaration: WrappingOperator, domain: NumericDomain): NumericOperation {
         design();
     }
 }

@@ -67,7 +67,7 @@ export function metres(rolls: int32): float64 {
 }
 ```
 
-[Integer arithmetic](../basics/arithmetic.md) wraps when a result passes the end of its range. Use `add` or `multiply` from `common:checked` to report overflow. An eight-bit unsigned number holds values from 0 through 255.
+[Integer overflow](../basics/arithmetic.md) depends on the target and build. Use `common:wrapping` for a counter that must wrap. Use `add` or `multiply` from `common:checked` to report overflow. An eight-bit unsigned number holds values from 0 through 255.
 
 ```ts {file="stock.ts" call="restock(250, 10)" throws="The result does not fit the type"}
 import { add as checkedAdd } from "common:checked";

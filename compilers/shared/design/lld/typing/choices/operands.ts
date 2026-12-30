@@ -1,4 +1,8 @@
 /** [lld]
+ * After recording each closed unary or binary calculation check Known.overflow on that
+ * expression. Report at its operation with the selected type, before folding a parent or
+ * discarding an arm. Keep the finding inside its typing attempt. A dependent calculation
+ * remains open until selection. Do not evaluate a skipped arm to discover its operands.
  * Owns: Complete a typed expression from its checked children
  * Excludes: Traversal of syntax
  */

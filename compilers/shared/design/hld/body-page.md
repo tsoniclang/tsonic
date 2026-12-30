@@ -20,14 +20,14 @@ export function sum(xs: int32[]): int32 {
 }
 ```
 
-`selection.body` gives a synchronous function taking a read of the array. Its root `statement` declares `total`, traverses `xs` once and returns `total`. The item and accumulator `binding` reads give a read loan and a mutable local. Both uses of the item copy the integer. Its source stays unchanged and its loan needs neither an address nor escape, so the target may hold it by value. The body tests `x > 0` and updates only on true. The `expression` reads and update specify signed 32-bit wrapping. No index is observed. Exhaustion reaches the return. `cleanup` has no work.
+`selection.body` gives a synchronous function taking a read of the array. Its root `statement` declares `total`, traverses `xs` once and returns `total`. The item and accumulator `binding` reads give a read loan and a mutable local. Both uses of the item copy the integer. Its source stays unchanged and its loan needs neither an address nor escape, so the target may hold it by value. The body tests `x > 0` and updates only on true. The `expression` reads and update specify ordinary signed 32-bit addition. No index is observed. Exhaustion reaches the return. `cleanup` has no work.
 
 | JavaScript | C# | Rust | Mojo |
 | --- | --- | --- | --- |
 | `let total = 0;` | `int total = 0;` | `let mut total = 0i32;` | `var total = Int32(0)` |
 | `for (const x of xs) {` | `foreach (int x in xs) {` | `for &x in xs {` | `for x in xs:` |
 | &emsp;`if (x > 0)` | &emsp;`if (x > 0)` | &emsp;`if x > 0 {` | &emsp;`if x > 0:` |
-| &emsp;&emsp;`total = (total + x) \| 0;` | &emsp;&emsp;`total = unchecked(total + x);` | &emsp;&emsp;`total = total.wrapping_add(x);` | &emsp;&emsp;`total += x` |
+| &emsp;&emsp;`total = (total + x) \| 0;` | &emsp;&emsp;`total += x;` | &emsp;&emsp;`total += x;` | &emsp;&emsp;`total += x` |
 | `}` | `}` | &emsp;`}`<br>`}` | |
 | `return total;` | `return total;` | `total` | `return total` |
 

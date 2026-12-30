@@ -1,4 +1,6 @@
 /** [lld]
+ * Include all five modular operations in lang:arithmetic and lang:all. Preserve the catalog
+ * identity under a renamed export. None is an implicit default or a method of operators.
  * Data and work: The text of the source of the language in its parts, its module, and the contract of its functions
  * Excludes: which programs have it
  */

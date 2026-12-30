@@ -1,4 +1,7 @@
 /** [lld]
+ * For an arithmetic consumer, including the compute step of an Update, match operator,
+ * domain and policy to the published operation. Reject a mismatch even if this writer
+ * would print both choices identically.
  * Owns: binding the consuming operations of a phase to the child operands in written order.
  * Excludes: constructing the parent forest or selecting loan duration.
  */

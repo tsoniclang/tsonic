@@ -7,6 +7,7 @@ import { design } from "../../design.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { NumericBits } from "../../platform/bits.js";
 import { type mut, type uint32 } from "../../platform/core.js";
+import type { IntegerOverflow } from "../../types/domains/arithmetic.js";
 import { Scalar } from "../../types/domains/value.js";
 import { type KnownBody, type ExpressionId, type Meaning, type TypedExpression } from "./expressions.js";
 import type { LocalId, Locals } from "./locals.js";
@@ -55,6 +56,17 @@ export class Known {
     }
 
     value(rows: Arena<TypedExpression>, id: ExpressionId): Value {
+        design();
+    }
+
+    /** [lld]
+     * Read the outcome recorded for this expression itself. On constant operands record
+     * Calculation.calculate once with the full operation. Keep an IntegerOverflow instead
+     * of a scalar, even if the expression is in an untaken arm. It cannot supply bits to
+     * its parent. An unknown operand or a normal fault supplies no overflow. Respect
+     * speculative marks and rewinds. Never use flow narrowing to invent a constant.
+     */
+    overflow(id: ExpressionId): IntegerOverflow | null {
         design();
     }
 

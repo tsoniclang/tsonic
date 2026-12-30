@@ -88,8 +88,10 @@ union together with another bound (KIND01). A bound has no parentheses.
    of the same `T` if every member has the operator. The result is `T`, for
    comparisons `boolean`. Two different parameters, or a `T` and a closed
    type, do not fit. The count of a shift is a `uint32`, and a count that is
-   known must be valid for every member. Each member keeps its own rule for wrapping,
-   rounding, zero and NaN.
+   known must be valid for every member. Each member keeps its own rules for overflow,
+   rounding, zero and NaN. For an integer set the exponent of a power
+   is a `uint32`. Check [constant overflow](VALUES.md#integer-overflow)
+   separately for each selected member.
 4. A written number where a `T` is expected, or beside a `T`, is a `T` if it
    fits every member. So `0` is right for `int32 | float64`, and `0.5` and
    `1.0` are not. The count of a shift is not beside a `T` in this sense: it
@@ -440,8 +442,8 @@ Two operand types independently defining equally good slots cause ambiguity.
 
 ## Constant expressions
 
-Use **one** definition of optional scalar knowledge for shift counts,
-index validity and distinct fixed elements. After type and
+Use **one** definition of optional scalar knowledge for integer overflow,
+shift counts, index validity and distinct fixed elements. After type and
 operation selection the closed set is:
 
 - Scalar literals, static parameters, module constants and explicit
@@ -449,8 +451,9 @@ operation selection the closed set is:
 - An immutable local scalar owner initialized entirely by such expressions.
   Follow its initializer transitively. A read-only loan is not such an owner.
 - Grouping and built-in scalar operations on constant operands, including
-  conversions, checked arithmetic and conditionals. Require constant
-  constituents throughout; evaluate only the taken path.
+  conversions, [wrapping operations](VALUES.md#explicit-integer-operations),
+  checked arithmetic and conditionals. Require constant constituents
+  throughout. Only the selected path contributes to the value.
 
 Use the original types, overflow policy and order. A typed constant is
 not a fresh literal for ranking. A symbolic value depending on a static
@@ -460,7 +463,9 @@ mutable local, field load, ordinary function call or overloaded operator
 does not qualify, even if pure or folded by an optimizer.
 
 This is a rule for **knowledge**, not a request to execute every expression.
-A definite bad index or shift count is a source error. If an ordinary
+A definite bad index, invalid shift count or overflowing ordinary integer
+operation on constant operands is a source error even in an untaken arm.
+The check of each operation does not execute the arm. If an ordinary
 expression would fault before producing a value, it supplies no constant
 result; preserve its runtime fault and control flow. Required evaluation
 instead reports a reached fault. Resource refusal is never permission to

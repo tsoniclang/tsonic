@@ -144,7 +144,7 @@ list or claim one of its roles.
 | `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `ThreadBound`, `Plain`, `MustNotSuspend`, `NonNull`, [`Add`, `Subtract`, `Multiply`, `Divide`, `Remainder`](GENERICS.md#operator-bounds) |
 | `lang:classes` | `reference`, `drop`, `finish` |
 | `lang:sequences` | `Sequence`, `AsyncSequence` |
-| `lang:arithmetic` | `operators` with arithmetic and [public protocol keys](../../compilers/shared/design/lld/names/declarations/standard.ts) |
+| `lang:arithmetic` | `operators` with arithmetic and [public protocol keys](../../compilers/shared/design/lld/names/declarations/standard.ts), [`wrappingAdd`, `wrappingSubtract`, `wrappingMultiply`, `wrappingNegate`, `wrappingPower`](VALUES.md#explicit-integer-operations) |
 | `lang:unsafe` | `unsafe`, `Unsafe` |
 | [`lang:attributes`](../handbook/compile-time/attributes.md) | `attr`, `inline`, `align`, `packed`, `cname`, `deprecated`, `native` |
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
@@ -153,7 +153,7 @@ list or claim one of its roles.
 | `lang:cell` | `UnsafeCell`, `enclose`, `open`, `exclusive`, `access`, `inspect` |
 | `lang:atomic` | `Word`, `init`, `load`, `store`, `exchange`, `compareExchange`, `fetchAdd` |
 
-The table lists the 85 declarations of the language.
+The table lists the 90 declarations of the language.
 `lang:defaults` re-exports numbers except `bfloat16`, ownership, basics
 and collections. `lang:all` re-exports the whole catalog. Neither creates
 an identity. Compiler exports exclude collection algorithms, pattern

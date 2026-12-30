@@ -86,7 +86,7 @@ Each owner is the page of that name. The case IDs name rows of [Required observa
 | 40 | Prove each live loan across suspension and exclude guards | Resources | E07 |
 | 41 | Exact literal selection, fixed defaults | Values | B02, B04 |
 | 42 | Explicit established numeric conversion | Values | B02, B04 |
-| 43 | Wrapping and checked fixed-width arithmetic | Values | B03 |
+| 43 | Ordinary, wrapping and checked fixed-width arithmetic | Values | B03 |
 | 44 | Closed alternatives, one absence | Values | B05 |
 | 45 | Exact and wildcard type patterns | Values | B05 |
 | 46 | Explicit nominal conformance; static bounds and [interface values](GENERICS.md#interface-values) | Generics | B06, F01, F04 |
