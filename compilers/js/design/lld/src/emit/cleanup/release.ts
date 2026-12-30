@@ -48,6 +48,11 @@ export function endAction(link: mut<Link>, types: Closed, type: TypeId): Express
     design();
 }
 
+/** [lld] End the environment of a consumed function value after its body, through the release function of its type, which tests the hidden `release`. Shared plans no end for the type itself. */
+export function environmentEnd(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId): ExpressionId {
+    design();
+}
+
 export function released(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId): ExpressionId {
     design();
 }

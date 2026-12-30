@@ -98,7 +98,7 @@ An input with CopyValue access needs a copy only if the original or the copy can
 
 1. The formal has `Storage.readOnlyInput` and the type has no observable end. The instance finishes before the call returns, so it is not the body of a task or a sequence.
 2. The value is read from a module constant whose loan does not escape, or from a local or an input of this body that is not captured and has no address, through fields and loans only.
-3. No other input of the call lends the same root for a change or takes it. If the path leads through a loan, no other input is lent for a change or moved at all.
+3. No other input of the call lends the same root for a change or takes it. If the path leads through a loan, no other input is lent for a change or moved at all. An input that takes the last use of a value that copies does not count if its own formal has `Storage.readOnlyInput`: JavaScript passes the same object, and nobody changes it.
 4. Each later input is a literal, a read, a field, or a scalar operation or comparison of these. Such an input cannot change the original before the call.
 
 For `see(b.p)` write `see(b.p)`. For `both(p, change(p))` copy the first input.
