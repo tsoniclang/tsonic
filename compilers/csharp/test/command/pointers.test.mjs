@@ -9,6 +9,9 @@ import test from "node:test";
 
 function program(source) {
     const cwd = temporaryDirectory("plain storage ");
+    // The declarations name the platform package itself, so the project depends on it.
+    const dependencies = { "@tsonic/common": "*", "@tsonic/csharp": "*", "@tsonic/platform-csharp": "*" };
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ private: true, dependencies }));
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
