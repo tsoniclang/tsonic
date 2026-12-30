@@ -48,7 +48,7 @@ Each typed record holds only needed control state, active request or offer, deli
 - **Storage.** `Keep` holds a whole optional value. Its final native destruction may see only automatic residue. Take any precisely timed owner before that. Follow the supplied actions, flags and live parts for each separately stored occupant under [part 3 §12](03-loans-and-releases.md#12-typed-homes-and-remaining-operations). Build the empty frame first. An unread delivery remains with the outstanding request. The ready home at Yield has a single occupancy.
 
 - At an actual pending edge follow the projected changes for that edge. The physical occupancy of automatic storage can differ from its logical duty. Keep explicit occupancy for a typed field that may be vacant. Never clear a backing ahead of its last dependent use.
-- The step produces a wait, an offered item or a completed result, with failure by raises. Use the same terminal contract for the examples in [readings 9 and 14](body-readings.md#9-an-await-in-a-loop).
+- The step produces a wait, an offered item or a completed result, with failure by raises. Use the same terminal contract for the examples in [readings 9 and 14](body-readings.md#9-an-await-in-a-loop). An item is converted to the element type of the sequence before it is offered. The base of a generic frame is addressed with its concrete type, for an offer as for a result.
 
 ### Origins of stored fields
 

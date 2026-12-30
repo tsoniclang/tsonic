@@ -13,6 +13,7 @@ Use the checked program and writer interface for rights, actions and storage per
 | `emit/expressions/places` | select, observe and save a location under the supplied access | the rights themselves |
 | `emit/statements/stores` | replacement and installation | deciding which occupant an end takes |
 | `emit/slots/moved` | whether Mojo follows a place, and moves out of it | |
+| `emit/slots/split` | where a record is taken apart because one of its fields leaves for good | |
 | The checked program and writer interface | control, uses, supports, flags and saved places | native layout |
 | `emit/frame/bindings` | choose a local, stable home, typed cell or frame field for each binding | lifetime, sharing, partial or conditional initialization |
 | `emit/statements/statement` | declare at the selected scope and place the source handler | moving an observation to another child |
@@ -278,6 +279,12 @@ In `if(test) this.a=first(); this.b=second(); this.a=third()`, with d still abse
 
 **A part that is moved out.** Mojo requires a field moved from a variable to be restored before the variable ends. The checked program does so. If a part of a planned owner can remain absent, store that part separately under §12. Consume it once. The plan names the remaining parts, including those without a hook. Moving out a union arm empties the whole union.
 
+A field that leaves an owned local record for good is different: no later statement fills it again, and the rest of the record only has to end. Mojo refuses such a record as "destroyed out of the middle". The record is taken apart instead: `var kind, code, message = report^.unpack()`. From there on every field is the variable with its name. Nothing is copied, and a field that nobody reads ends at once under `_`. The rule holds for a named record without a planned release whose variable Mojo follows. A record with a store into one of its fields keeps its own variable, because Mojo follows a field that is filled again.
+
+The split stands before the outermost statement that contains the move and that no use of the whole record can follow. A use in the same loop counts as a use that follows. So the arms of a branch and the code behind it read the same variables. If there is no such statement, the split stands before the statement that moves the field out. `emit/slots/split` decides this once for each routine from the uses of the checked program. A place whose root is taken apart starts at the variable of its first field.
+
+A method that gives up one arm of a union consumes the union. It moves the arm out of the payload with `self.payload^.unwrap[T]()` and copies nothing.
+
 **Jumps across loops.** For a break or continue to an outer loop Mojo
 tests a flag after each intervening loop. Mojo cannot correlate that
 flag with the state of an owner on the ordinary path behind the loop.
@@ -296,6 +303,8 @@ move followed by a refill. A direct exit alone needs no such storage.
 **Type ends.** Use the selected ends and signature. A hook gets its mutable receiver once. Consume the required fields in their specified order, including after a failure. Follow the actual callable or producer alternative for environment cleanup and close. Releasing storage alone never invokes a second hook.
 
 A type used only for layout does not acquire a release routine. Require a consuming demand before emitting one. Consume the whole at its checked point only when its native destructor preserves all observable ends. The published ClassForm.category of Owner identifies a platform owner. It can read its loans and perform observable work. Its own end cannot fail under the external contract. A violating provider has broken its contract. For a fallible sibling continue the ordered run and propagate the last failure under §8. Its native destructor ends that one opaque value. The checked program forbids hooks on external classes. For a program class HeldTicket wrapping native Ticket, run the hook on HeldTicket, then end the field once even if the hook failed. In a Tsonic aggregate, propagate the need for ordered destruction through owned edges of TypeContents. A value or handle needing only automatic storage does not impose this order. Read visibility of the last strong owner from shared. Do not search the type table for weak handles. When taking a record apart, passing a register-sized member by value does not consume its container. Discharge the remaining shell once without ending a transferred part.
+
+**The loan of a union with several origins.** A union can hold one arm in its own storage and another arm that is itself a loan, such as a callable or an interface. The origins of the two differ, and Mojo unites no `origin_of` with a parameter. `lent()` of such a union therefore returns the read struct with the origin of a loan that shared has proven, `ImmUnsafeAnyOrigin`. A stored arm is lent with `lend(place)`, and an arm with an origin of its own is given with `rebind`. A union with one origin keeps the exact origin.
 
 ## 8. Releases that fail
 

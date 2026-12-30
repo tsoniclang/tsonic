@@ -66,6 +66,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         slots/                storage and liveness
           moved.ts              moves out of a place
           parts.ts              the fields of an owned record that is taken apart
+          split.ts              where a record is taken apart because one of its fields leaves for good
         statements/
           arrows.ts              The declaration of an arrow that is only called
           exits.ts               Mojo transfers out of lexical constructs and through a saved finalizer
@@ -370,7 +371,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/frame` | `bindings.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `list.ts`, `machine.ts`, `word.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
-| `src/emit/slots` | `moved.ts`, `parts.ts` |
+| `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
 | `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `traversal.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `view.ts` |
 | `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
