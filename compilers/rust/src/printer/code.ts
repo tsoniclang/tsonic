@@ -244,7 +244,9 @@ function fallible(out: mut<Writer>, tree: Tree, row: Fallible): void {
 function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressions.at(id);
     if (is<Literal>(row)) {
-        return out.text(numberText(row, true));
+        // Binary operands get their floating type from the operation. Only the
+        // receiver of a method needs its type before lookup.
+        return out.text(numberText(row, row.type.name !== "f64" && row.type.name !== "f32"));
     }
     const grouped =
         is<Cast | Minus | Remap | IfValue | Fallible | TailValue>(row) ||

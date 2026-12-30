@@ -491,6 +491,12 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast, site: strin
     if (value.truncating) {
         return `${symbols.support("Number")}.Truncate<${name}>(${source}, ${site})`;
     }
+    if ((name === "float" || name === "double") && value.symbol !== "") {
+        if (value.symbol === "+") {
+            return source;
+        }
+        return source.startsWith("-") ? "-(" + source + ")" : "-" + source;
+    }
     let input = source;
     if (value.symbol === "-" && name === "ulong") {
         input = "0UL - " + input;
