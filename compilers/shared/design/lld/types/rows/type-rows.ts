@@ -79,6 +79,15 @@ export class Partition implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A nonempty interned range. Its first position identifies the whole ordered list. */
+export class Quotes implements ImplicitlyCopyable {
+    readonly first: uint32;
+    readonly count: uint32;
+    constructor(first: uint32, count: uint32) {
+        design();
+    }
+}
+
 export class TypeRange implements ImplicitlyCopyable {
     readonly domain: uint32;
     readonly start: uint32;

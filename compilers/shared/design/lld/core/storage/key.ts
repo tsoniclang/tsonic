@@ -4,7 +4,7 @@
  * Excludes: what they stand for, which is in `Program`
  */
 
-import type { Quotes } from "../../types/formation/quotations.js";
+import type { Quotes } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
 import type { Id } from "../../base/identity/id.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";

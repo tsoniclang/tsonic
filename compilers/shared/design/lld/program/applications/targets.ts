@@ -6,7 +6,7 @@
  * Excludes: Discovery of new instances
  */
 
-import type { Quotes } from "../../types/formation/quotations.js";
+import type { Quotes } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
 import { CopyTarget, EvaluationTarget, type Target } from "../../core/operations/call.js";
 import { type Constant, type ConstantId } from "../../core/storage/constant.js";
