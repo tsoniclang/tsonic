@@ -163,13 +163,13 @@ function fields(type: TypeAst): uint32 {
 }
 
 export function count(): uint32 {
-    return comptime(fields(ast<{ tags: Set<string> }>()));
+    return comptime(fields(ast<{ test: () => boolean }>()));
 }
 ```
 
 ```errors
-return comptime(fields(ast<{ tags: Set<string> }>()));
-                           ^ AST02 "Set<string>" An AST cannot show this type. This type of the language is not shown. The way to it: field tags.
+return comptime(fields(ast<{ test: () => boolean }>()));
+                           ^ AST02 "() => boolean" An AST cannot show this type. A function is no data. The way to it: field test.
 ```
 
 Use a description of the data you want to examine. A list of strings is supported here.
@@ -191,6 +191,6 @@ export function count(): uint32 {
 }
 ```
 
-Along with the types above, `RecordType` and `ClassType` show [fields](fields.md). Descriptions exclude identity and platform classes, interfaces, functions, loans, tasks, sequences, synchronization objects, `Unknown`, sets, errors, regular expressions, matches, positions, index types, `void` and `never`. A loan can prevent description even when it occurs in a private field.
+Along with the types above, `RecordType` and `ClassType` show [fields](fields.md). A class of a library is shown like your own, with its public fields. Descriptions exclude classes with an identity, classes of the platform, interfaces, functions, loans, tasks, sequences, `Unknown`, `void` and `never`. A loan can prevent description even when it occurs in a private field.
 
 An unused type argument does not by itself prevent a description. It can still decide the order of two members of a union. If that comparison needs an unsupported kind of type, the compiler reports `AST02`. The [project limit](../command-line/limits.md) on instances also bounds the number of distinct types a single request can visit. Exceeding it gives `AST06`.

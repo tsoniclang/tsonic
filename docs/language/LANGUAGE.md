@@ -152,6 +152,10 @@ list or claim one of its roles.
 | `lang:cell` | `UnsafeCell`, `enclose`, `open`, `exclusive`, `access`, `inspect` |
 | `lang:atomic` | `Word`, `init`, `load`, `store`, `exchange`, `compareExchange`, `fetchAdd` |
 
+A file that uses `ast` must see the types `TypeAst`, `TypeReference` and
+`FunctionAst` of one module, by an import or through `autoImport`. The compiler
+names no library. `common:prelude` supplies the three.
+
 The table lists the 90 declarations of the language.
 `lang:defaults` re-exports numbers except `bfloat16`, ownership, basics
 and collections. `lang:all` re-exports the whole catalog. Neither creates
