@@ -280,7 +280,12 @@ export class Methods implements Projection {
             }
             return NumericOperation.select(group.slot.operation, this.headers.types().numericDomain(left));
         }
-        const applied = new Application(method, receiver).bind(this.headers, actuals, this.site, reports);
-        return applied === null ? null : new InstanceKey(method, receiver, applied.actuals(), null);
+        const header = this.headers.at(method);
+        if (!is<CallableHeader>(header)) {
+            throw new Error("Missing supplier header");
+        }
+        const owner = header.receiver === null ? null : receiver;
+        const applied = new Application(method, owner).bind(this.headers, actuals, this.site, reports);
+        return applied === null ? null : new InstanceKey(method, owner, applied.actuals(), null);
     }
 }

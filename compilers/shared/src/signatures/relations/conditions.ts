@@ -46,7 +46,7 @@ import { ThreadClaim } from "../types/threads.js";
 import { fieldOn, meetsFields } from "./shape-bounds.js";
 import { slotsOnly } from "../contracts/interfaces.js";
 import type { OperatorEvidence } from "../contracts/contracts.js";
-import { accessSupplier, AccessSlot, binarySlot, type BinarySlot, independentResult } from "./operator-bounds.js";
+import { accessSupplier, AccessSlot, binarySlot, BinarySlot, independentResult } from "./operator-bounds.js";
 import { prepareShape } from "./shapes.js";
 
 export class Question implements ImplicitlyCopyable {
@@ -203,19 +203,21 @@ class Proof {
     constructor(
         bindings: Bindings,
         headers: mut<Headers>,
-        request: Question,
+        request: Question | BinarySlot,
         member: NodeId | null,
         reports: mut<Reports>,
     ) {
         this.bindings = bindings;
-        this.site = bindings.syntax().span(request.site);
-        this.origin = request.site;
+        const site = is<BinarySlot>(request) ? request.use.site : request.site;
+        const subject: Subject = is<BinarySlot>(request) ? request.use.left : request.subject;
+        this.site = bindings.syntax().span(site);
+        this.origin = site;
         this.candidates = createList<OperatorEvidence>();
         this.reports = reports;
-        this.scope = subjectScope(headers.subjectAt(bindings, request.site, request.subject));
+        this.scope = subjectScope(headers.subjectAt(bindings, site, subject));
         this.headers = headers;
         this.member = member;
-        this.captures = request.captures;
+        this.captures = is<BinarySlot>(request) ? noArguments : request.captures;
         this.work = createList<Work>();
         this.results = createList<Result>();
         this.obligations = createList<Obligations>();
@@ -560,21 +562,27 @@ class Proof {
                 }
                 continue;
             }
-            const choices = this.headers.operatorCandidates(this.bindings, slot.use, this.reports);
-            const count = rowCount(choices);
-            if (count === 0) {
+            if (!this.binary(slot, goal.branch)) {
                 const answer = this.unknown(goal);
                 this.submit(answer);
-                continue;
-            }
-            const first = rowCount(this.candidates);
-            appendRow<Work>(this.work, new Select(slot, first, count));
-            for (let k: uint32 = 0; k < count; k += 1) {
-                const candidate: OperatorEvidence = rowAt(choices, k);
-                appendRow(this.candidates, candidate);
-                this.candidate(candidate, goal.branch);
             }
         }
+    }
+
+    private binary(this: mut<Proof>, slot: BinarySlot, branch: uint32): boolean {
+        const choices = this.headers.operatorCandidates(this.bindings, slot.use, this.reports);
+        const count = rowCount(choices);
+        if (count === 0) {
+            return false;
+        }
+        const first = rowCount(this.candidates);
+        appendRow<Work>(this.work, new Select(slot, first, count));
+        for (let k: uint32 = 0; k < count; k += 1) {
+            const candidate: OperatorEvidence = rowAt(choices, k);
+            appendRow(this.candidates, candidate);
+            this.candidate(candidate, branch);
+        }
+        return true;
     }
 
     private claims(this: mut<Proof>, goal: Goal, contract: TypeId): void {
@@ -584,12 +592,12 @@ class Proof {
             this.submit(answer);
             return;
         }
+        if (slotsOnly(this.bindings, owner)) {
+            this.structural(goal, contract);
+            return;
+        }
         const offered = this.headers.offered(goal.type, owner, this.site, this.reports);
         if (offered.types.count() === 0) {
-            if (slotsOnly(this.bindings, owner)) {
-                this.structural(goal, contract);
-                return;
-            }
             const answer = this.unknown(goal);
             this.submit(answer);
             return;
@@ -727,9 +735,15 @@ class Proof {
         this.direct(goal);
     }
 
-    run(this: mut<Proof>, request: Question): Answer {
+    run(this: mut<Proof>, request: Question | BinarySlot): Answer {
         const before = this.reports.findingCount();
-        appendRow<Work>(this.work, new Goal(subjectType(request.subject), request.predicate, 0));
+        if (is<BinarySlot>(request)) {
+            if (!this.binary(request, 0)) {
+                this.submit(no);
+            }
+        } else {
+            appendRow<Work>(this.work, new Goal(subjectType(request.subject), request.predicate, 0));
+        }
         while (rowCount(this.work) !== 0) {
             if (this.reports.stopped() || !this.reports.admitWork(chargeRelation, 1, this.site)) {
                 return invalid;
@@ -773,7 +787,9 @@ class Proof {
                 return invalid;
             }
             if (this.member !== null && answer.supplier === null) {
-                return this.unknown(new Goal(subjectType(request.subject), request.predicate, 0));
+                return is<BinarySlot>(request)
+                    ? no
+                    : this.unknown(new Goal(subjectType(request.subject), request.predicate, 0));
             }
             this.publish(result.obligations);
         }
@@ -786,7 +802,7 @@ class Proof {
 export function supplier(
     bindings: Bindings,
     headers: mut<Headers>,
-    request: Question,
+    request: Question | BinarySlot,
     member: NodeId,
     reports: mut<Reports>,
 ): Answer {

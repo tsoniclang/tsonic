@@ -15,7 +15,12 @@ import {
     OpenFunction,
     type Header,
 } from "../types/publication.js";
-import { definitionName, spelling, type DeclarationId } from "../../names/declarations/declaration.js";
+import {
+    definitionName,
+    spelling,
+    type Declaration,
+    type DeclarationId,
+} from "../../names/declarations/declaration.js";
 import {
     ComputedFunction,
     Contract as Aggregate,
@@ -40,7 +45,7 @@ import {
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeDependency, chargeHeaders } from "../../diagnostics/dimensions.js";
-import { issueSIG01 } from "../../diagnostics/codes.js";
+import { issueSIG01, issueBOUND01 } from "../../diagnostics/codes.js";
 import { kindArray, kindList, kindSlice, kindVoid } from "../../types/domains/domains.js";
 import { parameters, takesRest } from "../../names/bindings/inputs.js";
 import { ThreadBounds, type ThreadClaim } from "../types/threads.js";
@@ -54,7 +59,8 @@ import { checkApplications } from "../relations/constructor-bounds.js";
 import { coherent } from "../relations/outputs.js";
 import { reserveAlias } from "../types/ranges.js";
 import { checkCaptures } from "../relations/reduction.js";
-import { admitsMethod } from "../relations/conditions.js";
+import { binarySlot } from "../relations/operator-bounds.js";
+import { admitsMethod, Proven, supplier } from "../relations/conditions.js";
 import { declareLayouts, declareRecords } from "../inputs/origin-paths.js";
 import { typeOrder, type TypeStep } from "../../names/resolution/type-order.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -754,13 +760,44 @@ export class HeaderTasks {
         reports: mut<Reports>,
     ): boolean | DeclarationId {
         const contract = this.members.contracts.atHead(head);
-        let witnesses = new Witnesses(bindings, this.members.contracts, this.members.conformance);
-        return witnesses.member(this.table, this.signatures, contract, required, reports);
+        let witnesses = new Witnesses(bindings, this.members.conformance);
+        const answer = witnesses.member(this.table, this.signatures, contract, required, reports);
+        if (!is<Id<TypeRow>>(answer)) {
+            return answer;
+        }
+        let headers = this.view();
+        const slot = binarySlot(bindings, headers, required, answer, contract.site);
+        const proof = slot === null ? null : supplier(bindings, headers, slot, bindings.definition(required), reports);
+        const method = is<Proven>(proof) && proof.supplier !== null ? bindings.ownerOf(proof.supplier) : null;
+        if (method === null || method.same(required)) {
+            const finding = Finding.plain(issueBOUND01, bindings.syntax().span(contract.site), null);
+            return this.members.conformance.refuse(head, required, move(finding), reports);
+        }
+        this.members.conformance.implement(head, required, method, false);
+        return true;
     }
 
     membersReady(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
-        let witnesses = new Witnesses(bindings, this.members.contracts, this.members.conformance);
-        return witnesses.check(this.table, this.signatures, reports);
+        const limit = bindings.count();
+        const groups = this.members.contracts.groupCount();
+        for (let index: uint32 = 0; index < groups; index += 1) {
+            const count = this.members.contracts.group(index).count();
+            for (let slot: uint32 = 0; slot < count; slot += 1) {
+                const contract = this.members.contracts.inGroup(this.members.contracts.group(index), slot);
+                const parent = contract.environment.owner.position;
+                for (let member = parent + 1; member < limit; member += 1) {
+                    if (!bindings.syntax().belongsTo(member, parent)) {
+                        break;
+                    }
+                    const required = bindings.declarationAt(member);
+                    const answer = this.member(bindings, contract.head, required, reports);
+                    if (!is<Id<Declaration>>(answer) && !answer) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     validate(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {

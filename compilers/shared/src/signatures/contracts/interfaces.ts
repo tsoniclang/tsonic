@@ -9,8 +9,7 @@ import {
     type uint32,
 } from "../../platform/core.js";
 import { CallableHeader, type Declarations, MemberEvidence } from "../types/publication.js";
-import { Id } from "../../base/identity/id.js";
-import { definitionName, type Declaration, type DeclarationId } from "../../names/declarations/declaration.js";
+import { definitionName, type DeclarationId } from "../../names/declarations/declaration.js";
 import { routineMethod, routineStaticMethod } from "../../syntax/tokens/declaration-roles.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
 import { takesRest, typeParameterCount } from "../../names/bindings/inputs.js";
@@ -39,7 +38,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 
 import type { Types } from "../../types/formation/formation.js";
 import type { SignatureFormation } from "../types/annotations.js";
-import { type Contract, type Contracts } from "./contracts.js";
+import { type Contract } from "./contracts.js";
 
 const quotedMember =
     "A method with an ast parameter cannot be the member of an interface. Each call gives it another body.";
@@ -229,12 +228,10 @@ function requiresValue(types: Types, owner: DeclarationId, slot: uint32): boolea
 
 export class Witnesses {
     private readonly bindings: borrow<Bindings, bindings>;
-    private readonly contracts: borrow<Contracts, contracts>;
     private results: mut<Conformance, results>;
 
-    constructor(bindings: Bindings, contracts: Contracts, results: mut<Conformance>) {
+    constructor(bindings: Bindings, results: mut<Conformance>) {
         this.bindings = bindings;
-        this.contracts = contracts;
         this.results = results;
     }
 
@@ -299,7 +296,7 @@ export class Witnesses {
         contract: Contract,
         required: DeclarationId,
         reports: mut<Reports>,
-    ): boolean | DeclarationId {
+    ): boolean | DeclarationId | TypeId {
         const bindings: borrow<Bindings> = this.bindings;
         const syntax = bindings.syntax();
         const site = syntax.span(contract.site);
@@ -359,6 +356,9 @@ export class Witnesses {
             ) {
                 return candidate;
             }
+            if (operator !== null && operator.slot.operation !== null) {
+                continue;
+            }
             if (bindings.quotedCount(candidate) !== 0 || bindings.hasDropDecorator(candidate)) {
                 continue;
             }
@@ -373,35 +373,15 @@ export class Witnesses {
                 return false;
             }
         }
+        if (operator !== null && operator.slot.operation !== null) {
+            return signature;
+        }
         const place = syntax.span(bindings.nameNode(first));
         const finding =
             bindings.quotedCount(first) === 0
                 ? Finding.plain(issueIMPL02, place, syntax.span(name))
                 : Finding.hinted(issueAST05, place, syntax.span(name), quotedMember);
         return this.results.refuse(head, required, move(finding), reports);
-    }
-
-    check(this: mut<Witnesses>, types: mut<Types>, formation: mut<SignatureFormation>, reports: mut<Reports>): boolean {
-        const limit = this.bindings.count();
-        const groups = this.contracts.groupCount();
-        for (let index: uint32 = 0; index < groups; index += 1) {
-            const count = this.contracts.group(index).count();
-            for (let slot: uint32 = 0; slot < count; slot += 1) {
-                const contract = this.contracts.inGroup(this.contracts.group(index), slot);
-                const parent = contract.environment.owner.position;
-                for (let member = parent + 1; member < limit; member += 1) {
-                    if (!this.bindings.syntax().belongsTo(member, parent)) {
-                        break;
-                    }
-                    const required = this.bindings.declarationAt(member);
-                    const answer = this.member(types, formation, contract, required, reports);
-                    if (!is<Id<Declaration>>(answer) && !answer) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
     }
 }
 
