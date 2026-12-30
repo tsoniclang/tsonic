@@ -25,7 +25,11 @@ function beforeWait(api, body) {
 
 const declarations = `
     import { later } from "./turn";
-    class Pair { x: int32; constructor(n: int32) { this.x = n; } }
+    class Pair {
+        x: int32; y: int32; flag: boolean;
+        constructor(n: int32) { this.x = n; this.y = 2; this.flag = false; }
+    }
+    function note(x: int32): void {}
     function f(a: int32, b: int32, c: int32): int32 { return a+b+c; }
     function g(p: Pair): int32 { return p.x; }
     async function h(): Task<int32> { await later(); return 1; }
@@ -49,6 +53,8 @@ export function taskPrefixes(api) {
 
     for (const [control, kind] of [
         ["if (flag) await later();", "Branch"],
+        ["switch (n) { case 1: await later(); default: k(); }", "Choose"],
+        ["for (const i of [1, 2]) { await later(); note(i); }", "Traversal"],
         ["while (flag) { await later(); break; }", "Loop"],
         ["try { await later(); } finally { k(); }", "Protected"],
     ]) {
@@ -63,10 +69,23 @@ export function taskPrefixes(api) {
     const copied = read("const n = p.x; await later(); if (flag) return n; return 0;");
     assert.equal(copied.signature.homes.length, 1);
     beforeWait(api, copied);
-    const decision = read("const n = p.x; const b = flag ? 1 : 2; await later(); return n+b;");
+    for (const whole of [
+        `if (p.x < 0) { return 0; }
+        for (let i = 0; i < 3; i += 1) { note(p.y); }
+        const saved = p.flag && p.x > 3;
+        await later(); return saved ? 1 : 2;`,
+        "for (let i = 0; i < 3; i += 1) { note(p.y); } await later(); return 0;",
+        "try { note(p.x); } finally { note(p.y); } await later(); return 0;",
+        "const n = p.x; const b = flag ? 1 : 2; await later(); return n+b;",
+        "switch (p.x) { case 1: note(p.y); default: note(p.x); } await later(); return 0;",
+        "for (const i of [1, 2]) { note(p.y + i); } await later(); return 0;",
+    ]) {
+        beforeWait(api, read(whole));
+    }
+    const decision = read("const n = p.x; return flag ? await h() : n;");
     const point = boundary(api, decision).value;
     assert.equal(api.phaseName(api.textExpression(decision, point.node.value).events[point.phase].phase), "Test");
-
+    assert.equal(boundary(api, read("if (p.x < 0) await later(); return 0;")), null);
     assert.equal(boundary(api, read("return p.x;")), null);
     assert.equal(boundary(api, read("if (flag) { await later(); return 0; } return p.x;")), null);
     assert.equal(

@@ -183,7 +183,20 @@ export class EndValue {
      */
     readonly storageOnly: boolean;
 
-    constructor(value: owned<Location>, type: TypeId, hook: InstanceId | ExternalId | null, storageOnly: boolean) {
+    /** [lld]
+     * Permission to wait for this AsyncSequence end on this path.
+     * An immediate protocol ignores it. Keep the permission when
+     * projecting work and distinguish it when sharing ends.
+     */
+    readonly mayWait: boolean;
+
+    constructor(
+        value: owned<Location>,
+        type: TypeId,
+        hook: InstanceId | ExternalId | null,
+        storageOnly: boolean,
+        mayWait: boolean,
+    ) {
         design();
     }
 }
@@ -293,13 +306,21 @@ export class InitialFlag implements ImplicitlyCopyable {
     readonly value: boolean;
 
     /** [lld]
-     * True if any path can read the initial value before overwriting it
-     * or if the proof is missing. False permits omitting only the write.
-     * The guard is still declared on each fresh entry.
+     * True unless every incoming path in the written structure supplies
+     * a write before each read. Join all entries to a shared finalizer
+     * independent of saved outcomes. False permits omitting only the
+     * initial write. Declare the guard on each fresh entry.
      */
     readonly initialRead: boolean;
 
-    constructor(guard: Guard, value: boolean, initialRead: boolean) {
+    /** [lld]
+     * A retained change can follow another in the same activation,
+     * including on a loop back edge. Exclude the initial value. First
+     * writes on mutually exclusive exits alone leave this false.
+     */
+    readonly rewritten: boolean;
+
+    constructor(guard: Guard, value: boolean, initialRead: boolean, rewritten: boolean) {
         design();
     }
 }

@@ -257,11 +257,13 @@ export class InitialFlag implements ImplicitlyCopyable {
     readonly guard: Guard;
     readonly value: boolean;
     readonly initialRead: boolean;
+    readonly rewritten: boolean;
 
-    constructor(guard: Guard, value: boolean, initialRead: boolean) {
+    constructor(guard: Guard, value: boolean, initialRead: boolean, rewritten: boolean) {
         this.guard = guard;
         this.value = value;
         this.initialRead = initialRead;
+        this.rewritten = rewritten;
     }
 }
 

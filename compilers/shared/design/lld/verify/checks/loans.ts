@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: The rule: what each operation does to the loans
+ * At a possible wait for an AsyncSequence end use the same crossing as
+ * the release check. Check live grants and support through the remaining
+ * work and continuation on each path, including cleanup-only uses.
  * Excludes: The state of owners
  */
 
