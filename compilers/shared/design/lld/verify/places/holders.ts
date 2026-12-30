@@ -28,7 +28,11 @@ import type { Journal } from "./journal.js";
  * along an unaffected arm after that boundary. A different loan in another
  * field does not prevent separation. Report the loan finding when no single
  * boundary works. Return null on exhaustion of the shared work budget.
- * Keep the ordinary loan check for the invalidated field.
+ * Charge the shared flow budget as each predecessor set is visited, also
+ * when rejecting a candidate. Stop the search on the first refusal.
+ * Keep the ordinary loan check for the invalidated field. The closing
+ * action observes every loan used by a hook on the holder. A hook owned
+ * by a separate field follows that field and runs once at its end.
  */
 export function separateFields(ledger: Ledger, journal: mut<Journal>, reports: mut<Reports>): Arena<FieldCut> | null {
     design();
