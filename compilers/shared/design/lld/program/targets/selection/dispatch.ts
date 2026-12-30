@@ -1,12 +1,14 @@
 /** [lld]
  * Owns: Index the selected suppliers of function values and interface requirements for all caller queries
+ * Number the common graph without constant values. A callable constant connects
+ * its supplier directly to the value type. Only the graph of invocations needs
+ * nodes for reading constants and their components.
  * Excludes: Classifying failures or task starts
  */
 
 import { design } from "../../../design.js";
 import { Id } from "../../../base/identity/id.js";
 import type { Body } from "../../../core/bodies/body.js";
-import { type Constant } from "../../../core/storage/constant.js";
 import type { ValueTarget } from "../../../core/operations/call.js";
 import type { SlotId } from "../../../core/storage/slot.js";
 import { type ClosureId, type ExternalId } from "../../../core/storage/key.js";
@@ -30,9 +32,6 @@ export class Nodes implements ImplicitlyCopyable {
         design();
     }
     value(type: TypeId): uint32 {
-        design();
-    }
-    constant(id: Id<Constant>): uint32 {
         design();
     }
     external(id: ExternalId): uint32 {

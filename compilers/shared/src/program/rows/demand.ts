@@ -93,14 +93,14 @@ export class DemandGraph {
     }
 }
 
-// A dense index of selected rows. Keep body numbers and provider ids in the original program.
+// Keep program identities. The constant pool can be much larger than the demanded part of it.
 export class DemandIndex {
     private jobs: PairIndex;
     private retained: PairIndex;
     private code: Uint32Vector;
     private exposed: Uint32Vector;
     private providers: Uint32Vector;
-    private constants: Uint32Vector;
+    private constants: PairIndex;
     private deliveries: Uint32Vector;
     private releases: Uint32Vector;
 
@@ -125,7 +125,7 @@ export class DemandIndex {
         this.code = zeros(bodies.count);
         this.exposed = zeros(bodies.instances);
         this.providers = zeros(program.externals());
-        this.constants = zeros(program.values());
+        this.constants = new PairIndex();
         this.deliveries = zeros(program.deliveries());
         this.releases = zeros(program.types.count());
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
@@ -141,7 +141,8 @@ export class DemandIndex {
             } else if (is<Id<ExternalKey>>(id) && row.reason === "External") {
                 this.providers.replace(id.position, 1);
             } else if (is<Id<Constant>>(id)) {
-                this.constants.replace(id.position, 1);
+                const next = this.constants.count();
+                this.constants.insert(id.position, 0, next);
             } else if (is<Id<DeliveryKey>>(id)) {
                 if (row.reason === "Owned") {
                     this.deliveries.replace(id.position, 2);
@@ -187,8 +188,21 @@ export class DemandIndex {
     external(id: ExternalId): boolean {
         return this.providers.at(id.position) !== 0;
     }
+    constantCount(): uint32 {
+        return this.constants.count();
+    }
+    constantAt(position: uint32): ConstantId {
+        return new Id<Constant>(this.constants.leftAt(position));
+    }
+    constantPosition(id: ConstantId): uint32 {
+        const position = this.constants.lookup(id.position, 0);
+        if (position === null) {
+            throw new Error("Missing constant demand");
+        }
+        return position;
+    }
     constant(id: ConstantId): boolean {
-        return this.constants.at(id.position) !== 0;
+        return this.constants.lookup(id.position, 0) !== null;
     }
     delivery(id: DeliveryId): boolean {
         return this.deliveries.at(id.position) !== 0;

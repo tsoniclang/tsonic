@@ -21,6 +21,7 @@ import type { Child } from "./links.js";
 import type { Body } from "./body.js";
 import { type ActionId, type Work } from "./release.js";
 import { type Facts, type Recipient, type Subject, type Use, type UseAction, type Verified } from "./verified.js";
+import type { Fillers } from "./fillers.js";
 
 export class OperandUse implements ImplicitlyCopyable {
     readonly action: UseAction;
@@ -83,7 +84,8 @@ export class PointUses {
     readonly valid: boolean;
 
     /** [lld] Build only from the structure and evidence of this verification. */
-    constructor(code: Verified) {
+    /** [lld] Use the same body’s slot producers for operand binding and for the consumer of these uses. */
+    constructor(code: Verified, makers: Fillers) {
         design();
     }
 

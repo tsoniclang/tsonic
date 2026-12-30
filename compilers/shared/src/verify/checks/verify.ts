@@ -158,7 +158,7 @@ function checkSuspensions(
     suppliers: Suppliers,
     reports: mut<Reports>,
 ): Survivors | null {
-    if (!waits(course.body)) {
+    if (!owners.records.hasEndWait() && !waits(course.body)) {
         return new Survivors(course.body);
     }
     let rule = new Suspension(course, owners.records, owners.fallible, suppliers);
@@ -415,6 +415,7 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     requestComparisons(course, rule.records);
     solveComparisons(course, rule.records);
     checkComparisons(course, rule.records);
+    rule.records.indexWaits();
     const owned = clean(rule.records.journal, reports);
     if (!checkLoans(course, rule, suppliers, handover, reports) || !owned) {
         return null;
