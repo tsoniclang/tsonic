@@ -12,10 +12,11 @@ import { Assign, type Expression } from "../../tree/expression.js";
 import { runtimeReturnIterator } from "../../runtime/catalog.js";
 import { keywordEmpty, TruthLiteral } from "../../tree/literal.js";
 import { operatorAwait, operatorNotEqual, operatorNot } from "../../tree/operator.js";
-import { Constant, If, Variable } from "../../tree/statement.js";
+import { Constant, If } from "../../tree/statement.js";
 
 import { Closed } from "../frame/closed.js";
 import { type ExpressionId, binary, reference, unary } from "../frame/expression.js";
+import { loopEnds } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { content, placeAddress } from "../values/place.js";
@@ -29,13 +30,8 @@ export function initialize(frame: mut<Frame>, source: Source): void {
         }
         for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
             const initial = rowAt(region.initial, i);
-            const id = frame.link.tree.bindings.add(new Binding("live"));
-            frame.guards.insert(initial.guard.scope.position, initial.guard.position, id.position);
-            const value =
-                initial.initialRead && region.enter === null
-                    ? frame.link.tree.addExpression(new TruthLiteral(initial.value))
-                    : null;
-            frame.statement(new Variable(id, value));
+            const written = initial.initialRead && region.enter === null;
+            frame.guard(initial.guard, written ? initial.value : null);
         }
     }
 }
@@ -47,7 +43,7 @@ export function activate(frame: mut<Frame>, source: Source, node: Sequence): voi
     }
     for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
         const initial = rowAt(region.initial, i);
-        if (!initial.initialRead) {
+        if (!initial.initialRead || loopEnds(frame.limits, initial.guard)) {
             continue;
         }
         const target = flag(frame, initial.guard);
@@ -58,14 +54,14 @@ export function activate(frame: mut<Frame>, source: Source, node: Sequence): voi
 }
 
 function flag(frame: mut<Frame>, guard: Guard): ExpressionId {
-    const id = frame.guards.lookup(guard.scope.position, guard.position);
-    if (id === null) {
-        throw new Error("Missing native lifetime guard");
-    }
-    return reference(frame.link.tree, new Id<Binding>(id));
+    const id = frame.flag(guard);
+    return reference(frame.link.tree, id);
 }
 
 export function capture(frame: mut<Frame>, guard: Guard): void {
+    if (loopEnds(frame.limits, guard)) {
+        return;
+    }
     const id = frame.link.tree.bindings.add(new Binding("wasLive"));
     const value = flag(frame, guard);
     frame.statement(new Constant(id, value));
@@ -85,8 +81,9 @@ export function sampled(frame: mut<Frame>, guard: Guard): ExpressionId {
 export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
     let tests = new IdList<Expression>();
     for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
-        const unless = rowAt(changes, i).unless;
-        if (unless !== null) {
+        const change = rowAt(changes, i);
+        const unless = change.unless;
+        if (unless !== null && !loopEnds(frame.limits, change.guard)) {
             const value = sampled(frame, unless);
             tests.append(frame.keep(value, "except"));
         }
@@ -94,6 +91,9 @@ export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
     let next: uint32 = 0;
     for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
         const change = rowAt(changes, i);
+        if (loopEnds(frame.limits, change.guard)) {
+            continue;
+        }
         const dest = flag(frame, change.guard);
         const value = frame.link.tree.addExpression(new TruthLiteral(change.value));
         const write = frame.link.tree.addExpression(new Assign(dest, value));

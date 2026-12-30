@@ -12,6 +12,7 @@ import {
     dispatch,
     finalizerEntry,
     eventAt,
+    loopLimit,
     silentTransfer,
 } from "../frame/events.js";
 import { PairIndex } from "@base/identity/pair-index";
@@ -110,7 +111,7 @@ function ordered(frame: mut<Frame>, source: Source, entry: Entry, start: Ordered
     }
     const bound = frame.limits.at(scope.position);
     const limit = bound === 0xffff_ffff ? rowCount(region.form.ends) : bound;
-    if (start.index === limit) {
+    if (start.index === limit || bound === loopLimit) {
         return;
     }
     const failure: borrow<Departure | null> = entry.onFailure;

@@ -1,10 +1,10 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { type ScopeRef, Enter, Point, samePoint } from "@core/bodies/structure";
+import { BindingRef, type ScopeRef, Enter, Point, samePoint } from "@core/bodies/structure";
 import { type Departure, EntryKey } from "@program/targets/control/events";
-import { silentChain, silentTransfer } from "../frame/events.js";
+import { loopLimit, silentChain, silentTransfer } from "../frame/events.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { type Cleanup, Ordered, OrderedStart } from "@program/targets/control/cleanup";
+import { type Cleanup, type End, EndValue, Ordered, OrderedStart } from "@program/targets/control/cleanup";
 import { Group, If } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -78,13 +78,52 @@ export function nativeLimits(source: Source): Uint32Vector {
     return move(limits);
 }
 
+// Whether a native loop can end its source itself, as JavaScript does at every way out of the loop.
+// After a failure of the body it would keep that failure, so a close that can fail too stays explicit.
+export function closedByLoop(frame: Frame, source: Source, owner: BindingRef): boolean {
+    const cleanup: borrow<Cleanup> = source.cleanup;
+    const scope = source.body.binding(owner).scope;
+    const region = rowAt(cleanup.regions, scope.position);
+    if (region === null || !is<Ordered>(region.form) || rowCount(region.form.ends) !== 1) {
+        return false;
+    }
+    // An open finally writes the end already.
+    if (frame.limits.at(scope.position) === 0) {
+        return false;
+    }
+    const end = rowAt(region.form.ends, 0);
+    const work: borrow<End> = end.work;
+    if (end.fails || rowCount(end.before) !== 0 || !is<EndValue>(work) || rowCount(work.value.path) !== 0) {
+        return false;
+    }
+    const root = work.value.root;
+    return is<BindingRef>(root) && root.position === owner.position && lastWork(frame, source, scope);
+}
+
+// Explicit work after the end of the scope would stand before the end that the loop writes.
+function lastWork(frame: Frame, source: Source, scope: ScopeRef): boolean {
+    const cleanup: borrow<Cleanup> = source.cleanup;
+    for (let i: uint32 = 0; i < rowCount(cleanup.entries); i += 1) {
+        const entry = rowAt(cleanup.entries, i);
+        const own = entry.scope;
+        if (own === null || own.position !== scope.position || !is<OrderedStart>(entry.start)) {
+            continue;
+        }
+        const next = entry.success;
+        if (is<EntryKey>(next) && !silentChain(cleanup, next, frame.limits)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 export function openEnd(frame: mut<Frame>, source: Source, scope: ScopeRef, at: Point | null): void {
     const region = rowAt(source.cleanup.regions, scope.position);
     if (region === null || !is<Ordered>(region.form)) {
         return;
     }
     let limit = frame.limits.at(scope.position);
-    while (limit !== 0 && limit !== 0xffff_ffff) {
+    while (limit !== 0 && limit < loopLimit) {
         const end = rowAt(region.form.ends, limit - 1);
         const point = end.activeFrom;
         if (point === null || end.condition !== null || rowCount(end.before) !== 0 || !nativeEnd(source, end.work)) {

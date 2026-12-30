@@ -4,6 +4,7 @@ import { countOf } from "../values/slice.js";
 import { ArrayShape, ListShape, type Shape, SliceShape } from "../../layout/model/shape.js";
 import { cell } from "../../layout/loans/forms.js";
 import { explicitWork, nativeStep } from "../cleanup/groups.js";
+import { closedByLoop } from "../cleanup/ordered.js";
 import {
     signalClosed as closed,
     signalExhausted as exhausted,
@@ -15,7 +16,18 @@ import {
 } from "@program/targets/control/bodies";
 import { complete, quiet, writeSignal } from "../cleanup/entries.js";
 import { IdList } from "@base/identity/list";
-import { Cursor, Elements, type Loop, Producer, type Protocol, Scalars, type Traversal } from "@core/bodies/statements";
+import {
+    Cursor,
+    Elements,
+    type Loop,
+    Producer,
+    type Protocol,
+    Scalars,
+    type Sequence,
+    type StatementKind,
+    Traversal,
+} from "@core/bodies/statements";
+import { rowAt, rowCount } from "@platform/list";
 import { Error, type ImplicitlyCopyable, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { CopyValue, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { Assign, Element, type Expression } from "../../tree/expression.js";
@@ -26,7 +38,7 @@ import { copied, same } from "../values/copy.js";
 import { resume, suspend } from "../suspension/resume.js";
 import { decision, protectedOperation } from "../expressions/result.js";
 import { writeUse, writeWhole } from "../expressions/expression.js";
-import { eventAt } from "../frame/events.js";
+import { eventAt, loopLimit } from "../frame/events.js";
 import {
     type ExpressionId,
     binary,
@@ -92,11 +104,44 @@ export function controlledRequest(frame: Frame, source: Source, loop: Walk): boo
     if (!is<Producer>(loop.protocol)) {
         return false;
     }
+    const owner = loop.source.save;
+    if (owner !== null && source.ends(owner)) {
+        return frame.limits.at(source.body.binding(owner).scope.position) !== loopLimit;
+    }
+    return requestWork(frame, source, loop);
+}
+
+// The native loops of a sequence are chosen before its first event, because the choice drops their flags.
+export function chooseLoops(frame: mut<Frame>, source: Source, node: Sequence): void {
+    for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
+        const row = source.body.statement(rowAt(node.children, i));
+        const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = row.kind;
+        if (row.reachable && is<Traversal<Use, Suspension, ItemDelivery>>(kind)) {
+            chooseLoop(frame, source, kind);
+        }
+    }
+}
+
+function chooseLoop(frame: mut<Frame>, source: Source, loop: Walk): void {
+    const owner = loop.source.save;
+    if (!is<Producer>(loop.protocol) || owner === null || !source.ends(owner)) {
+        return;
+    }
+    if (!closedByLoop(frame, source, owner)) {
+        return;
+    }
+    const scope = source.body.binding(owner).scope;
+    const explicit = frame.limits.at(scope.position);
+    frame.limits.replace(scope.position, loopLimit);
+    if (requestWork(frame, source, loop)) {
+        frame.limits.replace(scope.position, explicit);
+    }
+}
+
+function requestWork(frame: Frame, source: Source, loop: Walk): boolean {
     const at = eventAt(source.body, loop.request);
     const wait: borrow<Suspension | null> = loop.waiting;
-    const owner = loop.source.save;
     return (
-        (owner !== null && source.ends(owner)) ||
         explicitWork(frame, source, at, signalFailed) ||
         explicitWork(frame, source, at, signalCompleted) ||
         (wait !== null && explicitWork(frame, source, eventAt(source.body, wait.point), signalFailed))

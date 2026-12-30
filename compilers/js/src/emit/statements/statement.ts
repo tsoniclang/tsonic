@@ -98,7 +98,7 @@ import { countOf, Whole } from "../values/slice.js";
 import { present } from "../values/union.js";
 import { arrive, depart, jump, usedLabel } from "./exits.js";
 import { replace } from "./stores.js";
-import { loopTest, request, exhaustionWork, exhaust, close } from "./iteration.js";
+import { chooseLoops, loopTest, request, exhaustionWork, exhaust, close } from "./iteration.js";
 
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
     const row = source.body.statement(id);
@@ -114,6 +114,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
 }
 
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
+    chooseLoops(frame, source, node);
     activate(frame, source, node);
     openEnd(frame, source, node.scope, null);
     const active = frame.active;

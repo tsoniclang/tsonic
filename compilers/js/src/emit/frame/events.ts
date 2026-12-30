@@ -7,9 +7,10 @@ import {
     Install,
     StepRef,
     type Cleanup,
+    type Entry,
     NoWork,
 } from "@program/targets/control/cleanup";
-import { type Arrival, type Departure, EntryKey } from "@program/targets/control/events";
+import { type Arrival, type Departure, EntryKey, type Guard } from "@program/targets/control/events";
 import { Point, StatementRef } from "@core/bodies/structure";
 import { Error, type borrow, is, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -25,6 +26,13 @@ import {
 import { Sequence, type StatementKind } from "@core/bodies/statements";
 import type { Frame } from "./frame.js";
 import type { Source } from "./source.js";
+
+// A limit for a scope whose one end the native loop writes, with every flag of it.
+export const loopLimit: uint32 = 0xffff_fffe;
+
+export function loopEnds(limits: Uint32Vector, guard: Guard): boolean {
+    return limits.at(guard.scope.position) === loopLimit;
+}
 
 export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
     const node = point.node;
@@ -98,11 +106,25 @@ export function silentTransfer(source: Source, departure: Departure, frame: Fram
     return silentChain(source.cleanup, first, frame.limits);
 }
 
+function flagged(entry: Entry, limits: Uint32Vector | null): boolean {
+    for (let i: uint32 = 0; i < rowCount(entry.changes); i += 1) {
+        if (limits === null || !loopEnds(limits, rowAt(entry.changes, i).guard)) {
+            return true;
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(entry.sample); i += 1) {
+        if (limits === null || !loopEnds(limits, rowAt(entry.sample, i))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vector | null): boolean {
     let id = key;
     while (true) {
         const entry = rowAt(cleanup.entries, id.position);
-        if (rowCount(entry.changes) !== 0 || rowCount(entry.sample) !== 0) {
+        if (flagged(entry, limits)) {
             return false;
         }
         const start = entry.start;
@@ -112,7 +134,7 @@ export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vecto
                 scope === null ||
                 limits === null ||
                 !is<OrderedStart>(start) ||
-                limits.at(scope.position) !== start.index
+                (limits.at(scope.position) !== start.index && limits.at(scope.position) !== loopLimit)
             ) {
                 return false;
             }

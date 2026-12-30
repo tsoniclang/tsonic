@@ -20,9 +20,11 @@ import {
 } from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
-import { createList, type List } from "@platform/list";
+import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Emission } from "@program/targets/control/bodies";
+import type { Guard } from "@program/targets/control/events";
+import { TruthLiteral } from "../../tree/literal.js";
 import type { SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -46,6 +48,19 @@ export function receipt(link: mut<Link>, body: Block): Protect {
     handler.append(link.tree.addStatement(new Raise(error)));
     const block = link.tree.block(handler);
     return new Protect(body, new Caught(caught, block, null));
+}
+
+// A flag of the cleanup. It is declared at the start of the body if the body uses it.
+export class LiveFlag {
+    readonly id: Id<Binding>;
+    readonly initial: boolean | null;
+    used: boolean;
+
+    constructor(id: Id<Binding>, initial: boolean | null) {
+        this.id = id;
+        this.initial = initial;
+        this.used = false;
+    }
 }
 
 // Each selected body owns one set of homes and one cleanup projection.
@@ -76,7 +91,9 @@ export class Frame {
     exact: PairIndex;
     // A local that the next store declares.
     unset: BindingRef | null;
-    guards: PairIndex;
+    // The row in flags by scope and number of a guard.
+    private guards: PairIndex;
+    private flags: List<LiveFlag>;
     samples: List<PairIndex>;
     depth: uint32;
     private marks: Uint32Vector;
@@ -113,6 +130,7 @@ export class Frame {
         this.exact = new PairIndex();
         this.unset = null;
         this.guards = new PairIndex();
+        this.flags = createList<LiveFlag>();
         this.samples = createList<PairIndex>();
         this.depth = depth;
         this.marks = new Uint32Vector(0xffff_ffff);
@@ -135,6 +153,22 @@ export class Frame {
         this.selectors.insert(body.position, 0, binding.position);
         this.pending.append(binding);
         return binding;
+    }
+
+    guard(this: mut<Frame>, guard: Guard, initial: boolean | null): void {
+        const id = this.link.tree.bindings.add(new Binding("live"));
+        this.guards.insert(guard.scope.position, guard.position, rowCount(this.flags));
+        appendRow(this.flags, new LiveFlag(id, initial));
+    }
+
+    flag(this: mut<Frame>, guard: Guard): Id<Binding> {
+        const position = this.guards.lookup(guard.scope.position, guard.position);
+        if (position === null) {
+            throw new Error("Missing native lifetime guard");
+        }
+        let row: mut<LiveFlag> = editRow(this.flags, position);
+        row.used = true;
+        return row.id;
     }
 
     enterLevel(this: mut<Frame>, site: SourceSite): void {
@@ -286,10 +320,18 @@ export class Frame {
             throw new Error("The body is not complete");
         }
         const keys = this.keyArray;
-        if (keys === null && this.pending.count() === 0) {
+        if (keys === null && this.pending.count() === 0 && rowCount(this.flags) === 0) {
             return this.link.tree.block(this.statements);
         }
         let all = new IdList<Statement>();
+        for (let i: uint32 = 0; i < rowCount(this.flags); i += 1) {
+            const row = rowAt(this.flags, i);
+            if (row.used) {
+                const initial = row.initial;
+                const value = initial === null ? null : this.link.tree.addExpression(new TruthLiteral(initial));
+                all.append(this.link.tree.addStatement(new Variable(row.id, value)));
+            }
+        }
         if (keys !== null) {
             let items = new IdList<Expression>();
             items.append(nothing(this.link.tree));
