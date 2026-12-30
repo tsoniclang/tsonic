@@ -638,6 +638,7 @@ export function forms(): boolean {
         rowCount(tree.expressions) === 2 &&
         rowCount(tree.links) === 0 &&
         is<OpenQuotation>(first) &&
+        is<Id<Quotation>>(first.quotation) &&
         first.quotation.position === 9 &&
         is<Fill>(second) &&
         rowAt(tree.expressions, 1).type.position === 3

@@ -56,6 +56,7 @@ import { appendRow, createList, rowAt, rowCount } from "../../src/platform/list.
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
 import { ModuleKey } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
+import { QuoteSlot } from "../../src/types/formation/quotations.js";
 import type { Node, NodeId } from "../../src/syntax/nodes/node.js";
 import { opAdd } from "../../src/syntax/tokens/operators.js";
 import {
@@ -359,7 +360,7 @@ function keyed(written: boolean): TypedBody {
     const arms = rows.switches.add(move(cases));
     let children = new IdList<TypedStatement>();
     const array = rows.expression(site, list, new ArrayValue(integer, 0, 0, true));
-    const quotation = rows.expression(site, text, new QuotedRead(3));
+    const quotation = rows.expression(site, text, new QuotedRead(new QuoteSlot(3), site));
     children.append(rows.statement(site, new Evaluation(array)));
     children.append(rows.statement(site, new Evaluation(quotation)));
     children.append(rows.statement(site, new SwitchChoice(subject, arms)));
@@ -419,7 +420,12 @@ export function grouped(written: boolean): boolean {
     }
     const fill = rowAt(tree.expressions, 0);
     const quote = rowAt(tree.expressions, 1);
-    if (!is<Fill>(fill.kind) || !is<OpenQuotation>(quote.kind) || quote.kind.quotation.position !== 3) {
+    if (
+        !is<Fill>(fill.kind) ||
+        !is<OpenQuotation>(quote.kind) ||
+        !is<QuoteSlot>(quote.kind.quotation) ||
+        quote.kind.quotation.position !== 3
+    ) {
         return false;
     }
     const choice = rowAt(tree.statements, rowAt(root.kind.children, 2).position);
