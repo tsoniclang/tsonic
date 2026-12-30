@@ -12,7 +12,7 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { AppendRange, FieldGroup, Initializer } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 
-/** [lld] Install at the selected position and phase. Publish this duty only when the field has been acquired. Use unionInput for a selected list or array element. Element ownership is by value. */
+/** [lld] Install at the selected position and phase. Publish this duty only when the field has been acquired. Use unionInput for a selected list or array element. Element ownership is by value. The delivered type includes an owned union save. Apply unionInput to that type so a saved element is packaged once. */
 export function installField(
     reading: Reading,
     frame: mut<Frame>,
