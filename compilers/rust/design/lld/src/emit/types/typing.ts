@@ -29,6 +29,11 @@ export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type 
     design();
 }
 
+/** [lld] Build the object row from its Rust trait path and the layout lifetime. Use one representation for static and loan-carrying implementors throughout native type composition. */
+export function objectType(tree: mut<Tree>, forms: Forms, id: TypeId, ownedObject: boolean): Type {
+    design();
+}
+
 export function valueRow(tree: mut<Tree>, forms: Forms, id: TypeId): Id<Type> | null {
     design();
 }

@@ -326,6 +326,8 @@ export class Trait implements ImplicitlyCopyable {
 
     send: boolean;
     sync: boolean;
+    /** [lld] A release implementation for a loan-carrying trait object accepts every object lifetime. */
+    lifetime: boolean;
     constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd) {
         design();
     }
