@@ -1,10 +1,10 @@
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { Body } from "../../../core/bodies/body.js";
-import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { zeros } from "../../../base/identity/uint32-vector.js";
 import { behind } from "../../../core/bodies/fillers.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
 import type { Block } from "../../../core/storage/block.js";
-import { CaptureSlot, InputSlot, isLocal, type SlotId } from "../../../core/storage/slot.js";
+import { InputSlot, isLocal, type SlotId } from "../../../core/storage/slot.js";
 import { Id } from "../../../base/identity/id.js";
 import {
     CallPoints,
@@ -95,18 +95,8 @@ import {
     StatementRef,
 } from "../../../core/bodies/structure.js";
 import { type Target as ProofTarget } from "../../../core/operations/call.js";
-import { Possible, Start as ProofStart, type SupportId, Suspend } from "../../../core/bodies/release.js";
-import { slotOf, type Subject, type Verified } from "../../../core/bodies/verified.js";
-import { blocksOf, Cursor as ProofCursor } from "../../../core/bodies/walk.js";
-import {
-    Advance,
-    Await,
-    Choose as Decision,
-    Loop as Repeat,
-    Protect,
-    Scope,
-} from "../../../core/operations/control.js";
-import { OperationRow } from "../../../core/operations/operation.js";
+import { Advance, Choose as Decision } from "../../../core/operations/control.js";
+import { taskPrefix } from "./reachability.js";
 import type { BodyId, ClosureKey, InstanceKey } from "../../../core/storage/key.js";
 import { roleImplicitCopy, roleResult } from "../../../core/storage/origin.js";
 import { type borrow, is, move, type owned, type uint32 } from "../../../platform/core.js";
@@ -732,129 +722,6 @@ function definition(view: Observations, id: BodyId): Definition {
         appendRow(actuals, view.program.at(parameters, i));
     }
     return new Definition(siteOf(view.program, row.origin), row.name, row.application.owner, move(actuals));
-}
-
-function inputLoan(code: Verified, subject: Subject): boolean {
-    const slot = slotOf(code, subject);
-    if (slot === null) {
-        return false;
-    }
-    const row = code.body.slot(slot);
-    return is<InputSlot | CaptureSlot>(row.role) && !row.content.owned();
-}
-
-// Only live rights extend the loan. Tracing every maker would follow
-// independent copies back to their input, including the entry homes.
-function needsInput(code: Verified, prefix: Uint32Vector): boolean {
-    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        if (prefix.at(id.position) !== 0) {
-            continue;
-        }
-        const uses = code.uses(id);
-        for (let i: uint32 = 0; i < uses.count; i += 1) {
-            const use = code.use(code.at(uses, i));
-            if (inputLoan(code, use.subject)) {
-                return true;
-            }
-            for (let j: uint32 = 0; j < use.support.count; j += 1) {
-                let next: SupportId | null = code.at(use.support, j);
-                while (next !== null) {
-                    const right = code.support(next);
-                    if (inputLoan(code, right.backing)) {
-                        return true;
-                    }
-                    next = right.needsParent ? right.parent : null;
-                }
-            }
-        }
-    }
-    return false;
-}
-
-// Mark each reached pause and its enclosing operations once. A completed
-// region can stay in the eager prefix even if it branches or repeats.
-function pausingRegions(view: Observations): Uint32Vector {
-    const code: borrow<Verified> = view.code;
-    let marked = zeros(code.body.operationCount());
-    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
-        const start = new Id<ProofStart>(i);
-        const at = code.start(start).site;
-        if (!is<Suspend>(at) || !code.reached(at.operation) || !is<Possible>(code.answer(start))) {
-            continue;
-        }
-        let op = at.operation;
-        while (marked.at(op.position) === 0) {
-            marked.replace(op.position, 1);
-            const parent = view.homes.outline.owner(view.homes.outline.spot(op).block);
-            if (parent === 0) {
-                break;
-            }
-            op = new Id<OperationRow>(parent - 1);
-        }
-    }
-    return move(marked);
-}
-
-// The test scope and the choice it controls are siblings in the proof.
-// Use the named decision to include both arms in the statement boundary.
-function pausingChoice(view: Observations, marks: Uint32Vector, point: Point | null): boolean {
-    if (point === null) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < view.points.count(point); i += 1) {
-        if (marks.at(view.points.operation(point, i).position) !== 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// Walk reached operations in evaluation order. In a region without a
-// possible suspension every reached subtree is on the prefix side.
-function taskPrefix(view: Observations): StatementRef | Point | null {
-    const code: borrow<Verified> = view.code;
-    const tree = code.body.structure();
-    const marks = pausingRegions(view);
-    let prefix = zeros(code.body.operationCount());
-    let pending = createList<ProofCursor>();
-    appendRow(pending, new ProofCursor(code.body.root, 0));
-    while (rowCount(pending) !== 0) {
-        const cursor = popRow(pending);
-        const id = cursor.current(code.body);
-        if (id === null) {
-            continue;
-        }
-        appendRow(pending, cursor.next());
-        if (!code.reached(id)) {
-            continue;
-        }
-        const point = tree.link(id).point;
-        const node = point.node;
-        const pauses = marks.at(id.position) !== 0;
-        if (is<StatementRef>(node)) {
-            const kind: borrow<SourceStatement> = rowAt(tree.statements, node.position).kind;
-            if (
-                (pauses && is<Choose<Child> | Loop<Child> | Traversal<Child, Pause, Point> | Protected>(kind)) ||
-                (is<Branch<Child>>(kind) && pausingChoice(view, marks, kind.test.decision))
-            ) {
-                return needsInput(code, prefix) ? null : ref(view, node);
-            }
-        }
-        const op = code.body.row(id).operation;
-        if (pauses && is<Decision | Await>(op)) {
-            return needsInput(code, prefix) ? null : view.point(point);
-        }
-        prefix.replace(id.position, 1);
-        if (is<Scope>(op)) {
-            appendRow(pending, new ProofCursor(op.body, 0));
-        } else if (is<Decision | Repeat | Protect | Advance>(op)) {
-            const children = blocksOf(op);
-            for (let i = rowCount(children); i !== 0; i -= 1) {
-                appendRow(pending, new ProofCursor(rowAt(children, i - 1), 0));
-            }
-        }
-    }
-    return null;
 }
 
 function form(view: Observations, canSuspend: boolean): Form {

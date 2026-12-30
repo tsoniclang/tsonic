@@ -315,8 +315,10 @@ export class InitialFlag implements ImplicitlyCopyable {
 
     /** [lld]
      * A retained change can follow another in the same activation,
-     * including on a loop back edge. Exclude the initial value. First
-     * writes on mutually exclusive exits alone leave this false.
+     * including on a loop back edge. First writes on mutually exclusive
+     * exits alone leave this false. Count changes only, excluding the
+     * initial value. A target that writes the initial value for initialRead
+     * and applies any change therefore writes at least twice.
      */
     readonly rewritten: boolean;
 
