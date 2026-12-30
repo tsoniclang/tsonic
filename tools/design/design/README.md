@@ -2,6 +2,10 @@
 
 From the root build the shared compiler with `npm --prefix compilers/shared run build`.
 Run `npm run design -- check`. The tool uses the compiler of the calling checkout.
+The tool reads every file with this built compiler. It first compares the
+sources and the bootstrap of the package with the fingerprint that the build left in `dist/build.json`.
+If they differ, it stops and names the build command. An older
+build reports names that the sources have as missing.
 `npm run design -- generate` creates missing design files from the public
 surface, including private constructors, storage that gives a result its borrowed
 origins and dependencies needed by constants.
