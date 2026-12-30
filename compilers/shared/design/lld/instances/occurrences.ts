@@ -100,6 +100,9 @@ export class Occurrences {
      * operation of a split read, including a cast taking its base. Only the
      * converted value follows the new Convert point. A borrow keeps its
      * access and backing through the conversion.
+     * For an invocation followed by widening, the call point must
+     * continue to name Invoke. The conversion gets its own point
+     * after the call. It cannot run on the failure edge.
      * Relocate Child.convert independently of the take, including the
      * Install replacing an identity widening. Clear it only when the
      * actual preparation was eliminated. Never transfer it to a
@@ -156,7 +159,7 @@ export class Occurrences {
 
     /**
      * [lld] Supply this link to BodyRows.record with the operation itself. Offset zero names the ordinary
-     * replacement, offset one only the new Convert after a split read. Reject any offset outside the width.
+     * replacement, offset one only the new Convert after a split read or call. Reject any offset outside the width.
      * Use the dense surviving ordinal in the new phase. Require record to return the original operation id
      * in substitution or first(id)+offset in tidy. There is no second output list and no later relinking.
      */
