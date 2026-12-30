@@ -47,8 +47,8 @@ export class Environments {
     convention(id: ClosureId): CaptureConvention {
         design();
     }
-    /** [lld] Whether the selected callable needs a native end method. */
-    needsEnd(id: ClosureId): boolean {
+    /** [lld] Use the selected host signature capture at this position and its Storage.movesOutOfCapture. Only such a capture needs to represent a vacant interval inside the surviving environment. An environment used only for a device launch has no host capture moves. */
+    kept(id: ClosureId, position: uint32): boolean {
         design();
     }
     /** [lld] Choose the concrete adapter for a selected boundary. */

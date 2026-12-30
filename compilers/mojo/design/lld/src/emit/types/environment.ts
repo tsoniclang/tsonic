@@ -31,7 +31,7 @@ export function writeEnvironment(link: mut<Link>, id: ClosureId): void {
     design();
 }
 
-/** [lld] Use heldAs and holding to construct exactly the contentType declared for each capture. A borrowed scalar or whole view carries its native value. An address-bearing loan carries the origin-qualified pointer. Preserve the Keep of a tracked owner. A materialized host callable with captures owns its typed record through newobject. Never lend a stack record to the returned callable. Bind each loan to the original place supplied by the creator and its supports, even when the loan survives the creator. No allocation for an empty record or a direct function. Move only the prepared captures into the chosen environment and preserve supports through the entire callable lifetime. */
+/** [lld] Use heldAs and holding to construct exactly the contentType declared for each capture. A borrowed scalar or whole view carries its native value. An address-bearing loan carries the origin-qualified pointer. Wrap an owned capture in Keep only when Environments.kept selects this exact field. Release only a remaining occupant, and use the ordinary field end for all other owners. The stepped release uses the same per-field decision. A materialized host callable with captures owns its typed record through newobject. Never lend a stack record to the returned callable. Bind each loan to the original place supplied by the creator and its supports, even when the loan survives the creator. No allocation for an empty record or a direct function. Move only the prepared captures into the chosen environment and preserve supports through the entire callable lifetime. */
 export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<Expression>): ExpressionId {
     design();
 }
@@ -69,13 +69,12 @@ export function endsThrowing(link: Link, id: ClosureId): boolean {
     design();
 }
 
-/** [lld] Release owned fields of the native closure object. */
+/** [lld] Consume the typed environment once and call its one selected end with the supplied executor if required. Preserve its declared failure convention. */
 export function endObject(
     link: mut<Link>,
     id: ClosureId,
     object: ExpressionId,
     loop: ExpressionId | null,
-    proved: boolean,
 ): Statement {
     design();
 }
