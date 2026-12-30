@@ -710,7 +710,7 @@ function viewBinding(symbols: Symbols, value: View): string {
         symbols,
         value.local,
         value.armIndex,
-        `${symbols.spelling(typeName(value.type))}, S${value.concrete}`,
+        `${symbols.spelling(typeName(value.type))}, M0.S${value.concrete}`,
         argument,
     );
 }

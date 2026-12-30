@@ -171,7 +171,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         call = `${owner}.${symbols.method(hook)}(${args});`;
     }
     if (group !== null) {
-        const action = value.binding ? symbols.support("Binding") : `S${group}`;
+        const action = value.binding ? symbols.support("Binding") : `M0.S${group}`;
         if (value.push) {
             return `Work<${action}>.Push(ref pending, ref ${place});`;
         }

@@ -13,6 +13,12 @@
           ]
         },
         {
+          "name": "across-a-wait-only",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "3 2 1 2", "evaluation": "CONST03" }]
+        },
+        {
           "name": "through-a-lent-state",
           "library": true,
           "accepted": ["run"],

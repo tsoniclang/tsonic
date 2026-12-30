@@ -141,6 +141,24 @@ function fieldsOf(program: Program, names: OutputNames, type: Id<TypeRow>): Refu
     return null;
 }
 
+// An opaque class of a declaration needs its CLR class: a stated binding, or the class of the module's source.
+function unbound(shapes: Shapes, type: Id<TypeRow>, origin: Origin): Refusal | null {
+    const program: borrow<Program> = shapes.program;
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
+    if (row === null || row.form.runtime !== null || !platformOwner(program, type)) {
+        return null;
+    }
+    const key = row.form.external;
+    if (
+        (key !== null && shapes.declarations.containsKey(key)) ||
+        shapes.owners.containsKey(program.site(row.origin).module.position)
+    ) {
+        return null;
+    }
+    const detail = "No native binding for " + row.name + ". Import its class from the .cs file explicitly.";
+    return new Refusal("CSHARP_LINK", detail, siteOf(program, origin));
+}
+
 export function selectLinks(shapes: Shapes, names: OutputNames): Link[] | Refusal {
     const program: borrow<Program> = shapes.program;
     const selected: borrow<Selection> = shapes.selected;
@@ -167,7 +185,10 @@ export function selectLinks(shapes: Shapes, names: OutputNames): Link[] | Refusa
                     }
                 }
             }
-            const issue = fieldsOf(program, names, key) ?? retained(program, selected, key, item.origin);
+            const issue =
+                fieldsOf(program, names, key) ??
+                retained(program, selected, key, item.origin) ??
+                unbound(shapes, key, item.origin);
             if (issue !== null) {
                 return move(issue);
             }

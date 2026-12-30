@@ -678,8 +678,8 @@ export async function main(): Task<void> {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     const code = moduleSource(cwd);
-    assert.equal(code.match(/Binding\.Box<Box, S\d+>/g)?.length, 1);
-    const locals = [...code.matchAll(/Binding\.Local<Box, S\d+>\(\d+U, ref (storage\d+),/g)];
+    assert.equal(code.match(/Binding\.Box<Box, M0\.S\d+>/g)?.length, 1);
+    const locals = [...code.matchAll(/Binding\.Local<Box, M0\.S\d+>\(\d+U, ref (storage\d+),/g)];
     assert.equal(locals.length, 4);
     const local = code.split("void local(")[1].split("\n    }")[0];
     const cells = [...local.matchAll(/Frame\? (storage\d+) = null;/g)].map(match => match[1]);

@@ -98,7 +98,9 @@ test(
         const units = files
             .filter(file => file.startsWith("generated/M_"))
             .map(file => readFileSync(join(cwd, "out/csharp", file), "utf8"));
-        assert.ok(units.some(text => text.includes(worker + ".ts")));
+        // A #line directive cannot carry this path. The comment names it with the character escaped.
+        assert.ok(units.some(text => text.includes('wo\\U00000001rker.ts"')));
+        assert.ok(units.every(text => !text.includes(worker)));
     },
 );
 
