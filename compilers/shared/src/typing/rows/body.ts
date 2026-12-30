@@ -55,7 +55,7 @@ import {
     TypedStatement,
 } from "./statements.js";
 import type { Returned, Way } from "./returned.js";
-import type { Requirement, Selected } from "./targets.js";
+import type { DirectInput, Requirement, Selected } from "./targets.js";
 
 export class Boundary implements ImplicitlyCopyable {
     readonly locals: uint32;
@@ -74,6 +74,7 @@ export class Boundary implements ImplicitlyCopyable {
     readonly members: uint32;
     readonly lessons: uint32;
     readonly ways: uint32;
+    readonly directInputs: uint32;
     readonly positions: uint32;
     readonly quotations: uint32;
 
@@ -94,6 +95,7 @@ export class Boundary implements ImplicitlyCopyable {
         this.members = rowCount(rows.members);
         this.lessons = rowCount(rows.lessons);
         this.ways = rowCount(rows.ways);
+        this.directInputs = rowCount(rows.directInputs);
         this.positions = rows.positions.count();
         this.quotations = rows.quotations.count();
     }
@@ -151,6 +153,7 @@ export class TypedRows {
     lessons: List<Lesson>;
     // The `return` statements that are reached, if they say what the result is.
     ways: List<Way>;
+    directInputs: List<DirectInput>;
     // Of all lists that patterns take apart.
     positions: Uint32Vector;
     // The arrows of all `ast` parameters.
@@ -188,6 +191,7 @@ export class TypedRows {
         this.members = createList<SharedMember>();
         this.lessons = createList<Lesson>();
         this.ways = createList<Way>();
+        this.directInputs = createList<DirectInput>();
         this.positions = new Uint32Vector(0xffff_ffff);
         this.quotations = new Quotations();
         this.abandoned = new PairIndex();
@@ -220,6 +224,9 @@ export class TypedRows {
         }
         while (rowCount(this.ways) > mark.ways) {
             popRow(this.ways);
+        }
+        while (rowCount(this.directInputs) > mark.directInputs) {
+            popRow(this.directInputs);
         }
         this.positions.truncate(mark.positions);
         this.quotations.truncate(mark.quotations);

@@ -340,7 +340,7 @@ export class Results {
         let count: uint32 = 1;
         let receiver = false;
         if (is<DirectCall>(op)) {
-            answer = invoke(frame, row, op, this.values);
+            answer = invoke(frame, rows, row, op, this.values);
             count = op.count;
             receiver = op.target.header.receiver !== null;
         } else if (is<ValueCall>(op)) {

@@ -21,6 +21,7 @@ import {
 
 // The operations of a body that are left, and what each block then contains.
 export class Kept {
+    private inputs: Uint32Vector;
     private matches: Uint32Vector;
     private choices: Uint32Vector;
     // A retained transfer can need a second operation after substitution.
@@ -34,6 +35,7 @@ export class Kept {
     count: uint32;
 
     constructor(operations: uint32) {
+        this.inputs = new Uint32Vector(0xffff_ffff);
         this.matches = new Uint32Vector(operations);
         this.choices = zeros(operations);
         this.marks = zeros(operations);
@@ -43,6 +45,20 @@ export class Kept {
         this.count = 0;
         this.expanded = false;
         appendRow(this.lists, new IdList<OperationRow>());
+    }
+
+    supply(this: mut<Kept>, position: uint32, type: TypeId | null, count: uint32): void {
+        if (this.inputs.count() === 0) {
+            if (type === null) {
+                return;
+            }
+            this.inputs = zeros(count);
+        }
+        this.inputs.replace(position, type === null ? 0 : type.position + 1);
+    }
+    supplied(position: uint32): TypeId | null {
+        const value: uint32 = this.inputs.count() === 0 ? 0 : this.inputs.at(position);
+        return value === 0 ? null : new Id<TypeRow>(value - 1);
     }
 
     match(this: mut<Kept>, id: OperationId, type: TypeId): void {

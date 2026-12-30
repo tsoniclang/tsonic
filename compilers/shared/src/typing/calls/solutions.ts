@@ -407,7 +407,7 @@ export class Solution {
         if (call.claims && !this.claims(context, rows, solution, reports)) {
             return null;
         }
-        const selected = solution.complete(context, this.invocation.call, reports);
+        const selected = solution.complete(context, rows, this.invocation.call, reports);
         if (selected === null) {
             return null;
         }

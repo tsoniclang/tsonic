@@ -142,7 +142,12 @@ export function tidy(
     }
     for (let i: uint32 = 0; i < rows.taken.count(); i += 1) {
         if (uses.taken.at(i) !== 0) {
-            result.taken.add(numbers.input(rows.taken.at(new Id<Taken>(i))));
+            const input = new Id<Taken>(i);
+            const next = result.taken.add(numbers.input(rows.taken.at(input)));
+            const binder = rows.binder(input);
+            if (binder !== null) {
+                result.supply(next, binder, kept.supplied(i) ?? rows.live(input));
+            }
         }
     }
     for (let i: uint32 = 0; i < rows.captures.count(); i += 1) {
