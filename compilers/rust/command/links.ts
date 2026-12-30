@@ -105,6 +105,8 @@ export class Bindings {
         if (output.refusals.len() !== 0) {
             return null;
         }
+        const driver = selected.selection.facts.driver.executor;
+        const executor = driver === null ? "" : rustText(program, reader, driver);
         for (let i: uint32 = 0; i < selected.providers.externals.count(); i += 1) {
             const key = selected.providers.externals.at(i);
             const row = program.external(key);
@@ -124,7 +126,7 @@ export class Bindings {
                 const issue =
                     chosen === null || !row.rules.id.endsWith("#binding")
                         ? ""
-                        : compareFunction(chosen, declaration(program, row, reader));
+                        : compareFunction(chosen, declaration(program, row, reader), executor);
                 if (!issue.isEmpty()) {
                     closed = new Match(null, issue);
                 }

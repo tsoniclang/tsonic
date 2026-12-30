@@ -239,39 +239,63 @@ function withoutOrigin(result: string): string {
     return inner === null ? result.slice(result.start(), at) + ">" : result.slice(inner, at);
 }
 
-// The reader names the inputs of a callback, and the text of a type in the program has no names.
-function withoutNames(text: string): string {
-    let result = text;
-    let position: uint32 = 0;
-    while (result.contains(`arg${position}: `)) {
-        result = result.replaceAll(`arg${position}: `, "");
-        position += 1;
+// The types alone: without the names of the inputs of a callback, without `owned` and `once`, which the conversion of the
+// call decides, without the marker `Send`, and without the executor that the adapter adds to a callback.
+function typesOnly(text: string, executor: string): string {
+    let result = "";
+    let token = "";
+    let kept: boolean[] = [];
+    let previous = "";
+    for (const code of text + " ") {
+        const ch = fromCode(code.code) ?? "";
+        if (!",<>[]()|;: ={}&".contains(ch)) {
+            token += ch;
+            continue;
+        }
+        const named = ch === ":" && token.startsWith("arg");
+        const wraps = ch === "<" && (token === "owned" || token === "once");
+        if (!named && !wraps) {
+            result += token;
+        }
+        if (ch === "<") {
+            kept.push(!wraps);
+        }
+        const closes = ch === ">" && previous !== "=" ? (kept.pop() ?? true) : true;
+        if (!named && !wraps && closes) {
+            result += ch;
+        }
+        token = "";
+        previous = ch;
     }
-    return result;
+    result = result.replaceAll(" & Send", "").replaceAll("( ", "(").replaceAll("  ", " ").trim();
+    return executor.isEmpty() ? result : result.replaceAll(`(${executor})`, "()").replaceAll(`, ${executor})`, ")");
 }
 
-// The types of a declared function against those of the Rust function that it names.
-export function compareFunction(link: Link, declared: Declared): string {
-    const result = withoutNames(withoutOrigin(link.result));
-    let inputs: string[] = [];
-    for (const input of link.inputs) {
-        inputs.push(withoutNames(input));
-    }
+// The types of a declared function against those of the Rust function that it names. Rust itself resolves an input of
+// the form `impl Trait`.
+export function compareFunction(link: Link, declared: Declared, executor: string): string {
+    const found = typesOnly(withoutOrigin(link.result), executor);
+    const expected = typesOnly(declared.result, "");
+    let native: string[] = [];
+    let wanted: string[] = [];
     let reason = "";
-    for (let i: uint32 = 0; i < declared.inputs.len() && reason.isEmpty(); i += 1) {
-        if (i >= inputs.len() || inputs[i] !== declared.inputs[i]) {
+    for (let i: uint32 = 0; i < declared.inputs.len(); i += 1) {
+        const want = typesOnly(declared.inputs[i], "");
+        const have = i < link.inputs.len() ? typesOnly(link.inputs[i], executor) : "nothing";
+        wanted.push(want);
+        native.push(have);
+        if (reason.isEmpty() && want !== have && !have.contains("impl ")) {
             reason = `input ${i + 1}`;
         }
     }
-    if (reason.isEmpty() && result !== declared.result) {
+    if (reason.isEmpty() && found !== expected) {
         reason = "the result";
     }
     if (reason.isEmpty()) {
         return "";
     }
-    const expected = signature(declared.inputs, declared.result);
-    const found = signature(inputs, result);
-    return link.path + ": " + reason + " differs. The declaration has " + expected + ", and Rust has " + found + ".";
+    const declaration = signature(wanted, expected);
+    return `${link.path}: ${reason} differs. The declaration has ${declaration}, and Rust has ${signature(native, found)}.`;
 }
 
 export function compareClass(link: Link, actuals: string[], fields: { name: string; type: string }[]): string {
