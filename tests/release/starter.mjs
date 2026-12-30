@@ -200,11 +200,13 @@ export function main(): void { take(new App()); }`,
     computation: `import { comptime } from "lang:comptime";
 type Label<Text extends comptime<string>, X> = WithoutNull<X>;
 type Empty<X> = X extends never ? int32 : string;
+function retain<X>(input: X, value: WithoutNull<X>): void {}
 export function main(): void {
     const n: Label<"m", int32 | null> = 1;
     const plain: WithoutNull<int32> = n;
     const none: Empty<WithoutNull<null>> = plain;
     const residual: WithoutNull<int32 | string | null> = "m";
+    retain(n, plain);
 }`,
     members: `import { Add } from "lang:capabilities";
 interface Zero { zero(this: void): this; }

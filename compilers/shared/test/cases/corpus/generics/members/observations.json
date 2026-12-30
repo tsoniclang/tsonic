@@ -1,0 +1,238 @@
+{
+  "rules": [
+    {
+      "rule": "A true has<Clone> edge grants clone permission for that observed place.",
+      "cases": [
+        {
+          "name": "has-clone-true-edge-clone",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Lending a tested place for change invalidates the earlier Clone fact, but a new has<Clone> test can establish it again.",
+      "cases": [
+        {
+          "name": "has-clone-retest-after-lending",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The false has<Clone> edge may take its fallback without using clone.",
+      "cases": [
+        {
+          "name": "has-clone-false-edge-fallback",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The false edge of has<Clone> does not permit cloning the observed value.",
+      "cases": [
+        {
+          "name": "has-clone-false-edge-clone-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "observed",
+              "start": 190,
+              "end": 198,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Lending a place for change invalidates an earlier has<Clone> fact for later use of that place.",
+      "cases": [
+        {
+          "name": "has-clone-lending-invalidates",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "observed",
+              "start": 240,
+              "end": 248,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A has<Clone> grant for one place does not grant Clone to another value of the same type.",
+      "cases": [
+        {
+          "name": "has-clone-other-value-no-grant",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "other",
+              "start": 177,
+              "end": 182,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Testing has<Clone> on a definition already bounded by Clone is a redundant shape test.",
+      "cases": [
+        {
+          "name": "has-clone-redundant-bound",
+          "library": true,
+          "refused": [
+            {
+              "code": "SHAPE01",
+              "at": "Clone",
+              "start": 150,
+              "end": 155,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The tag test gives clone only to the two matching arms",
+      "cases": [
+        {
+          "name": "mixed-clone-edges",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A nominal identity test requires is",
+      "cases": [
+        {
+          "name": "has-refuses-identity",
+          "library": true,
+          "refused": [
+            {
+              "code": "SHAPE02",
+              "at": "Box<int32>",
+              "start": 101,
+              "end": 111,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Replacing a stable place kills a successful observation",
+      "cases": [
+        {
+          "name": "replace-invalidates-proof",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "x",
+              "start": 208,
+              "end": 209,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A true has<Clone & Tag> edge grants the Tag requirement needed to call tag.",
+      "cases": [
+        {
+          "name": "has-clone-and-tag",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A true has<Tag> edge alone grants the Tag requirement needed to call tag.",
+      "cases": [
+        {
+          "name": "has-tag-only",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A true has<Tag> test on a stable field grants Tag on that field for the following access.",
+      "cases": [
+        {
+          "name": "has-stable-field-tag",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

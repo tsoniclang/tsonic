@@ -1,0 +1,166 @@
+{
+  "rules": [
+    {
+      "rule": "A class may implement a constructor interface with its own partially applied head.",
+      "cases": [
+        {
+          "name": "recursive-head-implements",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An alias with a fixed second argument supplies a unary constructor",
+      "cases": [
+        {
+          "name": "partially-applied-alias",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A written generic class application supplies its nominal constructor head in second-choice inference.",
+      "cases": [
+        {
+          "name": "second-choice-nominal-head",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A binary class head used where typefn<1> is required must include its partial application.",
+      "cases": [
+        {
+          "name": "bare-binary-recursive-head",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "Result",
+              "start": 126,
+              "end": 132,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An applied binary constructor without a written partial abstraction leaves F and X ambiguous.",
+      "cases": [
+        {
+          "name": "ambiguous-partial-abstraction",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL06",
+              "at": "see",
+              "start": 175,
+              "end": 178,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Two arguments proposing different constructor heads for one parameter conflict.",
+      "cases": [
+        {
+          "name": "conflicting-inferred-heads",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL06",
+              "at": "both",
+              "start": 199,
+              "end": 203,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A forwarding alias denotes the same constructor as its target",
+      "cases": [
+        {
+          "name": "transparent-alias-identity",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An explicit partial constructor fixes the position of the hole",
+      "cases": [
+        {
+          "name": "explicit-partial-after-ambiguity",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A partial application cannot supply a value type",
+      "cases": [
+        {
+          "name": "unsaturated-storage",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "Pair<_, string>",
+              "start": 37,
+              "end": 52,
+              "related": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

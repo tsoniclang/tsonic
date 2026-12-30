@@ -1,0 +1,190 @@
+{
+  "rules": [
+    {
+      "rule": "An omitted ordinary type argument is filled by an equality constraint on a written parameter.",
+      "cases": [
+        {
+          "name": "equality-fills-omitted-type-argument",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Equality-determined arguments are filled forward until no further parameter is determined.",
+      "cases": [
+        {
+          "name": "equality-forward-fill-chain",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Equality with an interface type supplies that interface value type itself.",
+      "cases": [
+        {
+          "name": "equality-interface-value-identity",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Outputs of overlapping out-parameter claims may coincide when the outputs agree.",
+      "cases": [
+        {
+          "name": "out-overlap-same-output",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Disjoint closed keys may have different out outputs under the same interface.",
+      "cases": [
+        {
+          "name": "out-disjoint-keys-different-outputs",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An explicit argument that contradicts an equality constraint is refused.",
+      "cases": [
+        {
+          "name": "equality-rejects-different-type",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "string",
+              "start": 112,
+              "end": 118,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A cycle of equality constraints cannot determine omitted call arguments.",
+      "cases": [
+        {
+          "name": "equality-unresolved-cycle",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL06",
+              "at": "cycle",
+              "start": 110,
+              "end": 115,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A class implementing an interface is not equal to the interface value type.",
+      "cases": [
+        {
+          "name": "equality-interface-differs-from-class",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Tile",
+              "start": 179,
+              "end": 183,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Overlapping out claims that can coincide must not promise different outputs.",
+      "cases": [
+        {
+          "name": "out-overlap-conflicting-outputs",
+          "library": true,
+          "refused": [
+            {
+              "code": "IMPL02",
+              "at": "Find<B, string>",
+              "start": 92,
+              "end": 107,
+              "related": [
+                {
+                  "at": "Find<A, int32>",
+                  "start": 76,
+                  "end": 90
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The out dependency modifier is not permitted on a class type parameter.",
+      "cases": [
+        {
+          "name": "out-on-class-parameter",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "out",
+              "start": 10,
+              "end": 13,
+              "related": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

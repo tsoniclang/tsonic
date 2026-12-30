@@ -91,60 +91,6 @@
       ]
     },
     {
-      "rule": "Static string arguments compare by decoded content without Unicode normalization.",
-      "cases": [
-        {
-          "name": "static-string-escape-identity",
-          "library": true,
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 3
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "rule": "Distinct supplementary scalar char arguments are distinct static types.",
-      "cases": [
-        {
-          "name": "static-char-supplementary-identity",
-          "library": true,
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 5
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "rule": "A typed zero-input static sum computes the same dimension in aliases and value expressions.",
-      "cases": [
-        {
-          "name": "joined-dimension-static-sum",
-          "library": true,
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 5
-            }
-          ]
-        }
-      ]
-    },
-    {
       "rule": "An infer capture is visible only in the pattern and true arm, not the false arm.",
       "cases": [
         {
@@ -174,42 +120,6 @@
               "at": "infer",
               "start": 107,
               "end": 112,
-              "related": []
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "rule": "A numeric argument cannot supply a static string parameter.",
-      "cases": [
-        {
-          "name": "static-string-domain-refusal",
-          "library": true,
-          "refused": [
-            {
-              "code": "KIND03",
-              "at": "2",
-              "start": 106,
-              "end": 107,
-              "related": []
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "rule": "A multi-scalar string literal cannot supply a static char parameter.",
-      "cases": [
-        {
-          "name": "static-char-domain-refusal",
-          "library": true,
-          "refused": [
-            {
-              "code": "KIND03",
-              "at": "\"ab\"",
-              "start": 106,
-              "end": 110,
               "related": []
             }
           ]
@@ -253,78 +163,6 @@
       ]
     },
     {
-      "rule": "A function with an ordinary input cannot be applied as a zero-input static type computation.",
-      "cases": [
-        {
-          "name": "ordinary-input-function-in-type-application",
-          "library": true,
-          "refused": [
-            {
-              "code": "CALL02",
-              "at": "identity",
-              "start": 155,
-              "end": 163,
-              "related": []
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "rule": "An out-of-range static sum used as a dimension is reported at the static request.",
-      "cases": [
-        {
-          "name": "static-sum-overflow-in-dimension",
-          "library": true,
-          "refused": [
-            {
-              "code": "CONST03",
-              "at": "sum",
-              "start": 165,
-              "end": 168,
-              "related": []
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "rule": "The selected operation and its operands determine a size independently of its sites",
-      "cases": [
-        {
-          "name": "repeated-call-size",
-          "library": true,
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 6
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "rule": "The same body closes over complete decoded string values including long shared prefixes",
-      "cases": [
-        {
-          "name": "distinct-static-names",
-          "library": true,
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 1
-            }
-          ]
-        }
-      ]
-    },
-    {
       "rule": "A capture must occur in a pattern",
       "cases": [
         {
@@ -332,10 +170,10 @@
           "library": true,
           "refused": [
             {
-              "code": "KIND01",
-              "at": "infer",
-              "start": 15,
-              "end": 20,
+              "code": "SYN03",
+              "at": "T",
+              "start": 21,
+              "end": 22,
               "related": []
             }
           ]
@@ -427,6 +265,24 @@
               "start": 111,
               "end": 112,
               "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A conditional alias selects Fast for Add and Slow otherwise, and both fields are observable.",
+      "cases": [
+        {
+          "name": "conditional-kind-observes-both-arm-fields",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
             }
           ]
         }

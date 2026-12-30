@@ -1,0 +1,110 @@
+{
+  "rules": [
+    {
+      "rule": "An Add-bounded addition closes over int32, float64, string and a user class in one program.",
+      "cases": [
+        {
+          "name": "twice-add-four-types",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 16
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Mandatory evaluation refuses an overflowing int32 addition in the closed Add instance.",
+      "cases": [
+        {
+          "name": "twice-int32-overflow",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "comptime(twice<int32>(2147483647))",
+              "start": 200,
+              "end": 234,
+              "related": [
+                {
+                  "at": "value + value",
+                  "start": 140,
+                  "end": 153
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Multiply<Vector, float64> proves the dot product and the conditional alias projects its result.",
+      "cases": [
+        {
+          "name": "dot-multiply-output-projection",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 11
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A public static multiply on the right operand proves int32 satisfies Multiply<Price, Price>.",
+      "cases": [
+        {
+          "name": "right-only-multiply-slot",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "All four import paths select the same arithmetic declaration",
+      "cases": [
+        {
+          "name": "one-add",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "other",
+              "logical": "other.ts"
+            }
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

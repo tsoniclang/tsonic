@@ -7,7 +7,7 @@ function build<N extends comptime<uint32>>(): uint32 {
     const b = new int32[two(N)]();
     let cells = move(a);
     cells = move(b);
-    return cells.length;
+    return cells.slice(0).len();
 }
 export function run(): int32 {
     return int32(build<3>());
