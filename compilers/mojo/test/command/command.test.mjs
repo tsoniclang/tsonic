@@ -45,7 +45,8 @@ test("a package is checked, built, and the printed line builds its program", () 
         assert.deepEqual(readFileSync(join(output, name)), readFileSync(join(source, name)), name);
     }
     const modules = readdirSync(join(at, "out/mojo"), { recursive: true })
-        .filter(name => name.endsWith(".mojo") && !name.startsWith("tsonic_runtime/"))
+        // `tsonic_sources` links the native files of the packages, which the compiler does not write.
+        .filter(name => name.endsWith(".mojo") && !/^tsonic_(runtime|sources)\//.test(name))
         .sort();
     assert.deepEqual(manifest.files.toSorted(), modules);
 });
@@ -420,8 +421,9 @@ test("a native listener can register the same type during a call and during rele
     assert.equal(code, 0, errors);
     assert.equal(out, "2\n1\n0\n4\n1\n0\n");
     const types = readFileSync(join(at, "out/mojo/tsonic_types.mojo"), "utf8");
-    assert.equal(types.match(/var callFunction_[a-f0-9]{8}(?:[a-f0-9]{8})?: def\(/g)?.length, 1);
-    assert.equal(types.match(/var releaseFunction_[a-f0-9]{8}(?:[a-f0-9]{8})?: def\(/g)?.length, 1);
+    // Both listeners have one type, and the native file gets one edge for it.
+    assert.equal(types.match(/^struct Function_[a-f0-9]+/gm)?.length, 1);
+    assert.equal(types.match(/^struct Edge_\d+/gm)?.length, 1);
 });
 
 test("native callback bounds require an invoke method", () => {
@@ -623,7 +625,7 @@ for (const [what, definition, type, value] of [
 ]) {
     test("a native generic class reports a " + what + " needing the release plan", () => {
         const main = [
-            'import { Box } from "./box"; import { drop } from "lang:classes";',
+            'import { Box } from "./box"; import { drop } from "lang:classes"; import { Arc } from "common:arc";',
             definition,
             "export function main(): void {",
             "    let holder = new Box<" + type + ">();",
@@ -892,7 +894,7 @@ test("only the acknowledged index loses its check, including in an instance", ()
     assert.deepEqual(guards(), ["checkindex(", "checkindex("]);
     assert.match(
         readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8"),
-        /checkindex\(\w+, UInt32\(len\(xs\)\), "[^"]*main.ts:8:31"/,
+        /var (\w+): UInt32 = UInt32\(len\(xs\)\)\n\s+checkindex\(\w+, \1, "[^"]*main.ts:8:31"/,
     );
     const checked = run(at, "build", "--diagnostics", "2", "--test");
     assert.equal(checked.code, 0, checked.errors);

@@ -137,7 +137,6 @@ function finished(link: owned<Link>): Tree {
     return move(tree);
 }
 
-// Writes one output module.
 // The further host uses of a body, each with the kernels of its own call.
 function writeHosts(link: mut<Link>, program: Program, layout: Layout, module: ModuleId): void {
     const facts: borrow<Facts> = layout.selected.facts;
@@ -157,6 +156,7 @@ function writeHosts(link: mut<Link>, program: Program, layout: Layout, module: M
     }
 }
 
+// Writes one output module.
 export function emitModule(
     program: Program,
     layout: Layout,

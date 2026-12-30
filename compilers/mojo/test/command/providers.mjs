@@ -129,7 +129,7 @@ export async function main(): Task<void> {
             assert.equal(result.errors.split("driver rejected").length, 2, result.errors);
         }
         const start = readFileSync(join(at, "out/mojo/start.mojo"), "utf8");
-        assert.match(start, /import drive_main as program/);
+        assert.match(start, /^from tsonic_program\.library import start as program$/m);
         const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
         const text = manifest.files
             .filter(p => p.endsWith(".mojo") && !p.startsWith("tsonic_runtime/"))
@@ -309,7 +309,7 @@ export function main(): void {
     const result = builtBy(at);
     assert.equal(result.code, 0, result.errors);
     for (const dir of ["a", "b"]) {
-        assert.ok(existsSync(join(at, "out/mojo/tsonic_sources/p0", dir, "unit.mojo")));
+        assert.ok(existsSync(join(at, "out/mojo/tsonic_sources/p1", dir, "unit.mojo")));
     }
     writeFileSync(entry, main.replace("unsafe(() => inverted(true))", "inverted(true)"));
     const denied = run(at, "check");
@@ -397,7 +397,7 @@ async function compilerSources(at) {
     const sources = await commandSources();
     await onMojo(sources);
     const src = join(at, "src");
-    const files = ["strings", "units", "ieee", "bitcast", "core", "bits", "wide"].map(
+    const files = ["strings", "units", "ieee", "bitcast", "core", "words", "bits", "wide"].map(
         name => "frontend/platform/" + name + ".ts",
     );
     for (const path of [...files, "backend/src/platform/format.ts"]) {
@@ -497,8 +497,12 @@ import { NumericBits } from "./frontend/platform/bits";
 
 function num(text: string): Wide {
     let value = wideWord(0);
-    for (const c of text) if (c !== 45) appendDigit(value, 10, c - 48);
-    if ((text.start.code ?? 0) === 45) return negateWide(value);
+    let negative = false;
+    for (const c of text) {
+        if (c === 45) negative = true;
+        else appendDigit(value, 10, c - 48);
+    }
+    if (negative) return negateWide(value);
     return move(value);
 }
 function check(a: Wide, b: Wide, op: string): void {

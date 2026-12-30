@@ -49,7 +49,6 @@ export function lastDecision(arm: Arm<Use>): Point | null {
     return arm.decision !== null || count === 0 ? arm.decision : rowAt(arm.keys, count - 1).decision;
 }
 
-// subject == 1 or subject == 2
 // The value that the labels are compared with, and whether an earlier label has excluded `null`.
 export class LabelSubject implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -92,6 +91,7 @@ function oneLabel(reading: Reading, frame: mut<Frame>, subject: LabelSubject, la
     return binary(frame.link.tree, operatorAnd, there, same);
 }
 
+// subject == 1 or subject == 2
 export function labelTest(
     reading: Reading,
     frame: mut<Frame>,
