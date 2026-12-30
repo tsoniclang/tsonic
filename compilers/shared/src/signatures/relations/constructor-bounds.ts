@@ -1,7 +1,9 @@
 import { reduce } from "./reduction.js";
-import { missingBound, prove, Proven, Question, supplier } from "./conditions.js";
-import { issueBOUND01, issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
-import { chargeConformance } from "../../diagnostics/dimensions.js";
+import { Premises } from "../types/annotations.js";
+import type { MethodPair } from "../contracts/interfaces.js";
+import { Invalid, missingBound, prove, Proven, Question, supplier } from "./conditions.js";
+import { issueIMPL02, issueBOUND01, issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
+import { chargeRelation, chargeConformance } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -11,6 +13,8 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import { IdList } from "../../base/identity/list.js";
 import { kindNominal, kindVariable, kindWildcard } from "../../types/domains/domains.js";
 import {
+    Scope,
+    Assumption,
     ConstructorInput,
     ConditionInput,
     StaticInput,
@@ -83,6 +87,15 @@ function compatible(types: Types, parameter: Variable, actual: TypeId, pending: 
     return domain === null && types.constructorArity(actual) === 0 && !types.condition(actual);
 }
 
+class Excluded implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly reason: string;
+    constructor(site: NodeId, reason: string) {
+        this.site = site;
+        this.reason = reason;
+    }
+}
+
 class Trial implements ImplicitlyCopyable {
     readonly use: Filled;
     readonly site: NodeId;
@@ -91,7 +104,12 @@ class Trial implements ImplicitlyCopyable {
         this.site = site;
     }
 
-    check(bindings: Bindings, headers: mut<Headers>, pending: mut<List<Filled>>, reports: mut<Reports>): NodeId | null {
+    check(
+        bindings: Bindings,
+        headers: mut<Headers>,
+        pending: mut<List<Filled>>,
+        reports: mut<Reports>,
+    ): Excluded | null {
         const asked = this.use.parameter;
         const required = domain(headers.types(), asked);
         const given = subjectType(this.use.actual);
@@ -103,19 +121,19 @@ class Trial implements ImplicitlyCopyable {
             count === 0 ||
             !reports.admitWork(chargeConformance, count, at)
         ) {
-            return declaration;
+            return new Excluded(declaration, incompatible);
         }
         const entries = suppliedEntries(headers.types(), given);
         const actuals = arbitrary(headers.types(), required.entries);
         for (let i: uint32 = 0; i < count; i += 1) {
             const formal = headers.types().variable(headers.types().argument(entries, i));
             if (!compatible(headers.types(), formal, actuals.at(i), pending)) {
-                return bindings.nameNode(formal.declaration);
+                return new Excluded(bindings.nameNode(formal.declaration), incompatible);
             }
         }
         const result = headers.openConstructor(given, actuals, reports, at);
         if (result === null || headers.types().condition(result) !== is<ConditionInput>(required.result)) {
-            return declaration;
+            return new Excluded(declaration, incompatible);
         }
         const scope = tuple(headers.editTypes(), entries, actuals, result);
         for (let i: uint32 = 0; i < count; i += 1) {
@@ -123,10 +141,7 @@ class Trial implements ImplicitlyCopyable {
             const filled = new Filled(formal, actuals.at(i), scope, null);
             const unmet = missingBound(bindings, headers, filled, this.site, reports);
             if (unmet !== null) {
-                if (!reports.stopped()) {
-                    reports.report(Finding.hinted(issueKIND02.diagnostic, at, bindings.syntax().span(unmet), asksMore));
-                }
-                return unmet;
+                return new Excluded(unmet, asksMore);
             }
         }
         const promise = required.promise;
@@ -136,24 +151,24 @@ class Trial implements ImplicitlyCopyable {
             const outer = enclosing === null ? promise : headers.project(enclosing, promise, reports, at);
             const needed = outer === null || local === null ? outer : headers.project(local, outer, reports, at);
             if (needed === null) {
-                return declaration;
+                return new Excluded(declaration, incompatible);
             }
             const answer = prove(bindings, headers, new Question(result, needed, noArguments, this.site), reports);
             if (!is<Proven>(answer)) {
-                return declaration;
+                return new Excluded(declaration, incompatible);
             }
         }
         return null;
     }
 }
 
-export function takesAll(
+function excluded(
     bindings: Bindings,
     headers: mut<Headers>,
     use: Filled,
     site: NodeId,
     reports: mut<Reports>,
-): boolean {
+): Excluded | null {
     const initial = headers.claimMark();
     const before = reports.findingCount();
     let pending = createList<Filled>();
@@ -163,18 +178,124 @@ export function takesAll(
         const unmet = trial.check(bindings, headers, pending, reports);
         if (unmet !== null || reports.findingCount() !== before) {
             headers.rewindClaims(initial);
-            if (unmet !== null && !reports.stopped() && reports.findingCount() === before) {
-                const syntax = bindings.syntax();
-                reports.report(
-                    Finding.hinted(issueKIND02.diagnostic, syntax.span(site), syntax.span(unmet), incompatible),
-                );
-            }
-            return false;
+            return unmet;
         }
     }
     if (reports.stopped()) {
         headers.rewindClaims(initial);
+    }
+    return null;
+}
+
+export function takesAll(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    use: Filled,
+    site: NodeId,
+    reports: mut<Reports>,
+): boolean {
+    const before = reports.findingCount();
+    const unmet = excluded(bindings, headers, use, site, reports);
+    if (reports.stopped() || reports.findingCount() !== before) {
         return false;
+    }
+    if (unmet === null) {
+        return true;
+    }
+    const syntax = bindings.syntax();
+    reports.report(Finding.hinted(issueKIND02.diagnostic, syntax.span(site), syntax.span(unmet.site), unmet.reason));
+    return false;
+}
+
+// Entail the implementation's domain from the interface's promises.
+// Keep the class substitution and the method renaming distinct.
+// Compare both methods at one arbitrary tuple distinct from either
+// declaration's written formals. Project the requirement through the claim
+// before renaming its method parameters. Assume those premises in a child of
+// the implementing class. Never import the candidate's assumptions, including
+// its reverse equalities. Entail each candidate demand in that sealed child.
+export function admitsMethod(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    pair: MethodPair,
+    reports: mut<Reports>,
+): boolean {
+    const syntax = bindings.syntax();
+    const site = bindings.nameNode(pair.candidate);
+    const at = syntax.span(site);
+    const claim = headers.bound(pair.head);
+    const enclosing = claim.environment;
+    const parent = subjectScope(headers.subjectAt(bindings, pair.head, claim.receiver));
+    const count = bindings.typeCount(pair.required);
+    if (!reports.admitWork(chargeRelation, count, at)) {
+        return false;
+    }
+    let parameters = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        parameters.append(headers.editTypes().asked(pair.required, i));
+    }
+    // These variables cannot see either set of written obligations.
+    const required = headers.editTypes().environment(pair.required, parameters, null);
+    const candidate = headers.editTypes().environment(pair.candidate, parameters, null);
+    let premises = new Premises(new Scope(pair.required, parent), true);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const parameter = headers.editTypes().parameter(pair.required, i);
+        const n = rowCount(headers.types().bounds.conditions(parameter));
+        for (let j: uint32 = 0; j < n; j += 1) {
+            const fact: Assumption = rowAt(headers.types().bounds.conditions(parameter), j);
+            const outer = headers.project(enclosing, fact.predicate, reports, at);
+            const promised = outer === null ? null : headers.project(required, outer, reports, at);
+            if (
+                promised === null ||
+                !premises.add(
+                    headers.editTypes(),
+                    parameters.at(i),
+                    new Assumption(promised, fact.site),
+                    syntax,
+                    reports,
+                )
+            ) {
+                return false;
+            }
+        }
+    }
+    const local = premises.finish(headers.editTypes());
+    const mark = headers.claimMark();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const parameter = headers.editTypes().parameter(pair.candidate, i);
+        const subject = subjectOf(local === null ? parent : local, parameters.at(i));
+        if (is<ConstructorInput>(headers.types().bounds.domain(pair.candidate, i))) {
+            const use = new Filled(headers.types().variable(parameter), subject, candidate, null);
+            const before = reports.findingCount();
+            const failure = excluded(bindings, headers, use, site, reports);
+            if (reports.stopped() || reports.findingCount() !== before) {
+                headers.rewindClaims(mark);
+                return false;
+            }
+            if (failure !== null) {
+                headers.rewindClaims(mark);
+                const source = syntax.span(bindings.nameNode(pair.required));
+                return reports.report(Finding.plain(issueIMPL02, at, source));
+            }
+        }
+        const n = rowCount(headers.types().bounds.conditions(parameter));
+        for (let j: uint32 = 0; j < n; j += 1) {
+            const condition: TypeId = rowAt(headers.types().bounds.conditions(parameter), j).predicate;
+            const demand = headers.project(candidate, condition, reports, at);
+            if (demand === null) {
+                headers.rewindClaims(mark);
+                return false;
+            }
+            const result = prove(bindings, headers, new Question(subject, demand, noArguments, pair.head), reports);
+            if (!is<Proven>(result)) {
+                headers.rewindClaims(mark);
+                if (is<Invalid>(result)) {
+                    return false;
+                }
+                const source = syntax.span(bindings.nameNode(pair.required));
+                return reports.report(Finding.plain(issueIMPL02, at, source));
+            }
+        }
     }
     return true;
 }
