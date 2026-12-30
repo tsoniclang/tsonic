@@ -119,6 +119,12 @@ export class Calculations {
     deferred(owner: DeclarationId, position: uint32): Request | null {
         design();
     }
+    // [lld] An inferred signature can expose a local computation before
+    // [lld] instance discovery. Index the checked definition by template
+    // [lld] and binder owner on commit. Never use it as a result key.
+    definition(term: TypeId, owner: DeclarationId): NodeId | null {
+        design();
+    }
     hasDeferred(): boolean {
         design();
     }

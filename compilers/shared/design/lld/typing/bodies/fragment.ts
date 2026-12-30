@@ -3,6 +3,9 @@
  *   result slot
  * Check a closed static result against its declared domain. Preserve char and exact string values in
  * verified fragments alongside the existing boolean and integer results.
+ * A static binder is available inside a question only through its closed
+ * application. Read by binder identity, including after following locals.
+ * A runtime formal cannot be used to finish a signature.
  */
 
 import { design } from "../../design.js";

@@ -12,6 +12,10 @@
  * Under nested binders, raise free entry references in inserted terms by the number crossed.
  * Reuse the same work list. Memoize by operation, environment or actuals, depth and term.
  * An unanswered computation and its enclosing images remain local to this walk.
+ * When a signature exposes an immutable definition, its first closed
+ * projection can suspend the consumer on the same prerequisite as an
+ * associated read. Pass the supplying owner and its application to the
+ * driver. Preserve the open term while any input is undecided.
  * A later substitution observes the answer once it has been supplied.
  * Hold a conditional or open application for the proof layer. Do not run the evaluator here.
  */
