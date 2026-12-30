@@ -114,7 +114,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         expression(out, tree, row.value);
         nativeError(out, row);
     } else if (is<RuntimeOperation>(row)) {
-        runtimeExpression(out, tree, row);
+        runtimeExpression(out, tree, row, expression);
     } else if (is<Part>(row)) {
         construction(out, tree, row);
     } else if (is<Callback>(row)) {
@@ -422,11 +422,11 @@ function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
     }
     out.text("[");
     const base = tree.expressionAt(row.value);
-    if (is<Optional>(base) || is<Filled>(base)) {
+    if (is<Optional | Filled | ObjectValue>(base)) {
         out.text("const { ");
     }
     expression(out, tree, row.value);
-    if (is<Optional>(base) || is<Filled>(base)) {
+    if (is<Optional | Filled | ObjectValue>(base)) {
         out.text(" }");
     }
     out.text("; ");

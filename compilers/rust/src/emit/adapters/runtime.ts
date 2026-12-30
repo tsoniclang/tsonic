@@ -1,5 +1,7 @@
 import {
     type RuntimeRole,
+    roleMemoryArray,
+    roleMemoryList,
     rolePointerAddress,
     rolePointerCopyPrefix,
     rolePointerOffset,
@@ -22,6 +24,7 @@ import { concat } from "../../platform/format.js";
 import { internal } from "../../selection/diagnostic.js";
 import { externalName } from "../../selection/names.js";
 import { Builtin, type Expression, Method, RuntimeOperation } from "../../tree/expression.js";
+import { zeros } from "../values/constant.js";
 import { nativeCode } from "../values/union.js";
 import { type Effects, Routine } from "../../tree/routine.js";
 import { Run } from "../../tree/run.js";
@@ -75,8 +78,10 @@ export function runtimeBody(
     if (role === null) {
         return internal("missing runtime role", site);
     }
+    const unfilled = roleMemoryList.same(role) || roleMemoryArray.same(role);
     if (
         !addresses(role) &&
+        !unfilled &&
         !rolePointerAddress.same(role) &&
         !rolePointerCast.same(role) &&
         !roleTargetLinux.same(role) &&
@@ -102,9 +107,20 @@ export function runtimeBody(
         return internal("runtime result", site);
     }
     const host = roleFailureHost.same(role);
+    let zero: Id<Expression> | null = null;
+    if (unfilled) {
+        const list = roleMemoryList.same(role);
+        const made = row.signature.result;
+        zero = zeros(tree, forms, list ? forms.program.types.argument(made, 0) : made, null);
+        if (zero === null) {
+            return internal("zero value of an unfilled element", site);
+        }
+    }
     const value = host
         ? restored(tree, forms, id, inputs)
-        : tree.expressions.add(new RuntimeOperation(role.key, inputs, element));
+        : zero !== null && roleMemoryArray.same(role)
+          ? zero
+          : tree.expressions.add(new RuntimeOperation(role.key, inputs, element, zero));
     let rows = new IdList<Statement>();
     rows.append(tree.addStatement(new Return(value, effects.fails && !host, host), 0));
     const body = tree.block(rows);

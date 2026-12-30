@@ -143,10 +143,14 @@ function aggregate(
         }
         return tree.expressions.add(new Vector(items, fixed));
     }
+    return structure(tree, forms, row.type, fields);
+}
+
+function structure(tree: mut<Tree>, forms: Forms, type: TypeId, fields: IdList<Initializer>): Id<Expression> {
     const parts = tree.initializers.run(fields);
-    const path = forms.layout.structs.path(row.type);
+    const path = forms.layout.structs.path(type);
     tree.usage.name(path);
-    return tree.expressions.add(new ObjectValue(path, parts, identity(program, row.type)));
+    return tree.expressions.add(new ObjectValue(path, parts, identity(forms.program, type)));
 }
 
 // Keep the sparse representation. A very large extent does not grow the source.
@@ -168,6 +172,20 @@ function filled(
     }
     const kind = program.types.kind(type);
     if (!kind.same(kindArray)) {
+        const members = program.fieldsOf(type);
+        if (members !== null) {
+            let fields = new IdList<Initializer>();
+            for (let i: uint32 = 0; i < members.count; i += 1) {
+                const member = program.field(program.at(members, i));
+                const part = filled(tree, forms, member.type, null, init);
+                if (part === null) {
+                    return null;
+                }
+                const field = initializer(tree, forms, type, i, part);
+                fields.append(tree.initializers.add(field));
+            }
+            return structure(tree, forms, type, fields);
+        }
         if (!kind.numeric() && !kind.same(kindChar) && !kind.same(kindBoolean)) {
             return null;
         }

@@ -192,7 +192,6 @@ const approved = [
 ];
 
 const remaining = [
-    ["reader/packages/memory/src/index.rs", 47, "50fe7cd13fb0854dab3f1addb71c29ac096f535a23ebdc2c42a972021bc403c5"],
     ["reader/packages/pointers/src/index.rs", 101, "296e70456884348bce5b4602483bcd2fe1f5c1ec60d14cd8e35d6c3d70ed5ad4"],
     ["reader/workspace.rs", 140, "e073da5296d3aeea65bb9804fc84d299e1a34e5ce674526e19650676a0b149ab"],
     ["runtime/collections/list.rs", 211, "811b7f7840280867e804237aa3e506dacbb604262c22bc2625b2af3b6c214c65"],

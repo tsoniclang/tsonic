@@ -360,7 +360,9 @@ export class RuntimeOperation implements ImplicitlyCopyable {
     readonly key: string;
     readonly inputs: Run<Parameter>;
     readonly element: Type | null;
-    constructor(key: string, inputs: Run<Parameter>, element: Type | null) {
+    readonly zero: Id<Expression> | null;
+    constructor(key: string, inputs: Run<Parameter>, element: Type | null, zero: Id<Expression> | null) {
+        this.zero = zero;
         this.key = key;
         this.inputs = inputs;
         this.element = element;
