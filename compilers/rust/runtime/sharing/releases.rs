@@ -257,6 +257,31 @@ mod public_owners {
         let failure = Owned::new((), fail).release().unwrap_err();
         assert_eq!(failure.place(), "entry");
     }
+
+    struct Ending(Rc<Cell<usize>>, bool);
+
+    impl TryReleaseWith<usize> for Ending {
+        fn try_release_with(self, executor: &usize) -> Result<(), Failure> {
+            self.0.set(self.0.get() + executor);
+            if self.1 { Err(Failure::new(crate::Text::literal("release"), "entry")) } else { Ok(()) }
+        }
+    }
+
+    #[test]
+    fn exactly_one_release_path_with_an_executor() {
+        let log = Rc::new(Cell::new(0));
+        drop(OwnedWith::new(Ending(log.clone(), false), 1));
+        assert_eq!(log.get(), 1);
+        OwnedWith::new(Ending(log.clone(), false), 10).release().unwrap();
+        assert_eq!(log.get(), 11);
+        let value = OwnedWith::new(Ending(log.clone(), false), 100).transfer();
+        assert_eq!(log.get(), 11);
+        value.try_release_with(&100).unwrap();
+        assert_eq!(log.get(), 111);
+        let failure = OwnedWith::new(Ending(log.clone(), true), 1000).release().unwrap_err();
+        assert_eq!(failure.place(), "entry");
+        assert_eq!(log.get(), 1111);
+    }
 }
 
 impl<T> Release for crate::Empty<T> {

@@ -1,6 +1,6 @@
 import { Authored, RustFile, RustVariant } from "./files.js";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { arrowType, parameter, printType, published, renderType, taskResult, generics, lifetimes } from "./types.js";
+import { arrowType, parameter, printType, published, renderType, generics, lifetimes } from "./types.js";
 import { queues } from "./release/work.js";
 import { driverModule } from "./driver.js";
 import { binding, functionSpelling, typeSpelling } from "./names.js";
@@ -542,16 +542,10 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     }
     out.text(" { ");
     if (gate.waits) {
-        out.text("tsonic_runtime::task::started(");
-    } else {
-        out.text("let result = ");
+        return waitingEntry(out, tree, item, gate.release);
     }
+    out.text("let result = ");
     invokeEntry(out, tree, item);
-    if (gate.waits) {
-        taskResult(out, gate.release, executorArgument(item));
-        out.text(" }");
-        return;
-    }
     out.text(row.fails ? "?; " : "; ");
     exportResult(out, row, fails, executorArgument(item));
 }
@@ -559,6 +553,40 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
 // A wrapper takes the executor as its last input.
 function executorArgument(item: Export): string {
     return concat("a", decimal(item.inputs.count - 1));
+}
+
+// The task of a waiting entry delivers a value with an end in its owner. The conversion is a part of the same future.
+function waitingEntry(out: mut<Writer>, tree: Tree, item: Export, release: uint32): void {
+    if (release === 0) {
+        out.text("tsonic_runtime::task::started(");
+        invokeEntry(out, tree, item);
+        return out.text(", |_| Ok(())) }");
+    }
+    out.text("let task = ");
+    invokeEntry(out, tree, item);
+    if (release === 3) {
+        out.text(concat("; let executor = ", concat(executorArgument(item), ".clone()")));
+    }
+    out.text("; tsonic_runtime::task::started(async move { match task.await { ");
+    out.text("tsonic_runtime::task::Delivery::Delivered(result) => tsonic_runtime::task::Delivery::Delivered(");
+    ownedResult(out, release, "executor");
+    out.text("), tsonic_runtime::task::Delivery::Failed(error) => tsonic_runtime::task::Delivery::Failed(error), ");
+    out.text("tsonic_runtime::task::Delivery::Closed(end) => tsonic_runtime::task::Delivery::Closed(end) } }, ");
+    out.text(release === 3 ? "tsonic_runtime::OwnedWith::release) }" : "tsonic_runtime::Owned::release) }");
+}
+
+function ownedResult(out: mut<Writer>, release: uint32, executor: string): void {
+    if (release === 3) {
+        out.text(concat("tsonic_runtime::OwnedWith::new(result, ", concat(executor, ")")));
+    } else if (release === 2) {
+        out.text("tsonic_runtime::Owned::new(result, tsonic_runtime::TryRelease::try_release)");
+    } else if (release === 1) {
+        out.text(
+            "tsonic_runtime::Owned::new(result, |value| { tsonic_runtime::Release::release(value); ::core::result::Result::Ok(()) })",
+        );
+    } else {
+        out.text("result");
+    }
 }
 
 function exportResult(out: mut<Writer>, row: Boundary, fails: boolean, executor: string): void {
@@ -569,17 +597,7 @@ function exportResult(out: mut<Writer>, row: Boundary, fails: boolean, executor:
     if (gate.mode === "bound") {
         out.text("tsonic_runtime::Borrowed::bind(");
     }
-    if (gate.release === 3) {
-        out.text(concat("tsonic_runtime::OwnedWith::new(result, ", concat(executor, ".clone())")));
-    } else if (gate.release === 2) {
-        out.text("tsonic_runtime::Owned::new(result, tsonic_runtime::TryRelease::try_release)");
-    } else if (gate.release === 1) {
-        out.text(
-            "tsonic_runtime::Owned::new(result, |value| { tsonic_runtime::Release::release(value); ::core::result::Result::Ok(()) })",
-        );
-    } else {
-        out.text("result");
-    }
+    ownedResult(out, gate.release, concat(executor, ".clone()"));
     if (gate.mode === "bound") {
         out.text(")");
     }

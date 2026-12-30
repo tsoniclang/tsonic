@@ -54,8 +54,8 @@ const approved = [
     [
         "runtime/lib.rs",
         71,
-        "213f3aafbb4b31dae48f5aa9ba4452ea70bb990a94a2a0c4a7d8511981ddf815",
-        "Claude 592, Ada A-2962, Rust LLD 3 §15 and 5 §17. Export the typed walk and keep place examples test-only.",
+        "d1d20548a45ca4626fe2268b543d13b13e6a4405bec65e497a65e7f8d8c4ea7e",
+        "Claude 592 and 2026-12-30, Ada A-2962 and A-3300, Rust LLD 3 §11 and §15, 5 §17. Export the typed walk and OwnedWith.",
     ],
     [
         "runtime/numbers/number.rs",
@@ -83,9 +83,9 @@ const approved = [
     ],
     [
         "runtime/sharing/releases.rs",
-        314,
-        "b7213a19c7328a1d273b0e4c426e5ddb5296397ed9e1cb919d654a89a59acdde",
-        "Claude 571, Ada A-2952, Rust LLD 3 §15. Transfer owned values with their end duty and preserve checked access.",
+        374,
+        "7ad506d0ddedfca186451e562152c89d77a51ef9e83bf9444f2f982ae72e3f02",
+        "Claude 571 and 2026-12-30, Ada A-2952 and A-3300, Rust LLD 3 §11 and §15. Transfer owned values with their end duty, also one that needs an executor.",
     ],
     [
         "runtime/sharing/scope.rs",

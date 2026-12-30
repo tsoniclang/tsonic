@@ -113,7 +113,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     if (output === null) {
         return internal("public dynamic loan", site);
     }
-    if (release !== 0 && !waits) {
+    if (release !== 0) {
         const content = tree.types.add(output);
         const held = owner(tree, forms.layout, content, id);
         output = tree.types.at(held);

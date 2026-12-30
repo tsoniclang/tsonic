@@ -238,9 +238,15 @@ fn owners() {
         let Delivered(holder) = first.wait().await else { panic!() };
         assert_eq!(ended(log), 6);
         assert_eq!(eat(tsonic_runtime::OwnedWith::new(holder, executor.clone()), executor)?, 7);
+        let Delivered(holder) = later(8, log, executor)?.wait().await else { panic!() };
+        assert_eq!(ended(log), 7);
+        drop(holder);
+        assert_eq!(ended(log), 8);
+        let Delivered(holder) = later(9, log, executor)?.wait().await else { panic!() };
+        assert_eq!(eat(holder, executor)?, 9);
         Ok(())
     }).unwrap();
-    assert_eq!(ended(log), 7);
+    assert_eq!(ended(log), 9);
 }
 fn main() {
     owners();
