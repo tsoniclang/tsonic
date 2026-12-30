@@ -23,7 +23,6 @@ import {
     Claim,
     Variable,
     Together,
-    type ParameterList,
     type TypeId,
     type TypeRow,
     type TypeList,
@@ -62,7 +61,7 @@ import type { Declarations } from "./publication.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { ArrowInputs, ComputedHeader, compareComputed } from "./computed.js";
 import { closeOrigins } from "../inputs/origin-paths.js";
-import { Annotations, callable, CallableSite, parameterList, staticRequirement } from "../inputs/type-syntax.js";
+import { Annotations, callable, CallableSite, staticRequirement } from "../inputs/type-syntax.js";
 
 const withoutConstructor = "The class needs a constructor that gets what this field borrows.";
 const sharedObject =
@@ -1021,8 +1020,7 @@ export class SignatureFormation {
         if (is<Field>(kind) || is<ModuleConstant>(kind)) {
             return this.stored(bindings, id, self, types, reports);
         }
-        let reader = this.reader();
-        if (!reader.written(bindings, id, types, reports)) {
+        if (is<TypeAlias>(kind) && !this.written(bindings, id, types, reports)) {
             return null;
         }
         const result = is<TypeAlias>(kind)
@@ -1034,17 +1032,14 @@ export class SignatureFormation {
         return result;
     }
 
-    // The inputs of a function that does not write its result. Null after a finding.
-    openInputs(
+    written(
         this: mut<SignatureFormation>,
         bindings: Bindings,
         id: DeclarationId,
         types: mut<Types>,
         reports: mut<Reports>,
-    ): ParameterList | null {
+    ): boolean {
         let reader = this.reader();
-        return reader.written(bindings, id, types, reports)
-            ? parameterList(bindings, bindings.definition(id), this.annotations)
-            : null;
+        return reader.written(bindings, id, types, reports);
     }
 }

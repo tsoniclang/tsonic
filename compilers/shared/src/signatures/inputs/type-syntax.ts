@@ -30,6 +30,7 @@ import { parameters as inputRange } from "../../names/bindings/inputs.js";
 import {
     type TypeId,
     type TypeRow,
+    type Input,
     mutablePassing,
     ownedPassing,
     readPassing,
@@ -38,7 +39,14 @@ import {
     type TypeList,
 } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
-import { issueAST05, issueBOUND01, issueKIND01, issueSIG08, issueSUSPEND01 } from "../../diagnostics/codes.js";
+import {
+    issueAST05,
+    issueBOUND01,
+    issueKIND01,
+    issueSIG01,
+    issueSIG08,
+    issueSUSPEND01,
+} from "../../diagnostics/codes.js";
 import {
     kindAbsence,
     kindArray,
@@ -141,6 +149,13 @@ export class Annotations {
         this.rows.replace(node.position, type.position + 1);
     }
 
+    refine(this: mut<Annotations>, node: NodeId, prior: TypeId, reduced: TypeId): void {
+        if (this.rows.at(node.position) !== prior.position + 1) {
+            throw new Error("Reduction did not start from the written annotation");
+        }
+        this.rows.replace(node.position, reduced.position + 1);
+    }
+
     private binderDomain(types: Types, binder: NodeId): TypeId | null {
         const formal = this.get(binder);
         return formal === null ? null : types.staticDomain(formal);
@@ -240,6 +255,27 @@ export class CallableSite implements ImplicitlyCopyable {
         this.node = node;
         this.owner = owner;
     }
+}
+
+const wholeArray =
+    "The type of an input with ... is Slice<T>, T[] or T[N], or owned<T[]> or owned<T[N]> to take the values.";
+
+// Whether the input for the remaining arguments has a type that a call can make of them.
+export function checkRest(syntax: Syntax, definition: NodeId, types: Types, input: Input, reports: mut<Reports>): void {
+    const kind = types.kind(input.type);
+    const access = input.access;
+    if (
+        !access.mutable() &&
+        (kind.same(kindList) || kind.same(kindArray) || (kind.same(kindSlice) && !access.owned()))
+    ) {
+        return;
+    }
+    const list = inputRange(syntax, definition);
+    if (list === null) {
+        throw new Error("Expected a function");
+    }
+    const parameter = syntax.child(definition, list.first + list.count - 1);
+    reports.report(Finding.hinted(issueSIG01, syntax.span(syntax.child(parameter, 1)), null, wholeArray));
 }
 
 // The inputs of a function or of a function type, without the `ast` parameters. Null after a finding.
