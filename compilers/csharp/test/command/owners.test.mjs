@@ -18,7 +18,14 @@ public struct Grant : ${contract}
     public static void Twice(ref Grant grant) { grant.Use(); grant.Use(); }
     public static int Read(in Grant grant) => grant.uses;
     public static int Keep(Grant grant) { grant.Dispose(); return grant.uses; }
-    public void Dispose() { if (id == 0) throw new System.InvalidOperationException("vacant"); ++ended; id = 0; }
+    public void Dispose() 
+    {
+        if (id == 0) throw new System.InvalidOperationException("vacant");
+        ++ended;
+        var last = id;
+        id = 0;
+        if (last == 9) throw new System.InvalidOperationException("end");
+    }
 }`;
 
 const declarations = `import { attr, native } from "lang:attributes";
@@ -60,6 +67,19 @@ function field(): int32 {
     change(holder.grant);
     return holder.grant.Uses();
 }
+// The old owner fails at its end. The new one is installed all the same and ends with the local.
+function replaced(): void {
+    let grant = open(9);
+    grant.Use();
+    grant = open(5);
+    grant.Use();
+}
+function replacedField(holder: mut<Holder>): void { holder.grant = open(6); }
+function refused(run: () => void): void {
+    let failed = false;
+    try { run(); } catch (error) { failed = true; }
+    if (!failed) { throw new Error("missing failure"); }
+}
 function failing(): void { let grant = open(3); grant.Use(); throw new Error("exit"); }
 export function main(): void {
     check(local(true), 2); check(balance(), 101);
@@ -67,6 +87,12 @@ export function main(): void {
     check(field(), 3); check(balance(), 303);
     try { failing(); } catch (error) { check(balance(), 404); }
     check(keep(open(4)), 0); check(balance(), 505);
+    refused(replaced); check(balance(), 707);
+    refused(() => {
+        let holder = new Holder(open(9));
+        replacedField(holder);
+    });
+    check(balance(), 909);
 }`;
 
 function project(name, contract) {

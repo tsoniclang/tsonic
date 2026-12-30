@@ -31,7 +31,8 @@
     ["runtime/text/Boundary.cs", 62, "c0c7d600f2529db58d62eb5bfc96f54ed65288acbd6788a208fb64324bc7e443", "Claude and Ada, 29 December 2026, A-2817"],
     ["runtime/text/Message.cs", 19, "bb3a8b6346e5e9c22bb5dace0b522ab1496fe13eac79197de2adde508e9b0a23", "Claude and Ada, 29 December 2026, A-2817"],
     ["runtime/text/Text.cs", 78, "337a82644374c829930f8948be15d4589b028acab4513ff7417122c3629fbaea", "Claude and Ada, 29 December 2026, 593 and A-2914, initialize the start of each text range."],
-    ["runtime/sharing/Bounded.cs", 47, "43e78bd169ac78aa86d5e4e60c914ae7ce68cfa0cdd6dcfb84567e8510683d70", "Claude and Ada, 29 December 2026, host failure interface"],
+    ["runtime/sharing/Bounded.cs", 44, "fb99b5bc3ee7da8443ebbfa197ad8fec6940b77c2ee20780948fc6c5eb5d8a85", "Claude and Ada, 31 December 2026, A-3433, Owner is an interface."],
+    ["runtime/storage/ForeignValue.cs", 41, "5140c96ebb070a850e3a5ff1c66ec38af86179744faf8798d8dfa1864d56461c", "Claude and Ada, 31 December 2026, A-3433, a struct owner in place."],
     ["reader/packages/assets.cs", 224, "995e43b757bafd01d4bbf67d141cc78eb6536a8c2bee4610ac6524619f52ab20", "Claude and Ada, 28 December 2026, 260 and A-2468. LLD 6 §21, inspector patch faecbe59."],
     ["reader/inspection/Fields.cs", 291, "a7499b2e9ec104cec2935a68af7951561bc3c6ecba2f850d750cb96c51cdc375", "Claude and Ada, 29 December 2026, A-2919, A-2920 and A-2929/A-2930. Project trees and Roslyn unmanaged argument positions on source type bindings, without the obsolete inspection path."]
   ],

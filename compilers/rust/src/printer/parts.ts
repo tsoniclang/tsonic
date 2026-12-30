@@ -30,13 +30,14 @@ import {
     Negated,
     Optional,
     Variable,
+    Part,
 } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
 import type { Tree } from "../tree/tree.js";
 import { printType } from "./types.js";
-import { expression } from "./code.js";
+import { expression, assembledPart } from "./code.js";
 import { binding, bindingAttributes, origin, pattern as variantPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 
@@ -248,7 +249,12 @@ function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
     // A plain release can specialize to Copy. A scoped binding moves a place
     // and runs any native destructor here, including on a resumed exit.
     out.text(row.native ? "{ let _released = " : endCall(false, row.executor));
-    expression(out, tree, row.value);
+    const value = tree.expressions.at(row.value);
+    if (is<Part>(value) && tree.mixed(value.owner)) {
+        assembledPart(out, tree, value);
+    } else {
+        expression(out, tree, row.value);
+    }
     if (row.native) {
         out.text("; }");
     } else {

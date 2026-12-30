@@ -1007,7 +1007,14 @@ function construction(out: mut<Writer>, tree: Tree, row: Part): void {
         }
         return;
     }
-    out.text("(*(match ");
+    out.text("(");
+    assembledPart(out, tree, row);
+    out.text(")");
+}
+
+// A field of a value that some ways have assembled and others not. A caller that writes the parentheses itself starts here.
+export function assembledPart(out: mut<Writer>, tree: Tree, row: Part): void {
+    out.text("*(match ");
     out.text(binding(tree, row.owner));
     const form = row.write ? "ref mut " : "ref ";
     const structure = row.structure;
@@ -1021,5 +1028,5 @@ function construction(out: mut<Writer>, tree: Tree, row: Part): void {
     out.text(", None => &");
     out.text(row.write ? "mut " : "");
     present(out, binding(tree, row.local), row.write);
-    out.text(" }))");
+    out.text(" })");
 }
