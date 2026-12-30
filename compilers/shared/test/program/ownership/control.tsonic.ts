@@ -43,7 +43,13 @@ import { Pool } from "../../../src/core/storage/pool.js";
 import { Run, type BodyPool, type VerifiedPool } from "../../../src/core/storage/run.js";
 import { rootScope } from "../../../src/core/storage/marks.js";
 import { Verified } from "../../../src/core/bodies/verified.js";
-import { Actions, Flags, Initializations, type Retained } from "../../../src/program/targets/control/exits.js";
+import {
+    Actions,
+    ActionScope,
+    Flags,
+    Initializations,
+    type Retained,
+} from "../../../src/program/targets/control/exits.js";
 import { failingTicketAssembly, failingTicketProgram } from "./ending.tsonic.js";
 import { ticketAssembly, ticketProgram, ticketFacts, ticketBody } from "./ticket.tsonic.js";
 
@@ -176,7 +182,7 @@ export function recipients(mode: string, body: uint32): string {
     if (root === null || !is<Ordered>(root.form) || rowCount(root.form.ends) !== 1 || !rowAt(root.form.ends, 0).fails) {
         return "missing fallible end";
     }
-    const actions = new Actions(program, code, createList<Retained>(), selection.facts);
+    const actions = new Actions(program, code, createList<Retained>(), new ActionScope(selection.facts, body));
     let report = createText();
     let first = true;
     for (let i: uint32 = 0; i < code.facts.starts.count(); i += 1) {

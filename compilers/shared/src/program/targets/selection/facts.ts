@@ -30,6 +30,7 @@ import { Outside } from "../../types/outside.js";
 import { CapturePart, DeliveryPart, ImplementationPart, TypeContents } from "../../types/type-contents.js";
 import { TypeNames } from "../../types/public-names.js";
 import { type Demand, DemandGraph, type DemandIndex } from "../../rows/demand.js";
+import { storage, StorageScope, type StorageUses } from "./storage.js";
 import { Dispatch } from "./dispatch.js";
 import { SelectedEnds } from "./ends.js";
 import { Failures } from "./failures.js";
@@ -256,6 +257,7 @@ export class Facts {
     readonly lifetimes: LoanLifetimes;
     readonly outside: Outside;
     readonly dispatch: Dispatch;
+    readonly storage: StorageUses;
     readonly failures: Failures;
     readonly ends: SelectedEnds;
     readonly names: TypeNames;
@@ -324,12 +326,16 @@ export class Facts {
         }
         this.programThread = move(tied);
         this.driver = selectedDriver(program.driverRoots, index, this.executor);
-        const ends = new SelectedEnds(context, index, dispatch, outside);
+        const scope = new LoanScope(bodies, outside, index);
+        const loans = new LoanFlow(program, scope);
+        const inputs = new StorageScope(scope, loans, dispatch);
+        const backing = storage(program, inputs);
+        const ends = new SelectedEnds(context, inputs, backing);
+        this.storage = move(backing);
         this.failures = new Failures(context, index, dispatch, outside, ends);
         this.ends = move(ends);
         this.dispatch = move(dispatch);
         this.obligations = duties(program, bodies, contents, index, outside);
-        const loans = new LoanFlow(program, new LoanScope(bodies, outside, index));
         this.lifetimes = new LoanLifetimes(program, bodies, index, loans);
         this.loans = move(loans);
         this.outside = move(outside);

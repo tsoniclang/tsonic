@@ -98,6 +98,7 @@ export class CallableLink implements ImplicitlyCopyable {
 
 export class Dispatch {
     readonly nodes: Nodes;
+    readonly locals: PairIndex;
     private readonly direct: PairIndex;
     private readonly links: PairIndex;
     private readonly callables: PairIndex;
@@ -107,6 +108,7 @@ export class Dispatch {
     constructor(program: Program, bodies: BodyList, selected: DemandIndex | null) {
         const nodes = new Nodes(program, bodies);
         let direct = new PairIndex();
+        let locals = new PairIndex();
         let links = new PairIndex();
         let callables = new PairIndex();
         let interfaces = new PairIndex();
@@ -154,7 +156,7 @@ export class Dispatch {
                 }
             }
             if (closures && selected !== null) {
-                indexDirect(direct, code, i);
+                indexDirect(direct, locals, code, i);
             }
         }
         let indirect = zeros(bodies.count);
@@ -165,6 +167,7 @@ export class Dispatch {
             }
         }
         this.direct = move(direct);
+        this.locals = move(locals);
         this.indirect = move(indirect);
         this.nodes = nodes;
         this.links = move(links);
@@ -231,20 +234,24 @@ const constructed: uint32 = 1;
 const called: uint32 = 2;
 const other: uint32 = 4;
 
-function initializesClosure(code: Verified, makers: Fillers, use: Use): boolean {
+function initialClosure(code: Verified, makers: Fillers, use: Use): ClosureId | null {
     const site = use.site;
     if (!is<Id<OperationRow>>(site)) {
-        return false;
+        return null;
     }
     const op = code.body.row(site).operation;
     if (is<ClosureBuild>(op)) {
-        return true;
+        return op.body;
     }
     if (!is<Write>(op) || wholeSlot(code.body, op.place) === null) {
-        return false;
+        return null;
     }
     const source = op.value;
-    return is<Id<Slot>>(source) && isTemporary(code.body.slot(source)) && is<ClosureBuild>(makers.only(source));
+    if (!is<Id<Slot>>(source) || !isTemporary(code.body.slot(source))) {
+        return null;
+    }
+    const build = makers.only(source);
+    return is<ClosureBuild>(build) ? build.body : null;
 }
 
 function invocation(code: Verified, use: Use, slot: SlotId): boolean {
@@ -286,9 +293,10 @@ function calleeLoad(code: Verified, makers: Fillers, use: Use, marks: Uint32Vect
     return null;
 }
 
-function indexDirect(direct: mut<PairIndex>, code: Verified, body: uint32): void {
+function indexDirect(direct: mut<PairIndex>, locals: mut<PairIndex>, code: Verified, body: uint32): void {
     const makers = new Fillers(code.body);
     let marks = zeros(code.body.slotCount());
+    let initial = zeros(code.body.slotCount());
     // Summarize callee temporaries first. Argument reads and end actions
     // can belong to the same call as the callee, but have distinct roles.
     for (let i: uint32 = 0; i < code.useCount(); i += 1) {
@@ -306,8 +314,9 @@ function indexDirect(direct: mut<PairIndex>, code: Verified, body: uint32): void
         const local = isLocal(code.body.slot(root));
         if (use.action.same(usePut)) {
             if (local) {
-                const first = (before & constructed) === 0 && initializesClosure(code, makers, use);
-                marks.replace(n, before | (first ? constructed : other));
+                const first = (before & constructed) === 0 ? initialClosure(code, makers, use) : null;
+                initial.replace(n, first === null ? 0 : first.position + 1);
+                marks.replace(n, before | constructed | (first === null ? other : 0));
             }
         } else if (is<Id<Slot>>(subject)) {
             marks.replace(n, before | (invocation(code, use, root) ? called : other));
@@ -336,6 +345,10 @@ function indexDirect(direct: mut<PairIndex>, code: Verified, body: uint32): void
         }
     }
     for (let i: uint32 = 0; i < marks.count(); i += 1) {
+        const supplier = initial.at(i);
+        if (supplier !== 0) {
+            locals.insert(body, i, supplier - 1);
+        }
         // Index a load only after all uses of its binding are known.
         const from = owners.at(i);
         const owner = from === 0 ? i : from - 1;

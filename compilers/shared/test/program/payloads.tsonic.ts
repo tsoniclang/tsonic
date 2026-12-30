@@ -34,7 +34,6 @@ import { Deliveries, taskLoss } from "../../src/program/targets/control/delivery
 import { Observations } from "../../src/program/targets/control/observations.js";
 import { select as publish, ById, type Choice, SelectionIssue } from "../../src/program/targets/control/select.js";
 import type { Slot } from "../../src/core/storage/slot.js";
-import { storage } from "../../src/program/targets/selection/storage.js";
 import { Facts } from "../../src/program/targets/selection/facts.js";
 import { Suppliers } from "../../src/program/targets/selection/suppliers.js";
 import { TaskFields } from "../../src/program/targets/selection/task-fields.js";
@@ -111,7 +110,7 @@ export function deliveryTrace(program: Program, owner: BodyStamp): string {
 
 export function requirements(program: Program, name: string): string {
     const facts = select(program);
-    const uses = storage(program, facts);
+    const uses = facts.storage;
     for (let i: uint32 = 0; i < facts.bodies.count; i += 1) {
         if (!facts.index.body(i)) {
             continue;

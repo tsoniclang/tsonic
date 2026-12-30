@@ -285,13 +285,13 @@ export class FunctionEnds {
 
 // Part 8 §5. A local implication in the proof of an escaping error.
 // 0 is entry, 1 an escape. A second premise is another local fact,
-// failure of an invocation, or failure of an end of the given type.
+// failure of an invocation, or failure of an end of a whole local or type.
 export class FailureStep implements ImplicitlyCopyable {
     readonly from: uint32;
-    readonly also: uint32 | OperationId | TypeId | null;
+    readonly also: uint32 | OperationId | TypeId | SlotId | null;
     readonly to: uint32;
 
-    constructor(from: uint32, also: uint32 | OperationId | TypeId | null, to: uint32) {
+    constructor(from: uint32, also: uint32 | OperationId | TypeId | SlotId | null, to: uint32) {
         this.from = from;
         this.also = also;
         this.to = to;

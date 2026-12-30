@@ -123,7 +123,7 @@ import {
     Transfer,
     Waiting,
 } from "./events.js";
-import { Actions, Flags, replacementAt, type Retained } from "./exits.js";
+import { Actions, ActionScope, Flags, replacementAt, type Retained } from "./exits.js";
 import {
     type AlternativesAt,
     commonLocal,
@@ -501,7 +501,7 @@ function work(view: Observations): Actions {
     for (let i: uint32 = 0; i < view.code.actionCount(); i += 1) {
         appendRow<Retained>(kept, new Id<Action>(i));
     }
-    return new Actions(view.program, view.code, kept, view.selected);
+    return new Actions(view.program, view.code, kept, new ActionScope(view.selected, view.number));
 }
 
 function immediate(view: Observations, ready: ReadyTasks, op: OperationId): ImmediateProducer | null {
