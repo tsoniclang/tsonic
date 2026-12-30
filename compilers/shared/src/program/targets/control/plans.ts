@@ -1,5 +1,5 @@
 import { slotOf, useTake, type Verified } from "../../../core/bodies/verified.js";
-import type { Child, ScopeRow } from "../../../core/bodies/links.js";
+import type { Child } from "../../../core/bodies/links.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -10,7 +10,6 @@ import {
     ByFlag,
     EndRemaining,
     FailedEnd,
-    type FlagId,
     CallerError,
     IfReady,
     Install as Write,
@@ -28,7 +27,7 @@ import { BindingRef, Enter, type Point, ScopeRef, StatementRef } from "../../../
 import { ClosingBody, Raising } from "../../../core/bodies/ways.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Cleanup as Duty } from "../../../core/storage/layout.js";
-import type { ScopeId } from "../../../core/storage/marks.js";
+import { bit, frameOccupancy, lexical } from "./exits.js";
 import { Write as Store } from "../../../core/operations/transfer.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../../core/storage/slot.js";
 import {
@@ -76,23 +75,6 @@ import type { Observations } from "./observations.js";
 import { endedSlot } from "./storage.js";
 import { CleanupPlan } from "./projection.js";
 
-function scope(view: Observations, id: ScopeId): ScopeRef {
-    const scopes: borrow<List<ScopeRow>> = view.code.body.structure().scopes;
-    if (id.position < rowCount(scopes) && rowAt(scopes, id.position).proof.same(id)) {
-        return new ScopeRef(view.owner, id.position);
-    }
-    for (let i: uint32 = 0; i < rowCount(scopes); i += 1) {
-        if (rowAt(scopes, i).proof.same(id)) {
-            return new ScopeRef(view.owner, i);
-        }
-    }
-    throw new Error("Missing cleanup scope");
-}
-
-function bit(view: Observations, id: FlagId): Guard {
-    return new Guard(scope(view, view.code.flag(id).scope), id.position);
-}
-
 function before(exits: Departures, id: ActionId | StartId): List<Change> {
     let rows = createList<Change>();
     const changes = exits.flags().changes(id);
@@ -101,7 +83,11 @@ function before(exits: Departures, id: ActionId | StartId): List<Change> {
         const unless = change.unless;
         appendRow(
             rows,
-            new Change(bit(exits.view, change.flag), change.value, unless === null ? null : bit(exits.view, unless)),
+            new Change(
+                bit(exits.view.code, exits.view.owner, change.flag),
+                change.value,
+                unless === null ? null : bit(exits.view.code, exits.view.owner, unless),
+            ),
         );
     }
     return move(rows);
@@ -139,8 +125,14 @@ function ending(request: Request, value: owned<Location>, type: TypeId): EndValu
 }
 
 function install(view: Observations, row: Write): InstallValue {
-    const at = view.point(view.code.body.structure().link(row.write).point);
-    return new InstallValue(view.location(view.points.destination(row.place)), view.installSource(row), at);
+    const point = view.code.body.structure().link(row.write).point;
+    const at = view.point(point);
+    return new InstallValue(
+        view.location(view.points.destination(row.place)),
+        view.installSource(row),
+        at,
+        view.selected.explicitFrames ? frameOccupancy(view.code, view.owner, view.points, point) : null,
+    );
 }
 
 // An arm returns to its Select. A failure leaves that arm and must
@@ -355,14 +347,14 @@ function segment(exits: Departures, id: StartId, position: uint32): Segment {
     const key = exits.entry(id, position);
     if (position > 0) {
         const row = code.exit(code.at(run, position - 1));
-        return new Segment(id, key, scope(exits.view, row.scope), row.first, row.after);
+        return new Segment(id, key, lexical(exits.view.code, exits.view.owner, row.scope), row.first, row.after);
     }
     const answer = code.answer(id);
     if (!is<Possible>(answer)) {
         throw new Error("No route through cleanup");
     }
     const first = code.route(answer.route).first;
-    const owner = first === null ? null : scope(exits.view, code.action(first).scope);
+    const owner = first === null ? null : lexical(exits.view.code, exits.view.owner, code.action(first).scope);
     const after = run.count === 0 ? null : code.exit(code.at(run, 0)).first;
     return new Segment(id, key, owner, first, after);
 }
@@ -450,7 +442,10 @@ class Local {
             if (is<Select>(work)) {
                 const yes = this.bind(request, steps, work.yes, null, next);
                 const no = this.bind(request, steps, work.no, null, next);
-                result = this.append(steps, new Guarded(bit(exits.view, work.flag), yes, no, next));
+                result = this.append(
+                    steps,
+                    new Guarded(bit(exits.view.code, exits.view.owner, work.flag), yes, no, next),
+                );
             } else {
                 const loss = exits.failure(request.start, id);
                 const action = new Action(
@@ -463,7 +458,10 @@ class Local {
                 const done = this.append(steps, move(action));
                 const when = is<RunEnd>(work) ? code.release(work.step).when : null;
                 if (is<ByFlag>(when)) {
-                    result = this.append(steps, new Guarded(bit(exits.view, when.flag), done, next, next));
+                    result = this.append(
+                        steps,
+                        new Guarded(bit(exits.view.code, exits.view.owner, when.flag), done, next, next),
+                    );
                 } else {
                     result = done;
                 }
@@ -536,7 +534,12 @@ function region(exits: Departures, position: uint32, ref: GeneralRef): Region {
         const id = flags.at(i);
         appendRow(
             rows,
-            new InitialFlag(bit(view, id), view.code.flag(id).start, view.code.observed(id), view.code.rewritten(id)),
+            new InitialFlag(
+                bit(view.code, view.owner, id),
+                view.code.flag(id).start,
+                view.code.observed(id),
+                view.code.rewritten(id),
+            ),
         );
     }
     const enter = exits.owners.enter(proof);

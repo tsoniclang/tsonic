@@ -8,8 +8,8 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { ambientFinding, type AmbientMatch } from "../bindings/ambient.js";
 import { nameId, spelling } from "../declarations/declaration.js";
 import type { Heads } from "../bindings/heads.js";
-import type { Links } from "./links.js";
-import { Targets, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
+import { type Links, unavailableNative } from "./links.js";
+import { NativeValue, Targets, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
 
 function matched(syntax: Syntax, links: Links, heads: Heads, site: NodeId, typeOnly: boolean): AmbientMatch | null {
     return links.ambient(syntax, heads, syntax.homeOf(site), spelling(syntax, site), typeOnly);
@@ -60,6 +60,11 @@ export function unknownName(
 export function missingValue(syntax: Syntax, links: Links, heads: Heads, site: NodeId, reports: mut<Reports>): null {
     const key = nameId(syntax, site);
     if (links.broken(key, false)) {
+        return null;
+    }
+    const value = links.importedValue(key);
+    if (is<NativeValue>(value)) {
+        reports.report(unavailableNative(syntax, value, syntax.span(site)));
         return null;
     }
     const imported = links.importedType(key);

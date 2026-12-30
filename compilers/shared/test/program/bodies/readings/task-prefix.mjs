@@ -142,3 +142,89 @@ export async function prefixCases(api) {
         beforeWait(api, api.textBody(selected, "read", null));
     }
 }
+
+export function frameStores(api) {
+    const types = `
+        import { later } from "./turn";
+        class B {
+            items: string[];
+            constructor(items: owned<string[]>) { this.items = move(items); }
+        }
+        class F {
+            b: B;
+            constructor(b: owned<B>) { this.b = move(b); }
+        }
+        function size(x: owned<B>): uint32 { return 1; }
+    `;
+    const replacement = 'x.b = new B(["f"]);';
+    const branch = "if (when) { n = size(move(x.b)); }";
+    for (const [expected, code] of [
+        ["guard", branch + replacement],
+        ["vacant", "n = size(move(x.b));" + replacement],
+        ["occupied", replacement],
+        ["guard", `let trips: uint32 = 0; while (trips < 2) { ${branch} ${replacement} trips += 1; }`],
+    ]) {
+        const source =
+            types +
+            `export async function f(x: owned<F>, when: boolean): Task<uint32> {
+            let n: uint32 = 0;
+            await later();
+            ${code}
+            return n;
+        }`;
+        const assembly = checked(api, { library: true, turn: true, source });
+        for (const explicit of [false, true]) {
+            const selected = explicit ? api.frameSelection(assembly, "f") : api.textSelection(assembly, "f");
+            const body = api.textBody(selected, "f", null);
+            const stores = body.rows.statements.filter(
+                row =>
+                    api.variantStatement(row.kind) === "Store" &&
+                    api.variantExpression(api.textExpression(body, row.kind.value.place.expression).kind) ===
+                        "Projection",
+            );
+            assert.equal(stores.length, 1, code);
+            const row = stores[0];
+            const kind = row.kind.value;
+            const prior = row.events[kind.replace.phase].frameOccupancy;
+            assert.equal(api.frameState(prior), explicit ? expected : "none", code);
+            assert.deepEqual(row.events[kind.install.phase].frameOccupancy, prior, code);
+            const key = api.eventAt(row.events[kind.replace.phase], 0).replacement;
+            for (const projection of [api.textCleanup, api.textFullCleanup]) {
+                const plan = projection(body);
+                const install = plan.entries[key.position].install;
+                assert.deepEqual(install.at, kind.install, code);
+                assert.deepEqual(install.frameOccupancy, prior, code);
+                const initial = plan.regions.flatMap(region => region?.initial ?? []);
+                const changes = [
+                    ...plan.entries.flatMap(entry => entry.changes),
+                    ...plan.generals.flatMap(plan => plan.steps.flatMap(step => step.value.before ?? [])),
+                    ...plan.regions.flatMap(region => region?.form.value.ends?.flatMap(end => end.before) ?? []),
+                ];
+                if (!explicit || expected !== "guard") {
+                    // A retained physical end can independently need a guard.
+                    if (projection === api.textCleanup) {
+                        assert.deepEqual(initial, [], code);
+                        assert.deepEqual(changes, [], code);
+                    }
+                    continue;
+                }
+                const same = guard =>
+                    guard.position === prior.value.position && guard.scope.position === prior.value.scope.position;
+                const flags = initial.filter(item => same(item.guard));
+                assert.equal(flags.length, 1, code);
+                assert.equal(flags[0].value, true, code);
+                const writes = changes.filter(change => same(change.guard));
+                assert.ok(
+                    writes.some(change => !change.value),
+                    code,
+                );
+                if (code.includes("while")) {
+                    assert.ok(
+                        writes.some(change => change.value),
+                        code,
+                    );
+                }
+            }
+        }
+    }
+}

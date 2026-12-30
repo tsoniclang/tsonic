@@ -131,7 +131,7 @@ export function leftOutMember(bindings: Bindings, owner: DeclarationId, name: st
     }
     return syntax.items.left(
         syntax.fileOf(bindings.definition(owner)).parsed.unit().key(),
-        memberName(spelling(syntax, bindings.nameNode(owner)), name),
+        memberName(bindings.publishedName(owner), name),
     );
 }
 
@@ -141,12 +141,15 @@ export function leftOut(bindings: Bindings, declaration: DeclarationId): uint32 
     if (syntax.items.omissionCount() === 0) {
         return null;
     }
-    const name = spelling(syntax, bindings.nameNode(declaration));
     const owner = bindings.parent(declaration);
     if (owner !== null) {
-        return leftOutMember(bindings, owner, name);
+        // A member's native id need not resemble its source spelling.
+        return leftOutMember(bindings, owner, spelling(syntax, bindings.nameNode(declaration)));
     }
-    return syntax.items.left(syntax.fileOf(bindings.definition(declaration)).parsed.unit().key(), name);
+    return syntax.items.left(
+        syntax.fileOf(bindings.definition(declaration)).parsed.unit().key(),
+        bindings.publishedName(declaration),
+    );
 }
 
 function classOf(context: Context, type: TypeId | null): DeclarationId | null {

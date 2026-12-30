@@ -456,7 +456,7 @@ export function chain(serial: uint32, index: uint32, cycle: boolean): boolean {
     appendRow(entries, new Entry(b, createList<Guard>(), createList<Change>(), null, null));
     const at = new Point(new StatementRef(owner, 0), 0);
     const binding = new BindingRef(owner, 0);
-    const value = new InstallValue(new Location(binding, createList<Component>()), new BindingRef(owner, 1), at);
+    const value = new InstallValue(new Location(binding, createList<Component>()), new BindingRef(owner, 1), at, null);
     appendRow(entries, new Entry(c, createList<Guard>(), createList<Change>(), null, move(value)));
     let regions = createList<Region | null>();
     appendRow<Region | null>(
@@ -521,7 +521,7 @@ function answer(variant: uint32): Outcomes {
 
 export function selectContext(second: uint32, wanted: uint32, single: boolean, explicit: boolean): uint32 {
     const at = new Point(new StatementRef(new BodyStamp(1), 0), 0);
-    const siteOf = new EventSite(at, new Enter(), site(0), new EventProof(true, false, false));
+    const siteOf = new EventSite(at, new Enter(), site(0), new EventProof(true, false, false, null));
     let rows = createList<Outcomes>();
     appendRow(rows, answer(0));
     appendRow(rows, answer(second));

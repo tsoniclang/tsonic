@@ -38,6 +38,10 @@ export function unknownName(
     design();
 }
 
+/** [lld]
+ * Preserve a prior failed import. A native-only import has a known
+ * export without a source value. Report it before ambient lookup.
+ */
 export function missingValue(syntax: Syntax, links: Links, heads: Heads, site: NodeId, reports: mut<Reports>): null {
     design();
 }

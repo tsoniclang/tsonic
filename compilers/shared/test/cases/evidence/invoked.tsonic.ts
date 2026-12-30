@@ -192,7 +192,7 @@ class Calls {
 export function invoked(program: Program, bodies: BodyList, entry: Entry): Uint32Vector {
     let entries = createList<Entry>();
     appendRow(entries, entry);
-    const available = new Facts(program, move(entries));
+    const available = new Facts(program, move(entries), false);
     let calls = new Calls(program, bodies);
     calls.suppliers(program, available);
     for (let i: uint32 = 0; i < bodies.count; i += 1) {

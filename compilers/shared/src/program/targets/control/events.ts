@@ -556,15 +556,32 @@ export class BoundCheck {
     }
 }
 
+export class FrameVacant implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export class FrameOccupied implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export type FrameOccupancy = FrameVacant | FrameOccupied | Guard;
+
 export class EventProof implements ImplicitlyCopyable {
     readonly reachable: boolean;
     readonly resumesWaiting: boolean;
     readonly priorWrite: boolean;
+    readonly frameOccupancy: FrameOccupancy | null;
 
-    constructor(reachable: boolean, resumesWaiting: boolean, priorWrite: boolean) {
+    constructor(
+        reachable: boolean,
+        resumesWaiting: boolean,
+        priorWrite: boolean,
+        frameOccupancy: FrameOccupancy | null,
+    ) {
         this.reachable = reachable;
         this.resumesWaiting = resumesWaiting;
         this.priorWrite = priorWrite;
+        this.frameOccupancy = frameOccupancy;
     }
 }
 
@@ -697,6 +714,7 @@ export class Event {
     readonly site: SourceSite;
     readonly reachable: boolean;
     readonly priorWrite: boolean;
+    readonly frameOccupancy: FrameOccupancy | null;
     readonly resumesWaiting: boolean;
     readonly check: Fault | BoundCheck | null;
     readonly outcomes: Outcomes | List<Outcomes>;
@@ -715,6 +733,7 @@ export class Event {
         this.site = source.site;
         this.reachable = source.proof.reachable;
         this.priorWrite = source.proof.priorWrite;
+        this.frameOccupancy = source.proof.frameOccupancy;
         this.resumesWaiting = source.proof.resumesWaiting;
         this.check = move(check);
         this.outcomes = move(outcomes);

@@ -21,6 +21,14 @@ export class Changes {
         design();
     }
 
+    /** [lld]
+     * Sample the old occupant on entry to replacement. Trace demand to
+     * earlier changes with the same reaching writes as a release guard.
+     */
+    observe(this: mut<Changes>, point: uint32, flag: FlagId): void {
+        design();
+    }
+
     flag(this: mut<Changes>, subject: SubjectId): FlagId {
         design();
     }

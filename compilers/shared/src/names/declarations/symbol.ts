@@ -175,8 +175,10 @@ export class NamespaceValue implements ImplicitlyCopyable {
 
 export class NativeValue implements ImplicitlyCopyable {
     readonly position: uint32;
-    constructor(position: uint32) {
+    readonly file: uint32;
+    constructor(position: uint32, file: uint32) {
         this.position = position;
+        this.file = file;
     }
 }
 

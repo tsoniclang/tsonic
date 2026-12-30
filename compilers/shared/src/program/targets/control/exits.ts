@@ -14,7 +14,9 @@ import {
     Closer,
     Context,
     Finalizer,
+    Conditional,
     FirstStore,
+    type Replacement,
     Flag,
     Replace,
     LoopStep,
@@ -37,8 +39,10 @@ import {
 } from "../../../core/bodies/release.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { Child } from "../../../core/bodies/links.js";
-import { Store, Update } from "../../../core/bodies/statements.js";
-import { type Point, samePoint, StatementRef } from "../../../core/bodies/structure.js";
+import { Store, StorePoints, Update } from "../../../core/bodies/statements.js";
+import type { PointUses } from "../../../core/bodies/uses.js";
+import { FrameOccupied, FrameVacant, Guard, type FrameOccupancy } from "./events.js";
+import { type BodyStamp, type Point, samePoint, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
 import { Edge, wayCompleted, wayFailed, wayLeft } from "../../../core/bodies/edge.js";
@@ -54,7 +58,7 @@ import {
 } from "../../../core/bodies/ways.js";
 import { Cleanup } from "../../../core/storage/layout.js";
 import { Place, type PlaceId } from "../../../core/storage/place.js";
-import { type borrow, invalidRange, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import { type borrow, Error, invalidRange, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { TypeRow, type TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
@@ -226,6 +230,16 @@ export class Actions {
             }
             this.connect(graph, code, id);
         }
+        // A frame may need the guard even when the type has no planned end.
+        if (scope !== null && scope.selected.explicitFrames) {
+            const writes: borrow<PairIndex> = code.facts.frameWrites;
+            for (let i: uint32 = 0; i < writes.count(); i += 1) {
+                const prior = code.replacement(new Id<Replacement>(writes.valueAt(i)));
+                if (is<Conditional>(prior)) {
+                    this.needed.replace(n + n + prior.flag.position, 1);
+                }
+            }
+        }
         for (let i: uint32 = 0; i < code.facts.changes.count(); i += 1) {
             const id = new Id<FlagChange>(i);
             if (!code.observed(id)) {
@@ -298,6 +312,54 @@ export class Actions {
 }
 
 // Specialization can turn a conversion on the same statement into a write.
+export function lexical(code: Verified, owner: BodyStamp, id: ScopeId): ScopeRef {
+    const tree = code.body.structure();
+    if (id.position < rowCount(tree.scopes) && rowAt(tree.scopes, id.position).proof.same(id)) {
+        return new ScopeRef(owner, id.position);
+    }
+    for (let i: uint32 = 0; i < rowCount(tree.scopes); i += 1) {
+        if (rowAt(tree.scopes, i).proof.same(id)) {
+            return new ScopeRef(owner, i);
+        }
+    }
+    throw new Error("No selected scope for an exit");
+}
+
+export function bit(code: Verified, owner: BodyStamp, id: Id<Flag>): Guard {
+    return new Guard(lexical(code, owner, code.flag(id).scope), id.position);
+}
+
+// Read the prior state of the destination write. Preparation can also
+// contain writes, so use the installation link in both phases.
+export function frameOccupancy(code: Verified, owner: BodyStamp, points: PointUses, at: Point): FrameOccupancy | null {
+    const node = at.node;
+    if (!is<StatementRef>(node)) {
+        return null;
+    }
+    const row = rowAt(code.body.structure().statements, node.position);
+    const pair = is<Store<Child>>(row.kind)
+        ? new StorePoints(row.kind.replace, row.kind.install)
+        : is<Update<Child>>(row.kind)
+          ? new StorePoints(row.kind.replace, row.kind.install)
+          : null;
+    if (pair === null || (!samePoint(pair.install, at) && !samePoint(pair.replace, at))) {
+        return null;
+    }
+    const point = pair.install;
+    for (let i: uint32 = 0; i < points.count(point); i += 1) {
+        const op = points.operation(point, i);
+        const stored = code.facts.frameWrites.lookup(op.position, 0);
+        if (stored !== null) {
+            const prior = code.replacement(new Id<Replacement>(stored));
+            if (is<Conditional>(prior)) {
+                return bit(code, owner, prior.flag);
+            }
+            return is<FirstStore>(prior) ? new FrameVacant() : new FrameOccupied();
+        }
+    }
+    return null;
+}
+
 export function replacementAt(code: Verified, point: Point): Point | null {
     const node = point.node;
     if (!is<StatementRef>(node)) {

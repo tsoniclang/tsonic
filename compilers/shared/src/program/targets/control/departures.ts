@@ -75,7 +75,7 @@ import {
 } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
-import type { LoopId, ScopeId } from "../../../core/storage/marks.js";
+import type { LoopId } from "../../../core/storage/marks.js";
 import type { Operand, Place } from "../../../core/storage/place.js";
 import { type borrow, Error, is, move, type origins, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
@@ -126,7 +126,7 @@ import {
     Transfer,
     Waiting,
 } from "./events.js";
-import { Actions, ActionScope, Flags, replacementAt, type Retained } from "./exits.js";
+import { Actions, ActionScope, Flags, frameOccupancy, lexical, replacementAt, type Retained } from "./exits.js";
 import {
     type AlternativesAt,
     commonLocal,
@@ -185,19 +185,6 @@ function priorWrite(view: Observations, at: Point, phase: Phase): boolean {
         }
     }
     return false;
-}
-
-function lexical(view: Observations, id: ScopeId): ScopeRef {
-    const tree = view.code.body.structure();
-    if (id.position < rowCount(tree.scopes) && rowAt(tree.scopes, id.position).proof.same(id)) {
-        return new ScopeRef(view.owner, id.position);
-    }
-    for (let i: uint32 = 0; i < rowCount(tree.scopes); i += 1) {
-        if (rowAt(tree.scopes, i).proof.same(id)) {
-            return new ScopeRef(view.owner, i);
-        }
-    }
-    throw new Error("No selected scope for an exit");
 }
 
 function emptyPoint(view: Observations, outline: Outline, number: uint32): Point {
@@ -662,7 +649,7 @@ export class Departures {
         while (step !== null) {
             const left = code.exits(step);
             for (let i: uint32 = 0; i < left.count; i += 1) {
-                appendRow(crossed, lexical(view, code.exit(code.at(left, i)).scope));
+                appendRow(crossed, lexical(code, view.owner, code.exit(code.at(left, i)).scope));
             }
             const answer = code.answer(step);
             step = is<Possible>(answer) ? this.outline.landings.next(answer.route) : null;
@@ -886,7 +873,14 @@ export class Departures {
                 reachable &&
                 resumesWaiting(view.code, this.outline.landings, this.actions, at, this.outline.starts.at(at));
             const phase = rowAt(here.phases, i);
-            const proof = new EventProof(reachable, resumes, reachable && priorWrite(view, at, phase));
+            const proof = new EventProof(
+                reachable,
+                resumes,
+                reachable && priorWrite(view, at, phase),
+                reachable && view.selected.explicitFrames
+                    ? frameOccupancy(view.code, view.owner, view.points, at)
+                    : null,
+            );
             const source = new EventSite(view.point(at), phase, origin, proof);
             appendRow(
                 rows,

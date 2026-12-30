@@ -957,7 +957,27 @@ test("a native shape belongs solely to an authored binding", () => {
     check(input(caller, fn.with(4, 2)));
     check(input(callable, cls), "EXTERNAL02");
     check(input(callable, fn.with(4, 2)), "EXTERNAL02");
-    check(input("export function f():uint32 {return host(2);}", fn), "refused");
+    const omitted = input(callable, fn);
+    api.omitItem(omitted, "lost", null, "provider", null, "the input needs a name");
+    check(omitted);
+    const use = "export function f():uint32 {return host(2);}";
+    for (const reason of [null, "the input needs a name"]) {
+        const project = input(use, fn);
+        if (reason !== null) {
+            api.omitItem(project, "lost", null, "provider", null, reason);
+        }
+        const { diagnostics } = api.checkSource(project);
+        assert.deepEqual(
+            diagnostics.map(d => d.code),
+            ["LINK10"],
+        );
+        assert.equal(diagnostics[0].reason, reason ?? "the export has no form in Tsonic");
+        assert.equal(diagnostics[0].spelling, "provider");
+    }
+    const rowsDiagnostics = api.checkSource(input(callable.replace("binds:host", "binds:host.rows"), cls)).diagnostics;
+    const external = rowsDiagnostics.find(d => d.code === "EXTERNAL02");
+    assert.ok(external);
+    assert.ok(external.reason.includes("host.rows"));
     check(input("export function f(x:host):void {}", cls), "refused");
     check(input(owner, cls, ctor, method, factory));
     check(input(owner, cls, ctor.with(0, "default").with(4, 0), ctor, method, factory));

@@ -327,6 +327,12 @@ export class Facts {
      */
     receiverCompletions: PairIndex;
     /** [lld] Writes with a prior installation on at least one settled incoming path, indexed by operation. */
+    /** [lld]
+     * For a write into frame storage, the replacement by operation. Join
+     * prior presence across the starts of this write only. The ordinary
+     * cleanup answer stays specific to its start.
+     */
+    frameWrites: PairIndex;
     priorWrites: PairIndex;
     /** [lld] Whole slots whose presence differs across settled entries to the same finalizer. */
     finalizerDifferences: PairIndex;

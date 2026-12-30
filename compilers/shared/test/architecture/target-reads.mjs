@@ -226,7 +226,7 @@ allow(
     "program/targets/control/events",
     `FieldPath SavedIndex ArmPath Deref Component Location Separation Support CopyValue MoveValue Lend SelectOnly
     Access ItemDelivery Immediate Deferred Simultaneous Activation Use Normal ReturnResult Raise BreakTo
-    ContinueAt Closing Reason Pending CatchAt FinalizeAt Finish Arrival Waiting Context Guard Change
+    ContinueAt Closing Reason Pending CatchAt FinalizeAt Finish Arrival Waiting Context Guard Change FrameVacant FrameOccupied FrameOccupancy
     EntryKey Departure Impossible Path ContinueHere Outcome Outcomes Proven AlwaysCheck TestOnly
     BoundPolicy BoundCheck MeasuredLength Event ValueDelivery ErrorDelivery RequestDelivery ExhaustedDelivery Delivery
     Resumption ImmediateProducer Suspension`,
@@ -251,7 +251,7 @@ allow("program/rows/body-list", "BodyList");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
 allow(
     "program/targets/control/select",
-    "select Selection SelectionIssue Choice ById ByName Demand Subject Source Entry SelectedKernels DeviceCapture DeviceEnvironment DeviceSupplier",
+    "select selectWithFrameStorage Selection SelectionIssue Choice ById ByName Demand Subject Source Entry SelectedKernels DeviceCapture DeviceEnvironment DeviceSupplier",
 );
 allow("program/targets/selection/facts", "Facts");
 allow("program/targets/selection/dispatch", "Dispatch CallableLink");

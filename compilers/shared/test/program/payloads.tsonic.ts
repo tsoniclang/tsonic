@@ -45,7 +45,7 @@ export function nextStamp(assembly: mut<Assembly>): BodyStamp {
 function select(program: Program): Facts {
     let entries = createList<Entry>();
     appendRow(entries, program.entry(0));
-    return new Facts(program, move(entries));
+    return new Facts(program, move(entries), false);
 }
 
 export function callbackTrace(program: Program, owner: BodyStamp): string {

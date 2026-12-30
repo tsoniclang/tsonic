@@ -287,10 +287,14 @@ class Samples {
         editRow(this.groups, known ?? index).append(id);
     }
 
+    observe(this: mut<Samples>, point: uint32, flag: FlagId): void {
+        this.demand.insert(point, flag.position, 1);
+    }
+
     action(this: mut<Samples>, facts: Facts, point: uint32, work: Work, changes: Run<FlagChange, VerifiedPool>): void {
         const flag = sampled(facts, work);
         if (flag !== null) {
-            this.demand.insert(point, flag.position, 1);
+            this.observe(point, flag);
         }
         // Installation supplies the next occupant on both exits.
         // Consumption depends on the actual path through cleanup.
@@ -438,6 +442,10 @@ export class Changes {
                 this.flag(step.subject);
             }
         }
+    }
+
+    observe(this: mut<Changes>, point: uint32, flag: FlagId): void {
+        this.samples.observe(point, flag);
     }
 
     flag(this: mut<Changes>, subject: SubjectId): FlagId {

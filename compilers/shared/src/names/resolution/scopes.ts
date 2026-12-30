@@ -230,6 +230,12 @@ export class Bindings {
     hasReferences(): boolean {
         return this.providers.count() !== 0;
     }
+    // Public names can collide with the private spelling of a different type.
+    publishedName(id: DeclarationId): string {
+        const placed = this.tree.items.placed(this.definition(id).position);
+        return placed === null ? spelling(this.tree, this.nameNode(id)) : this.tree.items.at(placed).name;
+    }
+
     importedValue(site: NodeId): ValueBinding | null {
         const value = this.symbols.importedValue(nameId(this.tree, site));
         // Only binds comes here. Follow the declared export through local aliases and re-exports.
@@ -237,13 +243,9 @@ export class Bindings {
         if (source === null) {
             return value;
         }
-        // A reader may give the declaration a private spelling that is also
-        // the published name of a different type. Resolve by definition first.
-        const node = this.definition(source);
-        const placed = this.tree.items.placed(node.position);
-        const name = placed === null ? spelling(this.tree, this.nameNode(source)) : this.tree.items.at(placed).name;
-        const shape = this.tree.items.nativeExport(this.tree.fileOf(node).position, name);
-        return shape === null ? value : new NativeValue(shape);
+        const file = this.tree.fileOf(this.definition(source)).position;
+        const shape = this.tree.items.nativeExport(file, this.publishedName(source));
+        return shape === null ? value : new NativeValue(shape, file);
     }
     nativeReference(id: DeclarationId): NodeId | null {
         const site = this.providers.lookup(id.position, 0);

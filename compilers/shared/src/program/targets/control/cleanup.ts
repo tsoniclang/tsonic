@@ -38,6 +38,7 @@ import {
     EntryKey,
     type Event,
     FieldPath,
+    type FrameOccupancy,
     type Guard,
     Impossible,
     type Location,
@@ -190,10 +191,18 @@ export class InstallValue {
     readonly source: BindingRef | ConstantId | null;
     readonly at: Point;
 
-    constructor(destination: owned<Location>, source: BindingRef | ConstantId | null, at: Point) {
+    readonly frameOccupancy: FrameOccupancy | null;
+
+    constructor(
+        destination: owned<Location>,
+        source: BindingRef | ConstantId | null,
+        at: Point,
+        frameOccupancy: FrameOccupancy | null,
+    ) {
         this.destination = move(destination);
         this.source = source;
         this.at = at;
+        this.frameOccupancy = frameOccupancy;
     }
 }
 

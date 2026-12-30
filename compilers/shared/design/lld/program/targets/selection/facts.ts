@@ -132,7 +132,10 @@ export class Facts {
     readonly driver: Driver;
 
     /** [lld] Close demand including cleanup, callbacks, device reachability and executor needs. */
-    constructor(program: Program, entries: owned<List<Entry>>) {
+    /** [lld] Keep presence observations required only by explicit frame storage. */
+    readonly explicitFrames: boolean;
+
+    constructor(program: Program, entries: owned<List<Entry>>, explicitFrames: boolean) {
         design();
     }
 

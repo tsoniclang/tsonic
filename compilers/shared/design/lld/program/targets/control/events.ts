@@ -743,7 +743,23 @@ export class BoundCheck {
     }
 }
 
-/** [lld] Group the three verified control facts for one event independently of its source location. */
+/** [lld] The destination is uninitialized before this replacement. */
+export class FrameVacant implements ImplicitlyCopyable {
+    constructor() {
+        design();
+    }
+}
+
+/** [lld] The destination contains its previous value. */
+export class FrameOccupied implements ImplicitlyCopyable {
+    constructor() {
+        design();
+    }
+}
+
+export type FrameOccupancy = FrameVacant | FrameOccupied | Guard;
+
+/** [lld] Verified control facts for one event independently of its source location. */
 export class EventProof implements ImplicitlyCopyable {
     /** [lld] Supply `Event.reachable` at construction. */
     readonly reachable: boolean;
@@ -751,7 +767,18 @@ export class EventProof implements ImplicitlyCopyable {
     readonly resumesWaiting: boolean;
     /** [lld] Supply Event.priorWrite from the verified installation. */
     readonly priorWrite: boolean;
-    constructor(reachable: boolean, resumesWaiting: boolean, priorWrite: boolean) {
+    /** [lld]
+     * Prior state for explicit frame storage at Store or Update replacement
+     * and installation. Null without the request, off the live list, or
+     * away from that write. A Guard tests presence before changes.
+     */
+    readonly frameOccupancy: FrameOccupancy | null;
+    constructor(
+        reachable: boolean,
+        resumesWaiting: boolean,
+        priorWrite: boolean,
+        frameOccupancy: FrameOccupancy | null,
+    ) {
         design();
     }
 }
@@ -789,6 +816,12 @@ export class Event {
      * answers neither current occupancy nor permission to mutate.
      */
     readonly priorWrite: boolean;
+    /** [lld]
+     * Prior state for explicit frame storage at Store or Update replacement
+     * and installation. Null without the request, off the live list, or
+     * away from that write. A Guard tests presence before changes.
+     */
+    readonly frameOccupancy: FrameOccupancy | null;
     /** [lld]
      * True only at a reachable finalizer fallthrough with at least one
      * completion, exactly when every completed outcome simply resumes its

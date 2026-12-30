@@ -235,6 +235,14 @@ export class WorkAt {
         return this.completesReceiver(point) && this.installations.lookup(point, 2) !== null;
     }
 
+    storeCount(): uint32 {
+        return rowCount(this.stores);
+    }
+
+    stored(index: uint32): Replacement {
+        return rowAt(this.stores, index);
+    }
+
     replacement(points: Points, point: uint32): Replacement {
         const before = points.from(points.predecessor(point, 0));
         const index = this.replacements.lookup(before, 0);

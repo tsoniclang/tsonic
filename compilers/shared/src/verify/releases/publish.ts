@@ -23,6 +23,7 @@ import {
     Range,
     Release,
     RemainingParts,
+    type Replacement as Presence,
     type ReplacementId,
     reverseDeclaration,
     RunEnd,
@@ -71,9 +72,9 @@ import { Run, type VerifiedPool } from "../../core/storage/run.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { temporarySlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Fallible } from "../obligations/fallible.js";
-import { NewPlace, type Replacement } from "../places/journal.js";
+import { NewPlace, Replacement } from "../places/journal.js";
 import {
     ForkStep,
     type ListId,
@@ -87,7 +88,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { Holdings, Records } from "../places/records.js";
 import type { UseEvidence, UseRights } from "../places/chains.js";
 import { dutyNothing, dutyPlain, dutyRelease } from "../state/evidence.js";
-import { present, priorWrite, unsure } from "../state/state.js";
+import { joined, present, priorWrite, unsure } from "../state/state.js";
 import { failedEnd, type Points } from "../state/recording.js";
 import { FieldSubject, type Subject, type SubjectId } from "../state/subjects.js";
 import { returnOf } from "../state/returns.js";
@@ -397,14 +398,64 @@ export class Publication {
         return new Section(t.point, scope, route, rest, key !== 0);
     }
 
-    private occupancy(this: mut<Publication>, old: Replacement, root: SlotId): ReplacementId {
+    // Reserve each frame guard before actions can fill or drain the
+    // subject. A finalizer may have a different old state at each start.
+    private frameWrites(this: mut<Publication>, survivors: Survivors): void {
+        if (this.work.storeCount() === 0 || !this.records.evidence.form().waits) {
+            return;
+        }
+        let live = new PairIndex();
+        const points: borrow<Points> = this.records.points;
+        for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
+            const t = this.graph.at(i);
+            if (is<Paused>(t.to)) {
+                const before = points.from(points.predecessor(t.point, 0));
+                for (let at = survivors.firstAt(before); at !== 0; at = survivors.afterAt(at)) {
+                    live.insert(survivors.slotAt(at).position, 0, 1);
+                }
+            }
+        }
+        if (live.count() === 0) {
+            return;
+        }
+        let writes = new PairIndex();
+        let rows = createList<Replacement>();
+        let roots = new IdList<Slot>();
+        for (let i: uint32 = 0; i < this.work.storeCount(); i += 1) {
+            const row = this.work.stored(i);
+            const op = this.records.body.row(row.operation).operation;
+            if (!is<Write>(op)) {
+                throw new Error("Missing frame write");
+            }
+            const root = this.records.body.place(op.place).root;
+            if (!is<Id<Slot>>(root) || live.lookup(root.position, 0) === null) {
+                continue;
+            }
+            const prior = writes.insert(row.operation.position, 0, rowCount(rows));
+            if (prior === null) {
+                appendRow(rows, row);
+                roots.append(root);
+            } else {
+                const old = rowAt(rows, prior);
+                const state = joined(old.before, row.before);
+                exchangeRow(rows, prior, new Replacement(row.operation, row.releases, state, row.subject));
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+            const row = rowAt(rows, i);
+            const answer = this.occupancy(row, roots.at(i), true);
+            this.facts.frameWrites.insert(row.operation.position, 0, answer.position);
+        }
+    }
+
+    private occupancy(this: mut<Publication>, old: Replacement, root: SlotId, frame: boolean): ReplacementId {
         if (!present(old.before)) {
             return this.facts.replacements.add(new FirstStore());
         }
         const parts = this.facts.parts.add(new RemainingParts(root, new Whole(), reverseDeclaration));
         const occupied = this.facts.replacements.add(new Occupied(parts));
         const subject = old.subject;
-        if (subject === null || !unsure(old.before) || old.releases.same(noReleases())) {
+        if (subject === null || !unsure(old.before) || (!frame && old.releases.same(noReleases()))) {
             return occupied;
         }
         const vacant = this.facts.replacements.add(new FirstStore());
@@ -427,7 +478,14 @@ export class Publication {
             this.facts.priorWrites.insert(site.write.position, 0, 1);
         }
         const list = old.releases;
-        const answer = this.occupancy(old, root);
+        const stored = this.facts.frameWrites.lookup(site.write.position, 0);
+        if (stored !== null) {
+            const previous = this.facts.replacements.at(new Id<Presence>(stored));
+            if (is<Conditional>(previous)) {
+                this.changes.observe(t.point, previous.flag);
+            }
+        }
+        const answer = this.occupancy(old, root, false);
         this.facts.replaced.exchange(start, answer);
         const scope = this.records.body.slot(root).scope;
         const section = this.section(t, scope, 0, new Chain(null, 0));
@@ -755,6 +813,7 @@ export class Publication {
 
     run(this: mut<Publication>, survivors: Survivors, outcomes: List<Outcome>): boolean {
         this.graph.build(this.facts, outcomes);
+        this.frameWrites(survivors);
         this.routes();
         for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
             const t = this.graph.at(i);

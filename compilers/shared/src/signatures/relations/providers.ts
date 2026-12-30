@@ -19,6 +19,7 @@ import {
     subjectReceiver,
     subjectWhole,
 } from "../../source/facts.js";
+import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { Member } from "../../syntax/nodes/expression.js";
 // Resolve the provider separately from the source contract. Resolve class identities before
 // comparing any member or function, including one declared earlier than its result class.
@@ -41,10 +42,20 @@ import { Sides } from "./counterpart.js";
 import { Forms, publicMember } from "./form.js";
 
 function refuse(bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
     const node = bindings.nativeReference(id) ?? bindings.definition(id);
-    reports.report(
-        Finding.plain(issueEXTERNAL02, bindings.syntax().span(node), bindings.syntax().span(bindings.nameNode(id))),
-    );
+    const form = syntax.production(node);
+    let reason: string | null = null;
+    if (is<Member>(form)) {
+        let text = createText();
+        appendText(text, "No matching static native member for ");
+        appendText(text, spelling(syntax, form.receiver.of(node)));
+        appendText(text, ".");
+        appendText(text, spelling(syntax, form.name.of(node)));
+        appendText(text, ".");
+        reason = finishText(text);
+    }
+    reports.report(Finding.hinted(issueEXTERNAL02, syntax.span(node), syntax.span(bindings.nameNode(id)), reason));
     return false;
 }
 
