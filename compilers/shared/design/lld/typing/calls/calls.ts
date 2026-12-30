@@ -1,4 +1,6 @@
 /** [lld]
+ * A direct binder head denotes a conversion only if it is a type parameter and all choices
+ * are numeric. Use the same arity, argument and result rules as a named numeric domain.
  * A static type application has zero ordinary operands. Preserve the actual
  * argument list node for both written forms and use ordinary family selection.
  * Owns: Selection of a declared function and input expectations
