@@ -63,7 +63,7 @@ import {
 // The statements and uses of a body in the order of the source.
 export class Order {
     order: uint32;
-    // By binding: the order of its declaration and of its last whole use, and one for a value that is written.
+    // By binding: the order of its declaration, of its last whole use and of the last store into it.
     declared: Uint32Vector;
     whole: Uint32Vector;
     refilled: Uint32Vector;
@@ -338,8 +338,8 @@ function visitChildren(body: SelectedBody, walk: mut<Order>, node: StatementKind
 function written(body: SelectedBody, walk: mut<Order>, target: Use): void {
     const place: borrow<Location | null> = target.place;
     if (place !== null && is<BindingRef>(place.root)) {
-        walk.refilled.replace(place.root.position, 1);
         walk.change(place.root);
+        walk.refilled.replace(place.root.position, walk.order);
     }
 }
 

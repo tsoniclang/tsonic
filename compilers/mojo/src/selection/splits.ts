@@ -41,7 +41,7 @@ export function splitsOf(body: SelectedBody, walk: Order): Splits | null {
         const owner = walk.sites.at(i + 1);
         if (
             candidate(body, owner) &&
-            walk.refilled.at(owner) === 0 &&
+            walk.refilled.at(owner) < bound(walk, owner, walk.sites.at(i + 2)) &&
             (walk.sites.at(i + 3) !== 0 || walk.whole.at(owner) < bound(walk, owner, walk.sites.at(i + 2)))
         ) {
             statements.append(walk.sites.at(i));
