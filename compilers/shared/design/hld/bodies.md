@@ -126,6 +126,30 @@ Compute demand backwards on the verified continuations. At a join keep every req
 
 Publish one answer through the existing child access and storage information to all writers. Record why a copy remains in the audit, including a required snapshot, a later demand or a source that cannot move. Verify selection against execution and inspect generated copies with the same programs and target inputs.
 
+When an access would conflict with a loan held in a value, use the checked
+loan facts to decide whether independent fields can be taken out. The loan
+checker records the access at which the loan would be invalidated. Keep the
+whole holder through the last use of that loan. Include loop back edges,
+failure paths, waiting continuations and all releases. Do nothing when no
+field of the holder is needed after the conflict.
+
+For a necessary separation, choose the event immediately before the first
+conflicting access if it dominates every affected use. If different arms
+meet again or an access repeats, try the boundary after the last use of the
+loan that precedes every conflict. It must dominate the affected uses too.
+A later use of the loan or the whole holder, a release hook on the holder,
+or paths that cannot be separated require the same loan finding on every
+target. A distinct loan in another field may still be used.
+
+At that boundary `Event.separations` lists each selected `Location` once,
+before the event's access. A later read through that path names its entry
+in `Use.separated` by the event's `Point` and the position in that list.
+Both belong to this selected body. Read a scalar, move an owned field or
+copy a shared right without evaluating an index again. A writer with
+independent native storage can keep the fields in their current locations.
+An unaffected event has an empty list and an unaffected use has a null
+reference. A writer never searches for conflicts or decides separability.
+
 The binding states whether an address must stay stable and whether aliases must observe the same cell. It also states capture, later change, conditional or partial occupancy, escape and survival across suspension. The particular suspension gives its own live bindings, supports and selectors. Keep a value live through every supplied end. A writer chooses how to implement these requirements, including when a native local already meets them.
 
 A bound check names the already evaluated index and length, comparison and policy. Proven requires no test. AlwaysCheck applies in every build. TestOnly applies in a test build. The writer cannot drop an input evaluation when omitting the comparison or replace the supplied failure site. A different checked fault uses the supplied fault and event site.
