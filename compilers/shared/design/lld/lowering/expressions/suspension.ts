@@ -51,13 +51,13 @@ export function beginOffer(frame: mut<Frame>): void {
     design();
 }
 
-/** [lld] Close the operand, suspend in the offer scope, then leave that scope on resumption. */
-export function offer(frame: mut<Frame>, origin: Origin, value: Taken): Offer<Child, Pause> {
+/** [lld] Acquire the item at its operand. Suspend at the statement and leave the offer scope on resumption. */
+export function offer(frame: mut<Frame>, origin: Origin, operand: Origin, value: Taken): Offer<Child, Pause> {
     design();
 }
 
 /** [lld]
- * Use the delivered expression as the source of a direct offer so that a
+ * Use the delivered expression as the source of its acquisition so that a
  * retained loan identifies the value offered. Keep the statement on its occurrence.
  * Require a delivered operand before recording the Yield at its pause. Close the operand
  * at Acquire for both direct and relayed offers. Any intervening failed end prevents
@@ -65,6 +65,12 @@ export function offer(frame: mut<Frame>, origin: Origin, value: Taken): Offer<Ch
  * Convert the child before its transfer and attach it to that point. The producer retains
  * the offer until acceptance, including on failed delivery and close.
  */
-export function give(frame: mut<Frame>, rows: TypedRows, action: Yielding, given: Taken): Offer<Child, Pause> {
+export function give(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    node: NodeId,
+    action: Yielding,
+    given: Taken,
+): Offer<Child, Pause> {
     design();
 }
