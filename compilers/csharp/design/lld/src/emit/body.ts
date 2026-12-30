@@ -8,7 +8,7 @@ import type { Routine } from "../tree/routine.js";
 import type { Alternatives } from "../layout/view.js";
 import type { Refusal } from "@program/targets/refusal";
 
-/** [lld] Obtain the exact selected body. Choose its native homes, project cleanup once, visit the root and finish one routine with its original signature, failure convention and marks. Open body.emission(source.cleanup) with that projection. Only shared classifies the work-free sequential completions. Require check before returning, including a native break with no cleanup. Choose the result transport from the selected signature. A returned byref that feeds a stored loan or an interface crosses the call boundary as a typed descriptor. */
+/** [lld] Obtain the exact selected body. Choose its native homes, project cleanup once, visit the root and finish one routine with its original signature, failure convention and marks. Open body.emission(source.cleanup) with that projection. Only shared classifies the work-free sequential completions. Require check before returning, including a native break with no cleanup. Choose the result transport from the selected signature. A returned byref that feeds a stored loan or an interface crosses the call boundary as a typed descriptor. Use a local async body for a suspending task only when all native inputs pass by value and there is no receiver or capture environment. */
 export function writeBody(
     program: Program,
     choices: Alternatives,

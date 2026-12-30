@@ -25,30 +25,21 @@ export class Direct implements ImplicitlyCopyable {}
 /** [lld] A completed task retains its owned outcome without storing a continuation. */
 export class ReadyTask implements ImplicitlyCopyable {}
 
-/** [lld] A C# async method. Only externally addressable homes need explicit fields beyond CLR continuation storage. */
-export class AsyncTask {
-    readonly fields: uint32[];
-    constructor(fields: owned<uint32[]>) {
-        design();
-    }
-}
+/** [lld] A suspending task. Its selected inputs and native continuation own its storage. */
+export class AsyncTask implements ImplicitlyCopyable {}
 
 /** [lld] Native yield return. The request API can be asynchronous even when the underlying iteration never awaits. */
 export class IteratorBody implements ImplicitlyCopyable {
     readonly asyncRequest: boolean;
-    readonly asyncIterator: boolean;
-    readonly unopened: uint32 | null;
-    constructor(asyncRequest: boolean, asyncIterator: boolean, unopened: uint32 | null) {
+    constructor(asyncRequest: boolean) {
         design();
     }
 }
 
 /** [lld] Use the runtime request and offer gates when ordinary CLR disposal or yield cannot implement the required close. */
-export class GatedBody {
+export class GatedBody implements ImplicitlyCopyable {
     readonly asyncRequest: boolean;
-    readonly unopened: uint32;
-    readonly fields: uint32[];
-    constructor(asyncRequest: boolean, unopened: uint32, fields: owned<uint32[]>) {
+    constructor(asyncRequest: boolean) {
         design();
     }
 }

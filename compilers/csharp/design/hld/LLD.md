@@ -284,8 +284,12 @@ native type already matches uses `unchecked(a + b)` without another cast.
 
 ## CLR suspension storage
 
-When AsyncTask has no required fields, no by-reference input or receiver
-and no capture environment, put its native body in a local async function.
+Use a local async function when every input to `AsyncTask` passes by
+value and the routine has neither a receiver nor a capture environment.
+The native input modes already exclude every suspended byref. Keep
+the selected storage on the binding. A second list of fields would
+repeat that decision. Both sequence forms keep the request mode and
+read the single unopened close block from `Routine.unopened`.
 The surrounding function creates the runtime Execution and attaches the
 returned CLR task. The local function shares that Execution as caller.
 An explicit activation instead passes itself. A Job hands the child to

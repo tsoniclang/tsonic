@@ -4,7 +4,7 @@ import type { Execution, Routine } from "../../tree/routine.js";
 import type { Source } from "../frame/source.js";
 import type { Suspension } from "@program/targets/control/events";
 
-/** [lld] Reserve explicit fields only for a suspended address that must survive outside the native async function. CLR locals, managed cells and implicit inputs live in the native continuation. Never search another definition for a completion proof. */
+/** [lld] Select the execution form from the body form, canSuspend and the emitted offer or outstanding request. Keep only the request mode on the two sequence forms. Routine.unopened names the unique close block. Bindings already carry suspended storage. */
 export function execution(source: Source, routine: Routine): Execution {
     design();
 }
