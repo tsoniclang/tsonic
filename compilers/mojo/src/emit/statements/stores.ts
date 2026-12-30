@@ -8,6 +8,7 @@ import { maybeValue } from "../values/arm.js";
 import { operatorLess } from "../../tree/operator.js";
 import { readInput, deliveredType, projectField, settle } from "../expressions/places.js";
 import { typedInput } from "../values/union.js";
+import { ending } from "../releases/ending.js";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -24,6 +25,7 @@ import {
     runtimeForget,
     runtimeTailof,
     runtimeSecondpart,
+    runtimeExchangeplace,
     runtimeFillplace,
 } from "../../runtime/catalog.js";
 import { handled } from "../frame/signals.js";
@@ -134,6 +136,21 @@ function unseenVacancy(reading: Reading, frame: Frame, node: Store<Use> | Update
     );
 }
 
+// The plan names no end for the old value of a place behind a loan when nobody can observe it. The place is occupied all the
+// same, because nothing leaves it through a loan, and Mojo does not end such a value by itself.
+function keepsOld(reading: Reading, frame: Frame, node: Store<Use> | Update<Use>, place: ExpressionId): boolean {
+    const written = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
+    const selected: borrow<Location | null> = is<Store<Use>>(node) ? node.place.place : node.place.place;
+    if (selected === null || !is<BindingRef>(selected.root) || frame.packed(place) !== null) {
+        return false;
+    }
+    let behind = !reading.body.binding(selected.root).mode.owned();
+    for (let i: uint32 = 0; i < rowCount(selected.path) && !behind; i += 1) {
+        behind = is<Deref>(rowAt(selected.path, i));
+    }
+    return behind && frame.link.layout.releasing.requiresPlan(reading.body.expression(written).type);
+}
+
 function replaceAt(
     reading: Reading,
     frame: mut<Frame>,
@@ -198,6 +215,13 @@ function replaceAt(
                 }
             }
         }
+    }
+    if (keepsOld(reading, frame, node, place)) {
+        const written = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
+        const old = runtimeCall2(frame.link, runtimeExchangeplace, place, value);
+        const end = ending(frame.link, reading.body.expression(written).type, old, frame.loop);
+        frame.statement(end);
+        return false;
     }
     if (unseenVacancy(reading, frame, node, place)) {
         const fill = runtimeCall2(frame.link, runtimeFillplace, place, value);

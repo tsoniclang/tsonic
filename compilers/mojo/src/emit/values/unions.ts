@@ -11,8 +11,8 @@ import { exposed, heldAs, heldChange, heldRead, holding, type Frame } from "../f
 import { binary, integer, load, member, method0, type ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { followed } from "../slots/moved.js";
-import { nativeChoice, readChoice, recordChoice, testChoice } from "../values/choice.js";
-import { fieldValue } from "../values/fields.js";
+import { nativeChoice, readChoice, recordChoice, testChoice } from "./choice.js";
+import { fieldValue } from "./fields.js";
 
 export class UnionBase implements ImplicitlyCopyable {
     readonly type: TypeId;

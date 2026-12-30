@@ -11,7 +11,7 @@ import { runtimeFailure } from "../../runtime/catalog.js";
 import { faultFile } from "../../runtime/files.js";
 import { absent } from "../../tree/literal.js";
 import { armTag } from "../../layout/union.js";
-import { armPlace, UnionBase } from "../expressions/unions.js";
+import { armPlace, UnionBase } from "../values/unions.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { intrinsicInt, intrinsicOptional } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";

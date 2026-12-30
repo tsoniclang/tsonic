@@ -42,6 +42,7 @@ import { operatorEqual, operatorIs, operatorIsNot, operatorOr } from "../../tree
 import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { armOut, inUnion, typedNumber, widenValue } from "./arm.js";
 import type { Link } from "../frame/link.js";
+import { armPlace, UnionBase } from "./unions.js";
 import { nativeChoice, recordChoice, testChoice, makeChoice, readChoice } from "./choice.js";
 import { loanType, valueType } from "../types/typing.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -118,11 +119,9 @@ export function widen(
         return value;
     }
     const kind = frame.link.program.types.kind(result);
-    if (kind.same(kindUnion) || (dispatched(kind) && frame.link.program.types.kind(from).same(kind))) {
+    const given = frame.link.program.types.kind(from);
+    if (kind.same(kindUnion) || given.same(kindUnion) || (dispatched(kind) && given.same(kind))) {
         return typedInput(frame, from, result, owned, value);
-    }
-    if (frame.link.program.types.kind(from).same(kindUnion)) {
-        return armOut(frame.link, from, result, value);
     }
     const form = valueType(frame.link, result);
     const make = typeValue(frame.link.tree, form);
@@ -254,6 +253,7 @@ function noLoan(link: mut<Link>, to: TypeId, wanted: LoanForm): ExpressionId {
     return wanted.same(loanWide) ? invoke1(link.tree, callee, zero) : invoke2(link.tree, callee, zero, zero);
 }
 
+// The one conversion of a value to the type of its place. A lent source has the form of its loan.
 export function typedInput(
     frame: mut<Frame>,
     source: TypeId,
@@ -266,10 +266,18 @@ export function typedInput(
     }
     const kind = frame.link.program.types.kind(target);
     if (!kind.same(kindUnion)) {
-        if (dispatched(kind) && frame.link.program.types.kind(source).same(kind)) {
+        const given = frame.link.program.types.kind(source);
+        if (dispatched(kind) && given.same(kind)) {
             return convertView(frame, source, target, value);
         }
-        return value;
+        if (!given.same(kindUnion)) {
+            return value;
+        }
+        if (owned) {
+            return armOut(frame.link, source, target, value);
+        }
+        const once = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
+        return armPlace(frame.link, new UnionBase(source, once, true), target);
     }
     if (owned) {
         return widenValue(frame.link, source, target, value);

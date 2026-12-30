@@ -69,7 +69,7 @@ export class Formal implements ImplicitlyCopyable {
     }
 }
 
-// The signature of a machine operation is only its result type, so it names no inputs.
+// The signature of a machine operation is only its result type. Its target names the type of an input that it stores.
 export function formalInput(reading: Reading, call: Call<Use, Invocation>, position: uint32): Formal | null {
     const signature = call.target.signature;
     if (is<CallSignature>(signature)) {
@@ -77,8 +77,11 @@ export function formalInput(reading: Reading, call: Call<Use, Invocation>, posit
         const input = reading.program.input(reading.program.at(signature.inputs, offset));
         return new Formal(input.type, input.content);
     }
-    if (is<MachineTarget>(call.target.target)) {
-        return null;
+    const machine: borrow<Target> = call.target.target;
+    if (is<MachineTarget>(machine)) {
+        const offset = call.receiver === null ? position : position + 1;
+        const stored = machine.storedInput(reading.program.types, offset);
+        return stored === null ? null : new Formal(stored, rowAt(call.inputs, position).mode);
     }
     const type = reading.program.types.parameterType(signature, position);
     return new Formal(type, reading.program.types.parameterAccess(signature, position));

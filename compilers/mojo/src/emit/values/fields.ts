@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
-import { absence, armTag, tagged } from "../../layout/union.js";
+import { absence, armTag, scalar, tagged } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
 import { type Expression, Load } from "../../tree/expression.js";
 import { intrinsicOptional, intrinsicPointer } from "../../tree/intrinsic.js";
@@ -12,7 +12,6 @@ import type { Type } from "../../tree/type.js";
 import { type ExpressionId, integer, invoke, invoke1, member, method0, named, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { armType, loanType, valueType } from "../types/typing.js";
-import { plainType } from "../../layout/shape.js";
 
 // Lowering §30.1. The tag and the field share the closed arm number, not its native spelling.
 
@@ -104,7 +103,7 @@ export function insertField(
     let value = item;
     if (read && !loanForm(link.program, arm, false).whole) {
         value = readItem(link, arm, item);
-    } else if (read && !absence(link.program, arm) && !plainType(link.program, arm)) {
+    } else if (read && !absence(link.program, arm) && !scalar(link.program.types.kind(arm))) {
         // A loan with its own origin and the place in the union are two conversions.
         const optional = link.library("std.collections", "Optional");
         const inner = loanType(link, arm, false);

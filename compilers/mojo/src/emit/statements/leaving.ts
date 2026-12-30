@@ -118,9 +118,10 @@ export function writeReturnValue(reading: Reading, frame: mut<Frame>, id: Statem
             const source = deliveredType(reading, result);
             const loan = !output.mode.owned() && !output.mode.mutable();
             const operand = loan ? readInput(reading, frame, result, observed) : observed;
+            // A task gives the value that its type names, and that value is always owned.
             const given = is<Ordinary>(reading.body.form)
                 ? typedInput(frame, source, output.type, output.mode.owned(), operand)
-                : observed;
+                : typedInput(frame, source, reading.program.types.argument(output.type, 0), true, observed);
             const held = heldAs(frame.link, output.type, output.mode);
             value = holding(frame.link, given, held);
         }

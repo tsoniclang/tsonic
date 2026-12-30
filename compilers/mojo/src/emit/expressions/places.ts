@@ -15,7 +15,7 @@ import { heldValue, heldAs, holding, type Frame, exposed } from "../frame/frame.
 import { type borrow, is, type uint32, type mut } from "@platform/core";
 import { CallSignature } from "@core/storage/signature";
 import { PackedValue, insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
-import { UnionBase, sharedPlace, armPlace } from "./unions.js";
+import { UnionBase, sharedPlace, armPlace } from "../values/unions.js";
 import { typedInput } from "../values/union.js";
 import {
     type ExpressionKind,

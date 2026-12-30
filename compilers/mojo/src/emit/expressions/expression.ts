@@ -38,7 +38,7 @@ import { constantLoan, kept, inMemory, textPlace, constantOperand } from "../val
 import { homeKept, homeStatic } from "../../layout/constant.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { insideArray, fieldInput } from "../values/packed.js";
-import { UnionBase, armPlace, sharedPlace } from "./unions.js";
+import { UnionBase, armPlace, sharedPlace } from "../values/unions.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { typedInput, test, widen } from "../values/union.js";
 import { typedAs, single, convert, arithmetic, relation, operands } from "../values/number.js";
@@ -114,12 +114,13 @@ import { Assign, If, Evaluate, Variable } from "../../tree/statement.js";
 import { newObject, runtimeCall2 } from "../adapters/apply.js";
 import { nativeCallee } from "../adapters/foreign.js";
 import { handoff as startTask, retained } from "../adapters/roots.js";
-import { settleCaptures, captureCount } from "../types/environment.js";
+import { settleCaptures, captureCount, captureSlot } from "../types/environment.js";
 import { plainFunction, valueOf } from "../types/receiver.js";
 import { armOut, copiedArm } from "../values/arm.js";
 import { filled } from "../values/array.js";
 import { showPart, join } from "../values/text.js";
 import { view } from "../values/view.js";
+import { Join, afterEmpty, joinAccess, joinPlace, joined } from "./joins.js";
 import { installField, appendRange, installGroup } from "./construction.js";
 import { plainType } from "../../layout/shape.js";
 import { relationEqual } from "@types/domains/operators";
@@ -148,7 +149,9 @@ function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: bool
         }
     }
     // Extraction is the transfer. The projected payload no longer names a place.
-    const extracted = is<Projection<Use>>(kind) && is<ArmValue>(kind.part) && is<MoveValue>(use.access);
+    const extracted =
+        is<MoveValue>(use.access) &&
+        ((is<Projection<Use>>(kind) && is<ArmValue>(kind.part)) || (is<Cast<Use>>(kind) && selects(kind.value)));
     const observed = extracted ? value : observe(reading, frame, use, value);
     const saved = use.save;
     let result = observed;
@@ -227,7 +230,7 @@ function writeExpressionForm(
         return writeTypeTest(reading, frame, id, node);
     }
     if (is<Cast<Use>>(node)) {
-        return writeCast(reading, frame, id, node);
+        return writeCast(reading, frame, id, node, use);
     }
     if (is<Scalar<Use>>(node)) {
         return writeScalar(reading, frame, id, node);
@@ -396,8 +399,21 @@ function writeTypeTest(
     return truthValue;
 }
 
-function writeCast(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Cast<Use>): ExpressionId | null {
-    const value = required(reading, frame, node.value);
+// The operand names a place, and nothing has left it yet.
+function selects(use: Use): boolean {
+    return is<SelectOnly>(use.access) || is<Lend>(use.access);
+}
+
+function writeCast(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    node: Cast<Use>,
+    use: Use | null,
+): ExpressionId | null {
+    const given = required(reading, frame, node.value);
+    const leaves = use !== null && is<MoveValue>(use.access) && selects(node.value);
+    const value = leaves ? takeOwner(reading, frame, node.value, given) : given;
     const expression = reading.body.expression(id);
     const point = node.value.handoff;
     const conversion = node.numeric;
@@ -410,14 +426,16 @@ function writeCast(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node:
     } else {
         const delivery = node.delivery;
         if (delivery !== null) {
-            result = view(frame, delivery, value);
+            const seen = reading.program.delivery(delivery).seen;
+            const shown = view(frame, delivery, value);
+            result = typedInput(frame, seen, expression.type, node.value.mode.owned(), shown);
         } else {
             const from = deliveredType(reading, node.value);
-            const owned = node.value.mode.owned();
+            const owned = leaves || node.value.mode.owned();
             const loan =
                 !owned && !node.value.mode.mutable() && reading.program.types.kind(expression.type).same(kindUnion);
-            const given = loan ? readInput(reading, frame, node.value, value) : value;
-            result = widen(frame, from, expression.type, owned, given);
+            const operand = loan ? readInput(reading, frame, node.value, value) : value;
+            result = widen(frame, from, expression.type, owned, operand);
         }
     }
     complete(reading, frame, point);
@@ -531,9 +549,10 @@ function writeConditional(
         return value;
     }
     reserveBackings(reading, frame, use);
-    const result = joinPlace(reading, frame, id, node.yes);
-    const mode = heldAs(frame.link, reading.body.expression(id).type, node.yes.mode);
-    const join = new Join(result, id);
+    const access = joinAccess(node.yes, node.no);
+    const result = joinPlace(reading, frame, id, access);
+    const mode = heldAs(frame.link, reading.body.expression(id).type, access);
+    const join = new Join(result, id, access);
     const yes = branchValue(reading, frame, join, node.yes, node.installs.yes);
     const no = branchValue(reading, frame, join, node.no, node.installs.no);
     frame.statement(new If(condition, yes, no));
@@ -565,7 +584,7 @@ function writeShortCircuit(
     }
     const result = frame.temporary(left, false);
     const condition = node.decisive ? negated(frame.link.tree, result) : result;
-    const join = new Join(result, id);
+    const join = new Join(result, id, node.right.mode);
     const other = branchValue(reading, frame, join, node.right, taken);
     frame.begin();
     if (direct !== null) {
@@ -601,7 +620,7 @@ function writeCoalesce(
     const ownedLeft = node.left.mode.owned();
     const value = !hasFallback || kept || followed(frame.link.tree, first) ? first : frame.temporary(first, !ownedLeft);
     const needsPayload = payload !== null && !target.same(type);
-    const transfer = ownedLeft && (!hasFallback || node.fallback.mode.owned());
+    const transfer = ownedLeft && !deliveredRead(reading, node.left) && (!hasFallback || node.fallback.mode.owned());
     let inner = value;
     if (transfer) {
         if (kept && source !== null) {
@@ -649,11 +668,12 @@ function writeCoalesce(
         present = binary(frame.link.tree, operatorNotEqual, tag, zero);
     }
     reserveBackings(reading, frame, use);
-    const result = joinPlace(reading, frame, id, node.fallback);
+    const result = joinPlace(reading, frame, id, node.fallback.mode);
     const mode = heldAs(frame.link, target, node.fallback.mode);
+    const join = new Join(result, id, node.fallback.mode);
     if (is<AbsentLiteral>(frame.link.tree.expressions.at(first))) {
         // The left side is the constant `null`.
-        const only = branchValue(reading, frame, new Join(result, id), node.fallback, node.installs.no);
+        const only = branchValue(reading, frame, join, node.fallback, node.installs.no);
         frame.include(only);
         if (decision !== null) {
             complete(reading, frame, decision);
@@ -672,7 +692,6 @@ function writeCoalesce(
         complete(reading, frame, node.installs.yes);
     }
     const yes = frame.end();
-    const join = new Join(result, id);
     let no = branchValue(reading, frame, join, node.fallback, node.installs.no);
     if (transfer && !kept && payload !== null && frame.link.layout.releasing.requiresPlan(type)) {
         no = afterEmpty(frame, value, no);
@@ -682,16 +701,6 @@ function writeCoalesce(
         complete(reading, frame, decision);
     }
     return result === null ? null : exposed(frame.link, result, mode);
-}
-
-// The arm without a value. Mojo asks for the end of the empty optional.
-function afterEmpty(frame: mut<Frame>, value: ExpressionId, body: Block): Block {
-    frame.begin();
-    const owner = take(frame.link.tree, value);
-    const end = method0(frame.link.tree, owner, "deinit_assert_empty");
-    frame.statement(new Evaluate(end, true));
-    frame.include(body);
-    return frame.end();
 }
 
 function writeConstruct(
@@ -804,7 +813,16 @@ export function captureValues(reading: Reading, frame: mut<Frame>, node: Functio
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
         const capture = rowAt(node.captures, i);
         const value = required(reading, frame, capture);
-        values.append(value);
+        const target = node.functionId;
+        const slot = is<Id<ClosureKey>>(target) ? captureSlot(frame.link, target, i) : null;
+        if (slot === null) {
+            values.append(value);
+        } else {
+            const lent = !slot.content.owned() && !slot.content.mutable();
+            const operand = lent ? readInput(reading, frame, capture, value) : value;
+            const source = deliveredType(reading, capture);
+            values.append(typedInput(frame, source, slot.type, slot.content.owned(), operand));
+        }
         complete(reading, frame, capture.handoff);
     }
     return move(values);
@@ -942,24 +960,6 @@ function recordField(
     const given = holding(frame.link, value, held);
     fields.append(fieldInput(frame.link, type, field.position, given));
 }
-function joinPlace(reading: Reading, frame: mut<Frame>, id: ExpressionRef, arm: Use): ExpressionId | null {
-    const type = reading.body.expression(id).type;
-    if (frame.link.program.types.kind(type).same(kindVoid)) {
-        return null;
-    }
-    const form = contentType(frame.link, type, arm.mode);
-    const name = frame.link.tree.bindings.add(new Binding(null));
-    frame.statement(new Variable(name, form, null));
-    return reference(frame.link.tree, name);
-}
-class Join {
-    readonly target: ExpressionId | null;
-    readonly expression: ExpressionRef;
-    constructor(target: ExpressionId | null, expression: ExpressionRef) {
-        this.target = target;
-        this.expression = expression;
-    }
-}
 
 function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, installation: Point | null): Block {
     frame.begin();
@@ -969,10 +969,7 @@ function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, 
         if (target === null) {
             frame.statement(new Evaluate(value, false));
         } else {
-            const result = reading.body.expression(join.expression).type;
-            const mode = heldAs(frame.link, result, use.mode);
-            const selected = holding(frame.link, value, mode);
-            frame.statement(new Assign(target, selected));
+            joined(reading, frame, join, use, value);
         }
         complete(reading, frame, use.handoff);
         if (installation !== null) {
