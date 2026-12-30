@@ -47,7 +47,12 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
     design();
 }
 
-/** [lld] Preserve a copy or transfer supplied as the backing for a read. Use the supplied whole backing when separate, otherwise hold a fresh value in native storage before lending. Never turn an existing loan into a copy. When observing a computed owner for selection, transfer a named native temporary to the selected owning home exactly once. Leave source places and borrowed homes alone. Use loanBacking before placing a saved pointer in its own binding. Prepare a read sum in its declared representation before saving. A copied or moved operand uses the selected whole backing. Lend its owner before changing the set of read arms. */
+/** [lld] Decide whether the native scalar name at an observation can also name its save. Only a direct Read of a nonmutable scalar binding, emitted as a native reference of exactly the saved type, qualifies. Reject a mutable loan, move, computed expression, projected place, cell, addressable backing, capture or retained home. Require an ordinary unguarded local save with no independent storage demand. Never search later siblings for possible writes. */
+function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, value: ExpressionId): boolean {
+    design();
+}
+
+/** [lld] For stableScalar bind the selected save directly to the native name. Keep all observation, conversion and handoff events. A mutable source still needs its snapshot before any later argument can change it. Preserve a copy or transfer supplied as the backing for a read. Use the supplied whole backing when separate, otherwise hold a fresh value in native storage before lending. Never turn an existing loan into a copy. When observing a computed owner for selection, transfer a named native temporary to the selected owning home exactly once. Leave source places and borrowed homes alone. Use loanBacking before placing a saved pointer in its own binding. Prepare a read sum in its declared representation before saving. A copied or moved operand uses the selected whole backing. Lend its owner before changing the set of read arms. */
 export function savedOperand(
     reading: Reading,
     frame: mut<Frame>,
