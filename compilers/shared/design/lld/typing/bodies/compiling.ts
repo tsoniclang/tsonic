@@ -1,4 +1,5 @@
 /** [lld]
+ * A quoted read outside compilation reports the use and its declaration. Forwarding creates no value read.
  * Owns: which expressions and types stand only where the compiler runs code
  * Must not: ask what is reached
  */

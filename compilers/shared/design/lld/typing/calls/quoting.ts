@@ -1,6 +1,7 @@
 /** [lld]
- * Owns: which arguments of a call are arrows for `ast` parameters, and what the types that they write say about the
- *   type arguments
+ * Owns: direct arrows, named quotations and forwarded inputs at an ast parameter. Check each declaration
+ * at its source against the annotated function type, including unused declarations. Reuse its checked tree.
+ * A declared function type contributes inference evidence. A runtime function value cannot supply an arrow.
  * Must not: decide by the body of the arrow
  */
 
@@ -8,14 +9,38 @@ import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { Quotes } from "../../types/formation/quotations.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import { Quotes, type QuoteRef } from "../../types/formation/quotations.js";
 import type { TypedRows } from "../rows/body.js";
 import { type Invocation, type Selection } from "./calls.js";
 import type { Context } from "../context/context.js";
 import { Destination } from "../places/findings.js";
 import type { Selected } from "../rows/targets.js";
+
+export class NamedQuote implements ImplicitlyCopyable {
+    readonly declaration: NodeId;
+    readonly type: TypeId;
+    readonly source: QuoteRef;
+
+    constructor(declaration: NodeId, type: TypeId, source: QuoteRef) {
+        design();
+    }
+}
+
+export function namedQuote(context: Context, node: NodeId): NamedQuote | null {
+    design();
+}
+
+export function declareQuote(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    reports: mut<Reports>,
+): boolean {
+    design();
+}
 
 export function quotedNode(bindings: Bindings, id: DeclarationId, index: uint32): NodeId {
     design();

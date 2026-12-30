@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Explicit expression stack, ordered inputs and suspended arms
  * Excludes: Statement nesting
+ * Start a separate operand lifetime at a wait. Earlier siblings still belong to the enclosing expression.
  *
  * Stop an eager input list at its first non-returning operand. Attach
  * that operand and every prior evaluation to Prefix in the original

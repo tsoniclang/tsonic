@@ -3,6 +3,7 @@
  * Excludes: Source selection
  */
 
+import type { Quotes } from "../../types/formation/quotations.js";
 import { design } from "../../design.js";
 import { type RequirementTarget, SlotTarget } from "../../core/operations/call.js";
 import type { Projection } from "../../instances/witnesses.js";
@@ -17,7 +18,6 @@ import type { Span } from "../../source/span.js";
 import type { ResultBindingId } from "../../types/rows/origins.js";
 import { type TypeId, type TypeList, type TypeRange } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
 
 export function generatedHeader(headers: mut<Headers>, result: TypeId, copy: ResultBindingId | null): CallableHeader {
     design();
@@ -27,7 +27,7 @@ export function constructedType(target: Selected): TypeId | null {
     design();
 }
 
-export function selectedKey(target: Selected, quotes: NodeId | null): InstanceKey {
+export function selectedKey(target: Selected, quotes: Quotes | null): InstanceKey {
     design();
 }
 
@@ -63,6 +63,7 @@ export function signature(
 export function project(
     headers: mut<Headers>,
     context: Specialization,
+    enclosing: Quotes | null,
     key: InstanceKey,
     site: Span,
     reports: mut<Reports>,

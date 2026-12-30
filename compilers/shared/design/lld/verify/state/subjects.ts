@@ -124,6 +124,11 @@ export class Subjects {
         design();
     }
 
+    /**
+     * An owned union can have less work than its declared duty. Include
+     * implicit ends as well as explicit finishes. An empty arm can still be
+     * occupied while owing no end.
+     */
     varies(id: SubjectId): boolean {
         design();
     }

@@ -6,7 +6,7 @@
 import { design } from "../../design.js";
 import type { ImplicitlyCopyable, owned, uint32 } from "../../platform/core.js";
 import type { List } from "../../platform/list.js";
-import type { QuotationId } from "../../types/formation/quotations.js";
+import type { QuoteRef } from "../../types/formation/quotations.js";
 import type { OpenOperation } from "../../types/builtins/open-numbers.js";
 import type { Target } from "../operations/call.js";
 import type { OperationId } from "../operations/operation.js";
@@ -101,8 +101,8 @@ export class OpenScalar {
 /** [lld] A compile-time input. Coverage rejects the row if it reaches publication. */
 export class OpenQuotation implements ImplicitlyCopyable {
     /** [lld] Parameter position in a template, selected quotation after substitution. */
-    readonly quotation: QuotationId;
-    constructor(quotation: QuotationId) {
+    readonly quotation: QuoteRef;
+    constructor(quotation: QuoteRef) {
         design();
     }
 }

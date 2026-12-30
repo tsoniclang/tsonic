@@ -3,6 +3,7 @@
  * Excludes: Forming types
  */
 
+import { IdList } from "../base/identity/list.js";
 import type { OperatorBound } from "../types/formation/bounds.js";
 import { design } from "../design.js";
 import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
@@ -22,7 +23,7 @@ import { type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation/formation.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { Witnesses } from "./witnesses.js";
-import type { QuotationId } from "../types/formation/quotations.js";
+import type { QuoteRef, Quotation } from "../types/formation/quotations.js";
 
 export class Relocation {
     types: PairIndex;
@@ -34,7 +35,7 @@ export class Relocation {
     matches: PairIndex;
     constants: PairIndex;
     closures: PairIndex;
-    quotes: QuotationId | null;
+    quotes: IdList<Quotation>;
 
     constructor() {
         design();
@@ -51,7 +52,7 @@ export class Relocation {
         design();
     }
 
-    quotation(id: QuotationId): QuotationId {
+    quotation(id: QuoteRef): QuoteRef {
         design();
     }
 

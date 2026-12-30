@@ -447,9 +447,11 @@ export class Results {
         } else if (is<Joining>(op)) {
             value = join(frame, rows, visit.id, this.values);
         } else if (is<Awaiting>(op)) {
-            const input = frame.occurrences.child(frame.builder.point(new Acquire()));
+            const transfer = frame.builder.point(new Acquire());
+            const input = frame.occurrences.child(transfer);
+            const task = frame.endOperand(new Origin(row.node, roleWritten), transfer, popRow(this.values));
             const waiting = pause(frame.builder);
-            const result = wait(frame, row, popRow(this.values), waiting);
+            const result = wait(frame, row, task, waiting);
             this.put(deliver(frame, row.node, result, visit.mode, new Observe()));
             end(frame, visit, new Wait<Child, Pause>(input, waiting));
             return;

@@ -869,6 +869,39 @@ export async function acquiredReads(api) {
     }
 }
 
+export async function operandDuties(api) {
+    function owners(body) {
+        const plan = api.textFullCleanup(body);
+        const actions = plan.generals.flatMap(group =>
+            group.steps.filter(step => api.variantStep(step) === "Action").map(step => step.value),
+        );
+        return [...actions, ...orderedEnds(api, plan)]
+            .filter(action => api.variantWork(action.work) === "EndValue")
+            .map(action => action.work.value.value.root.value);
+    }
+
+    const source = await readFile("test/cases/corpus/unions/moved-arms/excluded-arm-lends-nothing-1.ts", "utf8");
+    const work = api.textBody(selection(api, { library: true, source }, "f"), "work", null);
+    assert.deepEqual(
+        owners(work).map(ref => work.bindings[ref.position].name),
+        ["got"],
+    );
+
+    const offer = `
+        class D { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<D>): void { this.n = 0; } }
+        function describe(d: D): int32 { return d.n; }
+        function* g(): Sequence<{ a: int32; b: int32 }> {
+            try { yield { a: 1, b: describe(new D(2)) }; } finally { describeAfter(); }
+        }
+        function describeAfter(): void {}
+        export function run(): int32 { for (const x of g()) { return x.b; } return 0; }
+    `;
+    const body = api.textBody(selection(api, { library: true, source: offer }, "run"), "g", null);
+    const ends = owners(body);
+    assert.equal(ends.length, 1);
+    assert.equal(body.bindings[ends[0].position].storage.suspended, false);
+}
+
 export async function traversalStorage(api) {
     function statements(body, tag) {
         return body.rows.statements.filter(row => api.variantStatement(row.kind) === tag).map(row => row.kind.value);
