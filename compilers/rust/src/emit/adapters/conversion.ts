@@ -92,6 +92,13 @@ function incoming(
         const copy = tree.expressions.add(new Adapt(value, "optional-copy"));
         return tree.expressions.add(new Address(copy, false, true));
     }
+    if (form === "&" && ownerList(tree, type)) {
+        const lent = type.name === "&" || type.name === "&mut";
+        let inputs = new IdList<Expression>();
+        inputs.append(lent ? value : tree.expressions.add(new Address(value, false, true)));
+        const run = tree.expressions.run(inputs);
+        return tree.expressions.add(new Builtin("tsonic_runtime::Native::slice", run, false));
+    }
     if (form === "&") {
         if (type.name === "&" || type.name === "&mut") {
             return value;
@@ -228,6 +235,20 @@ function ownership(tree: Tree, type: Type): boolean {
         current = tree.types.at(inner);
     }
     return current.name === "tsonic_runtime::Native";
+}
+
+// A list, slice or array of foreign owners, also a lent one. Its elements are the storage of the owners.
+function ownerList(tree: Tree, type: Type): boolean {
+    let current = type;
+    const lent = current.inner;
+    if ((current.name === "&" || current.name === "&mut") && lent !== null) {
+        current = tree.types.at(lent);
+    }
+    const item = current.inner;
+    if (item === null || (current.name !== "slice" && current.name !== "Vec" && current.name !== "")) {
+        return false;
+    }
+    return !emptyArray(current) && tree.types.at(item).name === "tsonic_runtime::Native";
 }
 
 function directOwner(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Side): Id<Expression> | null {

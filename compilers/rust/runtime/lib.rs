@@ -28,7 +28,10 @@ pub use text::{Text, join, template};
 
 #[path = "storage/guard.rs"]
 mod guard;
-pub use guard::{Native, native, native_future};
+pub use guard::{native, native_future};
+#[path = "storage/native.rs"]
+mod foreign;
+pub use foreign::Native;
 
 #[path = "text/needle.rs"]
 mod needle;

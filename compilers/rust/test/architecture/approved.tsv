@@ -42,3 +42,5 @@ runtime/storage/machine.rs	inspect	unsafe { &*cell.get() }
 src/printer/machine.ts	MachinePrinter	out.text("unsafe { ");
 | Rust | promise of a class: `implements Unsafe<Send>` or `Unsafe<Sync>` | one `unsafe impl` per closed type and capability, only for a class that writes the promise and only when shared grants the capability to this closed type, in `tsonic_threads.rs` alone, class and line in the proof beside it, no second solver in Rust; Ada A-3245, Claude B-2682, Jeswin by the standing yes for deliberate unsafe |
 src/printer/struct.ts	threadImplementation	out.text("unsafe impl ");
+| Rust | `Native::slice`, a lent list of foreign owners | One `slice::from_raw_parts` in `runtime/storage/native.rs`, from a safe shared slice of the transparent `Native<T>` to a shared slice of T with the same lifetime. Read access only: no exclusive form, no Vec, no owned result. The proof stands beside it. Claude B-2885 and Ada A-3480, Jeswin by the standing yes for what Rust itself requires |
+runtime/storage/native.rs	slice	unsafe { std::slice::from_raw_parts(items.as_ptr().cast::<T>(), items.len()) }

@@ -107,9 +107,15 @@ const approved = [
     ],
     [
         "runtime/storage/guard.rs",
-        143,
-        "460124d66241ceb60d4be1db61835d54be713c464ce2e788be06f23afa0b6574",
-        "Claude 528, Ada A-2908, Rust LLD 8. Check conversion of a native failure at delivery.",
+        106,
+        "b6afc469bd897e8f4aeabacb9708afa15ca056aac423f8e0b0cc8a586a736a41",
+        "Claude 528, Ada A-2908, Rust LLD 8. Check conversion of a native failure at delivery. The storage of foreign owners stands in native.rs.",
+    ],
+    [
+        "runtime/storage/native.rs",
+        100,
+        "2e2480805b073ff4b747ae83e5d8435bbf9f76051e69bc770d50789626fdd371",
+        "Claude B-2885, Ada A-3480, Rust HLD 6A §6 and 8. Lend a list of foreign owners as a slice of the foreign type.",
     ],
     [
         "runtime/storage/machine.rs",
