@@ -39,6 +39,11 @@ export class Sequences {
         return this.prefixes.insert(prefix, type.position, next) ?? next;
     }
 
+    /** The sequence of `extend` if it exists. Adds none. */
+    known(prefix: uint32, type: TypeId): uint32 | null {
+        return this.prefixes.lookup(prefix, type.position);
+    }
+
     intern(this: mut<Sequences>, items: TypeList): uint32 {
         let prefix: uint32 = 0;
         for (let position: uint32 = 0; position < items.count(); position += 1) {

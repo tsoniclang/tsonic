@@ -31,6 +31,7 @@ import {
     type Expression,
     Mapping,
     Matches,
+    Method,
     Optional,
     Remap,
     Variable,
@@ -296,9 +297,22 @@ export function convertUnion(
         const loan = frame.expression(new Builtin(path, inputs, false));
         return nullable(page.program, target) ? frame.expression(new Optional(loan)) : loan;
     }
+    const reference = read && !source.loan;
+    const present = page.program.types.withoutAbsence(target);
+    if (source.loan === read && !present.same(target) && present.same(source.type)) {
+        // The same enum, now with room for null.
+        return frame.expression(new Optional(source.value));
+    }
+    if (
+        source.loan &&
+        read &&
+        page.program.types.withoutAbsence(source.type).same(target) &&
+        !target.same(source.type)
+    ) {
+        return frame.expression(new Method(source.value, "unwrap"));
+    }
     let maps = new IdList<Mapping>();
     let partial = false;
-    const reference = read && !source.loan;
     let origin = source.value;
     if (reference && is<Cloned>(frame.tree.expressions.at(origin))) {
         // The loans of the arms last as long as the copy that they refer to.

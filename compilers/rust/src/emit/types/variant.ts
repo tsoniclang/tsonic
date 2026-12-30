@@ -12,7 +12,10 @@ import { Forms, armType, carriesAddress, lentArm } from "./typing.js";
 export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout: Layout): boolean {
     const forms = new Forms(program, layout);
     let releases = false;
-    const group = layout.releasing.group(union);
+    // The enum also serves the same union with or without null, and only one of the two may be released or be in a cycle.
+    const partner = layout.partner(union);
+    const group = layout.releasing.group(union) ?? layout.releasing.group(partner);
+    const executor = layout.releaseExecutor(union) ?? layout.releaseExecutor(partner);
     let loans = new IdList<Variant>();
     let arms = new IdList<Variant>();
     for (let i: uint32 = 0; i < program.types.memberCount(union); i += 1) {
@@ -40,7 +43,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         let variant = new Variant(name, type, release, release && layout.releasing.throws(arm), recursive);
         variant.executor = release && layout.releaseExecutor(arm) !== null;
         if (group !== null) {
-            const queue = tree.queues.group(group, layout.releaseExecutor(union));
+            const queue = tree.queues.group(group, executor);
             const action = recursive ? "visit" : variant.fails ? "attempt" : release ? "release" : "native";
             const method = !recursive && variant.executor ? (variant.fails ? "attempt_with" : "release_with") : action;
             variant.job = job(tree, queue, type, method);
@@ -49,19 +52,19 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
     }
     const run = tree.variants.run(arms);
     const borrowed = tree.variants.run(loans);
-    let loan = new LoanEnum(loanName(union), borrowed);
+    let loan = new LoanEnum(loanName(program, union), borrowed);
     loan.lifetime = carriesAddress(forms, union);
     tree.items.add(loan);
     let enumeration = new Enumeration(
-        unionName(union),
+        unionName(program, union),
         run,
         new CopyForm(program.implicit(union), layout.bitwise(union)),
         releases,
-        layout.releasing.throws(union),
+        layout.releasing.throws(union) || layout.releasing.throws(partner),
     );
     enumeration.group = group;
     enumeration.lifetime = layout.lifetime(union);
-    enumeration.executor = layout.releaseExecutor(union);
+    enumeration.executor = executor;
     tree.items.add(enumeration);
     return true;
 }

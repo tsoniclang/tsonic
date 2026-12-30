@@ -54,8 +54,8 @@ export function structNames(program: Program, selected: Selected | null): Struct
         } else if (kind.same(kindInterface)) {
             words.occupy("", viewName(type));
         } else if (kind.same(kindUnion)) {
-            words.occupy("", unionName(type));
-            words.occupy("", loanName(type));
+            words.occupy("", unionName(program, type));
+            words.occupy("", loanName(program, type));
         }
     }
     for (let i: uint32 = 0; i < count; i += 1) {

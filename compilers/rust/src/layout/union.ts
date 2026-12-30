@@ -23,20 +23,21 @@ export function nullable(program: Program, type: TypeId): boolean {
     return false;
 }
 
-export function unionName(type: TypeId): string {
-    return concat("Union_", decimal(type.position));
+// A union and the same union with null have one enum.
+export function unionName(program: Program, type: TypeId): string {
+    return concat("Union_", decimal(program.types.withoutAbsence(type).position));
 }
-export function unionPath(type: TypeId): string {
-    return concat("crate::tsonic_types::", unionName(type));
+export function unionPath(program: Program, type: TypeId): string {
+    return concat("crate::tsonic_types::", unionName(program, type));
 }
 
 export function partName(program: Program, names: TypeNames, type: TypeId): string {
     return concat(labelOf(program.types.kind(type)), concat("_", names.code(type)));
 }
 
-export function loanName(type: TypeId): string {
-    return concat(unionName(type), "_Loan");
+export function loanName(program: Program, type: TypeId): string {
+    return concat(unionName(program, type), "_Loan");
 }
-export function loanPath(type: TypeId): string {
-    return concat("crate::tsonic_types::", loanName(type));
+export function loanPath(program: Program, type: TypeId): string {
+    return concat("crate::tsonic_types::", loanName(program, type));
 }

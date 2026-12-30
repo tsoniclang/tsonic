@@ -145,7 +145,7 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         return arrow;
     }
     if (tagged(program, id)) {
-        const path = unionPath(id);
+        const path = unionPath(program, id);
         tree.usage.name(path);
         let choice = new Type(path, null, null, null);
         choice.lifetime = forms.layout.lifetime(id);
@@ -209,9 +209,10 @@ function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Passi
     if (mode.read() && forms.program.types.kind(id).same(kindUnion)) {
         const only = optionalPayload(forms.program, id);
         if (only === null) {
-            tree.usage.name(loanPath(id));
+            tree.usage.name(loanPath(forms.program, id));
         }
-        let payload = only === null ? new Type(loanPath(id), null, null, null) : lentArm(tree, forms, only);
+        let payload =
+            only === null ? new Type(loanPath(forms.program, id), null, null, null) : lentArm(tree, forms, only);
         if (payload !== null && only === null) {
             payload.lifetime = carriesAddress(forms, id);
         }

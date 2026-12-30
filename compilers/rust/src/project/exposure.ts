@@ -70,7 +70,7 @@ function projection(program: Program, names: TypeNames, type: TypeId, layout: La
             type,
             home,
             alias === null ? concat("Union_", code) : alias.name,
-            unionName(type),
+            unionName(program, type),
             "union",
         );
     }
@@ -240,9 +240,9 @@ export function exposeTypes(
             );
         }
         if (tagged(program, row.type)) {
-            root.usage.name(loanPath(row.type));
+            root.usage.name(loanPath(program, row.type));
             root.publicNames.add(
-                new PublicName(loanName(row.type), spellings.helper(row.source, row.home, "_Loan"), null),
+                new PublicName(loanName(program, row.type), spellings.helper(row.source, row.home, "_Loan"), null),
             );
         }
         appendRow(result, move(item));
