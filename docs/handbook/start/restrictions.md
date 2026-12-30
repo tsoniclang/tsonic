@@ -195,7 +195,6 @@ The tables follow the order in the [language specification](https://github.com/t
 | `type A = [int32, string];` | `SYN03` | Give the two parts names in a record. | [Records](../types/records.md) |
 | `type A = "a" \| "b";` | `SYN03` | Use a string and compare the allowed values. | [Booleans and comparisons](../basics/comparisons.md) |
 | `type A = keyof B;` | `SYN03` | Read field names during compilation. | [Classes and records as data](../compile-time/fields.md) |
-| `type A = B extends C ? D : E;` | `SYN03` | Use overloads or inspect a type during compilation. | [Generic functions](../generics/functions.md) |
 | `type A = B & ;` | `SYN03` | Give the capability after `&`, for example `Shape & Send`. | [Threads](../concurrency/threads.md) |
 | `type A = typeof b;` | `SYN06` | Name the type and use it in both places. | [Type aliases](../types/aliases.md) |
 | `type A = readonly int32[];` | `SYN03` | Pass a slice for reading. | [Slices](../collections/slices.md) |
@@ -204,7 +203,8 @@ The tables follow the order in the [language specification](https://github.com/t
 | `type A = { readonly size: int32 };` | `SYN03` | Use a class with a read-only field. | [Private members, read-only fields and class constants](../types/members.md) |
 | `type A = { [name: string]: int32 };` | `SYN03` | Use a map with text keys. | [Maps](../collections/maps.md) |
 | `function f<T = int32>(): void { }` | `SYN03` | Infer the type from an input or supply it at the call. | [Inference and default types](../generics/inference.md) |
-| `function f<F extends typefn<[T: Shape]>>(): void { }` | `SYN03` | Write the bounds in order without slot names. | [Bounds for type constructors](../generics/constructor-bounds.md) |
+| `function f<F extends typefn<[T?: Shape]>>(): void { }` | `SYN03` | Give every entry a requirement or `_`. | [Bounds for type constructors](../generics/constructor-bounds.md) |
+| `type A = infer T;` | `SYN03` | Use `infer` inside of a conditional alias. | [Types that depend on a condition](../generics/conditional-types.md) |
 
 ### Statements
 

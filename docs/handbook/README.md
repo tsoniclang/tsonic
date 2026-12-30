@@ -93,13 +93,16 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Generic classes](generics/classes.md)
 - [Bounds on type parameters](generics/bounds.md)
 - [Bounds of numeric types](generics/numbers.md)
+- [Conditions and alternatives](generics/conditions.md)
 - [Public fields as a bound](generics/fields.md)
 - [Capabilities as bounds](generics/capabilities.md)
+- [Requirements without an object](generics/static-requirements.md)
 - [Inference and default types](generics/inference.md)
 - [Finding types from results and claims](generics/claims.md)
 - [Values as type parameters](generics/values.md)
 - [Type constructors](generics/type-constructors.md)
 - [Bounds for type constructors](generics/constructor-bounds.md)
+- [Types that depend on a condition](generics/conditional-types.md)
 
 ### Ownership
 

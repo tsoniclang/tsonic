@@ -19,7 +19,7 @@ A name outside those settings needs an import.
 | `lang:classes` | `reference`, `drop` and `finish` |
 | `lang:sequences` | `Sequence` and `AsyncSequence` |
 | `lang:arithmetic` | `operators`, `wrappingAdd`, `wrappingSubtract`, `wrappingMultiply`, `wrappingNegate`, `wrappingPower` |
-| `lang:comptime` | `typefn`, `comptime`, `code` and `has` |
+| `lang:comptime` | `typefn`, `condition`, `comptime`, `code` and `has` |
 | `lang:ast` and `common:ast` | Import `ast` and `typeid` from the former and the description types from the latter |
 | `lang:attributes` | [`attr`, `inline`, `align`, `packed`, `cname`, `deprecated` and `native`](../compile-time/attributes.md) |
 | `lang:storage`, `lang:cell` and `lang:atomic` | Operations on [blocks, cells and words](../collections/blocks.md) for a collection of your own |
@@ -90,7 +90,7 @@ export function packs(text: string): int32 | null {
 | `clone` | `point.clone()` | Request a [copy](../ownership/copying.md) |
 | `replace` from `common:ownership` | `replace(jobs, [])` | [Exchange a value](../ownership/replace.md) and receive the old one |
 | `is` | `is<int32>(id)` | [Test a type](../types/patterns.md) |
-| `has` | `has<{ id: int32 }>(row)` | [Test for public fields](../types/patterns.md) |
+| `has` | `has<{ id: int32 }>(row)` | [Test for public fields](../types/patterns.md) or [another condition](../generics/conditions.md) |
 
 ## Declare a permission or a responsibility
 
@@ -187,6 +187,7 @@ export function ticket(line: string): string {
 | Name | What to look for |
 | --- | --- |
 | `typefn` | A [type constructor bound](../generics/type-constructors.md) such as `typefn<1>` |
+| `condition` | A parameter that [stands for a condition](../generics/conditions.md#take-a-condition-as-an-argument) |
 | `comptime` | [Evaluate an expression](../compile-time/comptime.md) or require a [static argument](../generics/values.md) |
 | `ast` | [Describe a type](../compile-time/ast.md) with `ast<T>()` or receive an expression through `ast<F>` |
 | `code` | [Generate a function](../compile-time/code.md) from one arrow in text |
