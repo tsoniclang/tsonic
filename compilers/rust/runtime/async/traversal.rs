@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use super::{Advance, Owner};
+use super::{Advance, Owner, Producer};
 use crate::{Failure, start::unhandled};
 use std::task::{Context, Poll, Waker};
 
