@@ -27,7 +27,10 @@ function convertedSuppliers(api) {
     assert.ok(pairs.some((from, i) => i % 2 === 0 && from === receive && pairs[i + 1] === fire));
     const links = api.callableLinks(selected).filter(link => link !== null);
     assert.deepEqual(links.map(link => link.type.position).sort(), [...types].sort());
-    assert.deepEqual(links.map(link => api.supplierName(assembly, selected, link)), ["number", "number", "number"]);
+    assert.deepEqual(
+        links.map(link => api.supplierName(assembly, selected, link)),
+        ["number", "number", "number"],
+    );
 }
 
 export function callablePairs(api) {
@@ -106,7 +109,7 @@ export function closureUses(api) {
             export function run(): int32 { ${code} }
         `;
         const assembly = checked(api, { library: true, source });
-    const selected = api.textSelection(assembly, "run");
+        const selected = api.textSelection(assembly, "run");
         const body = api.textBody(selected, "run", null);
         const direct = body.bindings.filter(binding => binding.storage.directCallOnly);
         assert.deepEqual(
