@@ -803,7 +803,7 @@ export function idle(): int32 { return 0; }`;
     const types = Array.from({ length: api.typeCount(program) }, (_, i) => api.typeText(program, i));
     const channel = types.indexOf("Channel");
     assert.ok(channel >= 0);
-    const uses = api.usesExternal(program, api.callers(program), "readPort");
+    const uses = api.usesExternal(program, "readPort");
     const demand = Array.from({ length: api.bodyCount(program) }, (_, i) => i)
         .filter(i => api.bodyReaches(uses, i))
         .map(i => api.bodyText(program, i));

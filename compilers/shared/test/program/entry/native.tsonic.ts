@@ -96,19 +96,20 @@ export function refused(program: Program, body: uint32): Refusal {
     );
 }
 
-export function callers(program: Program): Callers {
-    return new Callers(program, new BodyList(program));
-}
 export function nodeCount(program: Program): uint32 {
     return new Nodes(program, new BodyList(program)).count;
 }
 export function rowCounts(program: Program): uint32 {
     return program.rows.constants.count() + program.rows.externals.count();
 }
-export function startsTask(callers: Callers): Reached {
+export function startsTask(program: Program): Reached {
+    const scope = new BodyList(program);
+    const callers = new Callers(program, scope);
     return callers.startsTask();
 }
-export function usesText(program: Program, callers: Callers, text: string): Reached {
+export function usesText(program: Program, text: string): Reached {
+    const scope = new BodyList(program);
+    const callers = new Callers(program, scope);
     let marked = zeros(program.rows.constants.count());
     for (let position: uint32 = 0; position < marked.count(); position += 1) {
         const constant = program.rows.constants.at(new Id<Constant>(position));
@@ -118,7 +119,9 @@ export function usesText(program: Program, callers: Callers, text: string): Reac
     }
     return callers.uses(marked, zeros(program.rows.externals.count()));
 }
-export function usesExternal(program: Program, callers: Callers, name: string): Reached {
+export function usesExternal(program: Program, name: string): Reached {
+    const scope = new BodyList(program);
+    const callers = new Callers(program, scope);
     let marked = zeros(program.rows.externals.count());
     for (let position: uint32 = 0; position < marked.count(); position += 1) {
         if (program.rows.externals.at(new Id<ExternalKey>(position)).name === name) {
