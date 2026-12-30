@@ -51,6 +51,9 @@ export function later(): Task<void> {
     return suspend(queue, (): void => {});
 }`;
 
+// The runtime itself supplies the suspension of `later`.
+export const runtimeSite = site => site.instance === "app" && site.source === "turn" && site.name === "suspend";
+
 export function targetFiles(project) {
     const maps = [...project.maps];
     const modules = project.modules.map(row => {

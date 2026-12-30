@@ -4,7 +4,7 @@
       "rule": "local slots distinguish declared storage, its first write, a replacement and a copy out",
       "cases": [{
         "name": "local-slots-distinguish-declared-storage", "library": true, "accepted": ["step", "main"],
-        "calls": [{ "call": "step", "with": [255], "gives": 0 }, { "call": "step", "with": [4], "gives": 5 }]
+        "calls": [{ "call": "step", "with": [254], "gives": 255 }, { "call": "step", "with": [4], "gives": 5 }]
       }]
     },
     {

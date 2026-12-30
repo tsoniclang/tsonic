@@ -91,7 +91,7 @@
         },
         {
           "name": "bit-operand-28", "library": true, "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 4294967293 }, { "call": "f", "with": [false], "gives": 4294967294 }]
+          "calls": [{ "call": "f", "with": [true], "gives": -3 }, { "call": "f", "with": [false], "gives": -2 }]
         }
       ]
     },

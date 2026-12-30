@@ -77,13 +77,13 @@ export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: Expre
 // An owned value of one arm, or of another union, as a value of the union.
 export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     if (fieldChoice(link, to)) {
-        if (fieldChoice(link, from) || nativeChoice(link, from)) {
+        if (fieldChoice(link, from) || nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
             return presentChoice(link, from, to, value);
         }
         return recordChoice(link, to) ? makeChoice(link, to, from, value) : insertField(link, to, false, from, value);
     }
     if (nativeChoice(link, to)) {
-        if (nativeChoice(link, from)) {
+        if (nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
             return presentChoice(link, from, to, value);
         }
         return makeChoice(link, to, from, value);

@@ -116,12 +116,12 @@ test("rejected Rust crates keep their names and later cases still run", () => {
 
 test("a program that stops with a panic keeps its name and the others keep their results", () => {
     const rows = [1, 2, 1, 2].map((count, i) => ({ name: "row-" + i, calls: new Array(count) }));
-    const line = (row, call) => JSON.stringify({ gives: row * 10 + call }) + "\n";
+    const line = (row, call) => (call ? "" : `#${row}\n`) + JSON.stringify({ gives: row * 10 + call }) + "\n";
     const starts = [];
     const { answers, stopped } = runRows(rows, first => {
         starts.push(first);
         if (first === 0) {
-            return { status: 101, stdout: line(0, 0) + line(1, 0), stderr: "overflow\n" };
+            return { status: 101, stdout: line(0, 0) + "#1\n", stderr: "overflow\n" };
         }
         if (first === 2) {
             return { status: 101, stdout: line(2, 0), stderr: "live blocks\n" };

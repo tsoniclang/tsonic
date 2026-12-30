@@ -5,7 +5,6 @@ const native = readFileSync(new URL("./native.rs", import.meta.url), "utf8");
 const operations = new Map([
     ["started", "started"],
     ["reset", "reset"],
-    ["same", "same"],
     ["first", "first"],
     ["size", "size"],
     ["join", "join"],
@@ -55,7 +54,14 @@ const operations = new Map([
     ["callKept", "call_kept"],
     ["B.constructor", "make"],
     ["B.value", "value"],
+    ["pass", "same"],
+    ["same", "same"],
+    ["foreign", "same"],
+    ["read", "same"],
 ]);
+
+// Native declarations of a case beside its own entry.
+const own = new Set(["foreign", "read"]);
 
 // Library declarations in projects without a shared boundary module.
 const declared = new Map([
@@ -104,8 +110,15 @@ function operation(site) {
     if (site.id.startsWith("boundary#")) {
         return site.id.slice("boundary#".length);
     }
-    if (!fixture(site, "boundary")) {
+    if (fixture(site, "entry")) {
+        return own.has(site.name) ? site.name : null;
+    }
+    if (!fixture(site, "boundary") && !fixture(site, "native.ts")) {
         return null;
+    }
+    // The only class of these modules is the handle `Cell`, and a function `get` gives a callback.
+    if (site.source === "native.ts" && (site.name === "get" || site.name === "constructor")) {
+        return site.name === "constructor" ? "Cell.constructor" : site.method ? "Cell.echo" : "consumer";
     }
     if (site.name === "abs") {
         const type = site.inputs[0].type;
@@ -208,7 +221,7 @@ export function boundary(program, options) {
         if (target === "cell" && !site.inputs.length) {
             target = "blank";
         }
-        if (target === "consumer" && site.name === "get") {
+        if (target === "consumer" && site.name === "get" && site.source !== "native.ts") {
             target = "generic_consumer";
         }
         if (!providers.has(target)) {
@@ -246,7 +259,10 @@ export function boundary(program, options) {
     const linked = new Set();
     for (const site of api.externalClasses(program)) {
         const id = site.id;
-        const name = fixture(site, "boundary") ? names.get("boundary#" + site.name) : names.get(id);
+        const name =
+            fixture(site, "boundary") || fixture(site, "native.ts")
+                ? names.get("boundary#" + site.name)
+                : names.get(id);
         if (!name || linked.has(id) || !used.size) {
             continue;
         }

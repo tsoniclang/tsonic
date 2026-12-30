@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises";
 import * as api from "@tsonic/mojo";
 import { caseApi, driverSite, linkDriver } from "./adapter.mjs";
 import { linkBoundary, boundaryFiles } from "./boundary.mjs";
-import { targetFiles } from "./target.mjs";
+import { runtimeSite, targetFiles } from "./target.mjs";
 import { entryGroups } from "./entries.mjs";
 
 const load = name => import(new URL("../test/cases/" + name, import.meta.resolve("@tsonic/host/build")));
@@ -26,7 +26,7 @@ function linkAll(options, program) {
     const used = linkBoundary(program, options, linked);
     for (const site of api.externals(program)) {
         const { id, fails, declaringClass, constructs, name, inputs } = site;
-        if (linked.has(id)) {
+        if (linked.has(id) || runtimeSite(site)) {
             continue;
         }
         linked.add(id);

@@ -34,6 +34,7 @@ export function readChoice(link: mut<Link>, union: TypeId, value: ExpressionId, 
     design();
 }
 
+/** [lld] Call the one function of this pair of unions that moves each alternative of the source into the target. The source can also be an Optional: its value and None are then the two alternatives. */
 export function presentChoice(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     design();
 }

@@ -4,10 +4,10 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { kindString } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldChoice, insertField, takeName } from "./fields.js";
-import { operatorEqual } from "../../tree/operator.js";
-import { absence, armTag, scalar, scalarUnion, tagged, wrappedArm } from "../../layout/union.js";
+import { operatorEqual, operatorNot } from "../../tree/operator.js";
+import { absence, armTag, scalar, scalarUnion, tagged, wrappedArm, onlyArm } from "../../layout/union.js";
 import { Binding } from "../../tree/binding.js";
-import { Choice, Subscript, Take } from "../../tree/expression.js";
+import { Choice, Subscript, Take, Unary } from "../../tree/expression.js";
 import { type AbsentLiteral, absent } from "../../tree/literal.js";
 import { FunctionItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
@@ -27,6 +27,8 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
+import { runtimeCall } from "../adapters/apply.js";
+import { runtimeTakeOption } from "../../runtime/catalog.js";
 
 export function nativeChoice(link: Link, type: TypeId): boolean {
     return tagged(link.program, type) && scalarUnion(link.program, type);
@@ -135,6 +137,13 @@ export function readChoice(link: mut<Link>, union: TypeId, value: ExpressionId, 
     return wrappedArm(link.program, union, arm) ? member(link.tree, item, "value") : item;
 }
 
+// The one arm of a union with `null` that this function owns. It runs only where the value is there.
+function optionalArm(link: mut<Link>, arm: TypeId, value: ExpressionId): ExpressionId {
+    const moved = take(link.tree, value);
+    const item = runtimeCall(link, runtimeTakeOption, moved);
+    return link.layout.boxes.has(arm) ? method0(link.tree, item, "take") : item;
+}
+
 // A conditional pop must stay inside the present branch. Bind the result as one argument there.
 function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
     const known = link.promotions.lookup(from.position, to.position);
@@ -146,12 +155,15 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
     const input = link.tree.bindings.add(new Binding("value"));
     const value = reference(link.tree, input);
     const fields = fieldChoice(link, from);
+    const optional = onlyArm(link.program, from) !== null;
     const typed = fieldChoice(link, to) && !recordChoice(link, to);
     let result: ExpressionId | null = null;
     for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
         const arm = link.program.types.member(from, i - 1);
         let item = value;
-        if (!fields) {
+        if (optional) {
+            item = absence(link.program, arm) ? link.tree.addExpression(absent) : optionalArm(link, arm, value);
+        } else if (!fields) {
             item = readChoice(link, from, value, arm);
         } else if (absence(link.program, arm) && !link.layout.releasing.requiresPlan(from)) {
             item = link.tree.addExpression(absent);
@@ -163,8 +175,13 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
         if (result === null) {
             result = one;
         } else {
+            // An Optional converts to a condition. The other forms compare a tag or a type.
             let test = value;
-            if (fields && !recordChoice(link, from)) {
+            if (optional) {
+                if (absence(link.program, arm)) {
+                    test = link.tree.addExpression(new Unary(operatorNot, value));
+                }
+            } else if (fields && !recordChoice(link, from)) {
                 const tag = member(link.tree, value, "tag");
                 const code = armTag(link.program, arm);
                 const expected = integer(link.tree, code);
@@ -180,7 +197,9 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
     }
     const type = valueType(link, from);
     let inputs = new IdList<Parameter>();
-    inputs.append(link.tree.parameters.add(new Parameter(fields ? conventionOwn : conventionRead, input, type)));
+    inputs.append(
+        link.tree.parameters.add(new Parameter(fields || optional ? conventionOwn : conventionRead, input, type)),
+    );
     const parameters = link.tree.parameters.run(inputs);
     const output = valueType(link, to);
     let statements = new IdList<Statement>();

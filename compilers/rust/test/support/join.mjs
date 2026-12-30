@@ -124,7 +124,7 @@ function batch(rows, release) {
         );
         dependencies.push(`${name} = { path = "${name}" }`);
         if (row.calls.length) {
-            lines.push(`if first <= ${index} { ${name}::ts0_client::client(heap::measure); }`);
+            lines.push(`if first <= ${index} { println!("#${index}"); ${name}::ts0_client::client(heap::measure); }`);
         }
     }
     const sources = new Map(rows.map(({ output }, index) => [index, output.files]));
@@ -174,30 +174,37 @@ fn main() {
     return { ...runRows(rows, start), warnings: built.warnings };
 }
 
-// A program that stops with a panic ends the process. Its own case gets the
-// report, and the same executable goes on with the case after it.
+// A program that stops with a panic ends the process. Each case first prints a line with
+// its number, so the last one names the case that stopped. The same executable goes on
+// with the case after it.
 export function runRows(rows, start) {
     const answers = [];
     const stopped = new Map();
     while (answers.length < rows.length) {
-        const run = start(answers.length);
-        const lines = run.stdout.split("\n").filter(line => line !== "");
-        while (answers.length < rows.length && lines.length >= rows[answers.length].calls.length) {
-            const { calls } = rows[answers.length];
-            // The process has ended inside this case or directly after its last answer.
-            if (run.status !== 0 && lines.length === calls.length) {
-                break;
+        const first = answers.length;
+        const run = start(first);
+        const found = new Map();
+        let last = first;
+        for (const line of run.stdout.split("\n").filter(line => line !== "")) {
+            if (line.startsWith("#")) {
+                last = Number(line.slice(1));
+                found.set(last, []);
+            } else {
+                found.get(last).push(JSON.parse(line));
             }
-            answers.push(lines.splice(0, calls.length).map(line => JSON.parse(line)));
         }
-        if (run.status === 0) {
+        const failed = run.status !== 0;
+        const end = failed ? last : rows.length;
+        for (let index = first; index < end; index += 1) {
+            const results = found.get(index) ?? [];
+            assert.equal(results.length, rows[index].calls.length, rows[index].name);
+            answers.push(results);
+        }
+        if (!failed) {
             assert.equal(run.stderr, "");
-            assert.equal(answers.length, rows.length);
-            assert.equal(lines.length, 0);
             break;
         }
-        assert.ok(answers.length < rows.length, run.stderr);
-        stopped.set(answers.length, run.stderr.trim());
+        stopped.set(last, run.stderr.trim());
         answers.push(null);
     }
     return { answers, stopped };
