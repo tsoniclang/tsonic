@@ -1,3 +1,5 @@
+import { wrappingAdd } from "lang:arithmetic";
+
 function rotate(v: uint32, count: uint32): uint32 {
     return (v << count) | (v >> (32 - count));
 }
@@ -12,11 +14,11 @@ export class Mixer {
     }
 
     mix(this: mut<Mixer>, n: uint32): void {
-        this.a += n;
+        this.a = wrappingAdd(this.a, n);
         this.b ^= this.a;
-        this.a = rotate(this.a, 20) + this.b;
+        this.a = wrappingAdd(rotate(this.a, 20), this.b);
         this.b = rotate(this.b, 9) ^ this.a;
-        this.a = rotate(this.a, 27) + this.b;
+        this.a = wrappingAdd(rotate(this.a, 27), this.b);
         this.b = rotate(this.b, 19);
     }
 
