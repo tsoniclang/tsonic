@@ -9,7 +9,7 @@
 
 import { design } from "../../design.js";
 import type { BodyRows } from "../../core/bodies/body.js";
-import type { Test } from "../../core/operations/compute.js";
+import type { OperationId } from "../../core/operations/operation.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Division, type Question } from "../../instances/question.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -33,7 +33,13 @@ export class Decisions implements Question {
         design();
     }
 
-    test(this: mut<Decisions>, rows: BodyRows, row: Test, left: TypeId | null, reports: mut<Reports>): Division | null {
+    test(
+        this: mut<Decisions>,
+        rows: BodyRows,
+        id: OperationId,
+        left: TypeId | null,
+        reports: mut<Reports>,
+    ): Division | null {
         design();
     }
 

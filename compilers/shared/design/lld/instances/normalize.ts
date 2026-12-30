@@ -13,6 +13,8 @@ import { type mut } from "../platform/core.js";
 import type { Relocation } from "./relocate.js";
 import type { SharedFields } from "./shared-fields.js";
 
+/** [lld] Expand the single closed partition of this test. Predicate decisions already became ordinary
+ * patterns during retention. Do not ask for proof or reconstruct a constraint here. */
 export function test(fields: SharedFields, map: Relocation, row: Test, rows: mut<BodyRows>): Test {
     design();
 }
