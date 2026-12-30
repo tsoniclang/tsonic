@@ -147,6 +147,14 @@ Use a pattern on the selected payload. Hold the matched borrow, split disjoint f
 - Name each arm by its part in the manifest. Use the type kind, an underscore and the writer interface’s closed code, including any extension. Use this spelling for the value, its loan and every pattern. Keep the order of the checked arms. Adding an earlier class must preserve a Rust client that constructs and matches a public arm.
 - **A test** is `matches!(x, Union_1::Int32_1adaaabc(_))` or `is_some`. A test of several arms joins their patterns with `|`.
 - At a single branch use `if let` for the selected discriminant or variant when the writer interface grants the test at its use. A temporary predicate store may disappear only with its own placement grant and a single whole filler. Keep a raw access inside its existing boundary. An independent later projection still uses its checked place, including any intervening change. An ordered chain uses one `match` as before.
+- A place below an arm is reached by one pattern that ends at the requested field. The scrutinee is the place of the whole union, not a loan of it. So a loan of one field leaves its neighbours free, and a field that several members have is one pattern with alternatives:
+
+      let p = match *x { X::A(A { v: ref payload, .. }) | X::D(D { v: ref payload, .. }) => payload };
+      if matches!(*x, X::A(_)) { *(match *x { X::A(A { a: ref mut payload, .. }) => payload, _ => unreachable!() }) = 0; }
+      p.n
+
+  An arm inside of an arm stands in the same pattern. The pattern ends early where Rust cannot continue it: at an arm that is stored in a block, at a packed field and at a union of loans, whose arms are references already. A scrutinee that is a value and not a place is lent, and the pattern takes its default binding.
+- Rust reads the variant for each match and refuses that while a changing loan below the arm lives.
 - Use a pattern at the place. Combine a proved conversion into a Rust match only if the order and access stay identical. Missing alternatives in the native match must be excluded by the checked proof. Use a safe invariant failure for an impossible arm. Do not introduce unsafe unreachable code to satisfy exhaustiveness.
 - `Widen` from a payload can be `Union_2::Int32_1adaaabc(x)`. A conversion between enums remaps each checked arm. Share one conversion only for identical source and target representation, access and admitted alternatives.
 - **An input that waits** for a later input of its call is held. The read of a union has no pointer form, so the held value is the address of its place, and the view of the arm follows at the handoff. A built-in operation converts the item it stores to the type of the storage, by the one rule `storedInput`. The result of a conditional has the form in which its arms were delivered.

@@ -73,6 +73,18 @@ ending a delivered value. Pending on this poll violates the frame
 contract. Keep the waker and `close_context` private to the runtime.
 Check normal wake, nested close and failure of delivery release.
 
+A task holds the function that ends its result if nobody claims it. A result
+with a task inside needs the executor for that, and the task can end long
+after the frame that started it. The function therefore holds a clone of the
+executor. It is stored as `Box<dyn Fn(T) -> Result<(), Failure>>`: the other
+functions hold nothing, so their box allocates nothing. A result that stays
+inside of the waiting frame borrows the executor of that frame:
+
+    tsonic_runtime::task::started(make(ts0_executor.clone()), {
+        let ts0_executor = ts0_executor.clone();
+        move |value| tsonic_runtime::TryReleaseWith::try_release_with(value, &ts0_executor)
+    })
+
 An active owner has a fallible close route. Drive it explicitly. No Drop implementation can return this error. A successful release consumes the handle. A failed release has consumed it too. Prevent a queued wake or a second disposer from polling the completed state.
 
 Serialize claim, delivery and close on the executor thread. At an active wait use the closing poll context. Invalidate the notification before detaching the pending child. Follow the selected closed outcome and its context, including active handlers, enclosing closes and pending transfers. For an unclaimed offer consume the item only at EndOffer. Use an error from a child close or item end at its residual departure. A later escaping failure can replace it.

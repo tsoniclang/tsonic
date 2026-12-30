@@ -89,7 +89,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         union.ts                Rust payload and arm forms for selected optionals.
         view.ts                 Rust names for selected deliveries.
       printer/
-        access.ts               Scope of a borrowed place.
+        access.ts               Scope of a borrowed place and the patterns that reach below an arm of a union.
         attributes.ts           Print validated Rust attributes and escaped text.
         code.ts                 Expressions and functions.
         driver.ts               Entry and driver calls with explicit executor arguments.

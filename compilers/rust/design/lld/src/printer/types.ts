@@ -21,6 +21,16 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     design();
 }
 
+/** [lld] The names of the lifetimes that a function with this result declares, 'a or 'a and 'b. */
+export function lifetimes(result: Type): string {
+    design();
+}
+
+/** [lld] The list of lifetimes after the name of a function, empty where its result holds no loan. Used by module, struct and here. */
+export function generics(result: Type): string {
+    design();
+}
+
 /** [lld] Print the selected type. Synchronous producer results always have the one Sequence interface. No alternate concrete producer return path. */
 export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: boolean): void {
     design();
@@ -54,14 +64,18 @@ export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     design();
 }
 
-export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
+export function closeCall(out: mut<Writer>, effect: boolean | TaskStart, executor: string | null): void {
     design();
 }
 
-export function releaseArgument(out: mut<Writer>, release: uint32): void {
+/** [lld] The function that ends the result of a started task, as the last argument of started. The task owns it, so a result that
+ * needs an executor takes a clone. Called by module for exported tasks and by code for a launch. */
+export function taskResult(out: mut<Writer>, release: uint32): void {
     design();
 }
 
-export function taskResult(out: mut<Writer>, release: uint32, local: boolean): void {
+/** [lld] The same for a result that stays inside of the waiting frame. The function borrows the executor of that frame. Called by
+ * frame for a contained task and by statement for a yielded value. */
+export function heldResult(out: mut<Writer>, release: uint32): void {
     design();
 }

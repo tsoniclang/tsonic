@@ -22,8 +22,10 @@ export class InputLoan implements ImplicitlyCopyable {
     readonly address: boolean;
     /** [lld] The result borrows what the input refers to. It can outlive the address. */
     readonly content: boolean;
+    /** [lld] The content is named apart from the address, see separateContent. */
+    readonly separate: boolean;
 
-    constructor(address: boolean, content: boolean) {
+    constructor(address: boolean, content: boolean, separate: boolean) {
         design();
     }
 }
@@ -36,6 +38,12 @@ export function inputLoan(
     receiver: boolean,
     index: uint32,
 ): InputLoan {
+    design();
+}
+
+/** [lld] The content of this result has a lifetime apart from its loan: an exclusive result with loans inside, whose origins all
+ * lend their own address. Called for the result by routine, types/arrow and types/interface, and by inputLoan for each input. */
+export function separateContent(layout: Layout, result: TypeId, binding: ResultBinding): boolean {
     design();
 }
 

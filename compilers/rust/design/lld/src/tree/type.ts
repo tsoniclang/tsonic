@@ -46,6 +46,8 @@ export class Type implements ImplicitlyCopyable {
     address: boolean;
     /** [lld] The relation ties the content of the reference. */
     content: boolean;
+    /** [lld] The content has a lifetime of its own, apart from the one of the address. Printed as 'b. */
+    separate: boolean;
     readonly name: string;
 
     readonly inner: Id<Type> | null;

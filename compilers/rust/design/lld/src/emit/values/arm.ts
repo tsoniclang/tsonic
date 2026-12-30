@@ -7,7 +7,7 @@ import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import type { SharedField } from "@core/bodies/expressions";
 import type { Forms } from "../types/typing.js";
-import type { ImplicitlyCopyable, mut } from "@platform/core";
+import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { type Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
@@ -19,6 +19,17 @@ export function armPath(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeI
 
 /** [lld] Construct a payload or niche without copying the value. */
 export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, value: Id<Expression>): Id<Expression> {
+    design();
+}
+
+/** [lld] The struct whose pattern can name this field, with its name recorded as used. Null for a wrapped packed field and for a
+ * native struct. Called where a field below an arm is built, here and in values/storage. */
+export function patternPath(tree: mut<Tree>, forms: Forms, type: TypeId, position: uint32): string | null {
+    design();
+}
+
+/** [lld] The object is an arm of a union that is read in place, or a field below one. */
+export function belowArm(tree: Tree, object: Id<Expression>): boolean {
     design();
 }
 

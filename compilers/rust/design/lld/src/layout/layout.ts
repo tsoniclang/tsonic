@@ -136,6 +136,8 @@ export class Layout {
         design();
     }
 
+    /** [lld] How a task ends a result that nobody claims: 0 nothing to end, 1 it cannot fail, 2 it can fail, 3 it needs the
+     * executor. Called wherever a task starts, a value is yielded or a function starts a task for a table. */
     releasePolicy(output: TypeId): uint32 {
         design();
     }
