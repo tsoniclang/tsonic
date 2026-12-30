@@ -145,8 +145,7 @@ function translated(view: Observations, right: ProofSupport, last: boolean): Sup
         appendRow(part, component(view, view.code.body.step(view.code.body.at(place.steps, i))));
     }
     const backing = view.location(right.backing);
-    const reborrow = right.grant !== null && !right.needsParent && right.through.count === 0;
-    return new Support(move(part), move(backing), right.access, last, reborrow);
+    return new Support(move(part), move(backing), right.access, last, right.reborrow);
 }
 
 function addLive(rows: mut<List<BindingRef>>, marks: mut<Uint32Vector>, id: BindingRef): void {
@@ -408,11 +407,14 @@ export class Observations {
         return move(selectors);
     }
 
-    private supports(slot: SlotId): List<Support> {
+    private supports(slot: SlotId, whole: boolean): List<Support> {
         let result = createList<Support>();
         const state = this.homes.state(slot);
         for (let i: uint32 = 0; i < rowCount(state.rights); i += 1) {
-            appendRow(result, translated(this, rowAt(state.rights, i), false));
+            const right = rowAt(state.rights, i);
+            if (!whole || wholeSlot(this.code.body, right.at) !== null) {
+                appendRow(result, translated(this, right, false));
+            }
         }
         return move(result);
     }
@@ -471,7 +473,7 @@ export class Observations {
             const required = new Storage(
                 sharing,
                 lifetime,
-                this.supports(slot),
+                this.supports(slot, false),
                 storage.needs(this.number, node),
                 storage.requiresBacking(node),
             );
@@ -846,6 +848,22 @@ export class Observations {
         return new Immediate();
     }
 
+    // Selecting a field does not itself consume the loan returned by
+    // the base. Preserve its roots without copying rights of its fields.
+    private baseSupport(ref: ExpressionRef, saved: BindingRef): List<Support> {
+        const parent = this.points.parent(ref);
+        if (is<ExpressionRef>(parent)) {
+            const row = rowAt(this.code.body.structure().expressions, parent.position);
+            if (is<Projection<Child>>(row.kind) && sameNode(row.kind.base.expression, ref)) {
+                const slot = new Id<Slot>(this.homes.slots.at(saved.position));
+                if (!this.code.body.slot(slot).content.owned()) {
+                    return this.supports(slot, true);
+                }
+            }
+        }
+        return createList<Support>();
+    }
+
     use(child: Child): ChildUse {
         const ref = child.expression;
         const keys = this.points.takes(ref);
@@ -943,6 +961,10 @@ export class Observations {
             }
         }
         const saved = this.cleanupSave(ref, save);
+        if (is<SelectOnly>(action) && saved !== null && rowCount(support) === 0) {
+            support = this.baseSupport(ref, saved);
+            last = last && rowCount(support) === 0;
+        }
         const observed = this.point(this.observation(ref, saved));
         const test = child.decision;
         const times = new UsePoints(
