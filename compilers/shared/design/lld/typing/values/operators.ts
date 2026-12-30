@@ -69,6 +69,9 @@ export function canFail(types: Types, operation: SelectedOperation, right: Numer
  * in an OpenOperation or select NumericOperation.wrapping now. For ordinary arithmetic
  * use NumericOperation.select after normal operator resolution. Negation of an operand
  * is distinct from forming the signed minimum literal.
+ * On a missing arithmetic capability for an open operand, identify the type and operator.
+ * A parameter can ask for the capability. A bound on the arguments of a constructor
+ * does not promise the operation on the applied type.
  */
 export function arithmetic(
     context: Context,

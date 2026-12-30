@@ -1,5 +1,6 @@
 /** [lld]
  * Data and work: the text of a whole type for people, also of an open one; it asks for the names of declarations
+ * Write an abstract application with its constructor parameter and every argument in order.
  * Excludes: identity
  */
 
