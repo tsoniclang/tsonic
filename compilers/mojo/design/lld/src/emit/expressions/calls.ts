@@ -106,3 +106,8 @@ export function callInput(
 ): ExpressionId {
     design();
 }
+
+/** [lld] The fixed text that a device feature or a device failure names, or null for any other call. */
+export function deviceText(reading: Reading, call: Call<Use, Invocation>): string | null {
+    design();
+}
