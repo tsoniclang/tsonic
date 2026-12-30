@@ -26,13 +26,22 @@ import {
     type SelectedBody,
     type Statement,
 } from "../../../src/program/targets/control/bodies.js";
-import type { Context, Event, Outcome, Outcomes } from "../../../src/program/targets/control/events.js";
+import {
+    type Context,
+    type Event,
+    type Outcome,
+    type Outcomes,
+    type FrameOccupancy,
+    FrameOccupied,
+    FrameVacant,
+} from "../../../src/program/targets/control/events.js";
 import type { Cleanup, NativeGroup } from "../../../src/program/targets/control/cleanup.js";
 import {
     ById,
     type Choice,
     type Entry,
     select,
+    selectWithFrameStorage,
     type Selection,
     SelectionIssue,
 } from "../../../src/program/targets/control/select.js";
@@ -40,6 +49,24 @@ import { allBindings } from "./projection.tsonic.js";
 
 // Choose the actual library root, which can differ from the function under test.
 export function textSelection(assembly: mut<Assembly>, root: string | null): Selection {
+    return readSelection(assembly, root, false);
+}
+
+export function frameSelection(assembly: mut<Assembly>, root: string): Selection {
+    return readSelection(assembly, root, true);
+}
+
+export function frameState(answer: FrameOccupancy | null): string {
+    if (answer === null) {
+        return "none";
+    }
+    if (is<FrameVacant>(answer)) {
+        return "vacant";
+    }
+    return is<FrameOccupied>(answer) ? "occupied" : "guard";
+}
+
+function readSelection(assembly: mut<Assembly>, root: string | null, explicit: boolean): Selection {
     let choices = createList<Choice>();
     if (root !== null) {
         let found = false;
@@ -56,7 +83,7 @@ export function textSelection(assembly: mut<Assembly>, root: string | null): Sel
             throw new Error("Missing text fixture root");
         }
     }
-    const selection = select(assembly, choices);
+    const selection = explicit ? selectWithFrameStorage(assembly, choices) : select(assembly, choices);
     if (is<SelectionIssue>(selection)) {
         throw new Error(selection.reason);
     }

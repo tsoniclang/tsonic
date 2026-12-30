@@ -121,7 +121,7 @@ function installation(value: InstallValue | null): InstallValue | null {
     if (value === null) {
         return null;
     }
-    return new InstallValue(location(value.destination), value.source, value.at);
+    return new InstallValue(location(value.destination), value.source, value.at, value.frameOccupancy);
 }
 
 function retained(work: Work, keep: Uint32Vector | null): boolean {

@@ -10,7 +10,7 @@ export function selectedFacts(program: Program, choices: List<Choice>): Facts | 
     if (is<SelectionIssue>(entries)) {
         return entries;
     }
-    const facts = new Facts(program, move(entries));
+    const facts = new Facts(program, move(entries), false);
     const issue = facts.issue;
     if (issue !== null) {
         return issue;

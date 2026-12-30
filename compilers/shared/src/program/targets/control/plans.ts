@@ -13,6 +13,9 @@ import {
     type FlagId,
     CallerError,
     IfReady,
+    Conditional,
+    FirstStore,
+    type Replacement,
     Install as Write,
     Occupied,
     Possible,
@@ -23,8 +26,8 @@ import {
     type Start,
     type StartId,
 } from "../../../core/bodies/release.js";
-import { Declare } from "../../../core/bodies/statements.js";
-import { BindingRef, Enter, type Point, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
+import { Declare, Store as Assignment, Update } from "../../../core/bodies/statements.js";
+import { BindingRef, Enter, type Point, samePoint, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
 import { ClosingBody, Raising } from "../../../core/bodies/ways.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Cleanup as Duty } from "../../../core/storage/layout.js";
@@ -71,7 +74,16 @@ import {
     type Work,
 } from "./cleanup.js";
 import type { Departures } from "./departures.js";
-import { Change, type Component, EntryKey, Guard, Location } from "./events.js";
+import {
+    Change,
+    type Component,
+    EntryKey,
+    type FrameOccupancy,
+    FrameOccupied,
+    FrameVacant,
+    Guard,
+    Location,
+} from "./events.js";
 import type { Observations } from "./observations.js";
 import { endedSlot } from "./storage.js";
 import { CleanupPlan } from "./projection.js";
@@ -91,6 +103,35 @@ function scope(view: Observations, id: ScopeId): ScopeRef {
 
 function bit(view: Observations, id: FlagId): Guard {
     return new Guard(scope(view, view.code.flag(id).scope), id.position);
+}
+
+// Read the prior state of the destination write. Preparation can also
+// contain writes, so use the installation link in both phases.
+export function frameOccupancy(view: Observations, at: Point): FrameOccupancy | null {
+    const node = at.node;
+    if (!view.selected.explicitFrames || !is<StatementRef>(node)) {
+        return null;
+    }
+    const kind = rowAt(view.code.body.structure().statements, node.position).kind;
+    if (!is<Assignment<Child> | Update<Child>>(kind)) {
+        return null;
+    }
+    if (!samePoint(kind.install, at) && !samePoint(kind.replace, at)) {
+        return null;
+    }
+    const point = view.point(kind.install);
+    for (let i: uint32 = 0; i < view.points.count(point); i += 1) {
+        const op = view.points.operation(point, i);
+        const stored = view.code.facts.frameWrites.lookup(op.position, 0);
+        if (stored !== null) {
+            const prior = view.code.replacement(new Id<Replacement>(stored));
+            if (is<Conditional>(prior)) {
+                return bit(view, prior.flag);
+            }
+            return is<FirstStore>(prior) ? new FrameVacant() : new FrameOccupied();
+        }
+    }
+    return null;
 }
 
 function before(exits: Departures, id: ActionId | StartId): List<Change> {
@@ -140,7 +181,12 @@ function ending(request: Request, value: owned<Location>, type: TypeId): EndValu
 
 function install(view: Observations, row: Write): InstallValue {
     const at = view.point(view.code.body.structure().link(row.write).point);
-    return new InstallValue(view.location(view.points.destination(row.place)), view.installSource(row), at);
+    return new InstallValue(
+        view.location(view.points.destination(row.place)),
+        view.installSource(row),
+        at,
+        frameOccupancy(view, at),
+    );
 }
 
 // An arm returns to its Select. A failure leaves that arm and must

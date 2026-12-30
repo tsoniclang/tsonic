@@ -140,6 +140,7 @@ import {
     SignalOwners,
     Starts,
 } from "./signals.js";
+import { frameOccupancy } from "./plans.js";
 import { Growth } from "./growth.js";
 import type { Observations } from "./observations.js";
 
@@ -886,7 +887,12 @@ export class Departures {
                 reachable &&
                 resumesWaiting(view.code, this.outline.landings, this.actions, at, this.outline.starts.at(at));
             const phase = rowAt(here.phases, i);
-            const proof = new EventProof(reachable, resumes, reachable && priorWrite(view, at, phase));
+            const proof = new EventProof(
+                reachable,
+                resumes,
+                reachable && priorWrite(view, at, phase),
+                reachable ? frameOccupancy(view, at) : null,
+            );
             const source = new EventSite(view.point(at), phase, origin, proof);
             appendRow(
                 rows,

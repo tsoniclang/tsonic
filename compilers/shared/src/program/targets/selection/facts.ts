@@ -270,7 +270,10 @@ export class Facts {
     private readonly executor: Reached;
     private readonly programThread: Uint32Vector;
 
-    constructor(program: Program, entries: owned<List<Entry>>) {
+    readonly explicitFrames: boolean;
+
+    constructor(program: Program, entries: owned<List<Entry>>, explicitFrames: boolean) {
+        this.explicitFrames = explicitFrames;
         const bodies = new BodyList(program);
         const contents = new TypeContents(program);
         let kernels = new SelectedKernels();

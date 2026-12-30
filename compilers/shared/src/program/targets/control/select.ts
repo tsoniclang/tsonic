@@ -162,15 +162,27 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
     return new Selection(program, move(facts), move(rows));
 }
 
-export function select(assembly: mut<Assembly>, choices: List<Choice>): Selection | SelectionIssue {
+function selectedWith(
+    assembly: mut<Assembly>,
+    choices: List<Choice>,
+    explicitFrames: boolean,
+): Selection | SelectionIssue {
     const entries = entriesOf(assembly.program, choices);
     if (is<SelectionIssue>(entries)) {
         return entries;
     }
-    const facts = new Facts(assembly.program, move(entries));
+    const facts = new Facts(assembly.program, move(entries), explicitFrames);
     const issue = facts.issue;
     if (issue !== null) {
         return issue;
     }
     return publish(assembly.program, move(facts), assembly.stamps);
+}
+
+export function select(assembly: mut<Assembly>, choices: List<Choice>): Selection | SelectionIssue {
+    return selectedWith(assembly, choices, false);
+}
+
+export function selectWithFrameStorage(assembly: mut<Assembly>, choices: List<Choice>): Selection | SelectionIssue {
+    return selectedWith(assembly, choices, true);
 }

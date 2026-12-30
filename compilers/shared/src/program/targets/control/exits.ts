@@ -14,7 +14,9 @@ import {
     Closer,
     Context,
     Finalizer,
+    Conditional,
     FirstStore,
+    type Replacement,
     Flag,
     Replace,
     LoopStep,
@@ -225,6 +227,16 @@ export class Actions {
                 this.needed.replace(i, 1);
             }
             this.connect(graph, code, id);
+        }
+        // A frame may need the guard even when the type has no planned end.
+        if (scope !== null && scope.selected.explicitFrames) {
+            const writes = code.facts.frameWrites;
+            for (let i: uint32 = 0; i < writes.count(); i += 1) {
+                const prior = code.replacement(new Id<Replacement>(writes.valueAt(i)));
+                if (is<Conditional>(prior)) {
+                    this.needed.replace(n + n + prior.flag.position, 1);
+                }
+            }
         }
         for (let i: uint32 = 0; i < code.facts.changes.count(); i += 1) {
             const id = new Id<FlagChange>(i);

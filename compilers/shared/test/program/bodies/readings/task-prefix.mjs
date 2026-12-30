@@ -142,3 +142,72 @@ export async function prefixCases(api) {
         beforeWait(api, api.textBody(selected, "read", null));
     }
 }
+
+export function frameStores(api) {
+    const types = `
+        import { later } from "./turn";
+        class B {
+            items: string[];
+            constructor(items: owned<string[]>) { this.items = move(items); }
+        }
+        class F {
+            b: B;
+            constructor(b: owned<B>) { this.b = move(b); }
+        }
+        function size(x: owned<B>): uint32 { return 1; }
+    `;
+    const replacement = 'await later(); x.b = new B(["f"]);';
+    const branch = "if (when) { n = size(move(x.b)); }";
+    for (const [expected, code] of [
+        ["guard", branch + replacement],
+        ["vacant", "n = size(move(x.b));" + replacement],
+        ["occupied", replacement],
+        ["guard", `let trips: uint32 = 0; while (trips < 2) { ${branch} ${replacement} trips += 1; }`],
+    ]) {
+        const source =
+            types +
+            `export async function f(x: owned<F>, when: boolean): Task<uint32> {
+            let n: uint32 = 0;
+            ${code}
+            return n;
+        }`;
+        const assembly = checked(api, { library: true, turn: true, source });
+        for (const explicit of [false, true]) {
+            const selected = explicit ? api.frameSelection(assembly, "f") : api.textSelection(assembly, "f");
+            const body = api.textBody(selected, "f", null);
+            const stores = body.rows.statements.filter(
+                row =>
+                    api.variantStatement(row.kind) === "Store" &&
+                    api.variantExpression(api.textExpression(body, row.kind.value.place.expression).kind) === "Member",
+            );
+            assert.equal(stores.length, 1, code);
+            const row = stores[0];
+            const kind = row.kind.value;
+            const prior = row.events[kind.replace.phase].frameOccupancy;
+            assert.equal(api.frameState(prior), explicit ? expected : "none", code);
+            assert.deepEqual(row.events[kind.install.phase].frameOccupancy, prior, code);
+            const plan = api.textFullCleanup(body);
+            const initial = plan.regions.flatMap(region => region?.initial ?? []);
+            if (!explicit || expected !== "guard") {
+                assert.equal(initial.length, 0, code);
+                continue;
+            }
+            const same = guard =>
+                guard.position === prior.value.position && guard.scope.position === prior.value.scope.position;
+            const flags = initial.filter(item => same(item.guard));
+            assert.equal(flags.length, 1, code);
+            assert.equal(flags[0].value, true, code);
+            const changes = plan.entries.flatMap(entry => entry.changes).filter(change => same(change.guard));
+            assert.ok(
+                changes.some(change => !change.value),
+                code,
+            );
+            if (code.includes("while")) {
+                assert.ok(
+                    changes.some(change => change.value),
+                    code,
+                );
+            }
+        }
+    }
+}

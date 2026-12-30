@@ -360,6 +360,7 @@ export class Facts {
     // and the frame both cite it. Keep its origin out of target queries.
     saved: PairIndex;
     receiverCompletions: PairIndex;
+    frameWrites: PairIndex;
     priorWrites: PairIndex;
     finalizerDifferences: PairIndex;
     live: Arena<LivePlace>;
@@ -404,6 +405,7 @@ export class Facts {
         this.supports = new Arena<Support>();
         this.saved = new PairIndex();
         this.receiverCompletions = new PairIndex();
+        this.frameWrites = new PairIndex();
         this.priorWrites = new PairIndex();
         this.finalizerDifferences = new PairIndex();
         this.live = new Arena<LivePlace>();
