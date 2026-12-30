@@ -53,8 +53,9 @@ import {
     opSubtract,
     shift,
 } from "../../syntax/tokens/operators.js";
+import { appendText, createText, finishText } from "../../platform/unicode.js";
 import type { NumericBits } from "../../platform/bits.js";
-import { Kind, kindNever, kindUInt32, numeric } from "../../types/domains/domains.js";
+import { Kind, kindApplication, kindVariable, kindNever, kindUInt32, numeric } from "../../types/domains/domains.js";
 import { arithmeticFails } from "../../types/builtins/faults.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -204,6 +205,37 @@ export function canFail(types: Types, operation: SelectedOperation, right: Numer
     return operation.fails(set, right);
 }
 
+function boundSymbol(operator: NumericOperator): string | null {
+    if (operator.same(opAdd)) {
+        return "+";
+    }
+    if (operator.same(opSubtract)) {
+        return "-";
+    }
+    if (operator.same(opMultiply)) {
+        return "*";
+    }
+    if (operator.same(opDivide)) {
+        return "/";
+    }
+    return operator.same(opRemainder) ? "%" : null;
+}
+
+function missingBound(name: string, operator: NumericOperator, symbol: string, parameter: boolean): string {
+    let text = createText();
+    appendText(text, name);
+    appendText(text, " has no ");
+    appendText(text, symbol);
+    if (parameter) {
+        appendText(text, ". Add the bound ");
+        appendText(text, operator.label);
+        appendText(text, ".");
+    } else {
+        appendText(text, ". No bound here promises one.");
+    }
+    return finishText(text);
+}
+
 export function arithmetic(
     context: Context,
     request: ArithmeticRequest,
@@ -230,6 +262,21 @@ export function arithmetic(
     const set = types.numbers(type);
     const wrong = set === null || !integers ? null : set.first(false);
     if (set === null || wrong !== null) {
+        if (!is<WrappingOperator>(requested) && (first.same(kindVariable) || first.same(kindApplication))) {
+            const symbol = boundSymbol(operator);
+            if (symbol !== null) {
+                const actual = term(context, left.type);
+                const reason = missingBound(actual.text, operator, symbol, first.same(kindVariable));
+                reports.report(
+                    Finding.advised(
+                        new Advice(issueBODY03.diagnostic, "Numeric", actual, reason),
+                        syntax.span(left.node),
+                        null,
+                    ),
+                );
+                return null;
+            }
+        }
         const expected = integers ? "Integer" : "Numeric";
         const actual =
             wrong !== null && types.openNumbers(left.type) !== null

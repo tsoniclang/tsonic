@@ -24,7 +24,14 @@ import {
 import type { Types } from "../formation/formation.js";
 import { whole } from "../domains/integers.js";
 import { typeName } from "../rows/type-names.js";
-import { StaticCalculation, ConstructorType, type PassingMode, type TypeId, type Variable } from "../rows/type-rows.js";
+import {
+    Application,
+    StaticCalculation,
+    ConstructorType,
+    type PassingMode,
+    type TypeId,
+    type Variable,
+} from "../rows/type-rows.js";
 import type { Scalar } from "../domains/value.js";
 
 // A type can have a text that is much longer than the program, so only this many types are written.
@@ -191,8 +198,7 @@ export class TypeWriter<S extends TypeSource> {
         this.text(" }");
     }
 
-    private applied(this: mut<TypeWriter<S>>, source: S, name: string, type: TypeId): void {
-        this.text(name);
+    private argumentsOf(this: mut<TypeWriter<S>>, source: S, type: TypeId): void {
         const count = source.types().argumentCount(type);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             this.text(slot === 0 ? "<" : ", ");
@@ -270,9 +276,14 @@ export class TypeWriter<S extends TypeSource> {
         } else if (kind.same(kindArray) || kind.same(kindList)) {
             this.array(source, type);
         } else if (kind.library()) {
-            this.applied(source, kind.family().name(), type);
+            this.text(kind.family().name());
+            this.argumentsOf(source, type);
         } else if (kind.same(kindNominal) || kind.same(kindInterface)) {
-            this.applied(source, source.nameOf(source.types().nominalOwner(type)), type);
+            this.text(source.nameOf(source.types().nominalOwner(type)));
+            this.argumentsOf(source, type);
+        } else if (is<Application>(shape)) {
+            this.type(source, shape.head);
+            this.argumentsOf(source, type);
         } else if (kind.same(kindUnion)) {
             this.union(source, type);
         } else if (kind.same(kindRecord)) {

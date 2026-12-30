@@ -5,7 +5,10 @@ import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import { hashPair } from "../../platform/words.js";
+import { scalarAt } from "../../platform/strings.js";
+import { unitWidth } from "../../platform/text.js";
+import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { OpenNumber } from "../builtins/open-numbers.js";
 import { Quotes } from "../rows/type-rows.js";
 import type { TypeId, TypeList, TypeRow } from "../rows/type-rows.js";
@@ -250,6 +253,61 @@ export class Quotations {
     }
 }
 
+function textHash(text: string): uint32 {
+    let value: uint32 = 0;
+    let offset: uint32 = 0;
+    while (true) {
+        const scalar = scalarAt(text, offset);
+        if (scalar === null) {
+            return value;
+        }
+        value = hashPair(value, scalar);
+        offset += unitWidth(scalar);
+    }
+}
+
+function termHash(term: Term, first: uint32): uint32 {
+    if (is<ReadInput>(term)) {
+        return hashPair(1, term.position);
+    }
+    if (is<ReadField>(term)) {
+        return hashPair(hashPair(2, textHash(term.name)), term.object.position - first);
+    }
+    if (is<Written>(term)) {
+        const value = term.value;
+        if (is<Scalar>(value)) {
+            return hashPair(3, value.bits.hash());
+        }
+        return is<OpenNumber>(value) ? hashPair(4, value.hash()) : hashPair(5, textHash(value));
+    }
+    const second = term.second;
+    return hashPair(
+        hashPair(6, textHash(term.name)),
+        hashPair(term.first.position - first, second === null ? 0 : second.position - first + 1),
+    );
+}
+
+function treeHash(rows: Quotations, tree: Quotation): uint32 {
+    let value = hashPair(tree.inputCount, tree.result.position - tree.firstTerm);
+    for (let i: uint32 = 0; i < tree.inputCount; i += 1) {
+        value = hashPair(value, rows.input(tree, i).position);
+    }
+    for (let position = tree.firstTerm; position <= tree.result.position; position += 1) {
+        const term: Term = rows.term(new Id<Term>(position));
+        value = hashPair(value, hashPair(termType(term).position, termHash(term, tree.firstTerm)));
+    }
+    return value;
+}
+
+function groupHash(inputs: List<QuoteRef>): uint32 {
+    let value = rowCount(inputs);
+    for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
+        const input: QuoteRef = rowAt(inputs, i);
+        value = hashPair(value, is<QuoteSlot>(input) ? hashPair(1, input.position) : hashPair(2, input.position));
+    }
+    return value;
+}
+
 function sameLiteral(left: Written, right: Written): boolean {
     const a = left.value;
     const b = right.value;
@@ -313,24 +371,37 @@ export class QuotedArguments {
     private names: PairIndex;
     private inputs: List<QuoteRef>;
     private groups: List<Quotes>;
+    private trees: PairIndex;
+    private tuples: PairIndex;
+    private sites: NodeList;
 
     constructor() {
         this.rows = new Quotations();
         this.names = new PairIndex();
         this.inputs = createList<QuoteRef>();
         this.groups = createList<Quotes>();
+        this.trees = new PairIndex();
+        this.tuples = new PairIndex();
+        this.sites = new IdList<Node>();
     }
 
     private canonical(this: mut<QuotedArguments>, next: QuotationId): QuotationId {
         const incoming: Quotation = this.rows.at(next);
-        for (let i: uint32 = 0; i < next.position; i += 1) {
-            const id = new Id<Quotation>(i);
+        const hash = treeHash(this.rows, incoming);
+        // The second key numbers unequal trees with the same hash.
+        let collision: uint32 = 0;
+        while (true) {
+            const prior = this.trees.insert(hash, collision, next.position);
+            if (prior === null) {
+                return next;
+            }
+            const id = new Id<Quotation>(prior);
             if (sameTree(this.rows, this.rows.at(id), incoming)) {
                 this.rows.truncate(next.position);
                 return id;
             }
+            collision += 1;
         }
-        return next;
     }
 
     intern(this: mut<QuotedArguments>, source: Quotations, id: QuotationId): QuotationId {
@@ -359,20 +430,38 @@ export class QuotedArguments {
         return true;
     }
 
-    pack(this: mut<QuotedArguments>, inputs: List<QuoteRef>): Quotes {
-        for (let i: uint32 = 0; i < rowCount(this.groups); i += 1) {
-            const group: Quotes = rowAt(this.groups, i);
-            if (this.matches(group, inputs)) {
-                return group;
-            }
+    pack(this: mut<QuotedArguments>, inputs: List<QuoteRef>, places: NodeList): Quotes {
+        const firstSite = this.sites.count();
+        for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
+            this.sites.append(places.at(i));
         }
-        const group = new Quotes(rowCount(this.inputs), rowCount(inputs));
+        const hash = groupHash(inputs);
+        let collision: uint32 = 0;
+        while (true) {
+            const prior = this.tuples.insert(hash, collision, rowCount(this.groups));
+            if (prior === null) {
+                break;
+            }
+            const group: Quotes = rowAt(this.groups, prior);
+            if (this.matches(group, inputs)) {
+                return new Quotes(group.first, group.count, firstSite);
+            }
+            collision += 1;
+        }
+        const group = new Quotes(rowCount(this.inputs), rowCount(inputs), firstSite);
         for (let i: uint32 = 0; i < group.count; i += 1) {
             const input: QuoteRef = rowAt(inputs, i);
             appendRow(this.inputs, input);
         }
         appendRow(this.groups, group);
         return group;
+    }
+
+    place(quotes: Quotes, position: uint32): NodeId {
+        if (position >= quotes.count) {
+            throw new Error("Missing quotation site");
+        }
+        return this.sites.at(quotes.firstSite + position);
     }
 
     at(quotes: Quotes, position: uint32): QuoteRef {
@@ -384,6 +473,7 @@ export class QuotedArguments {
 
     close(this: mut<QuotedArguments>, enclosing: Quotes | null, quotes: Quotes, map: ClosedTypes): Quotes {
         let inputs = createList<QuoteRef>();
+        let places = new IdList<Node>();
         for (let i: uint32 = 0; i < quotes.count; i += 1) {
             const source = this.at(quotes, i);
             if (is<QuoteSlot>(source)) {
@@ -391,11 +481,13 @@ export class QuotedArguments {
                     throw new Error("No enclosing quotation argument");
                 }
                 appendRow(inputs, this.at(enclosing, source.position));
+                places.append(this.place(enclosing, source.position));
             } else {
+                places.append(this.place(quotes, i));
                 const next = this.rows.close(source, map);
                 appendRow<QuoteRef>(inputs, this.canonical(next));
             }
         }
-        return this.pack(inputs);
+        return this.pack(inputs, places);
     }
 }

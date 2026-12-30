@@ -1,0 +1,232 @@
+{
+  "rules": [
+    {
+      "rule": "An operation may be promised on an element, on a concrete application or through an explicit input.",
+      "cases": [
+        {
+          "name": "bounds-on-elements",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 25
+            }
+          ]
+        },
+        {
+          "name": "bounded-method",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "applied-alias",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "through-an-interface",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "46|664"
+            }
+          ]
+        },
+        {
+          "name": "through-functions",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "46"
+            }
+          ]
+        },
+        {
+          "name": "two-type-parameters",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "46"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "For missing arithmetic bounds, identify the written operand and the operation. An element bound gives no operation on its container.",
+      "cases": [
+        {
+          "name": "applied-add",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 144,
+              "end": 145,
+              "actualSource": "F<T>",
+              "reason": "F<T> has no +. No bound here promises one."
+            }
+          ]
+        },
+        {
+          "name": "parameter-add",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 62,
+              "end": 63,
+              "actualSource": "T",
+              "reason": "T has no +. Add the bound Add."
+            }
+          ]
+        },
+        {
+          "name": "applied-subtract",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 144,
+              "end": 145,
+              "actualSource": "F<T>",
+              "reason": "F<T> has no -. No bound here promises one."
+            }
+          ]
+        },
+        {
+          "name": "parameter-subtract",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 62,
+              "end": 63,
+              "actualSource": "T",
+              "reason": "T has no -. Add the bound Subtract."
+            }
+          ]
+        },
+        {
+          "name": "applied-multiply",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 144,
+              "end": 145,
+              "actualSource": "F<T>",
+              "reason": "F<T> has no *. No bound here promises one."
+            }
+          ]
+        },
+        {
+          "name": "parameter-multiply",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 62,
+              "end": 63,
+              "actualSource": "T",
+              "reason": "T has no *. Add the bound Multiply."
+            }
+          ]
+        },
+        {
+          "name": "applied-divide",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 144,
+              "end": 145,
+              "actualSource": "F<T>",
+              "reason": "F<T> has no /. No bound here promises one."
+            }
+          ]
+        },
+        {
+          "name": "parameter-divide",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 62,
+              "end": 63,
+              "actualSource": "T",
+              "reason": "T has no /. Add the bound Divide."
+            }
+          ]
+        },
+        {
+          "name": "applied-remainder",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 144,
+              "end": 145,
+              "actualSource": "F<T>",
+              "reason": "F<T> has no %. No bound here promises one."
+            }
+          ]
+        },
+        {
+          "name": "parameter-remainder",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 62,
+              "end": 63,
+              "actualSource": "T",
+              "reason": "T has no %. Add the bound Remainder."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

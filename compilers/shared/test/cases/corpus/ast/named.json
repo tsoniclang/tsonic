@@ -318,6 +318,26 @@
               "gives": 4
             }
           ]
+        },
+        {
+          "name": "same-tree-second-place",
+          "graph": true,
+          "library": true,
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "use(predicate)",
+              "start": 337,
+              "end": 351,
+              "related": [
+                {
+                  "at": "value",
+                  "start": 196,
+                  "end": 201
+                }
+              ]
+            }
+          ]
         }
       ]
     }
