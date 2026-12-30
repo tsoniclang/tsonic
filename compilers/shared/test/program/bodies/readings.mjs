@@ -24,7 +24,7 @@ export async function compileBodyClient() {
     return { source: api, selection: withCaseDriver(api, caseFrame) };
 }
 
-function checked(api, content) {
+export function checked(api, content) {
     const project = projectOf({ ...content, ambient: { app: ["lang:all"] } });
     const result = api.checkSource(build(api, project));
     assert.deepEqual(result.diagnostics, []);

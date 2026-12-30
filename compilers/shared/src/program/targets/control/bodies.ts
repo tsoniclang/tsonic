@@ -51,7 +51,13 @@ export type Domain = Host | Device;
 
 export class Ordinary implements ImplicitlyCopyable {}
 
-export class Task implements ImplicitlyCopyable {}
+export class Task implements ImplicitlyCopyable {
+    readonly prefix: StatementRef | Point | null;
+
+    constructor(prefix: StatementRef | Point | null) {
+        this.prefix = prefix;
+    }
+}
 
 export class SequenceBody implements ImplicitlyCopyable {}
 
