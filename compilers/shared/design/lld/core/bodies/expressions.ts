@@ -291,7 +291,10 @@ export class Initializer<U> {
     readonly position: uint32;
     /** [lld] Value evaluated before installation. */
     readonly value: origins<U, value>;
-    /** [lld] Point at which the acquired prefix grows. */
+    /** [lld] Handoff to the receiver. A record field, including one from a spread, and a
+     * fixed array element install at Construct.complete. A leading list run installs together
+     * at its ArrayBuild. Later pushes and generated clone writes install individually.
+     */
     readonly install: Point;
 
     constructor(position: uint32, value: owned<U>, install: Point) {
@@ -358,7 +361,12 @@ export type ConstructionPart<U> = Initializer<U> | AppendRange<U> | FieldGroup<U
 export class Construct<U> {
     /** [lld] Storage under construction. */
     readonly receiver: BindingRef;
-    /** [lld] Ordered initializers and spread groups. */
+    /** [lld] Evaluate parts in order. Each saved part stays in its own binding until
+     * its group installs, including when a later evaluation fails or waits. After conversion
+     * the converted owner is the one that waits. A record spread takes its source once
+     * at acquisition. Its selected outputs wait for the record's assembly.
+     * A completed group belongs to the receiver through any later failing append.
+     */
     readonly parts: List<ConstructionPart<U>>;
     /** [lld] Point where the entire aggregate is available. */
     readonly complete: Point;

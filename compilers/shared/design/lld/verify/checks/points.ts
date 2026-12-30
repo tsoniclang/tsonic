@@ -80,6 +80,10 @@ import type { Verified } from "../../core/bodies/verified.js";
  * Verify each explicit departure against its own Leave. Match the
  * current return's staged write to the returned slot, including when
  * another path uses the same slot for its own return.
+ * Require each initializer and its operand to agree on installation. At a
+ * common assembly check the receiver and ordered proof inputs against the
+ * same point. For a record this is the field writes and the completion.
+ * A list range, later push or generated clone field keeps its own point.
  * A machine operation installing a
  * list part belongs to precisely that part’s Install point. An indexed
  * projection may invoke the machine length operation on one receiver
