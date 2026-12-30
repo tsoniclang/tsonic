@@ -21,6 +21,11 @@ export function newConstant(link: mut<Link>, program: Program, layout: Layout, i
     design();
 }
 
+/** [lld] A constant that is only read. All uses share one module object if it is built and has no observable end. Otherwise make a new value. */
+export function readConstant(link: mut<Link>, program: Program, layout: Layout, id: ConstantId): ExpressionId {
+    design();
+}
+
 export function writeConstant(link: mut<Link>, program: Program, layout: Layout, id: ConstantId): void {
     design();
 }

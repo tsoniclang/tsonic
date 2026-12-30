@@ -1,5 +1,5 @@
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import type { BindingRef } from "@core/bodies/structure";
 import type { Use } from "@program/targets/control/events";
@@ -39,6 +39,11 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
     design();
 }
 
+/** [lld] Whether the consumer has marked this use in Frame.direct with at least this value. */
+export function takes(frame: Frame, use: Use, what: uint32): boolean {
+    design();
+}
+
 /** [lld] Mark in Frame.direct for a consumer that takes the value of an operand whole. */
 export const takesValue: uint32 = 1;
 
@@ -51,7 +56,7 @@ function lentName(frame: mut<Frame>, source: Source, use: Use, value: Stored): S
 }
 
 /** [lld] Whether the consumer uses this copied or moved value at once and its type has no observable end. */
-function taken(frame: Frame, source: Source, use: Use, type: TypeId): boolean {
+function taken(frame: Frame, source: Source, use: Use, id: BindingRef): boolean {
     design();
 }
 

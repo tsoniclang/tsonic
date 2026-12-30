@@ -89,9 +89,9 @@ Declare a local without an initial value at its first store if that store is the
 
 An input with CopyValue access needs a copy only if the original or the copy can change while the other one is read. Pass the original to a direct host instance if all of these hold:
 
-1. The formal has `Storage.readOnlyInput` and the type has no observable end.
+1. The formal has `Storage.readOnlyInput` and the type has no observable end. The instance finishes before the call returns, so it is not the body of a task or a sequence.
 2. The value is read from a module constant whose loan does not escape, or from a local or an input of this body that is not captured and has no address, through fields and loans only.
-3. No other input of the call lends the same root for a change or takes it.
+3. No other input of the call lends the same root for a change or takes it. If the path leads through a loan, no other input is lent for a change or moved at all.
 4. Each later input is a literal, a read, a field, or a scalar operation or comparison of these. Such an input cannot change the original before the call.
 
 For `see(b.p)` write `see(b.p)`. For `both(p, change(p))` copy the first input.

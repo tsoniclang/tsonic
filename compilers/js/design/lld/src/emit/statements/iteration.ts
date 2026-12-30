@@ -1,4 +1,5 @@
 import type { Binding } from "../../tree/binding.js";
+import type { Variable } from "../../tree/statement.js";
 import type { Id } from "@base/identity/id";
 import type { Shape } from "../../layout/model/shape.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -70,8 +71,8 @@ export class Header implements ImplicitlyCopyable {
     readonly sequence: ExpressionId;
     /** [lld] Element binding for a native for-of loop. */
     readonly iterator: Id<Binding> | null;
-    /** [lld] Counter for indexed elements. */
-    readonly index: Id<Binding> | null;
+    /** [lld] Counter for indexed elements with its first value. */
+    readonly index: Variable | null;
     /** [lld] Indexed comparison, absent for an explicit advance. */
     readonly test: ExpressionId | null;
     /** [lld] True when the explicit advance owns exhaustion. */
@@ -81,7 +82,7 @@ export class Header implements ImplicitlyCopyable {
     constructor(
         sequence: ExpressionId,
         iterator: Id<Binding> | null,
-        index: Id<Binding> | null,
+        index: Variable | null,
         test: ExpressionId | null,
         controlled: boolean,
     ) {
@@ -92,5 +93,10 @@ export class Header implements ImplicitlyCopyable {
 /** [lld] For Cursor the source’s Use.save has initialized the cursor home. The selected advance reads it directly, with no extra source read. Use native iteration for compatible stable elements, scalars or producers. Otherwise emit the selected request and caller-supplied advance child at its loop position. */
 /** [lld] Use an explicit producer advance for a producer with request work or a selected close duty. This keeps next failure, exhaustion and early close distinct. Complete the cursor request after saving the whole returned value. At its supplied null test take exhaustion on null, otherwise deliver the selected item once. Exhaustion and abrupt close stay separate. */
 export function request(frame: mut<Frame>, source: Source, loop: Walk, collection: Stored): Header {
+    design();
+}
+
+/** [lld] Whether the variable of a native loop can be the item itself: no key, no change and no cell. */
+function plainItem(frame: Frame, source: Source, loop: Walk): boolean {
     design();
 }

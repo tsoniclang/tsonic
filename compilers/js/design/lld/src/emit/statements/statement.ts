@@ -26,7 +26,8 @@ import type {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import type { Point, StatementRef } from "@core/bodies/structure";
+import type { BindingRef, Point, StatementRef } from "@core/bodies/structure";
+import type { Statement, Variable } from "../../tree/statement.js";
 import type { uint32, mut } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
@@ -181,5 +182,25 @@ export function loopBody(
     body: StatementRef,
     onContinue: Point,
 ): void {
+    design();
+}
+
+/** [lld] The local of a declaration without a value if the next statement stores the whole of it. That store then declares it. */
+function declaredLater(frame: Frame, source: Source, id: StatementRef, next: StatementRef): BindingRef | null {
+    design();
+}
+
+/** [lld] Write the step of a loop into statements of their own. */
+function loopStep(frame: mut<Frame>, source: Source, node: Loop<Use>): IdList<Statement> {
+    design();
+}
+
+/** [lld] The step as the one expression of a header, or null if it needs statements. */
+function headerStep(frame: Frame, items: IdList<Statement>): ExpressionId | null {
+    design();
+}
+
+/** [lld] The declaration directly before a loop as the variable of its header. A closure must not capture it, because JavaScript gives each round a variable of its own. */
+function headerVariable(frame: Frame, source: Source, id: StatementRef, items: IdList<Statement>): Variable | null {
     design();
 }

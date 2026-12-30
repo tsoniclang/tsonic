@@ -1,7 +1,8 @@
-import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Cleanup, End } from "@program/targets/control/cleanup";
 /** [lld] Lend the selected body and native layout for one emission. */
 import { design } from "../../../design.js";
-import type { owned, borrow, uint32 } from "@platform/core";
+import type { owned, borrow, mut, uint32 } from "@platform/core";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { BindingRef } from "@core/bodies/structure";
 import type { Program } from "@program/rows/program";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
@@ -32,4 +33,14 @@ export class Source {
     ends(id: BindingRef): boolean {
         design();
     }
+}
+
+/** [lld] Note the binding whose value this step ends. */
+function mark(found: mut<Uint32Vector>, work: End): void {
+    design();
+}
+
+/** [lld] Collect the bindings with an end of a value from the ordered regions and the general actions. */
+function endings(cleanup: Cleanup, count: uint32): Uint32Vector {
+    design();
 }

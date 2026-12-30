@@ -574,7 +574,9 @@ export function writeTraversal(
     id: StatementRef,
     node: Traversal<Use, Suspension, ItemDelivery>,
 ): void {
-    const input = writeWhole(frame, source, node.source);
+    // A cursor stays in its home, because each step lends it again.
+    const cursor = is<Cursor<Use>>(node.protocol);
+    const input = cursor ? writeUse(frame, source, node.source) : writeWhole(frame, source, node.source);
     const explicit = node.close !== null && is<Cursor<Use>>(node.protocol);
     if (explicit) {
         frame.enter();

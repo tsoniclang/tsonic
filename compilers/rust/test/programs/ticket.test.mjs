@@ -14,12 +14,13 @@ function ticketWriter() {
     });
 }
 
-const imports = ["more", "check", "tick", "record"];
+const imports = ["more", "check", "tick", "record", "handles"];
 
 function emit(api, assembly, names) {
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkClass(options, "Ticket", "crate::provider::Ticket");
+    api.linkClass(options, "Executor", "crate::case_driver::Executor");
     const sites = api.externals(assembly.program);
     for (const name of names) {
         const site = sites.find(row => row.name === name);
@@ -43,7 +44,7 @@ use tsonic_runtime::task::Delivery;
 fn exercise(limit: u32, mode: &'static str, error: Option<&str>, expected: &[&str]) {
     prepare(limit, mode);
     let result = library::case_driver::finish(async {
-        let task = library::run(ticket())?;
+        let task = library::run(ticket(), &library::case_driver::Executor)?;
         if mode == "close" { return task.close(); }
         match task.wait().await {
             Delivery::Delivered(()) => Ok(()),
@@ -86,6 +87,18 @@ fn main() {
 }
 `;
 
+// The registration of a frame. This client polls the task itself, so both handles do nothing.
+function handles(project) {
+    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    const [, record, stop, wake] =
+        /pub struct (Record_\w+) \{\s*pub\(crate\) stop: (\S+),\s*pub\(crate\) wake: (\S+),/.exec(types);
+    return `
+pub fn handles() -> crate::tsonic_types::${record} {
+    crate::tsonic_types::${record} { stop: ${stop}::Plain(|_| Ok(())), wake: ${wake}::Plain(|| Ok(())) }
+}
+`;
+}
+
 const plainInput = `
 use tsonic_runtime::{Native, Owned, Release};
 
@@ -114,6 +127,6 @@ async function run(project, client, input) {
     const files = project.files.map(file =>
         file.path === "lib.rs" ? { ...file, text: file.text + "\npub mod provider;\n" } : file,
     );
-    files.push({ path: "provider.rs", text: provider + input });
+    files.push({ path: "provider.rs", text: provider + handles(project) + input });
     runClient({ ...project, files }, client, process.env.TSONIC_RUST_CASE_RELEASE === "1");
 }
