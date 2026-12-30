@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { Parameter } from "../../tree/type.js";
 import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "@platform/core";
 import { LoopHead, type Resume, type Statement } from "../../tree/statement.js";
 import { type List } from "@platform/list";
@@ -189,6 +190,18 @@ export class Frame {
     }
     /** [lld] Reserve a plain declaration or empty occupancy slot outside the choice and assign it at the selected arm's save. Use a direct binding outside choices. */
     saveOwner(this: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): void {
+        design();
+    }
+    /** [lld] The owner that the arm of a choice saves is lent, because the other arm lends its value. */
+    lendArm(this: mut<Frame>, owner: BindingRef): void {
+        design();
+    }
+    /** [lld] Whether the owner is such an arm. */
+    lentArm(owner: BindingRef): boolean {
+        design();
+    }
+    /** [lld] A name that stands before the outermost choice, whose arms give it its value. */
+    reserve(this: mut<Frame>, parameter: Parameter): void {
         design();
     }
     /** [lld] Emit the reserved declarations into the consuming block when leaving the outermost choice. */

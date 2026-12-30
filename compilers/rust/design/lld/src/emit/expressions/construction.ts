@@ -6,6 +6,7 @@
 import { design } from "../../../design.js";
 import type { Source } from "../frame/source.js";
 import { type mut } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { BindingRef } from "@core/bodies/structure";
 import type { IdList } from "@base/identity/list";
@@ -19,6 +20,20 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
 }
 /** [lld] At the selected completion, assign the assembled receiver once before entering the continuation. */
 export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: boolean): void {
+    design();
+}
+
+/** [lld]
+ * An item of a list literal waits in a name until all items are there.
+ */
+export function heldItem(frame: mut<Frame>, page: Source, element: TypeId, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld]
+ * The value is the binding itself that keeps this use. A part of a construction is then that owner and gets no second name.
+ */
+export function savedOwner(frame: Frame, use: Use, value: ExpressionId): boolean {
     design();
 }
 

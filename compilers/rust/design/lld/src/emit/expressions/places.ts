@@ -29,6 +29,13 @@ export function moduleConstant(frame: mut<Frame>, page: Source, key: Id<ModuleCo
     design();
 }
 
+/** [lld]
+ * A named number constant stays its own pattern of a match. Null for any other key, and for a constant whose loan escapes.
+ */
+export function namedConstant(frame: mut<Frame>, page: Source, key: Use): ExpressionId | null {
+    design();
+}
+
 /** [lld] The sole constructor of a Rust indexed place, shared by projection and saved-index paths.
  * Use the original selector once. The caller has consumed its own Bound or static proof. */
 export function indexedPlace(
