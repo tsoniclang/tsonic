@@ -16,6 +16,11 @@ export class Origins {
         design();
     }
 
+    /** [lld]
+     * Reject a store into a borrowed value if the loan or a cell on the way
+     * comes from that same borrowed container. Compare the nearest enclosing
+     * dereferences. Keep unrelated external backing and return checks distinct.
+     */
     admits(ledger: mut<Ledger>, call: Installation, place: Reached, cells: Cells, position: uint32): Admission {
         design();
     }

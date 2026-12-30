@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: The ledger of loans, reverse dependencies and the regions a place reaches
+ * On crossing an independent shared loan retain the extent of its origin.
+ * Keep that extent through projections and arm filtering, independently of
+ * permissions still required from an intervening variable.
  * Excludes: Deciding conflicts or making findings
  */
 
