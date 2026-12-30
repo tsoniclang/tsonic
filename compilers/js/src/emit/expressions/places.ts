@@ -109,7 +109,11 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stor
             loaded = represented(frame, source, source.body.binding(root).type, type, loaded);
         }
     }
-    return is<CopyValue>(use.access) ? new Stored(copied(frame.link, source.layout, type, loaded.value), null) : loaded;
+    // Nobody receives a discarded value, so it needs no copy of its own.
+    if (!is<CopyValue>(use.access) || (use.discarded && use.save === null)) {
+        return loaded;
+    }
+    return new Stored(copied(frame.link, source.layout, type, loaded.value), null);
 }
 
 export function represented(frame: mut<Frame>, source: Source, from: TypeId, target: TypeId, value: Stored): Stored {

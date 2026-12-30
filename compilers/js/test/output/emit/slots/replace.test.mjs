@@ -44,6 +44,8 @@ test("a discarded exchange writes the selected place once without reading it", a
         class Box { n: int32; constructor(n: int32) { this.n = n; } }
         export function unused(xs: mut<int32[]>, i: uint32): void { replace(xs[i], 3); }
         export function unusedField(x: mut<Box>, n: int32): void { replace(x.n, n + 1); }
+        class Link { next: uint32; hash: uint32; constructor(next: uint32, hash: uint32) { this.next = next; this.hash = hash; } }
+        export function unusedLink(xs: mut<Link[]>, i: uint32): void { replace(xs[i], new Link(4, 5)); }
         export function usedField(x: mut<Box>, n: int32): int32 { return replace(x.n, n); }
         class Log {
             n: int32;
@@ -52,6 +54,9 @@ test("a discarded exchange writes the selected place once without reading it", a
         }
         export function exchangeOwner(x: mut<Log>, next: owned<Log>): void { replace(x, move(next)); }
     `);
+    const links = [{ next: 1, hash: 2 }];
+    api.unusedLink([links], 0, 0);
+    assert.deepEqual({ ...links[0] }, { next: 4, hash: 5 });
     const events = [];
     const box = {
         get n() {
