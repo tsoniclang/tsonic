@@ -257,7 +257,10 @@ export class CallbackSupplier implements ImplicitlyCopyable {
     /** [lld] Ending its owned captures requires an executor, independently of invocation. */
     readonly endExecutor: boolean;
 
-    constructor(invocation: uint32, callExecutor: boolean, endExecutor: boolean) {
+    /** [lld] A retained local owner supplies this action's executor for invocation or cleanup. */
+    readonly ownerExecutor: boolean;
+
+    constructor(invocation: uint32, callExecutor: boolean, endExecutor: boolean, ownerExecutor: boolean) {
         design();
     }
 }
@@ -328,6 +331,15 @@ export class Invocation {
      * Never expose the private supplier source, operation or slot.
      */
     readonly suppliers: List<List<CallbackSupplier> | null>;
+
+    /** [lld]
+     * True if any selected supplier of this written input needs the live
+     * native owner's executor. Exclude the receiver. A plain input,
+     * receiver callback or worker never requests this convention.
+     */
+    ownerExecutor(input: uint32): boolean {
+        design();
+    }
 
     constructor(
         effects: owned<CallEffects>,
