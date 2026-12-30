@@ -19,6 +19,8 @@
  * constructor's parameter kinds and result kind in the overload shape, independently of labels.
  * Record the roles of every supplied argument that has a formal,
  * including a short prefix. Completion determines whether it suffices.
+ * An invalid argument syntax already has a kind diagnostic. Do not
+ * queue its application for a second domain check.
  * Excludes: deriving conformance, ranking overloads and committing trial substitutions
  */
 

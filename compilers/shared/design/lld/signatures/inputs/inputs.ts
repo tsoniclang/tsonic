@@ -183,7 +183,10 @@ export class HeaderInputs {
 
     // [lld] Reserve a task for an early callable type before a client can
     // [lld] read it. More inputs make it an ordinary pending task. Consume
-    // [lld] all layout-only tasks before exposing states to evaluation.
+    // [lld] all layout-only tasks before exposing states to evaluation,
+    // [lld] including dependencies on earlier completed tasks. A new
+    // [lld] consumer of a finished header reads it directly. Keep each
+    // [lld] unfinished dependency in order, including value questions.
     afterLayouts(position: uint32): HeaderId | null {
         design();
     }
