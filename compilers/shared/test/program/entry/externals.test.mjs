@@ -37,6 +37,7 @@ function compile(
         reason = null,
         linux = null,
         extra = null,
+        assembly = false,
         publicNative = false,
         executor = false,
         launch = false,
@@ -84,8 +85,35 @@ function compile(
         [],
     );
     assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.limit]));
-    return result.assembly?.program;
+    return assembly ? result.assembly : result.assembly?.program;
 }
+
+test("local retirement selects the owning executor per written argument and never starts a worker", () => {
+    const native = `export declare function wait():void;
+        export declare class Lease {
+            keep(this: owned<Lease>, key: int32, action: owned<once<() => void>>): void;
+        }`;
+    const prefix = 'import { Lease, wait } from "./native.ts"; ';
+    function retirement(executor, body, extra = "") {
+        const action = { executor, accepts: executor === "owner" ? "native" : "no", keeps: true, calls: ["later"] };
+        const named = [
+            { name: "wait", id: "wait", facts: { ...whole, executor: "caller" } },
+            { name: "Lease", id: "lease", facts: { category: "owner", release: "platform" } },
+            { name: "Lease.keep", id: "keep", facts: { ...whole, inputs: [{}, action] } },
+        ];
+        const entry = prefix + `export function run(a: owned<Lease>, b: owned<Lease>${extra}): void {
+            move(a).keep(1, () => {});
+            move(b).keep(2, ${body});
+        }`;
+        return api.retirement(compile(entry, { native, named, executor: true, assembly: true }));
+    }
+    assert.equal(retirement("owner", "() => wait()"), "PO");
+    assert.equal(retirement("owner", "() => {}"), "PP");
+    assert.equal(retirement("none", "() => {}"), "PP");
+    assert.match(retirement("none", "() => wait()"), /needs an executor/);
+    assert.match(retirement("none", '(): void => { throw new Error("end"); }'), /can fail.*executor/);
+    assert.match(retirement("owner", "move(action)", ", action: owned<once<() => void>>"), /unknown supplier/);
+});
 
 test("a mutable slice lends elements on each exit while a list can be replaced", () => {
     function writes(type, fails, input, refused = []) {

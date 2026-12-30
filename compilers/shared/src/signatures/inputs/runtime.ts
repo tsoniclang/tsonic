@@ -595,17 +595,21 @@ export function callbackContexts(types: Types, head: ExternalHead, item: Item): 
             return false;
         }
         const contract = types.at(type).contract;
-        if (fact.fresh ? contract === null || !contract.sends : head.receiver === null || !head.receiver.read()) {
+        if (fact.fresh && (contract === null || !contract.sends)) {
             return false;
         }
-        if (!contextFacts(item, slot, fact.fresh)) {
+        if (fact.owner === null && !fact.fresh && (head.receiver === null || !head.receiver.read())) {
+            return false;
+        }
+        if (!contextFacts(item, slot, fact)) {
             return false;
         }
     }
     return true;
 }
 
-function contextFacts(item: Item, slot: uint32, fresh: boolean): boolean {
+function contextFacts(item: Item, slot: uint32, context: CallbackExecutor): boolean {
+    const retained = context.fresh || context.owner !== null;
     let keeps = false;
     let accepts = false;
     let time = false;
@@ -617,20 +621,20 @@ function contextFacts(item: Item, slot: uint32, fresh: boolean): boolean {
         }
         const fact = row.fact;
         if (is<Keeps>(fact)) {
-            keeps = fact.possible === fresh;
+            keeps = fact.possible === retained;
         } else if (is<Accepts>(fact)) {
-            accepts = fact.errors && !fact.kernel && fact.passes !== fresh;
+            accepts = !fact.kernel && fact.errors === (context.owner ?? true) && fact.passes !== retained;
         } else if (is<CallTime>(fact)) {
             if (fact.same(calledForeign)) {
                 foreign = true;
-            } else if (fact.same(fresh ? calledLater : calledDuring)) {
+            } else if (fact.same(retained ? calledLater : calledDuring)) {
                 time = true;
             } else {
                 return false;
             }
         }
     }
-    return keeps && accepts && time && foreign === fresh;
+    return keeps && accepts && time && foreign === context.fresh;
 }
 
 export function runtimeEffects(key: RuntimeRole, effects: OperationRule, reenters: boolean | null): boolean {
