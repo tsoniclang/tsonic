@@ -1,0 +1,40 @@
+/** [lld]
+ * Owns: Native tags and selected conversions.
+ * Excludes: Inferring membership by testing source names.
+ */
+
+import type { Reading } from "../frame/source.js";
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { TypeTest } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
+import type { TypeId } from "@types/rows/type-rows";
+
+/** [lld] Compare the actual closed arm against the supplied identities. Equal cardinality does not prove membership. For a singleton evaluate the input for effects and give the constant membership result. A nullable sum checks presence against the requested alternatives. A tagged sum uses the native tag. For a Read of a binding narrowed by a preceding test, inspect the actual binding's representation. A field-based read view stores the original tag. Only the owner of a native Variant uses payload.isa. */
+export function test(reading: Reading, frame: mut<Frame>, node: TypeTest<Use>, value: ExpressionId, borrowed: boolean): ExpressionId {
+    design();
+}
+
+/** [lld] Repackage a selected alternative with the originating loan or transferred ownership. A read conversion of a placed arm lends directly from that place. Never initialize an owned temporary with a loan. */
+export function widen(
+    frame: mut<Frame>,
+    from: TypeId,
+    result: TypeId,
+    owned: boolean,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] At a typed boundary read the actual expression type and the selected formal or element type. When they differ and the destination is a sum, use the same native repacking as an explicit widening. Apply the selected destination mode. Lend an address-bearing arm from the evaluated place directly. A subscript or dereference remains a place even though Mojo cannot track a destructive move there. No stack copy may become a loan backing. The same rule applies at a cast, declaration, call and return. No overload or arm selection by names. For two field-based sums materialize a computed source read once and use readFields. A sum is never the tag of one of its arms. When a field sum narrows to one optional arm, forward the selected optional field itself, including absence. Never pass a field read to the runtime packed union helper. For a computed read view passed between field sums, give the source its selected read type at the normal input boundary before forwarding any optional fields. A pointer conversion inside nested Optional is not a permitted implicit conversion. No additional owner or copy is created. */
+export function unionInput(
+    frame: mut<Frame>,
+    source: TypeId,
+    target: TypeId,
+    owned: boolean,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}

@@ -1,9 +1,8 @@
-import { is, type mut } from "@platform/core";
+import type { mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { plainType } from "../../layout/shape.js";
 import { runtimeForget, runtimeTakefrom } from "../../runtime/catalog.js";
-import { type Expression, Member, Receiver, Reference } from "../../tree/expression.js";
 import { Evaluate } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { runtimeCall } from "../adapters/apply.js";
@@ -12,11 +11,7 @@ import type { Link } from "../frame/link.js";
 
 // Whether Mojo follows what is in the place: a variable, a field of one, or one of the object that a constructor makes.
 export function followed(tree: Tree, value: ExpressionId): boolean {
-    let row: Expression = tree.expressions.at(value);
-    while (is<Member>(row)) {
-        row = tree.expressions.at(row.value);
-    }
-    return is<Reference>(row) || is<Receiver>(row);
+    return tree.form(value).followed;
 }
 
 // A type whose values Mojo copies like numbers, so that it knows no move of them.

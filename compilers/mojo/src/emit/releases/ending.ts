@@ -137,7 +137,7 @@ export function releaseProducer(
     }
     const demanding = loan || loop !== null;
     const input = frameArgument(link, loop, demanding);
-    const inline = !demanding && link.layout.selected.driver.executor !== null;
+    const inline = !demanding && link.layout.selected.facts.driver.executor !== null;
     const close = link.common(inline ? closeInline : closeFrames);
     const dispatch = reference(link.tree, close);
     return method2(link.tree, value, "release", input, dispatch);
@@ -223,7 +223,7 @@ export class Endings {
         const pending = link.tree.bindings.add(new Binding("pending"));
         const error = link.runtimeType(runtimeFailure);
         const type = incoming === null ? link.typeOf1(intrinsicOptional, error) : error;
-        const initial = incoming ?? link.tree.expressions.add(absent);
+        const initial = incoming ?? link.tree.addExpression(absent);
         result.append(link.tree.addStatement(new Variable(pending, type, initial)));
         for (let position: uint32 = 0; position < this.statements.count(); position += 1) {
             const step = this.statements.at(position);
@@ -235,7 +235,7 @@ export class Endings {
             result.append(link.tree.addStatement(new Raise(last)));
             return move(result);
         }
-        const none = link.tree.expressions.add(absent);
+        const none = link.tree.addExpression(absent);
         const test = binary(link.tree, operatorIsNot, held, none);
         const again = reference(link.tree, pending);
         // Only the nonempty branch rethrows the pending error.
@@ -284,7 +284,7 @@ export function endField(
     type: TypeId,
     loop: ExpressionId | null,
 ): void {
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     const place = member(link.tree, self, name);
     const statement = fieldEnding(link, type, place, loop);
     const throws = link.layout.releasing.throws(type);
@@ -298,8 +298,7 @@ export function hooked(
     value: ExpressionId,
     loop: ExpressionId | null,
 ): ExpressionId {
-    const binding = link.instance(hook);
-    const callee = reference(link.tree, binding);
+    const method = link.names.methods.name(hook);
     let inputs = new IdList<Expression>();
     if (link.layout.looped(link.layout.bodies.instance(hook))) {
         if (loop === null) {
@@ -307,6 +306,12 @@ export function hooked(
         }
         inputs.append(loop);
     }
+    if (method !== null) {
+        const receiverMethod = member(link.tree, value, method);
+        return invoke(link.tree, receiverMethod, inputs);
+    }
+    const binding = link.instance(hook);
+    const callee = reference(link.tree, binding);
     inputs.append(value);
     return invoke(link.tree, callee, inputs);
 }

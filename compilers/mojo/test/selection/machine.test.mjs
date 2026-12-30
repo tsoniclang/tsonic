@@ -23,10 +23,10 @@ function checked(text, library, configure) {
     api.addRoot(project, "app", "main.ts");
     configure?.(project);
     const result = api.checkSource(project);
-    if (result.program === null) {
+    if (result.assembly === null) {
         throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
     }
-    return result.program;
+    return result.assembly;
 }
 
 test("the selected executor supplies the hidden input type and each closed carrier reuses its layout", () => {
@@ -34,20 +34,20 @@ test("the selected executor supplies the hidden input type and each closed carri
         "class Local { n: int32; constructor() { this.n = 1; } } export function run(x: Local): int32 { return x.n; }",
         true,
     );
-    api.addCarriers(program.types);
+    api.addCarriers(program.program.types);
     const options = api.createOptions();
     api.selectEntry(options, 0);
     const selected = api.selectionOf(program, options);
-    selected.driver.executor = api.firstInput(program, selected);
-    assert.equal(api.selectedInput(program, options, selected), true);
+    selected.facts.driver.executor = api.firstInput(program.program, selected);
+    assert.equal(api.selectedInput(program.program, options, selected), true);
 });
 
 test("the selected application wrapper enters once without constructing a second loop", () => {
     const program = checked("function pump(): void {} export function main(): void { pump(); }", false);
     const options = api.createOptions();
     const selected = api.selectionOf(program, options);
-    selected.driver.start = api.otherBody(program);
-    const { project, diagnostic } = api.selectedEmission(program, options, selected);
+    selected.facts.driver.start = api.otherBody(program.program);
+    const { project, diagnostic } = api.selectedEmission(program.program, options, selected);
     assert.equal(diagnostic, null, diagnostic?.message);
     const start = project.files.find(row => row.path === "start.mojo").text;
     assert.match(start, /import pump\b/);
@@ -125,8 +125,8 @@ for (const [kind, source] of [
         const program = integer
             ? checked(source, true)
             : checked('import { Address } from "./address"; ' + source, true, address);
-        const element = api.wordElement(program, kind === "generic");
-        api.addWord(program.types, element);
+        const element = api.wordElement(program.program, kind === "generic");
+        api.addWord(program.program.types, element);
         const options = api.createOptions();
         api.selectEntry(options, 0);
         const { project, diagnostic } = api.emitMojo(program, options);

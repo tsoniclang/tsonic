@@ -1,5 +1,4 @@
 import type { ImplicitlyCopyable } from "@platform/core";
-
 import {
     faultFile,
     slotsFile,
@@ -221,11 +220,9 @@ export const runtimeEndframe = new RuntimeName(frameFile, "endframe", false);
 export const runtimeReceived = new RuntimeName(frameFile, "received", false);
 export const runtimeArrived = new RuntimeName(frameFile, "arrived", false);
 export const runtimeTakeitem = new RuntimeName(frameFile, "takeitem", false);
+export const runtimeStartTask = new RuntimeName(frameFile, "start_task", false);
 export const runtimeTask = new RuntimeName(frameFile, "Task", false);
 export const runtimeAsyncSequence = new RuntimeName(frameFile, "AsyncSequence", false);
-export const runtimeWalking = new RuntimeName(producerFile, "Walking", false);
-export const runtimeWalk = new RuntimeName(producerFile, "walk", false);
-export const runtimeRequests = new RuntimeName(producerFile, "requests", false);
 export const runtimeNextnative = new RuntimeName(producerFile, "nextnative", false);
 export const runtimeEndnative = new RuntimeName(producerFile, "endnative", false);
 export const runtimeNextitem = new RuntimeName(frameFile, "nextitem", false);
@@ -259,3 +256,7 @@ export const runtimeDuplicate = new RuntimeName(listFile, "duplicate", false);
 
 export const runtimeCheckedscalar = new RuntimeName(faultFile, "checkedscalar", true);
 export const runtimeEnddetached = new RuntimeName(listFile, "enddetached", false);
+
+export const runtimeReadyTask = new RuntimeName(frameFile, "ready_task", false);
+export const runtimeFailedTask = new RuntimeName(frameFile, "failed_task", false);
+export const runtimeFreeframe = new RuntimeName(frameFile, "freeframe", false);

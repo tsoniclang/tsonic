@@ -1,0 +1,104 @@
+/** [lld]
+ * Owns: Prepared Mojo lvalues and observations.
+ * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.
+ */
+
+import type { Reading } from "../frame/source.js";
+import { design } from "../../../design.js";
+import type { mut, uint32 } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Location, Use } from "@program/targets/control/events";
+import type { BindingRef } from "@core/bodies/structure";
+import type { TypeId } from "@types/rows/type-rows";
+
+/** [lld] Address the evaluated root and path with their original saved selectors. The first Deref of a binding is represented by its exposed local. Later dereferences open the stored pointer at the selected member. Do not fetch contents or activate a later right. */
+export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] At observe choose a copy, move, loan or pure selection. Keep backing and reborrow permission even when the native expression is short. A CopyValue from a read parameter of sum type copies the payload through copiedArm. Copying a pointer-bearing read carrier would retain the wrong representation. Take a guarded occupant through Frame.kept including an enclosing Keep. Only an actual Lend may request packedLoan at the proved final offset. SelectOnly retains the original root and offset. By-value operations use the logical packed load. */
+export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. Store with heldAs and holding using the destination mode. Return the exposed native place, including when a guarded slot supplies the pointer. A whole loan is never wrapped in lend or subscripted. Fill an enclosing Keep in place without another declaration. Declare a local conditional container outside branch guards. Keep every fill and replacement in the selected arm. For a local initialized loan pointer use an inferred variable so Mojo tracks the initializer origin through projections and last use. A cell, conditional home, field or function signature supplies its own checked carrier type at the store or return. For a declared binding in a suspendable body reserve its lexical storage before the first write. A field, alias or existing reservation already has a home. Keep synthetic temporaries at the operation unless a selected guard or backing requires a wider home. */
+export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Address the typed location from its selected root and projections. */
+export function location(reading: Reading, frame: mut<Frame>, place: Location): ExpressionId {
+    design();
+}
+
+/** [lld] Use native field selection or indexed storage according to representation. Use storedField at a physical storage boundary. Continue a selected packed path with insideField or insideArray without loading intermediate aggregates. */
+export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Native representation before observing a use. Bindings, fields and call results follow their declared content. Casts and joins follow the selected input mode. Reading an owned place does not change its representation. */
+export function readCarrier(reading: Reading, use: Use): boolean {
+    design();
+}
+
+/** [lld] Declare an empty Keep for each owned local in Use.support whose backing has no earlier native home. The chosen branch fills that exact local and the loan remains valid through its shared handoff. Never compute support by scanning either branch. */
+export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
+    design();
+}
+
+/** [lld] Decide whether the native scalar name at an observation can also name its save. Only a direct Read of a nonmutable scalar binding, emitted as a native reference of exactly the saved type, qualifies. Reject a mutable loan, move, computed expression, projected place, cell, addressable backing, capture or retained home. Require an ordinary unguarded local save with no independent storage demand. Never search later siblings for possible writes. */
+function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, value: ExpressionId): boolean {
+    design();
+}
+
+/** [lld] For stableScalar bind the selected save directly to the native name. Keep all observation, conversion and handoff events. A mutable source still needs its snapshot before any later argument can change it. Preserve a copy or transfer supplied as the backing for a read. Use the supplied whole backing when separate, otherwise hold a fresh value in native storage before lending. Never turn an existing loan into a copy. When observing a computed owner for selection, transfer a named native temporary to the selected owning home exactly once. Leave source places and borrowed homes alone. Use loanBacking before placing a saved pointer in its own binding. Prepare a read sum in its declared representation before saving. A copied or moved operand uses the selected whole backing. Lend its owner before changing the set of read arms. */
+export function savedOperand(
+    reading: Reading,
+    frame: mut<Frame>,
+    use: Use,
+    id: BindingRef,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Reserve a single enclosing Keep once before the native alternatives using it. The same operation serves a loan backing and a selected pending result or error. For step-local declarations prepend empty storage in the native block of Binding.scope, outside the distinct guards that initialize and use it. A compiler-generated conditional backing can be released after the surrounding branch, so its empty container also belongs in the native routine prefix. */
+export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
+    design();
+}
+
+/** [lld] Give a newly produced loan its selected whole owned backing. Handle immediate loans with no saved alias and saved loans through the same operation. An original borrowed place keeps its identity. When a copied arm is backed by its wider sum, widen into that owner before borrowing its read view. Never assign an arm directly to a wider binding or wrap a view a second time. */
+export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Identify the selected owned home for a copied or moved read. Use the whole backing only when it is a separate binding with an empty path. The use and its consuming boundary must agree on its type. */
+export function backingOwner(reading: Reading, use: Use): BindingRef | null {
+    design();
+}
+
+/** [lld] Transfer one selected owner. Take a guarded root from its Keep, move a named value, or take from a projected location. Direct observations and consuming projections share this operation. A direct Read names its root even when the selected base of a consuming ArmValue has no separate Location. Use that root to take a guarded owner from Keep itself before consuming its arm. Taking through at() would leave a second occupied slot. Only a whole binding, never a field of that binding, can vacate the enclosing home. */
+export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Read the type of a sum in the selected save or whole backing. It has already received its arm at save time. The selected save may itself be a read carrier. */
+export function savedUnion(reading: Reading, use: Use): TypeId | null {
+    design();
+}
+
+/** [lld] Supply the actual native input type after observation to declarations, stores and returns. Use savedUnion when present, otherwise the expression type. */
+export function deliveredType(reading: Reading, use: Use): TypeId {
+    design();
+}
+
+/** [lld] After observation, a selected sum save determines the native carrier. A copy or move delivers an owner. Other accesses retain the original carrier. */
+export function deliveredRead(reading: Reading, use: Use): boolean {
+    design();
+}
+
+/** [lld] Lend an owner once at a read boundary. Preserve an existing read view. Declarations, stores, returns, conversions and direct call inputs all use this rule before unionInput. */
+export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}

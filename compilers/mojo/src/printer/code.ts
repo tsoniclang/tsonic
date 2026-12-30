@@ -277,12 +277,6 @@ export class Code {
     // Everything of a function after its name. A function of a struct has `self` first.
     routine(this: mut<Code>, routine: Routine, method: Method | null, nested: Capturing | null): void {
         const mark = this.text.names.enter();
-        const generic = routine.generic;
-        if (generic !== null) {
-            this.text.out.text("[");
-            this.parameter(generic);
-            this.text.out.text("]");
-        }
         this.text.out.text("(");
         if (method !== null) {
             this.text.names.receiver(true);
@@ -362,7 +356,7 @@ export class Code {
             const method = this.method(item, position);
             this.labels(method.routine);
             this.text.out.text("def ");
-            this.text.out.text(method.name);
+            identifier(this.text.out, method.name);
             this.routine(method.routine, method, null);
         }
         this.text.out.depth -= 1;
@@ -504,9 +498,14 @@ export class Code {
         }
         if (is<For>(row)) {
             const mark = this.text.names.enter();
-            this.declare(row.binding);
+            const binding = row.binding;
             this.text.out.text("for ");
-            this.name(row.binding);
+            if (binding === null) {
+                this.text.out.text("_");
+            } else {
+                this.declare(binding);
+                this.name(binding);
+            }
             this.text.out.text(" in ");
             this.expression(row.view, choiceStrength);
             this.text.out.text(":");
@@ -543,7 +542,6 @@ export class Code {
 
     // The value of `x = x + value`, or null.
     private update(row: Assign): Binary | null {
-        const target = this.tree.expressions.at(row.target);
         const value = this.tree.expressions.at(row.value);
         if (!is<Binary>(value) || !value.operator.updates) {
             return null;
@@ -552,11 +550,7 @@ export class Code {
         if (row.target.same(value.left)) {
             return value;
         }
-        if (!is<Reference>(target)) {
-            return null;
-        }
-        const left = this.tree.expressions.at(value.left);
-        return is<Reference>(left) && left.binding.same(target.binding) ? value : null;
+        return null;
     }
 
     private assign(this: mut<Code>, row: Assign): void {
@@ -589,8 +583,15 @@ export class Code {
         while (true) {
             this.expression(row.test, choiceStrength);
             this.text.out.text(":");
-            this.block(row.yes);
             const no = row.no;
+            if (no === null && row.yes.count === 1) {
+                const action = this.tree.statement(row.yes, 0);
+                if (is<Return>(action) || (is<Evaluate>(action) && action.used)) {
+                    this.text.out.text(" ");
+                    return this.statement(action);
+                }
+            }
+            this.block(row.yes);
             if (no === null) {
                 return;
             }

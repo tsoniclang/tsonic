@@ -1,0 +1,214 @@
+import { samePoint, BindingRef } from "@core/bodies/structure";
+import {
+    EndValue,
+    type OrderedEnd,
+    EndRange,
+    EndOffer,
+    ReleaseStorage,
+    type End,
+} from "@program/targets/control/cleanup";
+import { dispatched } from "../../layout/union.js";
+import { runtimeUnreached, runtimeTakefrom } from "../../runtime/catalog.js";
+import { Handler, Protect, Assign, If, Evaluate } from "../../tree/statement.js";
+import { reference, invoke0, member, method0, truth, take, unary, type ExpressionId } from "../frame/expression.js";
+import { followed, still, movedOut } from "../slots/moved.js";
+import type { Installation } from "../statements/stores.js";
+import { receiver, type Expression } from "../../tree/expression.js";
+import { Deref, type Guard, Location, type Change } from "@program/targets/control/events";
+import { runtimeCall } from "../adapters/apply.js";
+import { move, type borrow, is, Error, type uint32, type mut } from "@platform/core";
+import type { Reading } from "../frame/source.js";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import type { InstanceKey } from "@core/storage/key";
+import type { ConstantId } from "@core/storage/constant";
+import { rowAt, rowCount, type List } from "@platform/list";
+import { operatorNot } from "../../tree/operator.js";
+import { foreignCall } from "../adapters/foreign.js";
+import { location } from "../expressions/places.js";
+import { ending, hooked } from "../releases/ending.js";
+import { constantOperand } from "../values/constant.js";
+import type { Frame } from "../frame/frame.js";
+import type { SourceSite } from "@program/rows/program";
+
+export function writeEnd(
+    reading: Reading,
+    frame: mut<Frame>,
+    end: End,
+    site: SourceSite,
+    installation: Installation | null,
+): boolean {
+    if (is<ReleaseStorage>(end)) {
+        if (rowAt(frame.storage, end.binding.position).explicitEnd) {
+            const type = reading.body.binding(end.binding).type;
+            const held = frame.kept(end.binding);
+            const place = held ? frame.home(end.binding) : frame.local(end.binding);
+            const owner = held ? method0(frame.link.tree, place, "take") : movedOut(frame.link, type, place);
+            const action = ending(frame.link, type, owner, frame.loop);
+            frame.statement(move(action));
+        } else if (frame.kept(end.binding)) {
+            const home = frame.home(end.binding);
+            const drop = method0(frame.link.tree, home, "empty");
+            frame.statement(new Evaluate(drop, true));
+        }
+        return false;
+    }
+    if (is<EndRange>(end)) {
+        if (!frame.link.layout.releasing.has(end.element)) {
+            return false;
+        }
+        const removed = frame.removed;
+        if (removed === null || !samePoint(removed.at, end.bounds)) {
+            throw new Error("Missing release at the selected removal");
+        }
+        frame.statement(new Evaluate(removed.action, true));
+        return false;
+    }
+    if (is<EndOffer>(end)) {
+        if (!frame.link.layout.releasing.has(reading.body.binding(end.value).type)) {
+            return false;
+        }
+        const value = frame.local(end.value);
+        const type = reading.body.binding(end.value).type;
+        const given = movedOut(frame.link, type, value);
+        const action = ending(frame.link, type, given, frame.loop);
+        frame.statement(move(action));
+        return false;
+    }
+    if (end.hook === null && !frame.link.layout.releasing.has(end.type)) {
+        return false;
+    }
+    const root = end.value.root;
+    const outstanding = frame.outstanding;
+    if (
+        outstanding !== null &&
+        is<BindingRef>(root) &&
+        root.position === outstanding.position &&
+        rowCount(end.value.path) === 0
+    ) {
+        // _closechain took Head.inner before calling the parent step.
+        if (frame.link.layout.releasing.throws(end.type)) {
+            const self = frame.link.tree.addExpression(receiver);
+            const base = member(frame.link.tree, self, "base");
+            const head = member(frame.link.tree, base, "head");
+            const endChild = method0(frame.link.tree, head, "end_child");
+            frame.statement(new Evaluate(endChild, true));
+        }
+        return false;
+    }
+    const prepared = installation === null ? null : installation.place;
+    const pointer = installation === null ? null : installation.pointer;
+    const replacing =
+        prepared !== null &&
+        is<BindingRef>(root) &&
+        pointer !== null &&
+        pointer === root.position &&
+        rowCount(end.value.path) === 1 &&
+        is<Deref>(rowAt(end.value.path, 0));
+    const place = replacing && prepared !== null ? prepared : location(reading, frame, end.value);
+    const hook = end.hook;
+    if (hook !== null && !frame.link.layout.releasing.requiresPlan(end.type)) {
+        if (is<Id<InstanceKey>>(hook)) {
+            const call = hooked(frame.link, hook, place, frame.loop);
+            frame.statement(new Evaluate(call, true));
+        } else {
+            let values = new IdList<Expression>();
+            values.append(place);
+            const call = foreignCall(frame.link, frame.loop, hook, values);
+            frame.statement(new Evaluate(call, true));
+        }
+        return false;
+    }
+    let item: ExpressionId;
+    if (replacing) {
+        item = runtimeCall(frame.link, runtimeTakefrom, place);
+    } else if (is<BindingRef>(root) && rowCount(end.value.path) === 0 && frame.kept(root)) {
+        const home = frame.home(root);
+        item = method0(frame.link.tree, home, "take");
+    } else {
+        item = movedOut(frame.link, end.type, place);
+    }
+    const action = ending(frame.link, end.type, item, frame.loop);
+    frame.statement(move(action));
+    return replacing || (!followed(frame.link.tree, place) && !still(reading.program, end.type));
+}
+
+export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
+    let reads = new IdList<Expression>();
+    for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
+        const condition = rowAt(changes, i).unless;
+        if (condition !== null) {
+            const value = guard(frame, condition);
+            reads.append(frame.temporary(value, false));
+        }
+    }
+    let position: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
+        const change = rowAt(changes, i);
+        const target = guard(frame, change.guard);
+        const value = truth(frame.link.tree, change.value);
+        if (change.unless === null) {
+            frame.statement(new Assign(target, value));
+        } else {
+            const test = unary(frame.link.tree, operatorNot, reads.at(position));
+            position += 1;
+            frame.begin();
+            frame.statement(new Assign(target, value));
+            const body = frame.end();
+            frame.statement(new If(test, body, null));
+        }
+    }
+}
+
+export function guard(frame: Frame, flag: Guard): ExpressionId {
+    const known = frame.flags.lookup(flag.scope.position, flag.position);
+    if (known === null) {
+        throw new Error("Guard outside the active cleanup region");
+    }
+    return new Id<Expression>(known);
+}
+export function checkedValue(reading: Reading, frame: mut<Frame>, value: Location | ConstantId): ExpressionId {
+    if (is<Location>(value)) {
+        return location(reading, frame, value);
+    }
+    return constantOperand(frame.link, reading.program, value);
+}
+
+export function orderedEnd(
+    reading: Reading,
+    frame: mut<Frame>,
+    end: OrderedEnd,
+    installation: Installation | null,
+): void {
+    const work: borrow<End> = end.work;
+    const wider =
+        !end.fails &&
+        is<EndValue>(work) &&
+        work.hook === null &&
+        dispatched(reading.program.types.kind(work.type)) &&
+        frame.link.layout.releasing.throws(work.type);
+    if (!wider) {
+        writeEnd(reading, frame, work, end.site, installation);
+        return;
+    }
+    frame.begin();
+    writeEnd(reading, frame, work, end.site, installation);
+    const body = frame.end();
+    frame.begin();
+    const binding = frame.link.runtime(runtimeUnreached);
+    const stop = reference(frame.link.tree, binding);
+    const failed = invoke0(frame.link.tree, stop);
+    frame.statement(new Evaluate(failed, true));
+    const handler = frame.end();
+    frame.statement(new Protect(body, new Handler(null, handler), null));
+}
+
+export function sampled(frame: Frame, key: Guard): ExpressionId {
+    for (let i = rowCount(frame.samples); i !== 0; i -= 1) {
+        const snapshot = rowAt(frame.samples, i - 1);
+        if (snapshot.key.scope.position === key.scope.position && snapshot.key.position === key.position) {
+            return snapshot.value;
+        }
+    }
+    return guard(frame, key);
+}

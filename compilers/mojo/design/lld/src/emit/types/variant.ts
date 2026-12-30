@@ -1,0 +1,25 @@
+import { design } from "../../../design.js";
+import { Id } from "@base/identity/id";
+import { type mut } from "@platform/core";
+import { type TypeId } from "@types/rows/type-rows";
+import type { Block } from "../../tree/block.js";
+import { If } from "../../tree/statement.js";
+import { Type } from "../../tree/type.js";
+import { type ExpressionId } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+
+export function armBranch(link: mut<Link>, arm: TypeId, tag: ExpressionId, yes: Block, tail: If | null): If {
+    design();
+}
+
+export function writeUnion(link: mut<Link>, type: TypeId): void {
+    design();
+}
+
+export function writeScalarArm(link: mut<Link>, type: TypeId): void {
+    design();
+}
+
+export function deviceUnion(link: mut<Link>, type: TypeId): Id<Type> {
+    design();
+}

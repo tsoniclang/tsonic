@@ -58,10 +58,12 @@ test("both suspension shapes call the selected installer and preserve registrati
     api.addModule(project, "app", "entry.ts", Buffer.from(source));
     api.addRoot(project, "app", "entry.ts");
     caseApi.installCaseDriver(project, false, installer);
-    const { program, issue, limit, diagnostics } = api.checkSource(project);
-    assert.ok(program, JSON.stringify({ issue, limit, diagnostics }));
-    const root = api.programModules(program).findIndex(row => row.instance === "app" && row.module === "entry.ts");
-    const output = emit(program, root, ["direct", "questioned"]);
+    const { assembly, issue, limit, diagnostics } = api.checkSource(project);
+    assert.ok(assembly, JSON.stringify({ issue, limit, diagnostics }));
+    const root = api
+        .programModules(assembly.program)
+        .findIndex(row => row.instance === "app" && row.module === "entry.ts");
+    const output = emit(assembly, root, ["direct", "questioned"]);
     assert.equal(output.failed, undefined);
     const calls = [{ call: "direct", with: [true] }, { call: "direct", with: [false] }, { call: "questioned" }];
     const [results] = await runAll([{ name: "registration and stop", output, calls }]);

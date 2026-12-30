@@ -1,0 +1,22 @@
+/** [lld]
+ * Owns: String assembly.
+ * Excludes: Finding appends by tracking writes to a local.
+ */
+
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
+import type { TypeId } from "@types/rows/type-rows";
+
+/** [lld] Build the text from the prepared parts with shared formatting. Respect ownership and keep the observed prefix alive. */
+export function join(frame: mut<Frame>, parts: IdList<Expression>): ExpressionId {
+    design();
+}
+
+/** [lld] Format one typed interpolation operand using its scalar domain. */
+export function showPart(frame: mut<Frame>, type: TypeId, given: ExpressionId): ExpressionId {
+    design();
+}

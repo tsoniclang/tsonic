@@ -1,7 +1,8 @@
+import type { BodyList } from "@program/rows/body-list";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
+import type { SelectedKernels } from "@program/targets/control/select";
 import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { Body } from "@core/bodies/body";
-import { ClosureBuild, InterfaceBuild } from "@core/operations/build";
 import { CallableConstant, type Constant, type ConstantId } from "@core/storage/constant";
 import type {
     ClosureId,
@@ -13,12 +14,8 @@ import type {
     InstanceId,
     InstanceKey,
 } from "@core/storage/key";
-import type { Verified } from "@core/bodies/verified";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
-import type { HostInstances } from "./kernels.js";
 import type { OutputOrder } from "./exports.js";
 import type { TypeId } from "@types/rows/type-rows";
 
@@ -50,7 +47,7 @@ export class Callables {
     // Per interface. A positive number counts the concrete arms of a local read view.
     private readArms: Uint32Vector;
 
-    constructor(program: Program, order: OutputOrder, bodies: BodyList) {
+    constructor(program: Program, order: OutputOrder) {
         this.rows = createList<Callable>();
         this.heads = zeros(program.types.count());
         this.ends = zeros(program.types.count());
@@ -60,9 +57,26 @@ export class Callables {
         this.deliveries = zeros(program.deliveries());
         this.owners = zeros(program.deliveries());
         this.readArms = zeros(program.types.count());
-        for (let position: uint32 = 0; position < order.bodies.count(); position += 1) {
-            const code: borrow<Verified> = bodies.code(program, order.bodies.at(position));
-            this.body(program, code);
+        const bodies: borrow<BodyList> = order.selection.facts.bodies;
+        for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
+            const body = order.bodies.at(i);
+            if (body < bodies.instances) {
+                continue;
+            }
+            const id = new Id<ClosureKey>(body - bodies.instances);
+            this.add(program.closure(id).type, id);
+            this.closures.replace(id.position, rowCount(this.rows));
+        }
+        for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
+            const id = new Id<DeliveryKey>(i);
+            if (!order.selection.facts.index.delivery(id)) {
+                continue;
+            }
+            this.add(program.delivery(id).seen, id);
+            this.deliveries.replace(i, rowCount(this.rows));
+            if (order.selection.facts.index.ownsDelivery(id)) {
+                this.owners.replace(i, 1);
+            }
         }
         // Each selected delivery contributes once, after all its builds have supplied their access.
         for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
@@ -75,7 +89,7 @@ export class Callables {
             if (previous === 0xffff_ffff) {
                 continue;
             }
-            let reads = this.owners.at(position) === 0 && !order.selection.outside.gives(type);
+            let reads = this.owners.at(position) === 0 && !order.selection.facts.outside.gives(type);
             for (let i: uint32 = 0; reads && i < delivery.functions.count; i += 1) {
                 const id = program.at(delivery.functions, i);
                 const signature = program.instance(id).signature;
@@ -84,46 +98,27 @@ export class Callables {
             this.readArms.replace(type.position, reads ? previous + 1 : 0xffff_ffff);
         }
         for (let position: uint32 = 0; position < program.values(); position += 1) {
-            const constant = program.value(new Id<Constant>(position));
+            const key = new Id<Constant>(position);
+            if (!order.selection.facts.index.constant(key)) {
+                continue;
+            }
+            const constant = program.value(key);
             if (!is<CallableConstant>(constant)) {
                 continue;
             }
             const target = constant.target;
             if (
                 is<Id<InstanceKey>>(target) &&
-                !order.selection.index.body(bodies.instance(target)) &&
+                !order.selection.facts.index.body(bodies.instance(target)) &&
                 !program.kernels.deviceOnly(target.position)
             ) {
                 continue;
             }
-            if (is<Id<ExternalKey>>(target) && !order.selection.index.external(target)) {
+            if (is<Id<ExternalKey>>(target) && !order.selection.facts.index.external(target)) {
                 continue;
             }
             this.add(constant.type, target);
             this.constants.replace(position, rowCount(this.rows));
-        }
-    }
-
-    private body(this: mut<Callables>, program: Program, code: Verified): void {
-        const rows: borrow<Body> = code.body;
-        for (let point = code.nextReached(0); point !== null; point = code.nextReached(point.position + 1)) {
-            const operation = rows.row(point).operation;
-            if (is<ClosureBuild>(operation)) {
-                this.add(rows.slot(operation.result).type, operation.body);
-                this.closures.replace(operation.body.position, rowCount(this.rows));
-            }
-            if (!is<InterfaceBuild>(operation)) {
-                continue;
-            }
-            const id = operation.delivery;
-            if (operation.access.owned()) {
-                this.owners.replace(id.position, 1);
-            }
-            if (this.deliveries.at(id.position) !== 0) {
-                continue;
-            }
-            this.add(program.delivery(id).seen, id);
-            this.deliveries.replace(id.position, rowCount(this.rows));
         }
     }
 
@@ -170,7 +165,7 @@ export class Callables {
     }
 
     // Dispatch omits device-only code. Release still needs the environments at their original numbers.
-    called(program: Program, type: TypeId, hosts: HostInstances): List<Callable> {
+    called(program: Program, type: TypeId, selected: SelectedKernels): List<Callable> {
         let result = createList<Callable>();
         for (let link = this.heads.at(type.position); link !== 0; link = this.rest.at(link - 1)) {
             const row = rowAt(this.rows, link - 1);
@@ -180,7 +175,7 @@ export class Callables {
                 : is<Id<InstanceKey>>(target)
                   ? target.position
                   : null;
-            if (body !== null && (program.kernels.deviceOnly(body) || hosts.at(body, 0) !== null)) {
+            if (body !== null && (program.kernels.deviceOnly(body) || selected.hostInstance(body) !== null)) {
                 continue;
             }
             appendRow(result, row);

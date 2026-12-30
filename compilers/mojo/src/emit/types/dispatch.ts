@@ -1,3 +1,4 @@
+import { captureCount, endObject, environmentType, objectName } from "./environment.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -50,7 +51,6 @@ import { applied, applied2 } from "../adapters/apply.js";
 import { movedOut } from "../slots/moved.js";
 import { ending, structForm } from "../releases/ending.js";
 import { borrowsExecutor, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
-import { endObject, environmentType, objectName } from "./environment.js";
 import {
     binary,
     type ExpressionId,
@@ -146,7 +146,7 @@ class Dispatch {
 
     // self.code or self.object
     part(this: mut<Dispatch>, name: string): ExpressionId {
-        const self = this.link.tree.expressions.add(receiver);
+        const self = this.link.tree.addExpression(receiver);
         return member(this.link.tree, self, name);
     }
 
@@ -270,7 +270,7 @@ function calling(link: mut<Link>, type: TypeId): Method {
     const gives = resultOf(link, given);
     const inputs = link.program.types.parameterCount(type);
     const incoming = link.layout.outside.gives(type);
-    const rows = link.names.callables.called(link.program, type, link.names.variants);
+    const rows = link.names.callables.called(link.program, type, link.layout.selected.facts.kernels);
     let dispatch = new Dispatch(link);
     if (dispatch.link.layout.valueLooped(type)) {
         dispatch.takesLoop();
@@ -287,8 +287,9 @@ function calling(link: mut<Link>, type: TypeId): Method {
         let callee: Id<Binding> | null = null;
         if (is<Id<ClosureKey>>(target)) {
             const program: borrow<Program> = dispatch.link.program;
-            const captures = program.closure(target).code.body.captures.count;
-            const count = program.closure(target).code.body.inputs.count;
+            const closure = program.closure(target);
+            const captures = captureCount(dispatch.link, target);
+            const count = closure.signature.inputs.count;
             if (captures !== 0) {
                 const object = dispatch.part(objectName);
                 const form = environmentType(dispatch.link, target);
@@ -321,7 +322,7 @@ function calling(link: mut<Link>, type: TypeId): Method {
     } else if (rowCount(rows) === 0) {
         dispatch.nothing();
     }
-    const fails = dispatch.link.layout.selected.failures.value(type);
+    const fails = dispatch.link.layout.selected.facts.failures.value(type);
     return dispatch.finish("call", conventionRead, result, fails);
 }
 
@@ -389,19 +390,19 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         dispatch.incoming(type, memberName(position), consume, gives);
     }
     const requirement = dispatch.link.program.requirementAt(type, position);
-    const fails = dispatch.link.layout.selected.failures.requirement(requirement);
+    const fails = dispatch.link.layout.selected.facts.failures.requirement(requirement);
     return dispatch.finish(memberName(position), conventionRead, result, fails);
 }
 
 // The end of an environment or of an object in its block, or null if there is no block.
 function endOf(dispatch: mut<Dispatch>, target: ClosureId | InstanceId | DeliveryId | ExternalId): Statement | null {
     if (is<Id<ClosureKey>>(target)) {
-        if (!dispatch.link.layout.environments.block(target)) {
+        if (captureCount(dispatch.link, target) === 0) {
             return null;
         }
         const object = dispatch.part(objectName);
         const loop = dispatch.loop;
-        return endObject(dispatch.link, target, object, loop, false);
+        return endObject(dispatch.link, target, object, loop);
     }
     if (!is<Id<DeliveryKey>>(target) || !dispatch.link.names.callables.owns(target)) {
         return null;
@@ -471,7 +472,7 @@ function callbackEnd(link: mut<Link>, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
     let statements = new IdList<Statement>();
     if (link.layout.releasing.has(type)) {
-        const self = link.tree.expressions.add(receiver);
+        const self = link.tree.addExpression(receiver);
         const value = member(link.tree, self, "f");
         let given = new IdList<Expression>();
         const action = movedOut(link, type, value);

@@ -2,7 +2,7 @@
 from std.memory.alloc import unsafe_alloc
 from std.os import abort
 from std.sys import align_of, is_defined, size_of
-from .place import Change, Read, lend, lendmut
+from .place import Change, Interior, Read, _lendinterior, lend, lendmut
 
 comptime _checked = is_defined["TSONIC_CHECK_RAW"]()
 comptime _Live = List[Bool] if _checked else NoneType
@@ -143,15 +143,6 @@ def slideslots[T: Movable](mut block: Slots[T], to: UInt32, start: UInt32, count
             block.live[Int(new)] = True
 
 
-@fieldwise_init
-struct Interior[T: Movable](Movable, Deinitable where conforms_to(T, Deinitable)):
-    var value: Self.T
-
-    @always_inline
-    def opencell(deinit self) -> Self.T:
-        return self.value^
-
-
 @always_inline
 def exclusivecell[T: Movable](mut cell: Interior[T]) -> Pointer[T, Change]:
     return lendmut(cell.value)
@@ -159,8 +150,7 @@ def exclusivecell[T: Movable](mut cell: Interior[T]) -> Pointer[T, Change]:
 
 @always_inline
 def accesscell[T: Movable](ref cell: Interior[T]) -> Pointer[T, Change]:
-    # Raw authors must exclude conflicting grants to this one field.
-    return lendmut(cell.value)
+    return _lendinterior(cell)
 
 
 @always_inline

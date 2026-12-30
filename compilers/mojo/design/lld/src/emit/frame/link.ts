@@ -1,0 +1,168 @@
+/** [lld]
+ * Owns: Module bindings, native dependency requests and source locations.
+ * Excludes: Data flow or call selection.
+ */
+
+import { type DeviceVariant, KernelOutput } from "./kernel.js";
+import { design } from "../../../design.js";
+import { PairIndex } from "@base/identity/pair-index";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import type { ConstantId } from "@core/storage/constant";
+import type { ClosureId, InstanceId, ModuleConstantId } from "@core/storage/key";
+import type { borrow, mut, uint32 } from "@platform/core";
+import type { Program, SourceSite } from "@program/rows/program";
+import type { ModuleId } from "@source/project";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import type { Layout } from "../../layout/layout.js";
+import type { RuntimeName } from "../../runtime/catalog.js";
+import type { OutputNames } from "../../selection/names.js";
+import { Binding } from "../../tree/binding.js";
+import type { Expression } from "../../tree/expression.js";
+import type { Item } from "../../tree/item.js";
+import { Tree } from "../../tree/tree.js";
+import { Type, type TypeName } from "../../tree/type.js";
+
+export function placeText(program: Program, site: SourceSite): string {
+    design();
+}
+
+export class Link {
+    promotions: PairIndex;
+    tree: Tree;
+    gpu: KernelOutput;
+    /** [lld] A single live variant from entry to one feature leaf through its submission. Absent in ordinary host code. */
+    variant: DeviceVariant | null;
+    /** [lld] Require the leaf that owns provider, selected answers, native names and diagnostics. */
+    current(): borrow<DeviceVariant, this> {
+        design();
+    }
+    /** [lld] Restrict device ABI decisions to emission of that leaf's device routines. */
+    inDevice(): boolean {
+        design();
+    }
+
+    readonly test: boolean;
+    readonly program: borrow<Program, program>;
+    readonly layout: borrow<Layout, layout>;
+    readonly names: borrow<OutputNames, names>;
+    inside: boolean;
+    localAdapters: PairIndex;
+    admissions: PairIndex;
+    decodeBytes: Id<Binding> | null;
+    byteIndex: Id<Binding> | null;
+    bytePlace: Id<Binding> | null;
+    textSuffix: Id<Binding> | null;
+    textRange: Id<Binding> | null;
+    descriptors: IdList<TypeRow>;
+    /** [lld] Structural initializer requests made by this module, before Descriptors.collect. */
+    initializers: IdList<TypeRow>;
+
+    constructor(program: Program, layout: Layout, names: OutputNames, module: ModuleId | string, test: boolean) {
+        design();
+    }
+
+    item(this: mut<Link>, item: Item): void {
+        design();
+    }
+
+    runtime(this: mut<Link>, needed: RuntimeName): Id<Binding> {
+        design();
+    }
+
+    calls(value: Id<Expression>, called: RuntimeName): boolean {
+        design();
+    }
+
+    staticPlace(binding: Id<Binding>): boolean {
+        design();
+    }
+
+    deviceRoutine(this: mut<Link>, index: uint32): Id<Binding> {
+        design();
+    }
+
+    host(this: mut<Link>, index: uint32): Id<Binding> {
+        design();
+    }
+
+    instance(this: mut<Link>, id: InstanceId): Id<Binding> {
+        design();
+    }
+
+    closure(this: mut<Link>, id: ClosureId): Id<Binding> {
+        design();
+    }
+
+    environment(this: mut<Link>, id: ClosureId): Id<Binding> {
+        design();
+    }
+
+    frame(this: mut<Link>, body: uint32): Id<Binding> {
+        design();
+    }
+
+    frameAt(this: mut<Link>, position: uint32): Id<Binding> {
+        design();
+    }
+
+    constant(this: mut<Link>, id: ModuleConstantId): Id<Binding> {
+        design();
+    }
+
+    knownValue(id: ConstantId): Id<Binding> | null {
+        design();
+    }
+
+    value(this: mut<Link>, id: ConstantId): Id<Binding> {
+        design();
+    }
+
+    library(this: mut<Link>, module: string, name: string): Id<Binding> {
+        design();
+    }
+
+    common(this: mut<Link>, name: string): Id<Binding> {
+        design();
+    }
+
+    nativeRecord(this: mut<Link>, type: TypeId): Id<Binding> {
+        design();
+    }
+
+    struct(this: mut<Link>, type: TypeId): Id<Binding> {
+        design();
+    }
+
+    typeOf1(this: mut<Link>, name: TypeName, first: Id<Type>): Id<Type> {
+        design();
+    }
+
+    typeOf2(this: mut<Link>, name: TypeName, first: Id<Type>, second: Id<Type>): Id<Type> {
+        design();
+    }
+
+    plain(this: mut<Link>, name: TypeName): Id<Type> {
+        design();
+    }
+
+    knownType(id: TypeId, form: uint32): Id<Type> | null {
+        design();
+    }
+
+    setType(this: mut<Link>, id: TypeId, form: uint32, type: Id<Type>): void {
+        design();
+    }
+
+    runtimeType(this: mut<Link>, name: RuntimeName): Id<Type> {
+        design();
+    }
+
+    place(this: mut<Link>, origin: SourceSite): Id<Expression> {
+        design();
+    }
+
+    finish(this: mut<Link>): void {
+        design();
+    }
+}

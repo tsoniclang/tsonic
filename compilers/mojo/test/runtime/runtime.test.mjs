@@ -9,6 +9,36 @@ const folder = scratch("runtime"),
 cpSync("dist/mojo/tsonic_runtime", join(folder, "tsonic_runtime"), { recursive: true });
 cpSync("test/runtime", folder, { recursive: true });
 
+test("only an Interior grants raw access through the slots module", () => {
+    const path = join(folder, "cell.mojo");
+    writeFileSync(
+        path,
+        [
+            "from tsonic_runtime.slots import Interior, accesscell, inspectcell, exclusivecell",
+            "def main():",
+            "    var cell = Interior[UInt32](UInt32(11))",
+            "    accesscell(cell)[] += 2",
+            "    print(inspectcell(cell)[])",
+            "    exclusivecell(cell)[] += 4",
+            "    print(cell^.opencell())",
+        ].join("\n") + "\n",
+    );
+    const result = limited(buildMojo(path, options), []);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, "13\n17\n");
+    const invalid = join(folder, "notcell.mojo");
+    writeFileSync(
+        invalid,
+        [
+            "from tsonic_runtime.place import _lendinterior",
+            "def main():",
+            "    var n: UInt32 = 42",
+            "    _ = _lendinterior(n)",
+        ].join("\n") + "\n",
+    );
+    assert.throws(() => buildMojo(invalid, options), /invalid call to '_lendinterior'.*'UInt32'.*'Interior\[T\]'/);
+});
+
 test("an ordinary scalar cannot acquire interior write access", () => {
     const path = join(folder, "plain.mojo");
     writeFileSync(
@@ -62,7 +92,31 @@ if (process.platform === "darwin") {
 const threaded = ["claim.mojo", "scope.mojo"];
 
 // Each program tests one file and prints how much it checked. It ends with the code 1 after a wrong result.
-const builds = [{ name: "-O3", flags: ["-O3"] }, memoryCheck(), threadCheck()];
+// Mojo 1.3 std/memory/arc_pointer.mojo:89-99 pairs a release
+// decrement with an acquire fence on the last owner. TSan does not
+// model that fence. Match only that destructor for the completion cell
+// in claim and scope. A match hides the whole report, including a race
+// inside payload destruction, so outcome access must stay under the lock.
+function completionCheck() {
+    const check = threadCheck();
+    const file = join(folder, "completion.supp");
+    writeFileSync(file, "race:^std::memory::arc_pointer::ArcPointer::__deinit__(*tsonic_runtime::pool::_Completion\n");
+    const options = check.env?.TSAN_OPTIONS ?? process.env.TSAN_OPTIONS;
+    const flags = [options, "suppressions=" + file].filter(Boolean).join(":");
+    return { ...check, env: { ...check.env, TSAN_OPTIONS: flags } };
+}
+
+const completion = completionCheck();
+test("the completion checker still reports a racing write outside ArcPointer", () => {
+    const source = join(folder, "control.mojo");
+    cpSync("test/programs/loops/control.mojo", source);
+    const program = buildMojo(source, completion.flags);
+    const result = limited(program, ["race"], {}, completion);
+    assert.notEqual(result.code, 0);
+    assert.match(result.errors, /WARNING: ThreadSanitizer: data race/);
+});
+
+const builds = [{ name: "-O3", flags: ["-O3"] }, memoryCheck(), completion];
 for (const file of readdirSync("test/runtime")
     .filter(name => name.endsWith(".mojo"))
     .sort()) {
@@ -95,4 +149,35 @@ for (const file of readdirSync("test/runtime")
             assert.equal(code, 0, out + errors.slice(0, 4000));
         });
     }
+}
+
+for (const helper of ["lend", "lendmut", "objectof", "lendmaybe"]) {
+    test(helper + " tracks a field through the last access", () => {
+        const source = join(folder, "tracked-" + helper + ".mojo");
+        const module = helper === "objectof" ? "object" : "place";
+        const optional = helper === "lendmaybe";
+        const begin = [
+            "from tsonic_runtime." + module + " import " + helper + (optional ? ", takeoption" : ""),
+            "@fieldwise_init",
+            "struct Owner(Movable):",
+            optional ? "    var text: Optional[String]" : "    var text: String",
+            "def main():",
+            '    var owner = Owner(String("field"))',
+            "    var p = " + helper + "(owner.text)",
+        ];
+        const read = optional
+            ? "    print(takeoption(p^)[])"
+            : helper === "objectof"
+              ? "    print(p == p)"
+              : "    print(p[])";
+        const transfer = "    var moved = owner^";
+        const finish = "    print(moved.text)";
+        writeFileSync(source, [...begin, read, transfer, finish, ""].join("\n"));
+        buildMojo(source, options);
+        writeFileSync(source, [...begin, transfer, read, finish, ""].join("\n"));
+        assert.throws(
+            () => buildMojo(source, options),
+            /error: (?:use of uninitialized value 'owner'|value 'owner' cannot be consumed, because it is used later)/,
+        );
+    });
 }

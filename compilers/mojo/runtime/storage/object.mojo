@@ -6,10 +6,9 @@ from .place import Around, Change, Read
 
 
 @always_inline
-def objectof[T: AnyType](ref place: T) -> Pointer[NoneType, Read]:
-    """The address of an object without its type."""
-    # The dispatch table keeps the concrete type of this borrowed receiver.
-    return Pointer(to=place).unsafe_mut_cast[False]().unsafe_bitcast[NoneType]().unsafe_origin_cast[Read]()
+def objectof[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[NoneType, O]:
+    """Erase the receiver type and retain its origin."""
+    return Pointer(to=place).unsafe_bitcast[NoneType]()
 
 
 @always_inline

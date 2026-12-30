@@ -1,4 +1,3 @@
-// Part 5 §13. The same consuming job feeds the pool and the dedicated start.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
@@ -31,8 +30,10 @@ import { ending } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
 import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
 
+// Part 5 §13. The same consuming job feeds the pool and the dedicated start.
+
 function field(link: mut<Link>, name: string): ExpressionId {
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     return member(link.tree, self, name);
 }
 

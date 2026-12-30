@@ -1,9 +1,11 @@
-import type { Parameter } from "../tree/type.js";
-import { IdList } from "@base/identity/list";
+import { Host } from "@program/targets/control/bodies";
+import { siteOf } from "@program/targets/refusal";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+import { writeBody } from "./body.js";
 import { TextConstant } from "@core/storage/constant";
 import type { InstanceId, ModuleConstantId } from "@core/storage/key";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
-import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { kindCallable, kindChar, kindSequence, kindUnion } from "@types/domains/domains";
@@ -11,7 +13,6 @@ import { homeKept } from "../layout/constant.js";
 import type { Layout } from "../layout/layout.js";
 import { dispatched } from "../layout/union.js";
 import type { OutputModule } from "../selection/modules.js";
-import { framesModule } from "../selection/frames.js";
 import { typesModule } from "../selection/structs.js";
 import type { OutputNames } from "../selection/names.js";
 import { intrinsicStaticString } from "../tree/intrinsic.js";
@@ -20,13 +21,11 @@ import { AliasItem, ConstantItem, FunctionItem } from "../tree/item.js";
 import { Deprecation } from "../tree/routine.js";
 import { concat } from "../platform/format.js";
 import { Tree } from "../tree/tree.js";
-import { activation, frameOrigins } from "./types/activation.js";
 import { writeSubmissions } from "./adapters/kernel.js";
 import { writeClosure } from "./types/arrow.js";
 import { constantValue, writeMaker } from "./values/constant.js";
 import { writeDispatch } from "./types/dispatch.js";
 import { Link, placeText } from "./frame/link.js";
-import { instanceBody } from "./routine.js";
 import { writeFrames } from "./types/frames.js";
 import { writeSequence } from "./types/sequence.js";
 import { writeSteps } from "./releases/step.js";
@@ -35,37 +34,10 @@ import { valueType } from "./types/typing.js";
 import { writeScalarArm, writeUnion } from "./types/variant.js";
 
 function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: InstanceId): void {
-    const body = layout.bodies.instance(id);
-    const waits = link.names.frames.has(body);
-    for (let i: uint32 = 0; ; i += 1) {
-        const index = link.names.elements.at(id, i);
-        if (index === null) {
-            break;
-        }
-        const name = link.elementFunction(id, index);
-        const form = link.names.elements.form(index);
-        const code = instanceBody(link, program, layout, id, form);
-        link.item(new FunctionItem(name, code));
-    }
-    if (!link.names.elements.ordinary(id)) {
-        return;
-    }
-    for (let i: uint32 = 0; ; i += 1) {
-        const host = link.names.variants.at(body, i);
-        if (host === null && i !== 0) {
-            break;
-        }
-        link.gpu.host = host;
-        const name = host === null ? link.instance(id) : link.host(host);
-        const code = waits
-            ? activation(link, program, layout, body)
-            : instanceBody(link, program, layout, id, new IdList<Parameter>());
-        link.item(new FunctionItem(name, code));
-        if (host === null) {
-            break;
-        }
-    }
-    link.gpu.host = null;
+    const number = layout.bodies.instance(id);
+    const routine = writeBody(link, program, layout.selected, number, new Host());
+    const name = link.instance(id);
+    link.item(new FunctionItem(name, routine));
 }
 
 function writeConstant(link: mut<Link>, program: Program, id: ModuleConstantId): void {
@@ -91,7 +63,13 @@ export class Descriptors {
         this.needed = zeros(count);
     }
 
+    initializer(this: mut<Descriptors>, type: TypeId): void {
+        this.needed.replace(type.position, 1);
+    }
     collect(this: mut<Descriptors>, link: Link): void {
+        for (let i: uint32 = 0; i < link.initializers.count(); i += 1) {
+            this.initializer(link.initializers.at(i));
+        }
         for (let i: uint32 = 0; i < link.descriptors.count(); i += 1) {
             this.needed.replace(link.descriptors.at(i).position, 1);
         }
@@ -157,15 +135,6 @@ function finished(link: owned<Link>): Tree {
     return move(tree);
 }
 
-export function prepareFrames(program: Program, layout: Layout, names: mut<OutputNames>, test: boolean): void {
-    if (names.frames.count() === 0) {
-        return;
-    }
-    let link = new Link(program, layout, names, framesModule, test);
-    const origins = frameOrigins(link, program, layout);
-    names.frames.origins = move(origins);
-}
-
 // Writes one output module.
 export function emitModule(
     program: Program,
@@ -178,7 +147,7 @@ export function emitModule(
     let link = new Link(program, layout, names, module.module, descriptors.test);
     for (let i: uint32 = 0; i < module.aliases.count(); i += 1) {
         const row = program.attributes.at(module.aliases.at(i).position);
-        const location = placeText(program, row.subject);
+        const location = placeText(program, siteOf(program, row.subject));
         const subject = concat(concat(row.label, " at "), location);
         link.item(new Deprecation(i, subject, program.attributes.text(row)));
     }
@@ -193,7 +162,12 @@ export function emitModule(
         }
     }
     for (let position: uint32 = 0; position < module.closures.count(); position += 1) {
-        writeClosure(link, program, layout, module.closures.at(position));
+        const id = module.closures.at(position);
+        const index = layout.bodies.closure(id);
+        const routine = layout.selected.facts.index.body(index)
+            ? writeBody(link, program, layout.selected, index, new Host())
+            : null;
+        writeClosure(link, id, routine);
     }
     writeSubmissions(link, program, layout);
     descriptors.collect(link);

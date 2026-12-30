@@ -1,0 +1,195 @@
+import { type ImplicitlyCopyable, type borrow, Error, is, type uint32, type mut } from "@platform/core";
+import type { SourceSite } from "@program/rows/program";
+import { whichConstructor } from "../adapters/apply.js";
+import { member, invoke as invokeNative, reference, typeValue, type ExpressionId } from "../frame/expression.js";
+import type { Reading } from "../frame/source.js";
+import {
+    type Target,
+    type Submissions,
+    Device,
+    Callable,
+    DispatchSlot,
+    Forward,
+    type Expression as SelectedExpression,
+    type Invocation,
+} from "@program/targets/control/bodies";
+import type { Call } from "@core/bodies/expressions";
+import { type Activation, Immediate, type Use } from "@program/targets/control/events";
+import { foreignCall } from "../adapters/foreign.js";
+import { Id } from "@base/identity/id";
+import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
+import { MachineTarget } from "@core/operations/machine";
+import { rowCount, rowAt } from "@platform/list";
+import { prepareLibrary } from "../adapters/library.js";
+import { deviceCall } from "../adapters/device.js";
+import { machineCall } from "../operations/machine.js";
+import { cellInput, valueType } from "../types/typing.js";
+import { callResult, complete } from "../statements/exits.js";
+import { viewCall } from "../values/view.js";
+import { heldRead, holding, type Frame } from "../frame/frame.js";
+import { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
+
+export class PreparedCall implements ImplicitlyCopyable {
+    readonly target: ExpressionId | null;
+    readonly callee: ExpressionId | null;
+    readonly site: SourceSite;
+    readonly diagnostic: string | null;
+    constructor(target: ExpressionId | null, callee: ExpressionId | null, site: SourceSite, diagnostic: string | null) {
+        this.target = target;
+        this.callee = callee;
+        this.site = site;
+        this.diagnostic = diagnostic;
+    }
+}
+
+export function prepareCall(
+    callee: ExpressionId | null,
+    frame: mut<Frame>,
+    expression: SelectedExpression,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): ExpressionId | null {
+    const invocation: borrow<Invocation> = call.target;
+    const target: borrow<Target> = invocation.target;
+    const specialized: borrow<Forward | Submissions | null> = expression.kernel;
+    if (is<MachineTarget>(target) || is<Device>(invocation.domain) || is<DispatchSlot>(target)) {
+        return null;
+    }
+    if (is<Id<ExternalKey>>(target)) {
+        prepareLibrary(frame, values, target, expression);
+        return null;
+    }
+    if (specialized !== null && is<Forward>(specialized)) {
+        const name = frame.link.host(specialized.number);
+        return reference(frame.link.tree, name);
+    }
+    if (is<Id<InstanceKey>>(target)) {
+        const built = frame.link.names.constructors.type(target);
+        if (built !== null) {
+            const type = valueType(frame.link, built);
+            return typeValue(frame.link.tree, type);
+        }
+        const method = frame.link.names.methods.name(target);
+        if (method !== null) {
+            return member(frame.link.tree, values.at(0), method);
+        }
+        const binding = frame.link.instance(target);
+        return reference(frame.link.tree, binding);
+    }
+    if (is<Id<ClosureKey>>(target)) {
+        const binding = frame.link.closure(target);
+        return reference(frame.link.tree, binding);
+    }
+    if (is<Callable>(target)) {
+        if (callee === null) {
+            throw new Error("Missing evaluated callable");
+        }
+        return callee;
+    }
+    throw new Error("Missing invocation adapter");
+}
+
+export function handoff(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): void {
+    const callee: borrow<Use | null> = call.callee;
+    const receiver: borrow<Use | null> = call.receiver;
+    if (callee !== null) {
+        activate(reading, frame, callee);
+    }
+    if (receiver !== null) {
+        activate(reading, frame, receiver);
+    }
+    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
+        activate(reading, frame, rowAt(call.inputs, i));
+    }
+    complete(reading, frame, call.handoff);
+}
+
+export function invoke(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    prepared: PreparedCall,
+    values: IdList<Expression>,
+): ExpressionId | null {
+    const invocation: borrow<Invocation> = call.target;
+    const chosen: borrow<Target> = invocation.target;
+    let result: ExpressionId | null = null;
+    if (is<MachineTarget>(chosen)) {
+        result = machineCall(frame, call, values, chosen, prepared.site);
+    } else if (is<Device>(invocation.domain)) {
+        result = deviceCall(frame, invocation, values, prepared);
+    } else if (is<Id<ExternalKey>>(chosen)) {
+        result = foreignCall(frame.link, frame.loop, chosen, values);
+    } else {
+        let args = new IdList<Expression>();
+        const receiver: borrow<Use | null> = call.receiver;
+        const localMethod = is<Id<InstanceKey>>(chosen) && frame.link.names.methods.name(chosen) !== null;
+        const start: uint32 = receiver !== null || localMethod ? 1 : 0;
+        if (is<Id<InstanceKey>>(chosen) && frame.link.names.constructors.type(chosen) !== null) {
+            const number = frame.link.names.constructors.number(chosen);
+            if (number !== 0) {
+                args.append(whichConstructor(frame.link, number));
+            }
+        }
+        if (invocation.requiresExecutor) {
+            const loop = frame.loop;
+            if (loop === null) {
+                throw new Error("Missing selected executor");
+            }
+            args.append(loop);
+        }
+        if (receiver !== null && !localMethod) {
+            args.append(values.at(0));
+        }
+        for (let i = start; i < values.count(); i += 1) {
+            args.append(values.at(i));
+        }
+        if (is<DispatchSlot>(chosen)) {
+            result = viewCall(frame, invocation, args, chosen);
+        } else {
+            const target = prepared.target;
+            if (target === null) {
+                throw new Error("Direct call without a prepared callee");
+            }
+            const callable = is<Callable>(chosen) ? member(frame.link.tree, target, "call") : target;
+            result = invokeNative(frame.link.tree, callable, args);
+        }
+    }
+    return callResult(reading, frame, call.invoke, result, invocation.fails);
+}
+
+function activate(reading: Reading, frame: mut<Frame>, input: Use): void {
+    const right: borrow<Activation | null> = input.activation;
+    if (right !== null && !is<Immediate>(right)) {
+        complete(reading, frame, input.handoff);
+    }
+}
+
+export function callInput(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    input: Use,
+    value: ExpressionId,
+): ExpressionId {
+    const target: borrow<Target> = call.target.target;
+    if (is<Device>(call.target.domain) || is<MachineTarget>(target) || is<Id<ExternalKey>>(target)) {
+        return value;
+    }
+    const receiver: borrow<Use | null> = call.receiver;
+    if (
+        receiver !== null &&
+        receiver.expression.position === input.expression.position &&
+        (is<DispatchSlot>(target) || (is<Id<InstanceKey>>(target) && frame.link.names.methods.name(target) !== null))
+    ) {
+        return value;
+    }
+    const type = reading.body.expression(input.expression).type;
+    return cellInput(frame.link, type, input.mode) ? holding(frame.link, value, heldRead) : value;
+}

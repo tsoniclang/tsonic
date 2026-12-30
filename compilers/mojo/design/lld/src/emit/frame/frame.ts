@@ -1,0 +1,312 @@
+/** [lld]
+ * Owns: The native routine, current block and named joins under construction.
+ * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
+ */
+
+import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Emission, SelectedBody } from "@program/targets/control/bodies";
+import type { Event, Guard } from "@program/targets/control/events";
+import type { StatementRef, ScopeRef, BindingRef, Point } from "@core/bodies/structure";
+import { createList, type List } from "@platform/list";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
+import { design } from "../../../design.js";
+import type { borrow, mut, owned, uint32, ImplicitlyCopyable } from "@platform/core";
+import type { Block } from "../../tree/block.js";
+import type { Statement } from "../../tree/statement.js";
+import type { PackedValue } from "../values/packed.js";
+import type { Home } from "./bindings.js";
+import type { ExpressionId } from "./expression.js";
+import type { Link } from "./link.js";
+import type { Id } from "@base/identity/id";
+import type { PairIndex } from "@base/identity/pair-index";
+import type { ConstantId } from "@core/storage/constant";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import type { Binding } from "../../tree/binding.js";
+import type { Type } from "../../tree/type.js";
+
+/** [lld] One host or device activation. Each generated frame owns its output independently. */
+export class Frame {
+    /** [lld] Retain the native root, byte offset and whole storage type for a packed load by its unique native expression id. Only projection and assignment use this local address information. */
+    packedValue(this: mut<Frame>, path: PackedValue): ExpressionId {
+        design();
+    }
+
+    /** [lld] A saved logical value or a different read has no association with the packed address of a prior operand. */
+    packed(this: Frame, value: ExpressionId): PackedValue | null {
+        design();
+    }
+
+    /** [lld] Reserve a per-step Bool initially false. Assign the source condition at its position, before sealing that segment. A resumption chooses its arm by label without evaluating or reading the source again. */
+    choice(this: mut<Frame>, test: ExpressionId): ExpressionId {
+        design();
+    }
+
+    /** [lld] One independent obligation record from this selected body. Only the operation implementing an outcome records it. */
+    emission: Emission;
+    /** [lld] The root scope whose ordered ends are emitted once in driver close for a suspended body or in nested native finalizers for a synchronous body. Null when each entry emits its own work. */
+    terminal: ScopeRef | null;
+    /** [lld] Kernel position belongs to the individual device routine input, never the module or variant. */
+    position: ExpressionId | null;
+    /** [lld] Checked access to the current device position. */
+    at(): ExpressionId {
+        design();
+    }
+
+    /** [lld] Module tree, names and actual native dependencies. */
+    link: mut<Link, link>;
+    /** [lld] Sole source of executable nodes and event answers. */
+    readonly body: borrow<SelectedBody, body>;
+    /** [lld] Preselected representation in binding order. This writer state is used even when no native activation is emitted. */
+    readonly storage: List<Home>;
+
+    /** [lld] Selected waiting and closing context for this native arm. */
+    context: ActiveRow | null;
+    /** [lld] Current suspended finalizer destination, distinct from the context inside its suite. */
+    route: FinalRoute | null;
+    /** [lld] Lexical selector for distinct native fallthrough cleanup groups. The native suite retains its own transfer. */
+    nativeRoutes: List<FinalRoute>;
+    /** [lld] The native release expression prepared for the current call's EndRange. Never persists across calls. */
+    removed: RemovedRange | null;
+    /** [lld] Use Event.index against the named entry row for a different phase. Keep exact indices local to the published event. */
+    contextAt(event: Event): uint32 {
+        design();
+    }
+    /** [lld] Report whether the emitted block ends with an if lacking an else. This is a native syntax property only. */
+    trailingIf(): boolean {
+        design();
+    }
+    /** [lld] Count native resume labels allocated so far, for routing into a child without inspecting the source a second time. */
+    mark(): uint32 {
+        design();
+    }
+    /** [lld] End a region that already tests all its own entry labels. Start the next segment at the following instruction. */
+    seal(this: mut<Frame>): void {
+        design();
+    }
+    /** [lld] Begin an empty root block and reserve names for shared cleanup and resume joins. Open body.emission(cleanup) against the very same projected entries as the writer. Shared supplies the sequential completion credit. */
+    constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>, cleanup: Cleanup) {
+        design();
+    }
+    /** [lld] Register the enclosing native block of the selected source scope at sequence entry. Nested scopes can share a block. Only suspendable bodies need this correspondence. */
+    enter(this: mut<Frame>, scope: ScopeRef): void {
+        design();
+    }
+    /** [lld] Put empty step-local storage in the lexical block containing its declared scope, before its first dispatch guard. Keep generated backing storage in the routine prefix. The selected binding identity distinguishes shadowed names. Flush declarations once on block exit. */
+    prepend(this: mut<Frame>, id: BindingRef, value: owned<Statement>): void {
+        design();
+    }
+    /** [lld] Append to the current native block without moving child effects to the parent. */
+    statement(this: mut<Frame>, value: owned<Statement>): void {
+        design();
+    }
+    /** [lld] Allocate or read the native home. Keep authored spelling and case, quoting reserved words. */
+    local(this: mut<Frame>, id: BindingRef): ExpressionId {
+        design();
+    }
+    /** [lld] Name the destination within this activation by point identity and context. */
+    destination(this: mut<Frame>, point: Point, context: uint32): uint32 {
+        design();
+    }
+    /** [lld] Seal the open native prefix at a suspension or recurrent entry. Only fresh execution and the immediately preceding selected delivery can enter it. The next prefix starts at the supplied resume label. When the prefix contains only a one-sided native if, join its test to the entry guard with short-circuit and. The entry guard stays first and the body stays conditional. */
+    segment(this: mut<Frame>, state: ExpressionId, next: uint32): void {
+        design();
+    }
+    /** [lld] Save the enclosing block while emitting a conditional child. */
+    begin(this: mut<Frame>): void {
+        design();
+    }
+    /** [lld] Seal the current native block and restore the enclosing block. Retire the reservations and names created in this block when it closes. If a finalizer appears on several exit paths each emitted copy must have its own local declarations. Routine prefixes, frame fields and outer scopes retain their storage. */
+    end(this: mut<Frame>): Block {
+        design();
+    }
+
+    /** [lld] Guard names keyed by scope and flag. */
+    flags: PairIndex;
+
+    /** [lld] Stack of guard snapshots. Nested failure entries can sample the same flag independently. */
+    samples: List<Snapshot>;
+    /** [lld] Active native loops in lexical order. Store only transfers crossing each actual boundary. */
+    loops: List<LoopBoundary>;
+
+    /** [lld] Native executor supplied by the selected signature. */
+    loop: ExpressionId | null;
+
+    /** [lld] Native scalar destination during a synchronous protected suite that ends with a return. Clear before rendering its finalizer so a new transfer supersedes the pending return. */
+    pendingReturn: ReturnSlot | null;
+
+    /** [lld] A native alias requested while writing the current body. Only decides whether a native iteration binder has a spelling. Never use for source liveness or release. */
+    aliasesUsed: Uint32Vector;
+
+    /** [lld] Environment input of the active closure. */
+    environment: ExpressionId | null;
+
+    /** [lld] An input initializer or a native field access requests a field at this binding position. Runtime-owned child and offer storage do not request duplicate slots. */
+    fields: Uint32Vector;
+
+    /** [lld] During the paused close, Resumption.outstanding denotes the child already consumed by the runtime close chain. */
+    outstanding: BindingRef | null;
+
+    /** [lld] Native Keep locals reserved before alternatives for the selected result's backing roots. Only describes emitted storage. */
+    outer: Uint32Vector;
+
+    /** [lld] Reserve native storage for an as yet unnamed local. Inputs, aliases, activation fields and previously allocated locals already have homes. */
+    reserve(this: mut<Frame>, id: BindingRef): boolean {
+        design();
+    }
+
+    /** [lld] One check for Keep access, whether selected as guarded storage or already declared in the enclosing block for a branch result. A capture alias with Storage.movesOutOfCapture names the cell in the environment itself. Use the same at, take and fill as for other guarded owners. All other aliases are exposed native operands. */
+    kept(id: BindingRef): boolean {
+        design();
+    }
+
+    /** [lld] Allocate a unique output name once per binding. */
+    name(this: mut<Frame>, id: BindingRef): Id<Binding> {
+        design();
+    }
+
+    /** [lld] Associate the selected binding with an existing native operand. */
+    bind(this: mut<Frame>, id: BindingRef, value: ExpressionId): void {
+        design();
+    }
+
+    /** [lld] Address local or activation storage according to the selected home. Use concreteField to name parameterized activation fields with the origin arguments of the wrapper. */
+    home(this: mut<Frame>, id: BindingRef): ExpressionId {
+        design();
+    }
+
+    /** [lld] Evaluate once at this point, preserving a loan when requested. */
+    temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
+        design();
+    }
+
+    /** [lld] Give an addressable constant a stable home. */
+    constantPlace(this: mut<Frame>, id: ConstantId, type: Id<Type>, value: ExpressionId): ExpressionId {
+        design();
+    }
+}
+
+/** [lld] Spell the positional field of a native aggregate. */
+export function fieldName(position: uint32): string {
+    design();
+}
+
+/** [lld] Native carrier for the selected passing mode. */
+class Held implements ImplicitlyCopyable {
+    readonly label: string;
+
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: Held): boolean {
+        design();
+    }
+}
+
+export type { Held };
+
+/** [lld] Direct value or projected register address. */
+export const heldValue = new Held("value");
+
+/** [lld] Immutable native loan. */
+export const heldRead = new Held("read");
+
+/** [lld] Mutable native loan. */
+export const heldChange = new Held("change");
+
+/** [lld] Choose the native carrier from mode, layout and device register form. */
+export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
+    design();
+}
+
+/** [lld] Read NativeForm.projection. Reuse a projected pointer only with equal loan mode. Otherwise form the required carrier. The helper result has the original origin. Reuse an existing matching projection without reborrowing it through a wildcard. */
+export function holding(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
+    design();
+}
+
+/** [lld] The inverse of holding. Read a stored pointer at the native use site, retaining its identity and mutability in the projection. Whole loans are already the value. Native parameters that bind a place directly need no conversion. */
+export function exposed(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
+    design();
+}
+
+/** [lld] A flag read at a single entry. The innermost active entry shadows outer readings of the same guard. */
+export class Snapshot implements ImplicitlyCopyable {
+    readonly key: Guard;
+    readonly value: ExpressionId;
+    constructor(key: Guard, value: ExpressionId) {
+        this.key = key;
+        this.value = value;
+    }
+}
+
+/** [lld] The selected loop reference and whether the transfer reaches its continue point. */
+export class Crossing implements ImplicitlyCopyable {
+    readonly loop: StatementRef;
+    readonly again: boolean;
+    constructor(loop: StatementRef, again: boolean) {
+        this.loop = loop;
+        this.again = again;
+    }
+}
+
+/** [lld] Native innermost loop. A nonzero signal selects one crossing by its one-based position. No signal or test is emitted for local jumps alone. */
+export class LoopBoundary {
+    readonly loop: StatementRef;
+    readonly signal: Id<Binding>;
+    crossings: List<Crossing>;
+    constructor(loop: StatementRef, signal: Id<Binding>) {
+        this.loop = loop;
+        this.signal = signal;
+        this.crossings = createList<Crossing>();
+    }
+}
+
+/** [lld] Native result for a protected scalar return. A sole return needs only a local. Multiple statements use the protected statement identity for a single-pass native loop and the existing loop transfer machinery. */
+export class ReturnSlot implements ImplicitlyCopyable {
+    readonly value: ExpressionId;
+    readonly boundary: StatementRef | null;
+    constructor(value: ExpressionId, boundary: StatementRef | null) {
+        design();
+    }
+}
+
+/** [lld] A shared event and the exact outcome selected there. */
+export class ActiveRow implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly index: uint32;
+    constructor(point: Point, index: uint32) {
+        design();
+    }
+}
+/** [lld] Typed landing pad for the protected body of a suspending finalizer. */
+export class FinalRoute implements ImplicitlyCopyable {
+    readonly target: StatementRef;
+    readonly boundary: StatementRef;
+    readonly selector: ExpressionId;
+    constructor(target: StatementRef, boundary: StatementRef, selector: ExpressionId) {
+        design();
+    }
+}
+
+/** [lld] A frame field is declared with Self origins. The maker and every caller use one exact specialization. When the field has origins use the standard compile-time checked rebind to expose that same concrete field by reference inside a generic method. No pointer conversion or change of ownership. A field without origins is already concrete. */
+export function concreteField(link: mut<Link>, type: Id<Type>, place: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Prepare the native release of the removed list suffix or the selected slot using already evaluated operands. Its exact invocation point is EndRange.bounds. */
+export class RemovedRange implements ImplicitlyCopyable {
+    readonly at: Point;
+    readonly action: ExpressionId;
+    constructor(at: Point, action: ExpressionId) {
+        this.at = at;
+        this.action = action;
+    }
+}
+
+/** [lld] Pair an empty local declaration with the source binding whose reservation expires at this block boundary. */
+class LocalDeclaration implements ImplicitlyCopyable {
+    readonly binding: BindingRef;
+    readonly statement: Id<Statement>;
+    constructor(binding: BindingRef, statement: Id<Statement>) {
+        design();
+    }
+}

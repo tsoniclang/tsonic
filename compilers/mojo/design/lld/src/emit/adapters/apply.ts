@@ -1,0 +1,71 @@
+import { design } from "../../../design.js";
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { type mut, type owned, type uint32 } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import { type RuntimeName } from "../../runtime/catalog.js";
+import { type Expression } from "../../tree/expression.js";
+import type { Type } from "../../tree/type.js";
+import { type ExpressionId } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+
+export function applied(link: mut<Link>, name: RuntimeName, type: Id<Type>, input: ExpressionId): ExpressionId {
+    design();
+}
+
+export function appliedTo(link: mut<Link>, name: RuntimeName, type: Id<Type>): ExpressionId {
+    design();
+}
+
+export function applied2(
+    link: mut<Link>,
+    name: RuntimeName,
+    type: Id<Type>,
+    first: ExpressionId,
+    second: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+export function requirePlace(link: Link, input: ExpressionId): void {
+    design();
+}
+
+export function requireLoanType(link: mut<Link>, actual: TypeId, wanted: TypeId): void {
+    design();
+}
+
+export function runtimeCall(link: mut<Link>, name: RuntimeName, input: ExpressionId): ExpressionId {
+    design();
+}
+
+export function runtimeCall2(
+    link: mut<Link>,
+    name: RuntimeName,
+    first: ExpressionId,
+    second: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+export function runtimeCall3(
+    link: mut<Link>,
+    name: RuntimeName,
+    first: ExpressionId,
+    second: ExpressionId,
+    third: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+export function runtimeCalls(link: mut<Link>, name: RuntimeName, inputs: IdList<Expression>): ExpressionId {
+    design();
+}
+
+export function whichConstructor(link: mut<Link>, number: uint32): ExpressionId {
+    design();
+}
+
+export function newObject(link: mut<Link>, type: TypeId, fields: owned<IdList<Expression>>): ExpressionId {
+    design();
+}

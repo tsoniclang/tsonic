@@ -1,6 +1,5 @@
-// LLD 10. Order parameters belong to the instruction, never the operand list.
+import type { Invocation } from "@program/targets/control/bodies";
 import { IdList } from "@base/identity/list";
-import type { Call } from "@core/operations/call";
 import { type Atomic, CompareExchange, Exchange, Init, Load, Store, successOrder } from "@core/operations/machine";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { MemoryOrder } from "@types/builtins/orders";
@@ -22,10 +21,10 @@ import { plainInvoke } from "../adapters/view.js";
 import { binary, type ExpressionId, integer, invoke, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import type { Source } from "../frame/source.js";
-import { input } from "../slots/operand.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { valueType } from "../types/typing.js";
+
+// LLD 10. Order parameters belong to the instruction, never the operand list.
 
 export function wordName(op: Atomic): RuntimeName {
     if (is<Load>(op.action)) {
@@ -66,34 +65,40 @@ function ordered(link: mut<Link>, op: Atomic): ExpressionId {
         params.append(link.plain(new CountName(failure.code)));
     }
     const types = link.tree.types.run(params);
-    return link.tree.expressions.add(new Specialize(binding, types));
+    return link.tree.addExpression(new Specialize(binding, types));
 }
 
-export function wordCall(frame: mut<Frame>, source: Source, call: Call, op: Atomic, owner: TypeId): ExpressionId {
-    const carrier = source.program.types.carrier(owner);
+export function wordCall(
+    frame: mut<Frame>,
+    call: Invocation,
+    values: IdList<Expression>,
+    op: Atomic,
+    owner: TypeId,
+): ExpressionId | null {
+    const carrier = frame.link.program.types.carrier(owner);
     if (carrier === null) {
         throw new Error("Missing closed atomic carrier");
     }
-    const kind = source.program.types.kind(carrier.element);
+    const kind = frame.link.program.types.kind(carrier.element);
     const init = is<Init>(op.action);
     const byte = kind.same(kindBoolean);
-    let values = new IdList<Expression>();
-    for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
-        const value = input(frame, source, call, i);
+    let argumentsList = new IdList<Expression>();
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        const value = values.at(i);
         if (!init && i === 0) {
             requirePlace(frame.link, value);
-            values.append(value);
+            argumentsList.append(value);
         } else {
-            values.append(byte ? plainInvoke(frame.link, intrinsicUInt8, value) : value);
+            argumentsList.append(byte ? plainInvoke(frame.link, intrinsicUInt8, value) : value);
         }
     }
     if (init) {
         const type = valueType(frame.link, owner);
         const make = typeValue(frame.link.tree, type);
-        return invoke(frame.link.tree, make, values);
+        return invoke(frame.link.tree, make, argumentsList);
     }
     const functionName = ordered(frame.link, op);
-    const result = invoke(frame.link.tree, functionName, values);
+    const result = invoke(frame.link.tree, functionName, argumentsList);
     if (!byte || is<Store>(op.action)) {
         return result;
     }

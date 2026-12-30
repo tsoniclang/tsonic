@@ -56,14 +56,15 @@ export function checkedProgram(source, { library = false, functions = [] } = {})
     const result = api.checkSource(
         build(caseApi, projectOf({ modules, roots: [["app", "main"]], library, ambient: { app: ["lang:all"] } })),
     );
-    if (result.program === null) {
+    if (result.assembly === null) {
         throw new Error(JSON.stringify(outcomeOf(api, result), null, 1));
     }
-    return result.program;
+    return result.assembly;
 }
 
 export function compileFolder(source, { library = false, functions = [] } = {}) {
-    const program = checkedProgram(source, { library, functions });
+    const assembly = checkedProgram(source, { library, functions });
+    const { program } = assembly;
     const options = api.createOptions();
     const linked = linkDriver(program, options);
     if (library) {
@@ -77,7 +78,7 @@ export function compileFolder(source, { library = false, functions = [] } = {}) 
         api.linkFunction(options, id, ...link);
         api.linkNeeds(options, false);
     }
-    const { project, diagnostic } = api.emitMojo(program, options);
+    const { project, diagnostic } = api.emitMojo(assembly, options);
     if (diagnostic !== null) {
         throw new Error(diagnostic.code + " " + diagnostic.message);
     }

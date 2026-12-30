@@ -1,0 +1,83 @@
+import { design } from "../../design.js";
+import { ClassLayout } from "@core/storage/layout";
+import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
+import { type List } from "@platform/list";
+import type { External } from "@program/rows/boundary";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+
+export class ExternalInput implements ImplicitlyCopyable {
+    readonly convention: string;
+    readonly type: string;
+
+    readonly callback: boolean;
+    readonly listOfCallbacks: boolean;
+    readonly projected: boolean;
+
+    constructor(convention: string, type: string, callback: boolean, listOfCallbacks: boolean, projected: boolean) {
+        design();
+    }
+}
+
+export class ExternalSite {
+    readonly id: string;
+    readonly instance: string;
+    readonly source: string;
+    readonly start: uint32;
+    readonly name: string;
+    readonly declaringClass: string | null;
+    readonly constructs: boolean;
+    readonly method: boolean;
+    readonly intrinsic: boolean;
+    readonly fails: boolean;
+    inputs: List<ExternalInput>;
+    readonly result: ExternalInput;
+    readonly providers: List<uint32>;
+    readonly rawSpan: boolean;
+
+    constructor(program: Program, external: External) {
+        design();
+    }
+}
+
+export function encodedField(program: Program, type: TypeId): string | null {
+    design();
+}
+
+export class ExternalField implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly type: string;
+    readonly start: uint32;
+
+    constructor(name: string, type: string, start: uint32) {
+        design();
+    }
+}
+
+export class ExternalType {
+    readonly id: string;
+    readonly instance: string;
+    readonly source: string;
+    readonly start: uint32;
+    readonly name: string;
+    readonly parameters: uint32;
+    readonly identity: boolean;
+    readonly receiver: string;
+    fields: List<ExternalField>;
+
+    constructor(program: Program, id: string, layout: ClassLayout) {
+        design();
+    }
+}
+
+export function moduleValue(program: Program, type: TypeId): string {
+    design();
+}
+
+export function externalSites(program: Program): List<ExternalSite> {
+    design();
+}
+
+export function externalTypes(program: Program): List<ExternalType> {
+    design();
+}

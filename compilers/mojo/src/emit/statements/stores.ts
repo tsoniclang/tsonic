@@ -1,0 +1,318 @@
+import { type Destructure, Store, type Update } from "@core/bodies/statements";
+import { IdList } from "@base/identity/list";
+import { Subscript, type Expression } from "../../tree/expression.js";
+import { viewed } from "../adapters/view.js";
+import { Read } from "@core/bodies/expressions";
+import { required } from "../expressions/expression.js";
+import { maybeValue } from "../values/arm.js";
+import { operatorLess } from "../../tree/operator.js";
+import { readInput, deliveredType, projectField, save } from "../expressions/places.js";
+import { unionInput } from "../values/union.js";
+import { kindList } from "@types/domains/domains";
+import { updatePart } from "../values/packed.js";
+import { binary, integer, list, method1, invoke1, typeValue, type ExpressionId } from "../frame/expression.js";
+import { runtimeCall, runtimeCall3, runtimeCall2 } from "../adapters/apply.js";
+import {
+    runtimeSkippedof,
+    runtimeSkippedfrom,
+    runtimeTakeelement,
+    runtimeSpentlist,
+    runtimeForget,
+    runtimeTailof,
+    runtimeSecondpart,
+    runtimeFillplace,
+} from "../../runtime/catalog.js";
+import { handled } from "../frame/signals.js";
+import { signalReplacement, writtenSignal } from "@program/targets/control/bodies";
+import { If, Evaluate, Assign } from "../../tree/statement.js";
+import type { Block } from "../../tree/block.js";
+import { inGroup } from "../values/guard.js";
+import { ActiveRow, type Frame, heldAs, holding } from "../frame/frame.js";
+import { type Use, type Location, Deref } from "@program/targets/control/events";
+import { type ImplicitlyCopyable, type uint32, is, type borrow, Error, type mut } from "@platform/core";
+import { followed, movedOut } from "../slots/moved.js";
+import { BindingRef } from "@core/bodies/structure";
+import { rowAt, rowCount } from "@platform/list";
+import type { Reading } from "../frame/source.js";
+import { entryBlock } from "../cleanup/entries.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
+import { complete } from "./exits.js";
+import { type Work, type Entry, type InstallValue, StepRef, Guarded, Install } from "@program/targets/control/cleanup";
+
+export class Installation implements ImplicitlyCopyable {
+    readonly place: ExpressionId;
+    readonly value: ExpressionId;
+    readonly pointer: uint32 | null;
+    readonly empty: boolean;
+    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean) {
+        this.place = place;
+        this.value = value;
+        this.pointer = pointer;
+        this.empty = empty;
+    }
+}
+
+export function replace(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Store<Use> | Update<Use>,
+    place: ExpressionId,
+    value: ExpressionId,
+): boolean {
+    const count = rowCount(frame.nativeRoutes);
+    if (count === 0) {
+        return replaceAt(reading, frame, node, place, value);
+    }
+    const at = is<Store<Use>>(node) ? node.replace : node.replace;
+    const event = eventAt(reading.body, at);
+    const groups = reading.cleanup.nativeGroups(event);
+    if (rowCount(groups) < 2) {
+        return replaceAt(reading, frame, node, place, value);
+    }
+    const selector = rowAt(frame.nativeRoutes, count - 1).selector;
+    const outer = frame.context;
+    let rest: Block | null = null;
+    for (let n = rowCount(groups); n > 0; n -= 1) {
+        const group = rowAt(groups, n - 1);
+        frame.context = new ActiveRow(at, group.representative);
+        frame.begin();
+        if (!replaceAt(reading, frame, node, place, value)) {
+            const installAt = is<Store<Use>>(node) ? node.install : node.install;
+            complete(reading, frame, installAt);
+        }
+        const branch = frame.end();
+        frame.context = outer;
+        if (rest === null) {
+            rest = branch;
+        } else {
+            const test = inGroup(frame, event, group, selector);
+            const choice = new If(test, branch, rest);
+            if (n === 1) {
+                frame.statement(choice);
+            } else {
+                frame.begin();
+                frame.statement(choice);
+                rest = frame.end();
+            }
+        }
+    }
+    return true;
+}
+function replaceAt(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Store<Use> | Update<Use>,
+    place: ExpressionId,
+    value: ExpressionId,
+): boolean {
+    const at = is<Store<Use>>(node) ? node.replace : node.replace;
+    const event = eventAt(reading.body, at);
+    const entry = outcomesAt(event, frame.contextAt(event)).replacement;
+    if (entry !== null) {
+        const work: borrow<InstallValue | null> = rowAt(reading.cleanup.entries, entry.position).install;
+        let given = value;
+
+        let pointer: uint32 | null = null;
+        if (work !== null) {
+            const root = work.destination.root;
+            if (
+                is<BindingRef>(root) &&
+                rowCount(work.destination.path) === 1 &&
+                is<Deref>(rowAt(work.destination.path, 0))
+            ) {
+                pointer = root.position;
+            }
+            const input = work.source;
+            if (input === null) {
+                if (!immediateInstall(reading, rowAt(reading.cleanup.entries, entry.position))) {
+                    given = frame.temporary(value, false);
+                }
+            } else if (is<BindingRef>(input)) {
+                const type = reading.body.binding(input).type;
+                if (reading.body.binding(input).mode.owned() && frame.link.layout.releasing.has(type)) {
+                    const incoming = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
+                    given = movedOut(frame.link, type, incoming);
+                }
+            }
+        }
+        const installation = new Installation(place, given, pointer, false);
+        entryBlock(reading, frame, entry, installation);
+        handled(reading, frame, event, signalReplacement, writtenSignal);
+        return true;
+    }
+    if (is<Store<Use>>(node) && node.previous === null && node.condition === null) {
+        const target = reading.body.expression(node.place.expression);
+        const direct: borrow<Location | null> = node.place.place;
+        if (is<Read>(target.kind) && (direct === null || rowCount(direct.path) === 0)) {
+            const root = target.kind.root;
+            if (is<BindingRef>(root) && frame.kept(root)) {
+                const binding = reading.body.binding(root);
+                if (binding.mode.owned() && !binding.storage.sharedCell) {
+                    const home = frame.home(root);
+                    const fill = method1(frame.link.tree, home, "fill", value);
+                    frame.statement(new Evaluate(fill, true));
+                    return false;
+                }
+            }
+        }
+    }
+    assignPlace(frame, place, value);
+    return false;
+}
+
+export function install(
+    reading: Reading,
+    frame: mut<Frame>,
+    work: InstallValue,
+    installation: Installation | null,
+): void {
+    if (installation === null) {
+        throw new Error("Install outside its selected replacement");
+    }
+    const target = installation.place;
+    const given = installation.value;
+    const root = work.destination.root;
+    if (
+        is<BindingRef>(root) &&
+        rowCount(work.destination.path) === 0 &&
+        frame.kept(root) &&
+        reading.body.binding(root).mode.owned() &&
+        !reading.body.binding(root).storage.sharedCell
+    ) {
+        const home = frame.home(root);
+        const fill = method1(frame.link.tree, home, "fill", given);
+        frame.statement(new Evaluate(fill, true));
+    } else if (installation.empty) {
+        const fill = runtimeCall2(frame.link, runtimeFillplace, target, given);
+        frame.statement(new Evaluate(fill, true));
+    } else {
+        assignPlace(frame, target, given);
+    }
+    complete(reading, frame, work.at);
+}
+
+export function splitOwner(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Destructure<Use>,
+    owner: ExpressionId,
+    skipped: BindingRef,
+): void {
+    const type = reading.body.expression(node.source.expression).type;
+    const view = viewed(frame.link, type, owner);
+    let gaps = new IdList<Expression>();
+    let width: uint32 = 0;
+    let rest = false;
+    let open = false;
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        const index = integer(frame.link.tree, part.field ?? i);
+        const binding = part.binding;
+        if (binding === null) {
+            if (!open) {
+                gaps.append(index);
+                open = true;
+            }
+        } else {
+            if (open) {
+                gaps.append(index);
+                open = false;
+            }
+            const item = runtimeCall2(frame.link, part.rest ? runtimeTailof : runtimeTakeelement, view, index);
+            save(reading, frame, binding, item);
+        }
+        if (part.rest) {
+            rest = true;
+        } else {
+            width += 1;
+        }
+        complete(reading, frame, part.acquire);
+    }
+    const end = integer(frame.link.tree, width);
+    if (open) {
+        gaps.append(end);
+    }
+    const intervals = list(frame.link.tree, gaps);
+    const remainder = rest
+        ? runtimeCall2(frame.link, runtimeSkippedof, view, intervals)
+        : runtimeCall3(frame.link, runtimeSkippedfrom, view, intervals, end);
+    save(reading, frame, skipped, remainder);
+    const moved = movedOut(frame.link, type, owner);
+    const dynamic = reading.program.types.kind(type).same(kindList);
+    const empty = runtimeCall(frame.link, dynamic ? runtimeSpentlist : runtimeForget, moved);
+    frame.statement(new Evaluate(empty, true));
+}
+
+function immediateInstall(reading: Reading, entry: Entry): boolean {
+    const start = entry.start;
+    if (!is<StepRef>(start) || rowCount(entry.sample) !== 0 || rowCount(entry.changes) !== 0) {
+        return false;
+    }
+    const step = rowAt(rowAt(reading.cleanup.generals, start.plan.position).steps, start.position);
+    if (is<Guarded>(step) || rowCount(step.before) !== 0 || step.failure !== null) {
+        return false;
+    }
+    const work: borrow<Work> = step.work;
+    return is<Install>(work) && work.entry.position === entry.key.position;
+}
+
+export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>, value: ExpressionId): ExpressionId {
+    const target = reading.body.expression(node.place.expression).type;
+    const source = deliveredType(reading, node.value);
+    const loan = !node.value.mode.owned() && !node.value.mode.mutable();
+    const operand = loan ? readInput(reading, frame, node.value, value) : value;
+    const given = unionInput(frame, source, target, node.value.mode.owned(), operand);
+    const held = heldAs(frame.link, target, node.value.mode);
+    return holding(frame.link, given, held);
+}
+
+export function bindParts(reading: Reading, frame: mut<Frame>, node: Destructure<Use>, base: ExpressionId): void {
+    const type = reading.body.expression(node.source.expression).type;
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        const key: borrow<Use | null> = part.selector;
+        const field = part.field;
+        const position = field ?? i;
+        const index = key === null ? integer(frame.link.tree, position) : required(reading, frame, key);
+        const binding = part.binding;
+        if (binding !== null) {
+            let item = base;
+            if (part.rest) {
+                const view = viewed(frame.link, type, base);
+                const target = reading.body.binding(binding);
+                item = runtimeCall2(frame.link, target.mode.owned() ? runtimeTailof : runtimeSecondpart, view, index);
+            } else if (field !== null) {
+                item = projectField(frame, type, field, base);
+            } else {
+                item = frame.link.tree.addExpression(new Subscript(base, index));
+            }
+            const count = node.count;
+            if (count !== null && !part.rest) {
+                const size = frame.local(count);
+                const there = binary(frame.link.tree, operatorLess, index, size);
+                const element = reading.program.types.argument(type, 0);
+                const target = reading.body.binding(binding).type;
+                item = maybeValue(frame, element, target, there, item);
+            }
+            save(reading, frame, binding, item);
+        }
+        complete(reading, frame, part.acquire);
+    }
+}
+
+function assignPlace(frame: mut<Frame>, place: ExpressionId, value: ExpressionId): void {
+    const path = frame.packed(place);
+    if (path === null) {
+        frame.statement(new Assign(place, value));
+        return;
+    }
+    const whole = path.whole;
+    if (whole !== null) {
+        const wrapper = typeValue(frame.link.tree, whole);
+        const packed = invoke1(frame.link.tree, wrapper, value);
+        frame.statement(new Assign(path.root, packed));
+    } else {
+        const put = updatePart(frame.link, path, path.logical, value);
+        frame.statement(new Evaluate(put, true));
+    }
+}

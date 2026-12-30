@@ -1,4 +1,3 @@
-// Lowering §37. Keep the byte displacement separate from the expression that reads a value.
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
@@ -18,6 +17,8 @@ import { applied2 } from "../adapters/apply.js";
 import { type ExpressionId, integer, invoke1, invoke2, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
+
+// Lowering §37. Keep the byte displacement separate from the expression that reads a value.
 
 // Mojo may retain the original type at an offset that is naturally
 // aligned even under the cap. Its alignment must not raise the parent.
@@ -53,6 +54,7 @@ export function packedInput(link: mut<Link>, owner: TypeId, logical: uint32, val
 export class PackedValue implements ImplicitlyCopyable {
     readonly root: ExpressionId;
     readonly offset: ExpressionId;
+    readonly logical: Id<Type>;
     readonly value: ExpressionId;
     // Only a whole storage field can be initialized by assignment in a constructor.
     readonly whole: Id<Type> | null;
@@ -61,8 +63,8 @@ export class PackedValue implements ImplicitlyCopyable {
         this.root = root;
         this.offset = offset;
         this.whole = whole;
-        const logical = valueType(link, type);
-        this.value = applied2(link, runtimePackedload, logical, root, offset);
+        this.logical = valueType(link, type);
+        this.value = applied2(link, runtimePackedload, this.logical, root, offset);
     }
 }
 
@@ -94,7 +96,7 @@ export function insideField(
     inputs.append(link.plain(new CountName(index)));
     const name = link.runtime(runtimePackedfield);
     const run = link.tree.types.run(inputs);
-    const callee = link.tree.expressions.add(new Specialize(name, run));
+    const callee = link.tree.addExpression(new Specialize(name, run));
     const offset = invoke1(link.tree, callee, path.offset);
     return new PackedValue(link, path.root, offset, type, null);
 }
@@ -124,7 +126,7 @@ export function updatePart(link: mut<Link>, path: PackedValue, type: Id<Type>, v
     let inputs = new IdList<Type>();
     inputs.append(type);
     const run = link.tree.types.run(inputs);
-    const put = link.tree.expressions.add(new Member(path.root, "put", run));
+    const put = link.tree.addExpression(new Member(path.root, "put", run));
     return invoke2(link.tree, put, path.offset, value);
 }
 

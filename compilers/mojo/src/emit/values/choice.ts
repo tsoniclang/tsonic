@@ -25,7 +25,6 @@ import {
     take,
     typeValue,
 } from "../frame/expression.js";
-import { bare } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
 
@@ -100,7 +99,7 @@ export function makeChoice(link: mut<Link>, type: TypeId, arm: TypeId, value: Ex
     if (absence(link.program, arm) && is<AbsentLiteral>(link.tree.expressions.at(value))) {
         const none = nativeType(link, arm);
         item = invoke0(link.tree, none);
-    } else if (!absence(link.program, arm) && bare(link, value)) {
+    } else if (!absence(link.program, arm) && link.tree.form(value).contextual) {
         const width = nativeType(link, arm);
         item = invoke1(link.tree, width, value);
     }
@@ -125,14 +124,14 @@ export function testChoice(link: mut<Link>, union: TypeId, value: ExpressionId, 
     const inside = payload(link, value);
     const isa = member(link.tree, inside, "isa");
     const type = selector(link, union, arm);
-    const callee = link.tree.expressions.add(new Subscript(isa, type));
+    const callee = link.tree.addExpression(new Subscript(isa, type));
     return invoke0(link.tree, callee);
 }
 
 export function readChoice(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
     const inside = payload(link, value);
     const type = selector(link, union, arm);
-    const item = link.tree.expressions.add(new Subscript(inside, type));
+    const item = link.tree.addExpression(new Subscript(inside, type));
     return wrappedArm(link.program, union, arm) ? member(link.tree, item, "value") : item;
 }
 
@@ -155,7 +154,7 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
         if (!fields) {
             item = readChoice(link, from, value, arm);
         } else if (absence(link.program, arm) && !link.layout.releasing.requiresPlan(from)) {
-            item = link.tree.expressions.add(absent);
+            item = link.tree.addExpression(absent);
         } else {
             const moved = take(link.tree, value);
             item = method0(link.tree, moved, takeName(arm));
@@ -173,7 +172,7 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
             } else {
                 test = testChoice(link, from, value, arm);
             }
-            result = link.tree.expressions.add(new Choice(test, one, result));
+            result = link.tree.addExpression(new Choice(test, one, result));
         }
     }
     if (result === null) {

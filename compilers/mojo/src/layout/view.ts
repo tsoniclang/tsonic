@@ -1,4 +1,4 @@
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { DeliveryKey } from "@core/storage/key";
@@ -24,7 +24,7 @@ export class Views {
         this.counted = zeros(program.types.count());
         for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
             const id = new Id<DeliveryKey>(position);
-            if (!selection.index.delivery(id)) {
+            if (!selection.facts.index.delivery(id)) {
                 continue;
             }
             const delivery = program.delivery(id);

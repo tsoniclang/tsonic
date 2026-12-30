@@ -26,16 +26,16 @@ function checked(text, ...files) {
         libraries: items.length ? [{ instance: "sys", module: "edge", native: "edge", content: "1", items }] : [],
     });
     const result = api.checkSource(build(caseApi, source));
-    if (!result.program) {
+    if (!result.assembly) {
         throw Error(JSON.stringify(outcomeOf(api, result)).slice(0, 500));
     }
-    return result.program;
+    return result.assembly;
 }
 
 function select(program, name = "run") {
     const options = api.createOptions();
-    linkDriver(program, options);
-    const position = api.programEntries(program).findIndex(row => row.name === name);
+    linkDriver(program.program, options);
+    const position = api.programEntries(program.program).findIndex(row => row.name === name);
     assert.ok(position >= 0);
     api.selectEntry(options, position);
     return options;
@@ -235,7 +235,7 @@ function pair() {
 test("a native class needs a link and a bound must name a parameter of its declaration", () => {
     const program = pair(),
         options = select(program);
-    assert.match(api.externals(program)[0].result.type, /^Pair\[Int32, String\]$/);
+    assert.match(api.externals(program.program)[0].result.type, /^Pair\[Int32, String\]$/);
     link(options, "constructor", "Pair");
     emit(program, options, /No link for edge#Pair/);
     api.linkClass(options, "edge#Pair", "native", "Pair");
@@ -253,7 +253,7 @@ function site(declaration, argument, factsOf = { escapes: "no" }) {
             reenters: !!factsOf.calls,
         }),
     );
-    return api.externals(program)[0].inputs[0].type;
+    return api.externals(program.program)[0].inputs[0].type;
 }
 
 test("native representations of arrays, runtime types, optionals and callback results", () => {
@@ -283,7 +283,7 @@ test("a generic argument has one identity inside a task, a list and a fixed arra
             types: [{ takes: "any" }, { takes: "any" }],
         }),
     );
-    const [site] = api.externals(program);
+    const [site] = api.externals(program.program);
     const [xs, ys] = site.inputs.map(row => row.type);
     assert.match(xs, /^List\[Argument\d+\]$/);
     assert.match(ys, /^List\[Argument\d+\]$/);
@@ -465,9 +465,9 @@ test("a native callback input may have only one wrapper", () => {
 
 test("mixed entry requests keep name order and reject a repeated id", () => {
     const program = checked("export function one(): int32 { return 1; } export function two(): int32 { return 2; }");
-    const entries = api.programEntries(program);
+    const entries = api.programEntries(program.program);
     const options = api.createOptions();
-    linkDriver(program, options);
+    linkDriver(program.program, options);
     const second = entries.findIndex(row => row.name === "two");
     api.selectName(options, entries[second].root, "two");
     api.selectName(options, entries[second].root, "one");
@@ -488,10 +488,10 @@ test("a repeated request names its position and root without blaming the exporte
     const star = '\n\nexport * from "./lib";';
     for (const source of [alias, star]) {
         const program = checked(source, input("lib", direct));
-        const [{ root, name }] = api.programEntries(program);
+        const [{ root, name }] = api.programEntries(program.program);
         for (const byId of [true, false]) {
             const options = api.createOptions();
-            linkDriver(program, options);
+            linkDriver(program.program, options);
             api.selectName(options, root, name);
             if (byId) {
                 api.selectEntry(options, 0);
@@ -524,7 +524,7 @@ test("a selection index from outside the program must fit a uint32", () => {
 
 test("a described marker without a Mojo implementation is refused at its use", async () => {
     const { describedAttribute } = await shared("attributes.mjs");
-    const { program } = describedAttribute(api);
+    const { assembly: program } = describedAttribute(api);
     assert.ok(program);
     const { project, diagnostic } = api.emitMojo(program, select(program));
     assert.equal(project, null);
@@ -625,7 +625,7 @@ export function run(): int32 { const b = new Box(); return Box.make().size(); }`
         box,
     );
     assert.deepEqual(
-        api.externals(program).map(s => [s.declaringClass, s.constructs, s.method]),
+        api.externals(program.program).map(s => [s.declaringClass, s.constructs, s.method]),
         [
             ["Box", true, false],
             ["Box", false, false],
@@ -645,8 +645,8 @@ test("structural names survive adding an earlier entry and selecting a subset", 
     const projects = [text, "export function extra(): { x: boolean } { return { x: true }; }\n" + text].map(source => {
         const program = checked(source);
         const options = api.createOptions();
-        linkDriver(program, options);
-        api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
+        linkDriver(program.program, options);
+        api.programEntries(program.program).forEach((_, i) => api.selectEntry(options, i));
         const { manifest } = emit(program, options);
         const only = emit(program, select(program, "pair")).manifest.types;
         assert.equal(only.length, 2);

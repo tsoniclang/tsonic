@@ -79,4 +79,4 @@ export function linkBound(options: MojoOptions, id: string, position: number, tr
 export function linkExplicit(options: MojoOptions, site: number, ordinal: number): void;
 export function linkParameter(options: MojoOptions, site: number, input: number, path: readonly number[], trait: string): void;
 export function linkClass(options: MojoOptions, id: string, module: string, name: string): void;
-export function emitMojo(program: Program, options: MojoOptions): MojoEmission;
+export function emitMojo(assembly: Assembly, options: MojoOptions): MojoEmission;

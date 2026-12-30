@@ -2,11 +2,10 @@ import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { Frames } from "@program/targets/control/frames";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type origins, type owned, type uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { DemandIndex } from "@program/rows/demand";
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
@@ -29,7 +28,7 @@ class Parameters {
     readonly changes: Uint32Vector;
 
     constructor(program: Program, selection: Selection, environments: Environments) {
-        const contents: borrow<TypeContents> = selection.contents;
+        const contents: borrow<TypeContents> = selection.facts.contents;
         const count = program.types.count();
         let reads = zeros(count);
         let changes = zeros(count);
@@ -37,7 +36,8 @@ class Parameters {
         for (let position: uint32 = 0; position < count; position += 1) {
             const type = new Id<TypeRow>(position);
             const object =
-                program.types.kind(type).same(kindCallable) && environments.functionObject(type, selection.outside);
+                program.types.kind(type).same(kindCallable) &&
+                environments.functionObject(type, selection.facts.outside);
             if (contents.reads(type) || object || contents.interfaces(type)) {
                 reads.replace(position, 1);
             }
@@ -74,10 +74,9 @@ export class Layout {
     readonly contents: borrow<TypeContents, selection>;
     readonly outside: borrow<Outside, selection>;
     private readonly parameters: Parameters;
-    readonly frames: Frames;
     readonly boxes: Boxes;
     readonly places: Graph;
-    readonly environments: Environments;
+    readonly environments: origins<Environments, selection>;
     readonly releasing: origins<Releasing, selection>;
     readonly steps: Steps;
     readonly loans: Loans;
@@ -86,22 +85,27 @@ export class Layout {
 
     readonly native: NativeCalls;
 
-    constructor(program: Program, selection: Selection, externals: owned<NativeCalls>) {
+    constructor(program: Program, selection: Selection, externals: owned<NativeCalls>, order: Uint32Vector) {
         this.selected = selection;
-        const bodies: borrow<BodyList> = selection.bodies;
-        let environments = new Environments(program, selection);
-        const places = placesOf(program.types.count(), selection.contents);
-        this.demand = selection.index;
-        this.contents = selection.contents;
-        this.outside = selection.outside;
+        const bodies: borrow<BodyList> = selection.facts.bodies;
+        let environments = new Environments(selection);
+        const places = placesOf(program.types.count(), selection.facts.contents);
+        this.demand = selection.facts.index;
+        this.contents = selection.facts.contents;
+        this.outside = selection.facts.outside;
         const parameters = new Parameters(program, selection, environments);
-        this.frames = new Frames(program, bodies);
-        this.parameters = move(parameters);
         const boxes = new Boxes(places);
         const bits = new Bits(program, selection, places, boxes);
         this.boxes = move(boxes);
         const releasing = new Releasing(program, selection, environments);
-        environments.planned(program, bodies, releasing.owners);
+        for (let i: uint32 = 0; i < order.count(); i += 1) {
+            const number = order.at(i);
+            if (number >= bodies.instances) {
+                const key = new Id<ClosureKey>(number - bodies.instances);
+                environments.capture(key, parameters.reads, parameters.changes, releasing);
+            }
+        }
+        this.parameters = move(parameters);
         this.loans = new Loans(program, selection, places);
         this.places = move(places);
         this.views = new Views(program, selection);
@@ -110,7 +114,7 @@ export class Layout {
         this.steps = new Steps(program, releasing, selection);
         this.releasing = move(releasing);
         this.environments = move(environments);
-        this.bodies = selection.bodies;
+        this.bodies = selection.facts.bodies;
     }
 
     functionObject(type: TypeId): boolean {
@@ -134,13 +138,13 @@ export class Layout {
     }
 
     looped(body: uint32): boolean {
-        return this.selected.needsExecutor(body);
+        return this.selected.facts.needsExecutor(body);
     }
     valueLooped(type: TypeId): boolean {
-        return this.selected.needsExecutorValue(type);
+        return this.selected.facts.needsExecutorValue(type);
     }
     requirementLooped(program: Program, type: TypeId, position: uint32): boolean {
-        return this.selected.needsExecutorRequirement(program.requirementAt(type, position));
+        return this.selected.facts.needsExecutorRequirement(program.requirementAt(type, position));
     }
 
     standaloneEnd(program: Program, type: TypeId): boolean {
@@ -152,6 +156,6 @@ export class Layout {
     }
 
     releaseLooped(type: TypeId): boolean {
-        return this.selected.needsExecutorRelease(type);
+        return this.selected.facts.needsExecutorRelease(type);
     }
 }

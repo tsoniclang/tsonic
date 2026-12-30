@@ -17,9 +17,9 @@ import { arch, platform } from "node:process";
 import { readdirSync } from "node:fs";
 import { join as joinPath } from "node:path";
 import { createOptions, selectName } from "../src/index";
-import { Refusal } from "@program/targets/refusal";
+import { SelectionIssue } from "@program/targets/control/select";
 import { emitSelected, MojoProject } from "../src/project/emission";
-import { OutputOrder, selectExports } from "../src/selection/exports";
+import { OutputOrder, selectExports, exportIssue } from "../src/selection/exports";
 import { MojoOptions } from "../src/project/options";
 import { PackageIdentity, Reader } from "../reader/describe";
 import { input } from "../reader/bytes";
@@ -96,9 +96,10 @@ export class Mojo implements Target {
         if (output.refusals.len() > 0) {
             return;
         }
-        const selection = selectExports(assembly.program, options.entries);
-        if (is<Refusal>(selection)) {
-            return output.refuse(selection.code, selection.message);
+        const selection = selectExports(assembly, options.entries);
+        if (is<SelectionIssue>(selection)) {
+            const issue = exportIssue(assembly.program, options.entries, selection);
+            return output.refuse(issue.code, issue.message);
         }
         const order = new OutputOrder(assembly.program, selection);
         supplied(assembly.program, order, options, this.reader, output);

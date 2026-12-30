@@ -1,0 +1,403 @@
+# 3. Loans and releases
+
+[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/hld/writers.md) supplies target queries.
+
+Use the checked program and writer interface for rights, actions and storage permissions.
+
+## 1. Files
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| `layout/loan`, `layout/layout`, `emit/types/typing` | the form of a loan, the origin parameters and the input convention | whether a loan is allowed |
+| `layout/release` | whether Mojo may release a type by itself | the order of releases, which is in `Program` |
+| `emit/expressions/places` | select, observe and save a location under the supplied access | the rights themselves |
+| `emit/statements/stores` | replacement and installation | deciding which occupant an end takes |
+| `emit/slots/moved` | whether Mojo follows a place, and moves out of it | |
+| The checked program and writer interface | control, uses, supports, flags and saved places | native layout |
+| `emit/frame/bindings` | choose a local, stable home, typed cell or frame field for each binding | lifetime, sharing, partial or conditional initialization |
+| `emit/statements/statement` | declare at the selected scope and place the source handler | moving an observation to another child |
+| `layout/step` | native step numbers ([section 9](#9-deep-structures)) | |
+| `emit/cleanup/entries` | project once after storage, enter the supplied route | computing a route |
+| `emit/cleanup/ordered`, `emit/cleanup/general` | emit a suffix or explicit shared joins | classifying the plan |
+| `emit/cleanup/ends`, `emit/releases/ending` | explicit consumption and native release declarations | end order |
+| `emit/types/struct`, `emit/types/dispatch` and `emit/releases/step` | release methods for records and classes, dispatch values and numbered steps | |
+| `emit/frame/events` | exact event and context | computing effects |
+| `runtime/storage/place` | the functions that make a loan, and those that take from a place that Mojo does not follow | |
+
+## 2. The forms of a loan
+
+**Homes and paths.** Bind Signature parameters and captures to their selected bindings. Choose local, frame or stable storage for each named or generated binding. Read a place from Location.root and its ordered path. FieldPath uses the closed field position, SharedField its actual member, SavedIndex the given constant or saved index, ArmPath the selected arm and Deref the held loan. Never repeat a check or index expression to spell a later read.
+
+Use only a permitted origin conversion. A read view of a mutable span has read access. Retain the actual backing through every use of a stored loan or partly moved object. State the lifetime, active arm or initialized range beside any operation relying on it.
+
+| Form | Mojo | Reads | Changes |
+| --- | --- | --- | --- |
+| value | the type itself | the value | no |
+| reference | an input `x: T` | the place | no |
+| reference for change | an input `mut x: T` | the place | yes |
+| reference that keeps the address | a `ref` input tied to its backing | the place | only with change access |
+| pointer | `Pointer[T, r]` with the actual read origin r | `p[]` | no |
+| pointer for change | `Pointer[T, m]` with the actual mutable origin m | `p[]` | yes |
+| view of a slice | `Span[T, o]` with the selected element origin o | elements | as its origin says |
+| loan of a union | `Optional` of the loan of the arm, or a tag with the loan of the arm ([section 4](#4-loans-that-can-be-missing)) | after a test | no |
+
+**Origins and separation.** Use `ref`, `Pointer(to=place)` or a span tied to the actual owner. Project a field, optional payload or recursive box from that owner. Keep the owner through its last dependent use, including a hidden use at release. An origin that suppresses checking neither proves separation (P18 accepted two conflicting inputs) nor preserves the owner. It can also prevent an unrelated move (P31). Do not introduce one for an ordinary loan.
+
+For two granted elements of the same collection retain the one backing and the two evaluated indices. Follow [part 4 §5](04-functions.md#two-changes-in-a-call) for direct and indirect calls. Use `swap_elements` for an exchange after both checks. Restore a temporarily detached element on each exit before the caller can observe the collection. This requires proof that the places differ and that no moved element has a stable address requirement, remaining alias or escaping right. Other projections retain their original backing.
+
+For suspension or a loan returned by a producer keep the actual owner and selection of [part 3A](03a-projections.md). Do not repeat a call, visible bound or test to rediscover that selection.
+
+**Structs that contain loans.** Parameterize a struct by the origins its stored fields need. Supply the proven read and change origins at construction, use and release. For example,
+
+    struct Env[origin_r: ImmOrigin, origin_m: MutOrigin]:
+        var view: View[Self.origin_r]
+        var count: Pointer[Int32, Self.origin_m]
+
+    def run[r: ImmOrigin, m: MutOrigin](mut env: Env[r, m]) -> …
+
+Use a common parameter for read origins and another for mutable origins only where they cover the required interval with the supplied access. Follow Field.content and the actual loan representations. Count the real receiver and capture loans in `Layout.reads`. A scalar read represented by its value or a saved position requires no origin. A constant with stable storage uses the same loan forms as other places ([part 2 §11](02-values.md)).
+
+**Releasing a field.** Carry the origins of the enclosing struct into the selected step. Use the actual payload type after a take. Never cast away a loan origin to enter a closed work list.
+
+**Interior origins.** In Mojo 1.3.0 changing a value ends its interior origin, including that of `Span(list)` or `Optional.value()`. In `s = "0" + s`, materialize the new text in `emit/expressions/places` before replacing s. Reborrow only from live backing.
+
+## 3. Which form a loan gets
+
+Use Binding.mode and storage, the native type, Use.access, activation and support. A lending use keeps the backing through its last dependent observation or end. A transferred owner changes hands at the given cut. Preserve the same convention across callees, dispatch, threading and closures.
+
+| Type | Loan for reading | Loan for change |
+| --- | --- | --- |
+| number, `boolean`, a union of only these and `null` | value only for a stable read with no address, escape, identity or backing requirement, otherwise a constrained loan | pointer |
+| other union | loan of a union ([section 4](#4-loans-that-can-be-missing)) | pointer to the whole union |
+| `Slice<T>` | view | view |
+| function, interface | the selected typed environment, receiver or span with its dispatch information ([part 4](04-functions.md#6-function-values)) | pointer to the variable holding the value |
+| a loan, such as the content of a variable of the type `borrow<T>` or `mut<T>` | the same loan, for reading | pointer to the variable |
+| everything else | pointer | pointer |
+
+| Where the loan is | A pointer of this table is there |
+| --- | --- |
+| input | a reference: `x: T`, `mut x: T` |
+| input for reading of a type that owns a Word or an UnsafeCell in place, including the cell itself | a typed read pointer to the actual place. Use the original storage at every call. |
+| other input for reading of a type of a library or a type that owns a native class in place | a reference retaining the original address and read access |
+| binding naming a stable place with permission to reborrow | use that place directly |
+| local binding of a place | a native ref with its actual origin |
+| other binding, result, field, capture or item | retain the appropriate typed storage or result convention |
+| behind a function value or an interface value | the selected typed field or the live object it borrows |
+| input of a library | what the library declares ([part 6](06-libraries.md#5-forms)) |
+
+**Why a loan of a number is its value.** Nobody can change the place while the loan for reading lives, and a number has no address that a program can see. So the value says the same as the place. Mojo passes numbers and `Optional[Int32]` by value also if an input is declared `x: T`. A pointer to such an input leads into a frame that is gone, and the address checker did not notice it (P18). Here no such pointer is made.
+
+**Cells and library types.** Keep one pointer convention for cell inputs at direct calls, through dispatch and on entry into frames. A loan stored in a field already has that form. A read pointer leaves ordinary fields read-only. Only the cell operations change state (G2). Check two read aliases of one word, also inside a struct, through a saved loan and an indirect call at both optimization levels. The second read must see the first store. Keep the address of register-sized native records when required (P26).
+
+**An addressable place.** Keep a known reference as a reference, including a receiver. Project only from a retained backing with permission to reborrow. A saved selector remains the value from the earlier check, even after an intervening write to its source variable.
+
+**Reading inputs.** CopyValue makes the requested value at observe. MoveValue takes the selected occupant. Lend keeps the grant. SelectOnly preserves coordinates without a load. Bind the reference at activation and use the selected conversion.
+
+**A local loan can have its own variable.** For example,
+
+    export function go(a: mut<int32>): void { let p: mut<int32> = a; p = 5; }
+
+    def go(mut a: Int32):
+        ref p = a
+        p = 5
+
+Bind a native reference after any preceding private check handler. Assign through it with the exact permitted right. Where the binding itself can be replaced, store the new loan without retaining the earlier reference.
+
+**A loan of a loan.** A place that holds a pointer is read through it, so a loan of `p` for the place that it refers to is the same pointer. Only a loan for change of the variable itself, such as `mut<borrow<T>>` inside an environment, is a pointer to a pointer.
+
+**Function and interface values.** Keep the exact environment or receiver type through the dispatch of [part 4](04-functions.md#6-function-values). The caller keeps each borrowed object and its loans alive. Use the prepared capture mode or the access of the selected method. A consuming case transfers the owner once. P27 checks two environment lifetimes.
+
+### Local references
+
+A loan used only as a place stays a place. For a stable local with an initialized declaration, bind `ref name = place` on its successful edge. Use Storage for mutability, sharing, holes, escape and suspension requirements. There is no scan of definitions. A read through a loan can copy a scalar only under the first row of the table above. For results use the given origins. For a projection crossing suspension follow [part 3A](03a-projections.md). A saved coordinate adds no origin parameter of its own.
+## 4. Loans that can be missing
+
+A loan for reading that can be missing is a loan of a union with `null`. Mojo needs a form for the loan of every union, so this section has them all.
+
+**The loan for reading of a union is the union of the loans of its arms.** It has the tag and the loan of the arm that is there, and it does not refer to the stored union:
+
+| Union | Loan for reading |
+| --- | --- |
+| `int32 \| null` | `Optional[Int32]`, the value |
+| `V \| null` | `Optional[Pointer[V, r]]` with the backing read origin |
+| `Shape \| null` with an interface, or a function type | `Optional` of its loan |
+| other host choices | retain the selected typed payload under [part 2A](02a-alternatives.md) with its actual origin, tag and access |
+
+- **From a stored union**, read the tag and lend that arm in its own form. The tag cannot change while the read loan lives. A loan for change points at the whole union. Lending it for reading follows the same rule.
+- Widen a loan by the checked arm correspondence. Keep the original storage alive and preserve identity of every addressable arm.
+- **After a test for scalar arms**, the destination may store the number and tag by value even though the source is a loan. Read the selected typed payload with its original width and tag. For a scalar or function beside `null`, use the optional loan of the arm. Only an owned union or a loan already represented by its value has an `open` method.
+- A test compares the discriminator before projecting a field.
+- A field shared by several members belongs to the stored value in each member. The common compiler excludes fields that hold loans from shapes. The target selects the address by the tag and takes its access from the union.
+- A record, an array or a slice with a union inside is lent as a whole and never widened. The loan of the union is made when the field or the element is lent.
+- A read input of type `A | B` for two record types passes the typed view of [part 2A](02a-alternatives.md#pass-a-typed-union-read-by-value) by value. The payload still belongs to its original owner.
+
+    function find(m: Map<string, Row>, k: string): borrow<Row | null, m> { return m.get(k); }
+
+| Source of a `borrow<V \| null>` | Loan |
+| --- | --- |
+| a place of the type `V` | the pointer |
+| a place of the type `V \| null` | the pointer to what is inside if there is something, else `None` |
+| a written `null` | `None` |
+| `m.get(k)` | take the optional loan returned by the selected method, preserving its supplied backing |
+
+So `f(m.get("a"))` with an input `x: V | null` passes the loan on. After the test `=== null` it is a `borrow<V>`, which is the pointer itself.
+
+`mut<V | null>` is something else: through it `null` can be stored. It is a pointer for change to the whole place, and cannot be widened. A loan for change that can be missing does not exist in the language.
+
+## 5. Rules for loans
+
+The shared compiler checks source loans. Mojo checks the represented origins and access. The target must preserve the supplied separation and ownership, including where a native form would lose a check (P18). Each rule below has one owner.
+
+| | Rule | Owner | Shown by |
+| --- | --- | --- | --- |
+| G1 | A loan is made only by a selected Lend or a call that lends, with the access that it states. A fixed place or a local reference retains its origin. An input may lend its address only when passed by address. No lowering may erase the origin of a local alias. | `emit/frame/frame`, `emit/expressions/places`, `emit/expressions/calls`, `emit/operations/machine`. `emit/adapters/apply` checks the address argument. No name for a cast stands in `tree/intrinsic`. | structure |
+| G2 | Pass on equal or weaker access. Interior change needs the corresponding carrier instruction and caller proof of exclusion. | [part 10](10-machine.md) | inspect twice with no writer |
+| G3 | Respect the supplied observation and activation at each cut. Keep native claims on every intervening exit. | selected uses and cleanup actions | `a+b` before a later mutation |
+| G4 | Keep each granted right through its required interval. Bind the actual projections at the call. Never form new pairs of potential sources. | Use.access, support and activation | a branch exchanging two writers keeps the selected order |
+| G5 | Prepare receiver and actuals once before choosing direct, known, closure, interface or foreign syntax. Separate granted projections as in §2. | `emit/expressions/calls` for every path | `swap(row[i],row[j])` checks both before the exchange |
+| G6 | Preserve each saved place, evaluated index and supporting right through its last dependent use. | selected binding supports and `emit/frame/bindings` | suspend a call between two arguments |
+| G7 | Function and interface values retain the selected typed environment, object or span. Access follows the actual delivery. | `emit/types/dispatch` selects the matching entry of part 4. | structure and programs, `foreign` |
+
+**A consuming round.** Bind the indicated item once on delivery. Retain the selected mutable references with their actual origins, including backing used by the round. Preserve the homes for any outer owners the round can empty. Keep the pending transfer, occupancy and exact departure through the consuming end. [Part 5 §7](05-tasks-and-threads.md#7-sequences) specifies when to deliver the result of close.
+
+**What replaces each check that Mojo cannot make.** A source error stops verification. A contradiction in a checked program or in an address argument stops emission. Runtime primitives below are trusted implementations of the indicated operations. Their tests exercise the contract on Mojo. A test alone does not establish it.
+
+Read Facts.loans for propagation, comparison, ownership and replacement. Use the supplied Support for each backing and part, including its last use and reborrow permission. A stopped edge creates no normal path.
+
+The bounds of these guarantees matter. Mojo cannot validate an arbitrary unsafe implementation of a native declaration. Nor does the shared compiler prove the implementation of the runtime primitives. The declaration and the runtime must obey the contracts above. A failure of any row blocks a release.
+
+**Order in G3.** The shared compiler proves that a live loan survives each access in core order. In `let p: mut<A> = a; p = new A(5); return p.n;`, replacement through the mutable loan is valid.
+
+The shared applications `lent` and `holes` run with `-O0`, `-O3` and the [host memory check](08-tests.md#memory-checks). Each run must match its expected output.
+
+## 6. Moves, stores and exchange
+
+| Operation | Output |
+| --- | --- |
+| MoveValue of a whole owner | `x^` for a move, the native value for a trivial transfer |
+| MoveValue of a part | consume a tracked field or take from the selected typed storage |
+| Store to a vacancy | install the prepared value once |
+| Store with a live old owner | preserve the incoming value, end the old occupant and install once on either outcome |
+| Store.condition | decide on the old observation before computing a replacement. The skipped arm has no installation |
+| Update | read old before right and compute at the specified width. Reuse the replacement and installation rules |
+| `replace(place, value)` | take the old value as the result and install the evaluated new value with no intervening end, callback or failure |
+| `exchange(i, j)` | [part 2](02-values.md#6-lists-and-slices) |
+
+A place that was moved out and is filled again is followed by Mojo for variables and fields. For a place behind a pointer, `Program` proves that it is filled again before anybody reads it.
+
+## 7. Releases
+
+For fixed arrays release element count minus one minus j for j from zero up to but excluding count. Continue after a failing release and keep the last error.
+
+**Storage and destruction.** Read Facts.contents, Facts.ends and the selected effects. Propagate only additional physical storage needs along owned edges.
+
+| Case | Form | Example |
+| --- | --- | --- |
+| No disposal or support | ordinary value | `const n=1` becomes `var n=1` |
+| Plain, fully tracked and with all dependent uses visible to Mojo | ordinary native destruction | `return s.byteCount` reads s before automatic disposal |
+| Native cleanup or backing must last to an explicit point | actual consuming use at that point | `use(view)` precedes `endvalue(backing^)` |
+| Observable strong end | consuming use at its action, even for a scalar payload | `w.upgrade()` before `endvalue(x^)` |
+| Hook, fallible work, owned dispatch, task or sequence | explicit generated call at the checked action | `using g=m.lock()` ends with an unlock |
+| Recursive native work | traversal in section 9 | `move(root)` transfers the entire obligation |
+
+A hidden pointer can outlive Mojo’s last visible read. Keep stable backing and consume it at the projected action. Never infer weak observers or drop visibility locally.
+
+**A type is planned as a whole.** Follow Cleanup for every owned function and interface, even for an empty environment. A known nonthrowing environment can end directly. Otherwise the number in the value selects the release ([part 4](04-functions.md#6-function-values)). An owned interface owns its object. A loan copies the dispatch fields and carries no obligation to release the object.
+
+Mojo checks consumption of `not Deinitable` structs on every path (P1). A diagnostic indicates a compiler defect. Dispatch descriptors copy their fields. Their ends and those of manual storage rely on the plan.
+
+**Calls.** `save(load(),parse())` leaves the first owner with the caller until the invocation cut. A failed parse takes its cleanup edge. Once save takes it, even a failed save has no caller end for this owner. Retain any borrowed carrier until after the call and through its error cleanup.
+
+### Private handlers
+
+Decide the two parts of a local binding when writing it. A private handler protects an operation or translates a native failure. Its top-level typed locals belong to the surrounding block. Start a declaration list before writing the operation. Send the typed declaration there and only the initializer assignment to the protected body at its evaluation point. An uninitialized binding contributes no statement to the body. Do not inspect a completed body to turn declarations into assignments.
+
+Nested handlers at the same block depth share the outer declaration list. A branch, loop body or other lexical child keeps its own locals. A private handler there uses that child's scope. The extent of a handler does not change the stack of pending expressions. Complete expressions at the existing failure boundary. The handler and success route see the same bindings. Never evaluate an initializer on both paths. Check the value after a successful call, the order of ends when it fails and a native error translated inside a cleanup handler.
+
+Use `Optional[T]` for a whole saved position that can be vacant. Initialize once, project only while present and take or clear at the checked end. Keep native field moves for a complete decomposition with ordinary destruction. A partially moved aggregate is not a full optional. Its remaining fields still follow the checked plan.
+
+**Writing work.** Choose the retained physical homes from the ordered binding list. Project body.cleanup(retained) once before visiting statements. The [native exit rules](writer.md#choosing-the-native-exit) cover every scope, handler, local replacement and finalizer. The [file example](body-readings.md#3-three-uses-of-a-file) shares one fallible release.
+
+- Enter at the projected key with the actual waiting and closing context. Distinguish a null region from a local entry and NoWork from an absent or impossible event outcome.
+- At OrderedStart enter the specified suffix. Test each enabled end against the entry snapshot, consume its duty first and preserve the last failure through all later ends.
+- At StepRef use the named Guarded or Action step. Follow the supplied successor. A failing action uses its own residual departure. Never repeat the consumed prefix.
+- EndValue consumes the indicated whole or parts. EndRange consumes the removed interval in descending order after shortening. EndOffer consumes an unaccepted offer. ReleaseStorage is the native storage obligation.
+- In `try { x=f() } catch { read(x) }`, leave x intact if f fails. If ending the previous occupant fails after successful evaluation, complete the selected installation before entering the handler. A later arrival cannot install again.
+
+**Flags and storage.** Initialize Region.initial in order on every scope activation. Snapshot Entry.sample before departure and entry changes. Apply each enabled write once with the indicated unless guard. Skip the before list of an inactive end. Save live flags across a pause.
+
+A native catch can see both a failure before a transfer and a bypass after it. When Mojo cannot prove which occupants remain, reserve manual storage for those consumed by the bypass, including any displaced result. This applies to close as well as return, including an end resumed after a finalizer in a consuming entry. Only the checked guards authorize an end.
+
+Use a variable when Mojo tracks initialization and consumption on every path. Use `Keep` for a whole optional with safe automatic destruction. Empty it on a required take. For holes, explicit destruction or a join that needs separate parts, `Space` denotes the typed storage plan in §12. Move it only empty. Its destructor cannot discharge a claim. Install only in empty positions and take only present parts. Finish or transfer each before retiring storage. A plain Release is exactly Storage. Preserve its native work. A NoEnd value such as text or an implicit copy of a nullable native handle uses a self-releasing local or Keep. A tag test never creates an end. Replace occupied, automatically destructible storage by assignment only if no projected end took its contents. Install directly on an empty path. Never invent an end for an implicit copy or infer occupancy separately.
+
+**Construction.** Use ConstructorBody.receiver and the supplied FieldGroup or individual initializers. Group only those fields named together. Otherwise write the individual fields on `out self` or use separate typed homes until completion.
+
+For `if(c){this.a=f(); this.b=g()}else{this.b=g(); this.a=f()}` let a subsequent check fail before the required d arrives. Both a and b are present. Execute the projected Guarded step for acquisition order, for example `if b_newer: ...`. The true arm ends b then a. The other ends a then b. No hook runs here. If b fails first, its failure departure selects the remaining a. If a also fails, report a. Never append the success suffix a second time. After the last required field arrives, a later failure follows the whole-object route instead.
+
+Failure of `third()` before Replace leaves `this.a` intact. Use the supplied Install changes and Select tails.
+
+In `if(test) this.a=first(); this.b=second(); this.a=third()`, with d still absent, the conditional Replace distinguishes the two arrivals. Occupied replacement preserves the old position through detachment. The failed old end still leads through Install with this position. FirstStore gives a new position, as does a permitted refill after an actual take. For a failing check emit the supplied comparison, `if b_newer: ...`. If test was true, end b then new a. Otherwise end new a then b. Never use the empty instant before Install to choose the rank.
+
+**A part that is moved out.** Mojo requires a field moved from a variable to be restored before the variable ends. If the field can remain absent, store that part separately under §12. Consume it once. The plan names the remaining parts, including those without a hook. Moving out a union arm empties the whole union.
+
+**Jumps across loops.** For a break or continue to an outer loop Mojo
+tests a flag after each intervening loop. Mojo cannot correlate that
+flag with the state of an owner on the ordinary path behind the loop.
+For scopes left by the selected jump use `Space` for owners consumed
+there or moved or written in the intervening loop, including a field
+move followed by a refill. A direct exit alone needs no such storage.
+
+**A failing release on a jump.** Follow the failed departure to its handler or finalizer with the remaining owners. End a displaced result only at its supplied end. A finalizer can resume or supersede a pending jump.
+
+**Inputs in a `Space`.** The routine prologue places each parameter in its selected native home.
+
+**A call with no normal return.** Keep any owner still present on a possible failure. Use manual storage only when native checking requires a consume on an impossible continuation. Never insert an end before the call to silence that check.
+
+**The store after a release.** Execute the required installation at the given point. A native finally around just the old end is sufficient when the installation is the same unconditional work on both outcomes.
+
+**Type ends.** Use the selected ends and signature. A hook gets its mutable receiver once. Consume the required fields in their specified order, including after a failure. Follow the actual callable or producer alternative for environment cleanup and close. Releasing storage alone never invokes a second hook.
+
+A type used only for layout does not acquire a release routine. Require a consuming demand before emitting one. Consume the whole at its checked point only when its native destructor preserves all observable ends. The published ClassForm.category of Owner identifies a platform owner. It can read its loans and perform observable work. Its own end cannot fail under the external contract. A violating provider has broken its contract. For a fallible sibling continue the ordered run and propagate the last failure under §8. Its native destructor ends that one opaque value. The checked program forbids hooks on external classes. For a program class HeldTicket wrapping native Ticket, run the hook on HeldTicket, then end the field once even if the hook failed. In a Tsonic aggregate, propagate the need for ordered destruction through owned edges of TypeContents. A value or handle needing only automatic storage does not impose this order. Read visibility of the last strong owner from shared. Do not search the type table for weak handles. When taking a record apart, passing a register-sized member by value does not consume its container. Discharge the remaining shell once without ending a transferred part.
+
+## 8. Releases that fail
+
+**One run.** Generate each action once per execution. A fallible action whose continuation still has work needs a narrow native handler. Its failure successor may differ from its success suffix. Share code only where the checked continuations agree. A direct raise is valid only for an immediate escape with nothing left to do. For `throw e` followed by a fallible b and an infallible a on both routes, write
+
+    except failure:
+        var pending: Failure = failure^
+        try:
+            b^.release()
+        except next:
+            pending = next^
+        a^.release()                   # cannot fail
+        raise pending^
+
+**Sharing a suffix.** OrderedStart.index identifies the common tail. Use the supplied success and onFailure. General steps retain distinct failure successors even when two actions have the same spelling. No native comparison of paths or inferred release order is needed.
+
+Mojo generates the body of a native `finally` for both outcomes. No planned run nests its tail there. A single fixed action such as filling a place or freeing a block can still use `finally`. A source finalizer is emitted once with the waiting exits of [part 4](04-functions.md). Frame dispatch selects a single close function. The loop over release steps and the runtime loops over elements keep the last failure in the same way.
+
+## 9. Deep structures
+
+Use the typed indirection of [part 2A](02a-alternatives.md) to break an inline cycle. A box stores one known type with the actual origins of its fields.
+
+Release through fields, lists, unions, interface values and captures uses typed continuations at any depth within available memory. A release started inside a user or library hook is a nested call, limited by the native stack. This includes `Rc`, `Arc` and `Map`. Both paths preserve order, exactly-once release and failure precedence.
+
+**Which types.** Take recursive groups from shared TypeContents, including plain ends. Use iterative steps for cyclic groups with retained work.
+
+**Traversal.** `layout/step` numbers the concrete steps. Keep a stack of continuation numbers and per-type stacks of live owners and pending parents. A continuation records the next field or detached interval. On entry take its parent once, advance before each hook, and store the next continuation before descending to a child. If the child still borrows a parent, retain that parent in stable typed storage. No continuation can outlive its backing. Carry the last failure separately. A failed hook changes the pending error and the loop continues until the work is empty.
+
+For a Node, push its remaining fields before its hook. Take each child from its typed optional, queue the box release before the child and visit the child first. Empty optionals enqueue nothing. A nested traversal entered by a hook owns a separate work list. Test both a deep chain and a mixed recursive group with failures in the parent and the last child.
+
+- **Order.** The entry for the rest of a value is under the entries of the active part. So a part is complete before the next one begins, and a block is freed after what is in it. That is the order of nested calls.
+- For a list use a UInt32 cursor with zero for entry and the one-based saved index for the next step. Detach before ending and keep capacity. For a complete transfer the step must accept the exact field origins. Never replace one by a guessed wildcard.
+- **A part with no step number** ends by a call, as everywhere else. A release that a hook starts comes from outside of the group and has a list of its own.
+- **A container in a container**, such as a list of lists of values with a hook, has numbers and steps too, also outside of a group. A container whose element can end by a direct call to `release` uses the runtime helper unless it needs steps.
+- End a list of observable owners from the last to the first. Use the selected executor release answer both at direct calls and on the stack, including a task or sequence. Native list destruction alone cannot establish that order.
+- **An environment** ends captures in reverse build order. If any sibling needs traversal, schedule every sibling that does work in that traversal. Push in reverse execution order. If all are direct, run them in execution order with the same failure handling. For `move(()=>f(a,b))` captured in that order, `b^.release()` precedes `a^.release()` even if b fails. End storage last. Free only a separate block.
+- **A type with a number gives one to every container of it**, because the functions of the runtime call `release`, which it does not have. This rule and the one for environments can each lead to the other, so `layout/step` repeats both until nothing changes.
+- EndRange consumes exactly the selected interval at its checked end. Never end the removed elements a second time.
+- **Numbers and not addresses.** Mojo 1.3.0 refuses a function whose address is needed to build the function itself, on any way through other functions ("function instantiation in parameter domain that recursively requires itself", P31). Direct calls in a circle are allowed. So a step is named by a number, like a function value of the program ([part 4](04-functions.md#6-function-values)).
+- **Closing a chain of tasks** follows the frame links of [part 5](05-tasks-and-threads.md#6-closing). Call each active body at its own close point. The data traversal does not run a second request scheduler.
+
+## 10. What the platform releases by itself
+
+- Automatic destruction is sufficient only in the first two cases of section 7. A descriptor's native destructor can also run at an explicit consuming use. Distinguish this from trusting its implicit timing.
+- Structs of the automatic group: by the destructor that Mojo makes for their fields.
+- The plan ends everything else. Mojo has no collector.
+
+## 11. Tests
+
+| Proof | Group |
+| --- | --- |
+| Only the G1 paths may produce loans. Only the five files in G1 may refer to `runtimeLend`, `runtimeLendmut` or `runtimeLendstate`. Verify the actual origin and access on each ordinary projection. Reject a cast or untracked origin used as a loan, including through a renamed intrinsic. | structure |
+| called cases for loans in locals, results, fields and unions (sections 2 to 6), closures made in a round of a loop, the order of releases on every way out, errors of releases. Apply the [host memory check](08-tests.md#memory-checks) and require zero live blocks | cases: `loans`, `closures`, `failure`, `unions` |
+| a loan of a temporary that leaves its block, and a field that gets a value after its value was moved out | programs: `lent`, `holes` |
+| owners of a library in a local, a list and a class, whose last use is before the end of their scope | command |
+| a weak owner that sees the end of the last owner, while loans of other values are in use | programs: `weak` |
+| 300,000 values inside each other: through the last part and the first, a list, a map, a union, an interface value, an environment and a `Shared` | programs: `deep` |
+| `if(c) take(move(x))`, two guards where the first writes the second's input, empty finalizer, and replacement with a failing hook | inspect state and action trace on success, failure and close |
+| `const w=x.weak()` then upgrade, a backing with only indirect users and mixed captures under dynamic dispatch | compare order and last failure at both optimization levels |
+
+For suspension, return and forwarding see [saved projections](03a-projections.md).
+
+## 12. Typed homes and remaining operations
+
+The reference revision is `14536d8dce`. Across `runtime/**/*.mojo`,
+143 lines contain 182 names beginning with `unsafe_`. Count each line
+once, including eight imports. This section accounts for 73 lines and
+[part 5 §15](05-tasks-and-threads.md#15-typed-frames-and-workers) for
+70. Line numbers below identify the original sites. They confer no
+permission. [Part 8A](08a-dependencies.md#safety-inventory) governs
+each occurrence, including code reached only by libraries.
+
+### Storage selection
+
+Choose the home in the ordered binding list. Give an unconditional owner
+its native variable. For `if (c) take(move(x))` keep x in one typed
+optional across the join if its presence is conditional. On the taken
+edge empty it before the call. Only the other edge owes the old end.
+Keep the supplied flags for logical obligations that differ from
+occupancy. Do not use the optional to select a different action.
+
+When a record can be incomplete, keep the live fields in typed variables
+or individually optional fields in the containing scope. Construct the
+record once at the proved completion point. Break a recursive cycle with
+the typed owner of [part 2A](02a-alternatives.md#recursive-owners-with-inline-fields).
+Use the same representation in a frame. `Space` names this need in the
+plan. It grants no access to uninitialized bytes. Do not split or move
+an already borrowed object, change an observable layout, or convert an
+explicit end into native destruction. If a field must stay at its exact
+address while absent, show core the failing program and the attempted
+typed representation. Do not exclude the source case.
+
+| Runtime module and lines | Lines | Owner and required form |
+| --- | ---: | --- |
+| `storage/place` 18, 34, 40 | 3 | Apply G1 and G2. Use a read or mutable reference with its actual origin. A shared Word or cell retains its identity. Only its specified machine operation can change it. No conversion from read to change. |
+| `storage/place` 116, 123, 130, 159, 166 | 5 | Move the actual selected type, take and replenish its typed occupant, consume every field. Do not reinterpret a different type, forget a live owner or use a cast to implement replacement. |
+| `storage/place` 193, 198, 203, 208, 213 | 5 | Apply the storage plan above at creation, entry, projection, installation, take and retirement. An empty home has no T to end. |
+| `storage/arm` 3, 98, 99, 102, 110, 113, 121, 130, 131 | 9 | Use the scalar Variant or typed optionals of part 2A. Preserve distinct arm identities even at equal width, the exact tag and any required indirection. Move only the selected field. |
+| `storage/arm` 180, 190, 232, 241 | 4 | Carry the selected typed loan in the read view. Transfer the view by value, with the original owner and element origin. Mutable access retains the whole union. |
+| `storage/object` 12, 19, 25, 32, 39, 46, 52, 53 | 8 | Apply G7 to creation, selection, access and last end. Direct entries need no empty environment. Use a typed choice for multiple deliveries, a span for a slice and the actual provider contract for incoming cases. No dangling sentinel or address of a temporary. |
+| `sharing/block` 27–29, 35, 46–48, 57–59, 73, 78 | 12 | On a fully owned typed pending list use `OwnedPointer` and take with `into_inner` once. On the mixed stack preserve the typed box of part 2A and its delayed release under §9, with the child before storage. Neither case permits unchecked allocation. For genuine shared ownership use the native shared owner subject to the last-owner rule below. |
+| `sharing/block` 3, 15, 22, 157, 164 | 5 | Keep the parent and child types in the §9 traversal. A continuation names its next step and the typed stack supplying it. No erased address or second allocator. |
+| `storage/slots` 2, 22, 28, 42, 61, 74, 84, 92, 102, 118, 140 | 11 | One import and the ten sites of [part 10 §6](10-machine.md). Preserve all zero-size, occupancy, overlap, alignment and loan proofs. Each unchecked operation still needs its own decision. Rust permission does not transfer. |
+| `collections/list` 3, 121, 122 | 3 | Check growth and reserve before transfer. Consume the source in order with native extension or typed moves and append. Expose exactly the committed prefix. Do not grow over uninitialized bytes or take elements through an erased span. |
+| `collections/slice` 42 | 1 | Row 22 alone admits the exact explicitly acknowledged subscript in an ordinary build. Retain the same span and rights. Use checked access in tests and everywhere else. |
+| `text/text` 3, 34, 65, 99, 100, 103 | 6 | Evaluate and convert each part once in order, retaining all borrowed spans. Build a native String from those parts. No raw byte cursor or uninitialized text. |
+| `numbers/number_text` 22 | 1 | Convert the initialized ASCII prefix with checked UTF-8 construction. Preserve the existing digit sequence, rounding and sign. No read of unused capacity. |
+
+For automatic shared destruction use `ArcPointer` where its claim
+semantics fit. When the last end can fail, keep the payload and its
+atomic strong count in one owned cell. Only the transition from one to
+zero takes and ends the payload. An upgrade compares and increments
+only a positive count, checking overflow. Weak claims retain just the
+cell after that transition. A reference count does not grant mutation
+of the payload. The library owns synchronization and the failure route.
+No cast may manufacture the change grant.
+
+### Additional checks
+
+Check the entire output, including imports, aliases, signatures and
+generated uses. The 143-line count misses the unrestricted origins in
+`storage/place` 8, 9, 11, `text/text` 7, 92 and `async/frame` 13, 154,
+161, 190. Also check the 15 separate lines naming untracked origins in the runtime, including their aliases and users.
+Cover their producers in `tree/intrinsic`, `printer/types`,
+`selection/native` and `emit/types`. Distinguish a carrier name or
+an example in a comment from an emitted type.
+
+The seven writer lines in `emit/adapters` are separate. For
+`checks.ts` 101 use an initialized plain device value on the actual
+failure path. Any stronger device requirement needs the exact device
+proof. For `local.ts` 66 and `runtime.ts` 49, 54, 60, 102, 123 apply
+[part 6A](06a-boundaries.md#raw-addresses) only to the declared raw
+operation. Preserve extent, provenance and access. Never extend that
+permission to a common loan, text, list or union. The equal-width
+scalar conversion in part 6A §19 does not permit pointer conversion.
+
+Check both argument orders, failure between arguments, a conditional
+take followed by replacement, a missing arm, a recursive arm and a
+failed last end with a surviving weak claim. Include partial growth,
+empty and non-ASCII text, the decimal exponent limits and both builds
+of the acknowledged index. Compare output, error site, release order
+and live owners under §11. A removed spelling with the same unchecked
+operation behind another name still fails the inventory.

@@ -94,7 +94,7 @@ export class StructEnd implements ImplicitlyCopyable {
     }
 }
 
-// Walking and Suspended bind the executor along with the element or step input.
+// Suspended binds its owner executor separately from the step input.
 export class ElementTrait implements ImplicitlyCopyable {
     readonly name: Id<Binding>;
     readonly element: Id<Type>;

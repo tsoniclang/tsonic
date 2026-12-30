@@ -209,7 +209,7 @@ export function link(
     let archives: string[] = [];
     let included = new Set<string>();
     for (let i: uint32 = 0; i < order.providers.count(); i += 1) {
-        const use = rowAt(order.selection.demand, order.providers.at(i));
+        const use = rowAt(order.selection.facts.demand, order.providers.at(i));
         const at = siteOf(program, use.origin);
         const key = use.subject;
         if (!is<Id<ExternalKey>>(key)) {

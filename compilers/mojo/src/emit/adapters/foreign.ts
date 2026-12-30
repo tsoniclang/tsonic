@@ -31,11 +31,10 @@ import {
     take,
     typeValue,
 } from "../frame/expression.js";
-import { heldRead, holding, literal } from "../frame/frame.js";
+import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { borrowsExecutor } from "../types/callbacks.js";
 import { valueType } from "../types/typing.js";
-
 import { callerExecutor } from "./driver.js";
 import { receiverEntry } from "./entry.js";
 import { boundedWorker } from "./worker.js";
@@ -46,7 +45,7 @@ import { runtimeExpression } from "./runtime.js";
 export function converted(link: mut<Link>, conversion: uint32, value: ExpressionId, type: TypeId): ExpressionId {
     if (conversion === convertNothing) {
         // A literal has a type of its own in Mojo, with which another overload could fit.
-        if (!literal(link.tree, value) || numeric(link.program.types.kind(type)) === null) {
+        if (!link.tree.form(value).literal || numeric(link.program.types.kind(type)) === null) {
             return value;
         }
         const own = valueType(link, type);
@@ -91,14 +90,14 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
     }
     const types = parameters.count() === 0 ? null : link.tree.types.run(parameters);
     if (object !== null) {
-        return link.tree.expressions.add(new Member(object, row.name, types));
+        return link.tree.addExpression(new Member(object, row.name, types));
     }
     const binding = link.library(row.module, owner ?? row.name);
     if (owner === null && types !== null) {
-        return link.tree.expressions.add(new Specialize(binding, types));
+        return link.tree.addExpression(new Specialize(binding, types));
     }
     const callee = reference(link.tree, binding);
-    return owner === null ? callee : link.tree.expressions.add(new Member(callee, row.name, types));
+    return owner === null ? callee : link.tree.addExpression(new Member(callee, row.name, types));
 }
 
 // A native operation and its synchronous inputs have independent executor demands.
@@ -165,7 +164,7 @@ function calling(
         return invoke(link.tree, callee, inputs);
     }
     const run = link.tree.expressions.run(inputs);
-    return link.tree.expressions.add(new Invoke(callee, run, true));
+    return link.tree.addExpression(new Invoke(callee, run, true));
 }
 
 // The closed effect alone selects the trailing executor input.

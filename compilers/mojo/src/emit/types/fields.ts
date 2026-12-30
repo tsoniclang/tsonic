@@ -1,7 +1,6 @@
-// Lowering §30.1. Native optionals own each arm and its empty state.
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type mut, type uint32 } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
@@ -22,6 +21,7 @@ import {
     type Parameter,
     InteriorOrigin,
     readOrigin,
+    originChange,
     Type,
 } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
@@ -43,7 +43,9 @@ import type { Link } from "../frame/link.js";
 import { choiceArm, choiceType, makeChoice, readChoice, recordChoice, testChoice } from "../values/choice.js";
 import { boxedType, fieldValue, itemName, makeFields, readField, scheduledBox, takeName } from "../values/fields.js";
 import { ending, structForm } from "../releases/ending.js";
-import { loanType, loopParameter, valueType } from "./typing.js";
+import { changesLoans, loanType, loopParameter, valueType } from "./typing.js";
+
+// Lowering §30.1. Native optionals own each arm and its empty state.
 
 function method(link: mut<Link>, name: string, consume: boolean, result: Id<Type>, body: IdList<Statement>): Method {
     const parameters = link.tree.parameters.run(new IdList<Parameter>());
@@ -54,7 +56,7 @@ function method(link: mut<Link>, name: string, consume: boolean, result: Id<Type
 
 // §30.2. Close the inactive explicit fields before giving the selected owner to its caller.
 function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     let body = new IdList<Statement>();
     if (link.layout.releasing.requiresPlan(type)) {
         for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
@@ -97,7 +99,7 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
 function releaseFields(link: mut<Link>, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
     const loop = link.layout.releaseLooped(type) ? loopParameter(link, inputs) : null;
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     const tag = member(link.tree, self, "tag");
     let body = new IdList<Statement>();
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
@@ -127,7 +129,7 @@ function releaseFields(link: mut<Link>, type: TypeId): Method {
 // Copying a loan is legal only on the copyable alternatives of the checked view.
 function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId, read: boolean): ExpressionId {
     if (absence(link.program, arm)) {
-        return link.tree.expressions.add(absent);
+        return link.tree.addExpression(absent);
     }
     const place = read && recordChoice(link, type) ? readChoice(link, type, self, arm) : fieldValue(link, self, arm);
     if (read) {
@@ -136,7 +138,7 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
             child = scheduledBox(link, type) ? method0(link.tree, place, "at") : load(link.tree, place, null);
         }
         const value = readField(link, arm, child);
-        const optional = link.tree.expressions.add(intrinsicOptional);
+        const optional = link.tree.addExpression(intrinsicOptional);
         return invoke1(link.tree, optional, value);
     }
     const value = loanForm(link.program, arm, false).whole ? place : load(link.tree, place, false);
@@ -144,7 +146,7 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
 }
 
 function convert(link: mut<Link>, type: TypeId, result: Id<Type>, read: boolean): Method | null {
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     const tag = member(link.tree, self, "tag");
     let body = new IdList<Statement>();
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
@@ -180,6 +182,7 @@ function convert(link: mut<Link>, type: TypeId, result: Id<Type>, read: boolean)
 function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, companion: Id<Binding>, read: boolean): void {
     let fields = new IdList<StructField>();
     const native = !read && recordChoice(link, type);
+    const changes = changesLoans(link, type);
     const payload = native ? choiceType(link, type) : link.plain(intrinsicUInt32);
     fields.append(link.tree.fields.add(new StructField(native ? "payload" : "tag", payload)));
     let methods = new IdList<Method>();
@@ -200,6 +203,9 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
             if (pointer) {
                 const child = choiceArm(link, type, arm);
                 origins.append(link.plain(new InteriorOrigin("payload", false, false, child)));
+                if (count === 0 && changes) {
+                    origins.append(link.plain(originChange));
+                }
                 count += 1;
             }
             continue;
@@ -217,6 +223,9 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
             if (!read) {
                 const scheduled = boxed && scheduledBox(link, type);
                 origins.append(link.plain(new InteriorOrigin(itemName(arm), boxed, scheduled, null)));
+                if (count === 0 && changes) {
+                    origins.append(link.plain(originChange));
+                }
             }
             count += 1;
         }
@@ -236,6 +245,9 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     if (!read && count === 0) {
         const from = link.plain(readOrigin(0));
         origins.append(from);
+        if (changes) {
+            origins.append(link.plain(originChange));
+        }
     }
     const params = link.tree.types.run(origins);
     const result = read ? valueType(link, type) : link.tree.types.add(new Type(companion, params));
@@ -244,7 +256,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         methods.append(link.tree.methods.add(conversion));
     }
     const copies = link.program.implicit(type) ? copyWritten : copyNever;
-    let form = read ? new StructForm(true, false, copySilent, null, null) : structForm(link, type, copies);
+    let form = read ? new StructForm(true, changes, copySilent, null, null) : structForm(link, type, copies);
     if (read && count > 1) {
         form.readOrigins = count;
     }

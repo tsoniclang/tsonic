@@ -1,8 +1,6 @@
-// LLD 05 §§3–6. The driver owns admission and scheduling. Poll and end
-// borrow their executor on entry. The callbacks own only the root cell.
+import type { Invocation } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { OperationId } from "@core/operations/operation";
 import type { InstanceId } from "@core/storage/key";
 import { Error, move, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
@@ -56,13 +54,15 @@ import {
 } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import type { Source } from "../frame/source.js";
 import { ending } from "../releases/ending.js";
 import { emptiedRecord, movedOut } from "../slots/moved.js";
 import { closeFrames, stepFrames } from "../types/frames.js";
 import { loopParameter, pointerTo, valueType } from "../types/typing.js";
 import { applied, runtimeCall3, runtimeCalls } from "./apply.js";
 import { inputType, retire, supplied } from "./subscription.js";
+
+// LLD 05 §§3–6. The driver owns admission and scheduling. Poll and end
+// borrow their executor on entry. The callbacks own only the root cell.
 
 const keep: uint32 = 0;
 const transfer: uint32 = 1;
@@ -142,7 +142,7 @@ function callback(link: mut<Link>, type: TypeId, poll: boolean, end: boolean): E
     }
     const label = poll ? "poll_root" : "end_root";
     const name = link.tree.bindings.add(new Binding(end ? concat("release_", label) : label));
-    const raises = end ? link.layout.releasing.throws(type) : link.layout.selected.failures.value(type);
+    const raises = end ? link.layout.releasing.throws(type) : link.layout.selected.facts.failures.value(type);
     const failure = raises ? link.runtimeType(runtimeFailure) : null;
     routine(link, name, inputs, body, new Outcome(result, failure));
     link.admissions.insert(type.position, key, name.position);
@@ -289,7 +289,7 @@ function admission(
 }
 
 function report(link: mut<Link>, loop: ExpressionId): Handler {
-    const id = link.layout.selected.driver.report;
+    const id = link.layout.selected.facts.driver.report;
     if (id === null) {
         throw new Error("A background statement requires the selected failure report");
     }
@@ -315,7 +315,7 @@ function adapter(link: mut<Link>, task: TypeId, mode: uint32): Id<Binding> {
     if (known !== null) {
         return new Id<Binding>(known);
     }
-    const frame = link.layout.selected.driver.frame;
+    const frame = link.layout.selected.facts.driver.frame;
     if (frame === null) {
         throw new Error("A started task lacks its selected frame");
     }
@@ -396,14 +396,8 @@ export function handoff(
     return start(link, task, value, loop, discard ? statement : transfer);
 }
 
-export function retained(
-    frame: mut<Frame>,
-    source: Source,
-    id: OperationId,
-    type: TypeId,
-    value: ExpressionId,
-): ExpressionId {
-    if (!source.layout.demand.retainsTask(source.body, id)) {
+export function retained(frame: mut<Frame>, call: Invocation, type: TypeId, value: ExpressionId): ExpressionId {
+    if (!call.retainsTask) {
         return value;
     }
     return start(frame.link, type, value, frame.loop, keep);

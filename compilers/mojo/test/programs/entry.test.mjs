@@ -30,8 +30,8 @@ function compile(text) {
     api.nameModule(input, "main.ts", "main.ts", "main.ts");
     api.addRoot(input, "app", "main");
     const checked = api.checkSource(input);
-    assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.limit ?? checked.diagnostics));
-    const { project, diagnostic } = api.emitMojo(checked.program, api.createOptions());
+    assert.ok(checked.assembly, JSON.stringify(checked.issue ?? checked.limit ?? checked.diagnostics));
+    const { project, diagnostic } = api.emitMojo(checked.assembly, api.createOptions());
     assert.equal(diagnostic, null, diagnostic?.message);
     return project;
 }

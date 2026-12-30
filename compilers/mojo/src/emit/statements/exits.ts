@@ -1,0 +1,652 @@
+import { type TypeId, ownedPassing, readPassing, mutablePassing } from "@types/rows/type-rows";
+import { valueType, contentType } from "../types/typing.js";
+import { type Point, ExpressionRef, type StatementRef } from "@core/bodies/structure";
+import {
+    Impossible,
+    FinalizeAt,
+    type Suspension,
+    type Use,
+    MeasuredLength,
+    TestOnly,
+    EntryKey,
+    type Event,
+    Outcomes,
+    AlwaysCheck,
+    BoundCheck,
+    BreakTo,
+    Closing,
+    ContinueAt,
+    Path,
+    Raise,
+    ReturnResult,
+    type Outcome,
+    type Departure,
+    type Pending,
+    type Arrival,
+} from "@program/targets/control/events";
+import { handled, disposition } from "../frame/signals.js";
+import {
+    signalCompleted,
+    signalFailed,
+    signalLeft,
+    signalReplacement,
+    nativeSignal,
+    writtenSignal,
+    impossibleSignal,
+    type Signal,
+    type Target,
+    type Invocation,
+    Task,
+} from "@program/targets/control/bodies";
+import { method0, integer, binary, reference, take, type ExpressionId } from "../frame/expression.js";
+import type { Block } from "../../tree/block.js";
+import { inGroup, preserve } from "../values/guard.js";
+import { ActiveRow, LoopBoundary, Crossing, heldAs, exposed, holding, type Frame } from "../frame/frame.js";
+import { appendRow, editRow, popRow, rowAt, rowCount } from "@platform/list";
+import {
+    If,
+    Inferred,
+    Assign,
+    Evaluate,
+    Handler,
+    Protect,
+    Return,
+    Raise as Throw,
+    Variable,
+    jumpBreak,
+    jumpContinue,
+} from "../../tree/statement.js";
+import { operatorEqual } from "../../tree/operator.js";
+import { projection, MachineTarget } from "@core/operations/machine";
+import { type ExpressionKind, Call } from "@core/bodies/expressions";
+import { CallSignature } from "@core/storage/signature";
+import { Id } from "@base/identity/id";
+import type { ExternalKey } from "@core/storage/key";
+import { OrderedStart, EnterCleanup, PassOn, Handler as NativeHandler } from "@program/targets/control/cleanup";
+import { eagerAnswer, finishStep } from "../suspension/resume.js";
+import { counted } from "../adapters/view.js";
+import { save } from "../expressions/places.js";
+import type { Installation } from "../statements/stores.js";
+import { followed, movedOut } from "../slots/moved.js";
+import type { Reading } from "../frame/source.js";
+import type { Fault } from "@types/domains/operators";
+import { type borrow, Error, is, type uint32, type mut } from "@platform/core";
+import { deviceBound } from "../adapters/checks.js";
+import { needsFrame } from "../../selection/frames.js";
+import { kindVoid, kindNever } from "@types/domains/domains";
+import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
+import { Binding } from "../../tree/binding.js";
+import { runtimeCall3 } from "../adapters/apply.js";
+import { checkedValue } from "../cleanup/ends.js";
+import { entryBlock, enterCleanup } from "../cleanup/entries.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
+
+export function depart(
+    reading: Reading,
+    frame: mut<Frame>,
+    exit: Departure,
+    installation: Installation | null,
+    failure: ExpressionId | null,
+): void {
+    const outer = frame.context;
+    const pending = exit.pending;
+    enterCleanup(reading, frame, exit, installation);
+    arrive(reading, frame, exit.arrival, pending, failure);
+    frame.context = outer;
+}
+
+export function arrive(
+    reading: Reading,
+    frame: mut<Frame>,
+    arrival: Arrival,
+    pending: Pending,
+    failure: ExpressionId | null,
+): void {
+    if (is<FinalizeAt>(arrival) && preserve(reading, frame, arrival, pending, failure)) {
+        return;
+    }
+    const reason = pending.reason;
+    const payload = pending.payload;
+    if (is<ReturnResult>(reason)) {
+        if (payload === null) {
+            if (needsFrame(reading.body)) {
+                finishStep(frame, null, false);
+            } else if (is<Task>(reading.body.form)) {
+                const answer = eagerAnswer(frame, null, false);
+                frame.statement(new Return(answer));
+            } else {
+                frame.statement(new Return(null));
+            }
+            return;
+        }
+        const value = frame.local(payload);
+        const type = reading.body.binding(payload).type;
+        let given = value;
+        if (pending.mode.owned() && frame.kept(payload)) {
+            const home = frame.home(payload);
+            given = method0(frame.link.tree, home, "take");
+        } else if (pending.mode.owned() && followed(frame.link.tree, value)) {
+            given = movedOut(frame.link, type, value);
+        }
+        const slot = frame.pendingReturn;
+        if (slot !== null && is<FinalizeAt>(arrival)) {
+            returnScalar(frame, given);
+        } else if (needsFrame(reading.body)) {
+            finishStep(frame, given, false);
+        } else if (is<Task>(reading.body.form)) {
+            const answer = eagerAnswer(frame, given, false);
+            frame.statement(new Return(answer));
+        } else {
+            frame.statement(new Return(given));
+        }
+    } else if (is<Raise>(reason)) {
+        // Only the current native handler owns the implicit exception.
+        // A nested cleanup can reuse the logical payload with another name.
+        let error = failure;
+        if (failure === null && payload !== null) {
+            if (frame.kept(payload)) {
+                const home = frame.home(payload);
+                error = method0(frame.link.tree, home, "take");
+            } else {
+                error = frame.local(payload);
+            }
+        }
+        if (error === null) {
+            throw new Error("Missing pending failure");
+        }
+        const value = followed(frame.link.tree, error) ? take(frame.link.tree, error) : error;
+        frame.statement(new Throw(value));
+    } else if (is<BreakTo>(reason)) {
+        loopJump(frame, reason.loop, false);
+    } else if (is<ContinueAt>(reason)) {
+        loopJump(frame, reason.loop, true);
+    } else if (is<Closing>(reason)) {
+        if (needsFrame(reading.body)) {
+            finishStep(frame, null, true);
+        } else {
+            frame.statement(new Return(null));
+        }
+    }
+}
+
+export function follow(reading: Reading, frame: mut<Frame>, edge: Outcome | null): void {
+    if (edge !== null && is<Path>(edge)) {
+        depart(reading, frame, edge.transfer, null, null);
+    }
+}
+
+export function complete(reading: Reading, frame: mut<Frame>, point: Point): void {
+    const event = eventAt(reading.body, point);
+    if (!event.reachable) {
+        return;
+    }
+    const edges = outcomesAt(event, frame.contextAt(event));
+    if (edges.completed !== null && grouped(reading, frame, event)) {
+        groupTransfer(reading, frame, event, signalCompleted, null);
+        return;
+    }
+    follow(reading, frame, edges.completed);
+    if (edges.completed !== null) {
+        handled(reading, frame, event, signalCompleted, disposition(edges.completed));
+    }
+}
+
+export function leaving(
+    reading: Reading,
+    frame: mut<Frame>,
+    leave: Point,
+    installation: Point | null,
+    value: ExpressionId | null,
+): boolean {
+    const event = eventAt(reading.body, leave);
+    if (!event.reachable) {
+        return true;
+    }
+    const answers = outcomesAt(event, frame.contextAt(event));
+    const transfer: borrow<Outcome | null> = answers.left === null ? answers.completed : answers.left;
+    const signal = answers.left === null ? signalCompleted : signalLeft;
+    const many = transfer !== null && is<Path>(transfer) && grouped(reading, frame, event);
+    if (transfer !== null && !many) {
+        handled(reading, frame, event, signal, disposition(transfer));
+    }
+    if (transfer !== null && is<Path>(transfer)) {
+        const payload = transfer.transfer.pending.payload;
+        if (payload !== null && value !== null) {
+            if (
+                frame.route !== null &&
+                (frame.kept(payload) || rowAt(frame.storage, payload.position).field !== null)
+            ) {
+                save(reading, frame, payload, value);
+            } else {
+                const direct = !many && passThrough(reading, frame, transfer.transfer);
+                const mode = transfer.transfer.pending.mode;
+                if (direct) {
+                    frame.bind(payload, value);
+                } else if (mode.owned()) {
+                    const name = frame.link.tree.bindings.add(new Binding(null));
+                    const form = contentType(frame.link, reading.body.binding(payload).type, mode);
+                    frame.statement(new Variable(name, form, value));
+                    const held = reference(frame.link.tree, name);
+                    frame.bind(payload, held);
+                } else {
+                    const held = frame.temporary(value, true);
+                    frame.bind(payload, held);
+                }
+            }
+        }
+        if (installation !== null) {
+            complete(reading, frame, installation);
+        }
+        if (many) {
+            groupTransfer(reading, frame, event, signal, null);
+        } else {
+            depart(reading, frame, transfer.transfer, null, null);
+        }
+        return true;
+    }
+    if (installation !== null) {
+        complete(reading, frame, installation);
+    }
+    return false;
+}
+
+export function onFailure(
+    reading: Reading,
+    frame: mut<Frame>,
+    departure: Departure,
+    installation: Installation | null,
+): Handler {
+    const name = frame.link.tree.bindings.add(new Binding("failure"));
+    const failure = reference(frame.link.tree, name);
+    frame.begin();
+    depart(reading, frame, departure, installation, failure);
+    const recovery = frame.end();
+    return new Handler(name, recovery);
+}
+
+export function callResult(
+    reading: Reading,
+    frame: mut<Frame>,
+    point: Point,
+    value: ExpressionId | null,
+    fails: boolean,
+): ExpressionId | null {
+    const node = point.node;
+    if (!is<ExpressionRef>(node)) {
+        throw new Error("Call event outside expression");
+    }
+    const expression = reading.body.expression(node);
+    const type = expression.type;
+    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+    if (!is<Call<Use, Invocation>>(call)) {
+        throw new Error("Missing call at its invocation");
+    }
+    const signature = call.target.signature;
+    const target: borrow<Target> = call.target.target;
+    let mode = ownedPassing;
+    if (is<MachineTarget>(target)) {
+        mode = projection(target) ?? ownedPassing;
+    } else if (is<CallSignature>(signature)) {
+        mode = signature.content;
+    } else {
+        const access = reading.program.types.resultBinding(signature).access;
+        mode = access.read() ? readPassing : access.mutable() ? mutablePassing : ownedPassing;
+    }
+    const held = heldAs(frame.link, type, mode);
+    const kind = frame.link.program.types.kind(type);
+    const returns = !kind.same(kindVoid) && !kind.same(kindNever);
+    const event = eventAt(reading.body, point);
+    const outcomes = outcomesAt(event, frame.contextAt(event));
+    const bounds = call.bounds;
+    const faultAt = bounds !== null && outcomes.failed === null ? bounds : point;
+    const fault = eventAt(reading.body, faultAt);
+    const failure: borrow<Outcome | null> = fault.at(frame.contextAt(fault)).failed;
+    let result = value;
+    if (value !== null && (is<MachineTarget>(target) || is<Id<ExternalKey>>(target))) {
+        result = holding(frame.link, value, held);
+    }
+    if (
+        (fails || faultAt.phase !== point.phase) &&
+        failure !== null &&
+        is<Path>(failure) &&
+        (grouped(reading, frame, fault) || !passThrough(reading, frame, failure.transfer)) &&
+        result !== null
+    ) {
+        const actual = result;
+        const name = frame.link.tree.bindings.add(new Binding(null));
+        if (returns) {
+            const form = contentType(frame.link, type, mode);
+            frame.statement(new Variable(name, form, null));
+            result = reference(frame.link.tree, name);
+        } else {
+            result = null;
+        }
+        frame.begin();
+        if (result === null) {
+            frame.statement(new Evaluate(actual, true));
+        } else {
+            frame.statement(new Assign(result, actual));
+        }
+        const nativeCall = frame.end();
+        const handler = failureHandler(reading, frame, fault, failure.transfer);
+        frame.statement(new Protect(nativeCall, handler, null));
+    } else {
+        if (failure !== null) {
+            handled(reading, frame, fault, signalFailed, is<Impossible>(failure) ? impossibleSignal : nativeSignal);
+        }
+        if (!returns && value !== null) {
+            frame.statement(new Evaluate(value, true));
+            result = null;
+        }
+    }
+    if (bounds !== null) {
+        complete(reading, frame, bounds);
+    }
+    const replacement = outcomes.replacement;
+    if (
+        result !== null &&
+        (replacement !== null ||
+            (outcomes.completed !== null &&
+                is<Path>(outcomes.completed) &&
+                !passThrough(reading, frame, outcomes.completed.transfer)))
+    ) {
+        result = frame.temporary(result, false);
+    }
+    if (replacement !== null) {
+        entryBlock(reading, frame, replacement, null);
+        handled(reading, frame, event, signalReplacement, writtenSignal);
+        frame.removed = null;
+    }
+    return result === null ? null : exposed(frame.link, result, held);
+}
+
+export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base: ExpressionId): ExpressionId | null {
+    const event = eventAt(reading.body, point);
+    const check: borrow<Fault | BoundCheck | null> = event.check;
+    const failed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).failed;
+    let explicit = false;
+    if (
+        check !== null &&
+        is<BoundCheck>(check) &&
+        (is<AlwaysCheck>(check.policy) || (frame.link.test && is<TestOnly>(check.policy)))
+    ) {
+        let length: ExpressionId;
+        if (is<MeasuredLength>(check.length)) {
+            const measurement = counted(frame.link, base);
+            length = save(reading, frame, check.length.binding, measurement);
+            complete(reading, frame, check.length.at);
+        } else {
+            length = checkedValue(reading, frame, check.length);
+        }
+        if (frame.link.inDevice()) {
+            const test = deviceBound(reading, frame, check, event.site, length);
+            if (failed !== null) {
+                handled(reading, frame, event, signalFailed, disposition(failed));
+            }
+            complete(reading, frame, point);
+            return test;
+        }
+        const index = checkedValue(reading, frame, check.index);
+        const place = frame.link.place(event.site);
+        const checkValue = runtimeCall3(
+            frame.link,
+            check.inclusive ? runtimeSplitcheck : runtimeCheckindex,
+            index,
+            length,
+            place,
+        );
+        if (
+            failed !== null &&
+            is<Path>(failed) &&
+            (grouped(reading, frame, event) || !passThrough(reading, frame, failed.transfer))
+        ) {
+            frame.begin();
+            frame.statement(new Evaluate(checkValue, true));
+            const body = frame.end();
+            const handler = failureHandler(reading, frame, event, failed.transfer);
+            frame.statement(new Protect(body, handler, null));
+            explicit = true;
+        } else {
+            frame.statement(new Evaluate(checkValue, true));
+        }
+    }
+    if (failed !== null && !explicit) {
+        handled(reading, frame, event, signalFailed, is<Impossible>(failed) ? impossibleSignal : nativeSignal);
+    }
+    complete(reading, frame, point);
+    return null;
+}
+
+export function passThrough(reading: Reading, frame: Frame, departure: Departure): boolean {
+    const destination = departure.arrival;
+    const route = frame.route;
+    if (
+        is<FinalizeAt>(destination) &&
+        (rowCount(frame.nativeRoutes) !== 0 || (route !== null && route.target.position === destination.body.position))
+    ) {
+        return false;
+    }
+    const choice = rowAt(reading.cleanup.entries, departure.entry.position).failure;
+    if (choice !== null && (is<PassOn>(choice) || is<NativeHandler>(choice))) {
+        return true;
+    }
+    const first = reading.cleanup.first(is<EnterCleanup>(choice) ? choice.entry : departure.entry);
+    if (!is<EntryKey>(first)) {
+        return true;
+    }
+    const entry = rowAt(reading.cleanup.entries, first.position);
+    const scope = entry.scope;
+    const terminal = frame.terminal;
+    return (
+        is<OrderedStart>(entry.start) &&
+        terminal !== null &&
+        scope !== null &&
+        terminal.position === scope.position &&
+        entry.install === null &&
+        rowCount(entry.sample) === 0 &&
+        rowCount(entry.changes) === 0 &&
+        !is<EntryKey>(entry.success)
+    );
+}
+
+export function openLoop(frame: mut<Frame>, loop: StatementRef): void {
+    const signal = frame.link.tree.bindings.add(new Binding(null));
+    appendRow(frame.loops, new LoopBoundary(loop, signal));
+    frame.begin();
+}
+
+function signalFor(boundary: mut<LoopBoundary>, loop: StatementRef, again: boolean): uint32 {
+    for (let i: uint32 = 0; i < rowCount(boundary.crossings); i += 1) {
+        const edge = rowAt(boundary.crossings, i);
+        if (edge.loop.position === loop.position && edge.again === again) {
+            return i + 1;
+        }
+    }
+    appendRow(boundary.crossings, new Crossing(loop, again));
+    return rowCount(boundary.crossings);
+}
+
+export function loopJump(frame: mut<Frame>, loop: StatementRef, again: boolean): void {
+    const count = rowCount(frame.loops);
+    if (count === 0 || loop.owner.serial !== frame.body.owner.serial) {
+        throw new Error("Loop destination outside the current body");
+    }
+    const signal = rowAt(frame.loops, count - 1).signal;
+    const local = rowAt(frame.loops, count - 1).loop.position === loop.position;
+    if (!local || rowCount(rowAt(frame.loops, count - 1).crossings) !== 0) {
+        const index: uint32 = local ? 0 : signalFor(editRow(frame.loops, count - 1), loop, again);
+        const name = reference(frame.link.tree, signal);
+        const value = integer(frame.link.tree, index);
+        frame.statement(new Assign(name, value));
+    }
+    if (local && again) {
+        frame.statement(jumpContinue);
+    } else {
+        frame.statement(jumpBreak);
+    }
+}
+
+export function finishLoop(frame: mut<Frame>): void {
+    const body = frame.end();
+    const boundary = popRow(frame.loops);
+    if (rowCount(boundary.crossings) !== 0) {
+        const zero = integer(frame.link.tree, 0);
+        frame.statement(new Inferred(boundary.signal, zero, false));
+    }
+    for (let i: uint32 = 0; i < body.count; i += 1) {
+        const statement = frame.link.tree.statement(body, i);
+        frame.statement(statement);
+    }
+    for (let i: uint32 = 0; i < rowCount(boundary.crossings); i += 1) {
+        const edge = rowAt(boundary.crossings, i);
+        const signal = reference(frame.link.tree, boundary.signal);
+        const value = integer(frame.link.tree, i + 1);
+        const test = binary(frame.link.tree, operatorEqual, signal, value);
+        frame.begin();
+        loopJump(frame, edge.loop, edge.again);
+        const forward = frame.end();
+        frame.statement(new If(test, forward, null));
+    }
+}
+
+export function returnScalar(frame: mut<Frame>, value: ExpressionId): void {
+    const slot = frame.pendingReturn;
+    if (slot === null) {
+        frame.statement(new Return(value));
+        return;
+    }
+    frame.statement(new Assign(slot.value, value));
+    const boundary = slot.boundary;
+    if (boundary !== null) {
+        loopJump(frame, boundary, false);
+    }
+}
+
+export function checkedOperation(
+    reading: Reading,
+    frame: mut<Frame>,
+    event: Event,
+    value: ExpressionId,
+    type: TypeId | null,
+): ExpressionId {
+    const failed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).failed;
+    if (
+        failed !== null &&
+        is<Path>(failed) &&
+        !frame.link.inDevice() &&
+        (grouped(reading, frame, event) || !passThrough(reading, frame, failed.transfer))
+    ) {
+        let result = value;
+        if (type !== null) {
+            const form = valueType(frame.link, type);
+            const name = frame.link.tree.bindings.add(new Binding(null));
+            frame.statement(new Variable(name, form, null));
+            result = reference(frame.link.tree, name);
+        }
+        frame.begin();
+        if (type === null) {
+            frame.statement(new Evaluate(value, true));
+        } else {
+            frame.statement(new Assign(result, value));
+        }
+        const code = frame.end();
+        const handler = failureHandler(reading, frame, event, failed.transfer);
+        frame.statement(new Protect(code, handler, null));
+        return result;
+    }
+    if (type === null) {
+        frame.statement(new Evaluate(value, true));
+    }
+    if (failed !== null) {
+        handled(reading, frame, event, signalFailed, is<Impossible>(failed) ? impossibleSignal : nativeSignal);
+    }
+    return value;
+}
+
+function grouped(reading: Reading, frame: Frame, event: Event): boolean {
+    if (rowCount(frame.nativeRoutes) === 0 || frame.context !== null || is<Outcomes>(event.outcomes)) {
+        return false;
+    }
+    const groups = reading.cleanup.nativeGroups(event);
+    return rowCount(groups) > 1;
+}
+
+export function groupTransfer(
+    reading: Reading,
+    frame: mut<Frame>,
+    event: Event,
+    signal: Signal,
+    failure: ExpressionId | null,
+): void {
+    const selector = rowAt(frame.nativeRoutes, rowCount(frame.nativeRoutes) - 1).selector;
+    const groups = reading.cleanup.nativeGroups(event);
+    const outer = frame.context;
+    let rest: Block | null = null;
+    for (let i = rowCount(groups); i > 0; i -= 1) {
+        const group = rowAt(groups, i - 1);
+        frame.context = new ActiveRow(event.point, group.representative);
+        const edge: borrow<Outcome | null> = signal.outcome(event.at(group.representative));
+        frame.begin();
+        if (edge !== null) {
+            frame.emission.handle(event, group, signal, disposition(edge));
+            if (is<Path>(edge)) {
+                if (event.resumesWaiting && signal.bit === signalCompleted.bit) {
+                    enterCleanup(reading, frame, edge.transfer, null);
+                } else {
+                    depart(reading, frame, edge.transfer, null, failure);
+                }
+            }
+        }
+        const body = frame.end();
+        frame.context = outer;
+        if (rest === null || (body.count === 0 && rest.count === 0)) {
+            rest = body;
+            continue;
+        }
+        const selected = inGroup(frame, event, group, selector);
+        frame.begin();
+        frame.statement(new If(selected, body, rest.count === 0 ? null : rest));
+        rest = frame.end();
+    }
+    if (rest !== null) {
+        for (let i: uint32 = 0; i < rest.count; i += 1) {
+            const part = frame.link.tree.statement(rest, i);
+            frame.statement(part);
+        }
+    }
+}
+
+function failureHandler(reading: Reading, frame: mut<Frame>, event: Event, departure: Departure): Handler {
+    if (!grouped(reading, frame, event)) {
+        handled(reading, frame, event, signalFailed, writtenSignal);
+        return onFailure(reading, frame, departure, null);
+    }
+    const name = frame.link.tree.bindings.add(new Binding("failure"));
+    const failure = reference(frame.link.tree, name);
+    frame.begin();
+    groupTransfer(reading, frame, event, signalFailed, failure);
+    const recovery = frame.end();
+    return new Handler(name, recovery);
+}
+
+export function checkSplit(
+    reading: Reading,
+    frame: mut<Frame>,
+    point: Point,
+    base: ExpressionId,
+    at: ExpressionId,
+): void {
+    const event = eventAt(reading.body, point);
+    const failed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).failed;
+    if (failed !== null) {
+        if (is<Impossible>(failed)) {
+            handled(reading, frame, event, signalFailed, impossibleSignal);
+        } else {
+            const size = counted(frame.link, base);
+            const site = frame.link.place(event.site);
+            const check = runtimeCall3(frame.link, runtimeSplitcheck, at, size, site);
+            checkedOperation(reading, frame, event, check, null);
+        }
+    }
+    complete(reading, frame, point);
+}

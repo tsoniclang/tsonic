@@ -1,5 +1,3 @@
-// LLD 10. Executor.enter consumes a zero-input job. The native receiver
-// lends itself to invoke, including while the job's captures are retired.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
@@ -19,13 +17,16 @@ import { fieldEnding } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
 import { changesLoans, readsLoans, valueType } from "../types/typing.js";
 
+// LLD 10. Executor.enter consumes a zero-input job. The native receiver
+// lends itself to invoke, including while the job's captures are retired.
+
 function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method {
     const name = link.tree.bindings.add(new Binding("executor"));
     const type = valueType(link, owner);
     let parameters = new IdList<Parameter>();
     parameters.append(link.tree.parameters.add(new Parameter(conventionRead, name, type)));
     const executor = reference(link.tree, name);
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     const action = member(link.tree, self, "operation");
     const call = link.layout.valueLooped(operation)
         ? method1(link.tree, action, "call", executor)
@@ -48,7 +49,7 @@ function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method 
 }
 
 function entryType(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Binding> {
-    const executor = link.layout.selected.driver.executor;
+    const executor = link.layout.selected.facts.driver.executor;
     if (executor === null) {
         throw new Error("A receiver entry needs the selected executor type");
     }

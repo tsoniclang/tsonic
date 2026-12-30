@@ -1,10 +1,10 @@
+import type { Input } from "@core/storage/signature";
+import type { borrow, mut, uint32 } from "@platform/core";
+import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { Body } from "@core/bodies/body";
 import type { ClosureKey } from "@core/storage/key";
-import type { Slot } from "@core/storage/slot";
-import type { borrow, mut, uint32 } from "@platform/core";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { DemandIndex } from "@program/rows/demand";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindList } from "@types/domains/domains";
@@ -41,7 +41,7 @@ export class Steps {
             }
         }
         // Each of the two rules can give the other one something to do.
-        while (around(program, releasing, selection, marks) || beside(program, releasing, marks)) {}
+        while (around(program, releasing, selection, marks) || beside(program, releasing, selection, marks)) {}
         for (let position: uint32 = 0; position < marks.count(); position += 1) {
             if (marks.at(position) === 0) {
                 continue;
@@ -81,8 +81,8 @@ function around(program: Program, releasing: Releasing, selection: Selection, ma
         }
         if (
             marks.at(inside.position) === 0 &&
-            !selection.needsExecutorRelease(inside) &&
-            releaseMethod(program, releasing, selection.index, inside)
+            !selection.facts.needsExecutorRelease(inside) &&
+            releaseMethod(program, releasing, selection.facts.index, inside)
         ) {
             continue;
         }
@@ -95,17 +95,22 @@ function around(program: Program, releasing: Releasing, selection: Selection, ma
 
 // Marks the planned captures beside one that is marked: a call would come before the steps of the captures in front of it. Gives
 // whether there was one.
-function beside(program: Program, releasing: Releasing, marks: mut<Uint32Vector>): boolean {
+function beside(program: Program, releasing: Releasing, selection: Selection, marks: mut<Uint32Vector>): boolean {
     let found = false;
     for (let position: uint32 = 0; position < program.closures(); position += 1) {
-        const body: borrow<Body> = program.closure(new Id<ClosureKey>(position)).code.body;
+        const key = new Id<ClosureKey>(position);
+        const index = selection.facts.bodies.closure(key);
+        if (!selection.facts.index.body(index)) {
+            continue;
+        }
+        const fields: borrow<List<Input>> = selection.environment(key);
         let some = false;
-        for (let place: uint32 = 0; place < body.captures.count; place += 1) {
-            const slot = body.slot(body.at<Slot>(body.captures, place));
+        for (let place: uint32 = 0; place < rowCount(fields); place += 1) {
+            const slot = rowAt(fields, place);
             some = some || (slot.content.owned() && marks.at(slot.type.position) !== 0);
         }
-        for (let place: uint32 = 0; some && place < body.captures.count; place += 1) {
-            const slot = body.slot(body.at<Slot>(body.captures, place));
+        for (let place: uint32 = 0; some && place < rowCount(fields); place += 1) {
+            const slot = rowAt(fields, place);
             if (!slot.content.owned() || !releasing.has(slot.type) || marks.at(slot.type.position) !== 0) {
                 continue;
             }

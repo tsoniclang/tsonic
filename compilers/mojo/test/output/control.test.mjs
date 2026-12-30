@@ -836,3 +836,132 @@ export function main(): void {
     );
     assert.equal(runOutput(files, "pending-owners"), "");
 });
+
+// A wider join must convert the present arm even when only the fallback
+// carries the destination tag in the source program.
+test("coalescing preserves a present class, an alternate class and absence", () => {
+    const { files } = projectsOf({
+        library: true,
+        source: `
+class A { n: int32; constructor(n: int32) { this.n = n; } }
+class B { n: int32; constructor(n: int32) { this.n = n; } }
+function first(on: boolean): A | null { return on ? new A(3) : null; }
+function second(on: boolean): A | B | null { return on ? new B(7) : null; }
+function read(x: A | B | null): int32 {
+    if (is<A>(x)) return x.n;
+    if (is<B>(x)) return x.n * 10;
+    return -1;
+}
+export function pick(on: boolean, fallback: boolean): int32 {
+    const chosen = first(on) ?? second(fallback);
+    return read(chosen);
+}
+export function either(on: boolean): int32 { return read(first(on) ?? new B(8)); }
+`,
+    }).projects[0];
+    const out = runOutput(
+        files,
+        "coalescing",
+        `from tsonic_program.app.entry import pick, either
+
+def main():
+    print(pick(True, False), pick(False, True), pick(False, False))
+    print(either(True), either(False))
+`,
+    );
+    assert.equal(out, "3 70 -1\n3 80\n");
+});
+
+test("coalescing preserves exactly one end for the chosen Mark", () => {
+    const source = `
+import { record as note, notes } from "./boundary";
+class Mark {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Mark>): void { note(this.n); }
+}
+function maybe(on: boolean): Mark | null {
+    if (on) return new Mark(1);
+    return null;
+}
+function pick(on: boolean): int32 {
+    const chosen = maybe(on) ?? new Mark(2);
+    return chosen.n;
+}
+function check(on: boolean, expected: int32): void {
+    const n = pick(on);
+    const ended = notes();
+    if (n !== expected || ended.len() !== 1 || ended[0] !== expected) throw new Error("wrong end");
+}
+export function main(): void {
+    check(true, 1);
+    check(false, 2);
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    assert.equal(runOutput(files, "coalescing-mark"), "");
+});
+
+test("clear follows the replacement failure after publishing an empty list", () => {
+    const source = `
+import { record, notes, started } from "./boundary";
+function* child(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("child"); }
+}
+class Item {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Item>): void {
+        record(this.n);
+        if (this.n === 2) { const items = started(child()); }
+    }
+}
+function clear(us: mut<Item[]>): void {
+    const live = new Item(3);
+    us.clear();
+    record(4);
+}
+export function main(): void {
+    let xs: Item[] = [new Item(1), new Item(2)];
+    try { clear(xs); } catch (e) { if (e.message === "child") record(5); }
+    const log = notes();
+    if (xs.len() !== 0 || log.len() !== 4 || log[0] !== 2 || log[1] !== 1 ||
+        log[2] !== 3 || log[3] !== 5) throw new Error("wrong cleanup");
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    assert.equal(runOutput(files, "clear-failure"), "");
+});
+
+test("a failed replacement displaces exactly the selected pending result", () => {
+    const source = `
+import { record, notes, started } from "./boundary";
+function* child(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("old"); }
+}
+class Job {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @drop end(this: mut<Job>): void {
+        record(this.id);
+        if (this.id === 3) { const items = started(child()); }
+    }
+}
+function choose(first: boolean, a: owned<Job>, b: owned<Job>): Job {
+    let x = new Job(3);
+    try {
+        if (first) return move(a);
+        return move(b);
+    } finally { x = new Job(4); }
+}
+export function main(): void {
+    try { const result = choose(false, new Job(1), new Job(2)); }
+    catch (e) { if (e.message === "old") record(5); }
+    const log = notes();
+    if (log.len() !== 5 || log[0] !== 3 || log[1] !== 2 || log[2] !== 4 ||
+        log[3] !== 1 || log[4] !== 5) throw new Error("wrong displacement");
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    assert.equal(runOutput(files, "pending-displacement"), "");
+});

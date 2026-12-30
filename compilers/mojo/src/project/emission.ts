@@ -1,4 +1,8 @@
-import { kindVoid } from "@types/domains/domains";
+import { Host, Ordinary } from "@program/targets/control/bodies";
+import type { Assembly, Program } from "@program/rows/program";
+import { SelectionIssue, type Selection } from "@program/targets/control/select";
+import { exportIssue, OutputOrder, selectExports } from "../selection/exports.js";
+import { kindVoid, kindCallable, kindTask, kindUnion, labelOf } from "@types/domains/domains";
 import { applicationEntry } from "../emit/adapters/driver.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { ArgumentPart, DeliveryPart, FieldPart, type TypeContents } from "@program/types/type-contents";
@@ -6,26 +10,22 @@ import { scalar } from "../layout/union.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
-import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
-import { Refusal } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
-import { kindCallable, kindTask, kindUnion, labelOf } from "@types/domains/domains";
 import { placeText } from "../emit/frame/link.js";
-import { Descriptors, emitModule, emitTypes, prepareFrames } from "../emit/module.js";
+import { Descriptors, emitModule, emitTypes } from "../emit/module.js";
 import { Layout } from "../layout/layout.js";
 import { printModule } from "../printer/module.js";
 import { checkAttributes } from "../selection/attributes.js";
 import { checkArguments } from "../selection/arguments.js";
-import { OutputOrder, selectExports } from "../selection/exports.js";
 import { selectLinks } from "../selection/select.js";
 import { filePath } from "../selection/qualification.js";
 import { OutputNames } from "../selection/names.js";
 import type { MojoOptions } from "./options.js";
 import { publicTypes, typesModule } from "../selection/structs.js";
-import { identityFile, MojoFile, needsIdentity } from "./files.js";
+import { identityFile, MojoFile } from "./files.js";
 import { ExportName, MojoExport, MojoManifest, MojoType } from "./manifest.js";
 import { startModule } from "./start.js";
 
@@ -62,7 +62,7 @@ function describe(program: Program, layout: Layout, names: OutputNames, entries:
         const module = names.modules.path(instance.module);
         // A task keeps its error.
         const body = layout.bodies.instance(entry.instance);
-        const fails = !names.frames.has(body) && layout.selected.failures.body(body);
+        const fails = !names.frames.has(body) && layout.selected.facts.failures.body(body);
         const waits = program.types.kind(instance.signature.result).same(kindTask);
         const selected = new ExportName(program.module(entry.root).name, entry.name);
         appendRow(result, new MojoExport(selected, module, names.instance(entry.instance), fails, waits));
@@ -131,7 +131,7 @@ function definitions(
         const home = source.module;
         const module = home === null ? typesModule : names.modules.path(home);
         const origin = source.origin;
-        const site = origin === null ? null : placeText(program, origin);
+        const site = origin === null ? null : placeText(program, siteOf(program, origin));
         let row = new MojoType(module, source.name, labelOf(program.types.kind(source.type)), site, source.extended);
         for (let j: uint32 = 0; j < rowCount(source.aliases); j += 1) {
             appendRow(row.aliases, rowAt(source.aliases, j));
@@ -142,10 +142,11 @@ function definitions(
     return move(result);
 }
 
-export function emitProject(program: Program, options: MojoOptions): MojoEmission {
-    const selection = selectExports(program, options.entries);
-    if (is<Refusal>(selection)) {
-        return refused(selection);
+export function emitProject(assembly: mut<Assembly>, options: MojoOptions): MojoEmission {
+    const selection = selectExports(assembly, options.entries);
+    const program: borrow<Program> = assembly.program;
+    if (is<SelectionIssue>(selection)) {
+        return refused(exportIssue(program, options.entries, selection));
     }
     const order = new OutputOrder(program, selection);
     return emitSelected(program, order, options);
@@ -153,16 +154,17 @@ export function emitProject(program: Program, options: MojoOptions): MojoEmissio
 
 // The selected entry must be callable directly by the native process.
 function driverProblem(program: Program, selection: Selection): Refusal | null {
-    const driver = selection.driver;
+    const driver = selection.facts.driver;
     const start = driver.start;
     if (start !== null) {
-        const wrapper = program.instance(start);
+        const number = selection.facts.bodies.instance(start);
+        const wrapper = selection.body(number, new Host());
         if (
-            wrapper.form.waits ||
-            wrapper.form.yields ||
-            wrapper.signature.inputs.count !== 0 ||
-            !program.types.kind(wrapper.signature.result).same(kindVoid) ||
-            selection.needsExecutor(selection.bodies.instance(start))
+            !is<Ordinary>(wrapper.form) ||
+            wrapper.signature.receiver !== null ||
+            rowCount(wrapper.signature.parameters) !== 0 ||
+            !program.types.kind(wrapper.signature.result.type).same(kindVoid) ||
+            selection.facts.needsExecutor(number)
         ) {
             return new Refusal("MOJO_LINK", "An application driver must start synchronously without inputs", null);
         }
@@ -176,35 +178,34 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     if (badDriver !== null) {
         return refused(badDriver);
     }
-    const entries: borrow<List<Entry>> = selection.entries;
+    const entries: borrow<List<Entry>> = selection.facts.entries;
     const functions = selectLinks(program, order, options.links);
     if (is<Refusal>(functions)) {
         return refused(functions);
     }
-    const layout = new Layout(program, selection, functions.calls());
+    const layout = new Layout(program, selection, functions.calls(), order.bodies);
     const invalid = checkArguments(program, layout, order, options.links);
     if (invalid !== null) {
         return refused(invalid);
     }
     let names = new OutputNames(program, order, layout, move(functions), entries);
-    const problem = checkAttributes(program, layout, names, selection.attributes);
+    const problem = checkAttributes(program, layout, names, selection.facts.attributes);
     if (problem !== null) {
         return refused(problem);
     }
-    prepareFrames(program, layout, names, options.test);
     const visible = publicTypes(program, layout.contents, entries);
     let descriptors = new Descriptors(options.test, program.types.count());
     let files = createList<MojoFile>();
     let identity = false;
     for (let file: uint32 = 0; file < names.modules.count(); file += 1) {
         const tree = emitModule(program, layout, names, file, descriptors);
-        identity = identity || needsIdentity(tree);
+        identity = identity || tree.usesIdentity;
         appendRow(files, new MojoFile(filePath(names.modules.at(file).path), printModule(tree)));
     }
     if (names.structs.common() || layout.steps.any() || names.frames.stepped(program, layout)) {
         const types = emitTypes(program, layout, names, descriptors, visible);
         if (types.items.count() !== 0) {
-            identity = identity || needsIdentity(types);
+            identity = identity || types.usesIdentity;
             appendRow(files, new MojoFile(filePath(typesModule), printModule(types)));
         }
     }
@@ -230,14 +231,14 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
 }
 
 function application(program: Program, layout: Layout, names: OutputNames, main: MojoExport): MojoFile {
-    if (layout.selected.driver.start === null) {
+    if (layout.selected.facts.driver.start === null) {
         return startModule(main.module, main.symbol, main.fails);
     }
-    const entry = applicationEntry(layout.selected.driver, rowAt(layout.selected.entries, 0).instance);
+    const entry = applicationEntry(layout.selected.facts.driver, rowAt(layout.selected.facts.entries, 0).instance);
     const instance = program.instance(entry);
     return startModule(
         names.modules.path(instance.module),
         names.instance(entry),
-        layout.selected.failures.body(layout.bodies.instance(entry)),
+        layout.selected.facts.failures.body(layout.bodies.instance(entry)),
     );
 }

@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
 import { type borrow, move, type origins, type uint32 } from "@platform/core";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import { Releasing as Owners } from "@program/targets/releasing";
 import { categoryOwner } from "@source/facts";
@@ -35,10 +35,10 @@ function countedTypes(program: Program, selection: Selection, environments: Envi
         if (layout !== null && providerOwns(layout)) {
             own.replace(position, 1);
         }
-        if (kind.same(kindCallable) && selection.outside.gives(type)) {
+        if (kind.same(kindCallable) && selection.facts.outside.gives(type)) {
             own.replace(position, 1);
         }
-        if (kind.same(kindInterface) || produces(kind) || environments.owned(type)) {
+        if (kind.same(kindInterface) || produces(kind) || (kind.same(kindCallable) && environments.owned(type))) {
             own.replace(position, 1);
         }
     }
@@ -57,14 +57,14 @@ export class Releasing {
     constructor(program: Program, selection: Selection, environments: Environments) {
         let own = countedTypes(program, selection, environments);
         // Types that can own themselves are planned too, because the destructors of Mojo would call each other, and so is what owns them.
-        const first = new Owners(program, selection, own);
+        const first = new Owners(program, selection.facts, own);
         let deep = zeros(program.types.count());
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             if (first.group(new Id<TypeRow>(position)) !== null) {
                 deep.replace(position, 1);
             }
         }
-        selection.contents.owned().spread(deep);
+        selection.facts.contents.owned().spread(deep);
         for (let position: uint32 = 0; position < deep.count(); position += 1) {
             if (deep.at(position) !== 0) {
                 own.replace(position, 1);
@@ -87,7 +87,7 @@ export class Releasing {
                 own.replace(layout.type.position, 1);
             }
         }
-        const owners = new Owners(program, selection, own);
+        const owners = new Owners(program, selection.facts, own);
         let ended = zeros(program.types.count());
         for (let position: uint32 = 0; position < ended.count(); position += 1) {
             const type = new Id<TypeRow>(position);

@@ -31,7 +31,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { FunctionItem } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
-import { operatorEqual, operatorIs } from "../../tree/operator.js";
+import { operatorEqual, operatorIs, operatorNot } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import {
     Evaluate,
@@ -47,9 +47,8 @@ import {
 } from "../../tree/statement.js";
 import { Parameter, conventionChange, conventionOwn, Outcome } from "../../tree/type.js";
 import { applied, applied2, runtimeCall } from "../adapters/apply.js";
-import { negated } from "../control/control.js";
-import { containerRelease, ending, hooked, released, releaseProducer, stepRelease } from "./ending.js";
 import {
+    unary,
     binary,
     type ExpressionId,
     integer,
@@ -62,6 +61,7 @@ import {
     take,
     typeValue,
 } from "../frame/expression.js";
+import { containerRelease, ending, hooked, released, releaseProducer, stepRelease } from "./ending.js";
 import { hidden } from "../adapters/hidden.js";
 import type { Link } from "../frame/link.js";
 import { still } from "../slots/moved.js";
@@ -364,7 +364,7 @@ function whenEmpty(
     value: ExpressionId,
     end: ExpressionId | null,
 ): void {
-    const none = step.link.tree.expressions.add(absent);
+    const none = step.link.tree.addExpression(absent);
     const empty = binary(step.link.tree, operatorIs, value, none);
     let done = new IdList<Statement>();
     if (end !== null) {
@@ -493,7 +493,7 @@ function writeRunner(link: mut<Link>, looped: boolean): void {
     add(link, inside, new Protect(rest, handler, null));
     let statements = new IdList<Statement>();
     const advance = method0(link.tree, list, "advance");
-    const done = negated(link.tree, advance);
+    const done = unary(link.tree, operatorNot, advance);
     let stop = new IdList<Statement>();
     add(link, stop, jumpBreak);
     const end = link.tree.block(stop);

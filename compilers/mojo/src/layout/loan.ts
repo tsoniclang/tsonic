@@ -2,7 +2,7 @@ import type { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import { rowAt, rowCount } from "@platform/list";
 import { carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
@@ -86,8 +86,8 @@ export class Loans {
     constructor(program: Program, selection: Selection, places: Graph) {
         this.kept = zeros(program.types.count());
         this.cells = zeros(program.types.count());
-        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-            const type = rowAt(selection.demand, i).subject;
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const type = rowAt(selection.facts.demand, i).subject;
             if (!is<Id<TypeRow>>(type)) {
                 continue;
             }

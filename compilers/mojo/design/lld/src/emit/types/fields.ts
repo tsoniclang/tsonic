@@ -1,0 +1,11 @@
+import { design } from "../../../design.js";
+import type { Id } from "@base/identity/id";
+import { type mut } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Binding } from "../../tree/binding.js";
+import type { Link } from "../frame/link.js";
+
+/** [lld] The read companion takes the first arm origin, any mutable origin of the contained value, then the other independent arm origins. In lent use the enclosing mutable parameter with each interior field origin. The outer pointer borrows each arm immutably, including an arm that itself contains a mutable loan. */
+export function writeFieldChoice(link: mut<Link>, type: TypeId, binding: Id<Binding>, name: string): void {
+    design();
+}

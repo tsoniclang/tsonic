@@ -97,7 +97,7 @@ const classes = read("operations"),
     callbacks = read("callbacks");
 
 // The release programs have one synchronous sequence of Int32.
-const started = sequence => `
+export const started = sequence => `
 from tsonic_runtime.frame import takeitem
 from tsonic_types import ${sequence}
 
