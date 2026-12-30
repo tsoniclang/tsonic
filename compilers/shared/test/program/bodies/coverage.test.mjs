@@ -39,6 +39,7 @@ import {
     repeatedTest,
     inputConversions,
     decidedTests,
+    inferredCalls,
     emptyArms,
     retainedPart,
     callableLinks,
@@ -177,6 +178,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("each choice arm names only its own result installation", () => armInstalls(api));
     await context.test("preparations stay with their own operands at a shared handoff", () => inputConversions(api));
     await context.test("save discarded results on successful production before cleanup", () => discardedResults(api));
+    await context.test("repeated narrowed calls select exactly one body at the surviving type", () =>
+        inferredCalls(api),
+    );
     await context.test("specialized tests retain only live decisions", () => decidedTests(api));
     await context.test("an empty arm returns to the common completion with its cleanup", () => emptyArms(api));
     await context.test("release just the saved element of a retained list", () => retainedPart(api));
