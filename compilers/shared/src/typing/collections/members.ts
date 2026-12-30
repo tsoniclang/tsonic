@@ -222,11 +222,12 @@ export class SelectField implements ImplicitlyCopyable {
             const at = new FieldAt(null, position, rows.places.field(written));
             return rows.expression(this.node, type, new Projection(base, at, null, own));
         }
+        const canRequire = !kind.same(kindNominal) && !kind.same(kindInterface) && types.open(value.type);
         const shared = sharedField(context, rows, new WrittenField(this.node, this.name), base, reports);
         if (shared !== null || reports.stopped()) {
             return shared;
         }
-        if (!kind.same(kindNominal) && !kind.same(kindInterface) && types.open(value.type)) {
+        if (canRequire) {
             const bound = requiredMembers(context, new Receiver(base, value.type, null), this.name, rows, reports);
             if (bound !== null) {
                 const requirement = bound.at(rows.requirements, 0).requirement;

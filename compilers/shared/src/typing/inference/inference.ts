@@ -624,9 +624,9 @@ export class Inference {
             // A receiver may already have supplied a concrete argument before this trial began.
             const site = slot.site ?? (this.slots.variable(context.headers.types(), slot.type) === null ? node : null);
             if (site === null) {
-                const suggestion = this.partial(context, i, node);
+                let suggestion = this.partial(context, i, node);
                 if (suggestion !== null) {
-                    reports.report(suggestion);
+                    reports.report(move(suggestion));
                 } else {
                     reports.report(this.open(syntax, node, binder));
                 }

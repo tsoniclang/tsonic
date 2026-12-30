@@ -105,7 +105,6 @@ export class Order {
         this.inputs = inputs;
         this.joining = false;
     }
-
     private walk(): uint32 {
         const count = this.walks.count();
         return count === 0 ? 0 : this.walks.at(count - 1);
@@ -669,7 +668,8 @@ export class Order {
             return this.done();
         }
         if (entering) {
-            const first = this.active.insert(id.position, reading + this.walk(), this.path.count());
+            const key = reading + this.walk();
+            const first = this.active.insert(id.position, key, this.path.count());
             if (first !== null) {
                 return this.blocked(bindings, state.site(), first, reports);
             }

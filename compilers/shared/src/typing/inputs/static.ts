@@ -685,13 +685,8 @@ export function writtenType(
         if (term === null) {
             return null;
         }
-        return fit(
-            context.headers.editTypes(),
-            term,
-            domain,
-            new FitSite(syntax.span(site), syntax.span(binder)),
-            reports,
-        );
+        const use = new FitSite(context.bindings.syntax().span(site), context.bindings.syntax().span(binder));
+        return fit(context.headers.editTypes(), term, domain, use, reports);
     }
     if (!resolve(context, site, reports)) {
         return null;
