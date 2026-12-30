@@ -288,6 +288,6 @@ export function main(): void {
     const local = erase(move(shape));
     if (local.area() !== 5) throw new Error("shape");
 }`);
-    assert.match(types, /trait View_\d+: Send \{/);
+    assert.match(types, /trait View_\d+: Send \+ View_\d+ \{/);
     run(project);
 });
