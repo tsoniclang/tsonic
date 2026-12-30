@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { selection } from "../readings.mjs";
+import { checked, selection } from "../readings.mjs";
 
 // Inspect all arms of a failed cleanup. A guarded arm still has to name
 // the right binding when its test succeeds. Entry references are local.
@@ -213,5 +213,29 @@ export function failureHomes(api) {
         for (const plan of [api.textCleanup(body), api.textFullCleanup(body)]) {
             assert.deepEqual([...released(api, plan, keys[0])], expected, declaration);
         }
+    }
+}
+
+export function spreadConversions(api) {
+    for (const source of ["p", '{ name: "a", nick: "b" }']) {
+        const assembly = checked(api, {
+            library: true,
+            source: `
+                type Q = { name: string, nick: string | null };
+                export function run(): string {
+                    const p = { name: "a", nick: "b" };
+                    const q: Q = { ...${source} };
+                    return q.nick ?? "-";
+                }
+            `,
+        });
+        const rows = api.entryStructure(assembly).expressions;
+        const group = rows.map(row => row.kind.value.parts?.[0]?.value).find(part => part?.fields?.length === 2);
+        const [name, nick] = group.fields;
+        assert.equal(name.value.convert, null);
+        assert.ok(nick.value.convert);
+        assert.deepEqual(nick.value.convert.node, nick.install.node);
+        assert.ok(nick.value.convert.phase < nick.install.phase);
+        assert.equal(api.publicationIssue(assembly), null);
     }
 }
