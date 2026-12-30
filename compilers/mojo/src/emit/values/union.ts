@@ -1,3 +1,4 @@
+import { Choice } from "../../tree/expression.js";
 import { Binding } from "../../tree/binding.js";
 import {
     reference,
@@ -19,7 +20,7 @@ import type { Invocation } from "@program/targets/control/bodies";
 import { heldRead, holding, type Frame } from "../frame/frame.js";
 import { followed } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
-import { fieldChoice, insertField, readFields, itemName } from "./fields.js";
+import { fieldChoice, insertField, readFields, itemName, fieldValue } from "./fields.js";
 import { rowAt, rowCount } from "@platform/list";
 import { kindUnion } from "@types/domains/domains";
 import { absence, armTag, onlyArm, tagged } from "../../layout/union.js";
@@ -40,7 +41,7 @@ import { operatorEqual, operatorIs, operatorIsNot, operatorOr } from "../../tree
 import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { armOut, inUnion, typedNumber, widenValue } from "./arm.js";
 import type { Link } from "../frame/link.js";
-import { nativeChoice, recordChoice, testChoice } from "./choice.js";
+import { nativeChoice, recordChoice, testChoice, makeChoice, readChoice } from "./choice.js";
 import { loanType, valueType } from "../types/typing.js";
 import type { TypeId } from "@types/rows/type-rows";
 
@@ -204,6 +205,46 @@ function betweenLoans(
     return invoke1(link.tree, callee, value);
 }
 
+// The two unions keep their arms in different ways, so one arm is asked after the other. A test has excluded the arms that
+// the result does not have.
+function eachArm(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+    const stored = fieldChoice(link, from);
+    const tag = stored ? member(link.tree, value, "tag") : value;
+    let result: ExpressionId | null = null;
+    for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
+        const arm = link.program.types.member(from, i - 1);
+        if (!hasArm(link, to, arm)) {
+            continue;
+        }
+        let item: ExpressionId;
+        if (absence(link.program, arm)) {
+            item = link.tree.addExpression(absent);
+        } else {
+            item = stored ? fieldValue(link, value, arm) : readChoice(link, from, value, arm);
+        }
+        const one = fieldChoice(link, to) ? insertField(link, to, true, arm, item) : makeChoice(link, to, arm, item);
+        if (result === null) {
+            result = one;
+        } else {
+            const answer = testArm(link, stored ? null : from, tag, arm);
+            result = link.tree.addExpression(new Choice(answer, one, result));
+        }
+    }
+    if (result === null) {
+        throw new Error("Two unions without a common arm");
+    }
+    return result;
+}
+
+function hasArm(link: Link, union: TypeId, arm: TypeId): boolean {
+    for (let i: uint32 = 0; i < link.program.types.memberCount(union); i += 1) {
+        if (arm.same(link.program.types.member(union, i))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function noLoan(link: mut<Link>, to: TypeId, wanted: LoanForm): ExpressionId {
     const type = loanType(link, to, false);
     const callee = typeValue(link.tree, type);
@@ -229,6 +270,10 @@ export function unionInput(
         if (optional !== null) {
             return member(frame.link.tree, value, itemName(optional));
         }
+        if (nativeChoice(frame.link, target)) {
+            const given = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
+            return eachArm(frame.link, source, target, given);
+        }
         if (fieldChoice(frame.link, target)) {
             if (followed(frame.link.tree, value)) {
                 return readFields(frame.link, source, target, value);
@@ -239,6 +284,10 @@ export function unionInput(
             const input = reference(frame.link.tree, name);
             return readFields(frame.link, source, target, input);
         }
+    }
+    if (nativeChoice(frame.link, source) && fieldChoice(frame.link, target)) {
+        const given = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
+        return eachArm(frame.link, source, target, given);
     }
     let arm = value;
     if (!loanForm(frame.link.program, source, false).whole) {

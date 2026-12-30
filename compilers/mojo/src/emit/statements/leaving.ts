@@ -1,4 +1,4 @@
-import { follow, leaving, loopJump } from "./exits.js";
+import { follow, leaving, loopJump, complete } from "./exits.js";
 import { type Point, type StatementRef } from "@core/bodies/structure";
 import { decide, handled, disposition } from "../frame/signals.js";
 import { signalLeft, Ordinary } from "@program/targets/control/bodies";
@@ -55,6 +55,9 @@ export function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhaust
     }
     const leave = frame.end();
     frame.statement(new If(stop, leave, null));
+    if (test.decision !== null) {
+        complete(reading, frame, test.decision);
+    }
 }
 
 // Mojo 1.3 can crash lowering a return through a throwing finally, and it refuses the use of

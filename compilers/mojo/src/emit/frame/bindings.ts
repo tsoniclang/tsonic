@@ -12,23 +12,35 @@ import {
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import { captureIndex, inputFor, frameField, needsFrame } from "../../selection/frames.js";
+import { captureIndex, inputFor, frameField, needsFrame, directArrow } from "../../selection/frames.js";
 import { scalar } from "../../layout/union.js";
 import type { Storage, Binding, SelectedBody } from "@program/targets/control/bodies";
 import { createList, appendRow, replaceRow, rowAt, rowCount, type List } from "@platform/list";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
-import { contentType, keepType, storeType } from "../types/typing.js";
+import { contentType, keepType, storeType, runtime1 } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
 import { BindingRef } from "@core/bodies/structure";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
+import type { ClosureId } from "@core/storage/key";
+import { captureCount, endsPlanned, environmentType } from "../types/environment.js";
+import { runtimeKeep } from "../../runtime/catalog.js";
 
 export class Home {
     readonly type: Id<Type> | null;
     readonly field: uint32 | null;
     readonly explicitEnd: boolean;
     readonly guarded: boolean;
-    constructor(type: Id<Type> | null, field: uint32 | null, explicitEnd: boolean, guarded: boolean) {
+    // The arrow of a local that is only called.
+    readonly arrow: ClosureId | null;
+    constructor(
+        type: Id<Type> | null,
+        field: uint32 | null,
+        explicitEnd: boolean,
+        guarded: boolean,
+        arrow: ClosureId | null,
+    ) {
+        this.arrow = arrow;
         this.type = type;
         this.field = field;
         this.explicitEnd = explicitEnd;
@@ -48,6 +60,11 @@ export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
         const row = binding(body, id);
         const rights: borrow<Storage> = row.storage;
         const field: uint32 | null = suspended && frameField(body, position) ? position : null;
+        const arrow = directArrow(body, id);
+        if (arrow !== null) {
+            appendRow(result, arrowHome(link, arrow, field, rights.conditional));
+            continue;
+        }
         const register =
             field !== null &&
             !rights.sharedCell &&
@@ -66,9 +83,21 @@ export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
             (!row.mode.owned() ? !register : !scalar(link.program.types.kind(row.type)));
         const guarded = stored || (release && (field !== null || rights.conditional || absentArm));
         const form = storageType(link, row, guarded);
-        appendRow(result, new Home(form, field, release, guarded));
+        appendRow(result, new Home(form, field, release, guarded, null));
     }
     return move(result);
+}
+
+// An arrow without captures needs no place. The captures of another one stand in the struct itself, without a heap object.
+function arrowHome(link: mut<Link>, arrow: ClosureId, field: uint32 | null, conditional: boolean): Home {
+    if (captureCount(link, arrow) === 0) {
+        return new Home(null, null, false, false, arrow);
+    }
+    const release = endsPlanned(link, arrow);
+    const guarded = field !== null || (release && conditional);
+    const inside = environmentType(link, arrow);
+    const type = guarded ? runtime1(link, runtimeKeep, inside) : inside;
+    return new Home(type, field, release, guarded, arrow);
 }
 
 function union(link: Link, type: TypeId): boolean {
@@ -137,7 +166,7 @@ export function guardFlagged(link: mut<Link>, body: SelectedBody, cleanup: Clean
             continue;
         }
         const form = storageType(link, row, true);
-        const guarded = new Home(form, field, true, true);
+        const guarded = new Home(form, field, true, true, null);
         replaceRow(storage, position, move(guarded));
     }
 }

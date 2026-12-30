@@ -13,11 +13,11 @@ import {
     type Expression as SelectedExpression,
     type Invocation,
 } from "@program/targets/control/bodies";
-import type { Call } from "@core/bodies/expressions";
-import { type Activation, Immediate, type Use } from "@program/targets/control/events";
+import type { Call, ExpressionKind } from "@core/bodies/expressions";
+import { type Activation, Immediate, type Use, type Suspension } from "@program/targets/control/events";
 import { foreignCall } from "../adapters/foreign.js";
 import { Id } from "@base/identity/id";
-import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
+import type { ExternalKey, InstanceKey, ClosureKey, ClosureId } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
 import { rowCount, rowAt } from "@platform/list";
 import { prepareLibrary } from "../adapters/library.js";
@@ -26,20 +26,31 @@ import { machineCall } from "../operations/machine.js";
 import { cellInput, valueType } from "../types/typing.js";
 import { callResult, complete } from "../statements/exits.js";
 import { viewCall } from "../values/view.js";
-import { heldRead, holding, type Frame } from "../frame/frame.js";
+import { heldRead, holding, type Frame, heldChange } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 import { CallSignature } from "@core/storage/signature";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { BindingRef } from "@core/bodies/structure";
+import { Read } from "@core/bodies/expressions";
 
 export class PreparedCall implements ImplicitlyCopyable {
     readonly target: ExpressionId | null;
+    // The value that is called, or the captures of an arrow that is called by its name.
     readonly callee: ExpressionId | null;
+    readonly direct: boolean;
     readonly site: SourceSite;
     readonly diagnostic: string | null;
-    constructor(target: ExpressionId | null, callee: ExpressionId | null, site: SourceSite, diagnostic: string | null) {
+    constructor(
+        target: ExpressionId | null,
+        callee: ExpressionId | null,
+        direct: boolean,
+        site: SourceSite,
+        diagnostic: string | null,
+    ) {
         this.target = target;
         this.callee = callee;
+        this.direct = direct;
         this.site = site;
         this.diagnostic = diagnostic;
     }
@@ -70,6 +81,16 @@ export function formalInput(reading: Reading, call: Call<Use, Invocation>, posit
     }
     const type = reading.program.types.parameterType(signature, position);
     return new Formal(type, reading.program.types.parameterAccess(signature, position));
+}
+
+// The arrow behind a callee whose every use is a direct call.
+export function directCallee(reading: Reading, frame: Frame, call: Call<Use, Invocation>): ClosureId | null {
+    const callee: borrow<Use | null> = call.callee;
+    if (!is<Callable>(call.target.target) || callee === null) {
+        return null;
+    }
+    const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(callee.expression).kind;
+    return is<Read>(read) && is<BindingRef>(read.root) ? frame.arrow(read.root) : null;
 }
 
 export function prepareCall(
@@ -166,6 +187,10 @@ export function invoke(
                 args.append(whichConstructor(frame.link, number));
             }
         }
+        const captured = prepared.direct ? prepared.callee : null;
+        if (captured !== null) {
+            args.append(holding(frame.link, captured, heldChange));
+        }
         if (invocation.requiresExecutor) {
             const loop = frame.loop;
             if (loop === null) {
@@ -186,7 +211,8 @@ export function invoke(
             if (target === null) {
                 throw new Error("Direct call without a prepared callee");
             }
-            const callable = is<Callable>(chosen) ? member(frame.link.tree, target, "call") : target;
+            const callable =
+                is<Callable>(chosen) && !prepared.direct ? member(frame.link.tree, target, "call") : target;
             result = invokeNative(frame.link.tree, callable, args);
         }
     }

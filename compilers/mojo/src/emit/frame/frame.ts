@@ -17,7 +17,7 @@ import {
     invoke0,
 } from "./expression.js";
 import { wildcard } from "../types/typing.js";
-import { type Expression, Invoke, receiver } from "../../tree/expression.js";
+import { type Expression, Invoke, receiver, Reference } from "../../tree/expression.js";
 import { eventAt } from "./events.js";
 import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
 import {
@@ -48,6 +48,8 @@ import type { Link } from "./link.js";
 import { concat, decimal } from "../../platform/format.js";
 import type { Home } from "./bindings.js";
 import { passed } from "./ends.js";
+import type { ClosureId } from "@core/storage/key";
+import { caught } from "../adapters/foreign.js";
 
 // How many expressions can be inside each other. A deeper one gets a name.
 
@@ -91,7 +93,8 @@ export class Frame {
     }
     // Mojo asks for an exit where the checked program has none.
     unreached(this: mut<Frame>): void {
-        const callee = reference(this.link.tree, this.link.runtime(runtimeUnreached));
+        const name = this.link.runtime(runtimeUnreached);
+        const callee = reference(this.link.tree, name);
         const stop = invoke0(this.link.tree, callee);
         this.statement(new Evaluate(stop, true));
     }
@@ -120,6 +123,8 @@ export class Frame {
     samples: List<Snapshot>;
     loops: List<LoopBoundary>;
     catching: List<CatchBoundary>;
+    /** The handler that is being written uses the error that it caught. */
+    failureRead: boolean;
     /** An exit with a failure leaves the whole body. */
     raises: boolean;
     loop: ExpressionId | null;
@@ -150,6 +155,11 @@ export class Frame {
             return this.body.binding(id).storage.movesOutOfCapture;
         }
         return rowAt(this.storage, id.position).guarded || this.outer.at(id.position) !== 0;
+    }
+    // The arrow of a local that is only called.
+    arrow(id: BindingRef): ClosureId | null {
+        this.body.binding(id);
+        return rowAt(this.storage, id.position).arrow;
     }
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {
         const row = this.body.binding(id);
@@ -249,6 +259,7 @@ export class Frame {
         this.loops = createList<LoopBoundary>();
         this.catching = createList<CatchBoundary>();
         this.raises = false;
+        this.failureRead = false;
         this.loop = null;
         this.environment = null;
         this.pendingReturn = null;
@@ -276,6 +287,28 @@ export class Frame {
     }
     statement(this: mut<Frame>, value: owned<Statement>): void {
         this.statements.append(this.link.tree.addStatement(move(value)));
+    }
+    written(): uint32 {
+        return this.statements.count();
+    }
+    // An answer is read before the statements that were written since `start`. They can end what it reads.
+    answered(this: mut<Frame>, start: uint32, value: ExpressionId): ExpressionId {
+        const count = this.statements.count();
+        const row = this.link.tree.expressions.at(value);
+        if (count <= start || is<Reference>(row) || this.link.tree.form(value).literal) {
+            return value;
+        }
+        const name = this.link.tree.bindings.add(new Binding(null));
+        let items = new IdList<Statement>();
+        items.append(this.link.tree.addStatement(new Inferred(name, value, false)));
+        for (let i = start; i < count; i += 1) {
+            items.append(this.statements.at(i));
+        }
+        this.statements.truncate(start);
+        for (let i: uint32 = 0; i < items.count(); i += 1) {
+            this.statements.append(items.at(i));
+        }
+        return reference(this.link.tree, name);
     }
     local(this: mut<Frame>, id: BindingRef): ExpressionId {
         const raw = this.home(id);

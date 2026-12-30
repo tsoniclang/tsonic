@@ -27,7 +27,7 @@ import {
     runtimeFillplace,
 } from "../../runtime/catalog.js";
 import { handled } from "../frame/signals.js";
-import { signalReplacement, writtenSignal } from "@program/targets/control/bodies";
+import { type Form, signalReplacement, writtenSignal, ConstructorBody } from "@program/targets/control/bodies";
 import { If, Evaluate, Assign } from "../../tree/statement.js";
 import type { Block } from "../../tree/block.js";
 import { inGroup } from "../values/guard.js";
@@ -103,6 +103,22 @@ export function replace(
     }
     return true;
 }
+// Whether Mojo sees the place without a value: a variable of this function, or a field of the object that a constructor makes.
+function freshPlace(reading: Reading, place: Location | null, written: boolean): boolean {
+    if (place === null) {
+        return false;
+    }
+    const root = place.root;
+    if (!is<BindingRef>(root)) {
+        return false;
+    }
+    if (rowCount(place.path) === 0) {
+        return reading.body.binding(root).mode.owned();
+    }
+    const form: borrow<Form> = reading.body.form;
+    return !written && is<ConstructorBody>(form) && form.receiver.position === root.position;
+}
+
 function replaceAt(
     reading: Reading,
     frame: mut<Frame>,
@@ -170,11 +186,9 @@ function replaceAt(
     const written = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
     const type = reading.body.expression(written).type;
     const root: borrow<Location | null> = is<Store<Use>>(node) ? node.place.place : node.place.place;
-    const whole = root !== null && rowCount(root.path) === 0;
     const installed = eventAt(reading.body, is<Store<Use>>(node) ? node.install : node.install);
     if (
-        !whole &&
-        installed.priorWrite &&
+        !freshPlace(reading, root, installed.priorWrite) &&
         frame.packed(place) === null &&
         frame.link.layout.releasing.requiresPlan(type)
     ) {

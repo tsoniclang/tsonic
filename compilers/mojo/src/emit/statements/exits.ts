@@ -23,6 +23,7 @@ import {
     type Departure,
     type Pending,
     type Arrival,
+    Finish,
 } from "@program/targets/control/events";
 import { handled, disposition } from "../frame/signals.js";
 import {
@@ -85,12 +86,14 @@ import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 
 import { deviceBound } from "../adapters/checks.js";
 import { needsFrame } from "../../selection/frames.js";
 import { kindVoid, kindNever } from "@types/domains/domains";
-import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
+import { runtimeCheckindex, runtimeSplitcheck, runtimeFromnative } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { runtimeCall3 } from "../adapters/apply.js";
+import { runtimeCall3, runtimeCall2 } from "../adapters/apply.js";
 import { checkedValue } from "../cleanup/ends.js";
 import { entryBlock, enterCleanup } from "../cleanup/entries.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
+import type { Link } from "../frame/link.js";
+import type { Type } from "../../tree/type.js";
 
 export function depart(
     reading: Reading,
@@ -139,11 +142,13 @@ function beyond(reading: Reading, frame: Frame, start: EntryKey): EntryKey | nul
 }
 
 function defer(frame: mut<Frame>, exit: DeferredExit): void {
-    let boundary: mut<CatchBoundary> = editRow(frame.catching, rowCount(frame.catching) - 1);
+    const last = rowCount(frame.catching) - 1;
+    let boundary: mut<CatchBoundary> = editRow(frame.catching, last);
     appendRow(boundary.exits, exit);
-    const number = integer(frame.link.tree, rowCount(boundary.exits));
+    const position = rowCount(boundary.exits);
     const selector = boundary.selector;
     const loop = boundary.loop;
+    const number = integer(frame.link.tree, position);
     frame.statement(new Assign(selector, number));
     loopJump(frame, loop, false);
 }
@@ -262,6 +267,9 @@ export function arrive(
         if (error === null) {
             throw new Error("Missing pending failure");
         }
+        if (failure !== null) {
+            frame.failureRead = true;
+        }
         const value = followed(frame.link.tree, error) ? take(frame.link.tree, error) : error;
         frame.statement(new Throw(value));
     } else if (is<BreakTo>(reason)) {
@@ -368,12 +376,74 @@ export function onFailure(
     departure: Departure,
     installation: Installation | null,
 ): Handler {
-    const name = frame.link.tree.bindings.add(new Binding("failure"));
-    const failure = reference(frame.link.tree, name);
+    return caughtFailure(reading, frame, departure, installation, null);
+}
+
+// An error of Mojo becomes the Failure of the program where the handler uses it, with the place of the call. A handler that
+// does not use its error has no name for it.
+function caughtFailure(
+    reading: Reading,
+    frame: mut<Frame>,
+    departure: Departure | Event,
+    installation: Installation | null,
+    native: ExpressionId | null,
+): Handler {
+    const name = frame.link.tree.bindings.add(new Binding(native === null ? "failure" : "error"));
+    let failure = reference(frame.link.tree, name);
+    if (native !== null) {
+        const moved = take(frame.link.tree, failure);
+        failure = runtimeCall2(frame.link, runtimeFromnative, moved, native);
+    }
+    const outer = frame.failureRead;
+    frame.failureRead = false;
     frame.begin();
-    depart(reading, frame, departure, installation, failure);
+    if (is<Departure>(departure)) {
+        depart(reading, frame, departure, installation, failure);
+    } else {
+        groupTransfer(reading, frame, departure, new GroupedOutcome(signalFailed, failure, false));
+    }
     const recovery = frame.end();
-    return new Handler(name, recovery);
+    const read = frame.failureRead;
+    frame.failureRead = outer;
+    return new Handler(read ? name : null, recovery);
+}
+
+// The function raises an error of Mojo and not the Failure of the program.
+export function raisesNative(link: Link, target: Target): boolean {
+    return is<Id<ExternalKey>>(target) && link.names.functions.translates(target);
+}
+
+// The call of a function that raises an error of Mojo. The error leaves it as the Failure of the program.
+export function translated(
+    frame: mut<Frame>,
+    form: Id<Type> | null,
+    call: ExpressionId,
+    place: ExpressionId,
+): ExpressionId | null {
+    let result: ExpressionId | null = null;
+    frame.begin();
+    if (form === null) {
+        frame.statement(new Evaluate(call, true));
+    }
+    let body = frame.end();
+    if (form !== null) {
+        const name = frame.link.tree.bindings.add(new Binding(null));
+        frame.statement(new Variable(name, form, null));
+        const target = reference(frame.link.tree, name);
+        frame.begin();
+        frame.statement(new Assign(target, call));
+        body = frame.end();
+        result = target;
+    }
+    const error = frame.link.tree.bindings.add(new Binding("error"));
+    const given = reference(frame.link.tree, error);
+    const moved = take(frame.link.tree, given);
+    const failure = runtimeCall2(frame.link, runtimeFromnative, moved, place);
+    frame.begin();
+    frame.statement(new Throw(failure));
+    const handling = frame.end();
+    frame.statement(new Protect(body, new Handler(error, handling), null));
+    return result;
 }
 
 export function callResult(
@@ -413,6 +483,7 @@ export function callResult(
     const faultAt = bounds !== null && outcomes.failed === null ? bounds : point;
     const fault = eventAt(reading.body, faultAt);
     const failure: borrow<Outcome | null> = fault.at(frame.contextAt(fault)).failed;
+    const native = raisesNative(frame.link, target) ? frame.link.place(event.site) : null;
     let result = value;
     // Whether the result already has a local of its own.
     let named = false;
@@ -443,13 +514,17 @@ export function callResult(
             frame.statement(new Assign(result, actual));
         }
         const nativeCall = frame.end();
-        const handler = failureHandler(reading, frame, fault, failure.transfer);
+        const handler = failureHandler(reading, frame, fault, failure.transfer, native);
         frame.statement(new Protect(nativeCall, handler, null));
     } else {
         if (failure !== null) {
             handled(reading, frame, fault, signalFailed, is<Impossible>(failure) ? impossibleSignal : nativeSignal);
         }
-        if (!returns && value !== null) {
+        if (native !== null && value !== null) {
+            const form = returns ? contentType(frame.link, type, mode) : null;
+            result = translated(frame, form, result ?? value, native);
+            named = returns;
+        } else if (!returns && value !== null) {
             frame.statement(new Evaluate(value, true));
             result = null;
         }
@@ -519,7 +594,7 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
             frame.begin();
             frame.statement(new Evaluate(checkValue, true));
             const body = frame.end();
-            const handler = failureHandler(reading, frame, event, failed.transfer);
+            const handler = failureHandler(reading, frame, event, failed.transfer, null);
             frame.statement(new Protect(body, handler, null));
             explicit = true;
         } else {
@@ -671,7 +746,7 @@ export function checkedOperation(
             frame.statement(new Assign(result, value));
         }
         const code = frame.end();
-        const handler = failureHandler(reading, frame, event, failed.transfer);
+        const handler = failureHandler(reading, frame, event, failed.transfer, null);
         frame.statement(new Protect(code, handler, null));
         return result;
     }
@@ -745,17 +820,18 @@ export function groupTransfer(reading: Reading, frame: mut<Frame>, event: Event,
     }
 }
 
-function failureHandler(reading: Reading, frame: mut<Frame>, event: Event, departure: Departure): Handler {
+function failureHandler(
+    reading: Reading,
+    frame: mut<Frame>,
+    event: Event,
+    departure: Departure,
+    native: ExpressionId | null,
+): Handler {
     if (!grouped(reading, frame, event)) {
         handled(reading, frame, event, signalFailed, writtenSignal);
-        return onFailure(reading, frame, departure, null);
+        return caughtFailure(reading, frame, departure, null, native);
     }
-    const name = frame.link.tree.bindings.add(new Binding("failure"));
-    const failure = reference(frame.link.tree, name);
-    frame.begin();
-    groupTransfer(reading, frame, event, new GroupedOutcome(signalFailed, failure, false));
-    const recovery = frame.end();
-    return new Handler(name, recovery);
+    return caughtFailure(reading, frame, event, null, native);
 }
 
 export function checkSplit(

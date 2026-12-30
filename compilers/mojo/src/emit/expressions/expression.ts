@@ -10,11 +10,12 @@ import {
     observe,
     save,
     projectField,
+    backingOwner,
 } from "./places.js";
 import { checkedOperation, complete, checkAt } from "../statements/exits.js";
 import { decide } from "../frame/signals.js";
 import { kindUnion, kindString, floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
-import { tagged, absence, onlyArm } from "../../layout/union.js";
+import { tagged, absence, onlyArm, scalar } from "../../layout/union.js";
 import { operatorNotEqual, operatorNot, operatorIsNot } from "../../tree/operator.js";
 import {
     integer,
@@ -26,12 +27,13 @@ import {
     member,
     method0,
     type ExpressionId,
+    load,
 } from "../frame/expression.js";
 import { followed, movedOut } from "../slots/moved.js";
 import { Error, type borrow, is, move, type uint32, type mut } from "@platform/core";
 import { constantLoan, kept, inMemory, textPlace, constantOperand } from "../values/constant.js";
 import { homeKept, homeStatic } from "../../layout/constant.js";
-import { loanForm } from "../../layout/loan.js";
+import { loanForm, loanValue } from "../../layout/loan.js";
 import { insideArray, fieldInput } from "../values/packed.js";
 import { UnionBase, armPlace, sharedPlace } from "./unions.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -53,7 +55,7 @@ import { exposed, heldAs, holding, type Frame } from "../frame/frame.js";
 import { activeCase, awaitTask } from "../suspension/resume.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { deviceLoan, deviceRead, division } from "../adapters/checks.js";
-import { callInput, PreparedCall, prepareCall, handoff, invoke, formalInput } from "./calls.js";
+import { callInput, PreparedCall, prepareCall, handoff, invoke, formalInput, directCallee } from "./calls.js";
 import { Device, type Target, type Submissions, Forward, type Invocation } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
@@ -92,22 +94,25 @@ import { deviceNumber } from "../adapters/numeric.js";
 import { opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { IdList } from "@base/identity/list";
 import { NumericDomain } from "@names/declarations/standard";
-import { fieldAt } from "../../layout/class.js";
+import { fieldAt, identity } from "../../layout/class.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { type Expression, Subscript } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
 import { Assign, If, Evaluate, Variable } from "../../tree/statement.js";
-import { newObject } from "../adapters/apply.js";
+import { newObject, runtimeCall2 } from "../adapters/apply.js";
 import { nativeCallee } from "../adapters/foreign.js";
 import { handoff as startTask, retained } from "../adapters/roots.js";
-import { settleCaptures } from "../types/environment.js";
+import { settleCaptures, captureCount } from "../types/environment.js";
 import { plainFunction, valueOf } from "../types/receiver.js";
-import { armOut } from "../values/arm.js";
+import { armOut, copiedArm } from "../values/arm.js";
 import { filled } from "../values/array.js";
 import { showPart, join } from "../values/text.js";
 import { view } from "../values/view.js";
 import { installField, appendRange, installGroup } from "./construction.js";
+import { plainType } from "../../layout/shape.js";
+import { relationEqual } from "@types/domains/operators";
+import { runtimeSameobject } from "../../runtime/catalog.js";
 
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
     return receiveUse(reading, frame, use, false);
@@ -164,11 +169,12 @@ function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: bool
     if (installation !== null && !samePoint(installation, use.observe)) {
         complete(reading, frame, installation);
     }
+    const start = frame.written();
     complete(reading, frame, use.observe);
     if (use.convert !== null) {
         complete(reading, frame, use.convert);
     }
-    return result;
+    return scalar(reading.program.types.kind(node.type)) ? frame.answered(start, result) : result;
 }
 
 export function writeExpression(
@@ -459,6 +465,10 @@ function inspected(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId 
 function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
     const left = inspected(reading, frame, node.left);
     const right = inspected(reading, frame, node.right);
+    if (identity(reading.program, reading.body.expression(node.left.expression).type)) {
+        const same = runtimeCall2(frame.link, runtimeSameobject, left, right);
+        return node.relation.same(relationEqual) ? same : unary(frame.link.tree, operatorNot, same);
+    }
     const op = relation(node.relation);
     const subject = node.subject;
     if (is<NumericDomain>(subject)) {
@@ -767,6 +777,17 @@ function writeInterpolate(
     return join(frame, items);
 }
 
+export function captureValues(reading: Reading, frame: mut<Frame>, node: FunctionValue<Use>): IdList<Expression> {
+    let values = new IdList<Expression>();
+    for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
+        const capture = rowAt(node.captures, i);
+        const value = required(reading, frame, capture);
+        values.append(value);
+        complete(reading, frame, capture.handoff);
+    }
+    return move(values);
+}
+
 function writeFunctionValue(
     reading: Reading,
     frame: mut<Frame>,
@@ -776,13 +797,7 @@ function writeFunctionValue(
     const expr = reading.body.expression(id);
     const selection: borrow<Forward | Submissions | null> = expr.kernel;
     const target = node.functionId;
-    let values = new IdList<Expression>();
-    for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
-        const capture = rowAt(node.captures, i);
-        const value = required(reading, frame, capture);
-        values.append(value);
-        complete(reading, frame, capture.handoff);
-    }
+    const values = captureValues(reading, frame, node);
     if (selection !== null && is<Forward>(selection)) {
         const specialized = frame.link.host(selection.number);
         return reference(frame.link.tree, specialized);
@@ -838,7 +853,9 @@ function writeCall(
     const callee: borrow<Use | null> = node.callee;
     const receiver: borrow<Use | null> = node.receiver;
     let args = new IdList<Expression>();
-    const callable = callee === null ? null : required(reading, frame, callee);
+    const direct = directCallee(reading, frame, node);
+    const named = direct !== null && captureCount(frame.link, direct) === 0;
+    const callable = callee === null || named ? null : required(reading, frame, callee);
     if (receiver !== null) {
         const value = required(reading, frame, receiver);
         args.append(callInput(reading, frame, node, receiver, value));
@@ -856,8 +873,14 @@ function writeCall(
             args.append(callInput(reading, frame, node, input, value));
         }
     }
-    const target = prepareCall(callable, frame, expr, node, args);
-    const prepared = new PreparedCall(target, callable, expr.site, deviceText(reading, node));
+    let target: ExpressionId | null = null;
+    if (direct === null) {
+        target = prepareCall(callable, frame, expr, node, args);
+    } else {
+        const name = frame.link.closure(direct);
+        target = reference(frame.link.tree, name);
+    }
+    const prepared = new PreparedCall(target, callable, direct !== null, expr.site, deviceText(reading, node));
     handoff(reading, frame, node, args);
     const value = invoke(reading, frame, node, prepared, args);
     const result = value !== null && node.target.retainsTask ? retained(frame, node.target, expr.type, value) : value;

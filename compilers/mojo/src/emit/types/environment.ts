@@ -178,7 +178,7 @@ export function capturedInput(link: mut<Link>, id: ClosureId, extra: mut<IdList<
     return reference(link.tree, given);
 }
 
-export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<Expression>): ExpressionId {
+export function makeEnvironment(frame: mut<Frame>, id: ClosureId, values: IdList<Expression>): ExpressionId {
     let fields = new IdList<Expression>();
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const row = captureSlot(frame.link, id, i);
@@ -200,6 +200,26 @@ export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<
     }
     const form = environmentType(frame.link, id);
     const make = typeValue(frame.link.tree, form);
-    const environment = invoke(frame.link.tree, make, fields);
+    return invoke(frame.link.tree, make, fields);
+}
+
+export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<Expression>): ExpressionId {
+    const environment = makeEnvironment(frame, id, values);
     return runtimeCall(frame.link, runtimeNewobject, environment);
+}
+
+// The end of the captures of an arrow that is only called. Null where Mojo ends them by itself.
+export function endEnvironment(
+    link: mut<Link>,
+    id: ClosureId,
+    value: ExpressionId,
+    loop: ExpressionId | null,
+): Statement | null {
+    if (captureCount(link, id) === 0 || !endsPlanned(link, id)) {
+        return null;
+    }
+    if (loop === null || !endsLooped(link, id)) {
+        return new Evaluate(method0(link.tree, value, releaseName), true);
+    }
+    return new Evaluate(method1(link.tree, value, releaseName, loop), true);
 }

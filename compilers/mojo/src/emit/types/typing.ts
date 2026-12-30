@@ -67,7 +67,7 @@ const formValue: uint32 = 0;
 const formRead: uint32 = 1;
 const formChange: uint32 = 2;
 
-function runtime1(link: mut<Link>, name: RuntimeName, first: Id<Type>): Id<Type> {
+export function runtime1(link: mut<Link>, name: RuntimeName, first: Id<Type>): Id<Type> {
     const binding = link.runtime(name);
     return link.typeOf1(binding, first);
 }

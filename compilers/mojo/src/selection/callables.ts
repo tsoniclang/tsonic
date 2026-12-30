@@ -18,6 +18,9 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { TypeId } from "@types/rows/type-rows";
+import { BindingRef } from "@core/bodies/structure";
+import { Host } from "@program/targets/control/bodies";
+import { directArrow } from "./frames.js";
 
 // A function that a function value can be, or a class behind an interface.
 export class Callable implements ImplicitlyCopyable {
@@ -29,6 +32,33 @@ export class Callable implements ImplicitlyCopyable {
         this.target = target;
         this.number = number;
     }
+}
+
+// By closure: one for an arrow that is only called and so is never a value of its function type.
+function calledArrows(program: Program, order: OutputOrder): Uint32Vector {
+    let result = zeros(program.closures());
+    let any = false;
+    for (let i: uint32 = 0; i < order.bodies.count() && !any; i += 1) {
+        any = order.bodies.at(i) >= order.selection.facts.bodies.instances;
+    }
+    if (!any) {
+        return move(result);
+    }
+    const host = new Host();
+    for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
+        const number = order.bodies.at(i);
+        if (!order.selection.facts.index.body(number)) {
+            continue;
+        }
+        const body = order.selection.body(number, host);
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            const arrow = directArrow(body, new BindingRef(body.owner, j));
+            if (arrow !== null) {
+                result.replace(arrow.position, 1);
+            }
+        }
+    }
+    return move(result);
 }
 
 // What the values of each function type and of each interface can be. Within one type the numbers begin with 0.
@@ -58,12 +88,16 @@ export class Callables {
         this.owners = zeros(program.deliveries());
         this.readArms = zeros(program.types.count());
         const bodies: borrow<BodyList> = order.selection.facts.bodies;
+        const called = calledArrows(program, order);
         for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
             const body = order.bodies.at(i);
             if (body < bodies.instances) {
                 continue;
             }
             const id = new Id<ClosureKey>(body - bodies.instances);
+            if (called.at(id.position) !== 0) {
+                continue;
+            }
             this.add(program.closure(id).type, id);
             this.closures.replace(id.position, rowCount(this.rows));
         }

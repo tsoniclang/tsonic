@@ -1,6 +1,11 @@
-import type { BindingRef } from "@core/bodies/structure";
+import { BindingRef } from "@core/bodies/structure";
+import { Declare, type StatementKind } from "@core/bodies/statements";
+import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
+import type { ClosureId, ClosureKey } from "@core/storage/key";
+import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import {
     type Signature,
+    type Invocation,
     Host,
     Task,
     SequenceBody,
@@ -19,6 +24,30 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
 import type { TakenNames } from "./taken.js";
+
+// The arrow that a local names whose every use is a direct call. It never becomes a value of its function type.
+export function directArrow(body: SelectedBody, id: BindingRef): ClosureId | null {
+    const row = body.binding(id);
+    const declaration = row.declaration;
+    if (!row.storage.directCallOnly || declaration === null) {
+        return null;
+    }
+    const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(declaration).kind;
+    if (!is<Declare<Use>>(kind)) {
+        return null;
+    }
+    const initial: borrow<Use | null> = kind.initial;
+    if (initial === null) {
+        return null;
+    }
+    const given = body.expression(initial.expression);
+    const value: borrow<ExpressionKind<Use, Invocation, Suspension>> = given.kind;
+    if (given.kernel !== null || !is<FunctionValue<Use>>(value)) {
+        return null;
+    }
+    const target = value.functionId;
+    return is<Id<ClosureKey>>(target) ? target : null;
+}
 
 // The module that steps and closes a frame by its number.
 export const framesModule = "tsonic_frames";

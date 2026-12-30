@@ -81,7 +81,7 @@ import { lexicalEnds, beginIntervals, endIntervals } from "../cleanup/ordered.js
 import { enterCleanup, enterScope } from "../cleanup/entries.js";
 import { Read } from "@core/bodies/expressions";
 import { writeKeys, writeExpression, required, writeUse } from "../expressions/expression.js";
-import { Error, type borrow, is, type uint32, type mut } from "@platform/core";
+import { Error, type borrow, is, type uint32, type mut, move } from "@platform/core";
 import { outcomesAt, eventAt } from "../frame/events.js";
 import { operatorOr, operatorEqual, operatorNot } from "../../tree/operator.js";
 import type { ConstantId } from "@core/storage/constant";
@@ -103,6 +103,7 @@ import {
 import { constantChoice, discard, labelTest, lastDecision, settled } from "./choices.js";
 import { IdList } from "@base/identity/list";
 import { movedOut } from "../slots/moved.js";
+import { declareArrow } from "./arrows.js";
 
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     if (!reading.body.statement(id).reachable) {
@@ -265,6 +266,15 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
             }
         }
     } else {
+        const arrow = frame.arrow(node.binding);
+        if (arrow !== null) {
+            declareArrow(reading, frame, node, initial, arrow);
+            if (!samePoint(initial.handoff, node.complete)) {
+                complete(reading, frame, initial.handoff);
+            }
+            complete(reading, frame, node.complete);
+            return;
+        }
         const value = writeUse(reading, frame, initial);
         if (value === null) {
             return;
@@ -283,12 +293,14 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
 }
 
 function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Branch<Use>): void {
-    const test = required(reading, frame, node.test);
+    let test = required(reading, frame, node.test);
     const other = node.no;
     let noLive = other === null || reading.body.statement(other).reachable;
     const decision = node.test.decision;
     if (decision === null || !samePoint(decision, node.test.handoff)) {
+        const start = frame.written();
         complete(reading, frame, node.test.handoff);
+        test = frame.answered(start, test);
     }
     decide(reading, frame, decision);
     if (other === null && decision !== null) {
@@ -468,9 +480,6 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
     finishLoop(frame);
     const code = frame.end();
     childBlock(frame, before, code);
-    if (test !== null && test.decision !== null) {
-        complete(reading, frame, test.decision);
-    }
     complete(reading, frame, node.onBreak);
 }
 
@@ -520,7 +529,7 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
         complete(reading, frame, node.after);
         return;
     }
-    appendRow(frame.catching, boundary);
+    appendRow(frame.catching, move(boundary));
     openLoop(frame, id);
     frame.begin();
     writeTry(reading, frame, id, node);
@@ -558,11 +567,17 @@ function writeTry(reading: Reading, frame: mut<Frame>, id: StatementRef, node: P
         frame.begin();
         openLoop(frame, id);
     }
-    const boundary = catches ? rowCount(frame.catching) : 0;
+    let boundary: uint32 = 0;
+    if (catches) {
+        boundary = rowCount(frame.catching);
+    }
     let code = inside(reading, frame, node.body);
     // The handler itself stands outside of its own boundary.
     const own = boundary !== 0 && rowAt(frame.catching, boundary - 1).loop.position === id.position;
-    const suspended = own ? popRow(frame.catching) : null;
+    let suspended: CatchBoundary | null = null;
+    if (own) {
+        suspended = popRow(frame.catching);
+    }
     if (choice !== null && catches) {
         const error = choice.error;
         const name = error === null ? null : frame.name(error);
@@ -573,7 +588,7 @@ function writeTry(reading: Reading, frame: mut<Frame>, id: StatementRef, node: P
         code = frame.end();
     }
     if (suspended !== null) {
-        appendRow(frame.catching, suspended);
+        appendRow(frame.catching, move(suspended));
     }
     frame.pendingReturn = outer;
     if (loops) {

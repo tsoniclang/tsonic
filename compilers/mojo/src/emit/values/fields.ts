@@ -12,6 +12,7 @@ import type { Type } from "../../tree/type.js";
 import { type ExpressionId, integer, invoke, invoke1, member, method0, named, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { armType, loanType, valueType } from "../types/typing.js";
+import { plainType } from "../../layout/shape.js";
 
 // Lowering §30.1. The tag and the field share the closed arm number, not its native spelling.
 
@@ -107,7 +108,8 @@ export function insertField(
         // A loan with its own origin and the place in the union are two conversions.
         const optional = link.library("std.collections", "Optional");
         const inner = loanType(link, arm, false);
-        const make = typeValue(link.tree, link.typeOf1(optional, inner));
+        const form = link.typeOf1(optional, inner);
+        const make = typeValue(link.tree, form);
         value = invoke1(link.tree, make, item);
     } else if (!read && link.layout.boxes.has(arm)) {
         const type = boxedType(link, union, arm);
@@ -126,11 +128,8 @@ export function readFields(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
             continue;
         }
         let present = false;
-        for (let j: uint32 = 0; j < link.program.types.memberCount(from); j += 1) {
-            if (arm.same(link.program.types.member(from, j))) {
-                present = true;
-                break;
-            }
+        for (let j: uint32 = 0; j < link.program.types.memberCount(from) && !present; j += 1) {
+            present = arm.same(link.program.types.member(from, j));
         }
         inputs.append(present ? member(link.tree, value, itemName(arm)) : link.tree.addExpression(absent));
     }

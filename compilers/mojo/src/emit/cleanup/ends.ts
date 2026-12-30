@@ -10,7 +10,7 @@ import {
 import { dispatched } from "../../layout/union.js";
 import { runtimeUnreached, runtimeTakefrom } from "../../runtime/catalog.js";
 import { Handler, Protect, Assign, If, Evaluate } from "../../tree/statement.js";
-import { reference, invoke0, member, method0, truth, unary, type ExpressionId } from "../frame/expression.js";
+import { reference, invoke0, member, method0, truth, unary, type ExpressionId, take } from "../frame/expression.js";
 import { followed, still, movedOut } from "../slots/moved.js";
 import type { Installation } from "../statements/stores.js";
 import { receiver, type Expression } from "../../tree/expression.js";
@@ -20,7 +20,7 @@ import { move, type borrow, is, Error, type uint32, type mut } from "@platform/c
 import type { Reading } from "../frame/source.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { InstanceKey } from "@core/storage/key";
+import type { InstanceKey, ClosureId } from "@core/storage/key";
 import type { ConstantId } from "@core/storage/constant";
 import { rowAt, rowCount, type List } from "@platform/list";
 import { operatorNot } from "../../tree/operator.js";
@@ -30,6 +30,33 @@ import { ending, hooked } from "../releases/ending.js";
 import { constantOperand } from "../values/constant.js";
 import type { Frame } from "../frame/frame.js";
 import type { SourceSite } from "@program/rows/program";
+import { endEnvironment, endsPlanned } from "../types/environment.js";
+import { translated } from "../statements/exits.js";
+
+function wholeLocal(value: Location): BindingRef | null {
+    const root = value.root;
+    return is<BindingRef>(root) && rowCount(value.path) === 0 ? root : null;
+}
+
+function endArrow(frame: mut<Frame>, local: BindingRef, arrow: ClosureId): void {
+    if (rowAt(frame.storage, local.position).type === null) {
+        return;
+    }
+    const held = frame.kept(local);
+    const place = held ? frame.home(local) : frame.local(local);
+    if (!endsPlanned(frame.link, arrow)) {
+        if (held) {
+            const drop = method0(frame.link.tree, place, "empty");
+            frame.statement(new Evaluate(drop, true));
+        }
+        return;
+    }
+    const value = held ? method0(frame.link.tree, place, "take") : take(frame.link.tree, place);
+    const action = endEnvironment(frame.link, arrow, value, frame.loop);
+    if (action !== null) {
+        frame.statement(move(action));
+    }
+}
 
 export function writeEnd(
     reading: Reading,
@@ -38,6 +65,12 @@ export function writeEnd(
     site: SourceSite,
     installation: Installation | null,
 ): boolean {
+    const local = is<ReleaseStorage>(end) ? end.binding : is<EndValue>(end) ? wholeLocal(end.value) : null;
+    const arrow = local === null ? null : rowAt(frame.storage, local.position).arrow;
+    if (local !== null && arrow !== null) {
+        endArrow(frame, local, arrow);
+        return false;
+    }
     if (is<ReleaseStorage>(end)) {
         if (rowAt(frame.storage, end.binding.position).explicitEnd) {
             const type = reading.body.binding(end.binding).type;
@@ -115,7 +148,12 @@ export function writeEnd(
             let values = new IdList<Expression>();
             values.append(place);
             const call = foreignCall(frame.link, frame.loop, hook, values);
-            frame.statement(new Evaluate(call, true));
+            if (frame.link.names.functions.translates(hook)) {
+                const at = frame.link.place(site);
+                translated(frame, null, call, at);
+            } else {
+                frame.statement(new Evaluate(call, true));
+            }
         }
         return false;
     }

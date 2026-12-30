@@ -357,6 +357,10 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
     if (owner === null) {
         return use.save === null ? value : frame.temporary(value, false);
     }
+    if (stableScalar(reading, frame, use, owner, value)) {
+        frame.bind(owner, value);
+        return value;
+    }
     const type = reading.body.expression(use.expression).type;
     const target = reading.body.binding(owner).type;
     const place =

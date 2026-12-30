@@ -54,6 +54,9 @@ export function preserve(
         const payload = waiting.payload;
         if (payload !== null && (failure !== null || (source !== null && payload.position !== source.position))) {
             let value = failure;
+            if (failure !== null) {
+                frame.failureRead = true;
+            }
             if (value === null && source !== null) {
                 if (pending.mode.owned() && frame.kept(source)) {
                     const home = frame.home(source);
