@@ -42,9 +42,9 @@ export function main(): void {
     const code = moduleSource(cwd);
     assert.match(
         code,
-        /if \(\(n == 1\)\)[^]*return 9;[^]*if \(\(n == 2\)\)[^]*return 4;[^]*if \(\(n == 3\)\)[^]*return 5;[^]*return 6;/,
+        /switch \(n\)\s*\{\s*case 1:\s*return 9;\s*case 2:\s*return 4;\s*case 3:\s*return 5;[^]*return 6;/,
     );
-    assert.doesNotMatch(code, /default:|if \(pending\d+ != null\)|UnreachableException/);
+    assert.doesNotMatch(code, /if \(pending\d+ != null\)|UnreachableException/);
     execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
