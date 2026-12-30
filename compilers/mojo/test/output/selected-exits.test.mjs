@@ -338,7 +338,7 @@ function change(taken: boolean, n: int32): void {
     if (taken) { const old = move(piece); }
     record(8);
     piece = started(pending(2));
-    for (const v of piece) record(v + 10);
+    for (const v of move(piece)) record(v + 10);
 }
 export function main(): void {
     change(true, 1);
