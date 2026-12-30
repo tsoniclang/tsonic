@@ -1,0 +1,64 @@
+{
+  "rules": [
+    {
+      "rule": "A constructor computes an output used by an equality, static call and checked extent",
+      "cases": [
+        {
+          "name": "through",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A computed result must provide the exact width",
+      "cases": [
+        {
+          "name": "wrong-width",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Width<sum<A, B>>",
+              "start": 1124,
+              "end": 1140,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An instance method cannot supply a static requirement",
+      "cases": [
+        {
+          "name": "instance-method",
+          "library": true,
+          "refused": [
+            {
+              "code": "IMPL02",
+              "at": "zero",
+              "start": 627,
+              "end": 631,
+              "related": [
+                {
+                  "at": "zero",
+                  "start": 172,
+                  "end": 176
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,506 @@
+{
+  "rules": [
+    {
+      "rule": "A class whose public index and indexMut slots match an interface of slots supplies it without an implements claim.",
+      "cases": [
+        {
+          "name": "slot-only-index-pair-without-claim",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A class whose public deref and derefMut slots match an interface of slots supplies it without an implements claim.",
+      "cases": [
+        {
+          "name": "slot-only-deref-pair-without-claim",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An interface combining a named requirement with an operator slot is supplied by a matching public method after an explicit implements claim.",
+      "cases": [
+        {
+          "name": "named-slot-interface-explicit-claim",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The arithmetic interface default Out = this lets a bounded numeric addition return the bounded type.",
+      "cases": [
+        {
+          "name": "numeric-add-default-operator-bound",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A user class can use the Multiply result default this and expose a static right-hand operator without an extra claim.",
+      "cases": [
+        {
+          "name": "user-multiply-default-and-right-slot",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 62
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A true has<Clone> edge grants clone permission for that observed place.",
+      "cases": [
+        {
+          "name": "has-clone-true-edge-clone",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Lending a tested place for change invalidates the earlier Clone fact, but a new has<Clone> test can establish it again.",
+      "cases": [
+        {
+          "name": "has-clone-retest-after-lending",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A this: void interface requirement is implemented by a public static method and called through a bounded type parameter without a receiver.",
+      "cases": [
+        {
+          "name": "static-zero-no-receiver",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A generic static method supplies an unapplied constructor requirement only when one declaration serves every missing entry.",
+      "cases": [
+        {
+          "name": "unapplied-constructor-generic-supplier",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 42
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A static requirement call on an unapplied constructor is legal when one supplier is independent of the constructor's missing entries.",
+      "cases": [
+        {
+          "name": "unapplied-constructor-uniform-supplier",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The false has<Clone> edge may take its fallback without using clone.",
+      "cases": [
+        {
+          "name": "has-clone-false-edge-fallback",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The false edge of has<Clone> does not permit cloning the observed value.",
+      "cases": [
+        {
+          "name": "has-clone-false-edge-clone-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "observed",
+              "start": 190,
+              "end": 198,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Lending a place for change invalidates an earlier has<Clone> fact for later use of that place.",
+      "cases": [
+        {
+          "name": "has-clone-lending-invalidates",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "observed",
+              "start": 240,
+              "end": 248,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A has<Clone> grant for one place does not grant Clone to another value of the same type.",
+      "cases": [
+        {
+          "name": "has-clone-other-value-no-grant",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "other",
+              "start": 177,
+              "end": 182,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Testing has<Clone> on a definition already bounded by Clone is a redundant shape test.",
+      "cases": [
+        {
+          "name": "has-clone-redundant-bound",
+          "library": true,
+          "refused": [
+            {
+              "code": "SHAPE01",
+              "at": "Clone",
+              "start": 150,
+              "end": 155,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A static requirement with this: void needs a public static supplier, not an instance method.",
+      "cases": [
+        {
+          "name": "static-requirement-instance-method-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "IMPL02",
+              "at": "zero",
+              "start": 166,
+              "end": 170,
+              "related": [
+                {
+                  "at": "zero",
+                  "start": 21,
+                  "end": 25
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A class method cannot carry the this: void receiver marker used by interface static requirements.",
+      "cases": [
+        {
+          "name": "class-static-this-void-marker-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG07",
+              "at": "this",
+              "start": 103,
+              "end": 107,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An interface with a static requirement cannot be used as the type of a dynamic value parameter.",
+      "cases": [
+        {
+          "name": "static-requirement-as-value-parameter-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG05",
+              "at": "Factory",
+              "start": 75,
+              "end": 82,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Matching a named requirement and an operator slot does not supply an interface without an explicit implements claim.",
+      "cases": [
+        {
+          "name": "named-slot-interface-needs-claim",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Row",
+              "start": 504,
+              "end": 507,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An identity type constructor cannot supply a static requirement call when different missing entries could use different suppliers.",
+      "cases": [
+        {
+          "name": "identity-constructor-no-uniform-supplier",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "TaggedId",
+              "start": 249,
+              "end": 257,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The tag test gives clone only to the two matching arms",
+      "cases": [
+        {
+          "name": "mixed-clone-edges",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A nominal identity test requires is",
+      "cases": [
+        {
+          "name": "has-refuses-identity",
+          "library": true,
+          "refused": [
+            {
+              "code": "SHAPE02",
+              "at": "Box<int32>",
+              "start": 101,
+              "end": 111,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A declared claim must implement its computed slot",
+      "cases": [
+        {
+          "name": "missing-access-implementation",
+          "library": true,
+          "refused": [
+            {
+              "code": "IMPL01",
+              "at": "Readable<int32>",
+              "start": 147,
+              "end": 162,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Replacing a stable place kills a successful observation",
+      "cases": [
+        {
+          "name": "replace-invalidates-proof",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "x",
+              "start": 208,
+              "end": 209,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A local interface named Add is resolved normally",
+      "cases": [
+        {
+          "name": "computed-claim-local-name",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ],
+          "ambient": {
+            "app": [
+              "lang:defaults"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "rule": "A renamed ordinary export and the all catalog select the same slot",
+      "cases": [
+        {
+          "name": "aliased-capability",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ],
+          "ambient": {
+            "app": [
+              "lang:defaults"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "rule": "An interface uses a receiver marker for a static requirement",
+      "cases": [
+        {
+          "name": "static-keyword-requirement",
+          "library": true,
+          "refused": [
+            {
+              "code": "SYN03",
+              "at": "static",
+              "start": 21,
+              "end": 27,
+              "related": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

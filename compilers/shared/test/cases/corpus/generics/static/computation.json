@@ -1,0 +1,436 @@
+{
+  "rules": [
+    {
+      "rule": "A conditional alias captures a direct Box argument and otherwise returns the subject unchanged.",
+      "cases": [
+        {
+          "name": "conditional-alias-capture-and-fallback",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A selected recursive conditional alias unwraps nested Box arguments until the fallback is reached.",
+      "cases": [
+        {
+          "name": "recursive-conditional-alias-deep",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A repeated infer name matches only when both captured positions have one type.",
+      "cases": [
+        {
+          "name": "repeated-capture-requires-same-type",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A capture constrained by Add succeeds only when the captured argument meets Add.",
+      "cases": [
+        {
+          "name": "constrained-capture-add-fallback",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A stored union pattern removes its fixed arm and captures the constrained residual.",
+      "cases": [
+        {
+          "name": "stored-union-residual-capture",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Static string arguments compare by decoded content without Unicode normalization.",
+      "cases": [
+        {
+          "name": "static-string-escape-identity",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Distinct supplementary scalar char arguments are distinct static types.",
+      "cases": [
+        {
+          "name": "static-char-supplementary-identity",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A typed zero-input static sum computes the same dimension in aliases and value expressions.",
+      "cases": [
+        {
+          "name": "joined-dimension-static-sum",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An infer capture is visible only in the pattern and true arm, not the false arm.",
+      "cases": [
+        {
+          "name": "capture-outside-true-arm",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "T",
+              "start": 65,
+              "end": 66,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Capturing through an unknown constructor without another determining occurrence is ambiguous.",
+      "cases": [
+        {
+          "name": "opaque-constructor-capture-ambiguous",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "infer",
+              "start": 107,
+              "end": 112,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A numeric argument cannot supply a static string parameter.",
+      "cases": [
+        {
+          "name": "static-string-domain-refusal",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "2",
+              "start": 106,
+              "end": 107,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A multi-scalar string literal cannot supply a static char parameter.",
+      "cases": [
+        {
+          "name": "static-char-domain-refusal",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "\"ab\"",
+              "start": 106,
+              "end": 110,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A type parameter bound by an ordinary type accepts only that normalized type.",
+      "cases": [
+        {
+          "name": "type-parameter-equality-refusal",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "int16",
+              "start": 59,
+              "end": 64,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A selected conditional recursion that repeats the same active application is a cycle.",
+      "cases": [
+        {
+          "name": "selected-recursive-alias-cycle",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND03",
+              "at": "Loop",
+              "start": 74,
+              "end": 78,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A function with an ordinary input cannot be applied as a zero-input static type computation.",
+      "cases": [
+        {
+          "name": "ordinary-input-function-in-type-application",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "identity",
+              "start": 155,
+              "end": 163,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An out-of-range static sum used as a dimension is reported at the static request.",
+      "cases": [
+        {
+          "name": "static-sum-overflow-in-dimension",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "sum",
+              "start": 165,
+              "end": 168,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The selected operation and its operands determine a size independently of its sites",
+      "cases": [
+        {
+          "name": "repeated-call-size",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The same body closes over complete decoded string values including long shared prefixes",
+      "cases": [
+        {
+          "name": "distinct-static-names",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A capture must occur in a pattern",
+      "cases": [
+        {
+          "name": "unbound-infer",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "infer",
+              "start": 15,
+              "end": 20,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A residual capture must be disjoint from fixed arms",
+      "cases": [
+        {
+          "name": "ambiguous-residual",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "infer",
+              "start": 52,
+              "end": 57,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A disjunction needs a binding in every successful alternative",
+      "cases": [
+        {
+          "name": "missing-capture",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "infer",
+              "start": 70,
+              "end": 75,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Two captures cannot compete for the same residual arms",
+      "cases": [
+        {
+          "name": "competing-residuals",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "infer",
+              "start": 62,
+              "end": 67,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A recursive result in an unselected arm is never demanded",
+      "cases": [
+        {
+          "name": "unselected-recursive-alias",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An unavailable bound in an unselected branch is a definition error",
+      "cases": [
+        {
+          "name": "false-arm-lacks-proof",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "X",
+              "start": 111,
+              "end": 112,
+              "related": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

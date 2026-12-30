@@ -5,7 +5,7 @@
       "cases": [
         {
           "name": "a-literal-default-also-needs-a-valid-domain", "library": true,
-          "refused": [{ "code": "KIND01", "at": "comptime<string>", "start": 18, "end": 34 }]
+          "refused": [{ "code": "KIND01", "at": "comptime<float64>", "start": 18, "end": 35 }]
         },
         { "name": "class", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         {
