@@ -300,7 +300,12 @@ function original(code: Verified, points: PointUses, child: Child): PlaceId | nu
 
 function predicates(code: Verified, choice: Choose<Child>, held: SlotId): Uint32Vector | null {
     const tree = code.body.structure();
-    let reads = new Uint32Vector(rowCount(choice.arms));
+    // An arm has one key for each of its labels.
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(choice.arms); i += 1) {
+        count += rowCount(rowAt(choice.arms, i).keys);
+    }
+    let reads = new Uint32Vector(count);
     for (let i: uint32 = 0; i < rowCount(choice.arms); i += 1) {
         const arm = rowAt(choice.arms, i);
         if (arm.guard !== null || (rowCount(arm.keys) !== 0 && arm.constants === null)) {
