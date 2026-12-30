@@ -23,10 +23,10 @@ export class LentNames implements ImplicitlyCopyable {
     /** [lld] The first name of the content in Lending.name, and how many there are. It can outlive the address. */
     readonly first: uint32;
     readonly count: uint32;
-    /** [lld] Whether one of the names of the content is not 0. */
-    readonly content: boolean;
+    /** [lld] The one name of the content, or null if it has several. */
+    readonly content: uint32 | null;
 
-    constructor(address: uint32, first: uint32, count: uint32, content: boolean) {
+    constructor(address: uint32, first: uint32, count: uint32, content: uint32 | null) {
         design();
     }
 
@@ -40,8 +40,9 @@ export class LentNames implements ImplicitlyCopyable {
  * The lifetimes of one signature. The parts are the address and the contents of the result and of each input. Each origin joins the part of
  * the input with the part of the result that it lends to. What is joined with a part of the result has a name.
  *
- * The part of the result is found with ResultBinding.field and Field.step, the part of a carried origin with inputDepth or stored. A step
- * that names no field of the struct joins all parts.
+ * A path is followed with ResultBinding.field and Field.step through the structs that take over names. It ends at a place: an address
+ * and the contents behind it. The path of a carried origin in its input is the end of the path in the result, see inputDepth, or the one
+ * step stored. Two places of the same type join their contents one by one. A step that names no field joins all parts of its struct.
  */
 export class Lending {
     /** [lld] The inputs stand in the order of the native parameters, the receiver first. */

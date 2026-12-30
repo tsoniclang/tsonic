@@ -48,9 +48,11 @@ export class Type implements ImplicitlyCopyable {
     address: boolean;
     /** [lld] The relation ties the content of the reference. */
     content: boolean;
-    /** [lld] The name of the address, counted from 1. It also is the name of the content where names is null. */
+    /** [lld] The name of the address, counted from 1. */
     letter: uint32;
-    /** [lld] The first name of the content in Tree.lifetimes, one for each lifetime of the named type. */
+    /** [lld] The one name of the content. */
+    inside: uint32;
+    /** [lld] Where the content has several names: the first of them in Tree.lifetimes, one for each lifetime of the named type. */
     names: uint32 | null;
     /** [lld] For a result: how many names its function declares. */
     declared: uint32;

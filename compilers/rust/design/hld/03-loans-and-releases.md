@@ -34,29 +34,30 @@ A later input can write or fail. A local can have been overwritten before the ca
 
 ### The lifetimes of a struct and of a signature
 
-The struct of a class or a record names one lifetime for each loan that it holds. An exclusive reference fixes the lifetimes inside of what it refers to, so an exclusive field with loans inside names two, the one of its address and the one of its content:
+The struct of a class or a record names one lifetime for each loan that it holds, and takes over every name of the types inside of it:
 
     struct Pair<'a, 'b> { left: &'a Text, right: &'b Text }
     struct W<'a, 'b> { x: &'a mut H<'b> }
+    struct Outer<'a, 'b> { w: W<'a, 'b>, n: i32 }
+    struct V<'a, 'b, 'c> { w: &'a W<'b, 'c> }
 
-With one name for both fields of `Pair`, a later change of what `right` refers to would wait for the last use of `left`. With one name in `W`, the owner of `x` would stay lent for as long as the loan inside of it lives, also after the end of the `W`.
+With one name for both fields of `Pair`, a later change of what `right` refers to would wait for the last use of `left`. An exclusive reference fixes the lifetimes inside of what it refers to, so Rust does not shorten them. With one name in `W`, the owner of `x` would stay lent for as long as the loan inside of it lives, also after the end of the `W`. One name in `Outer` or in `V` would join again what `W` keeps apart: `&'s W<'a, 'b>` does not become `&'s W<'s, 's>`.
 
 | Field | Names |
 |---|---|
-| a loan for reading | one, for the address and for what is inside. Rust shortens the inner one by itself |
-| a loan for change, no loan inside | one |
-| a loan for change, loans inside | two, first the address, then one for all of the content |
-| an owned value with loans inside | one for all of them |
+| a loan | one for the address, then the names of the type that it refers to |
+| an owned value | the names of its type |
 
-The names stand in the order of the fields. A struct with one loan keeps `<'a>`. So do these, which name one lifetime for everything: a class that contains itself, a packed class, a native type, an enum, the trait object of an interface and an environment. A type inside of a field takes the one name of that field for each of its own: `x: &'a mut Pair<'b, 'b>`.
+The names stand in the order of the fields. An optional field has the names of its payload. One name stands for everything in a class that contains itself, a packed class, a native type, an enum, a list or an array, the trait object of an interface and an environment. A loan for reading of a union or a slice is an enum of references, which has one name for the address and the content.
 
-A signature names the lifetimes of its result and gives them to the inputs that lend to them. The result binding of shared says which input lends to which field. All that lends to one field has one name, and an input that lends to two fields joins the two names:
+A signature names the lifetimes of its result and gives them to the inputs that lend to them. The result binding of shared says which input lends to which field, and which field of the input carries a loan. All that lends to one place has one name, and an input that lends to two places joins the two names. Where a whole value or a whole reference goes over, its names go over one by one:
 
     fn new<'a, 'b>(a: &'a Text, b: &'b Text) -> Pair<'a, 'b>
     fn new<'a, 'b>(x: &'a mut H<'b>) -> W<'a, 'b>
+    fn read<'a, 'b, 'c>(w: &'a W<'b, 'c>) -> V<'a, 'b, 'c>
     fn base<'a, 'b>(row: &'a mut Row<'b>, trace: &Trace) -> &'a mut Row<'b>
 
-An exclusive result names its content apart from its address where every origin lends its own address, as in `base`. A result that an argument carries inside of itself keeps one name, because its address comes out of the content. A result for reading keeps one name. Where the binding does not say the field, all names of the result are one.
+A result that is a reference names its content apart from its address if it is exclusive, or if an exclusive reference or a native type fixes a lifetime inside of it. Another reference for reading keeps one name, because Rust shortens what is inside. Where the binding does not say the field, all names of the result are one.
 
 A name that no result needs is not written. Types say `'_` for it, once for each lifetime of the struct, and a reference says nothing. A method whose result comes out of the content of its receiver names that lifetime at the implementation: `impl<'b> W<'_, 'b> { fn inner<'a>(&'a mut self) -> &'a mut H<'b> }`.
 

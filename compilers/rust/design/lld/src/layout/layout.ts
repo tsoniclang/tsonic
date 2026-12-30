@@ -70,8 +70,16 @@ export class Layout {
     lifetime(type: TypeId): boolean {
         design();
     }
-    /** [lld] How many lifetimes the type names, from countLifetimes. 0 without a loan. */
+    /** [lld] How many lifetimes the type names. 0 without a loan. The types inside are counted before the type that holds them. */
     lifetimeCount(type: TypeId): uint32 {
+        design();
+    }
+    /** [lld] Through its fields, arms and elements, also behind a loan. */
+    containsItself(type: TypeId): boolean {
+        design();
+    }
+    /** [lld] An exclusive reference or a native type inside of it fixes a lifetime, so Rust does not shorten it. */
+    fixesLifetimes(type: TypeId): boolean {
         design();
     }
     independent(type: TypeId): boolean {
