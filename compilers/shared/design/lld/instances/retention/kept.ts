@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: The operations of a body that are left, and what each block then contains
  * Excludes: Deciding what is kept
+ * Replace a prepared input’s live type on each walk, including a return to the full type. Carry the final answer with its renumbered input.
  */
 
 import { design } from "../../design.js";
@@ -24,6 +25,13 @@ export class Kept {
 
     /** [lld] Record a predicate's exact matched type, including never. A loop rewind discards its answers.
      * Substitute this type as the sole pattern when retaining the operation. */
+    supply(this: mut<Kept>, position: uint32, type: TypeId | null, count: uint32): void {
+        design();
+    }
+    supplied(position: uint32): TypeId | null {
+        design();
+    }
+
     match(this: mut<Kept>, id: OperationId, type: TypeId): void {
         design();
     }

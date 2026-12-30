@@ -6,8 +6,10 @@
  * Carry the direct operand positions and their closed live types from each retained call to its
  * own BodyUse. Preserve separate occurrences of a shared open target until application projection.
  * An ordinary use needs no additional entry.
+ * Identify an observed occurrence by its retained body and operation. A function value or an ordinary call needs no such identity.
  */
 
+import type { OperationId } from "../core/operations/operation.js";
 import { design } from "../design.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Arena } from "../base/identity/arena.js";
@@ -28,11 +30,20 @@ import type { Kept } from "./retention/kept.js";
 import type { Question } from "./question.js";
 import { Uses } from "./retention/uses.js";
 
+export class CallSite implements ImplicitlyCopyable {
+    readonly body: uint32;
+    readonly operation: OperationId;
+    constructor(body: uint32, operation: OperationId) {
+        design();
+    }
+}
+
 export class BodyUse implements ImplicitlyCopyable {
     readonly target: InstanceId;
     readonly origin: Origin | null;
 
-    constructor(target: InstanceId, origin: Origin | null) {
+    readonly observed: CallSite | null;
+    constructor(target: InstanceId, origin: Origin | null, observed: CallSite | null) {
         design();
     }
 }
@@ -41,7 +52,8 @@ export class ExternalUse implements ImplicitlyCopyable {
     readonly target: ExternalId;
     readonly origin: Origin | null;
 
-    constructor(target: ExternalId, origin: Origin | null) {
+    readonly observed: CallSite | null;
+    constructor(target: ExternalId, origin: Origin | null, observed: CallSite | null) {
         design();
     }
 }
@@ -85,7 +97,7 @@ export class References {
      * existing reference sets. Literal and arrow marks come from Uses. Keep question-only types separate from layout
      * demands. A call and its linked operation are one demand with the original diagnostic site.
      */
-    collect(this: mut<References>, body: Body): void {
+    collect(this: mut<References>, body: Body, position: uint32): void {
         design();
     }
 

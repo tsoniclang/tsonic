@@ -31,6 +31,7 @@ import { Question } from "./claims.js";
 import { BodyCheck } from "../closures/arrows.js";
 import { type BoundPattern, type PartialCall } from "../inputs/callee.js";
 import type { Context } from "../context/context.js";
+import type { TypedRows } from "../rows/body.js";
 import type { Selected } from "../rows/targets.js";
 
 export class ReadyArrow {
@@ -121,7 +122,7 @@ export class Inference {
         design();
     }
 
-    complete(context: mut<Context>, node: NodeId, reports: mut<Reports>): Selected | null {
+    complete(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, reports: mut<Reports>): Selected | null {
         design();
     }
 }
