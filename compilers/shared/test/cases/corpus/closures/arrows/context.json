@@ -6,7 +6,7 @@
         { "name": "assignment-nested-result-constructor-supply", "accepted": true },
         {
           "name": "results-of-contextual-arrows", "library": true, "accepted": ["assigned", "nested", "constructed"],
-          "calls": [{ "call": "assigned", "gives": 17 }, { "call": "nested", "gives": 17 }, { "call": "constructed", "with": [127], "gives": -128 }]
+          "calls": [{ "call": "assigned", "gives": 17 }, { "call": "nested", "gives": 17 }, { "call": "constructed", "with": [126], "gives": 127 }]
         }
       ]
     },

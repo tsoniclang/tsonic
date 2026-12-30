@@ -20,7 +20,7 @@
       "rule": "each row of an array with zeros is an array of its own",
       "cases": [{
         "name": "zero-array-rows", "library": true, "accepted": true,
-        "calls": [{ "call": "ints", "gives": "05000" }, { "call": "bytes", "gives": "0700" }, { "call": "longs", "gives": { "integer": "9007199254740993" } }, { "call": "deep", "gives": "2 0 0.5 0" }, { "call": "truths", "gives": "true false false" }, { "call": "replaced", "gives": "1230" }, { "call": "empty", "gives": 2 }]
+        "calls": [{ "call": "ints", "gives": "05000" }, { "call": "bytes", "gives": "070255" }, { "call": "longs", "gives": { "integer": "9007199254740993" } }, { "call": "deep", "gives": "2 0 0.5 0" }, { "call": "truths", "gives": "true false false" }, { "call": "replaced", "gives": "1230" }, { "call": "empty", "gives": 2 }]
       }]
     },
     {

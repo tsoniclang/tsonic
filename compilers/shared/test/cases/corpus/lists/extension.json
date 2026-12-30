@@ -3,6 +3,10 @@
     "rule": "An extension by spread reads the prefix before the new element and writes only on success",
     "cases": [
       {
+        "name": "a-list-grows-in-every-kind-of-place", "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "gives": 51029 }]
+      },
+      {
         "name": "extend-from-another-field-of-the-same-owner", "library": true, "accepted": ["run"],
         "calls": [{ "call": "run", "with": ["  "], "gives": "    /4/1/2" }, { "call": "run", "with": ["λ"], "gives": "λλ/4/1/2" }]
       },

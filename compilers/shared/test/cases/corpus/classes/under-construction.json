@@ -87,6 +87,28 @@
         },
         { "name": "constructor-return-plain", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] }
       ]
+    },
+    {
+      "rule": "A constructor can return early once all fields have a value",
+      "cases": [
+        {
+          "name": "an-early-return", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [1, 2], "gives": 102 }, { "call": "run", "with": [4, 3], "gives": 304 }]
+        },
+        {
+          "name": "an-early-return-through-a-finalizer", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [5], "gives": [2, 15], "evaluation": "CONST03" }, { "call": "run", "with": [-5], "gives": [1, 2, 10], "evaluation": "CONST03" }]
+        }
+      ]
+    },
+    {
+      "rule": "A handler changes the fields of an object that is complete on one of its ways",
+      "cases": [
+        {
+          "name": "a-handler-that-meets-both-states", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 133022 }, { "call": "run", "with": [1], "gives": 141023 }, { "call": "run", "with": [2], "gives": 41023 }]
+        }
+      ]
     }
   ]
 }

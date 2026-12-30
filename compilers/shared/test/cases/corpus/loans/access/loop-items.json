@@ -1,0 +1,22 @@
+{
+  "rules": [
+    {
+      "rule": "A loan taken from the item of a loop refers to that item, also where another function keeps the loan.",
+      "cases": [
+        {
+          "name": "dereferenced-item",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 242
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

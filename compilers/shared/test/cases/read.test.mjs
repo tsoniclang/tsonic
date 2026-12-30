@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { addedTo } from "./added.mjs";
 import { compare } from "./comparison/compare.mjs";
 import { corpusRules, projectOf, readCases, readFileOfCases } from "./read.mjs";
+import { part } from "./runner.mjs";
 import { textOf } from "./text.mjs";
 import { called } from "./values.mjs";
 
@@ -24,6 +25,21 @@ test("a JavaScript result describes one observation of a refused start", async (
     await assert.rejects(readRules([{ ...row, calls: calls({ gives: 0 }) }]), /js needs one result/);
     for (const invalid of [null, {}, { with: [] }, { gives: 0, throws: "both" }, { throws: 1 }]) {
         await assert.rejects(readRules([{ ...row, refuseStart: true, calls: calls(invalid) }]), /js needs one result/);
+    }
+});
+
+test("the parts of a divided run have every case exactly once", () => {
+    const cases = Array.from({ length: 11 }, (_, index) => index);
+    assert.deepEqual(part(cases, undefined), cases);
+    for (const count of [1, 3, 11, 12]) {
+        const parts = Array.from({ length: count }, (_, index) => part(cases, index + 1 + "/" + count));
+        assert.deepEqual(
+            parts.flat().sort((a, b) => a - b),
+            cases,
+        );
+    }
+    for (const wrong of ["", "0/3", "4/3", "1", "1/0", "1/3/5", "a/b"]) {
+        assert.throws(() => part(cases, wrong), /TSONIC_CASE_PART is/);
     }
 });
 

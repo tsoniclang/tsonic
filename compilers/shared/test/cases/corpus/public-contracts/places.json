@@ -1,7 +1,7 @@
 {
   "rules": [
     {
-      "rule": "the base and key run once before the writable projection and the right side",
+      "rule": "the base and key run once before the right side, and the writable projection runs after it",
       "cases": [
         {
           "name": "compound",
@@ -15,7 +15,7 @@
               "with": [
                 0
               ],
-              "gives": 123469
+              "gives": 124369
             },
             {
               "call": "run",
@@ -29,14 +29,14 @@
               "with": [
                 2
               ],
-              "gives": 123567
+              "gives": 1243567
             },
             {
               "call": "run",
               "with": [
                 3
               ],
-              "gives": 1234567
+              "gives": 124567
             }
           ]
         }

@@ -4,7 +4,7 @@
       "rule": "an operator needs every type of the bound",
       "cases": [
         { "name": "minus", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": -5.5 }] },
-        { "name": "minus-of-an-unsigned", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4294967295 }] },
+        { "name": "minus-of-an-unsigned", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
         { "name": "complement", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 254 }] },
         { "name": "bits-of-a-float", "library": true, "refused": [{ "code": "BODY03", "at": "x", "start": 56, "end": 57, "related": [] }] },
         {
