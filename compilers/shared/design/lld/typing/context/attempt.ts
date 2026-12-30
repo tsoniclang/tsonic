@@ -1,3 +1,4 @@
+/** [lld] Rewind pending calculation requests alongside annotations and claims in every trial and loop round. */
 /** [lld]
  * Owns: Marks and rollback of rows, findings and facts for trials and loop rounds
  * Excludes: Ranking

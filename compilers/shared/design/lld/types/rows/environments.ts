@@ -86,6 +86,12 @@ export class Calculations {
         design();
     }
 
+    // [lld] Read the checked input of a pending use before fitting it to a
+    // [lld] candidate. A site locates its request and never keys an answer.
+    input(node: NodeId): TypeId | null {
+        design();
+    }
+
     waiting(): boolean {
         design();
     }

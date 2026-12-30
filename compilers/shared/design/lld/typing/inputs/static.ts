@@ -27,6 +27,13 @@ export function refuseLocal(context: mut<Context>, rows: mut<TypedRows>, node: N
     design();
 }
 
+// [lld] Construct the exact term of checked, ordered operands. Follow
+// [lld] immutable local definitions without evaluating a running expression.
+// [lld] The caller retains the request at the reached use.
+export function checkedTerm(context: mut<Context>, rows: TypedRows, root: ExpressionId): TypeId | null {
+    design();
+}
+
 export function recall(context: Context, rows: mut<TypedRows>, node: NodeId, id: ExpressionId): void {
     design();
 }

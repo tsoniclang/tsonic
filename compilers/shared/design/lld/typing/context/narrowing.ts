@@ -45,6 +45,10 @@ export class Union implements Merge<Region, Subject>, Passage<Region, Subject> {
         design();
     }
 
+    narrow(this: mut<Union>, previous: SubjectId | null, type: TypeId): SubjectId {
+        design();
+    }
+
     both(this: mut<Union>, _key: RegionId, path: SubjectId, end: SubjectId): SubjectId {
         design();
     }
