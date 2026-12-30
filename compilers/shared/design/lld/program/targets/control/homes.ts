@@ -10,6 +10,8 @@ import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Fillers } from "../../../core/bodies/fillers.js";
 import type { Support } from "../../../core/bodies/release.js";
 import type { Transfers } from "../selection/transfers.js";
+import type { Id } from "../../../base/identity/id.js";
+import type { Verified, Use } from "../../../core/bodies/verified.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { BindingRef, BodyStamp, ScopeRef } from "../../../core/bodies/structure.js";
@@ -104,6 +106,14 @@ export class Homes {
     }
 
     /** [lld] Read the closed facts at this slot in the indexed body. */
+    /** [lld]
+     * Require a unique use of each supporting slot outside repeated
+     * activations, with no pending right, escape or suspended reference.
+     */
+    lastSupport(code: Verified, points: PointUses, key: Id<Use>): boolean {
+        design();
+    }
+
     state(slot: SlotId): borrow<SlotState, this> {
         design();
     }
