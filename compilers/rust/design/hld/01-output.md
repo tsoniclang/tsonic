@@ -32,6 +32,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           construction.ts         Installation into one typed receiver in selected order.
           expression.ts           Typed expression recursion and the consumption of each operand at its use.
           places.ts               Prepared Rust lvalues and observations.
+          results.ts              Results of statements and arms that reach no value.
         frame/
           bindings.ts             Native homes for the selected declarations, implicit inputs and storage obligations.
           events.ts               Direct phase and context reads in the current activation.
@@ -47,6 +48,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           work.ts                 Typed queues for recursive owner destruction.
         statements/
           exits.ts                Rust transfers out of lexical constructs and through a saved finalizer.
+          finalizers.ts           Finalizers whose return leaves with a native exit.
           iteration.ts            Native phases of a traversal, including the close edge.
           statement.ts            The single recursive dispatcher for selected statements.
           stores.ts               The replacement cut and the single installation into a prepared place.
@@ -66,6 +68,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           array.ts                Construction of fixed Rust arrays.
           constant.ts             Constants in place and of a module.
           number.ts               Native Rust scalar arithmetic and conversions.
+          storage.ts              Conversion of a native field at its read and its store.
           text.ts                 Construction of a native String.
           union.ts                Rust enum tests and widening.
           view.ts                 Native interface views.
@@ -146,7 +149,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         type.ts                 Rust value types, interned by closed type per tree.
         usage.ts                Bindings read or changed in a Rust expression.
         work.ts                 Rust syntax for work.
-
     runtime/                the crate tsonic_runtime
       Cargo.toml            its name, version and the one crate that it needs, libc
       lib.rs                the modules, and the names that native files use
@@ -184,6 +186,12 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         words.rs              comparison, conversion and extension
     reader/                reading crates and staging native package sources
       packages/
+        memory/
+          src/
+            index.rs          storage operations of the memory package
+        pointers/
+          src/
+            index.rs          operations on explicit addresses
         simd/
           src/
             vector.rs         CPU vector operations
@@ -284,7 +292,15 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           providers.mjs       native providers for application tests
         cases/
           cases.test.mjs
+          emission.test.mjs   the emitted form of selected cases
           generated.test.mjs
+        readings/
+          readings.test.mjs   the shared readings on this target
+          broker.mjs          sources of the broker reading
+          emit.mjs            emission of one reading
+          native.mjs          native providers of the readings
+          sizes.mjs           sizes of the output
+          sources.mjs         sources of the readings
         entry.ts
         twice.test.mjs        synchronous application success and uncaught failure
         programs.test.mjs
@@ -334,6 +350,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         program.mjs           compiles the sources of a folder
         temporary.mjs         isolated case directories
         temporary.test.mjs    check isolation of case directories
+        warnings.test.mjs     which rustc warnings a source origin excuses
 
 A file is split by subject.
 

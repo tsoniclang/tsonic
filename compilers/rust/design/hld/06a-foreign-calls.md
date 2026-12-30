@@ -198,6 +198,14 @@ emit/operations and at a call boundary in emit/adapters. A raw field
 remains a place up to a write. Its value, including absence, is converted
 once at the read or write. Keep these conversions in printer/runtime.ts.
 
+A projection used as a value converts at the projection, in
+emit/values/storage.ts, so a test for absence, a copy and an argument
+all see the source type. The selected place of a store or an update
+stays the native field, and the store converts the finished value. The
+converted value is a scalar. It needs no copy and no home of its own.
+An error object of the native library, such as `std::io::Error`, is an
+owned native resource. Hand its content to `Failure::from_io`.
+
 ### Pointer-sized record fields
 
 On both admitted targets usize and isize have 64 bits. They count as
