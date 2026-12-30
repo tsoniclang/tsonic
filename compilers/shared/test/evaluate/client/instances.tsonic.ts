@@ -3,7 +3,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import type { Arena } from "../../../src/base/identity/arena.js";
 import { type Body, BodyRows } from "../../../src/core/bodies/body.js";
-import type { Test } from "../../../src/core/operations/compute.js";
+import { Test } from "../../../src/core/operations/compute.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
 import { Leave } from "../../../src/core/operations/control.js";
 import { Application, Instance, ordinaryForm } from "../../../src/core/bodies/function.js";
@@ -125,8 +125,18 @@ class Asked implements Question {
     }
 
     // These programs have no second test of a place, so nothing is said about the members that are left.
-    test(this: mut<Asked>, rows: BodyRows, row: Test, _left: TypeId | null, _reports: mut<Reports>): Division | null {
-        const asked = row.shape;
+    test(
+        this: mut<Asked>,
+        rows: BodyRows,
+        id: Id<OperationRow>,
+        _left: TypeId | null,
+        _reports: mut<Reports>,
+    ): Division | null {
+        const row = rows.operations.at(id).operation;
+        if (!is<Test>(row)) {
+            throw new Error("Expected a test");
+        }
+        const asked = row.predicate;
         if (asked === null) {
             return new Division(undecided, null, null);
         }
@@ -141,7 +151,7 @@ class Asked implements Question {
         return new Division(fitting === 0 ? surelyFalse : fitting === count ? surelyTrue : undecided, null, null);
     }
 
-    term(this: mut<Asked>, _term: TypeId, _reports: mut<Reports>): Scalar | null {
+    term(this: mut<Asked>, _term: TypeId, _reports: mut<Reports>): Scalar | string | null {
         return null;
     }
     field(type: TypeId, position: uint32): string {

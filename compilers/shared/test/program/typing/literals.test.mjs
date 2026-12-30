@@ -5,7 +5,7 @@ import { compileClient } from "../build.mjs";
 let fit;
 before(async () => {
     const client = await compileClient("test/program/typing/literals.tsonic.ts");
-    fit = (text, domain = "default") => client.sample("const n = " + text + ";", domain);
+    fit = (text, domain = "default") => client.sample(Buffer.from("const n = " + text + ";"), domain);
 });
 
 test("a sign may bring a grouped magnitude into the exact signed range", () => {

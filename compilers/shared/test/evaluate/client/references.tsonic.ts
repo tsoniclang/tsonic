@@ -202,7 +202,7 @@ export function closedTypes(name: string): uint32 {
     let stamps = new BodyStamps();
     const body = template(stamps, sample, name);
     let references = new References();
-    references.collect(body);
+    references.collect(body, 0);
     let map = new Relocation();
     // The first entry of a type stays.
     if (name === "OpenCompute") {
@@ -238,7 +238,7 @@ export function hasLayout(name: string): boolean {
     let stamps = new BodyStamps();
     const body = template(stamps, sample, name);
     let references = new References();
-    references.collect(body);
+    references.collect(body, 0);
     for (let i: uint32 = 0; i < references.types.count(); i += 1) {
         if (references.types.at(i).same(sample.type(1))) {
             return true;
