@@ -287,7 +287,7 @@ test("a loop finds the loan of the round before", () => {
     assert.deepEqual(check(body), ["LOAN02 4 s3"]);
 });
 
-test("a value put behind an input depends only on what was there", () => {
+test("a reborrow through an editor cannot replace its longer lived input", () => {
     // function put(e: mut<Editor>, m: mut<int32>): void { e = new Editor(...); }
     const body = from => ({
         slots: [input(editor, "mut"), input(int, "mut"), local(int), loan(int, "mut"), temporary(editor)],
@@ -295,7 +295,7 @@ test("a value put behind an input depends only on what was there", () => {
     });
     assert.deepEqual(check(body(2)), ["ORIGIN02 2 s2"]);
     assert.deepEqual(check(body([1, "*"])), ["ORIGIN02 2 s1"]);
-    assert.deepEqual(check(body([0, "*", 0, "*"])), []);
+    assert.deepEqual(check(body([0, "*", 0, "*"])), ["ORIGIN02 2 s0"]);
 });
 
 test("a result depends on the declared inputs, also on what their loans refer to", () => {

@@ -355,6 +355,13 @@ const drop = (state, slot) => {
     }
 };
 
+// A mutable reborrow lasts only for the borrow of its holder. It cannot
+// be installed back into that caller's storage, even through another field.
+function container(path) {
+    const last = path.lastIndexOf("*");
+    return last < 0 ? null : key(path.slice(0, last + 1));
+}
+
 function origins(state, row, ends, loans, paths) {
     const returned = state.slots[list(row.to)[0]].kind === "result";
     let internal = false;
@@ -366,11 +373,17 @@ function origins(state, row, ends, loans, paths) {
             const cell = [...place, ...paths[i]],
                 behind = cell.includes("*");
             const known = new Set(links.map(link => link.loan));
+            const destination = container(place);
             for (const entry of loan.entries) {
+                const borrowedHere =
+                    destination !== null &&
+                    (container(entry.place) === destination ||
+                        entry.through.some(link => container(link.cell) === destination));
                 const fits = returned
                     ? starts(entry.place, [0, "*"])
                     : behind
-                      ? part(entry.place, [...cell, "*"]) &&
+                      ? !borrowedHere &&
+                        part(entry.place, [...cell, "*"]) &&
                         entry.through.every(link => isGiven(state.slots, link.cell[0]) || known.has(link.loan))
                       : !overlap(entry.place, place) &&
                         (links.length !== 0 || !entry.through.some(link => overlap(link.cell, place)));

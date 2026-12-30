@@ -45,6 +45,14 @@
           "calls": [{ "call": "run", "with": [0, 0], "gives": 7 }, { "call": "run", "with": [0, 12], "gives": 29 }]
         },
         {
+          "name": "hook-needs-holder", "library": true,
+          "refused": [{"code": "LOAN02", "at": "row[0]", "start": 382, "end": 388, "related": [{"at": "row[index]", "start": 340, "end": 350}]}]
+        },
+        {
+          "name": "hook-follows-tag", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": [17, 7], "evaluation": "CONST03" }]
+        },
+        {
           "name": "tag-no-common-cut", "library": true,
           "refused": [{"code": "LOAN02", "at": "row[0]", "start": 453, "end": 459, "related": [{"at": "holder.tag", "start": 538, "end": 548}]}]
         }

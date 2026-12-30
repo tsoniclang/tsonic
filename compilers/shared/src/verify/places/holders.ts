@@ -15,6 +15,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { Region, RegionId, Regions } from "../../flow/regions.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import type { Span } from "../../source/span.js";
 import { beforeOperation, enteringBody, type Points } from "../state/recording.js";
 import type { Ledger } from "./access.js";
 import { type Journal, Misuse } from "./journal.js";
@@ -70,16 +71,14 @@ class Before {
     readonly operations: PairIndex;
     readonly escaped: boolean;
     readonly reached: boolean;
-    readonly cost: uint32;
 
-    constructor(holder: Holder, start: OperationId, stop: OperationId | null) {
+    constructor(holder: Holder, start: OperationId, stop: OperationId | null, reports: mut<Reports>, site: Span) {
         const points: borrow<Points> = holder.points;
         let pending = new PairIndex();
         let waits = new PairIndex();
         let seen = new PairIndex();
         let escaped = false;
         let reached = false;
-        let work: uint32 = 0;
         for (let n = holder.first(start); n !== 0; n = holder.next(n)) {
             pending.insert(holder.point(n), 0, 0);
         }
@@ -87,7 +86,9 @@ class Before {
             const at = pending.leftAt(i);
             const stack = pending.rightAt(i);
             const count = points.incoming(at);
-            work += count + 1;
+            if (!reports.spend(count + 1) && !reports.admitWork(chargeFlow, count + 1, site)) {
+                break;
+            }
             if (points.phase(at) === enteringBody || count === 0) {
                 escaped = true;
             }
@@ -117,7 +118,6 @@ class Before {
         this.operations = move(seen);
         this.reached = reached;
         this.escaped = escaped;
-        this.cost = work;
     }
 
     dominates(): boolean {
@@ -223,14 +223,14 @@ class Query {
     private readonly fields: PairIndex;
     readonly access: OperationId;
     readonly field: FieldStep;
-    work: uint32;
+    private readonly site: Span;
 
-    constructor(holder: Holder, access: OperationId, field: FieldStep) {
+    constructor(holder: Holder, access: OperationId, field: FieldStep, reports: mut<Reports>, site: Span) {
         this.holder = holder;
         this.access = access;
         this.field = field;
-        const prior = new Before(holder, access, null);
-        this.work = prior.cost;
+        this.site = site;
+        const prior = new Before(holder, access, null, reports, site);
         let conflicts = new PairIndex();
         let fields = new PairIndex();
         for (let i: uint32 = 0; i < holder.conflicts.count(); i += 1) {
@@ -251,82 +251,69 @@ class Query {
 
     // A conflict is preferable to an earlier common boundary. Neither a
     // repeated access nor a use already preceding a branch is a safe cut.
-    choose(this: mut<Query>, start: OperationId): OperationId | null {
+    choose(start: OperationId, reports: mut<Reports>): FieldCut | null {
         for (let i: uint32 = 0; i < this.conflicts.count(); i += 1) {
             const id = new Id<OperationRow>(this.conflicts.leftAt(i));
-            if (this.possible(id)) {
-                return id;
+            const cut = this.candidate(id, reports);
+            if (cut !== null || reports.stopped()) {
+                return move(cut);
             }
         }
-        const earlier = new Before(this.holder, start, null);
-        this.work += earlier.cost;
-        for (let i: uint32 = 0; i < earlier.operations.count(); i += 1) {
+        const earlier = new Before(this.holder, start, null, reports, this.site);
+        for (let i: uint32 = 0; i < earlier.operations.count() && !reports.stopped(); i += 1) {
             const id = new Id<OperationRow>(earlier.operations.leftAt(i));
-            if (this.conflicts.lookup(id.position, 0) === null && this.possible(id)) {
-                return id;
+            if (this.conflicts.lookup(id.position, 0) === null) {
+                const cut = this.candidate(id, reports);
+                if (cut !== null) {
+                    return move(cut);
+                }
             }
         }
         return null;
     }
 
-    private possible(this: mut<Query>, cut: OperationId): boolean {
-        const prior = new Before(this.holder, cut, cut);
-        this.work += prior.cost;
-        if (prior.reached || this.holder.installs(cut)) {
-            return false;
+    private candidate(cut: OperationId, reports: mut<Reports>): FieldCut | null {
+        if (this.holder.installs(cut)) {
+            return null;
         }
-        const read = new Before(this.holder, this.access, cut);
-        this.work += read.cost;
-        if (!read.dominates()) {
-            return false;
+        const prior = new Before(this.holder, cut, cut, reports, this.site);
+        if (prior.reached || reports.stopped()) {
+            return null;
         }
         for (let i: uint32 = 0; i < this.conflicts.count(); i += 1) {
             const by = new Id<OperationRow>(this.conflicts.leftAt(i));
             if (!by.same(cut)) {
-                const path = new Before(this.holder, by, cut);
-                this.work += path.cost;
-                if (!path.dominates()) {
-                    return false;
+                const path = new Before(this.holder, by, cut, reports, this.site);
+                if (reports.stopped() || !path.dominates()) {
+                    return null;
                 }
             }
         }
-        for (let i: uint32 = 0; i < rowCount(this.holder.reads); i += 1) {
-            const access = rowAt(this.holder.reads, i);
-            const part = access.field;
-            if (part === null || this.fields.lookup(part.position, 0) !== null) {
-                if (cut.same(access.at)) {
-                    return false;
-                }
-                const later = new Before(this.holder, access.at, cut);
-                this.work += later.cost;
-                if (later.reached) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    // A read reached through only one arm cannot name a conditional
-    // separation. Every read after the cut must name the same field.
-    reads(this: mut<Query>, cut: OperationId): IdList<OperationRow> | null {
+        // A use reached through only one arm cannot name a conditional
+        // separation. Try an earlier common boundary in that case.
         let reads = new IdList<OperationRow>();
         for (let i: uint32 = 0; i < rowCount(this.holder.reads); i += 1) {
             const row = rowAt(this.holder.reads, i);
             const part = row.field;
-            if (part === null || part.position !== this.field.position) {
+            const blocked = part === null || this.fields.lookup(part.position, 0) !== null;
+            if (!blocked && part !== null && part.position !== this.field.position) {
                 continue;
             }
-            const after = new Before(this.holder, row.at, cut);
-            this.work += after.cost;
-            if (after.reached && after.escaped) {
+            const path = new Before(this.holder, row.at, cut, reports, this.site);
+            if (reports.stopped()) {
                 return null;
             }
-            if (after.reached || row.at.same(cut)) {
+            if (row.at.same(this.access) && !path.dominates()) {
+                return null;
+            }
+            if (path.reached || row.at.same(cut)) {
+                if (blocked || (path.reached && path.escaped)) {
+                    return null;
+                }
                 reads.append(row.at);
             }
         }
-        return move(reads);
+        return new FieldCut(cut, this.holder.root, this.field, move(reads));
     }
 }
 
@@ -344,24 +331,25 @@ function solve(
         if (part === null || covered.lookup(read.at.position, part.position) !== null) {
             continue;
         }
-        let query = new Query(holder, read.at, part);
-        const by = query.first();
         const site = ledger.evidence.place(ledger.body.row(read.at).origin);
+        const query = new Query(holder, read.at, part, reports, site);
+        if (reports.stopped()) {
+            return false;
+        }
+        const by = query.first();
         if (by !== null) {
-            const cut = query.choose(by);
-            const supplied = cut === null ? null : query.reads(cut);
-            if (cut === null || supplied === null) {
+            const cut = query.choose(by, reports);
+            if (reports.stopped()) {
+                return false;
+            }
+            if (cut === null) {
                 journal.add(Misuse.plain(issueLOAN02, ledger.evidence.place(ledger.body.row(by).origin), site));
                 return true;
             }
-            for (let n: uint32 = 0; n < supplied.count(); n += 1) {
-                covered.insert(supplied.at(n).position, part.position, 0);
+            for (let n: uint32 = 0; n < cut.reads.count(); n += 1) {
+                covered.insert(cut.reads.at(n).position, part.position, 0);
             }
-            cuts.add(new FieldCut(cut, holder.root, part, move(supplied)));
-        }
-        const cost = query.work;
-        if (!reports.spend(cost) && !reports.admitWork(chargeFlow, cost, site)) {
-            return false;
+            cuts.add(move(cut));
         }
     }
     return true;
