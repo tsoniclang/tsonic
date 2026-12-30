@@ -135,7 +135,11 @@ For a waiting producer traversal use `for await (const x of s) { use(x) }` when 
 
 For this native async iterator action only, if the body and close both fail, bind the body error to the failure transfer’s error binding. On break or return use the close error. Keep later cleanup, loss of any pending result and the destination. A subsequent failure has its own route. Even with explicit iteration keep this same precedence.
 
-Otherwise use the [explicit loop](04-functions.md#9-loops-over-values). Await return on early exit from a waiting loop. A queued return may wait indefinitely. After opening, nonwaiting release calls `returnIterator` once and observes without waiting. Never force cancellation. On unread foreign iterables use optional return without opening.
+Otherwise use the [explicit loop](04-functions.md#9-loops-over-values). Await return on early exit from a waiting loop. A queued return may wait indefinitely. Never force cancellation.
+
+For an ordinary `AsyncSequence` end use `EndValue.mayWait`. Call return once on the current iterator or, before opening, on the unread iterable itself. Never open it for release. If return is absent, continue immediately without an await. When permitted, await the public return before the next action. A synchronous throw or an awaited rejection takes the supplied failed-end route and replaces any pending error. The loop exception above applies only to the traversal's own iterator close.
+
+In a synchronous body or during an actual close use the private synchronous end where available. Otherwise start return without waiting. A synchronous throw follows the same failure route. Leave a late rejection of return unhandled so Node can report it. Do not attach a rejection observer to that return. Keep the task observers in sections 4 and 6.
 
 Convert items with an async generator and a native for-await loop. If the source has return, reuse the input guard for unread close. Public return waits and retains a rejection. The private end never waits. Opening transfers requests to the native generator. The loop closes on conversion failure.
 
