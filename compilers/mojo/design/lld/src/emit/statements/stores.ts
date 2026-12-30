@@ -7,7 +7,6 @@ import type { Destructure, Store, Update } from "@core/bodies/statements";
 import type { BindingRef } from "@core/bodies/structure";
 import type { Use } from "@program/targets/control/events";
 import type { ImplicitlyCopyable, uint32, mut } from "@platform/core";
-import type { TypeId } from "@types/rows/type-rows";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
@@ -86,7 +85,7 @@ export function bindParts(reading: Reading, frame: mut<Frame>, node: Destructure
     design();
 }
 
-/** [lld] Write a selected ordinary or packed place. A source constructor and later whole-field stores construct the physical wrapper. A partial store uses updatePart with its original root and selected offset. */
-function assignPlace(frame: mut<Frame>, place: ExpressionId, type: TypeId, value: ExpressionId): void {
+/** [lld] Write a selected ordinary or packed place. A source constructor and later whole-field stores construct the physical wrapper. A partial store uses updatePart with its original root, selected offset and logical type retained on PackedValue. */
+function assignPlace(frame: mut<Frame>, place: ExpressionId, value: ExpressionId): void {
     design();
 }

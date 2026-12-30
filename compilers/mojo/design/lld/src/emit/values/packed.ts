@@ -17,6 +17,7 @@ export function packedInput(link: mut<Link>, owner: TypeId, logical: uint32, val
 export class PackedValue implements ImplicitlyCopyable {
     readonly root: ExpressionId;
     readonly offset: ExpressionId;
+    readonly logical: Id<Type>;
     readonly value: ExpressionId;
     readonly whole: Id<Type> | null;
 
