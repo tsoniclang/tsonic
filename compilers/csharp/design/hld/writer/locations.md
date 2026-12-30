@@ -129,6 +129,30 @@ descriptor at a selected `Deref`. A field destination ending at the
 field itself receives the descriptor. A destination through the loan
 writes the referent. Do not copy an aggregate to retain a reference.
 
+## Retained results of a call
+
+For `new V(id(r.right).parsed)`, the lifetime of `r` alone cannot
+distinguish `right` from `left`. A saved base has its own actual result.
+`Use.support` with `reborrow = false` proves only lifetime. Selecting a
+different projection, invoking `id` again in a getter, or snapshotting a
+record would lose identity or repeat effects.
+
+Use the selected result’s `storedLoan` and `interfaceLoan` answers for
+the return convention. When either requires the location of a returned
+byref, carry it in `Loan<T>`. For example, `at(Loan<F> receiver)` can
+return `receiver` directly. A projection returns a descriptor over the
+selected location with its already evaluated selectors. The decision
+belongs to the entire signature, including each return and each call.
+A normal borrowed result that needs only a CLR byref still returns
+`ref readonly T` or `ref T`. Existing range, interface and union loan
+representations carry their own location.
+
+At a protected call, bind the descriptor by value before completing
+the invocation. Pass it directly to a retained consumer or saved loan
+binding. A plain read uses its `Value` once. A projected field reads
+that same saved descriptor at the base. A permitted CLR export of the
+value reads from the descriptor inside the wrapper.
+
 ## Nonreturning branches, interface loans and dispatch
 
 In a declaration, conditional, short circuit or coalescing expression,

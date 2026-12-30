@@ -102,7 +102,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Evaluate once. Carry a result through cleanup, keeping its support and displacement work until arrival. If an operand aborts before the return handoff or leaves only a void CLR effect where a result is required, stop at finishNever instead of emitting an empty return. */
+/** [lld] Evaluate once. Carry a result through cleanup, keeping its support and displacement work until arrival. If an operand aborts before the return handoff or leaves only a void CLR effect where a result is required, stop at finishNever instead of emitting an empty return. For a routine returning Loan<T>, evaluate the return operand once with writeStoredLoan and transport the descriptor by value through any finalizer. */
 export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
     design();
 }

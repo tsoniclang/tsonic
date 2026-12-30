@@ -18,7 +18,8 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
     design();
 }
 
-export function resultType(type: Type, read: boolean, ownedResult: boolean, native: boolean): Type {
+/** [lld] Select the existing carrier for a view, interface or read union. For a byref transported as a descriptor, return Loan<T> by value. Otherwise return ref or ref readonly for a byref. A native loan already uses a descriptor. */
+export function resultType(type: Type, read: boolean, ownedResult: boolean, descriptor: boolean): Type {
     design();
 }
 
