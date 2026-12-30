@@ -122,6 +122,7 @@ export function installedSources(packages, projectSource = () => null) {
     library.drivers = () => {
         const slots = [
             ["launch", "executor/driver", "launch"],
+            ["worker", "executor/driver", "worker"],
             ["executor", "executor/driver", "Executor"],
             ["install", "tasks/install", "install"],
             ["frame", "tasks/frame", "frame"],

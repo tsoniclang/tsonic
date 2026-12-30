@@ -5,7 +5,12 @@ import { operators } from "lang:arithmetic";
 import { Clone } from "lang:capabilities";
 import { Wake as Writer, arm as open, posted as register, wait, shutdown } from "./broker";
 import { Port, type Posted } from "./posts";
-import type { Loop } from "./loop";
+import { Loop, run } from "./loop";
+import { enter } from "./entry";
+import { once } from "lang:ownership";
+import { finishProgram } from "platform:process";
+import { Cell } from "../cell";
+import { Rc } from "../rc";
 
 export class Wake implements Clone {
     private readonly writer: Writer;
@@ -81,6 +86,23 @@ function drain(loop: Loop): void {
         } catch (error) {
             loop.report(move(error), true);
         }
+    }
+}
+
+export function start(body: owned<once<() => void>>): void {
+    // The entry owns its captures. Keep the result outside the executor
+    // slots that close retires. Failure in enter or close wins.
+    const status = new Rc<Cell<int32>>(new Cell<int32>(0));
+    const result = status.clone();
+    enter(
+        move((): void => {
+            body();
+            result.value.set(run());
+        }),
+    );
+    const code = status.value.get();
+    if (code !== 0) {
+        finishProgram(code);
     }
 }
 
