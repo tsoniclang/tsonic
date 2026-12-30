@@ -10,7 +10,7 @@ The [inventory](LLD-one-way.md) names each operation and the capability it provi
 | js:text | Write whole characters into an existing slice. Decode incremental bytes under a normalized label, including Shift_JIS. Select the standard decoder first. A legacy label selects the stateful legacy decoder. Preserve the configured fatal behavior, BOM option and flush across chunk boundaries. |
 | js:timers | A callback receives one handle with cancel, refresh, ref, unref and status. Immediate callbacks run at the next scheduling opportunity. Use node:timers/promises for waits and asynchronous ticks. |
 | js:url | A URL owns its mutable query. A live parameter view sees later assignments. A detached list copies entries in order. Support deletion and presence by name or name and value. Keep forEach order, repeated entries, percent coding and serialization by href. Use node:url for file, domain, legacy and HTTP adapters. Each adapter takes the same public URL. |
-| js:console | Grouped standard output, labels, counters and timers share the program state. A node:console Console owns its configured sinks and awaits backpressure. |
+| js:console | Grouped standard output, labels, counters and timers share one state for each process. A node:console Console owns its configured sinks and awaits backpressure. |
 | js:performance | One timeline carries mark times, measurements, detail and buffered observation. Discover supported types at the observer. Only node:perf_hooks owns loop utilization and delay sampling. |
 | node:process | Read architecture and platform through the process. A lookup through `environment().get(name)` performs the same name validation as a presence check. |
 | node:crypto | Fill the selected byte interval or obtain a UUID. Use a digest entry for the corresponding input and output representation. |
@@ -383,7 +383,7 @@ The selected platform stores one common:stream/native.Source with each NativeStr
 
 Use a positive chunk size and inclusive end. Limit the next read to the remaining range. Advance explicit offsets by completed bytes only. A null position leaves positioning to the host. A pause blocks speculative reads and delivery. An empty completion ends input. Surface a stored error before EOF. A zero descriptor write waits for readiness. Refuse a count beyond the supplied range and a zero write to a regular file. Preserve FIFO submission above the port in writable-core. Finish pending writes before end. Flush standard output or error before auto-close. Report drain only after a blocked write finishes. Close is idempotent. An owner closing during opening or reading records premature close unless a prior error exists.
 
-The loop supplies one pair of common:stream.Marks per program, initially 65536 bytes and 16 objects. A change affects future requests. A default console uses one common:console/state.ConsoleState per loop. A constructed console owns independent state. Only counts, start times and grouping depth live in the shared state. Setting a null start removes only that label. Keep the sinks and clock at their existing boundaries. No process-global mutable singleton.
+The loop supplies one pair of common:stream.Marks per program, initially 65536 bytes and 16 objects. A change affects future requests. The default console uses one common:console/state.ConsoleState per process. A constructed console owns independent state. Only counts, start times and grouping depth live in the shared state. Setting a null start removes only that label. Keep the sinks and clock at their existing boundaries. No other mutable state of the process.
 
 Use common:streams/input.CodecInput for the input cursor above a codec. The caller owns the byte storage. Never retain a borrowed view. Refuse a new input until the previous one drains. Admit an empty final flush. Reject bytes after end. Keep the first error. The codec and its output policy belong to the compression supplier.
 
@@ -562,7 +562,7 @@ For copyContents open the source, reject directories, then open the destination 
 
 ### Public console
 
-Use one default ConsoleState per executor via `slot(executor, make)`. Both public providers use it. Each constructed Console owns fresh state. Share an explicit copy of state across a call. Change a label or depth in one locked operation and release the guard before writing, awaiting, formatting or dispatching a warning. Group entry returns the old depth. Never decrement below zero. Reset only existing counters. Preserve the first start on a duplicate timer. Use the common monotonic clock in nanoseconds. Remove a start only at timeEnd. Share count lines, warning messages, integer duration formatting, quotes, trace headers and two-space indentation of every line. Node rounds to microseconds and prints three decimals. The global surface truncates to microseconds and omits a zero fraction.
+Use one default ConsoleState per process via `slot(process, make)`. All threads share its groups, counters and timers, as they share the terminal. It has no retirement, so a program that only prints needs no executor. Each constructed Console owns fresh state. The grouping depth is an `Atomic<uint32>` beside the Mutex of the labels. A line reads the depth without a lock. Group entry and end change it under the lock. Change a label in one locked operation and release the guard before writing, awaiting, formatting or dispatching a warning. Group entry returns the old depth. Never decrement below zero. Reset only existing counters. Preserve the first start on a duplicate timer. Use the common monotonic clock in nanoseconds. Remove a start only at timeEnd. Share count lines, warning messages, integer duration formatting, quotes, trace headers and two-space indentation of every line. Node rounds to microseconds and prints three decimals. The global surface truncates to microseconds and omits a zero fraction.
 
 The global surface joins arguments with one space. Use common:process/output.writeStandard for synchronous output on 1 or 2. Preserve a missing argument separately from an empty string. Write errors propagate. The Node provider keeps util formatting, truncation, colors, process warnings, custom Writable streams, ignoreErrors and terminal clear. Only trace captures the current thread through platform:diagnostics.stack. Keep its single native display string intact, including indentation and line breaks. Append it after the heading with one separating newline. An empty display leaves the heading alone. Check both an empty and a multiline display. No platform console, label, warning or quoting operations. Verify independent instances, default aliasing, group underflow, duplicate labels, missing labels, both time formats, controls, trace and failure on a custom sink.
 
@@ -963,7 +963,9 @@ common:executor/loop to generated Future or coroutine adapters.
 ### Program listeners and final report
 
 * Enter run(): int32 once per owner. Use the existing eventOwner()
-  and notifyEnding in common. Registration, removal, warnings, signals
+  and notifyEnding in common. The driver looks the registry up with
+  currentOwner() and never creates it: without a registry there is no
+  listener to call, and the ending returns the chosen status. Registration, removal, warnings, signals
   and explicit exit share that registry and the same status slot.
   Install no second hook. Hold no guard over a call into the registry.
 * Offer the original failure once, including one before the first turn.
