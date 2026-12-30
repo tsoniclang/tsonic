@@ -69,12 +69,12 @@ class Shape:
         if isinstance(value, int): return {"integer": str(-value if negative else value)}
         return {"float": struct.pack(">d", -value if negative else value).hex()}
 
-    def block(self, rows, names=()):
+    def block(self, rows, name=None):
         self.scopes.append({})
-        numbers = [self.declare(name) for name in names]
+        number = None if name is None else self.declare(name)
         made = [self.statement(row) for row in rows if not isinstance(row, ast.Pass)]
         self.scopes.pop()
-        return (numbers, made) if names else made
+        return made if name is None else (number, made)
 
     def statement(self, row):
         go = self.expression
@@ -99,7 +99,9 @@ class Shape:
             case ast.Continue(): return ["jump", False]
             case ast.Try():
                 body = self.block(row.body)
-                (error,), handler = self.block(row.handlers[0].body, [row.handlers[0].name])
+                caught = row.handlers[0]
+                # The printer names an error only if the handler reads it.
+                error, handler = (None, self.block(caught.body)) if caught.name is None else self.block(caught.body, caught.name)
                 return ["try", body, error, handler]
         raise ValueError("unexpected " + ast.dump(row))
 

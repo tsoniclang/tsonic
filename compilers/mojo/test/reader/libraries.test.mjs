@@ -339,7 +339,8 @@ test("the reader decodes documentation escapes before displaying the unsafe cond
     const { code, errors } = recorded("escapes", text, use("explain").replace("unsafe(() => explain())", "explain()"));
     assert.equal(code, 1, errors);
     assert.match(errors, /aBÊ😄/);
-    assert.ok(errors.includes("\b\f Z Y X"), JSON.stringify(errors));
+    // Lines are joined. A control character inside of a line is shown and never written.
+    assert.ok(errors.includes("aBÊ😄\\u{8}\\u{c}\\rZ Y X"), JSON.stringify(errors));
 });
 
 for (const [name, text, reason] of [

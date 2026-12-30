@@ -22,17 +22,23 @@ export function evidence(proved: boolean, name: string, documentation: string): 
         return new None();
     }
     let safety = false;
+    let stated = false;
+    let parts: string[] = [];
     for (const line of documentation.split("\n")) {
         const text = line.trim();
-        if (safety && !text.isEmpty()) {
-            return new Stated(documentation);
+        if (text.isEmpty()) {
+            continue;
         }
+        parts.push(text);
         if (text.startsWith("Safety:") || text.startsWith("Safety requirements:")) {
-            if (text !== "Safety:" && text !== "Safety requirements:") {
-                return new Stated(documentation);
-            }
+            stated = stated || (text !== "Safety:" && text !== "Safety requirements:");
             safety = true;
+        } else if (safety) {
+            stated = true;
         }
+    }
+    if (stated) {
+        return new Stated(parts.join(" "));
     }
     if (safety || name.startsWith("unsafe_")) {
         return new Required();
