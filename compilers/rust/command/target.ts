@@ -19,9 +19,7 @@ import { createOptions } from "../src/index";
 import { emitSelected, RustProject } from "../src/project/emission";
 import { RustOptions } from "../src/selection/options";
 import { input } from "../reader/bytes";
-import { version } from "../reader/tool";
-import { environment } from "node:process";
-import { execFileSync, ExecFileSyncOptions } from "node:child_process";
+import { targetTriple, version } from "../reader/tool";
 import { buildLine } from "./build";
 import { handbook, projectIssue, setup } from "./project";
 import { Reader } from "../reader/describe";
@@ -32,27 +30,8 @@ import { readExports } from "@command/settings/exports";
 
 type Projection = (program: Program) => string;
 
-function compilerHost(folder: string): string {
-    const selected = environment().get("RUSTC") ?? "";
-    const compiler = selected.isEmpty() ? "rustc" : selected;
-    let options = new ExecFileSyncOptions();
-    options.cwd = folder;
-    const args: string[] = ["-vV"];
-    const report = execFileSync(compiler, args, options);
-    if ((report.exitCode ?? -1) !== 0) {
-        throw new Error("Cannot determine the Rust compiler host");
-    }
-    for (const line of report.stdout.split("\n")) {
-        const host = line.start().after("host: ");
-        if (host !== null) {
-            return line.slice(host).trim();
-        }
-    }
-    throw new Error("Rust compiler version report has no host");
-}
-
 function outputSystem(folder: string): string {
-    const triple = environment().get("CARGO_BUILD_TARGET") ?? compilerHost(folder);
+    const triple = targetTriple(folder);
     if (triple === "aarch64-apple-darwin") {
         return "macos";
     }

@@ -78,7 +78,7 @@ export class Frame {
     readonly owner: uint32;
     readonly storage: List<Home>;
     context: FinalizeAt | null;
-    // The item that a yield hands over while it waits. The sequence ends it, also when it closes.
+    /** The item that a yield hands over while it waits. The sequence ends it, also when it closes. */
     offered: BindingRef | null;
     usesPending: boolean;
     insideFinalizer: boolean;

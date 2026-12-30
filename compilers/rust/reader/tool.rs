@@ -2,7 +2,7 @@
 #![allow(non_snake_case)]
 use serde_json::{Value as Json, json};
 use sha2::{Digest, Sha256};
-use std::{collections::{BTreeMap, BTreeSet}, env, fs, path::{Path, PathBuf}, process::Command};
+use std::{cell::RefCell, collections::{BTreeMap, BTreeSet}, env, fs, path::{Path, PathBuf}, process::Command, rc::Rc};
 use toml::{Table, Value as Toml};
 use tsonic_runtime::Text;
 
@@ -31,7 +31,52 @@ pub fn toolVersion(folder: &str, name: &str) -> Text {
         "rustdoc" | "cargo" => name.to_owned(),
         _ => return text(""),
     };
-    text(run(Path::new(folder), &exe, &["-V"], false).unwrap_or_default().trim())
+    // The first line of the long report is the short one.
+    let report = fs::canonicalize(folder).map_err(Into::into).and_then(|root| ask(&root, &exe, &["-vV"]));
+    text(report.unwrap_or_default().lines().next().unwrap_or_default().trim())
+}
+
+// The answers of the tools and the file contents that the current reader has asked for.
+#[derive(Default)]
+struct Answers {
+    reports: BTreeMap<(PathBuf, Vec<String>), String>,
+    graphs: BTreeMap<(PathBuf, String), Rc<Json>>,
+    contents: BTreeMap<PathBuf, Content>,
+}
+
+#[derive(Clone)]
+struct Content { state: [u64; 7], digest: String, reaches: bool }
+
+thread_local! { static ANSWERS: RefCell<Answers> = RefCell::default(); }
+
+pub fn begin() { ANSWERS.with(|answers| answers.replace(Answers::default())); }
+
+// One question to a tool. A failed question is asked again.
+fn ask(root: &Path, program: &str, args: &[&str]) -> Checked<String> {
+    let words = std::iter::once(program).chain(args.iter().copied()).map(str::to_owned).collect();
+    let key = (root.to_owned(), words);
+    if let Some(known) = ANSWERS.with_borrow(|answers| answers.reports.get(&key).cloned()) { return Ok(known); }
+    let answer = run(root, program, args, false)?;
+    ANSWERS.with_borrow_mut(|answers| answers.reports.insert(key, answer.clone()));
+    Ok(answer)
+}
+
+// The content is read once for each state of the file. A write changes the state time, which no program can set.
+fn content(file: &Path) -> Checked<Content> {
+    use std::os::unix::fs::MetadataExt;
+    let row = fs::metadata(file)?;
+    let state = [row.dev(), row.ino(), row.size(), row.mtime() as u64, row.mtime_nsec() as u64, row.ctime() as u64, row.ctime_nsec() as u64];
+    if let Some(known) = ANSWERS.with_borrow(|answers| answers.contents.get(file).filter(|known| known.state == state).cloned()) {
+        return Ok(known);
+    }
+    let data = fs::read(file)?;
+    let reaches = file.extension().is_some_and(|suffix| suffix == "rs") && {
+        let body = String::from_utf8_lossy(&data);
+        ["include", "env!", "path", "env !", "option_env"].iter().any(|word| body.contains(word))
+    };
+    let known = Content { state, digest: digest(data), reaches };
+    ANSWERS.with_borrow_mut(|answers| answers.contents.insert(file.to_owned(), known.clone()));
+    Ok(known)
 }
 
 pub fn manifest(folder: &str) -> Vec<Text> { fields(folder).unwrap_or_else(problem) }
@@ -86,14 +131,22 @@ fn target(report: &str) -> Checked<String> {
     }
     Ok(triple)
 }
-fn metadata(root: &Path, triple: &str) -> Checked<Json> {
+pub fn targetTriple(folder: &str) -> std::io::Result<Text> {
+    let read = || -> Checked<Text> { Ok(text(target(&ask(&fs::canonicalize(folder)?, &rustc(), &["-vV"])?)?)) };
+    read().map_err(|error| std::io::Error::other(error.to_string()))
+}
+fn metadata(root: &Path, triple: &str) -> Checked<Rc<Json>> {
+    let key = (root.to_owned(), triple.to_owned());
+    if let Some(known) = ANSWERS.with_borrow(|answers| answers.graphs.get(&key).cloned()) { return Ok(known); }
     let data = run(root, "cargo", &["metadata", "--format-version", "1", "--locked", "--offline", "--filter-platform", triple], false)?;
-    Ok(serde_json::from_str(&data)?)
+    let graph = Rc::new(serde_json::from_str(&data)?);
+    ANSWERS.with_borrow_mut(|answers| answers.graphs.insert(key, Rc::clone(&graph)));
+    Ok(graph)
 }
 pub fn cargoGraph(folder: &str) -> Rows {
     let read = || -> Checked<Rows> {
         let root = Path::new(folder).canonicalize()?;
-        let graph = metadata(&root, &target(&run(&root, "rustdoc", &["-vV"], false)?)?)?;
+        let graph = metadata(&root, &target(&ask(&root, "rustdoc", &["-vV"])?)?)?;
         let mut rows = vec![text("")];
         flatten(&mut rows, "", &graph, 1);
         Ok(rows)
@@ -155,7 +208,7 @@ fn quote(word: &str) -> String {
 pub fn dependency(folder: &str, packageFolder: &str) -> Vec<Text> {
     let read = || -> Checked<Rows> {
         let root = Path::new(folder).canonicalize()?;
-        let graph = metadata(&root, &target(&run(&root, "rustdoc", &["-vV"], false)?)?)?;
+        let graph = metadata(&root, &target(&ask(&root, "rustdoc", &["-vV"])?)?)?;
         let installed = Path::new(packageFolder).canonicalize()?;
         let expected = installed.join("Cargo.toml").canonicalize()?;
         let mut matches = vec![];
@@ -174,7 +227,7 @@ pub fn dependency(folder: &str, packageFolder: &str) -> Vec<Text> {
 pub fn feature(folder: &str, alias: &str, modules: &Vec<Text>) -> Rows {
     let read = || -> Checked<Rows> {
         let root = Path::new(folder).canonicalize()?;
-        let graph = metadata(&root, &target(&run(&root, "rustdoc", &["-vV"], false)?)?)?;
+        let graph = metadata(&root, &target(&ask(&root, "rustdoc", &["-vV"])?)?)?;
         let (pkg, lib, enabled) = selected(&graph, &root, alias)?;
         let source = fs::read_to_string(string(&lib["src_path"])?)?;
         let mut missing = BTreeSet::new();
@@ -286,7 +339,7 @@ fn intermediates(root: &Path, graph: &Json, compiler: &str, triple: &str) -> Che
 pub fn application(folder: &str, modules: &Vec<Text>) -> Vec<Text> {
     let read = || -> Checked<Rows> {
         let root = Path::new(folder).canonicalize()?;
-        let compiler = run(&root, "rustdoc", &["-vV"], false)?;
+        let compiler = ask(&root, "rustdoc", &["-vV"])?;
         let triple = target(&compiler)?;
         let graph = metadata(&root, &triple)?;
         let pkg = local(&graph, &root)?;
@@ -315,7 +368,7 @@ pub fn application(folder: &str, modules: &Vec<Text>) -> Vec<Text> {
         fs::write(work.join("Cargo.toml"), probe_manifest(&root, pkg, base)?)?;
         fs::write(work.join("lib.rs"), lines.join("\n"))?;
         fs::copy(lock, work.join("Cargo.lock"))?;
-        if dependencies(&metadata(work, &triple)?, work)? != dependencies(&graph, &root)? {
+        if dependencies(&*metadata(work, &triple)?, work)? != dependencies(&graph, &root)? {
             return Err("Native probe does not reproduce the locked dependency graph".into());
         }
         let config = intermediates(&root, &graph, &compiler, &triple)?;
@@ -340,15 +393,9 @@ struct Sources {
 impl Sources {
     fn file(&mut self, file: &Path) -> Checked<()> {
         if self.entries.iter().any(|(known, _)| known == file) { return Ok(()); }
-        let data = fs::read(file)?;
-        if file.extension().is_some_and(|suffix| suffix == "rs") {
-            let body = String::from_utf8_lossy(&data);
-            if body.contains("include") || body.contains("env!") || body.contains("path") ||
-                body.contains("env !") || body.contains("option_env") {
-                self.uncertain = true;
-            }
-        }
-        self.entries.push((file.to_owned(), digest(data)));
+        let known = content(file)?;
+        self.uncertain |= known.reaches;
+        self.entries.push((file.to_owned(), known.digest));
         Ok(())
     }
 
@@ -428,9 +475,15 @@ fn snapshot(root: &Path, graph: &Json, pkg: &Json, compiler: &str, triple: &str)
             if file.is_file() { files.file(&file)?; }
         }
     }
+    // The manifests outside of the registry decide the graph, also those of packages that this crate does not use.
+    let mut manifests = vec![workspace.join("Cargo.toml")];
+    for pkg in array(&graph["packages"])? {
+        if pkg["source"].is_null() { manifests.push(PathBuf::from(string(&pkg["manifest_path"])?)); }
+    }
+    let manifests = manifests.into_iter().map(|file| Ok((content(&file)?.digest, file))).collect::<Checked<Vec<_>>>()?;
     let environment: BTreeMap<_,_> = env::vars().filter(|(key,_)|
         ["CARGO", "RUST", "HOST", "TARGET", "PATH"].iter().any(|prefix| key.starts_with(prefix))).collect();
-    let key = digest(serde_json::to_vec(&(compiler, triple, environment, &pkg["id"], graph, &files.entries))?);
+    let key = digest(serde_json::to_vec(&(compiler, triple, environment, &pkg["id"], graph, manifests, &files.entries))?);
     Ok((files, key, checksum))
 }
 
@@ -458,8 +511,8 @@ fn inspect(root: &Path, producer: &Path, alias: &str, compiler: &str, triple: &s
         run(root, "cargo", &args, true)?;
         let doc = work.path().join(triple).join("doc").join(format!("{}.json", string(&lib["name"])?));
         let contents = fs::read_to_string(&doc)?;
-        let next = metadata(root, triple)?;
-        let (after, later, _) = snapshot(root, &next, selected(&next, producer, alias)?.0, compiler, triple)?;
+        // The key holds every manifest that decides the graph, so the graph needs no second question.
+        let (after, later, _) = snapshot(root, &graph, pkg, compiler, triple)?;
         if key != later { return Err("Dependency inputs changed during documentation inspection".into()); }
         if !files.uncertain && !after.uncertain {
             serde_json::from_str::<Json>(&contents)?;
@@ -482,7 +535,7 @@ enum Standard {
 fn toolchain(folder: &Path, compiler: &str, name: &str, triple: &str, command: &str) -> Checked<Standard> {
     let host = property(compiler, "host: ")?;
     let release = property(compiler, "release: ")?;
-    let active = PathBuf::from(run(folder, command, &["--print", "sysroot"], false)?.trim_end());
+    let active = PathBuf::from(ask(folder, command, &["--print", "sysroot"])?.trim_end());
     let mut roots = vec![active.clone()];
     let home = env::var_os("RUSTUP_HOME").map(PathBuf::from)
         .or_else(|| env::home_dir().map(|home| home.join(".rustup")));
@@ -493,9 +546,9 @@ fn toolchain(folder: &Path, compiler: &str, name: &str, triple: &str, command: &
     let mut source = None;
     for root in roots {
         let exe = root.join("bin/rustc");
-        if root != active && (!exe.exists() || run(folder, path(&exe)?, &["-vV"], false)? != compiler) { continue; }
+        if root != active && (!exe.exists() || ask(folder, path(&exe)?, &["-vV"])? != compiler) { continue; }
         let doc = root.join("bin/rustdoc");
-        if !doc.exists() || run(folder, path(&doc)?, &["-vV"], false)?
+        if !doc.exists() || ask(folder, path(&doc)?, &["-vV"])?
             .replacen("rustdoc ", "rustc ", 1).replace("binary: rustdoc\n", "binary: rustc\n") != compiler { continue; }
         let file = root.join(format!("share/doc/rust/json/{name}.json"));
         if host == triple && file.exists() { return Ok(Standard::Json(file)); }
@@ -561,7 +614,7 @@ pub fn documentation(folder: &str, alias: &str, producer: &str) -> Rows {
     let read = || -> Checked<Rows> {
         let root = fs::canonicalize(folder)?;
         let tool = if builtin { rustc() } else { "rustdoc".to_owned() };
-        let compiler = run(&root, &tool, &["-vV"], false)?;
+        let compiler = ask(&root, &tool, &["-vV"])?;
         let triple = target(&compiler)?;
         if builtin { standard(&root, alias, &compiler, &triple) }
         else { inspect(&root, Path::new(producer), alias, &compiler, &triple) }
