@@ -47,6 +47,23 @@
           "refused": [{ "code": "LOAN02", "at": "l", "start": 193, "end": 194, "related": [{ "at": "let l: View[] = [];", "start": 106, "end": 125 }] }]
         }
       ]
+    },
+    {
+      "rule": "A position past the count fails. The list keeps its elements, and the value ends.",
+      "cases": [
+        {
+          "name": "past-the-end", "library": true, "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [2], "gives": "3, 5" },
+            { "call": "run", "with": [3], "gives": "The index is out of range, 2, 1, 2" },
+            { "call": "run", "with": [4294967295], "gives": "The index is out of range, 2, 1, 2" }
+          ]
+        },
+        {
+          "name": "an-owner-past-the-end", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [3, 2, 1, 4], "evaluation": "CONST03" }]
+        }
+      ]
     }
   ]
 }
