@@ -81,6 +81,9 @@ export function main(): void {
     map.set(7, new Ticket(3));
     const a = new Arc<Ticket>(new Ticket(4));
     const b = a.clone();
+    if (a.value.id !== 4 || b.value.id !== 4) {
+        throw new Error("stored record field");
+    }
     tickets.clear();
     map.clear();
 }

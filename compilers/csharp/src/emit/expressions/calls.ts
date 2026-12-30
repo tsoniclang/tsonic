@@ -349,7 +349,7 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
         frame.routine.expressionTypes[observed].keyword === "void" ? observed : save(frame, source, use, observed);
     const producer: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
     const atCall = is<Call<Use, Invocation>>(producer) && samePoint(use.observe, producer.invoke);
-    if (atCall && saved !== null) {
+    if (use.discarded && saved !== null) {
         frame.performed = result;
     }
     const completes = !atCall && completedAt(source, use.observe);

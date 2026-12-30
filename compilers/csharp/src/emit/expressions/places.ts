@@ -104,8 +104,15 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     if (is<Reference>(actual) && !actual.constant && actual.slot === index) {
         return value;
     }
-    if (is<Reference>(actual) && !actual.constant && frame.homes.functions.containsKey(actual.slot)) {
-        return value;
+    if (is<Reference>(actual) && !actual.constant) {
+        const origin: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+        if (
+            is<Read>(origin) &&
+            is<BindingRef>(origin.root) &&
+            frame.homes.functions.containsKey(origin.root.position)
+        ) {
+            return value;
+        }
     }
     const destination = source.body.binding(saved);
     const input = frame.routine.expressionTypes[value];
