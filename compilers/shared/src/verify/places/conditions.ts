@@ -460,7 +460,7 @@ class Search {
         if (fields === null || test.shape !== null || rootOf(this.body, place) === null) {
             return decided(null);
         }
-        if (!evidence.duty(storage(this.body, place, fields)).same(dutyFinish)) {
+        if (evidence.duty(storage(this.body, place, fields)).same(dutyNothing)) {
             return decided(null);
         }
         return new Ways(this.left(test, place, true), this.left(test, place, false));
