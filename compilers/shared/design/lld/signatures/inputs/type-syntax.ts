@@ -86,6 +86,11 @@ export class Annotations {
         design();
     }
 
+    // [lld] A method and a dynamic requirement have the receiver of the written signature.
+    receiver(bindings: Bindings, definition: NodeId): PassingMode | null {
+        design();
+    }
+
     receiverAccess(syntax: Syntax, definition: NodeId): PassingMode {
         design();
     }

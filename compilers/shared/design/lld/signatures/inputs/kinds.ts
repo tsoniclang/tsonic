@@ -47,6 +47,11 @@ export function declareBound(
     design();
 }
 
+// [lld] Constrain only a binary requirement's declared result formal to be loanless.
+export function binaryResult(bindings: Bindings, id: DeclarationId, types: mut<Types>): void {
+    design();
+}
+
 export function omissions(syntax: Syntax, owner: DeclarationId): Omitted {
     design();
 }
