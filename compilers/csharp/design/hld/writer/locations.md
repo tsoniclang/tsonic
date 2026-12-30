@@ -95,8 +95,8 @@ A direct scalar call uses a value, `in` or `ref`. Neither
 `addressRequired` nor mutability asks for an allocated getter.
 Exclude the original inputs copied through `Signature.homes`.
 For a loan which is neither a view nor a self-contained read descriptor,
-the retaining facts are `storedLoan`, `interfaceLoan`, `captured`, `suspended`, or
-`escapes` into an owned result. Sequence activations and a task
+the retaining facts are `storedLoan`, `interfaceLoan`, `captured` and
+`suspended`. Sequence activations and a task
 with `canSuspend` also keep their inputs across the call boundary.
 `Storage.interfaceLoan` names a loan binding supplying the backing of a
 borrowed interface delivery. A call scoped to this method can require
@@ -106,6 +106,9 @@ the CLR getter for the concrete receiver cannot capture an `in S`
 parameter. Pass its location through the selected formal and forward
 that location to the interface. Copying the record would change the
 receiver. Do not inspect casts or call sites to select the signature.
+An interface delivery asks `storedInput` for the receiver of each
+supplier. It gives a retaining supplier the location in the binding,
+`target.Place<T>()`, and any other supplier a reference to its data.
 
 Use `layout/loan.retainedLoan` for the lifetime of an existing byref.
 Apply it at a formal, a declaration, an operand save and an iteration
