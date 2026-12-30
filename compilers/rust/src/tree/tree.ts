@@ -16,6 +16,7 @@ import { Block } from "./block.js";
 import {
     Address,
     IfValue,
+    Excluded,
     TailValue,
     Part,
     Variable,
@@ -310,7 +311,13 @@ export class Tree {
         }
         if (is<IfValue>(row)) {
             const arm = row.yes;
-            return arm !== null && this.isReference(arm) && this.isReference(row.no);
+            if (arm === null) {
+                return false;
+            }
+            if (is<Excluded>(this.expressions.at(arm))) {
+                return this.isReference(row.no);
+            }
+            return this.isReference(arm) && (is<Excluded>(this.expressions.at(row.no)) || this.isReference(row.no));
         }
         return is<Variable>(row) && this.reference(row.name);
     }

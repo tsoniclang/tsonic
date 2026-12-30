@@ -3,7 +3,7 @@ import { proceed } from "../statements/exits.js";
 import { Id } from "@base/identity/id";
 import { readPassing, type TypeRow, type TypeId } from "@types/rows/type-rows";
 import { MachineTarget, projection } from "@core/operations/machine";
-import { type ExpressionKind, Call, Projection, Read } from "@core/bodies/expressions";
+import { type ExpressionKind, Call, Projection, Field as Member, Read } from "@core/bodies/expressions";
 import { Callable, type Invocation } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
 import { MoveValue } from "@program/targets/control/events";
@@ -187,6 +187,35 @@ export function coercedItem(page: Source, type: TypeId): boolean {
     return kind.same(kindInterface) || kind.same(kindCallable);
 }
 
+export function readAddress(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
+    if (frame.tree.isReference(value)) {
+        return true;
+    }
+    const expression = page.body.expression(use.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+    if (is<Projection<Use>>(kind) && is<Member>(kind.part)) {
+        const base = page.body.expression(kind.base.expression).type;
+        const fields = page.program.fieldsOf(base);
+        if (fields === null) {
+            return false;
+        }
+        const member = page.program.field(page.program.at(fields, kind.part.position));
+        return pointer(page.program, member.type, member.content, page.layout);
+    }
+    if (!is<Call<Use, Invocation>>(kind)) {
+        return false;
+    }
+    const signature = kind.target.signature;
+    if (is<Id<TypeRow>>(signature)) {
+        if (is<MachineTarget>(kind.target.target)) {
+            return projection(kind.target.target) !== null;
+        }
+        return is<Callable>(kind.target.target) &&
+            pointer(page.program, expression.type, page.program.types.resultBinding(signature).access, page.layout);
+    }
+    return pointer(page.program, expression.type, signature.content, page.layout);
+}
+
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
     proceed(frame, page, observation.point);
@@ -258,27 +287,11 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         if (saved !== null && page.body.binding(saved).mode.owned()) {
             return selectedPlace;
         }
-        if (!is<Immediate>(use.activation) || frame.tree.isReference(selectedPlace)) {
+        if (!is<Immediate>(use.activation) || readAddress(frame, page, use, selectedPlace)) {
             return selectedPlace;
         }
         if (!pointer(page.program, expression.type, use.mode, page.layout)) {
             return selectedPlace;
-        }
-        if (is<Call<Use, Invocation>>(kind)) {
-            const signature = kind.target.signature;
-            if (is<Id<TypeRow>>(signature)) {
-                if (is<MachineTarget>(kind.target.target) && projection(kind.target.target) !== null) {
-                    return selectedPlace;
-                }
-                if (is<Callable>(kind.target.target)) {
-                    const result = page.program.types.resultBinding(signature).access;
-                    if (result.mutable() || result.read()) {
-                        return selectedPlace;
-                    }
-                }
-            } else if (!signature.content.owned()) {
-                return selectedPlace;
-            }
         }
         // A reference-class literal must have a distinct address even when
         // Rust could promote its constant fields into a single static.
@@ -305,7 +318,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         use.save === null &&
         pointer(page.program, page.body.expression(use.expression).type, use.mode, page.layout)
     ) {
-        if (frame.tree.isReference(value)) {
+        if (readAddress(frame, page, use, value)) {
             return value;
         }
         const selected = frame.tree.expressions.at(value);
@@ -323,20 +336,13 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         // carries only loans and scalars.
         return value;
     }
-    const callLoan =
-        is<CopyValue>(use.access) &&
-        is<Call<Use, Invocation>>(kind) &&
-        storedView(page, use) &&
-        pointer(page.program, expression.type, readPassing, page.layout);
-    const observed =
-        callLoan || (frame.tree.isReference(value) && is<CopyValue>(use.access))
-            ? frame.tree.dereference(value)
-            : value;
+    const loan = is<CopyValue>(use.access) && readAddress(frame, page, use, value);
+    const observed = loan ? frame.tree.dereference(value) : value;
     if (
         is<CopyValue>(use.access) &&
-        (callLoan || !use.last || is<Global>(frame.tree.expressions.at(observed))) &&
+        (loan || !use.last || is<Global>(frame.tree.expressions.at(observed))) &&
         !page.layout.bitwise(page.body.expression(use.expression).type) &&
-        (use.place !== null || callLoan)
+        (use.place !== null || loan)
     ) {
         return frame.expression(new Cloned(observed));
     }

@@ -8,6 +8,7 @@ import {
     NextItem,
     CloseResult,
 } from "../tree/statement.js";
+import { Fallible, IfValue, TailValue } from "../tree/expression.js";
 import { Remember } from "../tree/statement.js";
 import { quote } from "./words.js";
 import { enqueue } from "./release/work.js";
@@ -80,11 +81,19 @@ import { expression, printExpression } from "./code.js";
 import { binding, payloadVariant, bindingAttributes, origin, keyPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
+    routineBlock(out, tree, body, false);
+}
+
+export function routineBlock(out: mut<Writer>, tree: Tree, body: Block, unit: boolean): void {
     out.text("{");
     out.depth += 1;
     for (let i: uint32 = 0; i < body.count; i += 1) {
+        const row = tree.statement(body, i);
+        if (unit && i + 1 === body.count && is<Return>(row) && row.value === null && !row.failure && !row.success) {
+            break;
+        }
         out.line();
-        statement(out, tree, tree.statement(body, i));
+        statement(out, tree, row);
     }
     out.depth -= 1;
     out.line();
@@ -116,8 +125,12 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         out.text("let Some(");
         out.text(binding(tree, row.target));
         out.text(") = ");
+        const grouped = is<Fallible | IfValue | TailValue>(tree.expressions.at(row.advance));
+        if (grouped) {
+            out.text("(");
+        }
         expression(out, tree, row.advance);
-        out.text(" else ");
+        out.text(grouped ? ") else " : " else ");
         block(out, tree, row.exhausted);
         out.text(";");
         return;

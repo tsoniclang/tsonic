@@ -35,7 +35,7 @@ import { type End, type GeneralRef, OrderedStart, Ordered, EndValue } from "@pro
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { IdList } from "@base/identity/list";
-import type { Expression } from "../../tree/expression.js";
+import { Builtin, Dispatch, Indirect, Invoke, type Expression } from "../../tree/expression.js";
 import { UnitChain } from "../../tree/statement.js";
 import { rawCall } from "../expressions/calls.js";
 import { location } from "../expressions/places.js";
@@ -428,7 +428,11 @@ export function continues(frame: Frame, page: Source, event: Event): boolean {
     return !is<Path>(outcome) || (is<Point>(outcome.transfer.arrival) && unchanged(page, outcome.transfer));
 }
 
-function returnsCall(frame: Frame, page: Source, id: StatementRef): boolean {
+function returnsCall(frame: Frame, page: Source, id: StatementRef, value: ExpressionId): boolean {
+    const native = frame.tree.expressions.at(value);
+    if (is<Builtin>(native) ? !native.propagate : !is<Dispatch | Indirect | Invoke>(native) || native.fails !== true) {
+        return false;
+    }
     if (!page.body.signature.fails || is<SequenceBody | AsyncSequence | Task>(page.body.form)) {
         return false;
     }
@@ -506,7 +510,7 @@ export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: 
         return;
     }
     written(frame, page, event, signalLeft, exit);
-    if (value !== null && directFinish(page, exit.transfer) && returnsCall(frame, page, id)) {
+    if (value !== null && directFinish(page, exit.transfer) && returnsCall(frame, page, id, value)) {
         let result = new Return(value, false, false);
         result.direct = true;
         frame.statement(result);

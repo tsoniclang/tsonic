@@ -34,7 +34,7 @@ import { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { sliceView, structure, trait } from "./struct.js";
 import { arrowType, parameter, renderType, printType, taskResult } from "./types.js";
-import { block, sequence } from "./statement.js";
+import { block, routineBlock, sequence } from "./statement.js";
 import type { Block } from "../tree/block.js";
 import { Writer } from "./writer.js";
 
@@ -96,9 +96,10 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
             parameter(out, tree, input);
         }
     }
-    out.text(") -> ");
     const task = row.effects.waits && !row.effects.yields;
     const prefix = row.prefix;
+    const unit = row.result.name === "()" && !row.effects.fails && !row.effects.waits && !row.effects.yields && prefix === null;
+    out.text(unit ? ")" : ") -> ");
     if (prefix !== null) {
         out.text("impl core::future::Future<Output = ");
     }
@@ -107,7 +108,9 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     } else if (row.effects.fails) {
         out.text("Result<");
     }
-    printType(out, tree, row.result);
+    if (!unit) {
+        printType(out, tree, row.result);
+    }
     if (task) {
         out.text(">");
     } else if (row.effects.fails) {
@@ -122,7 +125,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.text(" ");
         out.ownsExecutor = row.hasExecutor && row.effects.waits;
         if (prefix === null) {
-            block(out, tree, row.body);
+            routineBlock(out, tree, row.body, unit);
         } else {
             splitTask(out, tree, row, prefix);
         }

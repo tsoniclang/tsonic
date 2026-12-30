@@ -247,7 +247,7 @@ function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
         return out.text(numberText(row, true));
     }
     const grouped =
-        is<Cast | Minus | Remap>(row) || (is<Extract>(row) && row.consume) || (is<Binary>(row) && !row.operator.method);
+        is<Cast | Minus | Remap | IfValue | Fallible | TailValue>(row) || (is<Extract>(row) && row.consume) || (is<Binary>(row) && !row.operator.method);
     if (grouped) {
         out.text("(");
     }
@@ -258,9 +258,8 @@ function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
 }
 function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
     if (row.operator.method) {
-        out.text("(");
-        expression(out, tree, row.left);
-        out.text(").");
+        postfix(out, tree, row.left);
+        out.text(".");
         out.text(row.operator.text);
         out.text("(");
         expression(out, tree, row.right);
@@ -275,6 +274,9 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
 }
 function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressions.at(id);
+    if (is<Literal>(row)) {
+        return out.text(numberText(row, true));
+    }
     const grouped =
         is<Payload | Extract | Common | Address | Load | IfValue | Cast | Minus | Remap>(row) ||
         (is<Binary>(row) && !row.operator.method);
@@ -334,9 +336,8 @@ function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void
         out.text("-");
     }
     if (is<Method>(row)) {
-        out.text("(");
-        expression(out, tree, row.value);
-        out.text(").");
+        postfix(out, tree, row.value);
+        out.text(".");
         out.text(row.name);
         out.text("()");
         return;
@@ -348,7 +349,8 @@ function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void
 }
 function object(out: mut<Writer>, tree: Tree, row: Field | ObjectValue): void {
     if (is<Field>(row)) {
-        postfix(out, tree, row.object);
+        const base = tree.expressions.at(row.object);
+        postfix(out, tree, is<Load>(base) ? base.pointer : row.object);
         out.text(".");
         out.text(row.name);
         return;
@@ -367,6 +369,10 @@ function object(out: mut<Writer>, tree: Tree, row: Field | ObjectValue): void {
         }
         const field = tree.initializers.at(tree.initializers.item(row.fields, i));
         out.text(field.name);
+        const value = tree.expressions.at(field.value);
+        if (is<Variable>(value) && !tree.mixed(value.name) && binding(tree, value.name) === field.name) {
+            continue;
+        }
         out.text(": ");
         expression(out, tree, field.value);
     }

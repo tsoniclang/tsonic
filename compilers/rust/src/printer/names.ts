@@ -25,8 +25,7 @@ export function binding(tree: Tree, id: Id<Binding>): string {
     const capture = tree.bindings.at(id).capture;
     if (capture !== null) {
         const receiver = binding(tree, capture.receiver);
-        const field = concat(concat("(*", receiver), concat(").field", decimal(capture.position)));
-        return field;
+        return concat(receiver, concat(".field", decimal(capture.position)));
     }
     const source = tree.localName(id);
     if (source !== null) {

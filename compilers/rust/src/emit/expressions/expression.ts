@@ -97,7 +97,7 @@ import { bound as checkBound } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { rawCall, taskBody } from "./calls.js";
 import { installField, installGroup, appendRange, receiverField, completeReceiver } from "./construction.js";
-import { save, observe, ownerValue, projectionPlace, borrowPlace, coercedItem, bindValue } from "./places.js";
+import { save, readAddress, observe, ownerValue, projectionPlace, borrowPlace, coercedItem, bindValue } from "./places.js";
 
 import {
     Literal,
@@ -208,6 +208,8 @@ function finishUse(
         if (saveOwner) {
             frame.saveOwner(page, temporary, actual);
             delivered = ownerValue(frame, temporary, false, use.mode.mutable());
+        } else if (stableScalar(page, use, temporary)) {
+            frame.tree.substitute(frame.name(temporary), actual);
         } else {
             delivered = save(frame, page, temporary, actual);
         }
@@ -236,6 +238,30 @@ function finishUse(
         proceed(frame, page, use.handoff);
     }
     return delivered;
+}
+
+function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
+    const saved = page.body.binding(temporary);
+    const row = page.body.expression(use.expression);
+    const storage = saved.storage;
+    if (use.convert !== null || !is<CopyValue>(use.access) || !saved.type.same(row.type) ||
+        saved.mutable || saved.mode.mutable() || storage.addressRequired || storage.captured ||
+        storage.conditional || storage.suspended || storage.escapes || storage.requiresBacking) {
+        return false;
+    }
+    if (!page.program.types.kind(row.type).numeric()) {
+        return false;
+    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    if (is<Literal>(kind)) {
+        return true;
+    }
+    if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
+        return false;
+    }
+    const source = page.body.binding(kind.root);
+    return !source.mutable && !source.mode.mutable() && !source.storage.addressRequired &&
+        !source.storage.captured && !source.storage.replacesInput && source.type.same(saved.type);
 }
 
 export function writeExpression(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
@@ -445,7 +471,7 @@ function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): Expressio
         throw new Error("Missing Rust comparison operand");
     }
     proceed(frame, page, use.observe);
-    let place = frame.tree.isReference(value) ? frame.tree.dereference(value) : value;
+    let place = readAddress(frame, page, use, value) ? frame.tree.dereference(value) : value;
     if (saved !== null) {
         // A module item is stable across the other operand. Store its address
         // rather than attempting to move a non-Copy value out of a static.
