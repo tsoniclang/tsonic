@@ -82,22 +82,12 @@ export function protect(view: Observations, id: OperationId): StatementRef {
     design();
 }
 
-/** [lld] Test the recorded phase at the supplied occurrence. */
-export function proofOnly(code: Verified, point: Point): boolean {
-    design();
-}
-
 /** [lld]
  * Check the reverse direction for every reached operation. Require its actual
  * completion and failure signals. Reject calls, writes and fallible checks
  * at a proof-only point, including in a body with no outward failure.
  */
 export function coversSignals(code: Verified): boolean {
-    design();
-}
-
-/** [lld] A protected body finishes at its after point. Other operations finish at their linked point. */
-export function completionPoint(code: Verified, id: OperationId): Point {
     design();
 }
 
