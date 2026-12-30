@@ -104,6 +104,22 @@ export class Kinds {
         design();
     }
 
+    // [lld] Only the intersection checks its thread qualifiers. In condition
+    // [lld] position every child instead supplies its own test.
+    qualify(this: mut<Kinds>, syntax: Syntax, root: NodeId): void {
+        design();
+    }
+
+    qualifier(node: NodeId): boolean {
+        design();
+    }
+
+    // [lld] A kind declaration, even one diagnosed as invalid, is never
+    // [lld] considered again as a predicate on a value parameter.
+    declaresKind(binder: NodeId): boolean {
+        design();
+    }
+
     condition(node: NodeId): boolean {
         design();
     }
