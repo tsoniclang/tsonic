@@ -1,5 +1,6 @@
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { wholeSlot } from "../../../core/bodies/fillers.js";
 import { Edge, wayCompleted } from "../../../core/bodies/edge.js";
 import {
     Action,
@@ -75,12 +76,14 @@ class Continuations {
         this.incoming = zeros(this.starts + code.startCount());
         this.previous = new Uint32Vector(0xffff_ffff);
         this.origins = new Uint32Vector(0xffff_ffff);
+        const blocks = this.blocks;
+        const routes = this.routes;
         let loops = zeros(code.body.loopCount());
         let handlers = zeros(this.completed);
         let last = zeros(this.completed);
         for (let b: uint32 = 0; b < outline.count(); b += 1) {
             if (outline.size(b) !== 0) {
-                this.edge(this.blocks + b, outline.operation(code.body, new Spot(b, 0)).position);
+                this.edge(blocks + b, outline.operation(code.body, new Spot(b, 0)).position);
             }
             const owner = outline.owner(b);
             if (owner === 0) {
@@ -93,7 +96,7 @@ class Continuations {
             }
             if (outline.inside(new Id<OperationRow>(parent)) === b) {
                 if (is<Loop | Scope | Protect>(op)) {
-                    this.edge(parent, this.blocks + b);
+                    this.edge(parent, blocks + b);
                 }
             } else if (is<Protect>(op) && op.handler !== null && handlers.at(parent) === 0) {
                 handlers.replace(parent, b);
@@ -124,7 +127,7 @@ class Continuations {
             } else if (is<ResumeWaiting>(to)) {
                 end = this.routes + code.waiting(to.waiting).resume.position;
             }
-            this.sequence(code, this.routes + i, route.first, end);
+            this.sequence(code, routes + i, route.first, end);
         }
     }
 
@@ -135,6 +138,9 @@ class Continuations {
     }
 
     private departures(this: mut<Continuations>, code: Verified): void {
+        const routes = this.routes;
+        const actions = this.actions;
+        const blocks = this.blocks;
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const id = new Id<Start>(i);
             const answer = code.answer(id);
@@ -143,13 +149,14 @@ class Continuations {
             }
             const site = code.start(id).site;
             const via = this.starts + i;
-            this.edge(via, this.routes + answer.route.position);
+            this.edge(via, routes + answer.route.position);
             if (is<Edge>(site)) {
                 const op = code.body.row(site.operation).operation;
                 const done = site.way.same(wayCompleted) && is<Scope | Loop | Choose | Protect | Write>(op);
-                this.edge((done ? this.completed : 0) + site.operation.position, via);
+                const base: uint32 = done ? this.completed : 0;
+                this.edge(base + site.operation.position, via);
             } else if (is<Empty>(site)) {
-                this.edge(this.blocks + site.block.position, via);
+                this.edge(blocks + site.block.position, via);
             } else if (is<Replace>(site)) {
                 this.edge(site.write.position, via);
             } else if (is<Shorten>(site)) {
@@ -157,7 +164,7 @@ class Continuations {
             } else if (is<Suspend>(site)) {
                 this.edge(site.operation.position, via);
             } else if (is<FailedEnd>(site)) {
-                this.edge(this.actions + site.action.position, via);
+                this.edge(actions + site.action.position, via);
             }
         }
     }
@@ -170,36 +177,30 @@ class Continuations {
         first: ActionId | null,
         end: uint32 | null,
     ): void {
-        let from = start;
+        const actions = this.actions;
+        const routes = this.routes;
+        const entry = first === null ? end : actions + first.position;
+        if (entry !== null) {
+            this.edge(start, entry);
+        }
         let id = first;
         while (id !== null) {
-            const here = this.actions + id.position;
-            if (from !== here) {
-                this.edge(from, here);
-            }
+            const here = actions + id.position;
             const action = code.action(id);
             const work = action.work;
             const failed = action.failure;
             if (is<Possible>(failed)) {
-                this.edge(here, this.routes + failed.route.position);
+                this.edge(here, routes + failed.route.position);
             }
             const tail = action.then;
+            const join = tail === null ? end : actions + tail.position;
             if (is<Select>(work)) {
-                const join = tail === null ? end : this.actions + tail.position;
                 this.sequence(code, here, work.yes, join);
                 this.sequence(code, here, work.no, join);
-                if (tail === null) {
-                    return;
-                }
-                from = this.actions + tail.position;
-                id = tail;
-                continue;
+            } else if (join !== null) {
+                this.edge(here, join);
             }
-            from = here;
             id = tail;
-        }
-        if (end !== null) {
-            this.edge(from, end);
         }
     }
 

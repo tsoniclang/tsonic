@@ -653,7 +653,7 @@ export class Homes {
                 const place = code.body.place(op.place);
                 const root = place.root;
                 if (is<Id<Slot>>(root)) {
-                    const state = editRow(this.states, root.position);
+                    let state: mut<SlotState> = editRow(this.states, root.position);
                     state.readOnlyInput = false;
                     if (place.steps.count !== 0) {
                         state.partial = true;
