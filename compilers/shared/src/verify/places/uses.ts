@@ -13,6 +13,8 @@ import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { Region, RegionId } from "../../flow/regions.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import type { Records } from "./records.js";
+import { givenBy } from "../state/returns.js";
 import type { Ledger } from "./access.js";
 import { relays } from "../state/arms.js";
 import type { Lending, SupportId } from "../state/supports.js";
@@ -88,18 +90,24 @@ export class Endings {
         this.active = false;
     }
 
-    private ended(ledger: Ledger, region: RegionId): boolean {
-        const slot = ledger.rootOf(region);
-        const row = ledger.body.rows.slots.at(slot);
-        const scope = row.scope;
+    past(records: Records, slot: SlotId): boolean {
+        const scope = records.body.rows.slots.at(slot).scope;
         if (scope.position >= this.rounds.count() || this.rounds.at(scope.position) !== this.round) {
             return false;
         }
         const open = this.scope;
-        if (open !== null && open.same(scope) && ledger.scopes.rank(slot) >= this.rank) {
+        if (open !== null && open.same(scope) && records.scopes.rank(slot) >= this.rank) {
             return false;
         }
-        return !relays(row) && !ledger.storage.behind(region);
+        const edge = this.edge;
+        const result = edge === null ? null : givenBy(records.body, edge);
+        return result === null || !slot.same(result);
+    }
+
+    private ended(ledger: Ledger, region: RegionId): boolean {
+        const slot = ledger.rootOf(region);
+        const row = ledger.body.rows.slots.at(slot);
+        return this.past(ledger.records, slot) && !relays(row) && !ledger.storage.behind(region);
     }
 
     // Whether the loan needs one of them.
