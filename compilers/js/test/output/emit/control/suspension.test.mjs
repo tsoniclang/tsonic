@@ -428,7 +428,7 @@ test("task returns and offered items carry the union arm through forwarding", as
     assert.equal(await api.read(), 3);
 });
 
-test("closing an interface offer releases the converted item once and resuming leaves it with the recipient", () => {
+test("an offered interface item belongs to the recipient, whether the sequence is closed or resumed", () => {
     traced(
         `
         interface Shape { area(): int32; }
@@ -442,10 +442,13 @@ test("closing an interface offer releases the converted item once and resuming l
         ["rows", "finish"],
         `
         const closed = api.rows();
-        assert.equal((await closed.next()).done, false);
+        const offered = await closed.next();
+        assert.equal(offered.done, false);
         events();
         await closed.return();
         await closed.return();
+        events();
+        assert.equal(api.finish(offered.value), 4);
         events(1);
         const resumed = api.rows();
         const result = await resumed.next();

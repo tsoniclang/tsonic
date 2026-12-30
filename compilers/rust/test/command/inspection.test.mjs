@@ -339,15 +339,13 @@ test("two commands at once give the same output and whole entries", async () => 
         const folder = temporaryDirectory("rust store together ");
         const app = join(folder, "app");
         project(app);
-        // The second project uses the installation above it. The reader looks for the runtime below the project.
+        // The second project uses the installation above it, so both write into one store.
         const inner = join(app, "inner");
         for (const path of ["src", "math", "Cargo.toml", "Cargo.lock", "tsonic.json", "package.json"]) {
             cpSync(join(app, path), join(inner, path), { recursive: true });
         }
         const manifest = readFileSync(join(app, "Cargo.toml"), "utf8").replaceAll("node_modules/", "../node_modules/");
         writeFileSync(join(inner, "Cargo.toml"), manifest);
-        mkdirSync(join(inner, "node_modules/@tsonic"), { recursive: true });
-        symlinkSync(join(app, "node_modules/@tsonic/rust"), join(inner, "node_modules/@tsonic/rust"), "dir");
         const { env, starts } = recorder(folder);
         // The variables of Cargo are inputs, so both ways to run the command have the same ones.
         const { CARGO_BUILD_JOBS, CARGO_TARGET_DIR } = env;
@@ -357,7 +355,7 @@ test("two commands at once give the same output and whole entries", async () => 
             assert.equal(run.status, 0, run.stdout + run.stderr);
         }
         assert.ok(existsSync(store(app)));
-        assert.equal(existsSync(join(inner, "node_modules/.cache")), false);
+        assert.equal(existsSync(join(inner, "node_modules")), false);
         assert.deepEqual(leftovers(app), []);
         starts();
         for (const place of [app, inner]) {

@@ -14,7 +14,7 @@ test("operations and bodies with numeric bounds agree with the types written out
     context.diagnostic(JSON.stringify(await numberBounds(engine, sample)));
 });
 
-test("only an unmodified 32-bit local counted up by one below a strict limit can omit wrapping", () => {
+test("the step of a counting loop wraps like every other sum", () => {
     const output = compile(
         {
             "main.ts": `
@@ -56,8 +56,9 @@ test("only an unmodified 32-bit local counted up by one below a strict limit can
     const code = text(output, output.manifest.exports[0].module);
     const heads = code.match(/for \([^\n]+/g);
     assert.equal(heads.length, 6);
-    assert.equal(heads.filter(head => head.includes("i = i + 1)")).length, 2);
-    assert.equal(heads.filter(head => head.includes(">>> 0)")).length, 4);
+    // The engine removes the reduction where the limit makes it unnecessary.
+    assert.equal(heads.filter(head => head.includes("| 0)")).length, 1);
+    assert.equal(heads.filter(head => head.includes(">>> 0)")).length, 5);
     exercise(
         output,
         `
