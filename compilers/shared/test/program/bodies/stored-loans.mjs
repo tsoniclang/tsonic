@@ -216,10 +216,13 @@ export function storedExternal(api) {
 }
 
 function releaseBacking(api) {
-    for (const [hook, wait] of [
-        ["this.data.n = 0;", false],
-        ["observe(this.data);", false],
-        ["observe(this.data);", true],
+    // The array itself can be live at a wait without any projection
+    // surviving it. Only the last case keeps an element loan in the frame.
+    for (const [hook, wait, view] of [
+        ["this.data.n = 0;", false, false],
+        ["observe(this.data);", false, false],
+        ["observe(this.data);", true, false],
+        ["observe(this.data);", true, true],
     ]) {
         const source = `
             ${wait ? 'import { later } from "./turn";' : ""}
@@ -236,13 +239,15 @@ function releaseBacking(api) {
             export ${wait ? "async " : ""}function run(): ${wait ? "Task<int32>" : "int32"} {
                 let row: Ticket[2] = [new Ticket(1), new Ticket(2)];
                 row[1] = new Ticket(3);
+                ${view ? "const data: borrow<Data> = row[1].data;" : ""}
                 ${wait ? "await later();" : ""}
-                return row[1].data.n;
+                return ${view ? "data" : "row[1].data"}.n;
             }
         `;
         const chosen = selection(api, { library: true, turn: wait, source }, "run");
         const row = fieldOf(api.textBody(chosen, "run", null), "row");
-        assert.equal(row.requiresBacking, wait, source);
+        assert.equal(row.suspended, wait, source);
+        assert.equal(row.requiresBacking, view, source);
     }
 }
 

@@ -665,7 +665,7 @@ export function closureEnds(api) {
     for (const [action, expected] of [
         ["", false],
         ["f();", false],
-        ["let held = new Resource(); f = move((): void => { held = new Resource(); });", true],
+        ["const held = new Resource(); f = move((): void => { observe(held); });", true],
     ]) {
         const source = `
             class Resource {
@@ -673,6 +673,7 @@ export function closureEnds(api) {
                 constructor() { this.n = 1; }
                 @drop end(this: mut<Resource>): void { this.n = 0; }
             }
+            function observe(value: Resource): int32 { return value.n; }
             function apply(f: mut<() => void>): void { ${action} }
             export function run(n: int32): int32 {
                 let total = n;

@@ -49,7 +49,7 @@ export function main(): void {
 `;
 
 // The observed comparison on the first name must be the null test alone.
-// Each reader gets its own copy, including on the empty and wrapping paths.
+// Each reader gets its own copy, including at the signed upper bound.
 const cases = {
     sum: [
         [[], ["exhausted"], 0],
@@ -58,11 +58,7 @@ const cases = {
             ["observe 1", "greater true", "observe -2", "greater false", "observe 3", "greater true", "exhausted"],
             4,
         ],
-        [
-            [2147483647, 1],
-            ["observe 2147483647", "greater true", "observe 1", "greater true", "exhausted"],
-            -2147483648,
-        ],
+        [[2147483646, 1], ["observe 2147483646", "greater true", "observe 1", "greater true", "exhausted"], 2147483647],
     ],
     longest: [
         [[], ["exhausted"], null],
@@ -102,5 +98,20 @@ export function compareAccount(api, assembly, selection, id, name) {
         const expected = { log, result: { returned } };
         assert.deepEqual(trace(proof), expected, "verified " + name);
         assert.deepEqual(trace(selected), expected, "selected " + name);
+    }
+    if (name === "sum") {
+        // Ordinary overflow is target dependent. Both reference readers
+        // must stop at the overflowing update before observing another item.
+        for (const runtime of [proof, selected]) {
+            const input = [2147483647, 1, 2];
+            const script = { inputs: [input.slice()], log: [], comparisons: true };
+            assert.throws(() => runtime.run(id, script), {
+                code: "ERR_ASSERTION",
+                message: /^fixture must not rely on target overflow/,
+                actual: 2147483648,
+            });
+            assert.deepEqual(script.log, ["observe 2147483647", "greater true", "observe 1", "greater true"]);
+            assert.deepEqual(script.inputs, [input]);
+        }
     }
 }
