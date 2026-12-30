@@ -52,7 +52,7 @@ import {
     kindUnion,
     kindVoid,
 } from "../../types/domains/domains.js";
-import { OpenNumber, OpenOperation } from "../../types/builtins/open-numbers.js";
+import { OpenNumber, OpenOperation, type SelectedOperation } from "../../types/builtins/open-numbers.js";
 import { relationEqual, relationNotEqual } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import type { TypedRows } from "../rows/body.js";
@@ -103,6 +103,36 @@ import {
 
 const onlyCalled = "A function with an ast parameter can only be called. Each call gives it another body.";
 const calledOnly = "`code` is not a value. It can only be called.";
+
+export function numericResult(
+    context: Context,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    operation: SelectedOperation,
+    left: ExpressionId,
+    right: ExpressionId | null,
+    fails: boolean,
+    reports: mut<Reports>,
+): ExpressionId {
+    if (is<OpenOperation>(operation)) {
+        return rows.expression(node, operation.type, new OpenCalculation(operation, left, right, fails));
+    }
+    const result = context.headers.types().existingPrimitive(new Kind(operation.domain));
+    const meaning: UnaryCalculation | Calculation =
+        right === null ? new UnaryCalculation(operation, left) : new Calculation(operation, left, right, fails);
+    const computed = rows.expression(node, result, meaning);
+    const overflow = rows.known.overflow(computed);
+    if (overflow !== null) {
+        const advice = new Advice(
+            issueCONST03,
+            overflow.domain.name(),
+            null,
+            "The integer result does not fit the selected type.",
+        );
+        reports.report(Finding.advised(advice, context.bindings.syntax().span(node), null));
+    }
+    return computed;
+}
 
 export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -398,23 +428,7 @@ export class Request implements ImplicitlyCopyable {
         if (operation === null) {
             return faulty(context, rows, this.node);
         }
-        if (is<OpenOperation>(operation)) {
-            const open = new OpenCalculation(operation, input, null, false);
-            return rows.expression(this.node, operation.type, open);
-        }
-        const result = types.existingPrimitive(new Kind(operation.domain));
-        const computed = rows.expression(this.node, result, new UnaryCalculation(operation, input));
-        const overflow = rows.known.overflow(computed);
-        if (overflow !== null) {
-            const advice = new Advice(
-                issueCONST03,
-                overflow.domain.name(),
-                null,
-                "The integer result does not fit the selected type.",
-            );
-            reports.report(Finding.advised(advice, context.bindings.syntax().span(this.node), null));
-        }
-        return computed;
+        return numericResult(context, rows, this.node, operation, input, null, false, reports);
     }
 }
 
@@ -520,30 +534,16 @@ export class Operands implements ImplicitlyCopyable {
             reports.report(move(outOfRange));
             return faulty(context, rows, node);
         }
-        const right = rows.known.bits(rows.expressions, this.right);
-        // A comparison cannot fail.
-        const fails = relation === null && canFail(types, operation, right);
-        if (is<OpenOperation>(operation)) {
-            const open = relation === null ? operation : new OpenOperation(relation, operation.type);
-            const type = relation === null ? operation.type : logical;
-            return rows.expression(node, type, new OpenCalculation(open, this.left, this.right, fails));
-        }
         if (relation !== null) {
+            if (is<OpenOperation>(operation)) {
+                const open = new OpenOperation(relation, operation.type);
+                return rows.expression(node, logical, new OpenCalculation(open, this.left, this.right, false));
+            }
             return rows.expression(node, logical, new Comparison(relation, operation.domain, this.left, this.right));
         }
-        const result = types.existingPrimitive(new Kind(operation.domain));
-        const computed = rows.expression(node, result, new Calculation(operation, this.left, this.right, fails));
-        const overflow = rows.known.overflow(computed);
-        if (overflow !== null) {
-            const advice = new Advice(
-                issueCONST03,
-                overflow.domain.name(),
-                null,
-                "The integer result does not fit the selected type.",
-            );
-            reports.report(Finding.advised(advice, context.bindings.syntax().span(node), null));
-        }
-        return computed;
+        const right = rows.known.bits(rows.expressions, this.right);
+        const fails = canFail(types, operation, right);
+        return numericResult(context, rows, node, operation, this.left, this.right, fails, reports);
     }
 
     choice(

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import { current } from "../../cases/current.mjs";
+import { projectOf } from "../../cases/read.mjs";
 import { compileClient } from "../build.mjs";
 
 let check, routine, constructorBody, describe;
@@ -187,6 +189,29 @@ test("ordinary integer constants must fit even in an inactive arm", () => {
     }
     assert.equal(check("int8", "int8(-2) ** 7"), "Int8");
     assert.equal(routine("return x + 1;", "int8", "x:int8"), "Int8");
+});
+
+function selectedArm(condition, type) {
+    const source = `function f<T extends int8 | int16>(): T {
+        const x: T = 127;
+        return ${condition} ? x : x + 1;
+    }
+    export function run(): ${type} { return f<${type}>(); }`;
+    const result = current.check(projectOf({ source, library: true, ambient: { app: ["lang:all"] } }));
+    return { source, result };
+}
+
+test("an erased dependent addition has no overflow check in that instance", () => {
+    assert.deepEqual(selectedArm(true, "int8").result, { accepted: ["run"] });
+});
+
+test("a retained dependent addition must fit the selected width", () => {
+    const { source, result } = selectedArm(false, "int8");
+    assert.equal(result.refused.length, 1);
+    const [issue] = result.refused;
+    assert.equal(issue.code, "CONST03");
+    assert.equal(source.slice(issue.start, issue.end), "x + 1");
+    assert.deepEqual(selectedArm(false, "int16").result, { accepted: ["run"] });
 });
 
 test("wrapping arithmetic infers a literal from either peer and requires an integer", () => {

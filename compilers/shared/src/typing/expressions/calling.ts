@@ -38,9 +38,6 @@ import { NewError } from "../branches/errors.js";
 import { acknowledged, refused } from "../calls/externals.js";
 import {
     IdentityRead,
-    Calculation,
-    UnaryCalculation,
-    OpenCalculation,
     DefaultObject,
     type ExpressionId,
     Faulty,
@@ -75,9 +72,8 @@ import { argumentAt, ResourceMember, ResourceUse } from "../resources/resources.
 import { LiteralInput, writtenNumber } from "../values/literals.js";
 import { ArraySite, waiting } from "../calls/waiting.js";
 import { opNegate, opPower } from "../../syntax/tokens/operators.js";
-import { OpenOperation } from "../../types/builtins/open-numbers.js";
 import { arithmetic, ArithmeticRequest, secondType } from "../values/operators.js";
-import { Request } from "../choices/operands.js";
+import { numericResult, Request } from "../choices/operands.js";
 import { quoting } from "../calls/quoting.js";
 import { sourceElement } from "../collections/spread.js";
 import { Stack } from "./stack.js";
@@ -472,15 +468,10 @@ export class Calls {
         );
         if (operation === null) {
             this.stack.results.append(faulty(context, rows, invocation.node));
-        } else if (is<OpenOperation>(operation)) {
-            this.stack.results.append(
-                rows.expression(invocation.node, operation.type, new OpenCalculation(operation, left, right, false)),
-            );
         } else {
-            const result = types.existingPrimitive(new Kind(operation.domain));
-            const meaning: UnaryCalculation | Calculation =
-                right === null ? new UnaryCalculation(operation, left) : new Calculation(operation, left, right, false);
-            this.stack.results.append(rows.expression(invocation.node, result, meaning));
+            this.stack.results.append(
+                numericResult(context, rows, invocation.node, operation, left, right, false, reports),
+            );
         }
     }
 
