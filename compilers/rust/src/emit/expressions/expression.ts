@@ -118,7 +118,6 @@ import {
     heldItem,
     savedOwner,
     installGroup,
-    spreadField,
     arrives,
     openList,
     buildsAll,
@@ -725,8 +724,7 @@ function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node
             for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
                 const field = rowAt(part.fields, j);
                 const installed = operand(frame, page, field.value);
-                const given = spreadField(frame, page, field, installed);
-                installField(frame, page, node.receiver, field, given);
+                installField(frame, page, node.receiver, field, installed);
             }
         }
     }
@@ -767,6 +765,11 @@ function writeInterpolate(
             continue;
         }
         let value = operand(frame, page, child);
+        const copied = frame.tree.expressionAt(value);
+        if (child.save === null && is<Cloned>(copied)) {
+            // The join only reads its parts.
+            value = copied.value;
+        }
         const type = page.body.expression(child.expression).type;
         const kind = page.program.types.kind(type);
         value = shownNumber(frame, kind, value);

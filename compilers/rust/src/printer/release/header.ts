@@ -1,6 +1,7 @@
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { groupName } from "../../tree/work.js";
 import { concat } from "../../platform/format.js";
+import { lifetimeArguments } from "../types.js";
 import type { Writer } from "../writer.js";
 
 export function endCall(fails: boolean, executor: boolean): string {

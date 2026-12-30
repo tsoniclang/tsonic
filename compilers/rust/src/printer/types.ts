@@ -47,20 +47,19 @@ class Names implements ImplicitlyCopyable {
 }
 
 export function lifetimeName(number: uint32): string {
-    switch (number) {
-        case 0:
-            return "'_";
-        case 1:
-            return "'a";
-        case 2:
-            return "'b";
-        case 3:
-            return "'c";
-        case 4:
-            return "'d";
-        default:
-            return concat("'l", decimal(number));
+    if (number === 0) {
+        return "'_";
     }
+    if (number === 1) {
+        return "'a";
+    }
+    if (number === 2) {
+        return "'b";
+    }
+    if (number === 3) {
+        return "'c";
+    }
+    return number === 4 ? "'d" : concat("'l", decimal(number));
 }
 
 export function declaredLifetimes(count: uint32): string {
@@ -123,8 +122,10 @@ export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: bool
     if (!bound) {
         return render(out, tree, type, new Names(0, 0, null));
     }
-    const address = type.address ? type.letter : 0;
-    render(out, tree, type, new Names(address, type.content ? type.inside : 0, type.content ? type.names : null));
+    const address: uint32 = type.address ? type.letter : 0;
+    const content: uint32 = type.content ? type.inside : 0;
+    const several: uint32 | null = type.content ? type.names : null;
+    render(out, tree, type, new Names(address, content, several));
 }
 
 function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {

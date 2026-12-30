@@ -477,6 +477,14 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
             return selectedPlace;
         }
         if (readAddress(frame, page, use, selectedPlace)) {
+            if (
+                use.mode.read() &&
+                !page.layout.pointer(expression.type, use.mode) &&
+                page.layout.bitwise(expression.type)
+            ) {
+                // A loan of a scalar is the value itself.
+                return frame.tree.dereference(selectedPlace);
+            }
             // A local that takes the changing loan of a field would move it out of its owner.
             // So would a reading loan. A direct argument is lent again by Rust itself.
             const direct = saved === null && use.mode.mutable();

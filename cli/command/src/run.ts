@@ -208,7 +208,8 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         say("Checked 0 modules");
         return done;
     }
-    for (let i: uint32 = 0; i < plan.imports.len() && collecting.findings.none(); i += 1) {
+    // A package that writes nothing starts nothing.
+    for (let i: uint32 = 0; writes && i < plan.imports.len() && collecting.findings.none(); i += 1) {
         if (plan.imports[i].driver) {
             collecting.wrapperImport(plan.imports[i], target);
         }

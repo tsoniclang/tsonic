@@ -55,13 +55,17 @@ impl Future for Tick {
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         assert!(!self.done, "repolled completed tick");
+        assert!(!tsonic_runtime::task::closing(cx), "a native close must not poll");
+        // The wait polls once more to leave its waker, so a pending tick can see several polls before its close.
+        if MODE.get() == "close" && self.pending {
+            return Poll::Pending;
+        }
         if MODE.get() != "ready" && !self.pending {
             self.pending = true;
             note("pause");
             cx.waker().wake_by_ref();
             return Poll::Pending;
         }
-        assert_ne!(MODE.get(), "close", "a native close must not poll again");
         self.done = true;
         note("deliver");
         if MODE.get() == "delivery" {

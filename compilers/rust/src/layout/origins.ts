@@ -38,7 +38,7 @@ export class LentNames implements ImplicitlyCopyable {
 
 // Parts of a signature that have one name. The first part of a set stands for it.
 class Parts {
-    private readonly parents: Uint32Vector;
+    private parents: Uint32Vector;
 
     constructor() {
         this.parents = new Uint32Vector(0xffff_ffff);
@@ -252,18 +252,19 @@ export class Lending {
             if (index >= inputs.count()) {
                 continue;
             }
-            const start = starts.at(index);
+            const from = starts.at(index);
             const type = aggregate(program, inputs.at(index));
             if (binding.at(row).carried) {
-                const input = new Place(null, start + 1, counts.at(index), type);
+                const input = new Place(null, from + 1, counts.at(index), type);
                 link(parts, resultPlace(layout, target, binding, row), carriedPlace(layout, input, binding, row));
             } else {
                 // Rust shortens what is inside of a reference for reading.
-                const count = binding.access.read() && !separate ? 0 : counts.at(index);
-                link(parts, resultPlace(layout, target, binding, row), new Place(start, start + 1, count, type));
+                const count: uint32 = binding.access.read() && !separate ? 0 : counts.at(index);
+                link(parts, resultPlace(layout, target, binding, row), new Place(from, from + 1, count, type));
             }
         }
-        let letters = lettersOf(parts, loan || inside === 0 ? 0 : 1, inside);
+        const start: uint32 = loan || inside === 0 ? 0 : 1;
+        let letters = lettersOf(parts, start, inside);
         let declared: uint32 = 0;
         for (let part: uint32 = 0; part <= inside; part += 1) {
             declared = letters.at(part) > declared ? letters.at(part) : declared;

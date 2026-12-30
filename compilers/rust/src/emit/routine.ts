@@ -87,7 +87,8 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
             markSelf(frame, page, receiver, associated);
         }
         const type = lentInput(frame, page, receiver, bound ? lending : null, 0);
-        inputs.append(frame.tree.parameters.add(new Parameter(frame.name(receiver), type)));
+        const name = frame.name(receiver);
+        inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
         const own = lending.input(0);
         // With one name for its address too, the receiver would stay lent for as long as its content lives.
         const apart = own.address === 0 || lending.count() > 1;
@@ -99,7 +100,8 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
         const index = receiver === null ? i : i + 1;
         const id = rowAt(signature.parameters, i);
         const type = lentInput(frame, page, id, bound ? lending : null, index);
-        inputs.append(frame.tree.parameters.add(new Parameter(frame.name(id), type)));
+        const name = frame.name(id);
+        inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
     }
     const held = effects.waits && !effects.yields;
     let hasExecutor = false;

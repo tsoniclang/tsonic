@@ -228,29 +228,6 @@ export function installGroup(frame: mut<Frame>, page: Source, group: FieldGroup<
     }
 }
 
-// The expression of a taken field has the type of the destination. The native value still has the type of the source field.
-export function spreadField(
-    frame: mut<Frame>,
-    page: Source,
-    field: Initializer<Use>,
-    value: ExpressionId,
-): ExpressionId {
-    const source = page.body.expression(field.value.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
-    if (!is<Projection<Use>>(kind) || !is<Member>(kind.part)) {
-        return value;
-    }
-    const fields = page.program.fieldsOf(page.body.expression(kind.base.expression).type);
-    if (fields === null) {
-        return value;
-    }
-    const given = page.program.field(page.program.at(fields, kind.part.position)).type;
-    if (given.same(source.type) || !page.program.types.kind(source.type).same(kindUnion)) {
-        return value;
-    }
-    return convertUnion(frame, page, new ArmSource(given, value, false, false), source.type, false);
-}
-
 export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
     const name = frame.name(receiver);
     const owner = page.body.binding(receiver).type;
