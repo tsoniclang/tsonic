@@ -173,7 +173,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     design();
 }
 
-/** [lld] Evaluate the task once. A direct unretained async invocation already returns its native promise. Otherwise detach an admitted task when present. Use the ready, pending and resumed paths with their exact turn, close and error requirements. */
+/** [lld] Evaluate the task once. A direct unretained async invocation already returns its native promise. Otherwise detach an admitted task when present. Hold the task and complete Use.handoff first: the other owners of the operand end there, before the wait starts, and an end that fails leaves the task to its enclosing owner. Use the ready, pending and resumed paths with their exact turn, close and error requirements. */
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
     design();
 }
