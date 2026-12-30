@@ -174,6 +174,18 @@ export class Headers {
         design();
     }
 
+    // [lld] Form the same whole head for a named argument and a nominal
+    // [lld] proposal. Abstract the declaration on demand, never the observed arguments.
+    constructorOf(
+        this: mut<Headers>,
+        bindings: Bindings,
+        owner: DeclarationId,
+        written: NodeId,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        design();
+    }
+
     constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId, reports: mut<Reports>): TypeId | null {
         design();
     }

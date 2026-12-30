@@ -21,6 +21,7 @@ import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type TypeId, Variable } from "../../types/rows/type-rows.js";
+import type { Filled } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
 
@@ -50,6 +51,18 @@ export function uniformSupplier(
     member: NodeId,
     reports: mut<Reports>,
 ): NodeId | null {
+    design();
+}
+
+// [lld] Check one completed argument of a written application or a call.
+// [lld] Report at its origin. False stops the traversal.
+export function checkArgument(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    filled: Filled,
+    site: NodeId,
+    reports: mut<Reports>,
+): boolean {
     design();
 }
 

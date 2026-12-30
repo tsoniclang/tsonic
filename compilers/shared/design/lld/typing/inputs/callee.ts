@@ -87,7 +87,7 @@ export class BoundPattern implements ImplicitlyCopyable {
 }
 
 // [lld] Discharge the same question on behalf of inference or a completed call.
-// A trial controls its own diagnostic mark and the lifetime of its evidence.
+// [lld] A trial controls its own diagnostic mark and the lifetime of its evidence.
 export function checkInput(context: mut<Context>, request: ProofQuestion, reports: mut<Reports>): Answer {
     design();
 }

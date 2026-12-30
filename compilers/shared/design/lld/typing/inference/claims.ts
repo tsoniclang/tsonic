@@ -41,6 +41,18 @@ export class Answers {
         design();
     }
 
+    // [lld] A predicate on an already solved argument. Suspend on missing
+    // [lld] keys, keep only answers independent of the selected result.
+    predicate(
+        this: mut<Answers>,
+        context: mut<Context>,
+        slots: Slots,
+        question: Question,
+        reports: mut<Reports>,
+    ): void {
+        design();
+    }
+
     ask(this: mut<Answers>, context: mut<Context>, slots: Slots, question: Question, reports: mut<Reports>): void {
         design();
     }

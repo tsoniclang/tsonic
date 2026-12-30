@@ -28,7 +28,7 @@ export class Slot implements ImplicitlyCopyable {
     }
 }
 
-export class UnionEquation implements ImplicitlyCopyable {
+export class InputEquation implements ImplicitlyCopyable {
     readonly pattern: TypeId;
     readonly actual: TypeId;
     readonly site: NodeId;
@@ -41,7 +41,10 @@ export class UnionEquation implements ImplicitlyCopyable {
 export class Slots {
     filled: uint32;
     clash: NodeId | null;
-    unions: List<UnionEquation>;
+    unions: List<InputEquation>;
+    // [lld] Keep abstract applications with their source in each trial.
+    // [lld] Revisit these only in the second choice after direct evidence settles.
+    applications: List<InputEquation>;
 
     constructor(declaration: DeclarationId) {
         design();
@@ -62,7 +65,7 @@ export class Slots {
         design();
     }
 
-    takeUnions(this: mut<Slots>): List<UnionEquation> {
+    takeUnions(this: mut<Slots>): List<InputEquation> {
         design();
     }
 
@@ -98,7 +101,13 @@ export class Equations {
         design();
     }
 
-    proposeHead(this: mut<Equations>, context: Context, slots: mut<Slots>, pattern: TypeId, actual: TypeId): boolean {
+    proposeHead(
+        this: mut<Equations>,
+        context: mut<Context>,
+        slots: mut<Slots>,
+        equation: InputEquation,
+        reports: mut<Reports>,
+    ): boolean {
         design();
     }
 
