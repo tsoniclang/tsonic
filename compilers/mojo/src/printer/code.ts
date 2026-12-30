@@ -7,7 +7,6 @@ import type { Binding } from "../tree/binding.js";
 import type { Block } from "../tree/block.js";
 import {
     Binary,
-    ByteRange,
     Choice,
     type Expression,
     Invoke,
@@ -92,9 +91,6 @@ export class Code {
         if (is<Subscript>(row)) {
             return row.value;
         }
-        if (is<ByteRange>(row)) {
-            return row.value;
-        }
         if (is<Load>(row)) {
             return row.pointer;
         }
@@ -158,13 +154,6 @@ export class Code {
         }
         if (is<Load>(row)) {
             return this.text.out.text("[]");
-        }
-        if (is<ByteRange>(row)) {
-            this.text.out.text("[byte=");
-            this.expression(row.start, 0);
-            this.text.out.text(":");
-            this.expression(row.end, 0);
-            return this.text.out.text("]");
         }
         if (is<Subscript>(row)) {
             this.text.out.text("[");

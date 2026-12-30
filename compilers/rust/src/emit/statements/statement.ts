@@ -141,7 +141,7 @@ import { TraversalInput, close, deliver, loopTest, request, starts } from "./ite
 import type { ConstantId } from "@core/storage/constant";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
-import { finalizerExit, residual, throughFinalizer } from "./finalizers.js";
+import { endsPerWay, finalizerExit, residual, throughFinalizer } from "./finalizers.js";
 import { readStored } from "../values/storage.js";
 import { Growing } from "../frame/frame.js";
 import { growsNot, growsOld } from "../expressions/growth.js";
@@ -629,7 +629,7 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
         return;
     }
     const finish = finalizerExit(page, finalizer);
-    const split = finish.resumesWaiting && rowCount(page.cleanup.nativeGroups(finish)) > 1;
+    const split = endsPerWay(page, finish);
     const native =
         finish.resumesWaiting &&
         !split &&
@@ -641,7 +641,10 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
     const start = rowCount(frame.routes);
     frame.begin();
     frame.openLabel();
+    const before = frame.firstRoute;
+    frame.firstRoute = start;
     protectedBody(frame, page, node);
+    frame.firstRoute = before;
     frame.closeLabel();
     const body = frame.end();
     const limit = rowCount(frame.routes);
@@ -895,7 +898,7 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
         frame.insideFinalizer &&
         active !== null &&
         samePoint(finalizerExit(page, active.body).point, at) &&
-        splitSignal(frame, page, event, signalCompleted, null)
+        (endsPerWay(page, event) || splitSignal(frame, page, event, signalCompleted, null))
     ) {
         return;
     }

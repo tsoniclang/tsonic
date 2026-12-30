@@ -111,18 +111,6 @@ export class Member implements ImplicitlyCopyable {
     }
 }
 
-export class ByteRange implements ImplicitlyCopyable {
-    readonly value: Id<Expression>;
-    readonly start: Id<Expression>;
-    readonly end: Id<Expression>;
-
-    constructor(value: Id<Expression>, start: Id<Expression>, end: Id<Expression>) {
-        this.value = value;
-        this.start = start;
-        this.end = end;
-    }
-}
-
 export class Subscript implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly index: Id<Expression>;
@@ -194,5 +182,4 @@ export type Expression =
     | Member
     | Load
     | Subscript
-    | ByteRange
     | Named;

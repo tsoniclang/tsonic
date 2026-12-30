@@ -2,7 +2,7 @@ import { type Carrier, carrierWord } from "@types/rows/carrier";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { Layout } from "../../layout/layout.js";
-import { fieldLifetimes } from "../../layout/lifetimes.js";
+import { fieldLifetimes } from "../../layout/layout.js";
 import type { Lending, LentNames } from "../../layout/origins.js";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";

@@ -1,7 +1,6 @@
 import { is, type uint32 } from "@platform/core";
 import {
     Binary,
-    ByteRange,
     Choice,
     type Expression,
     Invoke,
@@ -44,7 +43,7 @@ export function strength(row: Expression): uint32 {
     if (is<Invoke>(row)) {
         return accessStrength;
     }
-    if (is<Take | Member | Subscript | ByteRange | Load>(row)) {
+    if (is<Take | Member | Subscript | Load>(row)) {
         return accessStrength;
     }
     if (is<Named>(row)) {

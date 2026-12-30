@@ -10,11 +10,11 @@ import {
     Suspension,
     Use,
 } from "@program/targets/control/events";
-import { Error, type ImplicitlyCopyable, type borrow, is, type mut } from "@platform/core";
+import { Error, type ImplicitlyCopyable, type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import { ReturnValue, Sequence, type StatementKind } from "@core/bodies/statements";
 import type { Source } from "../frame/source.js";
-import type { StatementRef } from "@core/bodies/structure";
+import { Point, type StatementRef } from "@core/bodies/structure";
 import { continues, unchanged } from "./exits.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { eventAt, outcomesAt, written } from "../frame/events.js";
@@ -38,6 +38,21 @@ export function residual(frame: mut<Frame>, page: Source, event: SharedEvent): v
     if (is<Path>(outcome)) {
         enterCleanup(frame, page, outcome.transfer, null);
     }
+}
+
+// Several ways end their own values at the end of the finalizer, and each of them goes on from there.
+export function endsPerWay(page: Source, event: SharedEvent): boolean {
+    if (!event.reachable) {
+        return false;
+    }
+    const groups = page.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const outcome: borrow<Outcome | null> = event.at(rowAt(groups, i).representative).completed;
+        if (!event.resumesWaiting && is<Path>(outcome) && !is<Point>(outcome.transfer.arrival)) {
+            return false;
+        }
+    }
+    return rowCount(groups) > 1;
 }
 
 export class FinalizedReturn implements ImplicitlyCopyable {

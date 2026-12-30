@@ -85,7 +85,7 @@ function onlyBreaks(frame: Frame, block: Block): boolean {
     if (block.count !== 1) {
         return false;
     }
-    const row: borrow<Statement> = frame.link.tree.statement(block, 0);
+    const row = frame.link.tree.statement(block, 0);
     return is<Jump>(row) && row.same(jumpBreak);
 }
 

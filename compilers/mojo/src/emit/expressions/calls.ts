@@ -44,6 +44,7 @@ import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { BindingRef } from "@core/bodies/structure";
 import { Literal, Read } from "@core/bodies/expressions";
 import { TextConstant } from "@core/storage/constant";
+import { Binding } from "../../tree/binding.js";
 import { Variable } from "../../tree/statement.js";
 
 export class PreparedCall implements ImplicitlyCopyable {

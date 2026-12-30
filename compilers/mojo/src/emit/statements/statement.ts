@@ -477,8 +477,8 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
     const again = frame.body.canSuspend || continued(frame, id);
     if ((step === null && !post) || !again) {
         frame.begin();
-        const condition =
-            test === null || post ? null : testLoop(reading, frame, test, node.exhausted, !frame.body.canSuspend);
+        const native = !frame.body.canSuspend;
+        const condition = test === null || post ? null : testLoop(reading, frame, test, node.exhausted, native);
         freshPrefix(frame);
         writeStatement(reading, frame, node.body);
         complete(reading, frame, node.onContinue);
