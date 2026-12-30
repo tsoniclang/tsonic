@@ -3,7 +3,7 @@ class Box {
     constructor(n: int32) { this.n = n; }
 }
 
-function value(input: borrow<int32 | Box>): int32 {
+function value(input: int32 | Box): int32 {
     return is<int32>(input) ? input : input.n;
 }
 

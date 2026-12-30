@@ -141,12 +141,4 @@ export class Context {
         const set = scalarChoices(this.headers.types(), this.declared(type));
         return set !== null && (!numeric || set.numeric());
     }
-
-    constant(id: DeclarationId): TypeId | null {
-        const term = this.headers.term(id);
-        if (term === null || this.application === null || this.bindings.associated(id) === null) {
-            return term;
-        }
-        return this.headers.types().calculations.answer(term);
-    }
 }

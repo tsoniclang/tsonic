@@ -1,4 +1,4 @@
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { rowAt, appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { Arena } from "../../base/identity/arena.js";
@@ -126,6 +126,9 @@ export class Calculations {
     private counts: Uint32Vector;
     private sites: PairIndex;
     private answers: PairIndex;
+    private origins: PairIndex;
+    resolving: boolean;
+    blocked: Request | null;
 
     constructor() {
         this.pending = createList<Request>();
@@ -135,6 +138,18 @@ export class Calculations {
         this.counts = new Uint32Vector(0xffff_ffff);
         this.sites = new PairIndex();
         this.answers = new PairIndex();
+        this.origins = new PairIndex();
+        this.resolving = false;
+        this.blocked = null;
+    }
+
+    // The node identifies the initializer path. It does not key a value.
+    locate(this: mut<Calculations>, term: TypeId, node: NodeId): void {
+        this.origins.insert(term.position, 0, node.position);
+    }
+    origin(term: TypeId): NodeId | null {
+        const position = this.origins.lookup(term.position, 0);
+        return position === null ? null : new Id<Node>(position);
     }
 
     request(this: mut<Calculations>, use: Request): void {

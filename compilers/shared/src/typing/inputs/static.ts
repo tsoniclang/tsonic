@@ -20,6 +20,7 @@ import { kindBoolean, kindUnion, staticKind } from "../../types/domains/domains.
 import type { Types } from "../../types/formation/formation.js";
 import {
     StaticCalculation,
+    StaticValue,
     SelectedCall,
     type CalculationOp,
     type TypeId,
@@ -127,7 +128,7 @@ class CalculationTerms {
             for (let i: uint32 = 0; i < meaning.count; i += 1) {
                 operands.append(rows.argument(meaning.first, i));
             }
-            return new SelectedCall(call.declaration, call.owner, call.actuals);
+            return new SelectedCall(call.declaration, call.owner, call.actuals, null);
         }
         if (is<Required>(meaning)) {
             operands.append(meaning.operand);
@@ -207,6 +208,25 @@ export function demand(context: mut<Context>, node: NodeId, term: TypeId): void 
     types.calculations.request(new CalculationRequest(term, environment, node, site));
 }
 
+// Both argument and expression reads use the projected identity.
+export function associated(context: mut<Context>, node: NodeId, term: TypeId, reports: mut<Reports>): TypeId | null {
+    const environment = context.application;
+    const site = context.bindings.memberSite(node) ?? node;
+    context.headers.editTypes().calculations.locate(term, site);
+    const projected =
+        environment === null
+            ? term
+            : context.headers.project(environment, term, reports, context.bindings.syntax().span(node));
+    if (projected === null) {
+        return null;
+    }
+    const known = context.headers.types().calculations.answer(projected) ?? projected;
+    if (!is<StaticValue>(context.headers.types().at(known).shape)) {
+        demand(context, node, projected);
+    }
+    return known;
+}
+
 export function checkedTerm(context: mut<Context>, rows: TypedRows, root: ExpressionId): TypeId | null {
     let terms = new CalculationTerms();
     return terms.run(context, rows, root);
@@ -238,6 +258,9 @@ export function remember(
     }
     const type = rows.locals.at(local).type;
     const term = termOf(context, rows, type, node, id);
+    if (term !== null && is<Required>(rows.expressions.at(id).meaning) && context.bindings.inputLocal(node)) {
+        demand(context, rows.expressions.at(id).node, term);
+    }
     if (term === null && !rows.known.settled(id)) {
         return;
     }
@@ -354,7 +377,7 @@ function originalTerm(context: Context, site: NodeId): TypeId | null {
     }
     const source = context.bindings.inputSource(site);
     if (is<ConstantValue>(source)) {
-        return context.constant(source.owner);
+        return context.headers.term(source.owner);
     }
     if (is<LocalValue>(source)) {
         const fact = context.flow.staticFact(source.site);
@@ -381,7 +404,7 @@ export function staticGrades(context: Context, list: NodeId, actuals: TypeRange,
     }
 }
 
-function value(context: Context, site: NodeId, binder: NodeId | null, reports: mut<Reports>): TypeId | null {
+function value(context: mut<Context>, site: NodeId, binder: NodeId | null, reports: mut<Reports>): TypeId | null {
     const syntax = context.bindings.syntax();
     if (context.bindings.computedExtent(site)) {
         if (context.headers.learned(site) === null && unavailable(context, site, site, reports)) {
@@ -391,7 +414,11 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
     }
     const source = context.bindings.inputSource(site);
     if (is<ConstantValue>(source)) {
-        return originalTerm(context, site);
+        const term = originalTerm(context, site);
+        if (term === null || context.bindings.associated(source.owner) === null) {
+            return term;
+        }
+        return associated(context, site, term, reports);
     }
     if (is<LocalValue>(source)) {
         const data = syntax.production(source.site);

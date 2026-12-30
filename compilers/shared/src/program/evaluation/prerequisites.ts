@@ -3,7 +3,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { issueKIND03 } from "../../diagnostics/codes.js";
+import { issueCONST03, issueKIND03 } from "../../diagnostics/codes.js";
 import { chargeDependency } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports, TrialFindings } from "../../diagnostics/reports.js";
@@ -336,8 +336,9 @@ export class Order {
             this.inputs.keep(id, move(source));
         } else {
             const receiver = headers.typeAt(bindings.definition(owner));
-            const operation = new SelectedCall(id, receiver, noArguments);
+            const operation = new SelectedCall(id, receiver, noArguments, "");
             const term = headers.editTypes().computation(new StaticCalculation(operation, noArguments, type));
+            headers.editTypes().calculations.locate(term, bindings.definition(id));
             headers.answer(id, term);
         }
         if (bindings.isPattern(id)) {
@@ -757,6 +758,10 @@ export class Order {
             if (!this.run(bindings, tasks, step, reports) || reports.hasErrors()) {
                 return false;
             }
+            if (!step.answered(tasks.view())) {
+                reports.report(Finding.plain(issueCONST03, request.site, null));
+                return false;
+            }
         }
     }
 
@@ -778,7 +783,22 @@ export class Order {
             }
             const marks = this.marks();
             const entering = this.path.enter(new Entry(depth, next, marks));
+            tasks.editTypes().calculations.resolving = true;
             const done = this.step(bindings, tasks, next, entering, reports);
+            tasks.editTypes().calculations.resolving = false;
+            const dependency = tasks.types().calculations.blocked;
+            if (dependency !== null) {
+                tasks.editTypes().calculations.blocked = null;
+                reports.resume();
+                const question = Question.required(bindings, dependency);
+                if (this.answered.lookup(question.node.position, question.key()) !== null) {
+                    reports.report(Finding.plain(issueCONST03, dependency.site, null));
+                    return false;
+                }
+                appendRow<Step>(this.work, question);
+                appendRow<Step>(this.work, new NeedType(question.node, question.owner));
+                continue;
+            }
             if (!done && !this.recovered(tasks, reports)) {
                 return false;
             }

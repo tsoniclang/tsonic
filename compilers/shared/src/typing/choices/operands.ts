@@ -88,7 +88,7 @@ import { refusedValue } from "../calls/externals.js";
 import { AwaitSite } from "../resources/suspension.js";
 import { Selected } from "../rows/targets.js";
 import { noArguments, StaticValue, type TypeRow } from "../../types/rows/type-rows.js";
-import { decisive, demand } from "../inputs/static.js";
+import { associated, decisive } from "../inputs/static.js";
 import { CallableHeader, ClassHeader, ConstantHeader } from "../../signatures/types/publication.js";
 import { typeParameterCount } from "../../names/bindings/inputs.js";
 import {
@@ -352,20 +352,14 @@ export class Request implements ImplicitlyCopyable {
             if (context.bindings.memberSite(this.node) === null) {
                 return rows.expression(this.node, type, new StaticRead(term, definition));
             }
-            const environment = context.application;
-            const projected =
-                environment === null
-                    ? term
-                    : context.headers.project(environment, term, reports, context.bindings.syntax().span(this.node));
-            if (projected === null) {
+            const known = associated(context, this.node, term, reports);
+            if (known === null) {
                 return faulty(context, rows, this.node);
             }
-            const known = context.headers.types().calculations.answer(projected) ?? projected;
             if (is<StaticValue>(context.headers.types().at(known).shape)) {
                 return rows.expression(this.node, type, context.headers.types().staticValue(known));
             }
-            demand(context, this.node, projected);
-            return rows.expression(this.node, type, new StaticRead(projected, definition));
+            return rows.expression(this.node, type, new StaticRead(known, definition));
         }
         const position = context.headers.module(value.owner);
         if (position === null) {

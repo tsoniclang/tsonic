@@ -244,6 +244,10 @@ export function request(
         traces.drop(headers, reports);
         return body;
     }
+    if (headers.types().calculations.blocked !== null) {
+        traces.drop(headers, reports);
+        return null;
+    }
     if (bindings.associated(id) !== null) {
         headers.rewindAnnotations(traces.annotations);
     }
@@ -355,6 +359,10 @@ export function check(
     if (is<Unresolved>(body)) {
         traces.drop(headers, reports);
         return body;
+    }
+    if (headers.types().calculations.blocked !== null) {
+        traces.drop(headers, reports);
+        return null;
     }
     traces.keep(headers, reports);
     return body === null ? null : new Source(id, move(body));

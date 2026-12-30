@@ -1,3 +1,6 @@
+import { Request } from "../rows/environments.js";
+import { fit } from "../formation/static.js";
+import { modeExact, NumericConversion } from "../domains/operators.js";
 import { StaticInput, ConditionInput, ConstructorInput } from "../formation/bounds.js";
 import {
     Application,
@@ -273,6 +276,9 @@ export class Images {
         if (is<StaticCalculation>(shape)) {
             const operands = types.list(this.items);
             const op = shape.operation;
+            if (is<NumericConversion>(op) && op.policy.same(modeExact)) {
+                return fit(types, this.items.at(0), shape.domain, site, reports);
+            }
             let operation = op;
             if (is<SelectedCall>(op)) {
                 const receiver = op.self === null ? null : mapped(this.cache, scope, op.self);
@@ -281,10 +287,25 @@ export class Images {
                     this.items.append(mapped(this.cache, scope, types.argument(op.actuals, i)));
                 }
                 const actuals = types.list(this.items);
-                operation = new SelectedCall(op.target, receiver, actuals);
+                operation = new SelectedCall(op.target, receiver, actuals, op.selection);
             }
             const result = types.computation(new StaticCalculation(operation, operands, shape.domain));
-            return types.calculations.answer(result) ?? result;
+            const answer = types.calculations.answer(result);
+            if (answer !== null) {
+                return answer;
+            }
+            if (is<SelectedCall>(operation) && operation.self !== null && operation.selection !== null) {
+                const origin = types.calculations.origin(type);
+                if (origin !== null) {
+                    types.calculations.locate(result, origin);
+                    if (types.calculations.resolving && !types.open(result) && reports.suspend()) {
+                        const receiver = types.receiverEnvironment(operation.self);
+                        types.calculations.blocked = new Request(result, receiver, origin, site);
+                        return null;
+                    }
+                }
+            }
+            return result;
         }
         return assembledType(types, type, this.items, reports, site);
     }

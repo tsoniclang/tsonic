@@ -372,7 +372,9 @@ export class Types {
             const start = this.word(0, 0);
             const target = this.word(start, op.target.position);
             const receiver = this.word(target, op.self === null ? 0 : op.self.position + 1);
-            return this.word(receiver, op.actuals.domain);
+            const application = this.word(receiver, op.actuals.domain);
+            const path = op.selection === null ? 0 : this.textKey(op.selection) + 1;
+            return this.word(application, path);
         }
         if (is<NumericOperation>(op)) {
             const start = this.word(0, 1);

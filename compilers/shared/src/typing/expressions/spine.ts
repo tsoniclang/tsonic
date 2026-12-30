@@ -1,3 +1,4 @@
+import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -37,8 +38,8 @@ import {
 } from "../../syntax/tokens/operation-roles.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
-import { kindFloat64, kindInt32, kindNever, kindUInt32 } from "../../types/domains/domains.js";
-import { noArguments, StaticCalculation, SelectedCall, type TypeId } from "../../types/rows/type-rows.js";
+import { kindFloat64, kindInt32, kindNever, kindUInt32, staticKind } from "../../types/domains/domains.js";
+import { noArguments, StaticCalculation, StaticValue, SelectedCall, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { Subscript } from "../collections/arrays.js";
 import { noteFunction } from "../closures/callables.js";
@@ -96,7 +97,7 @@ import { LiteralInput, writtenNumber } from "../values/literals.js";
 import { waitingArrow } from "../calls/waiting.js";
 import { Operands, Request } from "../choices/operands.js";
 import { binaryOperator, secondType } from "../values/operators.js";
-import { checkedTerm, demand, decisive, recall } from "../inputs/static.js";
+import { associated, checkedTerm, demand, decisive, recall } from "../inputs/static.js";
 import { gathered, RecordSite } from "./records.js";
 import { Calls } from "./calling.js";
 
@@ -417,6 +418,22 @@ class Spine {
         reports: mut<Reports>,
     ): void {
         const node = request.node;
+        // A compound member is an ordinary required initializer. Only a
+        // complete scalar selection can serve as a static argument.
+        const site = context.bindings.memberSite(node);
+        if (site !== null) {
+            const data = context.bindings.syntax().production(site);
+            const owner = context.bindings.memberAt(site);
+            if (is<ModuleConstant>(data) && owner !== null) {
+                const term = context.headers.term(owner);
+                const domain = term === null ? null : context.headers.types().staticDomain(term);
+                if (domain !== null && !staticKind(context.headers.types().kind(domain))) {
+                    this.calls.stack.push(new Require(site, rows.expressions.count(), null));
+                    this.calls.stack.push(new Request(data.value.of(site), domain, false));
+                    return;
+                }
+            }
+        }
         const name = request.leaf(context, rows, reports);
         if (
             context.bindings.computedExtent(node) &&
@@ -772,22 +789,16 @@ function selectedField(
         const type = rows.expressions.at(field).type;
         if (owner !== null && member !== null) {
             const receiver = context.headers.typeAt(context.bindings.definition(owner));
-            const operation = new SelectedCall(member, receiver, noArguments);
+            const operation = new SelectedCall(member, receiver, noArguments, context.bindings.memberPath(node));
             const template = context.headers
                 .editTypes()
                 .computation(new StaticCalculation(operation, noArguments, type));
-            const environment = context.application;
-            const term =
-                environment === null
-                    ? template
-                    : context.headers.project(environment, template, reports, context.bindings.syntax().span(node));
+            const term = associated(context, node, template, reports);
             if (term === null) {
                 return faulty(context, rows, node);
             }
-            demand(context, node, term);
-            const answer = context.headers.types().calculations.answer(term);
-            if (answer !== null) {
-                return rows.expression(node, type, context.headers.types().staticValue(answer));
+            if (is<StaticValue>(context.headers.types().at(term).shape)) {
+                return rows.expression(node, type, context.headers.types().staticValue(term));
             }
             return rows.expression(node, type, new StaticRead(term, site));
         }

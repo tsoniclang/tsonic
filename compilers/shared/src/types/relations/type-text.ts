@@ -271,6 +271,10 @@ export class TypeWriter<S extends TypeSource> {
                 this.text(".");
             }
             this.text(source.nameOf(op.target));
+            if (op.selection !== null) {
+                this.text(op.selection);
+                return;
+            }
             if (op.actuals.count !== 0) {
                 this.text("<");
                 this.terms(source, op.actuals, ", ");

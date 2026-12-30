@@ -636,8 +636,13 @@ export class HeaderTasks {
         }
         const domain = this.inputDomain(input);
         const receiver = this.signatures.annotations.get(bindings.definition(owner));
-        const operation = new SelectedCall(need.constant, receiver, noArguments);
-        return domain === null ? null : this.table.computation(new StaticCalculation(operation, noArguments, domain));
+        const operation = new SelectedCall(need.constant, receiver, noArguments, bindings.memberPath(need.site));
+        if (domain === null) {
+            return null;
+        }
+        const term = this.table.computation(new StaticCalculation(operation, noArguments, domain));
+        this.table.calculations.locate(term, bindings.memberSite(need.site) ?? need.site);
+        return term;
     }
 
     private acceptConstant(

@@ -1,4 +1,4 @@
-import { kindBoolean, kindRecord } from "../../types/domains/domains.js";
+import { staticKind, kindRecord } from "../../types/domains/domains.js";
 import { issueLOAN01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -124,7 +124,7 @@ export function declare(
     const mutable = data.role.same(localLet) && !mode.read();
     let input = expression;
     const kind = context.headers.types().kind(value.type);
-    const implicit = kind.same(kindRecord) || (!context.asked && (kind.numeric() || kind.same(kindBoolean)));
+    const implicit = kind.same(kindRecord) || (!context.asked && (kind.numeric() || staticKind(kind)));
     if (
         implicit &&
         !mutable &&
