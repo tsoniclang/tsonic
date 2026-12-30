@@ -1,4 +1,7 @@
 /** [lld]
+ * A binary requirement has two ordinary read operands, including the interface
+ * subject. A class supplies a public static method at one operand. Check the
+ * result only after selection. Access and iteration requirements use receivers.
  * Data and work: Rename binder domains, detect duplicates and validate operator slots
  * Retain the matching read declaration of each mutable projection in the same binder order.
  * Excludes: ranking candidates

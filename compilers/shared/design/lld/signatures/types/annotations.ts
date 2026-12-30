@@ -1,6 +1,10 @@
 /** [lld]
  * Data and work: Form annotations from resolved sites under an owner, receiver and allowed role
  * Excludes: inferring a call
+ * Resolve interface defaults under their own self. At a claim, this self denotes
+ * the subject. A binary result formal is loanless both in the interface and
+ * where the corresponding result is promised. Derive that fact from the resolved
+ * slot, not from a list of interface names. Do not extend it to other arguments.
  * Construct alias equations under the lexical domain of each row. Check both arms for names, types,
  * kinds and legal captures. Register only an application at a use. Collect deferred bound, reduction
  * and evaluation dependencies for headers, without inspecting suppliers here.
