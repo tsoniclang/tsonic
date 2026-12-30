@@ -23,9 +23,8 @@ function dequeProgram(text) {
         id: "boundary#Deque",
         name: "Deque",
         text: "export declare class Deque<T>",
-        facts: { category: "owner", release: "platform", types: [{ takes: "any" }] },
+        facts: { category: "owner", release: "platform", types: [{ takes: "any", storage: "stored" }] },
         members: [
-            { id: "boundary#Deque.items", text: "private items: T[];", facts: {} },
             { id: "boundary#Deque.constructor", text: "constructor();", facts },
             {
                 id: "boundary#Deque.push",
