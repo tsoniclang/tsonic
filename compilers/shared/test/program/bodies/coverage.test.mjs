@@ -43,6 +43,7 @@ import {
     operandDuties,
     repeatedTest,
     inputConversions,
+    sharedAlternatives,
     decidedTests,
     emptyArms,
     retainedPart,
@@ -196,6 +197,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
         inferredCalls(api),
     );
     await context.test("observation sites split only the calls that need a narrower proof", () => distinctCalls(api));
+    await context.test("a shared field and its place have the same physical arms", () => sharedAlternatives(api));
     await context.test("specialized tests retain only live decisions", () => decidedTests(api));
     await context.test("an empty arm returns to the common completion with its cleanup", () => emptyArms(api));
     await context.test("release just the saved element of a retained list", () => retainedPart(api));

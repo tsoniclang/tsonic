@@ -274,6 +274,41 @@ export function inputConversions(api) {
     assert.equal(api.publicationIssue(assembly), null);
 }
 
+export function sharedAlternatives(api) {
+    const types = `
+        type Score = { score: int32 };
+        type Player = { first: boolean; score: int32 };
+        function points<T>(x: T): int32 { if (has<Score>(x)) return x.score; return 0; }
+    `;
+    for (const [type, count] of [
+        ["int32", 0],
+        ["Score | null", 1],
+        ["Score | Player | null", 2],
+    ]) {
+        const source = types + `export function read(x: ${type}): int32 { return points<${type}>(x); }`;
+        const selected = selection(api, { library: true, source }, "read");
+        const body = api.textBody(selected, "points", null);
+        const fields = body.rows.expressions.filter(
+            row =>
+                row.reachable &&
+                api.variantExpression(row.kind) === "Projection" &&
+                row.kind.value.part.value.name === "score",
+        );
+        assert.equal(fields.length, count === 0 ? 0 : 1, type);
+        if (count === 0) {
+            continue;
+        }
+        const field = fields[0];
+        const part = field.kind.value.part.value;
+        assert.equal(part.members.length, count, type);
+        assert.ok(
+            part.members.every(member => member.field !== null),
+            type,
+        );
+        assert.deepEqual(part, field.place.path.at(-1).value, type);
+    }
+}
+
 export function decidedTests(api) {
     for (const hit of [true, false]) {
         const argument = hit ? "{ a: 1 }" : "1";
