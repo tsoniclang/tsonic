@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { selection } from "../readings.mjs";
 
 export function inputReplacement(api) {
@@ -368,6 +369,55 @@ export function syntheticActivation(api) {
             plan.entries.some(entry => entry.changes.some(change => !change.value)),
             "clear on exhaustion",
         );
+    }
+}
+
+export function displacedStorage(api) {
+    const source = readFileSync(
+        new URL("../../../cases/corpus/interfaces/mutable-place/store-through-loan.ts", import.meta.url),
+        "utf8",
+    );
+    const duties = plan =>
+        [
+            ...plan.generals.flatMap(g => g.steps.map(step => step.value.work)),
+            ...plan.regions.flatMap(r => (r?.form.value.ends ?? []).map(item => item.work)),
+        ].filter(Boolean);
+    const ends = plan =>
+        duties(plan)
+            .filter(work => api.variantWork(work) === "EndValue" && work.value.storageOnly)
+            .map(work => work.value);
+    const path = end => end.value.path.map(part => api.variantComponent(part));
+    for (const [entry, name, parts] of [
+        ["direct", "direct", []],
+        ["field", "field", ["FieldPath"]],
+        ["loan", "loan", ["Deref"]],
+        ["field", "input", ["Deref", "FieldPath"]],
+    ]) {
+        const selected = selection(api, { library: true, source }, entry);
+        const body = api.textBody(selected, name, null);
+        const full = api.textFullCleanup(body);
+        const original = api.textCleanup(body);
+        let type;
+        if (parts.length === 0) {
+            const release = duties(full).find(work => api.variantWork(work) === "ReleaseStorage");
+            assert.ok(release, name);
+            type = api.textBinding(body, release.value.binding.position).type.position;
+        } else {
+            const matching = ends(full).filter(end => path(end).length === parts.length);
+            assert.deepEqual(matching.map(path), [parts], name);
+            type = matching[0].type.position;
+        }
+        const size = 2 + Math.max(type, ...ends(full).map(end => end.type.position));
+        assert.deepEqual(api.textLoanCleanup(body, size, null), original, name);
+        assert.deepEqual(api.textLoanCleanup(body, size, size - 1), original, name);
+        const projected = api.textLoanCleanup(body, size, type);
+        if (!parts.includes("Deref")) {
+            assert.deepEqual(projected, original, name);
+        } else {
+            assert.deepEqual(ends(original), [], name);
+            assert.deepEqual(ends(projected).map(path), [parts], name);
+            assert.ok(!duties(projected).some(work => api.variantWork(work) === "ReleaseStorage"), name);
+        }
     }
 }
 

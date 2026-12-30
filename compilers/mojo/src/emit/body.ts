@@ -33,7 +33,7 @@ export function writeBody(
     const suspended = needsFrame(body);
     let storage = homes(link, body);
     const kept = retained(body, storage);
-    const cleanup = projectCleanup(body, kept);
+    const cleanup = projectCleanup(body, kept, link.layout.releasing.needsPlan);
     guardFlagged(link, body, cleanup, storage);
     let order = orderOf(body);
     guardJumps(link, body, order, storage);

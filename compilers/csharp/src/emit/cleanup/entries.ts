@@ -40,7 +40,7 @@ import { constantOperand } from "../values/constant.js";
 import { suffix } from "./ordered.js";
 
 export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
-    return body.cleanup(retained(homes));
+    return body.cleanup(retained(homes), null);
 }
 
 export function enterCleanup(

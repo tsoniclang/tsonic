@@ -41,6 +41,7 @@ import {
     type Component,
     Context,
     Departure,
+    Deref,
     EntryKey,
     Guard,
     Location,
@@ -124,19 +125,40 @@ function installation(value: InstallValue | null): InstallValue | null {
     return new InstallValue(location(value.destination), value.source, value.at, value.frameOccupancy);
 }
 
-function retained(work: Work, keep: Uint32Vector | null): boolean {
+class Retention {
+    readonly bindings: borrow<Uint32Vector, bindings>;
+    readonly through: borrow<Uint32Vector | null, through>;
+
+    constructor(bindings: Uint32Vector, through: Uint32Vector | null) {
+        this.bindings = bindings;
+        this.through = through;
+    }
+}
+
+function retained(work: Work, keep: Retention | null): boolean {
     if (keep === null) {
         return true;
     }
     if (is<ReleaseStorage>(work)) {
-        return keep.at(work.binding.position) !== 0;
+        return keep.bindings.at(work.binding.position) !== 0;
     }
     if (is<EndValue>(work) && work.storageOnly) {
         const root = work.value.root;
         if (!is<BindingRef>(root)) {
             throw new Error("Physical end has no binding");
         }
-        return keep.at(root.position) !== 0;
+        if (keep.bindings.at(root.position) !== 0) {
+            return true;
+        }
+        const through: borrow<Uint32Vector | null> = keep.through;
+        if (through !== null && through.at(work.type.position) !== 0) {
+            for (let i: uint32 = 0; i < rowCount(work.value.path); i += 1) {
+                if (is<Deref>(rowAt(work.value.path, i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
     return true;
 }
@@ -148,7 +170,7 @@ class Suffixes {
     readonly positions: Uint32Vector;
     readonly count: uint32;
 
-    constructor(plan: General, keep: Uint32Vector | null) {
+    constructor(plan: General, keep: Retention | null) {
         const n = rowCount(plan.steps);
         let target = new Uint32Vector(n);
         let positions = zeros(n);
@@ -402,7 +424,7 @@ class Layout {
     sequence: Order | null;
     general: GeneralRef | null;
 
-    constructor(all: Cleanup, ref: GeneralRef, keep: Uint32Vector | null, lexical: boolean) {
+    constructor(all: Cleanup, ref: GeneralRef, keep: Retention | null, lexical: boolean) {
         const plan = rowAt(all.generals, ref.position);
         const suffix = new Suffixes(plan, keep);
         const sequence = lexical ? commonOrder(all, ref, suffix.target) : null;
@@ -474,7 +496,7 @@ function scopes(all: Cleanup): Uint32Vector {
     return move(lexical);
 }
 
-function layouts(all: Cleanup, keep: Uint32Vector | null): List<Layout> {
+function layouts(all: Cleanup, keep: Retention | null): List<Layout> {
     const lexical = scopes(all);
     let result = createList<Layout>();
     for (let i: uint32 = 0; i < rowCount(all.generals); i += 1) {
@@ -503,7 +525,7 @@ function layouts(all: Cleanup, keep: Uint32Vector | null): List<Layout> {
     return move(result);
 }
 
-function required(all: Cleanup, plans: List<Layout>, keep: Uint32Vector | null): Guards {
+function required(all: Cleanup, plans: List<Layout>, keep: Retention | null): Guards {
     let guards = new Guards();
     for (let i: uint32 = 0; i < rowCount(all.generals); i += 1) {
         const plan = rowAt(all.generals, i);
@@ -551,7 +573,7 @@ class Prefix {
     readonly count: uint32;
     readonly failing: uint32 | null;
 
-    constructor(order: Ordered, keep: Uint32Vector | null) {
+    constructor(order: Ordered, keep: Retention | null) {
         let counts = new Uint32Vector(rowCount(order.ends));
         let count: uint32 = 0;
         let failing: uint32 | null = null;
@@ -616,12 +638,7 @@ class Projection {
     private readonly prefixes: List<Prefix | null>;
     private readonly acquisitions: borrow<List<Enter | Point | null>, acquisitions>;
 
-    constructor(
-        all: Cleanup,
-        plans: List<Layout>,
-        keep: Uint32Vector | null,
-        acquisitions: List<Enter | Point | null>,
-    ) {
+    constructor(all: Cleanup, plans: List<Layout>, keep: Retention | null, acquisitions: List<Enter | Point | null>) {
         this.acquisitions = acquisitions;
         let prefixes = createList<Prefix | null>();
         for (let i: uint32 = 0; i < rowCount(all.regions); i += 1) {
@@ -825,8 +842,8 @@ export class CleanupPlan {
         this.acquisitions = move(acquisitions);
     }
 
-    project(retained: List<BindingRef>): Cleanup {
-        let keep = zeros(rowCount(this.acquisitions));
+    project(retained: List<BindingRef>, through: Uint32Vector | null): Cleanup {
+        let bindings = zeros(rowCount(this.acquisitions));
         let count: uint32 = 0;
         for (let i: uint32 = 0; i < rowCount(retained); i += 1) {
             const id = rowAt(retained, i);
@@ -837,14 +854,15 @@ export class CleanupPlan {
             ) {
                 throw new Error("Retained binding outside this body");
             }
-            if (keep.at(id.position) === 0) {
+            if (bindings.at(id.position) === 0) {
                 count += 1;
-                keep.replace(id.position, 1);
+                bindings.replace(id.position, 1);
             }
         }
         if (count === rowCount(this.acquisitions)) {
             return new Projection(this.all, this.unfiltered, null, this.acquisitions).build();
         }
+        const keep = new Retention(bindings, through);
         const plans = layouts(this.all, keep);
         return new Projection(this.all, plans, keep, this.acquisitions).build();
     }

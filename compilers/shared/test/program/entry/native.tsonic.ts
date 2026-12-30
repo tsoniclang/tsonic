@@ -507,7 +507,7 @@ export function endsOf(assembly: mut<Assembly>, number: uint32, name: string): s
         throw new Error("Expected a selected entry");
     }
     const body = selection.body(number, new Host());
-    const plan = body.cleanup(createList<BindingRef>());
+    const plan = body.cleanup(createList<BindingRef>(), null);
     let result = createText();
     for (let i: uint32 = 0; i < rowCount(plan.regions); i += 1) {
         const region = rowAt(plan.regions, i);
