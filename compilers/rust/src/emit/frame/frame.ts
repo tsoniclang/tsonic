@@ -148,14 +148,21 @@ export class Frame {
         }
         return new Id<Binding>(this.first + id.position);
     }
+    // How the checked program holds the value at this name. Null for a name of the writer.
+    private heldMode(page: Source, name: Id<Binding>): PassingMode | null {
+        const index = name.position - this.first;
+        const named = name.position >= this.first && index < rowCount(this.storage);
+        return named ? rowAt(page.body.bindings, index).mode : null;
+    }
     // Whether the checked program holds a shared loan at this name.
     lentRead(page: Source, name: Id<Binding>): boolean {
-        const index = name.position - this.first;
-        return (
-            name.position >= this.first &&
-            index < rowCount(this.storage) &&
-            rowAt(page.body.bindings, index).mode.read()
-        );
+        const mode = this.heldMode(page, name);
+        return mode !== null && mode.read();
+    }
+    // Rust moves a changing loan where it copies a shared one.
+    lentChange(page: Source, name: Id<Binding>): boolean {
+        const mode = this.heldMode(page, name);
+        return mode !== null && mode.mutable();
     }
     expression(this: mut<Frame>, value: Expression): ExpressionId {
         return this.tree.expressions.add(value);

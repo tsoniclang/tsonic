@@ -67,6 +67,19 @@ function emptyReceiver(page: Source, type: TypeId): boolean {
     );
 }
 
+// The receiver and its separate fields become options: a way reaches this place with only some of them.
+export function markReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
+    const whole = frame.name(receiver);
+    frame.tree.markMixed(whole);
+    const fields = page.program.fieldsOf(page.body.binding(receiver).type);
+    if (fields !== null) {
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const part = frame.part(receiver, i);
+            frame.tree.markMixed(part);
+        }
+    }
+}
+
 export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: boolean): void {
     const form = page.body.form;
     if (!is<ConstructorBody>(form)) {
@@ -78,14 +91,7 @@ export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: b
         return;
     }
     if (conditional) {
-        frame.tree.markMixed(target);
-        const fields = page.program.fieldsOf(page.body.binding(form.receiver).type);
-        if (fields !== null) {
-            for (let i: uint32 = 0; i < fields.count; i += 1) {
-                const part = frame.part(form.receiver, i);
-                frame.tree.markMixed(part);
-            }
-        }
+        markReceiver(frame, page, form.receiver);
     }
     const value = completeReceiver(frame, page, form.receiver);
     let assignment = new Assign(target, value);

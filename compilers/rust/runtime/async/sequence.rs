@@ -11,7 +11,7 @@ use std::task::{Context, Poll, Waker};
 
 #[path = "traversal.rs"]
 mod traversal;
-pub use traversal::{Cursor, cursor, Direct, Round, Sequence, Walk, prepare, relay, walk};
+pub use traversal::{Cursor, Sequence, cursor};
 
 pub enum Advance<S, T> {
     Item(S, T),

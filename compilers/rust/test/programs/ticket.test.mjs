@@ -14,12 +14,14 @@ function ticketWriter() {
     });
 }
 
-function emit(api, assembly) {
+const imports = ["more", "check", "tick", "record"];
+
+function emit(api, assembly, names) {
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkClass(options, "Ticket", "crate::provider::Ticket");
     const sites = api.externals(assembly.program);
-    for (const name of ["more", "check", "tick", "record", "endTicket"]) {
+    for (const name of names) {
         const site = sites.find(row => row.name === name);
         api.linkFunction(options, site.id, "crate::provider::" + name);
         api.linkValue(options, "direct");
@@ -103,8 +105,8 @@ pub fn ticket() -> Owned<HeldTicket> {
 
 test("the published Ticket body runs every observable departure on Rust", async () => {
     const api = await ticketWriter();
-    await run(emit(api, api.ticketAssembly()), client, plainInput);
-    await run(emit(api, api.failingTicketAssembly()), failing, heldInput);
+    await run(emit(api, api.ticketAssembly(), imports), client, plainInput);
+    await run(emit(api, api.failingTicketAssembly(), [...imports, "endTicket"]), failing, heldInput);
 });
 
 async function run(project, client, input) {

@@ -192,6 +192,11 @@ export class Tree {
             const value = row.value;
             return value === null || this.quiet(value);
         }
+        if (is<IfValue>(row)) {
+            const yes = row.yes;
+            const test = is<Variable>(this.expressionAt(row.test)) || this.quiet(row.test);
+            return row.present === null && yes !== null && test && this.quiet(yes) && this.quiet(row.no);
+        }
         if (is<ObjectValue>(row)) {
             return row.fields.count === 0 && !row.identity;
         }

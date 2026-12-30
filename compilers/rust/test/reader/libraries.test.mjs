@@ -500,7 +500,7 @@ export function main(): void {
         let facts = new Set<string>();
         for (const fact of item.facts) facts.insert(fact.name + "=" + fact.value);
         if (item.name === "missing" || item.name === "checked" || item.name === "wrong")
-            if (!item.link.unsafe || !facts.contains(item.name === "missing" ? "requires=required" : "requires=text") || !facts.contains("thread=any")) throw new Error("unsafe obligation of " + item.name);
+            if (item.link.unsafe !== (item.name !== "wrong") || !facts.contains(item.name === "missing" ? "requires=required" : "requires=text") || !facts.contains("thread=any")) throw new Error("unsafe obligation of " + item.name);
         if (item.name === "wrong") {
             if (!facts.contains("escapes=no")) throw new Error("raw premise");
             const optional = item.link.inputs[0].endsWith(" | null");

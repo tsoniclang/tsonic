@@ -1,4 +1,4 @@
-import { endCall, endTail, header, queueName, releaseHeader, StepOwner } from "./release/header.js";
+import { endCall, endStep, endTail, header, queueName, releaseHeader, StepOwner } from "./release/header.js";
 import { TaskStart } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { cleanupBody, descent, structureStep } from "./release/step.js";
@@ -341,9 +341,10 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
     if (row.end.walk) {
         header(out, new StepOwner(name, false, false), row.end.fails, executor, row.end.group);
         out.text(row.name);
-        out.text("::end(self, steps)");
-        out.depth -= 1;
-        out.line();
+        out.text("::end(self, ");
+        out.steps();
+        out.text(")");
+        endStep(out, false, executor, row.end.group);
     } else {
         releaseHeader(out, name, row.end.fails, executor, false);
         out.text(" ");
@@ -353,8 +354,9 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
         if (!row.end.fails) {
             out.text('.expect("infallible interface release")');
         }
+        out.text(" } }");
+        out.endExecutor();
     }
-    out.text(" } }");
 }
 
 export function sliceView(out: mut<Writer>, tree: Tree, row: SliceView): void {

@@ -546,7 +546,9 @@ export function bindValue(
         (source.elements.count === 0 ||
             ((kind.same(kindArray) || kind.same(kindList)) &&
                 coercedItem(page, page.program.types.argument(binding.type, 0))));
-    let initialized = new Hold(frame.name(id), value);
+    const changing = is<Variable>(source) && binding.mode.read() && frame.lentChange(page, source.name);
+    const held = changing ? frame.expression(new Address(frame.tree.dereference(value), false, true)) : value;
+    let initialized = new Hold(frame.name(id), held);
     initialized.authored = authored;
     if (vector || callable || none || contract || is<Filled>(source) || (is<IfValue>(source) && kind.same(kindUnion))) {
         initialized.annotation = frame.type(page, id);

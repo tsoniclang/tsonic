@@ -499,30 +499,6 @@ export class Grow implements ImplicitlyCopyable {
     }
 }
 
-export const pinTask: uint32 = 2;
-export const pinSequence: uint32 = 3;
-export const pinAsyncSequence: uint32 = 4;
-export const directSequence: uint32 = 5;
-// A running producer takes the inputs directly. The request form either
-// stores a local future or owns a sequence with an independent frame.
-export const runningLocal: uint32 = 6;
-export const runningIndependent: uint32 = 7;
-export const immediateTask: uint32 = 8;
-
-export class PinnedFrame implements ImplicitlyCopyable {
-    readonly target: Id<Binding>;
-    readonly future: Id<Expression> | null;
-    readonly release: uint32;
-
-    readonly mode: uint32;
-    constructor(target: Id<Binding>, future: Id<Expression> | null, release: uint32, mode: uint32) {
-        this.mode = mode;
-        this.target = target;
-        this.future = future;
-        this.release = release;
-    }
-}
-
 export type Statement =
     | IndexGuard
     | PushItem
@@ -530,7 +506,6 @@ export type Statement =
     | JoinBlock
     | Match
     | Choice
-    | PinnedFrame
     | Grow
     | ReserveList
     | Offer

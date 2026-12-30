@@ -630,6 +630,6 @@ test("local and field appends reuse the prefix across completion edges", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Text::extend\(&mut output, &\*piece\);/);
-    assert.match(code, /Text::extend\(&mut this\.output, &\*piece\);/);
+    assert.match(code, /Text::extend\(&mut self\.output, &\*piece\);/);
     assert.doesNotMatch(code.slice(code.indexOf("pub fn localText"), code.indexOf("fn put(")), /Clone::clone/);
 });

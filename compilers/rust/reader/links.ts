@@ -232,13 +232,17 @@ export class Item {
         if (this.nativeFile) {
             return;
         }
-        if (!this.link.unsafe) {
+        let stated = this.link.unsafe;
+        let region = false;
+        for (const fact of this.facts) {
+            stated = stated || fact.name === "requires";
+            region = region || fact.name === "region";
+        }
+        if (!stated) {
             this.whole("requires", "nothing");
         }
-        for (const fact of this.facts) {
-            if (fact.name === "region") {
-                return;
-            }
+        if (region) {
+            return;
         }
         this.whole("reenters", this.closedFileOperation() ? "no" : "yes");
         this.whole("thread", "any");

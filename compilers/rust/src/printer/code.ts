@@ -515,8 +515,7 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
             out.text("match ");
         }
     } else if (is<Builtin>(row)) {
-        const path = out.direct ? (row.runningPath ?? row.path) : row.path;
-        out.text(path);
+        out.text(row.path);
     } else {
         routinePath(out, row.item);
     }
@@ -939,7 +938,7 @@ function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField |
             expression(out, tree, row.source);
             iteratorStep(out, row, name);
             expression(out, tree, row.body);
-            iteratorEnd(out, row);
+            iteratorEnd(out);
             return;
         }
         out.text("(");

@@ -97,7 +97,7 @@ import {
 } from "@program/targets/control/events";
 import { Evaluate, Hold } from "../../tree/statement.js";
 import { convertUnion, deliverUnion, readMember, storedView, test, widen } from "../values/union.js";
-import { lendArms, sameForm, view } from "../values/view.js";
+import { lendArms, lentFallback, sameForm, view } from "../values/view.js";
 import { zeroArray } from "../values/array.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -669,7 +669,8 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         proceed(frame, page, installed);
     }
     const present = frame.end();
-    const fallback = arm(frame, page, node.fallback, node.installs.no, id);
+    const other = arm(frame, page, node.fallback, node.installs.no, id);
+    const fallback = lentFallback(frame, page, consumer, node, other);
     frame.closeChoice();
     let choice = new IfValue(test, null, fallback);
     if (present.count !== 0) {

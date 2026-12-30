@@ -70,6 +70,7 @@ export class StepOwner implements ImplicitlyCopyable {
     }
 }
 
+// The body follows. Its caller ends with endStep, which knows whether the body used the work stack and the executor.
 export function header(
     out: mut<Writer>,
     owner: StepOwner,
@@ -96,13 +97,24 @@ export function header(
     }
     out.text("> for ");
     out.text(owner.tied && owner.lifetime ? concat(owner.name, "<'a>") : name);
-    out.text(" { fn step(#[allow(unused_mut)] mut self, steps: &mut tsonic_runtime::Steps<");
-    out.text(queue);
-    if (executor !== null) {
-        out.text(", &");
-        out.text(executor);
-    }
-    out.text(">) -> Result<(), tsonic_runtime::Failure> {");
+    out.text(" { fn step(#[allow(unused_mut)] mut self, ");
+    out.beginSteps();
     out.depth += 1;
     out.line();
+}
+
+export function endStep(out: mut<Writer>, tied: boolean, executor: string | null, group: uint32 | null): void {
+    out.depth -= 1;
+    out.line();
+    out.text("} }");
+    const queue = tied ? concat(queueName(group), "<'a>") : queueName(group);
+    out.endSteps(concat(stepsType(queue, executor), " {"));
+}
+
+export function stepsType(queue: string, executor: string | null): string {
+    const context = executor === null ? "" : concat(", &", executor);
+    return concat(
+        concat(": &mut tsonic_runtime::Steps<", queue),
+        concat(context, ">) -> Result<(), tsonic_runtime::Failure>"),
+    );
 }

@@ -72,7 +72,7 @@ import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { IdList } from "@base/identity/list";
 import { rawCall } from "../expressions/calls.js";
-import { location } from "../expressions/places.js";
+import { bindValue, location } from "../expressions/places.js";
 import { appendRow, rowAt, rowCount } from "@platform/list";
 import { type ExpressionId, FinalizerRoute, type Frame } from "../frame/frame.js";
 import { type CleanupInput, RangeCall, enterCleanup, entryBlock } from "../cleanup/entries.js";
@@ -109,8 +109,7 @@ export function depart(
         !is<Raise>(exit.pending.reason) &&
         !returningReceiver(page.body, exit.pending)
     ) {
-        const target = frame.name(payload);
-        frame.statement(new Hold(target, saved));
+        bindValue(frame, page, payload, saved, false);
         saved = null;
     } else if (!direct && payload === null && saved !== null && !is<ConstructorBody>(form)) {
         // A result without a value has no home. Its call still runs before the ends and the finalizers.
@@ -512,8 +511,7 @@ export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: 
     } else if (install !== null) {
         const payload = exit.transfer.pending.payload;
         if (value !== null && payload !== null && !returningReceiver(page.body, exit.transfer.pending)) {
-            const name = frame.name(payload);
-            frame.statement(new Hold(name, value));
+            bindValue(frame, page, payload, value, false);
             proceed(frame, page, install);
             if (splitSignal(frame, page, event, signalLeft, null)) {
                 return;

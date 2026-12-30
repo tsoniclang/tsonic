@@ -34,16 +34,18 @@ function transfer(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
         out.text(concat("unsafe { ", concat(first, ".read() }")));
     } else if (row.key === "pointer.write") {
         const value = input(tree, row, 1);
-        out.text("{ let value = ");
-        if (value.type.name === "&") {
-            out.text("*");
-        }
-        out.text(binding(tree, value.name));
-        out.text("; // SAFETY: the caller provides one aligned exclusive slot. The value is complete.");
+        const name = binding(tree, value.name);
+        out.text("// SAFETY: the caller provides one aligned exclusive slot. The value is one complete Plain element.");
         out.line();
         out.text("unsafe { ");
         out.text(first);
-        out.text(".write(value) } }");
+        // A Plain element is its bytes. A native struct need not be Copy for that.
+        out.text(
+            value.type.name === "&"
+                ? concat(".write(core::ptr::read(", concat(name, "))"))
+                : concat(".write(", concat(name, ")")),
+        );
+        out.text(" }");
     } else {
         throw new Error("Unknown runtime operation");
     }

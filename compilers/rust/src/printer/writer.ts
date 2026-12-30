@@ -8,11 +8,11 @@ export class Writer {
     private pieces: TextPieces;
     private suffix: TextPieces | null;
     private usesExecutor: boolean;
+    private usesSteps: boolean;
     authored: List<Authored>;
     lineNumber: uint32;
     depth: uint32;
     surface: boolean;
-    direct: boolean;
     ownsExecutor: boolean;
     inPrefix: boolean;
     // The body of a ready task ends in its label with the delivery itself.
@@ -23,10 +23,10 @@ export class Writer {
         this.pieces = createText();
         this.suffix = null;
         this.usesExecutor = false;
+        this.usesSteps = false;
         this.authored = createList<Authored>();
         this.lineNumber = 1;
         this.surface = false;
-        this.direct = false;
         this.ownsExecutor = false;
         this.inPrefix = false;
         this.inReady = false;
@@ -56,6 +56,31 @@ export class Writer {
             const body = finishText(this.suffix);
             this.suffix = null;
             appendText(this.pieces, this.usesExecutor ? "ts0_executor" : "_");
+            appendText(this.pieces, body);
+        }
+    }
+
+    // The work stack of a step. Its executor travels with it.
+    steps(this: mut<Writer>): void {
+        this.usesSteps = true;
+        this.text("steps");
+    }
+
+    beginSteps(this: mut<Writer>): void {
+        this.beginExecutor();
+        this.usesSteps = false;
+    }
+
+    // The type of the stack stands between its name and the body, so the names are known before both are written.
+    endSteps(this: mut<Writer>, type: string): void {
+        if (this.suffix !== null) {
+            const body = finishText(this.suffix);
+            this.suffix = null;
+            appendText(this.pieces, this.usesSteps || this.usesExecutor ? "steps" : "_");
+            appendText(this.pieces, type);
+            if (this.usesExecutor) {
+                appendText(this.pieces, " let ts0_executor = steps.executor();");
+            }
             appendText(this.pieces, body);
         }
     }

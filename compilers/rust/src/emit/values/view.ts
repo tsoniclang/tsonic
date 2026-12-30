@@ -6,14 +6,16 @@ import { Address, Builtin, type Expression, IfValue, TailValue } from "../../tre
 import { Assign } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 import { Forms, valueType } from "../types/typing.js";
-import type { TypeId } from "@types/rows/type-rows";
+import { type TypeId, readPassing } from "@types/rows/type-rows";
+import { storedView } from "./union.js";
+import { optionalPayload } from "@program/types/type-contents";
 import { readPath } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 
 import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { Lend, type Use } from "@program/targets/control/events";
-import type { Cast, Conditional } from "@core/bodies/expressions";
+import type { Cast, Coalesce, Conditional } from "@core/bodies/expressions";
 import { arrives } from "../expressions/construction.js";
 
 // One arm can lend its value while the other owns it. Then the owner is saved before the choice and is lent as well.
@@ -41,6 +43,28 @@ function lentArm(frame: mut<Frame>, page: Source, type: TypeId, value: Expressio
     const stored = frame.tree.read(name);
     const loan = frame.expression(new Address(stored, false, true));
     return frame.expression(new TailValue(block, loan));
+}
+
+// The present arm of a lent union gives a loan, so the fallback that owns its value lends it as well.
+export function lentFallback(
+    frame: mut<Frame>,
+    page: Source,
+    consumer: Use,
+    node: Coalesce<Use>,
+    value: ExpressionId,
+): ExpressionId {
+    const type = optionalPayload(page.program, page.body.expression(node.left.expression).type);
+    if (
+        type === null ||
+        !consumer.mode.read() ||
+        !storedView(page, node.left) ||
+        !page.layout.pointer(type, readPassing) ||
+        frame.tree.isReference(value) ||
+        !arrives(page, node.fallback)
+    ) {
+        return value;
+    }
+    return lentArm(frame, page, type, value);
 }
 
 // Both arms have one form: a loan as soon as one of them is a loan.

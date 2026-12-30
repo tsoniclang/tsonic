@@ -15,7 +15,6 @@ import { enqueue } from "./release/work.js";
 import { ArmPrinter } from "./access.js";
 import { endCall, endTail } from "./release/header.js";
 import { opening, jump, stepLabel } from "./loop.js";
-import { pinned } from "./frame.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
@@ -37,7 +36,6 @@ import {
     JoinBlock,
     JoinExit,
     IndexGuard,
-    PinnedFrame,
     Grow,
     ReserveList,
     Group,
@@ -233,7 +231,7 @@ function assign(out: mut<Writer>, tree: Tree, row: Assign): void {
         out.text(binding(tree, row.target));
         out.text(".is_none() { ");
     }
-    const manual = mixed || tree.bindings.at(row.target).manual;
+    const manual = row.assembly ? mixed : tree.bindings.at(row.target).manual;
     if (row.authored) {
         origin(out, tree, row.target, false, true);
     }
@@ -250,9 +248,6 @@ function assign(out: mut<Writer>, tree: Tree, row: Assign): void {
 }
 
 function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
-    if (is<PinnedFrame>(row)) {
-        return pinned(out, tree, row);
-    }
     if (is<Grow>(row)) {
         return grow(out, tree, row);
     }

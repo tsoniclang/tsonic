@@ -161,8 +161,9 @@ const withoutTools = { ...process.env, PATH: "" };
 
 function setupText(lines) {
     assert.match(lines, /cargo init --bin --name app/);
-    assert.match(lines, /cargo add --path node_modules\/@tsonic\/rust\/runtime/);
-    assert.match(lines, /cargo add --path node_modules\/@tsonic\/platform-rust/);
+    // An installation in a parent folder counts, so the command depends on where the test runs.
+    assert.match(lines, /^(?:npm install @tsonic\/rust|cargo add --path \S*node_modules\/@tsonic\/rust\/runtime)$/m);
+    assert.match(lines, /^(?:npm install|cargo add --path) \S*@tsonic\/platform-rust$/m);
     assert.match(lines, /cargo add libc@0\.2/);
     assert.match(lines, /cargo build --release/);
     assert.match(lines, /build scripts/);
@@ -487,7 +488,7 @@ function missingCargo(cmd, root) {
     const message = commandResult(cmd, root, "check", 1);
     assert.match(message, /tsonic\.json RUST_VERSION .*Cargo\.toml/);
     assert.equal(message.match(/RUST_VERSION/g)?.length, 1);
-    assert.match(message, /cargo init --bin --name app/);
+    assert.match(message, /cargo init --bin --name app .*cargo init --lib/);
     assert.equal(message.split("https://tsonic.org/handbook/rust/build/").length, 2);
 }
 

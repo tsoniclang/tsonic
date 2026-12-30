@@ -142,7 +142,6 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const form = formOf(selection, id);
         if (is<SequenceBody | AsyncSequence>(form)) {
             words.occupy(module, concat("produce_", functionName(id)));
-            words.occupy(module, concat("Walk_", functionName(id)));
         }
         reserve(words, module, owner(program, instance, structs), spelling(instance, form));
     }

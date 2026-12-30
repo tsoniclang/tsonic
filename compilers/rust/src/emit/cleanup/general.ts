@@ -11,7 +11,7 @@ import {
     Variable,
 } from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
-import { AsyncSequence, SequenceBody, Task } from "@program/targets/control/bodies";
+import { AsyncSequence, ConstructorBody, SequenceBody, Task } from "@program/targets/control/bodies";
 import { type Departure, EntryKey, Finish, Raise } from "@program/targets/control/events";
 import {
     Action,
@@ -32,6 +32,8 @@ import { rowAt, rowCount } from "@platform/list";
 import { depart, finishInterval, proceed } from "../statements/exits.js";
 import { install } from "../statements/stores.js";
 import { applyChanges, endHeld, writeEnd } from "./ends.js";
+import { BindingRef } from "@core/bodies/structure";
+import { markReceiver } from "../expressions/construction.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Tree } from "../../tree/tree.js";
 
@@ -63,6 +65,15 @@ export function writeStep(
             writeStep(frame, page, other, input, boundary);
         }
         const no = frame.end();
+        const form = page.body.form;
+        if (
+            !frame.assembled &&
+            is<ConstructorBody>(form) &&
+            ((no.count === 0 && endsPart(page, form.receiver, chosen, boundary)) ||
+                (yes.count === 0 && endsPart(page, form.receiver, other, boundary)))
+        ) {
+            markReceiver(frame, page, form.receiver);
+        }
         frame.statement(new Branch(test, yes, no));
         if (join !== null) {
             writeStep(frame, page, join, input, stop);
@@ -135,6 +146,29 @@ function reached(tree: Tree, place: ExpressionId): boolean {
         return tree.bindings.at(row.name).capture !== null;
     }
     return is<Element | Part | Load | Payload | Extract>(row);
+}
+
+// Whether this side of a choice ends a separate field of the receiver.
+function endsPart(page: Source, receiver: BindingRef, from: StepRef | null, stop: StepRef | null): boolean {
+    let next = from;
+    while (next !== null) {
+        if (stop !== null && stop.position === next.position && stop.plan.position === next.plan.position) {
+            return false;
+        }
+        const step = rowAt(rowAt(page.cleanup.generals, next.plan.position).steps, next.position);
+        if (is<Guarded>(step)) {
+            return false;
+        }
+        const work: borrow<Work> = step.work;
+        if (is<EndValue>(work)) {
+            const root = work.value.root;
+            if (is<BindingRef>(root) && root.position === receiver.position && rowCount(work.value.path) !== 0) {
+                return true;
+            }
+        }
+        next = step.success;
+    }
+    return false;
 }
 
 // Whether the installation follows before the join of the enclosing choice.

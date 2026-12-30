@@ -151,6 +151,7 @@ test("two modules of one crate need one inspection, and the next command needs n
             "platform-rust: cargo -vV",
             "platform-rust: rustc --print",
             "platform-rust: rustc -vV",
+            "platform-rust: rustdoc -vV",
             "runtime: cargo metadata",
         ]);
         assert.deepEqual(leftovers(app), []);

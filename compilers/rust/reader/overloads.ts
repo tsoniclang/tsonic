@@ -112,6 +112,8 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
     let seen = new Set<string>();
     let providers: string[] = [];
     let position: uint32 = 0;
+    // An unsafe function has stated its condition already. A safe one that takes a raw address stays a safe call.
+    let stated = item.link.unsafe;
     for (const pair of j.children(list)) {
         const name = nameOf(j, pair, position, forms.scalarOwner);
         const receiver = name === "this";
@@ -151,11 +153,11 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
         }
         const raw = forms.doc.pointer(parameter(j, pair));
         if (raw !== 0) {
-            if (!item.link.unsafe) {
-                safety(
-                    item,
-                    "The address is valid for the call only. Check count, layout and initialization on every exit.",
-                );
+            if (!stated) {
+                stated = true;
+                const text =
+                    "The address is valid for the call only. Check count, layout and initialization on every exit.";
+                item.facts.push(new Fact("whole", 0, "requires", "text", text));
             }
             if (j.field(raw, "is_mutable") === "true" && (!input.pointer || input.conversion === "raw-output")) {
                 const mode = input.conversion === "raw-write" ? "contents" : "replace";

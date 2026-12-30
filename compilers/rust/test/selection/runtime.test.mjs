@@ -179,18 +179,16 @@ function iteratorProgram(body, conversion, failslater) {
     return emitUniform(assembly, options);
 }
 
-test("a single external traversal runs a concrete iterator and closes early exactly once", () => {
+test("an external iterator is one stored cursor that closes early exactly once", () => {
     const body = "export function read(): int32 { for (const value of values()) return value; return 0; }";
     for (const fails of [false, true]) {
         const recipe = fails ? "iterator(item-io(direct))" : "iterator(direct)";
         const result = iteratorProgram(body, recipe, fails);
         assert.equal(result.diagnostic, null);
         const root = result.project.files.find(row => row.path === "lib.rs").text;
-        assert.match(root, /for value in std::iter::from_fn/);
-        assert.doesNotMatch(root, /sequence::cursor/);
+        assert.equal(root.match(/sequence::cursor\(Steps\(/g)?.length, 1);
         assert.equal(root.match(/close\(&mut source\)/g)?.length, 1);
-        assert.equal(root.includes("Some(Failed(error))"), fails);
-        assert.equal(root.includes("| Ok("), fails);
+        assert.equal(root.includes(") = source.next() else { return Ok(None) }"), fails);
         assert.equal(root.includes("fault::from_native(error"), fails);
     }
     const rejected = iteratorProgram(body, "iterator(item-io(direct))", false);

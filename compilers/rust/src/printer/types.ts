@@ -1,4 +1,4 @@
-import { endCall, endTail, header, queueName, releaseHeader, StepOwner } from "./release/header.js";
+import { endCall, endStep, endTail, header, queueName, releaseHeader, StepOwner } from "./release/header.js";
 import { binding, bindingAttributes, origin, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, TaskStart } from "../tree/expression.js";
@@ -79,12 +79,6 @@ function render(out: mut<Writer>, tree: Tree, type: Type, lifetime: string | nul
         out.text("impl FnOnce() -> ");
         render(out, tree, tree.types.at(inner), lifetime);
         out.text(" + Send + 'static");
-        return;
-    }
-    if (type.name === "native-walk" && inner !== null) {
-        out.text("tsonic_runtime::sequence::Direct<impl tsonic_runtime::sequence::Walk<Item = ");
-        render(out, tree, tree.types.at(inner), lifetime);
-        out.text("> + use<>>");
         return;
     }
     if (type.name === "copied-bound" && inner !== null) {
@@ -327,7 +321,9 @@ function caseEnd(out: mut<Writer>, item: ClosureCase): void {
     }
     out.text(item.local ? "e" : "*e");
     if (form.recursive) {
-        out.text(", steps)");
+        out.text(", ");
+        out.steps();
+        out.text(")");
     } else {
         endTail(out, form.executor !== null);
     }
@@ -340,9 +336,6 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     if (row.form.recursive) {
         header(out, new StepOwner(owner, false, false), true, executor, row.form.group);
         out.text("let value = self; ");
-        if (executor !== null) {
-            out.text("let ts0_executor = steps.executor(); ");
-        }
     } else {
         releaseHeader(out, owner, true, executor, false);
     }
@@ -356,7 +349,9 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         const sourceGroup = source.form.group;
         const group = row.form.group;
         if (group !== null && sourceGroup !== null && sourceGroup === group) {
-            out.text("return tsonic_runtime::Step::step(f, steps) }");
+            out.text("return tsonic_runtime::Step::step(f, ");
+            out.steps();
+            out.text(") }");
             continue;
         }
         out.text("return ");
@@ -376,7 +371,9 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         caseEnd(out, tree.closures.row(i));
     }
     if (row.form.bound && row.form.recursive) {
-        out.text(" if let Self::Bound(f) = value { return f.end(steps) }");
+        out.text(" if let Self::Bound(f) = value { return f.end(");
+        out.steps();
+        out.text(") }");
     } else if (row.form.bound) {
         out.text(" if let Self::Bound(f) = self { return f.end(");
         if (executor !== null) {
@@ -384,11 +381,13 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         }
         out.text(") }");
     }
+    out.text(" Ok(())");
     if (row.form.recursive) {
-        out.depth -= 1;
+        endStep(out, false, executor, row.form.group);
+    } else {
+        out.text(" } }");
+        out.endExecutor();
     }
-    out.text(" Ok(()) } }");
-    out.endExecutor();
     releaseHeader(out, owner, false, executor, false);
     if (row.firstCase !== row.afterCases || row.form.bound || row.form.mixed || row.suppliers.count !== 0) {
         out.text(endCall(true, executor !== null));

@@ -501,7 +501,7 @@ export function* nums(): Sequence<int32> { yield 2; }
 export function run(n: int32): int32 { return new Item().next(n); }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /#\[inline\]\s+pub\(crate\) fn next\([^)]*\)\]\s+this: & crate::tsonic_types::Item, n: i32\)/);
+    assert.match(code, /#\[inline\]\s+pub\(crate\) fn next\(&self, n: i32\)/);
     assert.equal(code.match(/#\[inline(?:\(always\))?\]\s+pub\b/g)?.length, 1);
 });
 
