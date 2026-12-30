@@ -7,36 +7,9 @@ import { commandPackage } from "./command-package.mjs";
 const js = fileURLToPath(new URL("../", import.meta.resolve("@tsonic/javascript")));
 const load = path => import(pathToFileURL(join(js, path)));
 const { collect, accepted, prepared, providers, emitted, position, write } = await load("build/project.mjs");
-const { installedSources, described, startText } = await load("build/first-command.mjs");
+const { installedSources, described, startText, step } = await load("build/first-command.mjs");
 const { libraryLinks, hostSteps, planned } = await load("command/reader.mjs");
 const node = fileURLToPath(new URL("../node_modules/@tsonic/node-js", import.meta.url));
-
-function supply(api, options, [kind, ...values]) {
-    if (kind === "refuse") {
-        throw new Error(values[0]);
-    }
-    if (kind === "fixed") {
-        const [id, value] = values;
-        if (value === null) {
-            api.linkNothing(options, id);
-        } else if (typeof value === "number") {
-            api.linkNumber(options, id, value);
-        } else if (typeof value === "string") {
-            api.linkText(options, id, value);
-        } else {
-            api.linkTruth(options, id, value);
-        }
-        return;
-    }
-    const methods = {
-        function: "linkFunction",
-        static: "linkStatic",
-        value: "linkValue",
-        object: "linkObject",
-        field: "linkField",
-    };
-    api[methods[kind]](options, ...values);
-}
 
 export function hostFile(sources, module, output) {
     const file = module.startsWith("src/") && sources.get(module.slice(4))?.native;
@@ -51,7 +24,7 @@ function link(api, request, options, context) {
     const sites = providers(api, request);
     const rows = sites.map(site => ({ ...site, module: site.source }));
     for (const action of libraryLinks(output, uses, rows, modules)) {
-        supply(api, options, action);
+        step(api, options, action);
     }
     for (const site of sites) {
         if (site.runtime !== null || site.instance !== "project") {
@@ -59,7 +32,7 @@ function link(api, request, options, context) {
         }
         const file = hostFile(sources, site.source, output);
         for (const action of hostSteps(site, file)) {
-            supply(api, options, action);
+            step(api, options, action);
         }
     }
 }
