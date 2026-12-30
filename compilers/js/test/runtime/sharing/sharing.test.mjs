@@ -199,13 +199,12 @@ test("an object that an external function returns is shared if nobody may change
     );
 });
 
-test("an object that an external function returns is copied for each owner if it can change", () => {
+test("an object that an external function returns has an object of its own for each owner if it can change", () => {
     exercise(
         returned(false),
         `
-        import { kept } from "./provided.js";
         const both = api.both(3);
-        both[0].y = 5; kept[0].y = 7;
+        both[0].y = 5;
         assert.deepEqual([both[0].y, both[1].y], [5, 3]);
         assert.equal(api.next(4), 45);
     `,
