@@ -137,7 +137,7 @@ While writing one Store value, Frame keeps the destination StatementRef. Open a 
 
 Use the fifth NativeSlots argument to request the selected async end permission described in [Ending an async sequence](#ending-an-async-sequence).
 
-At a machine call read the invocation point and result type from the expression of its Use. The same result rule applies to exchange and removal. Use.discarded, no Use.save and no native release together permit omitting the old value. Keep the evaluated arguments and bounds check. For a list removal keep the splice. Omit the result selection at index zero. Preserve that selection for a saved, released or observed value. Packed storage keeps its helper. Never infer demand by walking outward from the call.
+At a machine call read the invocation point and result type from the expression of its Use. The same result rule applies to exchange and removal. Use.discarded, no Use.save and no native release together permit omitting the old value. Keep the evaluated arguments and bounds check. A discarded and unsaved copy makes no second value at its observation either, so an omitted old value never reaches a copy helper. For a list removal keep the splice. Omit the result selection at index zero. Preserve that selection for a saved, released or observed value. Packed storage keeps its helper. Never infer demand by walking outward from the call.
 
 For a lent literal the JavaScript activation or the object itself keeps the value alive across suspension, including when Use.literalLoanEscapes is true. No temporary native pointer to literal storage escapes. Use the selected constantLoanEscapes for named constants, including a binding retained over a wait.
 
