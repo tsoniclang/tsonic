@@ -42,6 +42,7 @@ import {
     Update,
 } from "../rows/statements.js";
 import { Requirement, type Selected } from "../rows/targets.js";
+import { absenceTest } from "../values/patterns.js";
 
 // Apply the partner proved at declaration time in the same binder environment.
 function reading(context: mut<Context>, node: NodeId, target: Selected, reports: mut<Reports>): Selected | null {
@@ -278,18 +279,22 @@ export function projectedWrite(
     const body = rows.sequence(storing);
     if (is<Settling>(action)) {
         const test: TypedExpression = rows.expressions.at(action.test);
-        const question = test.meaning;
-        const condition = is<Tested>(question)
-            ? rows.expression(test.node, test.type, new Tested(old, question.split, question.known, question.question))
-            : old;
+        // A branch consumes its test. Only a coalescing expression retains the operand.
+        const absent = is<Tested>(test.meaning);
+        const condition = absent ? absenceTest(context, rows, test.node, old, reports) : old;
+        if (condition === null) {
+            return null;
+        }
         const branch = rows.statement(node, body);
-        if (action.when) {
+        if (absent || action.when) {
             steps.append(rows.statement(node, new Branch(condition, branch, null)));
         } else {
             const skip = rows.sequence(new IdList<TypedStatement>());
             const empty = rows.statement(node, skip);
             steps.append(rows.statement(node, new Branch(condition, empty, branch)));
         }
+    } else if (steps.count() === 0) {
+        return body;
     } else {
         steps.append(rows.statement(node, body));
     }
