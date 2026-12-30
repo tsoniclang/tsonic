@@ -103,7 +103,6 @@ export class AtomicMethod implements ImplicitlyCopyable {
 }
 
 export class Builtin implements ImplicitlyCopyable {
-    runningPath: string | null;
     readonly path: string;
     readonly inputs: Run<Expression>;
     readonly propagate: boolean;

@@ -8,7 +8,8 @@ import { design } from "../design.js";
 export const pinned = "1.98.1";
 export const edition = "2024";
 
-export function mismatch(folder: string, files: mut<Set<string>>): string | null {
+/** [lld] The first fault of the project manifest, or null. `add` is the command that adds the runtime. */
+export function mismatch(folder: string, add: string, files: mut<Set<string>>): string | null {
     design();
 }
 

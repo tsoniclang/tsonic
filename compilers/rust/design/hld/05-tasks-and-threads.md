@@ -215,8 +215,7 @@ Keep the reference on the owner. Do not extend an input lifetime or
 clone a source argument. Only the driver closes the executor.
 
 In an installed application, begin a stored task at Call as in §3.
-In printer/frame.ts pin the future once and poll immediately through
-ready waits. The caller still holds every loan needed by the prefix.
+Pin the future once and poll immediately through ready waits. The caller still holds every loan needed by the prefix.
 Use an ordinary no-op waker for this poll. A pending result always
 gets a queued turn under §13, even if a wake happened during the
 prefix. That turn polls the same pin with its permanent wake right.

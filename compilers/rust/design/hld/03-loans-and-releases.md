@@ -191,6 +191,9 @@ For one owned recursive field in a homogeneous group with only bitwise siblings,
 
 Invoke hooks with the complete value present before separating children. Follow the checked order for release and any residual storage. Use a typed iterator for list and array suffixes. Never recurse through native Drop on a deep owner.
 
+A step names its work stack and its executor only if its body uses them. The printer keeps the body until its end and then writes the
+names, so no step has an unused input and no list of cases decides this beforehand.
+
 ## 10. What the platform releases by itself
 
 Rust releases a live local at scope exit. Struct fields drop in declaration order, locals in reverse declaration order. Neither rule establishes the required source order. Partial moves and native destruction are safe only for the initialized, unconsumed parts. Use native ends for automatic, unobserved pieces when the source interval and order allow them. For `let a=open(); let b=open(); a=open()` explicitly end old a at replacement, then b before new a on exit. An async frame may be destroyed only after the active route has consumed all observable duties.

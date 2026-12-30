@@ -15,7 +15,6 @@ export class Writer {
     forwarding: uint32 | null;
     depth: uint32;
     surface: boolean;
-    direct: boolean;
     ownsExecutor: boolean;
     /** [lld] A Finish here breaks out of the eager prefix with its ready delivery. */
     inPrefix: boolean;
@@ -43,6 +42,21 @@ export class Writer {
 
     /** [lld] Write the incoming executor as a loan. */
     executor(this: mut<Writer>): void {
+        design();
+    }
+
+    /** [lld] Write the work stack of a step and record its use. */
+    steps(this: mut<Writer>): void {
+        design();
+    }
+
+    /** [lld] Reserve the name of the work stack. Keep the body in one fragment, as beginExecutor does. */
+    beginSteps(this: mut<Writer>): void {
+        design();
+    }
+
+    /** [lld] Write `steps` or `_`, the type, the executor of the stack if the body names it, and the body. */
+    endSteps(this: mut<Writer>, type: string): void {
         design();
     }
 

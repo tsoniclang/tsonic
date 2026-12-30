@@ -313,11 +313,13 @@ An ordinary source reference requires a typed description.
 **Source types for native readers.** In `configure` call `plan.sourceType(wrapper, key, specifier, exported)`.
 The target chooses a distinct key for each request. Resolve the ordinary package import from the installed
 wrapper. After adding its source, call `includeModule(project, instance, module)` before
-the first question. Discover its imports and re-exports in that installation in the ordinary
+the first question that names a native module. A program without one loads no source type, so a library
+of plain source needs no native manifest. Discover its imports and re-exports in that installation in the ordinary
 source rounds, including dependencies in other packages. A missing wrapper or module gives
 FILE05 before description. This request creates no driver, entry or application mapping.
 
 In `describe`, `question.sourceType(key)` gives `instance`, `module` and `exported` for the requested binding.
+A question without a native module has no source types.
 Pass those fields to `answer.referSource(local, instance, module, exported)` in the native module's description.
 The frontend resolves the export, including re-exports. Duplicate or unknown request keys are target defects.
 For example, a reader describing `Get(int*)` can use the wrapper's Pointer even if the application has no

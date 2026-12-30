@@ -99,7 +99,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         enum.ts                 Enums, their loans and the functions for their arms.
         files.ts                Printed files with native variant and static names.
         foreign.ts              Native calls, type arguments and native iterator steps.
-        frame.ts                Caller storage and direct frame creation.
         loop.ts                 Native loop syntax and labelled break or continue.
         machine.ts              Print the closed operations of part 10 with the expression printer.
         module.ts               The use lines and the order of the items.

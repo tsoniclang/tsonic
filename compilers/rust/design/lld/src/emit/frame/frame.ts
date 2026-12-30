@@ -116,6 +116,10 @@ export class Frame {
     lentRead(page: Source, name: Id<Binding>): boolean {
         design();
     }
+    /** [lld] The checked program holds a changing loan at this name. A read binding of it lends again, because Rust moves the loan. */
+    lentChange(page: Source, name: Id<Binding>): boolean {
+        design();
+    }
     /** [lld] Keep the effects of a value that nothing reads. A quiet value gives no statement.
      * Called for evaluated statements, ignored results and tests with a fixed answer. */
     discard(this: mut<Frame>, value: ExpressionId): void {

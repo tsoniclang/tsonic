@@ -21,7 +21,7 @@ ordinary list, allocator policy and ownership protocol in source.
 | pointer.copyPrefix | Use a non-overlapping element copy over the initialized disjoint prefix. Both ranges have the same T. |
 | pointer.offset | Use element displacement with provenance, including negative offsets and one past. Zero-sized elements keep their address. |
 | pointer.read | Read a complete initialized Plain value from the live aligned address. |
-| pointer.write | Obtain the entire new Plain value before the raw write. Never read the destination as part of replacement. |
+| pointer.write | Obtain the entire new Plain value before the raw write. If the value arrives as a loan, read its bytes with `core::ptr::read` in the same expression. A Plain element is its bytes, also when its native struct does not implement Copy. Never read the destination as part of replacement. |
 
 In `src/selection/arguments.ts`, the selected representation proves
 PartialEq and Clone for this handle independently of T. Keep the

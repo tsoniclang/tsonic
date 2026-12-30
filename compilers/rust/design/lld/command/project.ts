@@ -11,6 +11,11 @@ export function projectIssue(folder: string, output: string, start: boolean): st
 
 export const handbook = "https://tsonic.org/handbook/rust/build/";
 
+/** [lld] The command that adds a crate of an installed package. Without the package, the command that installs it. */
+export function addition(name: string, crate: string, folder: string): string {
+    design();
+}
+
 export function setup(): string {
     design();
 }

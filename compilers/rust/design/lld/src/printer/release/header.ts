@@ -42,6 +42,7 @@ export class StepOwner implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Open `try_release` and the step of one owner. The caller writes the body and then calls endStep. */
 export function header(
     out: mut<Writer>,
     owner: StepOwner,
@@ -49,5 +50,15 @@ export function header(
     executor: string | null,
     group: uint32 | null,
 ): void {
+    design();
+}
+
+/** [lld] Close a step. Only now are the names of the work stack and of the executor written, if the body used them. */
+export function endStep(out: mut<Writer>, tied: boolean, executor: string | null, group: uint32 | null): void {
+    design();
+}
+
+/** [lld] The input type and the result of a step of this queue. */
+export function stepsType(queue: string, executor: string | null): string {
     design();
 }

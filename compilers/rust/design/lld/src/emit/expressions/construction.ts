@@ -18,6 +18,11 @@ import type { Use } from "@program/targets/control/events";
 export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
     design();
 }
+/** [lld] Make the receiver and its separate fields options. Called at a conditional completion and at a choice whose one side ends a
+ * field, both before the routine is printed. */
+export function markReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
+    design();
+}
 /** [lld] At the selected completion, assign the assembled receiver once before entering the continuation. */
 export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: boolean): void {
     design();

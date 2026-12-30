@@ -10,12 +10,26 @@ import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Use } from "@program/targets/control/events";
 import type { IfValue } from "../../tree/expression.js";
-import type { Cast, Conditional } from "@core/bodies/expressions";
+import type { Cast, Coalesce, Conditional } from "@core/bodies/expressions";
 
 /** [lld]
  * One arm of a choice can lend its value while the other owns it. Mark the owner, so that it is saved before the choice and lent.
  */
 export function lendArms(frame: mut<Frame>, node: Conditional<Use>): void {
+    design();
+}
+
+/** [lld]
+ * The fallback of a coalescing read. If the present arm lends a member of a stored union and the fallback owns its value, the fallback
+ * gets a name in its arm and is lent. Otherwise the value is unchanged.
+ */
+export function lentFallback(
+    frame: mut<Frame>,
+    page: Source,
+    consumer: Use,
+    node: Coalesce<Use>,
+    value: ExpressionId,
+): ExpressionId {
     design();
 }
 

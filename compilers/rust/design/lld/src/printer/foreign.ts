@@ -36,6 +36,6 @@ export function iteratorStep(out: mut<Writer>, row: Converted, name: string): vo
 }
 
 /** [lld] Finish cursor construction with the selected close. */
-export function iteratorEnd(out: mut<Writer>, row: Converted): void {
+export function iteratorEnd(out: mut<Writer>): void {
     design();
 }
