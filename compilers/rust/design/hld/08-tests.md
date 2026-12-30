@@ -316,7 +316,7 @@ Return `ok`, `code`, `output` and `errors`. A native run also returns `command`,
 
 ## 9. Handbook examples
 
-The shared compiler owns the handbook. Run `tests/handbook/handbook.mjs --target=rust`. Its `tests/handbook/handbook-native.mjs` driver uses the selected Rust command and Cargo to build the clients.
+[Handbook examples](../../../../tests/TESTING.md#handbook-examples) describes the check. Set `TSONIC_RUST_COMMAND` to the command compiled for Node. The client crate depends by path on the runtime, `libc` and each installed library with a `Cargo.toml`, with all features of that library. Cargo runs offline.
 
 ## 10. Combinations and lifetimes
 

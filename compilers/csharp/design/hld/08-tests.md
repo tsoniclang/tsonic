@@ -455,8 +455,9 @@ closure. Run the same gates before adding Linux arm64.
 
 ## 9. Handbook examples
 
-Run the shared `tests/handbook/handbook.mjs --target=csharp` for handbook
-examples. It uses `tests/handbook/handbook-native.mjs` with the C# command.
+[Handbook examples](../../../../tests/TESTING.md#handbook-examples) describes the check. Set `TSONIC_CSHARP_COMMAND` to
+the `start.mjs` that `npm run build` prints. The client project targets .NET 11
+with runtime async. Restore it offline and run the printed `dotnet build` line.
 
 ## 10. Combinations and lifetimes
 
