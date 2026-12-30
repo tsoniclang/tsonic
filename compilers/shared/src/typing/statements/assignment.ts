@@ -4,14 +4,14 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { spelling } from "../../names/declarations/declaration.js";
 import { hasParts } from "../../names/declarations/destructuring.js";
-import { Error, type ImplicitlyCopyable, is, move, type mut } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut } from "../../platform/core.js";
 import { slotDeref, slotIndex } from "../../syntax/tokens/operators.js";
 import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import { settles } from "../../syntax/tokens/assignment.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type AssignmentOperator, localLet, simpleAssignment } from "../../syntax/tokens/operation-roles.js";
 import { type Assignment, Local as Binding, type Uninitialized } from "../../syntax/nodes/statement.js";
-import { ownedPassing, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import { ownedPassing, PassingMode } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { factAfter, stored } from "../closures/callables.js";
 import type { Context } from "../context/context.js";
@@ -34,19 +34,11 @@ import { Request } from "../choices/operands.js";
 import { named } from "../patterns/bindings.js";
 import { mayLend, rights, writable } from "../places/places.js";
 import { Grant } from "../places/transfers.js";
-import { resolve } from "../inputs/static.js";
+import { resolvedType } from "../inputs/static.js";
 import { uncertain } from "../branches/releases.js";
 import { checkExpression, sizes } from "../expressions/spine.js";
 import { type Combine, Declaration, type Sequence, Store, type Extend, type Update } from "../rows/statements.js";
 import { compound, CompoundWrite } from "./updates.js";
-
-function declaredType(context: Context, annotation: NodeId): TypeId {
-    const type = context.headers.typeAt(annotation);
-    if (type === null) {
-        throw new Error("Missing type of an annotation");
-    }
-    return type;
-}
 
 export function declare(
     context: mut<Context>,
@@ -58,12 +50,12 @@ export function declare(
     if (!is<Binding>(data)) {
         const annotation = data.annotation.of(node);
         sizes(context, rows, annotation, reports);
-        if (!resolve(context, annotation, reports)) {
+        const type = resolvedType(context, annotation, reports);
+        if (type === null) {
             return null;
         }
         const syntax = context.bindings.syntax();
         const name = data.name.of(node);
-        const type = declaredType(context, annotation);
         if (!context.headers.loanAccess(annotation).value()) {
             reports.report(Finding.plain(issueLOAN01, syntax.span(node), null));
             return null;
@@ -80,10 +72,10 @@ export function declare(
     if (annotation !== null) {
         sizes(context, rows, annotation, reports);
     }
-    if (annotation !== null && !resolve(context, annotation, reports)) {
+    const required = annotation === null ? null : resolvedType(context, annotation, reports);
+    if (annotation !== null && required === null) {
         return null;
     }
-    const required = annotation === null ? null : declaredType(context, annotation);
     const first = rows.expressions.count();
     const written = annotation === null ? ownedPassing : new PassingMode(context.headers.loanAccess(annotation));
     let request = new Request(source, required, false);

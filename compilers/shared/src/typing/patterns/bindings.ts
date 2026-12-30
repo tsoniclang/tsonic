@@ -57,7 +57,7 @@ import { refine } from "../places/places.js";
 import { checkExpression } from "../expressions/spine.js";
 import { halvesOf, Halving, splits } from "./splits.js";
 import { Expecting, type Sequence, Unpacking } from "../rows/statements.js";
-import { resolve } from "../inputs/static.js";
+import { resolvedType } from "../inputs/static.js";
 import { Grant } from "../places/transfers.js";
 
 // The locals for the fields of a value that is taken apart, and which of them the pattern has named.
@@ -632,10 +632,10 @@ export function named(
     const annotation = data.annotation === null ? null : data.annotation.of(node);
     let naming = new Naming(rows, data.role.same(localLet) ? variableNames : constantNames);
     context.exits.openScope();
-    if (annotation !== null && !resolve(context, annotation, reports)) {
+    const required = annotation === null ? null : resolvedType(context, annotation, reports);
+    if (annotation !== null && required === null) {
         naming.steps.sound = false;
     } else {
-        const required = annotation === null ? null : context.headers.typeAt(annotation);
         const given = new Given(pattern, data.value.of(node), annotation, required);
         const call = halvesOf(context, pattern, given.source);
         if (call === null) {

@@ -25,7 +25,7 @@ import { Request } from "../choices/operands.js";
 import { type Divided, Given, record } from "../patterns/bindings.js";
 import type { Unresolved } from "../rows/returned.js";
 import { checkExpression, selectPath } from "../expressions/spine.js";
-import { resolve } from "../inputs/static.js";
+import { resolvedType } from "../inputs/static.js";
 import { Declaration, Return, type TypedStatement, type StatementId } from "../rows/statements.js";
 import { Grant } from "../places/transfers.js";
 
@@ -219,10 +219,10 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     const data = context.bindings.syntax().production(node);
     const source = is<Local>(data) ? data.value.of(node) : node;
     const annotation = !is<Local>(data) || data.annotation === null ? null : data.annotation.of(node);
-    if (annotation !== null && !resolve(context, annotation, reports)) {
+    const expected = annotation === null ? null : resolvedType(context, annotation, reports);
+    if (annotation !== null && expected === null) {
         return null;
     }
-    const expected = annotation === null ? null : context.headers.typeAt(annotation);
     let rows = new TypedRows();
     let before = new IdList<TypedStatement>();
     if (!around(context, rows, source, before, reports)) {

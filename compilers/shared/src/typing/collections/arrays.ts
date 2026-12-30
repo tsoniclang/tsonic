@@ -33,7 +33,7 @@ import { Element, type ExpressionId, Faulty, type TypedExpression } from "../row
 import { Rights } from "../rows/field-rows.js";
 import { Destination, term } from "../places/findings.js";
 import { rights } from "../places/places.js";
-import { resolve } from "../inputs/static.js";
+import { resolvedType } from "../inputs/static.js";
 import { Grant } from "../places/transfers.js";
 import { shown } from "../inference/interfaces.js";
 
@@ -138,10 +138,7 @@ export function zeros(
         reports.report(Finding.difference(issueCALL02, site, syntax.span(target), 0, count));
         return null;
     }
-    if (!resolve(context, target, reports)) {
-        return null;
-    }
-    const array = context.headers.typeAt(target);
+    const array = resolvedType(context, target, reports);
     if (array === null) {
         return null;
     }

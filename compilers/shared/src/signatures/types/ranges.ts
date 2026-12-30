@@ -931,7 +931,8 @@ export class Ranges {
         if (inputs !== null && inputs.count !== 0) {
             start = syntax.child(definition, inputs.first).position;
         }
-        if (receiver !== null) {
+        const marker = receiver !== null && staticRequirement(bindings, definition);
+        if (receiver !== null && !marker) {
             start = receiver.position;
         }
         const whole = new WrittenRange(start, end, self, null, null);
@@ -955,8 +956,7 @@ export class Ranges {
         if (!this.inputRanges(bindings, id, types, whole, reports)) {
             return false;
         }
-        const actual =
-            receiver === null || staticRequirement(bindings, definition) ? self : this.annotations.get(receiver);
+        const actual = receiver === null || marker ? self : this.annotations.get(receiver);
         if (receiver !== null && parent !== null && self !== null) {
             if (actual === null) {
                 return false;

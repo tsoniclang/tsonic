@@ -5,6 +5,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { appendRow, createList, popRow, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
+import { reduce } from "../../signatures/relations/reduction.js";
 import { fit } from "../../types/formation/static.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -624,6 +625,26 @@ export function resolve(context: mut<Context>, site: NodeId, reports: mut<Report
     return context.headers.resolve(context.bindings, site, terms, reports);
 }
 
+// Candidates can have different static arguments and proof scopes.
+// The declaration keeps its template through all these reads.
+export function resolvedType(context: mut<Context>, site: NodeId, reports: mut<Reports>): TypeId | null {
+    if (!resolve(context, site, reports)) {
+        return null;
+    }
+    const template = context.headers.typeAt(site);
+    if (template === null || !context.headers.types().open(template)) {
+        return template;
+    }
+    const span = context.bindings.syntax().span(site);
+    const application = context.application;
+    const projected = application === null ? template : context.headers.project(application, template, reports, span);
+    if (projected === null || context.headers.types().equations.count() === 0) {
+        return projected;
+    }
+    const subject = context.headers.subjectAt(context.bindings, site, projected);
+    return reduce(context.bindings, context.headers, subject, span, reports);
+}
+
 // The same literal can fit one declaration and be outside the domain of another.
 export function writtenType(
     context: mut<Context>,
@@ -638,16 +659,9 @@ export function writtenType(
             ? null
             : fit(context.headers.editTypes(), term, domain, context.bindings.syntax().span(site), reports);
     }
-    if (!resolve(context, site, reports)) {
+    const written = resolvedType(context, site, reports);
+    if (written === null && (reports.stopped() || context.headers.typeAt(site) !== null)) {
         return null;
-    }
-    let written = context.headers.typeAt(site);
-    const application = context.application;
-    if (application !== null && written !== null && context.headers.types().open(written)) {
-        written = context.headers.project(application, written, reports, context.bindings.syntax().span(site));
-        if (written === null) {
-            return null;
-        }
     }
     if (written !== null) {
         if (domain === null || context.headers.types().staticDomain(written) === null) {

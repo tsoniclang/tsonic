@@ -1,7 +1,7 @@
 import { issueCALL03, issueSHAPE01, issueSHAPE02, issueSIG03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import {
     kindAbsence,
@@ -13,7 +13,7 @@ import {
 } from "../../types/domains/domains.js";
 import { partition, partitionAbsence } from "../../types/relations/patterns.js";
 import { Claim, Equal, Fields, type Partition, type TypeId } from "../../types/rows/type-rows.js";
-import { resolve } from "../inputs/static.js";
+import { resolvedType } from "../inputs/static.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId, Faulty, Question, Tested } from "../rows/expressions.js";
@@ -59,12 +59,9 @@ export class Pattern implements ImplicitlyCopyable {
         shape: boolean,
         reports: mut<Reports>,
     ): Pattern | null {
-        if (!resolve(context, annotation, reports)) {
-            return null;
-        }
-        const type = context.headers.typeAt(annotation);
+        const type = resolvedType(context, annotation, reports);
         if (type === null) {
-            throw new Error("Missing type of a pattern");
+            return null;
         }
         const pattern = context.bindings.syntax().span(annotation);
         if (shape) {
