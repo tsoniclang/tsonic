@@ -11,6 +11,19 @@
       "rule": "Static domains admit text aliases and reject floating and nominal aliases",
       "cases": [
         {
+          "name": "static-text-domain-alias",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
           "name": "static-domains-cannot-be-made-1",
           "refused": [{ "code": "KIND01", "at": "comptime<FloatDomain>", "start": 193, "end": 214 }]
         },

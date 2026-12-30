@@ -169,6 +169,19 @@
       "rule": "conditional types are available and tuples remain unsupported",
       "cases": [
         {
+          "name": "conditional-type-alias",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
           "name": "conditional",
           "library": true,
           "accepted": []

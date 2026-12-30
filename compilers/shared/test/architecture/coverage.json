@@ -321,6 +321,7 @@
         "loans/access/projected-stores.json",
         "loans/access/projections.json",
         "loans/access/read-before-change.json",
+        "loans/access/stored-loans.json",
         "loans/choices/absent-arms.json",
         "loans/choices/chosen-inputs.json",
         "loans/choices/constant-choices.json",

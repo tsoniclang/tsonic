@@ -454,6 +454,19 @@
       "rule": "Only the observed argument on the true edge supplies the generic call's Clone bound.",
       "cases": [
         {
+          "name": "observed-clone-argument",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        },
+        {
           "name": "observed-argument-satisfies-bound",
           "library": true,
           "accepted": []

@@ -1,0 +1,23 @@
+{
+  "rules": [
+    {
+      "rule": "A loan that a field or a longer call keeps reaches the place itself, also behind an unsafe access.",
+      "cases": [
+        {
+          "name": "across-a-wait-only",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "3 2 1 2",
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

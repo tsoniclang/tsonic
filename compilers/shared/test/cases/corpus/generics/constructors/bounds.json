@@ -245,6 +245,19 @@
       "rule": "Entries admit static values, constructors and conditions. A supplier must admit the entire promised domain, including enclosing parameters.",
       "cases": [
         {
+          "name": "comptime-typefn-supplier",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        },
+        {
           "name": "no-entry-with-a-bound", "library": true,
           "refused": [{ "code": "KIND01", "at": "[_]", "start": 24, "end": 27, "related": [] }, { "code": "KIND01", "at": "[_, _]", "start": 63, "end": 69, "related": [] }, { "code": "KIND01", "at": "[]", "start": 105, "end": 107, "related": [] }]
         },
