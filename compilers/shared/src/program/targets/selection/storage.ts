@@ -592,7 +592,9 @@ class Lists {
                 const node = this.selected.loans.nodes.slot(this.number, value);
                 if (i !== 0 || !is<MachineTarget>(target) || !is<ReplaceValue>(target.operation)) {
                     const boundary =
-                        external !== null || is<SlotTarget>(target) || (is<ValueTarget>(target) && target.known === null);
+                        external !== null ||
+                        is<SlotTarget>(target) ||
+                        (is<ValueTarget>(target) && target.known === null);
                     referents.requireAddress(
                         node,
                         boundary && !this.program.types.kind(body.slot(value).type).same(kindSlice),
