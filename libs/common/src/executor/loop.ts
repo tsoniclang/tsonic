@@ -469,11 +469,14 @@ export function beginMain(): void {
 
 export function endMain(failure: owned<Error | null>): void {
     const owner = slot<Loop>(executor, create);
-    let guard = owner.value.state.lock();
-    guard.value.releaseMain();
-    changed();
+    {
+        let guard = owner.value.state.lock();
+        guard.value.releaseMain();
+        changed();
+    }
+    // The listener can use the loop, so it runs without the guard.
     if (failure !== null) {
-        guard.value.failure = move(failure);
+        owner.value.report(move(failure), false);
     }
 }
 

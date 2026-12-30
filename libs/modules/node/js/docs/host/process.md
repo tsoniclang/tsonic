@@ -319,6 +319,7 @@ Reading the current mask uses the no-argument form, also in a worker.
 - `../test/cases/process/streams-release.out`, `../test/cases/process/streams-release.ts`
 - `../test/cases/process/warning-release.out`, `../test/cases/process/warning-release.ts`
 - `../test/cases/process/signal-release.out`, `../test/cases/process/signal-release.ts`
+- `../test/cases/process/main-failure.out`, `../test/cases/process/main-failure.ts`
 - `../test/cases/process/env.out`, `../test/cases/process/env.ts`
 - `../test/cases/process/handles.out`, `../test/cases/process/handles.ts`
 - `../test/cases/process/pipes.out`, `../test/cases/process/pipes.ts`
