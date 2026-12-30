@@ -270,6 +270,7 @@ export class Frame {
         this.continues = new Uint32Vector(0xffff_ffff);
         this.arms = new HeldArms();
         this.separated = new SeparatedFields();
+        this.separated.open();
         this.settled = new Uint32Vector(0xffff_ffff);
         const written = this.tree.expressions.count();
         this.settled.append(written);

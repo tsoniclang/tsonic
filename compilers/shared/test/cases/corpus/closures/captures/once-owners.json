@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {
+      "rule": "a once function ends an owner that it holds exactly once, called or not",
+      "cases": [
+        { "name": "called-and-never-called", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 51111 }] }
+      ]
+    }
+  ]
+}
