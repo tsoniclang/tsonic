@@ -29,7 +29,7 @@ import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
 
 // [lld] Use the enclosing and local actuals of the written application
-// when projecting the promised result on the arbitrary tuple.
+// [lld] when projecting the promised result on the arbitrary tuple.
 export function takesAll(
     bindings: Bindings,
     headers: mut<Headers>,
@@ -41,8 +41,8 @@ export function takesAll(
 }
 
 // [lld] Use the projected claim and the original formal entries. Bind the
-// static member only if the result head fixes a concrete supplier. Never
-// turn a proof about each possible entry into a single supplier for them all.
+// [lld] static member only if the result head fixes a concrete supplier. Never
+// [lld] turn a proof about each possible entry into a single supplier for them all.
 export function uniformSupplier(
     bindings: Bindings,
     headers: mut<Headers>,
@@ -58,7 +58,7 @@ export function arbitraryApplication(types: mut<Types>, formal: TypeId): TypeId 
 }
 
 // [lld] No input, result or nested constructor in the static signature can
-// depend on the missing entries of a constructor-wide call.
+// [lld] depend on the missing entries of a constructor-wide call.
 export function independent(
     types: Types,
     formal: TypeId,

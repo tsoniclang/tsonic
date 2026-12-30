@@ -87,7 +87,7 @@ export function admitsMethod(
 }
 
 // [lld] The result promise is a premise only of the applied head. Substitute
-// all missing entries together. Candidate discovery reads the same premise.
+// [lld] all missing entries together. Candidate discovery reads the same premise.
 export function appliedPromise(headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
     design();
 }

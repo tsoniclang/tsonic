@@ -16,7 +16,7 @@ import type { SignatureFormation } from "../types/annotations.js";
 import { Application } from "../inputs/kinds.js";
 
 // [lld] Map constructor entries by declaration position. Preserve fixed inputs
-// of a partially applied nominal and leave the other enclosing formals free.
+// [lld] of a partially applied nominal and leave the other enclosing formals free.
 export function tuple(
     types: mut<Types>,
     entries: TypeRange,

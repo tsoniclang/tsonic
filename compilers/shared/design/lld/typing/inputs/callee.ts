@@ -1,6 +1,8 @@
 import type { Subject, ScopeId } from "../../types/formation/bounds.js";
 /** [lld]
  * Discover result claims from the projected promise of an applied constructor.
+ * Apply an unapplied constructor to its arbitrary entries for discovery and
+ * signature projection. Exclude entry-dependent signatures before ranking.
  * Owns: Bind written arguments to a declaration, check its restrictions on the completed solution and read the single
  *   argument of a unary operation
  * Excludes: Storing a body
