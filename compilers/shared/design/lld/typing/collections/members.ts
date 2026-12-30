@@ -1,4 +1,7 @@
 /** [lld]
+ * After field lookup on a subject with evidence, consult ordinary
+ * required member lookup. Reading an uncalled method is BODY05
+ * with its declaration, as for a concrete member.
  * Owns: Field and method selection from a class and its published header
  * Excludes: Instance numbering
  */

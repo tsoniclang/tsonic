@@ -1,4 +1,7 @@
 /** [lld]
+ * A refused declaration or unresolved input does not cause another
+ * constant failure. An independently incompatible written domain
+ * still fails with KIND03 at the input, related to its binder.
  * Owns: Read an ordinary, constructor or static argument in the current context
  * Excludes: Evaluating a fragment
  * Recognize a type-position application only when the requested argument is static. Select an
