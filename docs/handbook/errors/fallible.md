@@ -38,7 +38,7 @@ export function share(boxes: int32, vans: int32): int32 {
 }
 ```
 
-Integer addition normally wraps when the result is too large. Use `add` from `common:checked` to report overflow. On a signed 8-bit integer the largest result is 127.
+Ordinary integer addition has no portable overflow result. Use `add` from `common:checked` to report overflow. On a signed 8-bit integer the largest result is 127.
 
 ```ts {file="counter.ts" call="advance(127)" throws="The result does not fit the type"}
 import { add } from "common:checked";

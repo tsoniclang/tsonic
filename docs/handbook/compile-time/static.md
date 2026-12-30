@@ -67,7 +67,7 @@ function columns<N extends comptime<uint32>>(): uint32 {
 export function width(): uint32 { return columns<4>(); }
 ```
 
-Size expressions use the arithmetic of their type. When `N` is zero, `N - 1` on `uint32` wraps to 4,294,967,295. Put the test in the size itself, as in `new int32[N === 0 ? 0 : N - 1]()`. Only the selected arm is evaluated.
+Size expressions use the arithmetic of their type. When `N` is zero, the compiler rejects `N - 1` on `uint32`, even in an untaken arm. To keep the size at zero in that case, select the amount to subtract first, as in `new int32[N - (N === 0 ? 0 : 1)]()`.
 
 A function call used only as an ordinary index or shift count still runs with the program. Write [comptime](comptime.md) there to require an answer earlier.
 
