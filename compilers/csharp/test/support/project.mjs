@@ -41,8 +41,13 @@ export function sdkProject(cwd) {
     );
 }
 
-// Source methods and common helpers are partial declarations of M0.
+// The statements alone. A mark of a source line may stand between any two of them.
 export function moduleSource(cwd, expectedSymbol) {
+    return markedSource(cwd, expectedSymbol).replace(/^#line .*\n/gm, "");
+}
+
+// Source methods and common helpers are partial declarations of M0.
+export function markedSource(cwd, expectedSymbol) {
     const out = join(cwd, "out/csharp");
     const { files } = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
     for (const file of files) {

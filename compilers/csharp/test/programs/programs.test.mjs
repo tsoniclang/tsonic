@@ -1,4 +1,4 @@
-import { application, moduleSource, sdkTargets } from "../support/project.mjs";
+import { application, markedSource, moduleSource, sdkTargets } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -27,7 +27,7 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const output = join(cwd, "out/csharp");
-    const code = moduleSource(cwd);
+    const code = markedSource(cwd);
     assert.match(code, /#line .*main\.ts/);
     assert.match(code, /if \(/);
     const publish = join(root, "publish");

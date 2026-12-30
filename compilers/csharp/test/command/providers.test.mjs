@@ -1,4 +1,4 @@
-import { application, moduleSource, sdkTargets } from "../support/project.mjs";
+import { application, markedSource, moduleSource, sdkTargets } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
@@ -746,7 +746,7 @@ test("unquotable source paths keep escaped sites outside C# line directives", ()
 export function main():void { if (check(4) !== 5) throw new Error("wrong"); }`,
     );
     invoke(cwd, "build", 0);
-    const code = moduleSource(cwd);
+    const code = markedSource(cwd);
     assert.match(code, /\/\/ source .*odd\\"file/);
     assert.doesNotMatch(code, /#line .*odd/);
 });

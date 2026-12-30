@@ -36,7 +36,7 @@ public static class Clock { public static async Task tick() { await Task.Yield()
     const folder = join(cwd, "out/csharp/generated");
     return readdirSync(folder)
         .filter(name => name.endsWith(".cs"))
-        .map(name => readFileSync(join(folder, name), "utf8"))
+        .map(name => readFileSync(join(folder, name), "utf8").replace(/^#line .*\n/gm, ""))
         .join("\n");
 }
 
@@ -178,7 +178,7 @@ export function main(): void {
     const folder = join(cwd, "out/csharp/generated");
     const code = readdirSync(folder)
         .filter(name => name.endsWith(".cs"))
-        .map(name => readFileSync(join(folder, name), "utf8"))
+        .map(name => readFileSync(join(folder, name), "utf8").replace(/^#line .*\n/gm, ""))
         .join("\n");
     const read = code.match(/internal static int read\(uint i, uint j\)\s*\{[^]*?\n    \}/)?.[0];
     assert.ok(read);
