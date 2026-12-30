@@ -26,17 +26,20 @@ import { type ExpressionId } from "../rows/expressions.js";
  * Complete one selected operation for operator syntax or a wrapping intrinsic. Keep
  * dependent operands open. For a closed result report overflow at the operation.
  */
-export function numericResult(
-    context: Context,
-    rows: mut<TypedRows>,
-    node: NodeId,
-    operation: SelectedOperation,
-    left: ExpressionId,
-    right: ExpressionId | null,
-    fails: boolean,
-    reports: mut<Reports>,
-): ExpressionId {
-    design();
+export class NumericResult implements ImplicitlyCopyable {
+    constructor(
+        node: NodeId,
+        operation: SelectedOperation,
+        left: ExpressionId,
+        right: ExpressionId | null,
+        fails: boolean,
+    ) {
+        design();
+    }
+
+    record(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+        design();
+    }
 }
 
 export class Request implements ImplicitlyCopyable {

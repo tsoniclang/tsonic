@@ -1,4 +1,7 @@
 /** [lld]
+ * A pending static domain is still a kind declaration. Do not interpret it as an equality.
+ * Intern a parameter sequence using its distinct input domains, exact static types and nested
+ * constructor shapes. The result domain distinguishes constructors with identical entries.
  * Owns: checking the expected kind of each syntactic argument.
  * Reserve all binders before reading dependent constraints. A bare type parameter
  * in a condition gives equality even if its eventual value is an interface type.

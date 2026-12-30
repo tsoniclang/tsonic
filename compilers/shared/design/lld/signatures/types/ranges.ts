@@ -1,4 +1,6 @@
 /** [lld]
+ * On resumption reuse a previously delayed range by its original root. Its operands are requested once.
+ * Retain completed annotation decisions while waiting for another closed calculation in the same header.
  * An explicit call argument uses condition syntax when every callable
  * with that argument position asks for a condition. Do not select an
  * overload or reinterpret ordinary value type arguments during this pass.

@@ -73,15 +73,15 @@ export function signature(
     design();
 }
 
-export function project(
-    headers: mut<Headers>,
-    context: Specialization,
-    enclosing: Quotes | null,
-    key: InstanceKey,
-    site: Span,
-    reports: mut<Reports>,
-): InstanceKey | null {
-    design();
+// [lld] A selected call closes in one enclosing specialization and quotation environment.
+export class NestedCalls {
+    constructor(context: Specialization, enclosing: Quotes | null, site: Span) {
+        design();
+    }
+
+    project(headers: mut<Headers>, key: InstanceKey, reports: mut<Reports>): InstanceKey | null {
+        design();
+    }
 }
 
 export class Methods implements Projection {
