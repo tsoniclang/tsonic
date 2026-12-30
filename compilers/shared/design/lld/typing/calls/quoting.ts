@@ -26,7 +26,8 @@ export class NamedQuote implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly source: QuoteRef;
 
-    constructor(declaration: NodeId, type: TypeId, source: QuoteRef) {
+    readonly place: NodeId;
+    constructor(declaration: NodeId, type: TypeId, source: QuoteRef, place: NodeId) {
         design();
     }
 }

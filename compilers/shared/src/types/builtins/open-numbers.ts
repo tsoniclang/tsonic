@@ -10,6 +10,7 @@ import {
     NumericDomain,
     numericTypes,
 } from "../../names/declarations/standard.js";
+import { hashPair } from "../../platform/words.js";
 import { NumericBits } from "../../platform/bits.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { NumericOperator, shift } from "../../syntax/tokens/operators.js";
@@ -165,6 +166,13 @@ export class OpenNumber implements ImplicitlyCopyable {
         }
         const all: uint32 = 0xffff_ffff;
         return Scalar.number(domain, new NumericBits(0, 0, 0, this.whole.word3 & (all >> (32 - width))));
+    }
+
+    hash(): uint32 {
+        return hashPair(
+            hashPair(this.whole.hash(), this.small.hash()),
+            hashPair(this.single.hash(), this.double.hash()),
+        );
     }
 
     same(other: OpenNumber): boolean {

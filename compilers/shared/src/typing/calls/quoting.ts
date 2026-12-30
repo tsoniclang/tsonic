@@ -11,7 +11,7 @@ import { appendRow, createList } from "../../platform/list.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { Application } from "../../signatures/headers/specialize.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { ConstantValue, LocalValue, QuotedValue } from "../../names/declarations/symbol.js";
 import { Block } from "../../syntax/nodes/statement.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -37,10 +37,12 @@ export class NamedQuote implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly source: QuoteRef;
 
-    constructor(declaration: NodeId, type: TypeId, source: QuoteRef) {
+    readonly place: NodeId;
+    constructor(declaration: NodeId, type: TypeId, source: QuoteRef, place: NodeId) {
         this.declaration = declaration;
         this.type = type;
         this.source = source;
+        this.place = place;
     }
 }
 
@@ -58,7 +60,7 @@ export function namedQuote(context: Context, node: NodeId): NamedQuote | null {
     if (is<QuotedValue>(value)) {
         const declaration = quotedNode(bindings, context.declaration, value.position);
         const type = context.headers.typeAt(declaration);
-        return type === null ? null : new NamedQuote(declaration, type, new QuoteSlot(value.position));
+        return type === null ? null : new NamedQuote(declaration, type, new QuoteSlot(value.position), declaration);
     }
     const site = is<LocalValue>(value)
         ? value.site
@@ -73,7 +75,9 @@ export function namedQuote(context: Context, node: NodeId): NamedQuote | null {
         return null;
     }
     const type = context.headers.typeAt(syntax.child(site, 1));
-    return type === null ? null : new NamedQuote(syntax.child(site, 0), type, id);
+    return type === null
+        ? null
+        : new NamedQuote(syntax.child(site, 0), type, id, ungroup(syntax, syntax.child(site, 2)));
 }
 
 export function quotedNode(bindings: Bindings, id: DeclarationId, index: uint32): NodeId {
@@ -286,6 +290,7 @@ export function takeQuotes(
     reports: mut<Reports>,
 ): Quotes | null {
     let inputs = createList<QuoteRef>();
+    let places = new IdList<Node>();
     let sound = true;
     for (let index: uint32 = 0; index < call.quoted && !reports.stopped(); index += 1) {
         const input = quotedInput(context, target, index, call.call, reports);
@@ -305,6 +310,7 @@ export function takeQuotes(
                 sound = false;
             } else {
                 appendRow(inputs, named.source);
+                places.append(named.place);
             }
             continue;
         }
@@ -313,11 +319,12 @@ export function takeQuotes(
             sound = false;
         } else {
             appendRow<QuoteRef>(inputs, written);
+            places.append(ungroup(context.bindings.syntax(), node));
         }
     }
     if (!sound || reports.stopped()) {
         return null;
     }
     let types = context.headers.editTypes();
-    return types.quoted.pack(inputs);
+    return types.quoted.pack(inputs, places);
 }

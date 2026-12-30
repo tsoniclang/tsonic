@@ -90,6 +90,11 @@ export class OpenNumber implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Index by the representations compared by same. Equality still compares every word. */
+    hash(): uint32 {
+        design();
+    }
+
     same(other: OpenNumber): boolean {
         design();
     }

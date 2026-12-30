@@ -83,7 +83,8 @@ export class Partition implements ImplicitlyCopyable {
 export class Quotes implements ImplicitlyCopyable {
     readonly first: uint32;
     readonly count: uint32;
-    constructor(first: uint32, count: uint32) {
+    readonly firstSite: uint32;
+    constructor(first: uint32, count: uint32, firstSite: uint32) {
         design();
     }
 }

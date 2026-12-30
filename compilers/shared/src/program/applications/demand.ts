@@ -508,20 +508,21 @@ export class Demand {
                 continue;
             }
             const quotation: Quotation = headers.types().quoted.rows.at(id);
-            const arrow = syntax.span(quotation.place);
+            const written = headers.types().quoted.place(quotes, i);
+            const arrow = syntax.span(written);
             const direct =
                 site.key().compare(arrow.key()) === 0 && site.start() <= arrow.start() && arrow.end() <= site.end();
             let list = new IdList<TypeRow>();
             headers.types().quoted.rows.collect(id, list);
-            const inputs = parameters(syntax, quotation.place);
+            const inputs = parameters(syntax, written);
             for (let position: uint32 = 0; position < list.count(); position += 1) {
                 if (headers.types().open(list.at(position))) {
                     continue;
                 }
                 const own =
                     inputs === null || position >= quotation.inputCount || position >= inputs.count
-                        ? quotation.place
-                        : syntax.child(quotation.place, inputs.first + position);
+                        ? written
+                        : syntax.child(written, inputs.first + position);
                 const place = syntax.span(own);
                 let search = new TypeSearch(bindings, direct ? new Asked(place, null) : new Asked(site, place));
                 if (!search.follow(headers, list.at(position), output, reports)) {

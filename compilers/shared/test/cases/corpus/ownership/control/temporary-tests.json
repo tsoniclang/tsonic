@@ -1,0 +1,74 @@
+{
+  "rules": [
+    {
+      "rule": "An answer can outlive its tested temporary. Both outcomes retain the answers without another end.",
+      "cases": [
+        {
+          "name": "list-null",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        },
+        {
+          "name": "list-present",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 21
+            }
+          ]
+        },
+        {
+          "name": "with-drop",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        },
+        {
+          "name": "other-arm",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        },
+        {
+          "name": "record",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
