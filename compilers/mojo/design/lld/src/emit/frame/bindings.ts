@@ -36,12 +36,12 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     design();
 }
 
-/** [lld] Use body.bindings in position order. Choose scalar, origin-qualified reference, stable cell, separate initialized parts or frame field. Preserve backing for storage.requiresBacking, escape and address demand. Permit list specialization only from storage.list. Use facts.contents.hasRestrictedField and hasExplicitHook for owned contents. A suspended native routine enters step through its activation. Its unchanged register inputs and scalar captures travel by value from the wrapper even when consumed before the first pause. Do not carry a mutable loan, a box or an owner with an end as a register. Retained homes still follow Storage.suspended. Use frameField for both the maker boundary and a pause. Entry fields are requested by an actual step access, an explicit end or an installation, never by naming a parameter of the maker. A borrowed capture arrives in its final held representation. Give it a populated field in the maker without an empty container. */
+/** [lld] Use body.bindings in position order. Give a Keep only to a field of a frame and to an owner with a planned release whose end depends on the way. Every other owner is a variable that Mojo follows. Choose scalar, origin-qualified reference, stable cell, separate initialized parts or frame field. Preserve backing for storage.requiresBacking, escape and address demand. Permit list specialization only from storage.list. Use facts.contents.hasRestrictedField and hasExplicitHook for owned contents. A suspended native routine enters step through its activation. Its unchanged register inputs and scalar captures travel by value from the wrapper even when consumed before the first pause. Do not carry a mutable loan, a box or an owner with an end as a register. Retained homes still follow Storage.suspended. Use frameField for both the maker boundary and a pause. Entry fields are requested by an actual step access, an explicit end or an installation, never by naming a parameter of the maker. A borrowed capture arrives in its final held representation. Give it a populated field in the maker without an empty container. */
 export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
     design();
 }
 
-/** [lld] A nullable or tagged type with a planned release. An absent or plain arm of it has nothing to end, but Mojo asks for the end of every value that it follows. So `homes` keeps such an owner in a Keep. A capture stays in its environment. */
+/** [lld] A nullable or tagged type with a planned release in a variable with a name in the source. An absent or plain arm of it has nothing to end, but Mojo asks for the end of every value that it follows. So `homes` keeps such an owner in a Keep. A capture stays in its environment. */
 function union(link: Link, type: TypeId): boolean {
     design();
 }

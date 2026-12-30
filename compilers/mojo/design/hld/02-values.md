@@ -181,6 +181,8 @@ failed later operand, append to self and a field of a receiver.
 
 For `s=s+s` perform the second read at its checked cut. Take `Event.giveTo` for the matching store as supplied. Never infer it from that read.
 
+**Operands that an operation only reads.** A sum of texts, an interpolation and a comparison read their operands. Write the place itself and never a copy of it, also when shared marks the use as a copied value: `s + x` prints `String(s, x)`. Shared gives a use its own saved value when a later operand can change the place.
+
 **Numeric text.** Format interpolation in `number_text`. Use the exact interval of the closed width for the shortest decimal. Preserve sign and negative zero. Never print a half through an already rounded decimal of another format.
 
 ## 8. Source classes

@@ -1,6 +1,7 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Load } from "./expression.js";
 import { design } from "../../design.js";
+import type { SourceSite } from "@program/rows/program";
 import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
@@ -64,6 +65,8 @@ export class Tree {
     methods: Rows<Method>;
     cases: Rows<MatchCase>;
     types: Rows<Type>;
+    /** [lld] The first field that a move takes out of a Keep whose type Mojo ends by itself. `emitSelected` refuses the program there with MOJO_MOVE. */
+    hole: SourceSite | null;
     /** True as soon as an emitted import requests the project identity. */
     usesIdentity: boolean;
     items: Rows<Item>;

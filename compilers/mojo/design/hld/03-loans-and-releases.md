@@ -227,7 +227,14 @@ Use `Optional[T]` for a whole saved position that can be vacant. Initialize once
 - EndValue consumes the indicated whole or parts. EndRange consumes the removed interval in descending order after shortening. EndOffer consumes an unaccepted offer. ReleaseStorage is the native storage obligation.
 - In `try { x=f() } catch { read(x) }`, leave x intact if f fails. If ending the previous occupant fails after successful evaluation, complete the selected installation before entering the handler. A later arrival cannot install again.
 
-**Kept storage.** `Keep[T]` holds an owned variable that is empty on some ways, and `there` asks for its content. Take the value whole with `home.take()`. Never take it out of the place that `at()` shows, because the home would still count it as there.
+**Kept storage.** An owned variable or input whose type Mojo ends by itself is an ordinary `var`. This also holds when a branch, a loop or a `try` takes it or one of its fields and fills it again. Mojo follows the variable and each field of it on every way, and the checked program always fills a missing field before the variable is used or ends.
+
+`Keep[T]` holds an owned variable for one of two reasons only:
+
+- The storage lives over a wait. Mojo does not follow a field of a frame.
+- The type has a planned release and the end depends on the way. Shared supplies the flags of that end.
+
+`there` asks for its content. Take the value whole with `home.take()`. Never take it out of the place that `at()` shows, because the home would still count it as there.
 
 | Content | Storage | What is left at its end |
 | --- | --- | --- |
@@ -235,6 +242,8 @@ Use `Optional[T]` for a whole saved position that can be vacant. Initialize once
 | `T \| null` with a planned release | `KeepMaybe[T]`, whose absence is the `null` itself | `empty` asserts that nothing is there |
 | another union with a planned release | `Keep[U]`, and `U` has the trait `Leaving` | `leave` ends a native arm and asserts that no planned arm is there |
 | any other type with a planned release | `Keep[T]` | `empty` asserts that nothing is there |
+
+**A field out of kept storage.** A field cannot leave a value that lives over a wait, because `Keep` counts only the whole value. The compiler refuses such a program with `MOJO_MOVE` at the first place until shared gives the state of the field. Example: `const a = await load(); if (when) { use(move(a.rows)); } a.rows = [];`.
 
 A planned value that is still there is a defect of the compiler and stops the program. No storage forgets it. The absent arm of a union needs a flag only for a binding with a name in the source. A generated name is taken whole on each way.
 
@@ -248,7 +257,7 @@ A planned value that is still there is a defect of the compiler and stops the pr
 
 A native catch can see both a failure before a transfer and a bypass after it. When Mojo cannot prove which occupants remain, reserve manual storage for those consumed by the bypass, including any displaced result. This applies to close as well as return, including an end resumed after a finalizer in a consuming entry. Only the checked guards authorize an end.
 
-Use a variable when Mojo tracks initialization and consumption on every path. Use `Keep` for a whole optional with safe automatic destruction. Empty it on a required take. For holes, explicit destruction or a join that needs separate parts, `Space` denotes the typed storage plan in §12. Move it only empty. Its destructor cannot discharge a claim. Install only in empty positions and take only present parts. Finish or transfer each before retiring storage. A plain Release is exactly Storage. Preserve its native work. A NoEnd value such as text or an implicit copy of a nullable native handle uses a self-releasing local or Keep. A tag test never creates an end. Replace occupied, automatically destructible storage by assignment only if no projected end took its contents. Install directly on an empty path. Never invent an end for an implicit copy or infer occupancy separately.
+Use a variable when Mojo tracks initialization and consumption on every path. Use `Keep` only for the two reasons above. For explicit destruction or a join that needs separate parts of a planned owner, `Space` denotes the typed storage plan in §12. Move it only empty. Its destructor cannot discharge a claim. Install only in empty positions and take only present parts. Finish or transfer each before retiring storage. A plain Release is exactly Storage. Preserve its native work. A NoEnd value such as text or an implicit copy of a nullable native handle uses a self-releasing local or Keep. A tag test never creates an end. Replace occupied, automatically destructible storage by assignment only if no projected end took its contents. Install directly on an empty path. Never invent an end for an implicit copy or infer occupancy separately.
 
 **Construction.** Use ConstructorBody.receiver and the supplied FieldGroup or individual initializers. Group only those fields named together. Otherwise write the individual fields on `out self` or use separate typed homes until completion.
 
@@ -258,7 +267,7 @@ Failure of `third()` before Replace leaves `this.a` intact. Use the supplied Ins
 
 In `if(test) this.a=first(); this.b=second(); this.a=third()`, with d still absent, the conditional Replace distinguishes the two arrivals. Occupied replacement preserves the old position through detachment. The failed old end still leads through Install with this position. FirstStore gives a new position, as does a permitted refill after an actual take. For a failing check emit the supplied comparison, `if b_newer: ...`. If test was true, end b then new a. Otherwise end new a then b. Never use the empty instant before Install to choose the rank.
 
-**A part that is moved out.** Mojo requires a field moved from a variable to be restored before the variable ends. If the field can remain absent, store that part separately under §12. Consume it once. The plan names the remaining parts, including those without a hook. Moving out a union arm empties the whole union.
+**A part that is moved out.** Mojo requires a field moved from a variable to be restored before the variable ends. The checked program does so. If a part of a planned owner can remain absent, store that part separately under §12. Consume it once. The plan names the remaining parts, including those without a hook. Moving out a union arm empties the whole union.
 
 **Jumps across loops.** For a break or continue to an outer loop Mojo
 tests a flag after each intervening loop. Mojo cannot correlate that
@@ -362,9 +371,10 @@ each occurrence, including code reached only by libraries.
 ### Storage selection
 
 Choose the home in the ordered binding list. Give an unconditional owner
-its native variable. For `if (c) take(move(x))` keep x in one typed
-optional across the join if its presence is conditional. On the taken
-edge empty it before the call. Only the other edge owes the old end.
+its native variable. For `if (c) take(move(x))` with a planned release of x keep it in one
+typed optional across the join. On the taken edge empty it before the
+call. Only the other edge owes the old end. An x that Mojo ends by itself
+stays a variable.
 Mojo follows each variable and asks for its end on every path. It has no
 drop flag. So an owner whose end depends on a flag, and an owner of a
 nullable or tagged type with a planned release, has a `Keep`: an absent
