@@ -7,10 +7,12 @@ there. Import their actual CLR names without a compiler naming rule. Use ordinar
 typed fields. Keep policy and user ends in ets. No platform finalizer
 or GC reachability test decides a language end.
 
-Every native class or struct that owns a language end names
-Tsonic.Native.Owner directly. Its public Dispose implements that
-interface. Grant travels by move and is disposed in place, without
-conversion to an interface value. IDisposable alone conveys no end.
+Each owner in these provider files names Tsonic.Native.Owner directly.
+Only that marker in inspected source lets the reader infer ownership.
+For an explicit owner with platform release, the native class or struct
+must implement System.IDisposable in metadata, including through a base
+class. This allows unmodified library owners such as FileStream. Grant
+travels by move and is disposed in place without interface conversion.
 
 * Allocation.cs stores H and T together in one stable class. Raw
   construction accepts both owned fields. Header and value lend the

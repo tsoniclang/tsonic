@@ -2,12 +2,13 @@
 # to the process, actual thread or particular executor selected at reserve.
 from std.ffi import _Global
 from std.memory.alloc import unsafe_alloc
+from std.os import abort
 from tsonic_runtime.block import Block
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.inbox import Lock, Raw
 from tsonic_runtime.pool import publishthread, threadstate, retirethread
 from .allocation import Allocation
-from .threads import Lock as Grant
+from .threads import _LockState
 
 
 @fieldwise_init
@@ -90,11 +91,11 @@ struct _Registry(Movable):
 
 
 struct _Shared[H: Movable, T: Movable](Movable, Defaultable):
-    var gate: Grant
+    var gate: _LockState
     var id: Optional[Allocation[Self.H, Self.T]]
 
     def __init__(out self):
-        self.gate = Grant()
+        self.gate = _LockState()
         self.id = None
 
 
@@ -140,6 +141,8 @@ struct ProcessReservation[H: Movable, T: Movable](Movable):
         return self._cell[].id.copy()
 
     def publish(deinit self, id: Self.Id):
+        if not self._held:
+            abort("Cannot publish an occupied process slot")
         self._cell[].id = id
         self._cell[].gate.leave()
 
@@ -236,6 +239,8 @@ struct Reservation[H: Movable, T: Movable](Movable):
     def publish[J: Entry, //](
         deinit self, id: Allocation[Self.H, Self.T], var retire: J
     ):
+        if not self._slot[].busy or self._slot[].id:
+            abort("Cannot publish an occupied local slot")
         var end = _End(retire^)
         if self._executor:
             self._executor.value()[].ends.append(end^)

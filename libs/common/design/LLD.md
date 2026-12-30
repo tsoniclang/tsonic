@@ -1834,11 +1834,13 @@ spelling and a privileged version of a public operation play no role.
   ties that loan to its receiver and the guard ties both loans to the state.
   Reentry fails with "The lock is already held" before a second
   grant exists. Only the guard lends the grant exclusively to WaitSet.wait
-  and ends it once on the acquiring thread. A Lock has a zero identity word.
-  Its first wait installs a nonzero identity by compare and exchange
-  from a process-wide 64-bit sequence. Never recycle a number. On
-  exhaustion fail while holding the grant. A new Condvar in sync/wait.ts
-  owns an empty native WaitSet. It remembers the first lock number.
+  and ends it once on the acquiring thread. Each threaded provider starts
+  a lock with a zero identity word. On first wait, while holding the grant,
+  assign it a nonzero identity from a process-wide 64-bit sequence advanced
+  by compare and exchange. Never recycle a number. On exhaustion fail
+  while holding the grant. JavaScript uses the stable identity of the lock
+  object on its single thread. A new Condvar in sync/wait.ts owns an
+  empty native WaitSet. It remembers the first lock identity.
   WaitSet.wait(grant) returns false on mismatch before enrollment or
   release. The guard then throws "The condition belongs to another mutex".
   Otherwise enroll and unlock atomically and reacquire on every exit.

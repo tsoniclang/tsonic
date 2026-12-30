@@ -439,8 +439,9 @@ A WaitSet stores the number of the first lock under its enrollment
 lock. A wait on another lock returns false with its grant intact.
 Otherwise release the grant under the enrollment lock and wait
 atomically. Notifications take that same lock. Reacquire the grant
-before returning true or propagating a wait failure. No pointer to a
-movable lock survives a wait. Notifications carry no stored credit.
+before returning true or propagating a wait failure. Only the borrowed
+grant keeps the lock pointer. The wait set retains the number alone
+after returning. Notifications carry no stored credit.
 
 Dedicated jobs use the native thread completion for void or failure.
 A detached worker retains its own completion. The process pool ensures
@@ -480,9 +481,11 @@ Keep a missing provider capability unavailable. In particular, a target
 cannot substitute a printed type name for a closed identity, choose an
 executor state number locally or invent an idle time.
 
-The caller supplies the UInt32 key to reserve under a raw premise that
-one key denotes one closed H and T in that scope. Keep the addresses of
-entries stable as the registry grows. Reserve cleanup capacity before the
+Derive the UInt32 key inside each reserve overload with
+`typeid<Allocation<H, T>>()`. Only its private native call takes the key.
+Use the process grant or local initialization flag to check that this
+reservation owns a vacancy before publication. Keep entry addresses
+stable as the registry grows. Reserve cleanup capacity before the
 initializer. Publish in completion order even for nested initializers.
 Each cleanup job is an Entry, which takes the executor as its one input.
 Executor.close passes itself. The thread exit hook passes a new unused

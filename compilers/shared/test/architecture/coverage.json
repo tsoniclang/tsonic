@@ -64,6 +64,7 @@
         "closures/captures/iteration-counters.json",
         "closures/captures/lifetimes.json",
         "closures/captures/moving-copies.json",
+        "closures/captures/once-owners.json",
         "closures/captures/request-captures.json",
         "closures/captures/variables.json",
         "code/bounds.json",

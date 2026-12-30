@@ -2,9 +2,11 @@
  * Owns: Whether a value of one type can have a place in it that a loan of another type refers to, also in lasting
  *   storage
  * Data and work: A closed native class with no type arguments contributes hidden places unless
- *   the complete external signatures exclude it as a lender. Require a known closed query. Always
- *   test the native place itself and visit every declared field, including private loans. Unknown
- *   instantiations and incomplete external evidence still admit every hidden placement.
+ *   the complete external signatures exclude it as a lender and a loan type is given. The
+ *   exclusion concerns the source, independent of type parameters in the requested loan.
+ *   Test the place itself and every declared field, including private loans, against all
+ *   possible instances of the request. Unknown loan types, parameterized native sources
+ *   and incomplete external evidence still admit every hidden placement.
  * Excludes: Regions and loans
  */
 
