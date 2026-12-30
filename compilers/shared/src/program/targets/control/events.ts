@@ -148,15 +148,17 @@ export class Operand implements ImplicitlyCopyable {
     }
 }
 
+export class StableInput implements ImplicitlyCopyable {}
+
 export class UsePoints implements ImplicitlyCopyable {
     readonly observe: Point;
-    readonly save: BindingRef | null;
+    readonly save: BindingRef | StableInput | null;
     readonly handoff: Point;
     readonly decision: Point | null;
     readonly convert: Point | null;
     constructor(
         observe: Point,
-        save: BindingRef | null,
+        save: BindingRef | StableInput | null,
         handoff: Point,
         decision: Point | null,
         convert: Point | null,
@@ -207,6 +209,7 @@ export class Use {
     readonly place: Location | null;
     readonly observe: Point;
     readonly save: BindingRef | null;
+    readonly sourceUnchanged: boolean;
     readonly selectors: List<BindingRef>;
     readonly support: List<Support>;
     readonly separated: Separation | null;
@@ -234,7 +237,9 @@ export class Use {
         this.place = move(backing.place);
         backing.place = null;
         this.observe = points.observe;
-        this.save = points.save;
+        const saved = points.save;
+        this.sourceUnchanged = is<StableInput>(saved);
+        this.save = is<StableInput>(saved) ? null : saved;
         this.selectors = move(backing.selectors);
         backing.selectors = move(emptySelectors);
         this.support = move(backing.support);
