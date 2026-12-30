@@ -6,7 +6,8 @@
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import type { Layout } from "../../layout/layout.js";
-import type { borrow, mut } from "@platform/core";
+import type { Lending, LentNames } from "../../layout/origins.js";
+import type { borrow, mut, uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
 import { type PassingMode, type TypeId } from "@types/rows/type-rows";
@@ -49,6 +50,11 @@ export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Pas
 /** [lld] Give an occurrence the names that a signature has for it. Called for the result and for each input by routine, types/arrow,
  * types/interface, adapters/entry and adapters/foreign. */
 export function lentType(tree: mut<Tree>, type: Type, lending: Lending, names: LentNames): Type {
+    design();
+}
+
+/** [lld] Append the names of a content to Tree.lifetimes and return the first position. Used by lentType and for the implementation of a method. */
+export function namesOf(tree: mut<Tree>, lending: Lending, names: LentNames): uint32 {
     design();
 }
 

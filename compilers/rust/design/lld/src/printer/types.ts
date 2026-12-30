@@ -36,11 +36,6 @@ export function lifetimeArguments(count: uint32, spelling: string): string {
     design();
 }
 
-/** [lld] The lifetimes that a function with this result declares. */
-export function lifetimes(result: Type): string {
-    design();
-}
-
 /** [lld] The list of lifetimes after the name of a function, empty where its result holds no loan. Used by module, struct and here. */
 export function generics(result: Type): string {
     design();

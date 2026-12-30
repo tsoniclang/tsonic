@@ -5,7 +5,7 @@
 
 import { design } from "../../../design.js";
 import type { TypeId } from "@types/rows/type-rows";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import { type Forms } from "./typing.js";
 

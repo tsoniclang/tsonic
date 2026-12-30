@@ -23,6 +23,7 @@ import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type mut, type uint32 } from "@platform/core";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
 import { Rows } from "./rows.js";

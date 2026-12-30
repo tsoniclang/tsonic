@@ -58,6 +58,8 @@ export class EntryContext {
 }
 
 export class Layout {
+    /** [lld] For the lifetimes of a struct and of a signature. */
+    readonly program: borrow<Program, program>;
     bitwise(type: TypeId): boolean {
         design();
     }

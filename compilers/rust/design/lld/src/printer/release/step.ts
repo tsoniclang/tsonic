@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../../design.js";
-import { type mut } from "@platform/core";
+import { type mut, type uint32 } from "@platform/core";
 import type { Cleanup, Descent, Enumeration } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Writer } from "../writer.js";
