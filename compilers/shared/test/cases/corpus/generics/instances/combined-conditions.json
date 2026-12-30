@@ -59,6 +59,69 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "Read each calculated condition after its inputs and before the signature",
+      "cases": [
+        {
+          "name": "width-of-measured-item",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        },
+        {
+          "name": "width-requires-selected-sum",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Five",
+              "start": 425,
+              "end": 429,
+              "related": [
+                {
+                  "at": "Width<sum<A, 2>>",
+                  "start": 229,
+                  "end": 245
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "width-depends-on-itself",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND03",
+              "at": "size<T>",
+              "start": 101,
+              "end": 108,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "width-cannot-use-text",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "label<A>",
+              "start": 202,
+              "end": 210,
+              "related": []
+            }
+          ]
+        }
+      ]
     }
   ]
 }
