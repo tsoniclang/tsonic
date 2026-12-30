@@ -115,6 +115,10 @@ export class Layout {
     }
     /** [lld] Native representation of selected release groups and their effects. */
     readonly releasing: origins<Releasing, selection>;
+    /** The other union with the same enum, with or without `null`. The type itself without one. */
+    partner(type: TypeId): TypeId {
+        design();
+    }
 
     constructor(
         program: Program,

@@ -20,10 +20,10 @@ export function nullable(program: Program, type: TypeId): boolean {
     design();
 }
 
-export function unionName(type: TypeId): string {
+export function unionName(program: Program, type: TypeId): string {
     design();
 }
-export function unionPath(type: TypeId): string {
+export function unionPath(program: Program, type: TypeId): string {
     design();
 }
 
@@ -31,9 +31,9 @@ export function partName(program: Program, names: TypeNames, type: TypeId): stri
     design();
 }
 
-export function loanName(type: TypeId): string {
+export function loanName(program: Program, type: TypeId): string {
     design();
 }
-export function loanPath(type: TypeId): string {
+export function loanPath(program: Program, type: TypeId): string {
     design();
 }

@@ -26,6 +26,11 @@ export class Sequences {
         design();
     }
 
+    /** The sequence of `extend` if it exists. Adds none. */
+    known(prefix: uint32, type: TypeId): uint32 | null {
+        design();
+    }
+
     intern(this: mut<Sequences>, items: TypeList): uint32 {
         design();
     }
