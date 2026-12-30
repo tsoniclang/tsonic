@@ -67,8 +67,8 @@ import type { CleanupPlan } from "./projection.js";
  * Neither a second initialization nor a later refill repairs an interval
  * broken by a take of the owner or a part, or by uncertain occupancy.
  *
- * Each retained guard carries the verifier's observation of its
- * initial value alongside its fresh entry state. Keep the declaration
+ * Each retained guard carries the verifier's definite assignment
+ * and repeat-write results alongside its fresh entry state. Keep the declaration
  * even if the first observed value always comes from a later write.
  * Use the same guard groups as transfer comparison. Bind each checked
  * start's guard writes once to its unique first entry,
