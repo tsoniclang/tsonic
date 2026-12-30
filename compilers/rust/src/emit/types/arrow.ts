@@ -13,7 +13,8 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
 import type { borrow, mut, uint32 } from "@platform/core";
-import { readPassing, mutablePassing, ownedPassing, type TypeId } from "@types/rows/type-rows";
+import type { TypeId } from "@types/rows/type-rows";
+import { resultPassing } from "../../layout/loan.js";
 import { inputLoan } from "../../layout/origins.js";
 import { arrowName, supplierTag, arrowPath } from "../../selection/names.js";
 import { Arrow, Supplier } from "../../tree/item.js";
@@ -41,8 +42,7 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolea
         }
         inputs.append(tree.types.add(executor));
     }
-    const access = forms.program.types.resultBinding(id).access;
-    const mode = access.read() ? readPassing : access.mutable() ? mutablePassing : ownedPassing;
+    const mode = resultPassing(forms.program.types.resultBinding(id).access);
     const result = contentType(
         tree,
         forms,

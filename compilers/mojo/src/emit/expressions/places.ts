@@ -28,7 +28,7 @@ import {
     Projection,
     Field,
 } from "@core/bodies/expressions";
-import type { Invocation } from "@program/targets/control/bodies";
+import type { Invocation, Storage } from "@program/targets/control/bodies";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { kindUnion, kindArray, kindList } from "@types/domains/domains";
 import { widenValue, copiedArm, lentValue } from "../values/arm.js";
@@ -279,8 +279,8 @@ function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, 
         return false;
     }
     const home = rowAt(frame.storage, id.position);
-    const original = root.storage;
-    const destination = given.storage;
+    const original: borrow<Storage> = root.storage;
+    const destination: borrow<Storage> = given.storage;
     return (
         home.field === null &&
         !home.guarded &&

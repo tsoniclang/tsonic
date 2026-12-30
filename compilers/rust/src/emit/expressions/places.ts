@@ -22,7 +22,7 @@ import { absence } from "../../layout/union.js";
 import { kindUnion, kindInterface, kindList, kindCallable } from "@types/domains/domains";
 import { storedView } from "../values/union.js";
 import { kindArray } from "@types/domains/domains";
-import { pointer } from "../../layout/loan.js";
+import { pointer, resultPassing } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import { is, Error, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -212,7 +212,12 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
         }
         return (
             is<Callable>(kind.target.target) &&
-            pointer(page.program, expression.type, page.program.types.resultBinding(signature).access, page.layout)
+            pointer(
+                page.program,
+                expression.type,
+                resultPassing(page.program.types.resultBinding(signature).access),
+                page.layout,
+            )
         );
     }
     return pointer(page.program, expression.type, signature.content, page.layout);

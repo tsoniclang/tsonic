@@ -131,7 +131,7 @@ import {
 } from "@core/bodies/expressions";
 import { type ExpressionRef, Point, sameNode, samePoint } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
-import type { Invocation } from "@program/targets/control/bodies";
+import type { Invocation, Storage } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
@@ -218,7 +218,8 @@ function finishUse(
             frame.saveOwner(page, temporary, actual);
             delivered = ownerValue(frame, temporary, false, use.mode.mutable());
         } else if (stableScalar(page, use, temporary)) {
-            frame.tree.substitute(frame.name(temporary), actual);
+            const name = frame.name(temporary);
+            frame.tree.substitute(name, actual);
         } else {
             delivered = save(frame, page, temporary, actual);
         }
@@ -252,7 +253,7 @@ function finishUse(
 function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
     const saved = page.body.binding(temporary);
     const row = page.body.expression(use.expression);
-    const storage = saved.storage;
+    const storage: borrow<Storage> = saved.storage;
     if (
         use.convert !== null ||
         !is<CopyValue>(use.access) ||

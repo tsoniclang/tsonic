@@ -1,11 +1,17 @@
 import type { uint32 } from "@platform/core";
-import { readPassing } from "@types/rows/type-rows";
+import { mutablePassing, ownedPassing, readPassing } from "@types/rows/type-rows";
+import type { ResultMode } from "@types/rows/origins";
 import { absence } from "./union.js";
 import { kindCallable } from "@types/domains/domains";
 import type { Layout } from "./layout.js";
 import type { Program } from "@program/rows/program";
 import { kindAbsence, kindUnion, kindChar, kindBoolean, kindSlice } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
+
+// The way a callable value hands over its result.
+export function resultPassing(access: ResultMode): PassingMode {
+    return access.read() ? readPassing : access.mutable() ? mutablePassing : ownedPassing;
+}
 
 // Read-only scalar loans can pass the value. Every mutable loan retains the place.
 export function pointer(program: Program, type: TypeId, mode: PassingMode, layout: Layout | null): boolean {

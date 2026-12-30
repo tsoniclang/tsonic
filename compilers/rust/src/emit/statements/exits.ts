@@ -428,9 +428,23 @@ export function continues(frame: Frame, page: Source, event: Event): boolean {
     return !is<Path>(outcome) || (is<Point>(outcome.transfer.arrival) && unchanged(page, outcome.transfer));
 }
 
+// Whether the native call hands a failure to its caller as a result.
+function returnsFailure(native: Expression): boolean {
+    if (is<Builtin>(native)) {
+        return native.propagate;
+    }
+    if (is<Invoke>(native)) {
+        return native.fails;
+    }
+    if (is<Dispatch>(native)) {
+        return native.fails ?? false;
+    }
+    return is<Indirect>(native) && (native.fails ?? false);
+}
+
 function returnsCall(frame: Frame, page: Source, id: StatementRef, value: ExpressionId): boolean {
     const native = frame.tree.expressions.at(value);
-    if (is<Builtin>(native) ? !native.propagate : !is<Dispatch | Indirect | Invoke>(native) || native.fails !== true) {
+    if (!returnsFailure(native)) {
         return false;
     }
     if (!page.body.signature.fails || is<SequenceBody | AsyncSequence | Task>(page.body.form)) {
