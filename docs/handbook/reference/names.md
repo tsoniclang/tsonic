@@ -13,6 +13,7 @@ A name outside those settings needs an import.
 | Module | Names |
 | --- | --- |
 | `lang:defaults` | Numbers except `bfloat16`, ownership operations and types, `char`, `is`, `Task`, `Error` and `Slice` |
+| `lang:basics` and `lang:collections` | `char`, `is`, `Task` and `Error`, and `Slice`. Both are part of `lang:defaults` |
 | `common:prelude` | Text, patterns, maps, sets, hashing and `Index` |
 | `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `Plain`, `ThreadBound`, `MustNotSuspend`, `NonNull`, `Add`, `Subtract`, `Multiply`, `Divide` and `Remainder` |
 | `lang:classes` | `reference`, `drop` and `finish` |
@@ -62,6 +63,8 @@ The words `boolean`, `string`, `null`, `void` and `never` are part of the [type 
 | `add` from `common:checked` | `add(count, 1)` | [Report overflow](operators.md#check-integer-overflow) |
 | `operators` | `static [operators.add]` | [Define a binary operation](../types/operators.md) on a class |
 | `add`, `subtract`, `multiply`, `divide`, `remainder` | `operators.remainder` | Members of `operators` for `+`, `-`, `*`, `/` and `%` respectively |
+| `index`, `indexMut`, `deref`, `derefMut` | `[operators.deref]` | Members of `operators` for [brackets](../collections/indexed.md) and [`.value`](../types/operators.md#give-access-to-the-content-with-value) |
+| `clone`, `iterate`, `next` | `[operators.next]` | Members of `operators` for [a copy](../ownership/copying.md) and [a loop](../collections/cursors.md) |
 
 A numeric name in a type position selects the type. In a call it converts one number. The separate function `parseInt32(text)` returns `null` on a failed conversion.
 

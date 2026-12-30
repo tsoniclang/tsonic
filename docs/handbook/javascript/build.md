@@ -28,7 +28,7 @@ npm install @tsonic/common @tsonic/globals-js @tsonic/node-js
 npx tsonic new js
 ```
 
-Then [turn on the common library](../start/install.md#turn-on-the-common-library).
+The settings also [turn on the common library](../start/install.md#turn-on-the-common-library).
 
 ## Build
 

@@ -139,6 +139,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Producing a sequence](concurrency/sequences.md)
 - [Waiting for a sequence](concurrency/async-sequences.md)
 - [Threads and data races](concurrency/threads.md)
+- [Channels and scoped threads](concurrency/channels.md)
 - [Reading and writing an atomic value](concurrency/atomic.md)
 - [Mutex guards and condition variables](concurrency/locks.md)
 - [Sharing ownership](concurrency/shared.md)

@@ -284,10 +284,11 @@ Two things are called unsafe. They have different owners.
 | `unsafe(() => …)` in Tsonic source, an unsafe block in a native file, a raw pointer | The person who writes it |
 | The code that a Tsonic compiler generates for ordinary source, and the runtime and libraries it uses | The Tsonic project |
 
-`unsafe` in Tsonic turns off no check. Types, ownership and bounds are
-still checked inside the arrow. It says that you have met one condition
-which the compiler cannot verify. A call with a wrong condition can read
-or write memory that is no longer valid.
+`unsafe` in Tsonic says that you have met one condition which the compiler
+cannot verify. Types and ownership are still checked inside the arrow. The
+bounds check is left out in one form only, [`unsafe(() => items[i])`](../collections/unchecked.md),
+because there the condition is that the index is in range. An access or a
+call with a wrong condition can read or write memory that is no longer valid.
 
 | Target | Generated code for ordinary source |
 | --- | --- |

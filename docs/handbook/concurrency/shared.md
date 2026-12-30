@@ -9,7 +9,8 @@ spec: ["RESOURCES.md"]
 Choose `Rc<T>` by default when several owners need one value on one
 thread. It counts the owners without atomic operations. The constructor
 takes ownership of the input. Read the content through `.value`. This
-borrows it from that handle.
+borrows it from that handle. A class of your own can
+[offer `.value`](../types/operators.md#give-access-to-the-content-with-value) in the same way.
 
 ```ts {file="style.ts" call="headings()" gives='"News 18, Weather 18"'}
 import { Rc } from "common:rc";

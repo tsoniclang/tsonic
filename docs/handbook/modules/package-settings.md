@@ -33,7 +33,7 @@ export function price(input: string): uint32 {
 }
 ```
 
-Omitting `autoImport` gives `["lang:defaults"]`. An explicit list replaces
+Omitting `autoImport` gives `["lang:defaults"]`. Use `"lang:all"` for every [name of the language](../reference/names.md). An explicit list replaces
 that default. With `[]`, import each name you need. Local declarations
 win over file names and explicit imports. These win over automatic
 imports. When two automatic imports offer different declarations with

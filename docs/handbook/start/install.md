@@ -95,7 +95,9 @@ Open `tsonic.json` to see the first source file and the project's targets. Here 
 ```json
 {
     "main": "src/main.ts",
-    "targets": ["js"]
+    "targets": ["js"],
+    "autoImport": ["lang:defaults", "common:prelude"],
+    "slash": { "module": "common:pattern", "export": "literal" }
 }
 ```
 
@@ -111,18 +113,9 @@ Use `npx tsonic check` for the language rules. A dedicated language server and e
 
 ## Turn on the common library
 
-Lists, numbers and ownership need no library. The text functions such as `trim`, the classes `Map` and `Set` and regular expressions come from `@tsonic/common`. Add two entries to `tsonic.json` to use them in every file without an import.
+Lists, numbers and ownership need no library. The text functions such as `trim`, the classes `Map` and `Set` and regular expressions come from `@tsonic/common`. The last two entries that `new` writes make them available in every file without an import.
 
-```json
-{
-    "main": "src/main.ts",
-    "targets": ["js"],
-    "autoImport": ["lang:defaults", "common:prelude"],
-    "slash": { "module": "common:pattern", "export": "literal" }
-}
-```
-
-`autoImport` lists the modules whose names are available everywhere. `slash` names the function that reads a pattern such as `/tea/i`. The examples of this handbook assume both entries. See [automatic imports](../modules/package-settings.md) for the rules.
+`autoImport` lists the modules whose names are available everywhere. `slash` names the function that reads a pattern such as `/tea/i`. The examples of this handbook assume both entries. Remove them for a program without the common library. In a project whose settings you wrote yourself, add them. If the package is not installed, the compiler reports `LINK07` with the name `common:prelude`. See [automatic imports](../modules/package-settings.md) for the rules.
 
 ## Print a first line
 

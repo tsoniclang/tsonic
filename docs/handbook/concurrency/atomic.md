@@ -110,3 +110,34 @@ with `Release` and a load with `Acquire` that observes that store can
 publish earlier work. Import the order names from `common:atomic`.
 For changes spanning several fields, put the calculation under
 [one lock](locks.md).
+
+## Choose an order
+
+The order is the last argument. Another combination has no matching method,
+so the compiler refuses it.
+
+| Operation | Orders |
+| --- | --- |
+| `load` | `Relaxed`, `Acquire`, `SeqCst` |
+| `store` | `Relaxed`, `Release`, `SeqCst` |
+| `exchange`, `fetchAdd` | `Relaxed`, `Acquire`, `Release`, `AcqRel`, `SeqCst` |
+| `compareExchange` on success | `Relaxed`, `Acquire`, `Release`, `AcqRel`, `SeqCst` |
+| `compareExchange` on failure | `Relaxed`, `Acquire`, `SeqCst` |
+
+`AcqRel` joins `Acquire` and `Release` for an operation that reads and
+writes. A failed `compareExchange` only reads. If you leave out its second
+order, it uses the reading part of the first one, for example `Acquire` for
+`AcqRel`.
+
+```ts {file="claim.ts" call="claim()" gives="[0, 1]"}
+import { Atomic, AcqRel, Acquire } from "common:atomic";
+
+export function claim(): int32[] {
+    const owner = new Atomic<int32>(0);
+    const found = owner.compareExchange(0, 1, AcqRel, Acquire);
+    return [found, owner.load(Acquire)];
+}
+```
+
+`fence(order)` gives an order to the operations around it without reading or
+writing a value. It takes `Acquire`, `Release`, `AcqRel` or `SeqCst`.

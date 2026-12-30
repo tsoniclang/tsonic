@@ -105,7 +105,7 @@ export function offer(line: string): string {
 
 ## Read a quantity on each line
 
-Choose the function for the result type, such as `parseInt32` or `parseFloat64`. It reads the whole string in decimal. A sign is allowed. Floating-point types also accept a fraction and an exponent. Extra spaces, a base prefix, the word `NaN` or a number outside the range give `null`.
+Choose the function for the result type, such as `parseInt32` or `parseFloat64`. Every integer type from `parseInt8` and `parseUint8` to `parseInt128` and `parseUint128` has one, and so have `float16`, `bfloat16`, `float32` and `float64`. It reads the whole string in decimal. A sign is allowed. Floating-point types also accept a fraction and an exponent. Extra spaces, a base prefix, the word `NaN` or a number outside the range give `null`.
 
 This program trims each line before reading it. A blank line is harmless. A bad quantity stops the report with the number of its line.
 
