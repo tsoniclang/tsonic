@@ -88,23 +88,27 @@ or let a probe for a different folder satisfy the check.
   `target/tsonic/read/native` with the same locked dependency identities
   and paths to the originals. Use the installed library's own crate for
   its native modules. No probe contains generated application code.
-- `reader/tool` confines inspection output and its index to
-  `target/tsonic/read`, including build products of dependencies. Use
+- `reader/tool` confines inspection output to `target/tsonic/read`,
+  including build products of dependencies. It holds work in progress. Use
   locked, offline commands. Do not alter project files, fetch missing
   inputs or start a program. A build script is third-party code and can
   itself have side effects outside the cache.
-- Each index row identifies the package instance, module, signature file,
-  format, Rust compiler build, target, features, dependency graph,
-  configuration, source and native inputs. Compare contents, including
-  path dependencies and inputs to generated declarations. Include build
-  conditions and relevant environment. On both snapshots include Cargo home
-  and each `.cargo/config` and `.cargo/config.toml` from the canonical invocation
-  directory through its ancestors. Register each existing file, including
-  a member's own configuration below the workspace root. An unaccounted input precludes reuse.
-  Keep independent entries for distinct instances. A change invalidates the
-  answer and its dependents. Publish an entry only after a successful read
-  and a second check that its inputs still match.
-- On a miss or stale entry, run Rustdoc before comparing declarations.
+- The question of a document names the format of the reader, the compiler
+  report, the target, the crate with its version, source and features, the
+  part of the locked graph below it, the settings of Cargo from the canonical
+  invocation directory through its ancestors and Cargo home, and the
+  environment that these tools read. It comes from the same moment as the
+  graph.
+- The inputs of a document are those by which Cargo itself decides whether to
+  compile the crate again: the files and `env-dep` variables in the dependency
+  files of the crate and its dependencies, the manifests, and what a build
+  script names with `rerun-if-changed` and `rerun-if-env-changed`. A script
+  that names nothing counts with all files of its package. A path that is
+  absent counts as absent. There is no second rule for `include!`, `env!` or
+  `path` attributes, because the dependency files have them.
+- Record the inputs, run Rustdoc, and compare the inputs again. Publish an
+  entry only after a successful read with unchanged inputs.
+- On a miss, run Rustdoc before comparing declarations.
   Register the selected files with `output.uses`. A failed inspection or
   unresolved declaration gives RUST_LINK, an unsupported signature format
   gives RUST_VERSION. Never fall back to an older answer.
@@ -113,8 +117,7 @@ The reader keeps each document of this command with its index of public paths.
 The key is the working folder, the crate name and the producer folder. For a
 crate of the standard library the key is the crate name and the compiler
 report instead of a folder. Every module of that crate and every later
-question use the kept document, so one command inspects a crate once. This
-also holds for a crate that no later command may reuse. One command thereby
+question use the kept document, so one command inspects a crate once. One command thereby
 gives one answer about a crate, even if a file changes while it runs.
 
 `reader/tool` asks the toolchain each question once per command: the report
