@@ -54,7 +54,8 @@ export function homes(
                 }
             }
         }
-        const home = tree.bindings.add(new Name(null, name, store.conditional && explicitEnd, member));
+        const optional = member === null ? store.conditional && explicitEnd : store.movesOutOfCapture;
+        const home = tree.bindings.add(new Name(null, name, optional, member));
         if (pointer(program, row.type, row.mode, layout)) {
             tree.markReference(home);
         }

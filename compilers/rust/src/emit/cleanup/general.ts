@@ -29,28 +29,42 @@ import { type GeneralRef, StepRef } from "@program/targets/control/cleanup";
 export function writeGeneral(frame: mut<Frame>, page: Source, plan: GeneralRef): void {
     const planBody = rowAt(page.cleanup.generals, plan.position);
     if (rowCount(planBody.steps) !== 0) {
-        writeStep(frame, page, new StepRef(plan, 0), null);
+        writeStep(frame, page, new StepRef(plan, 0), null, null);
     }
 }
 
-export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: CleanupInput): void {
+export function writeStep(
+    frame: mut<Frame>,
+    page: Source,
+    at: StepRef,
+    input: CleanupInput,
+    stop: StepRef | null,
+): void {
+    if (stop !== null && stop.position === at.position && stop.plan.position === at.plan.position) {
+        return;
+    }
     const graph = rowAt(page.cleanup.generals, at.plan.position);
     const step = rowAt(graph.steps, at.position);
     if (is<Guarded>(step)) {
+        const join = step.join;
+        const boundary = join === null ? stop : join;
         const test = sampled(frame, step.sample);
         const chosen = step.yes;
         const other = step.no;
         frame.begin();
         if (chosen !== null) {
-            writeStep(frame, page, chosen, input);
+            writeStep(frame, page, chosen, input, boundary);
         }
         const yes = frame.end();
         frame.begin();
         if (other !== null) {
-            writeStep(frame, page, other, input);
+            writeStep(frame, page, other, input, boundary);
         }
         const no = frame.end();
         frame.statement(new Branch(test, yes, no));
+        if (join !== null) {
+            writeStep(frame, page, join, input, stop);
+        }
         return;
     }
     applyChanges(frame, step.before);
@@ -65,7 +79,13 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: C
     } else {
         const failed: borrow<Departure | null> = step.failure;
         const after = step.success;
+        const inside =
+            after === null ||
+            stop === null ||
+            stop.position !== after.position ||
+            stop.plan.position !== after.plan.position;
         if (
+            inside &&
             failed === null &&
             after !== null &&
             is<EndValue>(work) &&
@@ -93,13 +113,13 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: C
                     proceed(frame, page, value.at);
                     const rest = following.success;
                     if (rest !== null) {
-                        writeStep(frame, page, rest, input);
+                        writeStep(frame, page, rest, input, stop);
                     }
                     return;
                 }
             }
         }
-        if (failed !== null && commonInstall(frame, page, step, failed, input)) {
+        if (inside && failed !== null && commonInstall(frame, page, step, input, stop)) {
             return;
         }
         let residual: Block | null = null;
@@ -112,15 +132,22 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: C
     }
     const next = step.success;
     if (next !== null) {
-        writeStep(frame, page, next, input);
+        writeStep(frame, page, next, input, stop);
     }
 }
 
 // The selected end has an Install successor on both paths. Only the
 // installation itself is common. Preserve the rest of each continuation.
-function commonInstall(frame: mut<Frame>, page: Source, step: Action, failed: Departure, input: CleanupInput): boolean {
+function commonInstall(
+    frame: mut<Frame>,
+    page: Source,
+    step: Action,
+    input: CleanupInput,
+    stop: StepRef | null,
+): boolean {
     const next = step.success;
-    if (next === null || !is<Raise>(failed.pending.reason)) {
+    const failed: borrow<Departure | null> = step.failure;
+    if (next === null || failed === null || !is<Raise>(failed.pending.reason)) {
         return false;
     }
     const effective = page.cleanup.first(failed.entry);
@@ -195,7 +222,7 @@ function commonInstall(frame: mut<Frame>, page: Source, step: Action, failed: De
     frame.statement(new ReportEnd(saved, residual));
     const success = left.success;
     if (success !== null) {
-        writeStep(frame, page, success, input);
+        writeStep(frame, page, success, input, stop);
     }
     return true;
 }

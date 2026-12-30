@@ -1,3 +1,5 @@
+import { Host } from "@program/targets/control/bodies";
+import type { Selection } from "@program/targets/control/select";
 import type { Input } from "@core/storage/signature";
 import { rowAt, rowCount } from "@platform/list";
 import { job } from "../releases/work.js";
@@ -14,6 +16,12 @@ import { Defer, Attempt, Destroy, type Statement } from "../../tree/statement.js
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 import { contentType, type Forms } from "./typing.js";
+
+export function captureSlot(selection: Selection, id: ClosureId, index: uint32): boolean {
+    const body = selection.body(selection.facts.bodies.closure(id), new Host());
+    const binding = rowAt(body.signature.captures, index);
+    return body.binding(binding).storage.movesOutOfCapture;
+}
 
 function capture(forms: Forms, id: ClosureId, index: uint32): Input {
     return rowAt(forms.layout.selection.environment(id), index);
@@ -37,7 +45,12 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         if (type === null) {
             return false;
         }
-        fields.append(tree.types.add(type));
+        const native = tree.types.add(type);
+        if (captureSlot(forms.layout.selection, id, i)) {
+            fields.append(tree.types.add(new Type("Option", native, null, null)));
+        } else {
+            fields.append(native);
+        }
     }
     let actions = new IdList<Statement>();
     const arrow = forms.program.closure(id).type;

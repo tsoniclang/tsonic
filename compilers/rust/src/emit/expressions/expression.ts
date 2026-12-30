@@ -80,6 +80,7 @@ import { fieldPath } from "../../layout/packed.js";
 import { environmentName } from "../../layout/environment.js";
 import { closureName, arrowPath } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
+import { captureSlot } from "../types/environment.js";
 import { Forms, valueType } from "../types/typing.js";
 import { plain, invocationEffect } from "../adapters/plain.js";
 import { entryBlock, RangeCall } from "../cleanup/entries.js";
@@ -684,7 +685,8 @@ function writeFunctionValue(
     let fields = new IdList<Initializer>();
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
         const capture = operand(frame, page, rowAt(node.captures, i));
-        fields.append(frame.tree.initializers.add(new Initializer(localField(i), capture)));
+        const value = captureSlot(page.layout.selection, target, i) ? frame.expression(new Optional(capture)) : capture;
+        fields.append(frame.tree.initializers.add(new Initializer(localField(i), value)));
     }
     const name = environmentName(target);
     const record = new ObjectValue(concat("crate::tsonic_types::", name), frame.tree.initializers.run(fields), false);

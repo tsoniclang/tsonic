@@ -455,3 +455,36 @@ test("a discarded call releases its result once before the next effect", async (
     assert.deepEqual(wrong, []);
     assert.equal(ran, 1);
 });
+
+test("a reused closure takes its owner, restores the field and releases the last occupant", async () => {
+    const content = {
+        library: true,
+        boundary: true,
+        ambient: { app: ["lang:all"] },
+        accepted: ["run"],
+        source: [
+            'import { record, notes } from "./boundary";',
+            "class Item {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    @drop end(this: mut<Item>): void { record(this.n); }",
+            "}",
+            "function advance(n: int32): void {",
+            "    let item = new Item(n);",
+            "    let next = move((): int32 => {",
+            "        const old = move(item);",
+            "        item = new Item(old.n + 1);",
+            "        return item.n;",
+            "    });",
+            "    record(next() + 10);",
+            "    record(next() + 10);",
+            "}",
+            "export function run(n: int32): int32[] { advance(n); return notes(); }",
+        ],
+        calls: [{ call: "run", with: [1], gives: [1, 12, 2, 13, 3] }],
+    };
+    const cases = [{ name: "rust/captures:release-restored-owner", content }];
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, cases.length);
+});

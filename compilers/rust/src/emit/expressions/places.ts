@@ -54,7 +54,7 @@ export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, w
     const slot = frame.name(root);
     const home = frame.tree.receiverUse(slot, take, write);
     const binding = frame.tree.bindings.at(slot);
-    if (!binding.manual || binding.local === null) {
+    if (!binding.manual || (binding.local === null && binding.capture === null)) {
         return home;
     }
     const selected = frame.expression(new Method(home, take ? "take" : write ? "as_mut" : "as_ref"));

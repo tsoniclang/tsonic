@@ -104,7 +104,7 @@ export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey, input
         }
         writeOrdered(frame, page, entry, region.form, input);
     } else if (is<StepRef>(start)) {
-        writeStep(frame, page, start, input);
+        writeStep(frame, page, start, input, null);
     }
 
     while (frame.sample.count() > level) {
