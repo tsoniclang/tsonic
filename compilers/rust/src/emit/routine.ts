@@ -128,7 +128,8 @@ function markSelf(frame: mut<Frame>, page: Source, id: BindingRef, owner: string
     const loan = type.name === "&" || type.name === "&mut";
     const target = inner === null ? type : loan ? frame.tree.types.at(inner) : null;
     if (target !== null && target.name === concat("crate::", owner)) {
-        frame.tree.markReceiver(frame.name(id));
+        const name = frame.name(id);
+        frame.tree.markReceiver(name);
     }
 }
 

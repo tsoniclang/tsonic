@@ -172,7 +172,7 @@ allow("command/output/json", "listed quoted texts");
 allow("command/output/line", "commandLine pathArgument");
 allow("command/output/output", "Output");
 allow("command/package/metadata", "ObjectValue Value jsonOf");
-allow("command/package/npm", "installed");
+allow("command/package/npm", "installed installedAt");
 allow("command/package/sources", "isFile isFolder shown");
 allow("command/project/answer", "Answer OmittedInput OmittedType");
 allow("command/project/plan", "Entry Plan");

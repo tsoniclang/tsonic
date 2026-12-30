@@ -1,5 +1,5 @@
 import { type Call, type ExpressionKind, Literal, Read } from "@core/bodies/expressions";
-import { borrowPlace } from "./places.js";
+import { borrowPlace, readsUnion } from "./places.js";
 import { bound } from "../operations/list.js";
 import type { Selection } from "@program/targets/control/select";
 import { proceed } from "../statements/exits.js";

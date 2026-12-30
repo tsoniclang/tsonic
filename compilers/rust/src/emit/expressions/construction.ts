@@ -218,7 +218,8 @@ export function declareReceiver(frame: mut<Frame>, page: Source, receiver: Bindi
     const name = frame.name(receiver);
     const owner = page.body.binding(receiver).type;
     if (emptyReceiver(page, owner)) {
-        frame.tree.substitute(name, completeReceiver(frame, page, receiver));
+        const whole = completeReceiver(frame, page, receiver);
+        frame.tree.substitute(name, whole);
         return;
     }
     const whole = frame.type(page, receiver);
