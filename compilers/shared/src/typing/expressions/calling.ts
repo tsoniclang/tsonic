@@ -10,13 +10,20 @@ import {
 import { Siblings } from "../../syntax/nodes/children.js";
 import { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
-import { issueBODY05, issueCALL06, issueSIG01, issueSIG03, issueUNSAFE01 } from "../../diagnostics/codes.js";
+import {
+    issueBODY05,
+    issueBOUND01,
+    issueCALL06,
+    issueSIG01,
+    issueSIG03,
+    issueUNSAFE01,
+} from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import { spelling } from "../../names/declarations/declaration.js";
-import { ClassValue, Family } from "../../names/declarations/symbol.js";
+import { BinderValue, ClassValue, Family } from "../../names/declarations/symbol.js";
 import { is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { Arrow, Call, Construct, Member, Index } from "../../syntax/nodes/expression.js";
@@ -311,6 +318,28 @@ export class Calls {
         const name = form.name.of(site);
         const root = ungroup(syntax, receiver);
         const binding = context.bindings.named(root) ? context.bindings.value(root) : null;
+        if (is<BinderValue>(binding)) {
+            const type = context.headers.typeAt(binding.site);
+            if (type !== null && context.headers.types().staticDomain(type) === null) {
+                const subject = new Receiver(null, type, null);
+                const bound = requiredMembers(context, subject, name, rows, reports);
+                if (bound === null) {
+                    if (!reports.stopped()) {
+                        reports.report(Finding.plain(issueBOUND01, syntax.span(name), syntax.span(binding.site)));
+                    }
+                    this.stack.results.append(faulty(context, rows, invocation.node));
+                    return;
+                }
+                const choices = new Overloads(bound, null, null, null, new LeftOut(null, null));
+                const only = choices.choice(context.bindings, rows, 0);
+                const target =
+                    bound.count() === 1
+                        ? invocation.declared(context, only.declaration, only.receiver, null, reports)
+                        : choices;
+                this.arguments(context, rows, invocation, target, reports);
+                return;
+            }
+        }
         if (is<ClassValue>(binding)) {
             const family = member(context, binding.owner, name, null, reports);
             if (family !== null && fixed(context, family)) {
@@ -730,6 +759,9 @@ export class Calls {
             return false;
         }
         const receiver = supplied.id;
+        if (receiver === null) {
+            return false;
+        }
         const value = rows.expressions.at(receiver);
         const types = context.headers.types();
         const kind = types.kind(value.type);

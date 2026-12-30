@@ -21,11 +21,11 @@ import { Requirement } from "../rows/targets.js";
 import type { Grant } from "../places/transfers.js";
 
 export class Receiver implements ImplicitlyCopyable {
-    readonly id: ExpressionId;
+    readonly id: ExpressionId | null;
     readonly type: TypeId;
     readonly requirement: Requirement | null;
 
-    constructor(id: ExpressionId, type: TypeId, requirement: Requirement | null) {
+    constructor(id: ExpressionId | null, type: TypeId, requirement: Requirement | null) {
         this.requirement = requirement;
         this.id = id;
         this.type = type;
@@ -33,12 +33,12 @@ export class Receiver implements ImplicitlyCopyable {
 }
 
 export class BoundFamily implements ImplicitlyCopyable {
-    private readonly id: ExpressionId;
+    private readonly id: ExpressionId | null;
     private readonly type: TypeId;
     private readonly first: uint32;
     private readonly width: uint32;
 
-    constructor(id: ExpressionId, type: TypeId, first: uint32, width: uint32) {
+    constructor(id: ExpressionId | null, type: TypeId, first: uint32, width: uint32) {
         this.id = id;
         this.type = type;
         this.first = first;
@@ -79,7 +79,7 @@ export function requiredMembers(
     const first = rowCount(rows.requirements);
     const node = is<RequiredOperator>(name) ? name.node : name;
     const site = context.bindings.syntax().span(node);
-    const subject = context.observed(rows, receiver.id);
+    const subject = receiver.id === null ? context.declared(type) : context.observed(rows, receiver.id);
     const claims = memberClaims(context, subject, node, reports);
     for (let i: uint32 = 0; i < claims.count(); i += 1) {
         const contract = claims.at(i);
@@ -97,6 +97,14 @@ export function requiredMembers(
             const method = family === null ? member : context.bindings.overload(family, j);
             if (method === null) {
                 throw new Error("Missing bound member");
+            }
+            const header = context.headers.at(method);
+            if (
+                is<CallableHeader>(header) &&
+                !is<RequiredOperator>(name) &&
+                (header.receiver === null) !== (receiver.id === null)
+            ) {
+                continue;
             }
             const requirement = projectMember(context, type, contract, method, reports);
             if (requirement !== null) {

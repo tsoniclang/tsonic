@@ -262,6 +262,23 @@ export class Resolver {
         return true;
     }
 
+    // A type binder can head a static member call. It is never a
+    // stand-alone value. Locals and parameters keep their priority.
+    private value(owner: DeclarationId, site: NodeId): ValueBinding | null {
+        const value = this.names.value(owner, site);
+        if (site.position === 0 || is<LocalValue | ParameterValue | BinderValue>(value)) {
+            return value;
+        }
+        const parent = new Id<Node>(site.position - 1);
+        const data = this.names.syntax.production(parent);
+        if (!is<Member>(data) || !data.receiver.of(parent).same(site)) {
+            return value;
+        }
+        const key = nameId(this.names.syntax, site);
+        const binder = this.names.rows.inputs.variable(this.names.syntax, owner, key);
+        return binder === null ? value : new BinderValue(binder.declaration.site);
+    }
+
     private unknown(this: mut<Resolver>, site: NodeId): boolean {
         if (this.scopes.known(nameId(this.names.syntax, site))) {
             return this.names.reports.report(
@@ -435,7 +452,7 @@ export class Resolver {
                   )
                 : constructing
                   ? this.names.constructing(owner, site)
-                  : this.names.value(owner, site);
+                  : this.value(owner, site);
         if (this.names.reports.stopped()) {
             return false;
         }

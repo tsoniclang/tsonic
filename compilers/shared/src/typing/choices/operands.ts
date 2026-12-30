@@ -293,7 +293,8 @@ export class Request implements ImplicitlyCopyable {
             }
             const domain = types.staticDomain(term);
             if (domain === null) {
-                throw new Error("Missing static domain");
+                reports.report(Finding.expected(issueBODY05, syntax.span(this.node), syntax.span(value.site), "Value"));
+                return faulty(context, rows, this.node);
             }
             if (!types.open(term)) {
                 return rows.expression(this.node, domain, types.staticValue(term));
