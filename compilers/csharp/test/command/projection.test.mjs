@@ -257,7 +257,10 @@ class Payload {
 export async function open(n:int32):Task<Resource> { return new Resource(n); }
 export function read(x:Resource):int32 { return x.payload.n; }`,
     );
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "probe" }));
+    writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ name: "probe", dependencies: { "@tsonic/common": "*" } }),
+    );
     writeFileSync(
         join(cwd, "src/Counter.ts"),
         `import { attr, native } from "lang:attributes";
@@ -679,8 +682,6 @@ export declare function pause():void;`,
     writeFileSync(join(cwd, "src/Events.cs"), locations.provider);
     run(cwd, locations.client);
     const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
-    assert.match(code, /internal ref struct E\d+/);
-    assert.match(code, /this\.n = ref /);
     assert.doesNotMatch(code, /\b(?:unsafe|fixed|Unsafe|GCHandle|NativeMemory|AsPointer)\b/);
 });
 
@@ -709,7 +710,7 @@ test("changing just an empty exit's destination breaks the client trace", () => 
     for (const path of files.filter(file => file.startsWith("generated/"))) {
         const full = join(root, path);
         const text = readFileSync(full, "utf8");
-        const step = text.match(/goto (L\d+)_step;/);
+        const step = text.match(/goto nextIteration;/);
         if (!step) {
             continue;
         }

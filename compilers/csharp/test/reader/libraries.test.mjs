@@ -1,3 +1,4 @@
+import { compilerImports } from "../../build/command-package.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -159,9 +160,25 @@ function runReader(folder, selected, program) {
     cpSync(fileURLToPath(new URL("../../reader", import.meta.url)), source, { recursive: true });
     writeFileSync(join(source, "paths.ts"), "export const files: string[] = " + JSON.stringify(selected) + ";\n");
     writeFileSync(join(source, "main.ts"), program);
-    writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
+    writeFileSync(
+        join(folder, "tsonic.json"),
+        JSON.stringify({ main: "src/main.ts", targets: ["js"], autoImport: compilerImports }),
+    );
     writeFileSync(join(folder, "package.json"), '{"type":"module","private":true}');
-    const start = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
+    const packages = join(folder, "node_modules/@tsonic");
+    for (const [name, path, parts] of [
+        ["javascript", "../../../js", ["package.json", "command", "build", "reader", "dist"]],
+        ["common", "../../../../libs/common", ["package.json", "tsonic.json", "src"]],
+        ["node-js", "../../../../libs/modules/node/js", ["package.json", "tsonic.json", "src"]],
+        ["platform-js", "../../../../libs/platform/js", ["package.json", "tsonic.json", "src"]],
+    ]) {
+        for (const part of parts) {
+            cpSync(fileURLToPath(new URL(path + "/" + part, import.meta.url)), join(packages, name, part), {
+                recursive: true,
+            });
+        }
+    }
+    const start = join(packages, "javascript/dist/start.mjs");
     execFileSync(process.execPath, [start, "build"], { cwd: folder });
     execFileSync(process.execPath, ["out/js/start.mjs"], { cwd: folder });
 }

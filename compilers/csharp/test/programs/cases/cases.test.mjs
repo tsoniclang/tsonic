@@ -370,7 +370,7 @@ test("a transient returned place takes the store directly", async () => {
     const text = output.files.map(file => file.text).join("\n");
     assert.doesNotMatch(text, /Unsafe\.NullRef/);
     assert.match(text, /static ref int at\(ref P \w+\)/);
-    assert.match(text, /return ref \w+;/);
+    assert.match(text, /return ref \w+\.v;/);
     assert.match(text, /ref int \w+ = ref M0\.at\(ref \w+\);/);
     assert.doesNotMatch(text, /\b(?:Cell|Loan)</);
 });

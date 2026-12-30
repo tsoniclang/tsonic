@@ -18,7 +18,7 @@ import { ExecutorInputs } from "../../src/printer/runtime/executor.js";
 import { Tree } from "../../src/tree/tree.js";
 import { MachineUnit } from "../../src/tree/expression.js";
 import { Indexed, listAction, sliceAction } from "../../src/printer/indexed.js";
-import { Runtime, requireMachine } from "../../src/runtime/catalog.js";
+import { Runtime, requireMachine } from "../../src/tree/catalog.js";
 import { indexedMethod, machineMethod } from "../../src/selection/machine.js";
 import { runtimeFiles } from "../../src/runtime/files.js";
 import { messages } from "../../src/project/messages.js";
@@ -164,7 +164,6 @@ export function fixtureProgram(runtime: string): string {
         if (is<ListAction | SliceAction>(op)) {
             used.collections = true;
             let layout = new Indexed();
-            layout.absence = "default(int?)";
             const method = indexedMethod(op);
             calls.push(
                 is<ListAction>(op)

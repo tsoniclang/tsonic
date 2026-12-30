@@ -202,7 +202,7 @@ export function main(): void {
     writeFileSync(join(cwd, "src/main.ts"), safe(""));
     const unguarded = build(cwd);
     assert.equal(unguarded.status, 1);
-    assert.match(unguarded.output, /CSHARP_LINK.*explicit caller condition/);
+    assert.match(unguarded.output, /main\.ts:7:9 UNSAFE01/);
     writeFileSync(join(cwd, "src/main.ts"), main);
     writeFileSync(native, source.replace("int* p", "Plain example = new Plain(); int* p"));
     const cycle = build(cwd);
