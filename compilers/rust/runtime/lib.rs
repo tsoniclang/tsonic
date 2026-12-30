@@ -45,7 +45,7 @@ pub mod number_text;
 
 #[path = "sharing/releases.rs"]
 mod releases;
-pub use releases::{Owned, Release, ReleaseWith, TryRelease, TryReleaseWith, remember};
+pub use releases::{Owned, OwnedWith, Release, ReleaseWith, TryRelease, TryReleaseWith, remember};
 #[path = "sharing/atomic.rs"]
 pub mod atomic;
 #[path = "sharing/scope.rs"]

@@ -24,8 +24,8 @@ const approved = [
     [
         "runtime/async/sequence.rs",
         416,
-        "89c3d57bc632ab2b9032eebc3fb73fad7421967ecbe23a9740acbeed50c8661d",
-        "Claude 518, Ada A-2904, Rust LLD 8. Explicit sequence close without a host loop.",
+        "85b2028e6eab56234ccacf94fa1d6363758f670a450d3c2c9608bdb0db4e5cd5",
+        "Claude and Ada 2026-12-30, Rust LLD 5 §17. Explicit sequence close, and an end that receives the executor.",
     ],
     [
         "runtime/async/start.rs",
@@ -35,9 +35,9 @@ const approved = [
     ],
     [
         "runtime/async/task.rs",
-        1014,
-        "9893689b858fff1491eadd0b884fc1a925bb8e2ddae33045e09f5ca64a48f6b2",
-        "Claude 89 and Ada via 93, Rust LLD a6258781ea §5. Store refused admission and close the child once.",
+        1016,
+        "2ace58987b0911c490e04abb27c105b64d0ada5d3b3d1bab65979159f78e8374",
+        "Claude and Ada 2026-12-30, Rust LLD 5 §17. Close the child once. An unclaimed result keeps its executor for its end.",
     ],
     [
         "runtime/collections/slice.rs",

@@ -328,6 +328,15 @@ export class HeldArms {
         return false;
     }
 
+    // A use of a whole binding conflicts with every held arm inside of it.
+    reachWhole(this: mut<HeldArms>, tree: mut<Tree>, root: BindingRef, statement: uint32): void {
+        for (let i: uint32 = 0; i < rowCount(this.held); i += 1) {
+            if (this.active(i) && rowAt(this.held, i).place.root.position === root.position) {
+                this.finish(tree, i, statement);
+            }
+        }
+    }
+
     // Uses the innermost held arm for this place, and ends every held arm that the use conflicts with. The result is the number
     // of arms of the place that a held one covers.
     reach(

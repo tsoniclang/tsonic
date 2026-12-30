@@ -81,4 +81,5 @@ function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
     out.depth -= 1;
     out.line();
     out.text("} } }");
+    out.endExecutor();
 }

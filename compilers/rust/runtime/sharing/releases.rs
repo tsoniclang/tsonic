@@ -193,6 +193,41 @@ impl<T> Drop for Owned<T> {
     }
 }
 
+/// The same owner for a value whose release needs an executor. It keeps a
+/// clone of the executor of the entry that made the value.
+pub struct OwnedWith<T: TryReleaseWith<E>, E> {
+    value: Option<T>,
+    executor: E,
+}
+
+impl<T: TryReleaseWith<E>, E> OwnedWith<T, E> {
+    pub fn new(value: T, executor: E) -> Self {
+        Self { value: Some(value), executor }
+    }
+
+    pub fn get(&self) -> &T { self.value.as_ref().unwrap() }
+
+    pub fn get_mut(&mut self) -> &mut T { self.value.as_mut().unwrap() }
+
+    /// The receiving adapter takes over the complete planned release.
+    #[must_use]
+    pub fn transfer(mut self) -> T { self.value.take().unwrap() }
+
+    pub fn release(mut self) -> Result<(), Failure> {
+        self.value.take().unwrap().try_release_with(&self.executor)
+    }
+}
+
+impl<T: TryReleaseWith<E>, E> Drop for OwnedWith<T, E> {
+    fn drop(&mut self) {
+        if let Some(value) = self.value.take() {
+            if let Err(error) = value.try_release_with(&self.executor) {
+                crate::start::unhandled(error);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod public_owners {
     use super::*;

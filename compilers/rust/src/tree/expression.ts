@@ -713,6 +713,8 @@ export class NativeField implements ImplicitlyCopyable {
 
 export class Callback implements ImplicitlyCopyable {
     retainExecutor: boolean;
+    // The last input is a loan of the executor that the native caller supplies.
+    suppliedExecutor: boolean;
     readonly source: Id<Expression>;
     readonly local: Id<Binding>;
     readonly inputs: Run<Binding>;
@@ -730,6 +732,7 @@ export class Callback implements ImplicitlyCopyable {
         this.inputs = inputs;
         this.result = result;
         this.retainExecutor = false;
+        this.suppliedExecutor = false;
         this.held = held;
     }
 }
@@ -742,7 +745,10 @@ export class Part implements ImplicitlyCopyable {
     readonly local: Id<Binding>;
     readonly name: string;
     readonly write: boolean;
+    // The struct of this field, for the pattern into the assembled value.
+    structure: string | null;
     constructor(owner: Id<Binding>, local: Id<Binding>, name: string, write: boolean, whole: boolean) {
+        this.structure = null;
         this.whole = whole;
         this.owner = owner;
         this.local = local;

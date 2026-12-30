@@ -47,7 +47,7 @@ import { identity } from "../../layout/class.js";
 import { Hold } from "../../tree/statement.js";
 import { Forms } from "../types/typing.js";
 import { constant } from "../values/constant.js";
-import { ArmSource, common, selectArm } from "../values/arm.js";
+import { ArmSource, common, patternPath, selectArm } from "../values/arm.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { BindingRef } from "@core/bodies/structure";
@@ -62,11 +62,15 @@ export function receiverField(
     index: uint32,
     write: boolean,
 ): ExpressionId {
-    const name = fieldPath(page.program, page.layout.fields, page.body.binding(receiver).type, index);
+    const type = page.body.binding(receiver).type;
+    const name = fieldPath(page.program, page.layout.fields, type, index);
     const owner = frame.name(receiver);
     const part = frame.part(receiver, index);
     const whole = frame.assembled;
-    return frame.expression(new Part(owner, part, name, write, whole));
+    let place = new Part(owner, part, name, write, whole);
+    const forms = new Forms(page.program, page.layout);
+    place.structure = patternPath(frame.tree, forms, type, index);
+    return frame.expression(place);
 }
 
 export function indexedPlace(

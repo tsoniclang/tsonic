@@ -614,5 +614,6 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
     const bindings = tree.bindings.run(names);
     let action = new Callback(input.source, local, bindings, result, held);
     action.retainExecutor = input.retained && needs && source === null;
+    action.suppliedExecutor = supplied;
     return tree.expressions.add(action);
 }

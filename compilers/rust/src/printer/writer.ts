@@ -15,6 +15,8 @@ export class Writer {
     direct: boolean;
     ownsExecutor: boolean;
     inPrefix: boolean;
+    // The body of a ready task ends in its label with the delivery itself.
+    inReady: boolean;
     forwarding: uint32 | null;
 
     constructor() {
@@ -27,6 +29,7 @@ export class Writer {
         this.direct = false;
         this.ownsExecutor = false;
         this.inPrefix = false;
+        this.inReady = false;
         this.forwarding = null;
         this.depth = 0;
     }

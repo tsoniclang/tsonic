@@ -116,8 +116,9 @@ export class Layout {
         if (id === null || !this.selection.facts.needsExecutorRelease(type)) {
             return null;
         }
-        // The factory moves the executor into the producer before its first request.
-        return this.program.types.kind(type).same(kindAsyncSequence) ? null : this.structs.path(id);
+        // The call that makes a task or a producer moves the executor into it, so it can end by itself.
+        const kind = this.program.types.kind(type);
+        return kind.same(kindTask) || kind.same(kindAsyncSequence) ? null : this.structs.path(id);
     }
 
     requirementExecutor(key: Id<Requirement>): boolean {

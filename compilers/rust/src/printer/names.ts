@@ -87,6 +87,11 @@ export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>)
     if (source === null || tree.receiver(id)) {
         return;
     }
+    // The author keeps a name that nothing reads, such as the owner of a value that only has to end.
+    if (source.authored && !tree.observedName(id)) {
+        out.text("#[allow(unused_variables)]");
+        out.line();
+    }
     functionSpelling(out, source.word);
 }
 

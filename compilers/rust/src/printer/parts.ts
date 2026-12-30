@@ -289,13 +289,13 @@ export function install(out: mut<Writer>, tree: Tree, row: Installed): void {
     }
     out.text("{ let ts0_field = ");
     expression(out, tree, row.value);
-    out.text("; if let Some(whole) = ");
+    out.text("; match ");
     out.text(binding(tree, row.part.owner));
-    out.text(".as_mut() { whole.");
+    out.text(" { Some(ref mut whole) => whole.");
     out.text(row.part.name);
-    out.text(" = ts0_field; } else { ");
+    out.text(" = ts0_field, None => ");
     out.text(binding(tree, row.part.local));
-    out.text(" = Some(ts0_field); } }");
+    out.text(" = Some(ts0_field) } }");
 }
 
 export function store(out: mut<Writer>, tree: Tree, row: Store): void {

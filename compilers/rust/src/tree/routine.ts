@@ -63,6 +63,8 @@ export class RoutineName implements ImplicitlyCopyable {
 export class Routine implements ImplicitlyCopyable {
     prefix: Block | null;
     prefixExits: boolean;
+    // The body never waits and borrows inputs of its caller, so it runs at the call and the task holds only its result.
+    ready: boolean;
     scoped: boolean;
     hasExecutor: boolean;
 
@@ -77,6 +79,7 @@ export class Routine implements ImplicitlyCopyable {
         this.scoped = false;
         this.prefix = null;
         this.prefixExits = false;
+        this.ready = false;
         this.hasExecutor = false;
         this.ownerBorrowed = false;
         this.item = is<string>(name) ? new RoutineName("", name, null, name) : name;

@@ -310,32 +310,42 @@ function additional(rows, name) {
     };
 }
 
+// Cargo checks every library that was written, also when others were not, and both lists stand in one report.
+function report(context, rows, failures, kind) {
+    assert.ok(rows.length);
+    runAll(rows, undefined, failures);
+    context.diagnostic(rows.length + " " + kind + " libraries");
+    assert.equal(failures.length, 0, failures.length + " findings\n" + failures.join("\n"));
+}
+
 test("Cargo checks accepted original libraries without calls", async context => {
     const { readCases } = await shared("read.mjs");
     const { found } = await shared("comparison/judge.mjs");
     const compiler = engine();
     const rows = [];
+    const failures = [];
     for (const { name, content } of await readCases()) {
         if (!content.accepted?.length || content.calls !== undefined) {
             continue;
         }
         const { program: assembly, differences } = found(compiler, content);
-        assert.deepEqual(differences, [], name);
+        if (differences.length) {
+            failures.push(name + " " + differences.join(" "));
+            continue;
+        }
         const check = additional(rows, name);
         const positions = [...api.programEntries(assembly.program).keys()];
         assert.ok(positions.length, name);
         const output = check.emit(assembly, positions);
-        if (check.single(output)) {
-            for (const position of positions) {
-                assert.equal(check.check(check.emit(assembly, [position])), null, name);
+        const outputs = check.single(output) ? positions.map(position => check.emit(assembly, [position])) : [output];
+        for (const each of outputs) {
+            const refused = check.check(each);
+            if (refused !== null) {
+                failures.push(name + " " + refused);
             }
-        } else {
-            assert.equal(check.check(output), null, name);
         }
     }
-    assert.ok(rows.length);
-    context.diagnostic(rows.length + " original libraries");
-    runAll(rows);
+    report(context, rows, failures, "original");
 });
 
 test("Cargo checks each additional entry exposed by shared inline cases", async context => {
@@ -346,10 +356,7 @@ test("Cargo checks each additional entry exposed by shared inline cases", async 
         const { wrong } = await everyOutput(caseApi, [row], additional(rows, row.name));
         failures.push(...wrong);
     }
-    assert.deepEqual(failures, []);
-    assert.ok(rows.length);
-    context.diagnostic(rows.length + " additional libraries");
-    runAll(rows);
+    report(context, rows, failures, "additional");
 });
 
 test("an owned four-arm union narrows to one optional payload before the call", () => {

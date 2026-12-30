@@ -343,8 +343,9 @@ export class Tree {
         }
         if (is<IfValue>(row)) {
             const arm = row.yes;
+            // Without an arm of its own the present value has the form of the fallback.
             if (arm === null) {
-                return false;
+                return this.isReference(row.no);
             }
             if (is<Excluded>(this.expressions.at(arm))) {
                 return this.isReference(row.no);

@@ -380,6 +380,9 @@ export class Frame {
             this.statement(new Hold(name, whole));
         }
     }
+    reachWhole(this: mut<Frame>, root: BindingRef): void {
+        this.arms.reachWhole(this.tree, root, this.pending.count());
+    }
     releaseArms(this: mut<Frame>, from: uint32): void {
         this.arms.release(from, this.pending.count());
     }

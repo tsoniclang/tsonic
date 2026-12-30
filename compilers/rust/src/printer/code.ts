@@ -62,7 +62,7 @@ import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
-import { ArmPrinter, groupElements, groupedElement } from "./access.js";
+import { ArmPrinter, fieldPattern, groupElements, groupedElement } from "./access.js";
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern, payloadVariant, routinePath } from "./names.js";
@@ -169,11 +169,11 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Variable>(row)) {
         const mixed = tree.mixed(row.name);
         if (mixed && !row.take) {
-            out.text("(*");
+            return present(out, binding(tree, row.name), row.write);
         }
         out.text(binding(tree, row.name));
         if (mixed) {
-            out.text(row.take ? ".take().unwrap()" : row.write ? ".as_mut().unwrap())" : ".as_ref().unwrap())");
+            out.text(".take().unwrap()");
         }
     } else if (is<Cloned>(row)) {
         out.text("core::clone::Clone::clone(&");
@@ -847,7 +847,7 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
     if (completion !== null) {
         out.text("))())");
     }
-    taskResult(out, row.release);
+    taskResult(out, row.release, null);
     out.text('.expect("fresh task cannot fail before admission")');
 }
 function shape(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Optional | Payload): void {
@@ -959,6 +959,9 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
         }
         out.text(binding(tree, tree.bindings.item(row.inputs, i)));
     }
+    if (row.suppliedExecutor) {
+        out.text(": &_");
+    }
     out.text("| -> Result<_, tsonic_runtime::Failure> { ");
     if (row.retainExecutor) {
         out.text("let ts0_executor = &ts0_executor; ");
@@ -967,6 +970,13 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     expression(out, tree, row.result);
     out.text(") } }");
 }
+// The value of a storage slot which is filled here. The slot itself is not lent.
+function present(out: mut<Writer>, name: string, write: boolean): void {
+    out.text(concat("(*match ", name));
+    out.text(write ? " { Some(ref mut value) => value" : " { Some(ref value) => value");
+    out.text(", None => unreachable!() })");
+}
+
 function construction(out: mut<Writer>, tree: Tree, row: Part): void {
     if (!tree.mixed(row.owner)) {
         if (row.whole) {
@@ -980,9 +990,17 @@ function construction(out: mut<Writer>, tree: Tree, row: Part): void {
     }
     out.text("(*(match ");
     out.text(binding(tree, row.owner));
-    out.text(row.write ? ".as_mut() { Some(whole) => &mut whole." : ".as_ref() { Some(whole) => &whole.");
-    out.text(row.name);
-    out.text(", None => ");
-    out.text(binding(tree, row.local));
-    out.text(row.write ? ".as_mut().unwrap() }))" : ".as_ref().unwrap() }))");
+    const form = row.write ? "ref mut " : "ref ";
+    const structure = row.structure;
+    if (structure === null) {
+        out.text(concat(" { Some(", concat(form, "whole) => &")));
+        out.text(row.write ? "mut whole." : "whole.");
+        out.text(row.name);
+    } else {
+        out.text(concat(" { Some(", concat(fieldPattern(structure, row.name, concat(form, "part")), ") => part")));
+    }
+    out.text(", None => &");
+    out.text(row.write ? "mut " : "");
+    present(out, binding(tree, row.local), row.write);
+    out.text(" }))");
 }

@@ -171,6 +171,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanu
         out.depth -= 1;
         out.line();
         out.text("} }");
+        out.endExecutor();
     }
     if (release.certain) {
         certainRelease(out, name, release.executor);
@@ -185,6 +186,7 @@ function certainRelease(out: mut<Writer>, name: string, executor: string | null)
     endTail(out, executor !== null);
     out.text('.expect("infallible environment release")');
     out.text("} }");
+    out.endExecutor();
 }
 
 function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: boolean): void {
@@ -341,7 +343,8 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
         releaseHeader(out, name, row.end.fails, executor, false);
         out.text(" ");
         out.text(row.name);
-        out.text(executor === null ? "::end(self)" : "::end(self, ts0_executor)");
+        out.text("::end(self");
+        endTail(out, executor !== null);
         if (!row.end.fails) {
             out.text('.expect("infallible interface release")');
         }

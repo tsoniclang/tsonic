@@ -19,6 +19,7 @@ export function endTail(out: mut<Writer>, executor: boolean): void {
     out.text(")");
 }
 
+// The writer names the executor only if the body uses it, so every caller ends with out.endExecutor() behind that body.
 export function releaseHeader(
     out: mut<Writer>,
     name: string,
@@ -41,7 +42,9 @@ export function releaseHeader(
     }
     out.text(changes ? "(mut self" : "(self");
     if (executor !== null) {
-        out.text(", ts0_executor: &");
+        out.text(", ");
+        out.beginExecutor();
+        out.text(": &");
         out.text(executor);
     }
     out.text(fails ? ") -> Result<(), tsonic_runtime::Failure> {" : ") {");
@@ -63,15 +66,13 @@ export function header(
 ): void {
     const queue = queueName(group);
     releaseHeader(out, name, fails, executor, false);
-    out.text(
-        executor === null
-            ? " tsonic_runtime::release_steps(self)"
-            : " tsonic_runtime::release_steps_with(self, ts0_executor)",
-    );
+    out.text(executor === null ? " tsonic_runtime::release_steps(self" : " tsonic_runtime::release_steps_with(self");
+    endTail(out, executor !== null);
     if (!fails) {
         out.text('.expect("infallible release")');
     }
     out.text(" } }");
+    out.endExecutor();
     out.line();
     out.text("impl tsonic_runtime::Step<");
     out.text(queue);

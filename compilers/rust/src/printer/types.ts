@@ -380,7 +380,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     } else if (row.form.bound) {
         out.text(" if let Self::Bound(f) = self { return f.end(");
         if (executor !== null) {
-            out.text("ts0_executor");
+            out.executor();
         }
         out.text(") }");
     }
@@ -388,6 +388,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.depth -= 1;
     }
     out.text(" Ok(()) } }");
+    out.endExecutor();
     releaseHeader(out, owner, false, executor, false);
     if (row.firstCase !== row.afterCases || row.form.bound || row.form.mixed || row.suppliers.count !== 0) {
         out.text(endCall(true, executor !== null));
@@ -396,6 +397,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text('.expect("infallible environment release")');
     }
     out.text("} }");
+    out.endExecutor();
 }
 
 function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
@@ -706,8 +708,8 @@ function releaseArgument(out: mut<Writer>, release: uint32, executor: string | n
     }
 }
 
-export function taskResult(out: mut<Writer>, release: uint32): void {
-    releaseArgument(out, release, null);
+export function taskResult(out: mut<Writer>, release: uint32, executor: string | null): void {
+    releaseArgument(out, release, executor);
     out.text(")");
 }
 
@@ -718,7 +720,7 @@ export function heldResult(out: mut<Writer>, release: uint32): void {
         out.executor();
         out.text("))");
     } else {
-        taskResult(out, release);
+        taskResult(out, release, null);
     }
     out.text(".await");
 }

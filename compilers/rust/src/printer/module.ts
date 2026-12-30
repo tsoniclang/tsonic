@@ -34,6 +34,7 @@ import { sliceView, structure, threadImplementation, trait } from "./struct.js";
 import { block, routineBlock, sequence } from "./statement.js";
 import type { Block } from "../tree/block.js";
 import { Writer } from "./writer.js";
+import type { Type } from "../tree/type.js";
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     const owner = row.item.owner;
@@ -55,7 +56,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.line();
     }
     out.text(owner === null ? "pub " : "pub(crate) ");
-    if (row.effects.waits && !row.effects.yields && row.prefix === null) {
+    if (row.effects.waits && !row.effects.yields && row.prefix === null && !row.ready) {
         out.text("async ");
     }
     out.text("fn ");
@@ -98,7 +99,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     const unit =
         row.result.name === "()" && !row.effects.fails && !row.effects.waits && !row.effects.yields && prefix === null;
     out.text(unit ? ")" : ") -> ");
-    if (prefix !== null) {
+    if (prefix !== null || row.ready) {
         out.text("impl core::future::Future<Output = ");
     }
     if (task) {
@@ -114,7 +115,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     } else if (row.effects.fails) {
         out.text(", tsonic_runtime::Failure>");
     }
-    if (prefix !== null) {
+    if (prefix !== null || row.ready) {
         out.text("> + 'static + use<>");
     }
     if (row.effects.yields) {
@@ -122,7 +123,9 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     } else {
         out.text(" ");
         out.ownsExecutor = row.hasExecutor && row.effects.waits;
-        if (prefix === null) {
+        if (row.ready) {
+            readyTask(out, tree, row);
+        } else if (prefix === null) {
             routineBlock(out, tree, row.body, unit);
         } else {
             splitTask(out, tree, row, prefix);
@@ -136,6 +139,21 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (symbol !== null) {
         fixedExport(out, tree, row, symbol);
     }
+}
+
+// A task that never waits: its body runs at the call while the caller's loans live, and only the delivery is kept.
+function readyTask(out: mut<Writer>, tree: Tree, row: Routine): void {
+    out.text("{");
+    out.depth += 1;
+    out.line();
+    out.text("core::future::ready('ready: ");
+    out.inReady = true;
+    block(out, tree, row.body);
+    out.inReady = false;
+    out.text(")");
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }
 
 function splitTask(out: mut<Writer>, tree: Tree, row: Routine, prefix: Block): void {
@@ -515,13 +533,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     } else if (gate.mode === "bound") {
         out.text("tsonic_runtime::Borrowed<'a, ");
     }
-    if (!gate.waits && gate.release !== 0) {
-        out.text("tsonic_runtime::Owned<");
-    }
     printType(out, tree, row.output);
-    if (!gate.waits && gate.release !== 0) {
-        out.text(">");
-    }
     if (gate.waits || gate.mode === "bound") {
         out.text(">");
     }
@@ -536,15 +548,20 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     }
     invokeEntry(out, tree, item);
     if (gate.waits) {
-        taskResult(out, gate.release);
+        taskResult(out, gate.release, executorArgument(item));
         out.text(" }");
         return;
     }
     out.text(row.fails ? "?; " : "; ");
-    exportResult(out, row, fails);
+    exportResult(out, row, fails, executorArgument(item));
 }
 
-function exportResult(out: mut<Writer>, row: Boundary, fails: boolean): void {
+// A wrapper takes the executor as its last input.
+function executorArgument(item: Export): string {
+    return concat("a", decimal(item.inputs.count - 1));
+}
+
+function exportResult(out: mut<Writer>, row: Boundary, fails: boolean, executor: string): void {
     const gate = row.gate;
     if (fails) {
         out.text("::core::result::Result::Ok(");
@@ -552,7 +569,9 @@ function exportResult(out: mut<Writer>, row: Boundary, fails: boolean): void {
     if (gate.mode === "bound") {
         out.text("tsonic_runtime::Borrowed::bind(");
     }
-    if (gate.release === 2) {
+    if (gate.release === 3) {
+        out.text(concat("tsonic_runtime::OwnedWith::new(result, ", concat(executor, ".clone())")));
+    } else if (gate.release === 2) {
         out.text("tsonic_runtime::Owned::new(result, tsonic_runtime::TryRelease::try_release)");
     } else if (gate.release === 1) {
         out.text(
@@ -567,19 +586,25 @@ function exportResult(out: mut<Writer>, row: Boundary, fails: boolean): void {
     out.text(fails ? ") }" : " }");
 }
 
+function ownedValue(type: Type): boolean {
+    return type.name === "tsonic_runtime::Owned" || type.name === "tsonic_runtime::OwnedWith";
+}
+
 function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
     out.text("crate::");
     out.text(item.module);
     out.text("::");
     out.text(item.name);
     out.text("(");
-    for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
+    const boundary = item.boundary;
+    // Only the end of the result takes the executor here, not the function.
+    const kept: uint32 = boundary !== null && boundary.gate.release === 3 && !boundary.executor ? 1 : 0;
+    for (let i: uint32 = 0; i + kept < item.inputs.count; i += 1) {
         if (i !== 0) {
             out.text(", ");
         }
         const type = tree.types.at(tree.types.item(item.inputs, i));
         const inner = type.inner;
-        const boundary = item.boundary;
         if (boundary !== null && boundary.executor && boundary.gate.waits && i + 1 === item.inputs.count) {
             out.text("a");
             out.text(decimal(i));
@@ -596,15 +621,13 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
             out.text(decimal(i));
             out.text(change ? ".project_mut()" : ".project()");
             const itemType = tree.types.at(inner).inner;
-            if (itemType !== null && tree.types.at(itemType).name === "tsonic_runtime::Owned") {
+            if (itemType !== null && ownedValue(tree.types.at(itemType))) {
                 out.text(change ? ".get_mut()" : ".get()");
             }
             continue;
         }
         const bound = type.name === "tsonic_runtime::Borrowed" || type.name === "borrowed-local";
-        const ownedValue =
-            type.name === "tsonic_runtime::Owned" ||
-            (bound && inner !== null && tree.types.at(inner).name === "tsonic_runtime::Owned");
+        const held = ownedValue(type) || (bound && inner !== null && ownedValue(tree.types.at(inner)));
         if (type.name === "copied-bound") {
             out.text("*");
         }
@@ -613,7 +636,7 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
         if (bound) {
             out.text(".transfer()");
         }
-        if (ownedValue) {
+        if (held) {
             out.text(".transfer()");
         }
     }

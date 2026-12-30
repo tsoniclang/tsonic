@@ -921,7 +921,9 @@ export function directFuture(frame: mut<Frame>, page: Source, use: Use): Express
         if (future !== null && is<Point>(cut) && sameNode(cut.node, use.handoff.node)) {
             const child = page.layout.selection.body(producer, kind.target.domain);
             const taskForm = child.form;
-            if (is<Task>(taskForm) && taskForm.prefix === null && callerLoan(page.program, page.layout, child)) {
+            // A task that keeps a loan over its own wait. A ready task has read its inputs already.
+            const keeps = child.canSuspend && is<Task>(taskForm) && taskForm.prefix === null;
+            if (keeps && callerLoan(page.program, page.layout, child)) {
                 frame.crossValue(cut, future, true);
             }
         }

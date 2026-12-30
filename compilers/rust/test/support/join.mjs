@@ -57,6 +57,9 @@ impl Answer for tsonic_runtime::Text {
 impl<T: Answer> Answer for tsonic_runtime::Owned<T> {
     fn json(&self) -> String { self.get().json() }
 }
+impl<T: Answer + tsonic_runtime::TryReleaseWith<E>, E> Answer for tsonic_runtime::OwnedWith<T, E> {
+    fn json(&self) -> String { self.get().json() }
+}
 impl<T: Answer> Answer for Option<T> {
     fn json(&self) -> String { self.as_ref().map_or_else(|| String::from("null"), Answer::json) }
 }

@@ -28,6 +28,7 @@ import type { Link } from "./frame/link.js";
 import type { Frame } from "./frame/frame.js";
 import { Refusal } from "@program/targets/refusal";
 import type { Block } from "../tree/block.js";
+import { callerLoan } from "./frame/source.js";
 
 export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusal | null {
     const item = writeBody(link, number, domain);
@@ -105,6 +106,8 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
     item.prefix = frame.prefix;
     item.prefixExits = frame.prefixExits;
+    const form = page.body.form;
+    item.ready = is<Task>(form) && !page.body.canSuspend && callerLoan(page.program, page.layout, page.body);
     const associated = item.item.owner;
     if (is<Id<InstanceKey>>(id) && associated !== null) {
         frame.tree.usage.name(concat("crate::", associated));

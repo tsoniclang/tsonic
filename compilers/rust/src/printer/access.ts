@@ -366,13 +366,17 @@ export class ArmPrinter {
 
     // An arm of a union of loans holds a reference, and a block has no pattern.
     private common(out: mut<Writer>, tree: Tree, row: Common): void {
-        const lent = is<Lent>(tree.expressions.at(row.owner));
-        out.text(lent ? "*(match " : row.write ? "*(match &mut " : "*(match &");
-        this.expression(out, tree, row.owner);
+        out.text("*(match ");
+        let inner = "payload";
+        if (is<Lent>(tree.expressions.at(row.owner))) {
+            this.expression(out, tree, row.owner);
+        } else if (this.scrutinee(out, tree, row.owner, row.write)) {
+            inner = row.write ? "ref mut payload" : "ref payload";
+        }
         out.text(" { ");
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
             const field = tree.projections.at(tree.projections.item(row.fields, i));
-            pattern(out, field.tag, true);
+            out.text(tagPattern(field.tag, inner));
             out.text(row.write ? " => &mut payload." : " => &payload.");
             out.text(field.name);
             out.text(", ");
@@ -428,7 +432,7 @@ function fieldsOnly(tree: Tree, id: Id<Expression>, first: Id<Expression>): bool
     return is<Field>(row) && fieldsOnly(tree, row.object, first);
 }
 
-function fieldPattern(structure: string, name: string, inner: string): string {
+export function fieldPattern(structure: string, name: string, inner: string): string {
     return concat(structure, concat(" { ", concat(name, concat(": ", concat(inner, ", .. }")))));
 }
 

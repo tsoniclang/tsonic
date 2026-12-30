@@ -614,7 +614,8 @@ function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
 
 function finish(out: mut<Writer>, tree: Tree, row: Finish): void {
     const prefix = out.inPrefix;
-    out.text(prefix ? "break 'prefix core::ops::ControlFlow::Break(" : "return ");
+    const ready = out.inReady;
+    out.text(prefix ? "break 'prefix core::ops::ControlFlow::Break(" : ready ? "break 'ready " : "return ");
     out.text("tsonic_runtime::task::Delivery::");
     if (row.closed) {
         out.text(row.failed ? "Closed(Err(ts0_error))" : "Closed(Ok(()))");
