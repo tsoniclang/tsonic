@@ -1,10 +1,11 @@
 /** [lld]
  * Owns: The bodies of a group that an instance has, and what they refer to: types, selected targets, constants, arrows
+ * Collect direct and external applications in encounter order. Both share the same projection and fit rules.
  * Excludes: Which blocks run
  * Index the unresolved requirement once per call occurrence. Remove parallel operator slots. The
  * closed part refers only to selected members, built-ins, constants and concrete types.
  * Carry the direct operand positions and their closed live types from each retained call to its
- * own BodyUse. Preserve separate occurrences of a shared open target until application projection.
+ * own DeclaredUse. Preserve separate occurrences of a shared open target until application projection.
  * An ordinary use needs no additional entry.
  * Identify an observed occurrence by its retained body and operation. A function value or an ordinary call needs no such identity.
  */
@@ -38,22 +39,12 @@ export class CallSite implements ImplicitlyCopyable {
     }
 }
 
-export class BodyUse implements ImplicitlyCopyable {
-    readonly target: InstanceId;
+export class DeclaredUse implements ImplicitlyCopyable {
+    readonly target: InstanceId | ExternalId;
     readonly origin: Origin | null;
 
     readonly observed: CallSite | null;
-    constructor(target: InstanceId, origin: Origin | null, observed: CallSite | null) {
-        design();
-    }
-}
-
-export class ExternalUse implements ImplicitlyCopyable {
-    readonly target: ExternalId;
-    readonly origin: Origin | null;
-
-    readonly observed: CallSite | null;
-    constructor(target: ExternalId, origin: Origin | null, observed: CallSite | null) {
+    constructor(target: InstanceId | ExternalId, origin: Origin | null, observed: CallSite | null) {
         design();
     }
 }
@@ -80,9 +71,8 @@ export class CopyUse implements ImplicitlyCopyable {
 export class References {
     types: IdList<TypeRow>;
     asked: IdList<TypeRow>;
-    calls: List<BodyUse>;
+    calls: List<DeclaredUse>;
     copies: List<CopyUse>;
-    externals: List<ExternalUse>;
     deliveries: IdList<DeliveryKey>;
     evaluations: List<EvaluationTarget>;
     requirements: List<RequirementUse>;
