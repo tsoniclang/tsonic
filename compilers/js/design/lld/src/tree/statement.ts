@@ -107,8 +107,9 @@ export class ForOf implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A loop with its header. The initial variable lives in the header. An initial variable without a step is the index of a traversal and advances by one. Without either write `while`. */
 export class Repeat implements ImplicitlyCopyable {
-    readonly index: Id<Binding> | null;
+    readonly initial: Variable | null;
     readonly label: Id<Label> | null;
     readonly test: Id<Expression> | null;
     readonly step: Id<Expression> | null;
@@ -119,7 +120,7 @@ export class Repeat implements ImplicitlyCopyable {
         test: Id<Expression> | null,
         step: Id<Expression> | null,
         body: Block,
-        index: Id<Binding> | null,
+        initial: Variable | null,
     ) {
         design();
     }

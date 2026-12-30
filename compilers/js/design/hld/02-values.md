@@ -273,7 +273,7 @@ Use `Copy` only for a representation copy. Duplicate independent fields in layou
 
 ## 11. Constants
 
-Decode the four Scalar words and width including negative zero. Quote Text. Absence gives null. Build Aggregate in order and patch FilledArray positions on its zero array. Use P24 `activeType` for a union constant, `optionalPayload` for a unique nullable payload and `bindingType` when given an indexed binding path. JS provider conversions read their supplied tree and have no indexed binding path. Bind Callable by Instance or External adapter. Preserve module constant identity. Visit children in order. Count each enclosing aggregate or filled array once. Allow 256. On the next one give JS_LIMIT at the requesting declaration. A scalar inside the last permitted aggregate adds no level.
+Decode the four Scalar words and width including negative zero. Quote Text. Absence gives null. Build Aggregate in order and patch FilledArray positions on its zero array. Use P24 `activeType` for a union constant, `optionalPayload` for a unique nullable payload and `bindingType` when given an indexed binding path. JS provider conversions read their supplied tree and have no indexed binding path. Bind Callable by Instance or External adapter. Preserve module constant identity. A literal aggregate that is only lent for reading belongs to the module, where all its uses read one object. This is the case for the value of a static field that several methods read. Visit children in order. Count each enclosing aggregate or filled array once. Allow 256. On the next one give JS_LIMIT at the requesting declaration. A scalar inside the last permitted aggregate adds no level.
 
 ## 12. Sizes
 

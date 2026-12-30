@@ -12,7 +12,7 @@ import { Protect, type Statement } from "../../tree/statement.js";
 import { type ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import { type List } from "@platform/list";
-import type { StatementRef } from "@core/bodies/structure";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Emission } from "@program/targets/control/bodies";
 import type { SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
@@ -36,7 +36,7 @@ export function receipt(link: mut<Link>, body: Block): Protect {
 export class Frame {
     link: mut<Link>;
     /** [lld] Stable native locations for this body only. */
-    readonly homes: Homes;
+    homes: Homes;
     /** [lld] The emission record with the selected cleanup projection. Shared credits ordinary sequential completion. Only the corresponding operation discharges any remaining duty. */
     emission: Emission;
     /** [lld] Active lexical finalizer during emission, restored after each nested finalizer. */
@@ -60,6 +60,12 @@ export class Frame {
     /** [lld] Per scope, first ordered end handled by an open native finally, initially the end count. Ineligible scopes have no native suffix. */
     limits: Uint32Vector;
     labels: PairIndex;
+    /** [lld] Loops whose header has the step, so that a native continue runs it. */
+    steps: PairIndex;
+    /** [lld] Uses that a consumer takes whole, by expression position. */
+    direct: PairIndex;
+    /** [lld] A local whose declaration is left to the store that follows. */
+    unset: BindingRef | null;
     /** [lld] Native booleans indexed by scope and flag. */
     guards: PairIndex;
     /** [lld] Snapshots valid only in the current cleanup entry. */

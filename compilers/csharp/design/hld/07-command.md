@@ -78,6 +78,9 @@ On Linux x64 use a glibc system with the [NativeAOT prerequisites](https://learn
 For macOS use Apple silicon and the Xcode command line tools.
 
     dotnet new console -n app -o . -f net11.0
+    npm init -y
+    npm install --save-dev tsonic @tsonic/csharp
+    npm install @tsonic/common
 
 Remove the template Program.cs to leave only the generated Main.
 Add this block before the closing Project tag in app.csproj. The SDK

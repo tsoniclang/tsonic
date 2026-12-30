@@ -38,7 +38,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Enter the named scope even if empty. Initialize the region once. The active native finalizer enters directly, without executing a transfer on its entry row. Emit children in order and transfer at fallthrough. Open native intervals only between reachable children. Its end stays on the fallthrough. Write the selected departure even on a resumesWaiting fallthrough. Its success chain can have residual work. Use resumeWaiting after that cleanup. */
+/** [lld] Enter the named scope even if empty. Initialize the region once. The active native finalizer enters directly, without executing a transfer on its entry row. Emit children in order and transfer at fallthrough. Open native intervals only between reachable children. Leave a declaration without a value to the next child if that child stores the whole binding without a condition. Its end stays on the fallthrough. Write the selected departure even on a resumesWaiting fallthrough. Its success chain can have residual work. Use resumeWaiting after that cleanup. */
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     design();
 }
@@ -68,7 +68,7 @@ function storeValue(frame: mut<Frame>, source: Source, id: StatementRef, node: S
     design();
 }
 
-/** [lld] Select the destination once. Deliver the right operand to the type of the destination before ending the displaced value. Bind the old operand at Store.previous.old to Store.previous.saved before evaluating the right side, copying for Observe or lending for Acquire. Use Store.condition.old, presence, decision and when on that same place. Only the writing branch evaluates the right side, replaces and installs, including installation after a failed old end. */
+/** [lld] Select the destination once. Deliver the right operand to the type of the destination before ending the displaced value. Bind the old operand at Store.previous.old to Store.previous.saved before evaluating the right side, copying for Observe or lending for Acquire. Use Store.condition.old, presence, decision and when on that same place. Only the writing branch evaluates the right side, replaces and installs, including installation after a failed old end. Declare the binding here if Frame.unset names it. */
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
     design();
 }
@@ -98,7 +98,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
     design();
 }
 
-/** [lld] Emit initializer, selected pretest or posttest, body and step. Preserve distinct break and continue destinations, using a labelled step block where required. */
+/** [lld] Emit initializer, selected pretest or posttest, body and step. Write the step before the body. If it is one expression, put it into the header and record in Frame.steps that a native continue runs it. Put an initial declaration of one variable that is not captured into the header too. Otherwise write the initial statement before the loop and the step after the body with a labelled block where a continue needs it. */
 export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: Loop<Use>): void {
     design();
 }

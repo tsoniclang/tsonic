@@ -61,7 +61,7 @@ The crates, their versions and features, the profiles and the options for the li
 this address with each Cargo project diagnostic. A diagnostic and the setup text name the command for the package that Node finds
 from this folder, for example `cargo add --path ../../node_modules/@tsonic/rust/runtime`. Without an installation they name
 `npm install @tsonic/rust`. A missing Cargo.toml names `cargo init --bin --name app` and `cargo init --lib`, because the same
-project can give either output.
+project can give either output. The text also has the npm lines for the compiler and the common library.
 
 The shared command writes tsonic.json, tsconfig.json and src/main.ts
 (or src/index.ts with `--library NAME`). Rust supplies no project files.
@@ -70,6 +70,7 @@ For a new application use Rust 1.98.1 or later and run these steps in an empty f
     cargo init --bin --name app
     npm init -y
     npm install --save-dev tsonic @tsonic/rust
+    npm install @tsonic/common
     npx tsonic new rust
 
 Move the unused Cargo sample src/main.rs outside src. Keep edition 2024.

@@ -46,6 +46,11 @@ export class Tree {
         design();
     }
 
+    /** [lld] The same name as a value that can be repeated, for a loan that forbids a replacement of the binding. */
+    steady(this: mut<Tree>, value: Id<Expression>): Id<Expression> {
+        design();
+    }
+
     /** [lld] Repeating a literal or a fixed name cannot change its value. */
     repeatable(value: Id<Expression>): boolean {
         design();

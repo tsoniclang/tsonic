@@ -24,7 +24,7 @@ export function nativeElements(frame: Frame, source: Source, loop: Walk, shape: 
     design();
 }
 
-/** [lld] Use an explicit request for every cursor, for a retained producer or for work at a producer request or its suspension. These requests own their normal exhaustion inside the loop. */
+/** [lld] Use an explicit request for every cursor, for a producer whose saved source has an end in the cleanup projection, or for work at a producer request or its suspension. These requests own their normal exhaustion inside the loop. */
 export function controlledRequest(frame: Frame, source: Source, loop: Walk): boolean {
     design();
 }

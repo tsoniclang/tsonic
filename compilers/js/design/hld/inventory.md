@@ -12,7 +12,7 @@ Stay means the source file is unchanged from the original tree. Change includes 
 | `emit` | 3 | — | `attributes`, `body`, `module` | — | — |
 | `emit/adapters` | 4 | — | `convert`, `helper`, `library`, `table` | — | — |
 | `emit/cleanup` | 7 | — | — | `ends`, `entries`, `general`, `groups`, `ordered` | `release`, `unwind` |
-| `emit/expressions` | 10 | — | — | `bounds`, `calls`, `closures`, `construction`, `expression`, `machine`, `places`, `result` | `instruction`, `list` |
+| `emit/expressions` | 11 | — | — | `bounds`, `calls`, `closures`, `construction`, `expression`, `machine`, `places`, `result` | `inputs`, `instruction`, `list` |
 | `emit/frame` | 9 | `closed` | `expression`, `frame`, `link`, `source` | `address`, `bindings`, `declarations`, `events` | — |
 | `emit/statements` | 5 | — | — | `choices`, `exits`, `iteration`, `statement`, `stores` | — |
 | `emit/suspension` | 2 | — | — | `close`, `resume` | — |

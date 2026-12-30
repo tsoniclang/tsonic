@@ -38,6 +38,16 @@ export class Homes {
         design();
     }
 
+    /** [lld] Let an unnamed home stand for a value that can be repeated, with its key. The home then has no declaration. */
+    alias(this: mut<Homes>, id: BindingRef, value: ExpressionId, key: ExpressionId | null): void {
+        design();
+    }
+
+    /** [lld] Whether the home has neither an authored name nor a cell. */
+    unnamed(id: BindingRef): boolean {
+        design();
+    }
+
     /** [lld] Retain the address key of an incoming or saved loan, when present. */
     key(id: BindingRef): ExpressionId | null {
         design();

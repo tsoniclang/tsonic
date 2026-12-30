@@ -9,6 +9,7 @@ Read the shared [typed body](../../../shared/design/hld/bodies.md) by domain and
 | emit/body, emit/frame/source                  | one body and a direct read by its selected number                                    |
 | emit/frame/bindings, emit/frame/events        | native homes and direct context reads                                                |
 | emit/expressions/expression                   | expression family and operand uses                                                   |
+| emit/expressions/inputs                       | which inputs of a call need no copy                                                  |
 | emit/expressions/places, bounds, construction | location, check and installation                                                     |
 | emit/expressions/calls, closures              | transfer, invocation and capture                                                     |
 | emit/expressions/machine, instruction, list   | [machine dispatch](10-machine.md) and native primitives                              |
@@ -47,7 +48,7 @@ Dispatch once by the supplied kind. The [expression](../lld/src/emit/expressions
 
 Use one ES binding per selected host number including each bound variant of a helper. Keep its public contract at the boundary and `SelectedBody.signature` and `form` inside. Ordinary gives a function, Task an async function, Sequence a generator and AsyncSequence an async generator. [Part 5](05-tasks-and-threads.md#2-the-frame) gives the exact exceptions. A closure has a separate definition.
 
-**Constructor receiver.** For native classes follow [private classes](02-values.md#private-classes). Plain data uses an ordinary function with the declared inputs. Keep one owned receiver across internal catches and pending returns. Initialize only the supplied positions and deliver that same object on success.
+**Constructor receiver.** For native classes follow [private classes](02-values.md#private-classes). Plain data uses an ordinary function with the declared inputs. Keep one owned receiver across internal catches and pending returns. Initialize only the supplied positions and deliver that same object on success. Write the final return only if control reaches the end of the body.
 
 For `this.b = B(); this.a = A(); this.c = C()` write stores to the reserved object as each call succeeds. If C throws and escapes, end a then b, with no whole hook. Replacing b after a keeps b's old rank. Failure after c has arrived calls the whole hook before its remaining parts. A handler inside can still use the receiver.
 
@@ -70,6 +71,30 @@ For `f(first(), next())` with an owned first argument, bind `const a = first()` 
 ### Expressions and names
 
 Use the source name subject to part 1 §6. Keep an unnamed native value inline only if no required save, intervening evaluation, end or escape separates it from consumption. For a location result take base and key in order. Retain the original site on a check or conversion inside a larger expression.
+
+`Use.save` names the home in which later work finds the operand again. It does not by itself ask for a JavaScript name. Write the declaration only when one of these reads the home: a statement between the evaluation and the use, an end of the value, a loan of the home, or a second use.
+
+| Operand | Written form |
+| --- | --- |
+| A loan of a whole owned local, of an input or of an unnamed loan | the name that exists already. The loan forbids a replacement of its source, so the name stays valid as long as the loan. |
+| A literal, or a constant name | itself |
+| A copied or moved value whose type has no observable end, at a consumer that takes the operand whole | the expression in the place of the operand. Consumers are a declaration, a store, a field of a construction, an operand of a scalar or comparison, a part of an interpolation and an input of a call. A consumer that writes a statement before its use names the operand first. |
+| Everything else | a declaration of the home |
+
+Inputs with a loan content and unnamed loan homes never change, so their names can be repeated. Assignment through such a loan writes to its location and not to the name.
+
+Declare a local without an initial value at its first store if that store is the next statement and has no condition. This includes a first store in a nested scope that needs no block of its own. The local is a constant if nothing else changes it.
+
+### Copies of inputs
+
+An input with CopyValue access needs a copy only if the original or the copy can change while the other one is read. Pass the original to a direct host instance if all of these hold:
+
+1. The formal has `Storage.readOnlyInput` and the type has no observable end.
+2. The value is read from a module constant whose loan does not escape, or from a local or an input of this body that is not captured and has no address, through fields and loans only.
+3. No other input of the call lends the same root for a change or takes it.
+4. Each later input is a literal, a read, a field, or a scalar operation or comparison of these. Such an input cannot change the original before the call.
+
+For `see(b.p)` write `see(b.p)`. For `both(p, change(p))` copy the first input.
 
 ## 5. Calls and results
 
@@ -146,11 +171,13 @@ Read a Choose subject once. Write a switch for compatible strict keys, ordered a
 
 Bind `Traversal.source` once. Follow `protocol`, `request`, `item`, `deliver`, `exhausted`, `waiting` and `close`. Use a native iterator only when the selected stability, item access, request and end semantics agree with JavaScript. Otherwise index the saved backing, offset and logical limit. Keep a captured index stable. Respect Lend, CopyValue and MoveValue. A cursor calls its actual `advance` and tests absence separately from the payload.
 
-For a producer use a single next per request, optionally awaited. On explicit iteration, test `done` before binding `value`. Restore the producer only on successful delivery. End a live item before the source. A same-loop continue never closes the producer. A rejected request consumes it. Use explicit return where native IteratorClose would keep a body exception over a stronger synchronous close failure. [Part 5](05-tasks-and-threads.md#8-async-sequences) covers async precedence.
+For a producer use a single next per request, optionally awaited. On explicit iteration, test `done` before binding `value`. Restore the producer only on successful delivery. End a live item before the source. A same-loop continue never closes the producer. A rejected request consumes it. Use explicit iteration if the cleanup projection has an end of the saved source, because native IteratorClose would keep a body exception over the later close failure. The projection has no such end if nothing leaves the body early. Then write `for (const x of range(n))` or `for await`. [Part 5](05-tasks-and-threads.md#8-async-sequences) covers async precedence.
 
 ### Loops
 
-Use `Loop.initial`, `test`, `testAfterBody` and `step` directly. Put an expression in a header only at its indicated phase. Keep a statement prefix inside the repeated test. A continue must run the selected step or post-test. Use a labelled block around the body if statements must precede that phase. A continue leaves with its own ends, so `onContinue` belongs to the completed body and stands inside that block. A plain increment can omit wrapping only when the selected width cannot overflow. Never invert a comparison that admits NaN.
+Use `Loop.initial`, `test`, `testAfterBody` and `step` directly. Put an expression in a header only at its indicated phase. Keep a statement prefix inside the repeated test. A continue must run the selected step or post-test. Use a labelled block around the body if statements must precede that phase. A continue leaves with its own ends, so `onContinue` belongs to the completed body and stands inside that block. Never invert a comparison that admits NaN.
+
+Write the header of a counting loop as `for (let i = 0; i < n; i = i + 1 | 0)`. The step stands in the header if it is one expression without statements before it. Then a source `continue` is a native `continue`. The initial declaration stands in the header if it is one variable and no closure captures it, because JavaScript gives each round a variable of its own. In every other case the initial statement stands before the loop and the step at the end of the body. A step always reduces its result to the selected width. The engine removes the reduction where the range allows it.
 
 ### Characters
 

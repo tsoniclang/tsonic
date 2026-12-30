@@ -1,7 +1,8 @@
 import type { Cleanup } from "@program/targets/control/cleanup";
-/** [lld] Lend the selected body and native layout for one emission. Source does not own a second index. */
+/** [lld] Lend the selected body and native layout for one emission. */
 import { design } from "../../../design.js";
 import type { owned, borrow, uint32 } from "@platform/core";
+import type { BindingRef } from "@core/bodies/structure";
 import type { Program } from "@program/rows/program";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
@@ -24,6 +25,11 @@ export class Source {
     readonly cleanup: Cleanup;
     /** [lld] Bind all three loans for the duration of this emission. */
     constructor(program: Program, layout: Layout, body: SelectedBody, cleanup: owned<Cleanup>) {
+        design();
+    }
+
+    /** [lld] Whether the cleanup projection has an end of a value in this binding. Read the regions and general steps once. */
+    ends(id: BindingRef): boolean {
         design();
     }
 }

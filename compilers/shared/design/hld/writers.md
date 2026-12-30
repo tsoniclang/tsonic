@@ -113,8 +113,7 @@ record the directed edges, including cycles.
 | JavaScript | Apply the same rule to any reusable reader document. Keep dependency resolution and source locations specific to this installation. |
 
 **Place.** The store is `node_modules/.cache/tsonic` in the nearest
-`node_modules` at or above the folder of `tsonic.json` that contains
-`@tsonic/common`. Take the real folder of that `node_modules`. The packages of
+`node_modules` at or above the folder of `tsonic.json`. Take the real folder of that `node_modules`. The packages of
 one workspace share it, and a project below uses that of its parent. Tsonic
 makes no other folder for it and writes nothing to the home folder of the
 user. The store is outside project inputs, generated output and published

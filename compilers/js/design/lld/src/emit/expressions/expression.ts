@@ -47,8 +47,8 @@ export function writeValue(frame: mut<Frame>, source: Source, use: Use): Express
     design();
 }
 
-/** [lld] Spell the selected constant from its exact bits and active type, preserving negative zero and integer width. Complete Literal.install when materialized. */
-export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): Stored {
+/** [lld] Spell the selected constant from its exact bits and active type, preserving negative zero and integer width. Use the object of the module for an aggregate that is only lent for reading. Complete Literal.install when materialized. */
+export function writeLiteral(frame: mut<Frame>, source: Source, use: Use, node: Literal): Stored {
     design();
 }
 
@@ -208,13 +208,13 @@ function finishObservation(frame: mut<Frame>, source: Source, use: Use, value: S
     design();
 }
 
-/** [lld] A direct reading formal permits a nonescaping, end-free module constant to stand for its CopyValue. Keep its selected save. */
-function constantInput(source: Source, invocation: Invocation, use: Use, index: uint32): boolean {
+/** [lld] Write an operand that its consumer takes whole at once. Record the use in Frame.direct, so that save needs no name for a value without an observable end. */
+export function writeWhole(frame: mut<Frame>, source: Source, use: Use): Stored {
     design();
 }
 
 /** [lld] Use the formal at this receiver-inclusive position in the closed invocation. List and slice actions use the evaluated collection. A dispatch receiver uses the evaluated interface view. Keep the selected location for whole exchange and carrier operations. Unknown, indirect and external calls retain their declared convention. */
-function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
+function callInput(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, index: uint32): Stored {
     design();
 }
 

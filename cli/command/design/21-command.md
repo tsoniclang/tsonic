@@ -147,7 +147,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `package/objects` | archive members, object format, machine, visibility and external definitions | package location and build inputs |
 | `package/files` | which file a module has, which module a file is, all modules of a package | library names |
 | `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings and interpretation of fields |
-| `package/npm` | direct dependencies, hoisted installations and package identities on every target, and the npm command that installs a package | matching an import |
+| `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
 | `project/availability` | targets of each selected library source, one dependency question per source position, path and form, the import edges that remove a target and the resulting chains | typing a body or guessing from errors |
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
@@ -155,7 +155,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
 | `project/plan` | the folders, the functions for other callers, private wrapper imports and the source root of each installation | resolving imports |
 | `store/bytes` | the encoding of numbers and texts, a failure for a damaged or missing part | what the content means |
-| `store/place` | `Place` with the names allowed in a path, the `node_modules` that has the common library, removing versions that are not in use | what an entry holds |
+| `store/place` | `Place` with the names allowed in a path, the nearest `node_modules` of a project folder, removing versions that are not in use | what an entry holds |
 | `store/store` | `Store`: `find` by place and question, `record` the inputs before a tool runs, `keep` its result. `Files` is what it asks of the computer. The one format of the head | starting a tool, the form of a document |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
@@ -551,14 +551,11 @@ Before creating a library, require a nonempty `plainName` for the command argume
 A library has `"name": "NAME"` in place of `main`. Both entries of the common
 library stand in the settings, so that `Map`, `Set` and `/[0-9]+/` need no
 import in a new package. The author removes an entry that is not wanted. The
-two entries need `@tsonic/common` as a direct dependency. If `new` writes the
-settings and `package.json` is missing or does not name `@tsonic/common` in
-any of its groups of dependencies, print this as the last line:
+two entries need `@tsonic/common` as a direct dependency. The setup text of
+each target has the npm lines that install the compiler and this library, and
+`new` prints that text. The command itself knows no name of a library package.
 
-    Run npm install @tsonic/common
-
-Say nothing for a `tsonic.json` that exists, because its author chose the
-entries. `new` never changes `package.json`.
+`new` never changes `package.json`.
 
 The shared command writes all three files. The editor chooses files with
 the target suffix before unsuffixed ones, e.g. `"moduleSuffixes": [".js", ""]`.

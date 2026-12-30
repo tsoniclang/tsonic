@@ -80,7 +80,7 @@ The program consists of the frontend, `src`, `command` of `tsonic` and `command`
 | Build | By | Result |
 | --- | --- | --- |
 | the first compiler | the installed release 0.2.0, from the frontend and `src` | a folder in `.temp`. Nothing of it is in the package. |
-| the package, a part of `npm run build` | the first compiler, with `build/first-command.mjs`. It knows all files, so it has no settings, no patterns and no search. | `dist/compiler` |
+| the package, a part of `npm run build` | the first compiler, with `build/first-command.mjs`. It knows all files, so it has no settings, no patterns and no search. A library has the same package identity as in the command, `name@version:node_modules/name`. | `dist/compiler` |
 | by the command itself, a test | `node build/command-package.mjs FOLDER` writes the same sources as one package, with the exports in `tsonic.json`, and `tsonic-js build` builds it | the same modules as in `dist/compiler`. The build of the package writes no source maps, because the archive has no sources, and it names the native files and the sources of `@tsonic/node-js` from another folder. |
 
 The first build and the self-build use the same checked external metadata, word validation and bindings. For `new Box(x)` use the declaration's constructor role to write `new Box(x)`. Never parse a provider id to tell a method from a constructor.
