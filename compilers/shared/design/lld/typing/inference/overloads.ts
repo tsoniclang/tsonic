@@ -77,6 +77,11 @@ export class Overloads implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Match omitted members and overloads by the defining module and
+ * published owner name even when that type has a different local name.
+ * Leave the choice of applicable overload to the argument check.
+ */
 export function leftOutMember(bindings: Bindings, owner: DeclarationId, name: string): uint32 | null {
     design();
 }

@@ -11,6 +11,11 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type mut } from "../../platform/core.js";
 import type { Headers } from "../contracts/completed.js";
 
+/** [lld]
+ * A reference to an absent static native member reports EXTERNAL02 at
+ * the reference. Identify the requested receiver and member and keep
+ * the declaration as a related location. Do not select another form.
+ */
 export function bindProviders(bindings: mut<Bindings>, headers: mut<Headers>, reports: mut<Reports>): boolean {
     design();
 }

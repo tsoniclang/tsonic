@@ -100,6 +100,13 @@ export class Bindings {
     hasReferences(): boolean {
         design();
     }
+    /** [lld]
+     * The spelling on the described item, before local renaming. Use the
+     * declaration name when the definition has no description.
+     */
+    publishedName(id: DeclarationId): string {
+        design();
+    }
     importedValue(site: NodeId): ValueBinding | null {
         design();
     }
