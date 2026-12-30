@@ -149,6 +149,16 @@ export function observeOpenSize(program: Program): void {
     throw new Error("Missing open size in the control");
 }
 
+// Control for the distinction between the full table and reachable values.
+// Keep the full table out of the observations used for coverage.
+export function tableTypes(program: Program): Observations {
+    let found = new Observations();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        appendRow(found.types, program.types.at(new Id<TypeRow>(i)));
+    }
+    return move(found);
+}
+
 export function observe(program: Program, project: mut<SourceProject>, entry: uint32): Observations {
     const syntax = source(project);
     const bodies = new BodyList(program);
