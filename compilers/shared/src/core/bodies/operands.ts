@@ -441,7 +441,7 @@ export class OperandSources {
             if (!is<Handoff>(phase)) {
                 // Primitive witnesses keep the exact loan setup of the call.
                 // Its empty handoff now precedes the scalar or string operation.
-                const kind = parent.kind;
+                const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = parent.kind;
                 if (!is<Complete>(phase) || !is<Scalar<Child> | Interpolate<Child>>(kind)) {
                     return false;
                 }
