@@ -78,24 +78,12 @@ export class CallSite implements ImplicitlyCopyable {
 }
 
 // What a body calls, and where. The place is null for a function that is used as a value.
-export class BodyUse implements ImplicitlyCopyable {
-    readonly target: InstanceId;
+export class DeclaredUse implements ImplicitlyCopyable {
+    readonly target: InstanceId | ExternalId;
     readonly origin: Origin | null;
 
     readonly observed: CallSite | null;
-    constructor(target: InstanceId, origin: Origin | null, observed: CallSite | null) {
-        this.observed = observed;
-        this.target = target;
-        this.origin = origin;
-    }
-}
-
-export class ExternalUse implements ImplicitlyCopyable {
-    readonly target: ExternalId;
-    readonly origin: Origin | null;
-
-    readonly observed: CallSite | null;
-    constructor(target: ExternalId, origin: Origin | null, observed: CallSite | null) {
+    constructor(target: InstanceId | ExternalId, origin: Origin | null, observed: CallSite | null) {
         this.observed = observed;
         this.target = target;
         this.origin = origin;
@@ -130,9 +118,8 @@ export class References {
     types: IdList<TypeRow>;
     // The types that only a question of verify names. The type of the place has a layout with all of their members.
     asked: IdList<TypeRow>;
-    calls: List<BodyUse>;
+    calls: List<DeclaredUse>;
     copies: List<CopyUse>;
-    externals: List<ExternalUse>;
     deliveries: IdList<DeliveryKey>;
     evaluations: List<EvaluationTarget>;
     requirements: List<RequirementUse>;
@@ -143,9 +130,8 @@ export class References {
     constructor() {
         this.types = new IdList<TypeRow>();
         this.asked = new IdList<TypeRow>();
-        this.calls = createList<BodyUse>();
+        this.calls = createList<DeclaredUse>();
         this.copies = createList<CopyUse>();
-        this.externals = createList<ExternalUse>();
         this.deliveries = new IdList<DeliveryKey>();
         this.evaluations = createList<EvaluationTarget>();
         this.requirements = createList<RequirementUse>();
@@ -174,9 +160,9 @@ export class References {
                 }
             }
             if (is<Id<InstanceKey>>(target)) {
-                appendRow(this.calls, new BodyUse(target, row.origin, observed));
+                appendRow(this.calls, new DeclaredUse(target, row.origin, observed));
             } else if (is<Id<ExternalKey>>(target)) {
-                appendRow(this.externals, new ExternalUse(target, row.origin, observed));
+                appendRow(this.calls, new DeclaredUse(target, row.origin, observed));
             } else if (is<MachineTarget>(target)) {
                 this.type(target.type);
                 const action = target.operation;
@@ -185,7 +171,7 @@ export class References {
                 }
                 const clone = cloneOf(target.operation);
                 if (clone !== null) {
-                    appendRow(this.calls, new BodyUse(clone, row.origin, null));
+                    appendRow(this.calls, new DeclaredUse(clone, row.origin, null));
                 }
                 if (is<ListAction>(action) && is<Resize>(action.action) && clone === null) {
                     appendRow(this.copies, new CopyUse(target.type, true, row.origin));
@@ -277,9 +263,9 @@ export class References {
             } else if (is<FunctionValue<Child>>(op)) {
                 const key = op.functionId;
                 if (is<Id<InstanceKey>>(key)) {
-                    appendRow(this.calls, new BodyUse(key, row.site.origin, null));
+                    appendRow(this.calls, new DeclaredUse(key, row.site.origin, null));
                 } else if (is<Id<ExternalKey>>(key)) {
-                    appendRow(this.externals, new ExternalUse(key, row.site.origin, null));
+                    appendRow(this.calls, new DeclaredUse(key, row.site.origin, null));
                 }
             }
         }
@@ -328,9 +314,9 @@ export class References {
             this.type(row.type);
             const target = row.target;
             if (is<Id<InstanceKey>>(target)) {
-                appendRow(this.calls, new BodyUse(target, null, null));
+                appendRow(this.calls, new DeclaredUse(target, null, null));
             } else {
-                appendRow(this.externals, new ExternalUse(target, null, null));
+                appendRow(this.calls, new DeclaredUse(target, null, null));
             }
         } else if (!is<TextConstant>(row)) {
             throw new Error("Aggregate constant requires an evaluation result");

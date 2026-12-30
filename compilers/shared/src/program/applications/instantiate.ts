@@ -32,15 +32,7 @@ import { ProjectedCall, Relocation } from "../../instances/relocate.js";
 import { type ProjectedWitness, type SelectedWitness, witness } from "../../instances/witnesses.js";
 import { SharedFields, type Shapes } from "../../instances/shared-fields.js";
 import { substitute } from "../../instances/substitute.js";
-import type {
-    CallSite,
-    BodyUse,
-    CopyUse,
-    ExternalUse,
-    Part,
-    References,
-    RequirementUse,
-} from "../../instances/part.js";
+import type { CallSite, DeclaredUse, CopyUse, Part, References, RequirementUse } from "../../instances/part.js";
 import { Conversion, type Template } from "../../instances/template.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
 import type { Quotation } from "../../types/formation/quotations.js";
@@ -172,17 +164,16 @@ class Filling {
         map: mut<Relocation>,
         reports: mut<Reports>,
     ): boolean {
-        const calls: borrow<List<BodyUse>> = this.part.references.calls;
-        const externals: borrow<List<ExternalUse>> = this.part.references.externals;
-        const bodies = rowCount(calls);
-        for (let i: uint32 = 0; i < bodies + rowCount(externals); i += 1) {
-            const use: BodyUse | ExternalUse = i < bodies ? rowAt(calls, i) : rowAt(externals, i - bodies);
+        const calls: borrow<List<DeclaredUse>> = this.part.references.calls;
+        for (let i: uint32 = 0; i < rowCount(calls); i += 1) {
+            const use: DeclaredUse = rowAt(calls, i);
             const id = use.target;
+            const position = is<Id<InstanceKey>>(id) ? id.position : id.position;
             const observed = use.observed;
             const defined = is<Id<InstanceKey>>(id);
             if (
                 observed === null &&
-                (defined ? map.targets.lookup(id.position, 0) : map.externals.lookup(id.position, 0)) !== null
+                (defined ? map.targets.lookup(position, 0) : map.externals.lookup(position, 0)) !== null
             ) {
                 continue;
             }
@@ -209,9 +200,9 @@ class Filling {
             if (observed !== null && projected.changed) {
                 this.prepared(headers.types(), map, observed, projected, target);
             } else if (defined) {
-                map.targets.insert(id.position, 0, target.position);
+                map.targets.insert(position, 0, is<Id<InstanceKey>>(target) ? target.position : target.position);
             } else {
-                map.externals.insert(id.position, 0, target.position);
+                map.externals.insert(position, 0, is<Id<InstanceKey>>(target) ? target.position : target.position);
             }
         }
         return true;

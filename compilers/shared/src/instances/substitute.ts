@@ -154,12 +154,13 @@ function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRow
 }
 
 function prepared(fields: SharedFields, map: Relocation, op: Borrow | Copy | Move, rows: mut<BodyRows>): Operation {
-    const type = map.view(op.result.position);
+    const slot = is<Borrow>(op) ? op.result : is<Copy>(op) ? op.result : op.result;
+    const type = map.view(slot.position);
     if (type === null) {
         return is<Borrow>(op) ? new Borrow(op.result, op.place, op.access, map.type(op.view)) : op;
     }
-    const stored = rows.places.at(op.place);
-    let place = op.place;
+    let place = is<Borrow>(op) ? op.place : is<Copy>(op) ? op.place : op.place;
+    const stored = rows.places.at(place);
     if (!stored.type.same(type) && !fields.types.kind(type).same(kindUnion)) {
         let steps = new IdList<Step>();
         for (let i: uint32 = 0; i < stored.steps.count; i += 1) {

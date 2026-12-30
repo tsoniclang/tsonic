@@ -2,7 +2,7 @@ import { Call } from "../core/operations/call.js";
 import type { DirectRows, Run } from "../core/storage/run.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../core/storage/constant.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
-import { Occurrences } from "./occurrences.js";
+import { type Specialization, Occurrences } from "./occurrences.js";
 import { sealStructure } from "./structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
@@ -42,7 +42,7 @@ function filled<Row extends ImplicitlyCopyable>(marks: Uint32Vector, count: mut<
 // narrowing known before instantiation. Keep the original destination.
 function converted(rows: mut<BodyRows>, origin: Origin, op: Operation, ids: Occurrences, id: OperationId): void {
     if (is<Call>(op)) {
-        const change = ids.change;
+        const change: borrow<Specialization | Renumbering> = ids.change;
         const storage = is<Renumbering>(change) ? change.kept.result(id) : null;
         const output = op.result;
         if (storage === null || output === null) {
