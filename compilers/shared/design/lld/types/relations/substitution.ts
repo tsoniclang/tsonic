@@ -3,6 +3,13 @@
  * Keep a reserved equation head opaque. Project its actuals in the same
  * walk as all applications. Applying a partial constructor always rebuilds
  * its template, even for an alias that declares equations.
+ * A missing input follows the same equality projection in a call and in
+ * a written application. A conjunction may determine its subject. All
+ * alternatives must determine the same subject. Preserve the written
+ * prefix and fill the remaining positions by dependency, including
+ * forward references. An unresolved cycle supplies no value. Only
+ * top-level parameters participate, never nested entry labels. Check
+ * the completed arguments against every original obligation afterwards.
  * Excludes: reranking a selected function
  * Substitute constructor entries, captured outer arguments, selected actuals, ordered operands and
  * predicates with the same binder-aware walk. Substitute only free occurrences. Preserve Equal versus
@@ -30,6 +37,21 @@ import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../.
 import { type Environment } from "../rows/environments.js";
 import type { Types } from "../formation/formation.js";
 import { type SubstitutionMark, type ValuePosition, type ValueRequirements } from "./requirements.js";
+
+export class Omitted implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly count: uint32;
+    readonly required: uint32;
+    readonly declared: Span;
+
+    constructor(owner: DeclarationId, count: uint32, required: uint32, declared: Span) {
+        design();
+    }
+}
+
+export function determined(types: Types, predicate: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+    design();
+}
 
 export class Renaming implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -174,7 +196,7 @@ export class Substitutions {
     complete(
         this: mut<Substitutions>,
         types: mut<Types>,
-        owner: DeclarationId,
+        inputs: Omitted,
         actuals: mut<TypeList>,
         reports: mut<Reports>,
         site: Span,

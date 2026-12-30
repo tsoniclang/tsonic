@@ -7,6 +7,7 @@ import type { ScopeId } from "../../types/formation/bounds.js";
  * requests. Each generic declaration has a sealed domain before consumers see it.
  */
 
+import type { Omitted } from "../../types/relations/substitution.js";
 import type { Subject } from "../../types/formation/bounds.js";
 import type { OperatorUse, OperatorEvidence } from "./contracts.js";
 import { design } from "../../design.js";
@@ -161,13 +162,7 @@ export class Headers {
         design();
     }
 
-    complete(
-        this: mut<Headers>,
-        declaration: DeclarationId,
-        actuals: mut<TypeList>,
-        reports: mut<Reports>,
-        site: Span,
-    ): boolean {
+    complete(this: mut<Headers>, inputs: Omitted, actuals: mut<TypeList>, reports: mut<Reports>, site: Span): boolean {
         design();
     }
 

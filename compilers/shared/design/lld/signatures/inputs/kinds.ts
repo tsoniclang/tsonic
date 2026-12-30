@@ -11,9 +11,12 @@
  * Use Annotations for a labelled entry's parameter, never its ordinal in a nested tuple.
  * Anonymous numeric entries follow the explicit entries of the declaration. Distinguish a
  * constructor's parameter kinds and result kind in the overload shape, independently of labels.
+ * Record the roles of every supplied argument that has a formal,
+ * including a short prefix. Completion determines whether it suffices.
  * Excludes: deriving conformance, ranking overloads and committing trial substitutions
  */
 
+import type { Omitted } from "../../types/relations/substitution.js";
 import type { Annotations } from "./type-syntax.js";
 import type { Domain } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
@@ -27,6 +30,10 @@ import { type NodeId } from "../../syntax/nodes/node.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
+
+export function omissions(syntax: Syntax, owner: DeclarationId): Omitted {
+    design();
+}
 
 export class ConstructorUse implements ImplicitlyCopyable {
     readonly target: NodeId;

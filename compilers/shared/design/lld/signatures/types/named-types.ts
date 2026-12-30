@@ -1,4 +1,5 @@
 /** [lld]
+ * Require every pattern position even if a parameter has a default. Defer omitted ordinary arguments to completion.
  * In a value position reject an interface requiring static dispatch with SIG05.
  * Data and work: Constructor arguments, built-in and declared type applications from a resolved head
  * Excludes: scheduling annotation ranges

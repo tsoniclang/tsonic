@@ -1,4 +1,5 @@
 /** [lld]
+ * Resolve each supplied position even when the remaining arguments need equality evidence.
  * Data and work: Walk occurrences in source order and record type and value answers
  * Resolve the children of an intersection independently. The caller establishes the requested kind.
  * A hole in a constructor entry is local syntax and cannot introduce an unresolved global.

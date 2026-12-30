@@ -1,5 +1,6 @@
 import type { Subject, ScopeId } from "../../types/formation/bounds.js";
 /** [lld]
+ * Only a call may defer missing arguments to inference. Complete a class application with the signature substitutions.
  * Discover result claims from the projected promise of an applied constructor.
  * Apply an unapplied constructor to its arbitrary entries for discovery and
  * signature projection. Exclude entry-dependent signatures before ranking.
