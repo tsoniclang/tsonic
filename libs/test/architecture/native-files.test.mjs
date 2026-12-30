@@ -271,9 +271,9 @@ const approved = [
     ],
     [
         "platform/rust/src/native/threads.rs",
-        209,
-        "052a723be8075f3acb3ade8e33e5e7162f1ebb2d0e20c8e693ce18597a6ec4a8",
-        "Claude and Ada, 31 December 2026, B-2865. Check the lock identity before taking the grant.",
+        211,
+        "a9cce54a16c599cb1508c065b4619c4ddcf241f259719255e5844a7af7b86cbf",
+        "Claude and Ada, 31 December 2026, B-2872. Inline explicit and fallback releases of a grant.",
     ],
     [
         "platform/rust/src/native/word_ops.rs",
