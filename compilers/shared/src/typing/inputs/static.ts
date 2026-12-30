@@ -8,7 +8,7 @@ import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { appendRow, createList, popRow, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { reduce } from "../../signatures/relations/reduction.js";
-import { fit } from "../../types/formation/static.js";
+import { compatibleDomain, fit, FitSite } from "../../types/formation/static.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueCONST03, issueKIND03, issueLOCAL01 } from "../../diagnostics/codes.js";
@@ -475,6 +475,9 @@ function unavailable(context: Context, site: NodeId, root: NodeId, reports: mut<
                 continue;
             }
             const read = context.bindings.value(item);
+            if (read === null) {
+                return true;
+            }
             if (is<LocalValue>(read)) {
                 if (read.site.position >= node.position || context.headers.learned(read.site) !== null) {
                     continue;
@@ -556,7 +559,7 @@ function value(context: mut<Context>, site: NodeId, binder: NodeId | null, repor
             return null;
         }
         const term = originalTerm(context, site);
-        if (term === null) {
+        if (term === null && !context.headers.unanswered(site)) {
             reports.report(Finding.plain(issueCONST03, syntax.span(site), null));
         }
         return term;
@@ -662,10 +665,33 @@ export function writtenType(
     reports: mut<Reports>,
 ): TypeId | null {
     if (domain !== null && context.bindings.inputSource(site) !== null && context.bindings.staticInput(site) === null) {
+        const source = context.bindings.inputSource(site);
+        const syntax = context.bindings.syntax();
+        if (is<LocalValue>(source)) {
+            const local = syntax.production(source.site);
+            if (is<Local>(local) && local.annotation !== null && local.role.same(localConst)) {
+                const declared = context.headers.typeAt(local.annotation.of(source.site));
+                if (
+                    declared !== null &&
+                    !context.headers.types().open(declared) &&
+                    !compatibleDomain(context.headers.types(), declared, domain)
+                ) {
+                    reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
+                    return null;
+                }
+            }
+        }
         const term = value(context, site, binder, reports);
-        return term === null
-            ? null
-            : fit(context.headers.editTypes(), term, domain, context.bindings.syntax().span(site), reports);
+        if (term === null) {
+            return null;
+        }
+        return fit(
+            context.headers.editTypes(),
+            term,
+            domain,
+            new FitSite(syntax.span(site), syntax.span(binder)),
+            reports,
+        );
     }
     if (!resolve(context, site, reports)) {
         return null;

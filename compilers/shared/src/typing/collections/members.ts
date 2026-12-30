@@ -1,4 +1,4 @@
-import { type BoundFamily, type Receiver, RequiredOperator, requiredMembers } from "../inference/interfaces.js";
+import { type BoundFamily, Receiver, RequiredOperator, requiredMembers } from "../inference/interfaces.js";
 import {
     issueBODY05,
     issueDROP02,
@@ -225,6 +225,20 @@ export class SelectField implements ImplicitlyCopyable {
         const shared = sharedField(context, rows, new WrittenField(this.node, this.name), base, reports);
         if (shared !== null || reports.stopped()) {
             return shared;
+        }
+        if (!kind.same(kindNominal) && !kind.same(kindInterface) && types.open(value.type)) {
+            const bound = requiredMembers(context, new Receiver(base, value.type, null), this.name, rows, reports);
+            if (bound !== null) {
+                const requirement = bound.at(rows.requirements, 0).requirement;
+                const syntax = context.bindings.syntax();
+                const declaration =
+                    requirement === null ? null : syntax.span(context.bindings.nameNode(requirement.member));
+                reports.report(Finding.expected(issueBODY05, syntax.span(this.name), declaration, "Callable"));
+                return null;
+            }
+            if (reports.stopped()) {
+                return null;
+            }
         }
         const family = instanceMember(context, value.type, this.name, reports);
         if (family === null) {
