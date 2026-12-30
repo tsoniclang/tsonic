@@ -65,8 +65,24 @@
       "rule": "A required size rejects run-time dependencies, invalid conversions, moves and faults at their source.",
       "cases": [
         {
-          "name": "static-negative", "library": true,
-          "refused": [{ "code": "CONST03", "at": "width", "start": 128, "end": 133, "reason": "-1 does not fit uint32.", "related": [] }]
+          "name": "static-negative",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "width",
+              "start": 128,
+              "end": 133,
+              "reason": "-1 does not fit uint32.",
+              "related": [
+                {
+                  "at": "K extends comptime<uint32>",
+                  "start": 14,
+                  "end": 40
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "static-negative-expression", "library": true,
@@ -145,8 +161,23 @@
           ]
         },
         {
-          "name": "static-boolean-mismatch", "library": true,
-          "refused": [{ "code": "KIND03", "at": "flag", "start": 129, "end": 133, "related": [] }]
+          "name": "static-boolean-mismatch",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "flag",
+              "start": 129,
+              "end": 133,
+              "related": [
+                {
+                  "at": "K extends comptime<uint32>",
+                  "start": 14,
+                  "end": 40
+                }
+              ]
+            }
+          ]
         }
       ]
     },
