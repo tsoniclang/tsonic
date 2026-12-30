@@ -124,7 +124,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     const site = frame.site;
     frame.site = entry.site;
     const outer = frame.type;
-    frame.line = mark(source.program, entry.site);
+    frame.line = mark(source, entry.site);
     frame.type = source.program.types.kind(entry.type).same(kindNever)
         ? new Type("void")
         : armType(source.layout.shapes, entry.type);

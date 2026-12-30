@@ -123,7 +123,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     const previous = frame.line;
     const site = frame.site;
     frame.site = entry.site;
-    frame.line = mark(source.program, entry.site);
+    frame.line = mark(source, entry.site);
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = entry.kind;
     if (is<Sequence>(node)) {
         writeSequence(frame, source, id, node);

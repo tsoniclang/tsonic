@@ -422,7 +422,7 @@ export function checkBound(frame: mut<Frame>, source: Source, event: Event, inde
     const fault = frame.routine.child();
     frame.routine.enter(fault);
     frame.requests.runtime.faults = true;
-    const at = mark(source.program, event.site);
+    const at = mark(source, event.site);
     const error = frame.value(new BoundFailure(), at);
     failAt(frame, source, event);
     frame.emit(new Raise(error));
