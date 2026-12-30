@@ -20,7 +20,7 @@ function implementation(
     forms: Forms,
     layout: ClassLayout,
     capability: ThreadCapability,
-    lifetime: boolean,
+    lifetimes: uint32,
 ): boolean {
     const type = layout.type;
     const promise = forms.program.threadPromise(type, capability);
@@ -40,17 +40,17 @@ function implementation(
     const place = placeText(forms.program, siteOf(forms.program, layout.origin));
     const name = forms.layout.structs.name(type);
     const run = tree.conditions.run(conditions);
-    tree.items.add(new ThreadImplementation(name, capability.send, lifetime, run, place));
+    tree.items.add(new ThreadImplementation(name, capability.send, lifetimes, run, place));
     return true;
 }
 
-export function threadPromises(tree: mut<Tree>, forms: Forms, type: TypeId, lifetime: boolean): boolean {
+export function threadPromises(tree: mut<Tree>, forms: Forms, type: TypeId, lifetimes: uint32): boolean {
     const layout = forms.program.classLayout(type);
     if (layout === null || layout.form.external !== null) {
         return true;
     }
     return (
-        implementation(tree, forms, layout, sendable, lifetime) &&
-        implementation(tree, forms, layout, shareable, lifetime)
+        implementation(tree, forms, layout, sendable, lifetimes) &&
+        implementation(tree, forms, layout, shareable, lifetimes)
     );
 }

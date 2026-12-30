@@ -4,7 +4,7 @@ import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import type { Arrow } from "../tree/item.js";
-import { is, type mut, type uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
@@ -22,15 +22,85 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     printType(out, tree, row.type);
 }
 
-function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32, lifetime: string | null): void {
+// The names that a type gives to its loans: one for an address, and one or several for what is inside. 0 has no name.
+class Names implements ImplicitlyCopyable {
+    readonly address: uint32;
+    readonly content: uint32;
+    // The first of several names of the content in Tree.lifetimes.
+    readonly several: uint32 | null;
+
+    constructor(address: uint32, content: uint32, several: uint32 | null) {
+        this.address = address;
+        this.content = content;
+        this.several = several;
+    }
+
+    // Behind a reference.
+    inside(): Names {
+        return new Names(this.content, this.content, this.several);
+    }
+
+    // A value that holds its loan itself has one name for both.
+    one(): string {
+        return lifetimeName(this.content === 0 ? this.address : this.content);
+    }
+}
+
+export function lifetimeName(number: uint32): string {
+    switch (number) {
+        case 0:
+            return "'_";
+        case 1:
+            return "'a";
+        case 2:
+            return "'b";
+        case 3:
+            return "'c";
+        case 4:
+            return "'d";
+        default:
+            return concat("'l", decimal(number));
+    }
+}
+
+export function declaredLifetimes(count: uint32): string {
+    let result = "";
+    for (let i: uint32 = 1; i <= count; i += 1) {
+        result = concat(result, concat(i === 1 ? "<" : ", ", lifetimeName(i)));
+    }
+    return count === 0 ? "" : concat(result, ">");
+}
+
+export function lifetimeArguments(count: uint32, spelling: string): string {
+    let result = "";
+    for (let i: uint32 = 0; i < count; i += 1) {
+        result = concat(result, concat(i === 0 ? "<" : ", ", spelling));
+    }
+    return count === 0 ? "" : concat(result, ">");
+}
+
+function namedArguments(tree: Tree, type: Type, names: Names): string {
+    const several = names.several;
+    if (several === null || type.lifetimes < 2) {
+        return lifetimeArguments(type.lifetimes, names.one());
+    }
+    let result = "";
+    for (let i: uint32 = 0; i < type.lifetimes; i += 1) {
+        const name = lifetimeName(tree.lifetimes.at(several + i));
+        result = concat(result, concat(i === 0 ? "<" : ", ", name));
+    }
+    return concat(result, ">");
+}
+
+function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32, names: Names): void {
     if (extent === 0) {
         out.text("tsonic_runtime::Empty<");
-        render(out, tree, element, lifetime);
+        render(out, tree, element, names);
         out.text(">");
         return;
     }
     out.text("[");
-    render(out, tree, element, lifetime);
+    render(out, tree, element, names);
     out.text("; ");
     out.text(decimal(extent));
     out.text("]");
@@ -40,13 +110,9 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     renderType(out, tree, type, type.bound);
 }
 
-// The lifetimes that a function with this result declares.
-export function lifetimes(result: Type): string {
-    return result.separate ? "'a, 'b" : "'a";
-}
-
+// The lifetimes that a function with this result declares, with their brackets.
 export function generics(result: Type): string {
-    return result.bound ? concat("<", concat(lifetimes(result), ">")) : "";
+    return result.bound ? declaredLifetimes(result.declared) : "";
 }
 
 function quantifier(result: Type): string {
@@ -54,21 +120,25 @@ function quantifier(result: Type): string {
 }
 
 export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: boolean): void {
-    render(out, tree, type, bound ? "'a" : null);
+    if (!bound) {
+        return render(out, tree, type, new Names(0, 0, null));
+    }
+    const address = type.address ? type.letter : 0;
+    render(out, tree, type, new Names(address, type.content ? type.inside : 0, type.content ? type.names : null));
 }
 
-function render(out: mut<Writer>, tree: Tree, type: Type, lifetime: string | null): void {
+function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     const inner = type.inner;
     const extent = type.extent;
     if (extent !== null && inner !== null) {
-        return arrayType(out, tree, tree.types.at(inner), extent, lifetime);
+        return arrayType(out, tree, tree.types.at(inner), extent, names);
     }
     if ((type.name === "boxed-object" || type.name === "read-object") && inner !== null) {
         const box = type.name === "boxed-object";
         out.text(box ? "::std::boxed::Box<dyn " : "(dyn ");
-        render(out, tree, tree.types.at(inner), null);
-        if (type.lifetime) {
-            out.text(concat(" + ", lifetime ?? "'_"));
+        render(out, tree, tree.types.at(inner), new Names(0, 0, null));
+        if (type.lifetimes !== 0) {
+            out.text(concat(" + ", names.one()));
         } else if (!box) {
             out.text(" + 'static");
         }
@@ -77,26 +147,27 @@ function render(out: mut<Writer>, tree: Tree, type: Type, lifetime: string | nul
     }
     if (type.name === "once" && inner !== null) {
         out.text("impl FnOnce() -> ");
-        render(out, tree, tree.types.at(inner), lifetime);
+        render(out, tree, tree.types.at(inner), names);
         out.text(" + Send + 'static");
         return;
     }
     if (type.name === "copied-bound" && inner !== null) {
-        out.text(concat("&", concat(lifetime ?? "'a", " ")));
-        render(out, tree, tree.types.at(inner), lifetime);
+        out.text(concat("&", concat(names.address === 0 ? "'a" : lifetimeName(names.address), " ")));
+        render(out, tree, tree.types.at(inner), names.inside());
         return;
     }
     if (type.name === "slice" && inner !== null) {
         out.text("[");
-        render(out, tree, tree.types.at(inner), lifetime);
+        render(out, tree, tree.types.at(inner), names);
         out.text("]");
         return;
     }
     if ((type.name === "optional-ref" || type.name === "optional-bound") && inner !== null) {
         const target = tree.types.at(inner).inner;
-        out.text(type.name === "optional-ref" ? "Option<&" : "Option<&'a ");
+        const bound = type.name === "optional-bound";
+        out.text(bound ? "Option<&'a " : "Option<&");
         if (target !== null) {
-            render(out, tree, tree.types.at(target), type.name === "optional-bound" ? "'a" : null);
+            render(out, tree, tree.types.at(target), bound ? new Names(1, 1, null) : new Names(0, 0, null));
         }
         out.text(">");
         return;
@@ -108,23 +179,20 @@ function render(out: mut<Writer>, tree: Tree, type: Type, lifetime: string | nul
     const spelling = out.surface ? published(tree, name) : name;
     const tied = type.name === "&'a" || type.name === "&'a mut";
     const reference = tied || type.name === "&" || type.name === "&mut";
-    const inside = reference && !type.content ? null : type.separate && lifetime !== null ? "'b" : lifetime;
-    if (lifetime !== null && type.address && type.name === "&") {
-        out.text(concat("&", lifetime));
-    } else if (lifetime !== null && type.address && type.name === "&mut") {
-        out.text(concat("&", concat(lifetime, " mut")));
+    if (names.address !== 0 && type.name === "&") {
+        out.text(concat("&", lifetimeName(names.address)));
+    } else if (names.address !== 0 && type.name === "&mut") {
+        out.text(concat("&", concat(lifetimeName(names.address), " mut")));
     } else {
         out.text(spelling);
     }
-    if (type.lifetime) {
-        out.text(concat("<", concat(lifetime ?? "'_", ">")));
-    }
+    out.text(namedArguments(tree, type, names));
     if (inner === null) {
         return;
     }
+    const inside = reference ? names.inside() : names;
     if (type.name === "borrowed-local") {
-        const local = inside ?? "'_";
-        out.text(concat("<", concat(local, ", ")));
+        out.text(concat("<", concat(names.one(), ", ")));
     } else if (type.name === "tsonic_runtime::Borrowed") {
         out.text("<'a, ");
     } else {
@@ -334,7 +402,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const executor = row.form.executor;
     const owner = row.form.borrowed ? concat(row.name, "<'_>") : row.name;
     if (row.form.recursive) {
-        header(out, new StepOwner(owner, false, false), true, executor, row.form.group);
+        header(out, new StepOwner(owner, 0, false), true, executor, row.form.group);
         out.text("let value = self; ");
     } else {
         releaseHeader(out, owner, true, executor, false);

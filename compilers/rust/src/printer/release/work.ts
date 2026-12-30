@@ -17,7 +17,7 @@ function carriesLifetime(tree: Tree, type: Type): boolean {
     const inner = type.inner;
     const second = type.second;
     return (
-        type.lifetime ||
+        type.lifetimes !== 0 ||
         type.name === "&" ||
         type.name === "&mut" ||
         (inner !== null && carriesLifetime(tree, tree.types.at(inner))) ||

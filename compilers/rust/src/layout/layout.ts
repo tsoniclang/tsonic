@@ -8,6 +8,9 @@ import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames, nativeOwner } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { PairIndex } from "@base/identity/pair-index";
+import { aggregate, fieldLifetimes, namesFields } from "./lifetimes.js";
 import { type borrow, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import { sendable, shareable } from "@names/declarations/standard";
 import { Environments, functionStorage } from "./environment.js";
@@ -90,6 +93,68 @@ export class Layout {
 
     lifetime(type: TypeId): boolean {
         return this.lifetimes.at(type.position) !== 0;
+    }
+
+    lifetimeCount(type: TypeId): uint32 {
+        return this.lifetimes.at(type.position);
+    }
+
+    // Every type inside of this one, also behind a loan. The type itself only if it contains itself.
+    private inside(type: TypeId): IdList<TypeRow> {
+        const contents: borrow<TypeContents> = this.selection.facts.contents;
+        let known = new PairIndex();
+        let result = new IdList<TypeRow>();
+        let next = type;
+        for (let row: uint32 = 0; row <= result.count(); row += 1) {
+            for (let at = contents.first(next); at !== 0; at = contents.next(at)) {
+                const edge = contents.edge(at);
+                if (!edge.signature && known.insert(edge.type.position, 0, 1) === null) {
+                    result.append(edge.type);
+                }
+            }
+            if (row === result.count()) {
+                break;
+            }
+            next = result.at(row);
+        }
+        return move(result);
+    }
+
+    containsItself(type: TypeId): boolean {
+        const types = this.inside(type);
+        for (let i: uint32 = 0; i < types.count(); i += 1) {
+            if (types.at(i).same(type)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Rust does not shorten a lifetime behind an exclusive reference. What a native type does with its own is not known.
+    private fixes(type: TypeId): boolean {
+        const row = this.program.classLayout(type);
+        if (row !== null && row.form.external !== null) {
+            return this.lifetime(type);
+        }
+        const contents: borrow<TypeContents> = this.selection.facts.contents;
+        for (let at = contents.first(type); at !== 0; at = contents.next(at)) {
+            const edge = contents.edge(at);
+            const mode = edge.access;
+            if (!edge.signature && mode !== null && mode.mutable() && this.lifetime(edge.type)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    fixesLifetimes(type: TypeId): boolean {
+        const types = this.inside(type);
+        for (let i: uint32 = 0; i < types.count(); i += 1) {
+            if (this.fixes(types.at(i))) {
+                return true;
+            }
+        }
+        return this.fixes(type);
     }
 
     private readonly local: Uint32Vector;
@@ -178,7 +243,7 @@ export class Layout {
     plainMethod(program: Program, key: Id<Requirement>): boolean {
         return !this.selection.facts.failures.requirement(key);
     }
-    private readonly program: borrow<Program, program>;
+    readonly program: borrow<Program, program>;
     readonly selection: borrow<Selection, selection>;
     readonly structs: borrow<StructNames, context>;
     readonly routines: borrow<RoutineNames, context>;
@@ -324,6 +389,28 @@ export class Layout {
             }
         }
         contents.named().spread(this.lifetimes);
+        let known = zeros(program.types.count());
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            this.countNames(program, known, new Id<TypeRow>(i));
+        }
+    }
+
+    // A struct takes over the names of its fields, so their types come first. A type that contains itself has one name.
+    private countNames(this: mut<Layout>, program: Program, known: mut<Uint32Vector>, type: TypeId): void {
+        if (known.at(type.position) !== 0) {
+            return;
+        }
+        known.replace(type.position, 1);
+        const fields = program.fieldsOf(type);
+        if (!this.lifetime(type) || fields === null || !namesFields(program, this, type)) {
+            return;
+        }
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const field = program.field(program.at(fields, i));
+            this.countNames(program, known, aggregate(program, field.type));
+        }
+        const count = fieldLifetimes(program, this, type, fields.count).first - 1;
+        this.lifetimes.replace(type.position, count === 0 ? 1 : count);
     }
 
     // The rules of the plain types, for a loan as this program represents it. A slice needs no address of

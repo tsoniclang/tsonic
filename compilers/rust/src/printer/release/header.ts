@@ -61,11 +61,11 @@ export function queueName(group: uint32 | null): string {
 // What implements the step of a group. The rows of a tied group share one lifetime.
 export class StepOwner implements ImplicitlyCopyable {
     readonly name: string;
-    readonly lifetime: boolean;
+    readonly lifetimes: uint32;
     readonly tied: boolean;
-    constructor(name: string, lifetime: boolean, tied: boolean) {
+    constructor(name: string, lifetimes: uint32, tied: boolean) {
         this.name = name;
-        this.lifetime = lifetime;
+        this.lifetimes = lifetimes;
         this.tied = tied;
     }
 }
@@ -79,7 +79,7 @@ export function header(
     group: uint32 | null,
 ): void {
     const queue = owner.tied ? concat(queueName(group), "<'a>") : queueName(group);
-    const name = owner.lifetime ? concat(owner.name, "<'_>") : owner.name;
+    const name = concat(owner.name, lifetimeArguments(owner.lifetimes, "'_"));
     releaseHeader(out, name, fails, executor, false);
     out.text(executor === null ? " tsonic_runtime::release_steps(self" : " tsonic_runtime::release_steps_with(self");
     endTail(out, executor !== null);
@@ -96,7 +96,7 @@ export function header(
         out.text(executor);
     }
     out.text("> for ");
-    out.text(owner.tied && owner.lifetime ? concat(owner.name, "<'a>") : name);
+    out.text(owner.tied ? concat(owner.name, lifetimeArguments(owner.lifetimes, "'a")) : name);
     out.text(" { fn step(#[allow(unused_mut)] mut self, ");
     out.beginSteps();
     out.depth += 1;

@@ -68,7 +68,9 @@ export class Routine implements ImplicitlyCopyable {
     scoped: boolean;
     hasExecutor: boolean;
 
-    ownerBorrowed: boolean;
+    ownerLifetimes: uint32;
+    // Their names in Tree.lifetimes, if the implementation declares them.
+    ownerNames: uint32 | null;
     readonly item: RoutineName;
     readonly inputs: Run<Parameter>;
     readonly result: Type;
@@ -81,7 +83,8 @@ export class Routine implements ImplicitlyCopyable {
         this.prefixExits = false;
         this.ready = false;
         this.hasExecutor = false;
-        this.ownerBorrowed = false;
+        this.ownerLifetimes = 0;
+        this.ownerNames = null;
         this.item = is<string>(name) ? new RoutineName("", name, null, name) : name;
         this.inputs = inputs;
         this.result = result;

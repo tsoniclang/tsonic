@@ -16,7 +16,7 @@ import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
 import { functionSpelling, mixedCase, typeSpelling } from "./names.js";
-import { closeCall, openCall, printType, renderType, generics } from "./types.js";
+import { closeCall, declaredLifetimes, generics, lifetimeArguments, openCall, printType, renderType } from "./types.js";
 import type { Writer } from "./writer.js";
 import { quote } from "./words.js";
 
@@ -82,9 +82,7 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     typeSpelling(out, row.name);
     out.text("pub struct ");
     out.text(row.name);
-    if (row.form.lifetime) {
-        out.text("<'a>");
-    }
+    out.text(declaredLifetimes(row.form.lifetimes));
     if (row.fields.count === 0 && !row.form.identity) {
         out.text(";");
     } else {
@@ -129,7 +127,7 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text(word);
         out.text(": ");
         if (wrapper === null) {
-            renderType(out, tree, tree.types.at(tree.types.item(row.fields, logical)), row.form.lifetime);
+            renderType(out, tree, tree.types.at(tree.types.item(row.fields, logical)), row.form.lifetimes !== 0);
         } else {
             out.text(wrapper);
         }
@@ -142,7 +140,7 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
 
 function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
     const release = row.release;
-    const name = row.form.lifetime ? concat(row.name, "<'_>") : row.name;
+    const name = concat(row.name, lifetimeArguments(row.form.lifetimes, "'_"));
     if (release === null) {
         return;
     }
@@ -167,7 +165,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
         return descent(out, tree, name, release);
     }
     if (release.recursive) {
-        structureStep(out, tree, row.name, row.form.lifetime, release);
+        structureStep(out, tree, row.name, row.form.lifetimes, release);
     } else {
         releaseHeader(out, name, release.fails, release.executor, release.changes);
         out.depth += 1;
@@ -339,7 +337,7 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
     }
     const name = concat("Box<dyn ", concat(row.name, row.lifetime ? " + '_>" : ">"));
     if (row.end.walk) {
-        header(out, new StepOwner(name, false, false), row.end.fails, executor, row.end.group);
+        header(out, new StepOwner(name, 0, false), row.end.fails, executor, row.end.group);
         out.text(row.name);
         out.text("::end(self, ");
         out.steps();
@@ -438,9 +436,7 @@ export function threadImplementation(out: mut<Writer>, tree: Tree, row: ThreadIm
     out.text(capability);
     out.text(" for crate::tsonic_types::");
     out.text(row.name);
-    if (row.lifetime) {
-        out.text("<'_>");
-    }
+    out.text(lifetimeArguments(row.lifetimes, "'_"));
     for (let i: uint32 = 0; i < row.conditions.count; i += 1) {
         const condition = tree.conditions.at(tree.conditions.item(row.conditions, i));
         out.text(i === 0 ? " where " : ", ");

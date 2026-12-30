@@ -1,4 +1,4 @@
-import { type InputLoan, inputLoan, separateContent } from "../layout/origins.js";
+import { Lending } from "../layout/origins.js";
 import { type Effects, Routine, type RoutineName } from "../tree/routine.js";
 import type { Source } from "./frame/source.js";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
@@ -16,6 +16,8 @@ import { IdList } from "@base/identity/list";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import type { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
+import type { ResultBinding } from "@types/rows/origins";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { callerParameter } from "../layout/driver.js";
 import { environmentName } from "../layout/environment.js";
 import { concat } from "../platform/format.js";
@@ -23,7 +25,7 @@ import { closureName } from "../selection/names.js";
 import { internal } from "../selection/diagnostic.js";
 import { Parameter, Type } from "../tree/type.js";
 import { writeBody } from "./body.js";
-import { Forms, contentType } from "./types/typing.js";
+import { Forms, contentType, lentType, namesOf } from "./types/typing.js";
 import type { Link } from "./frame/link.js";
 import type { Frame } from "./frame/frame.js";
 import { Refusal } from "@program/targets/refusal";
@@ -57,11 +59,12 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
             (page.layout.pointer(outputType, result.mode) ||
                 page.layout.lifetime(outputType) ||
                 (result.mode.read() && page.layout.viewAddress(outputType))));
-    let output = contentType(frame.tree, forms, outputType, result.mode, bound);
-    if (output === null) {
+    const bare = contentType(frame.tree, forms, outputType, result.mode, false);
+    if (bare === null) {
         return internal("selected result representation", body.definition.site);
     }
-    output.separate = separateContent(page.layout, outputType, origins);
+    const lending = bodyLending(page, signature, outputType, origins);
+    const output = bound ? lentType(frame.tree, bare, lending, lending.result()) : bare;
     let inputs = new IdList<Parameter>();
     if (is<Id<ClosureKey>>(id) && rowCount(signature.captures) > 0) {
         const environment = new Type(concat("crate::tsonic_types::", environmentName(id)), null, null, null);
@@ -77,22 +80,26 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
         inputs.append(frame.tree.parameters.add(new Parameter(owner, mode)));
     }
     const receiver = signature.receiver;
+    let ownerNames: uint32 | null = null;
     const associated = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id).owner : null;
     if (receiver !== null) {
         if (associated !== null && !effects.yields) {
             markSelf(frame, page, receiver, associated);
         }
-        parameter(frame, page, inputs, receiver, bound ? inputLoan(page.layout, outputType, origins, true, 0) : null);
+        const type = lentInput(frame, page, receiver, bound ? lending : null, 0);
+        inputs.append(frame.tree.parameters.add(new Parameter(frame.name(receiver), type)));
+        const own = lending.input(0);
+        // With one name for its address too, the receiver would stay lent for as long as its content lives.
+        const apart = own.address === 0 || lending.count() > 1;
+        if (bound && apart && (own.content === null || own.content !== 0)) {
+            ownerNames = namesOf(frame.tree, lending, own);
+        }
     }
     for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
         const index = receiver === null ? i : i + 1;
-        parameter(
-            frame,
-            page,
-            inputs,
-            rowAt(signature.parameters, i),
-            bound ? inputLoan(page.layout, outputType, origins, receiver !== null, index) : null,
-        );
+        const id = rowAt(signature.parameters, i);
+        const type = lentInput(frame, page, id, bound ? lending : null, index);
+        inputs.append(frame.tree.parameters.add(new Parameter(frame.name(id), type)));
     }
     const held = effects.waits && !effects.yields;
     let hasExecutor = false;
@@ -115,7 +122,8 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     if (is<Id<InstanceKey>>(id) && associated !== null) {
         frame.tree.usage.name(concat("crate::", associated));
         const owner = page.program.instance(id).application.owner;
-        item.ownerBorrowed = owner !== null && page.layout.lifetime(owner);
+        item.ownerLifetimes = owner === null ? 0 : page.layout.lifetimeCount(owner);
+        item.ownerNames = item.ownerLifetimes === 0 ? null : ownerNames;
     }
     item.hasExecutor = hasExecutor;
     return item;
@@ -133,20 +141,19 @@ function markSelf(frame: mut<Frame>, page: Source, id: BindingRef, owner: string
     }
 }
 
-function parameter(
-    frame: mut<Frame>,
-    page: Source,
-    inputs: mut<IdList<Parameter>>,
-    id: BindingRef,
-    loan: InputLoan | null,
-): void {
-    const name = frame.name(id);
-    let type = frame.type(page, id);
-    if (loan !== null) {
-        type.bound = loan.bound;
-        type.address = loan.address;
-        type.content = loan.content;
-        type.separate = loan.separate;
+function lentInput(frame: mut<Frame>, page: Source, id: BindingRef, lending: Lending | null, index: uint32): Type {
+    const type = frame.type(page, id);
+    return lending === null ? type : lentType(frame.tree, type, lending, lending.input(index));
+}
+
+function bodyLending(page: Source, signature: Signature, result: TypeId, origins: ResultBinding): Lending {
+    let inputs = new IdList<TypeRow>();
+    const receiver = signature.receiver;
+    if (receiver !== null) {
+        inputs.append(page.body.binding(receiver).type);
     }
-    inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
+    for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
+        inputs.append(page.body.binding(rowAt(signature.parameters, i)).type);
+    }
+    return new Lending(page.layout, result, origins, inputs, receiver !== null);
 }

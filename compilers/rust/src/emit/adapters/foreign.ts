@@ -6,7 +6,7 @@ import { addresses, runtimeBody } from "./runtime.js";
 import { boundFresh, boundReceiver } from "@source/external";
 import { concat } from "../../platform/format.js";
 import { once } from "../../selection/once.js";
-import { signatureLoan } from "../../layout/origins.js";
+import { signatureLending } from "../../layout/origins.js";
 import { internal } from "../../selection/diagnostic.js";
 import type { Run } from "../../tree/run.js";
 import type { Id } from "@base/identity/id";
@@ -39,7 +39,7 @@ import { Convention, Effects, Routine } from "../../tree/routine.js";
 import { Assign, Declare, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ArrowForm, Parameter, Type } from "../../tree/type.js";
-import { Forms, contentType, nativeArgument, rustPath } from "../types/typing.js";
+import { Forms, contentType, lentType, nativeArgument, rustPath } from "../types/typing.js";
 import { Side, children, convert } from "./conversion.js";
 
 function nativeEffects(fails: boolean, isolated: boolean, inline: boolean): Effects {
@@ -79,10 +79,12 @@ export function foreign(
         tree.usage.store(arrowPath(signature.result));
     }
     exposes(tree, program, signature.result, false);
-    const result = contentType(tree, forms, signature.result, signature.content, boundResult);
-    if (result === null) {
+    const bare = contentType(tree, forms, signature.result, signature.content, false);
+    if (bare === null) {
         return internal("native result", site);
     }
+    const lending = signatureLending(program, forms.layout, signature);
+    const result = boundResult ? lentType(tree, bare, lending, lending.result()) : bare;
 
     const close = link.close === null ? null : rustPath(tree, link.close);
     const resultForm = links.conversion(link, signature.inputs.count);
@@ -287,6 +289,7 @@ function argumentsOf(
     let parameters = new IdList<Parameter>();
     let argumentsList = new IdList<Expression>();
     let worker: ArrowForm | null = null;
+    const lending = signatureLending(program, forms.layout, signature);
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.input(program.at(signature.inputs, i));
         if (link !== null && links.conversion(link, i) === once) {
@@ -301,19 +304,16 @@ function argumentsOf(
             continue;
         }
         const scoped = receiverJob(program, id);
-        const loan = signatureLoan(program, forms.layout, signature, i);
-        let type =
+        const bare =
             scoped && i === 0
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
                 : scoped && i === 1
                   ? new Type("tsonic_runtime::scope::Job<'scope>", null, null, null)
-                  : contentType(tree, forms, input.type, input.content, loan.bound);
-        if (type === null) {
+                  : contentType(tree, forms, input.type, input.content, false);
+        if (bare === null) {
             return internal("native argument", site);
         }
-        type.address = loan.address;
-        type.content = loan.content;
-        type.separate = loan.separate;
+        const type = lentType(tree, bare, lending, lending.input(i));
         const name = tree.bindings.add(new Binding(null, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {
@@ -348,7 +348,7 @@ function argumentsOf(
             continue;
         }
         exposes(tree, program, input.type, true);
-        let side = new Side(input.type, type, true, !signatureLoan(program, forms.layout, signature, i).bound, null);
+        let side = new Side(input.type, type, true, !lending.input(i).bound(), null);
         side.executor = external.rules.input(i).executor;
         side.retained = external.rules.input(i).retained;
         // A by-value native parameter may receive a read loan of a Copy

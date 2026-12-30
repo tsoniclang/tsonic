@@ -10,14 +10,14 @@ import { type Refusal, siteOf } from "@program/targets/refusal";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { AsyncSequence, Host, SequenceBody, Task } from "@program/targets/control/bodies";
 import { scalarType } from "../../layout/shape.js";
-import { originIndex, inputLoan, separateContent } from "../../layout/origins.js";
+import { Lending, originIndex } from "../../layout/origins.js";
 import { Boundary, Export, Gate } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
-import { type Forms, carriesAddress, contentType } from "../types/typing.js";
+import { type Forms, carriesAddress, contentType, lentType } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
 import type { Layout } from "../../layout/layout.js";
-import type { TypeId } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // Only the parameters in the result contract share the lifetime of the
 // returned reference. A scalar read passed by value has no reference.
@@ -118,8 +118,17 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         const held = owner(tree, forms.layout, content, id);
         output = tree.types.at(held);
     }
-    output.bound = mode !== "value";
-    output.separate = loan && separateContent(forms.layout, id, origins);
+    let given = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
+        given.append(forms.program.input(forms.program.at(signature.inputs, i)).type);
+    }
+    let lending = new Lending(forms.layout, id, origins, given, signature.receiver);
+    if (!loan) {
+        lending.merge();
+    }
+    if (mode !== "value") {
+        output = lentType(tree, output, lending, lending.result());
+    }
     let linked = zeros(signature.inputs.count);
     let wrap = waits || mode !== "value" || release !== 0;
     if ((loan || optional) && origins.count() === 0) {
@@ -165,10 +174,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
             return internal("a checked public loan provider", site);
         }
         if (mode !== "value") {
-            const lent = inputLoan(forms.layout, id, origins, signature.receiver, i);
-            exposed.bound = lent.bound;
-            exposed.content = lent.content;
-            exposed.separate = lent.separate;
+            exposed = lentType(tree, exposed, lending, lending.input(i));
         }
         if (stored || erased || planned || optionalLoan(tree, type)) {
             wrap = true;

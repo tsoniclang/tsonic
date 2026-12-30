@@ -1,6 +1,15 @@
 import { Authored, RustFile, RustVariant } from "./files.js";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { arrowType, parameter, printType, published, renderType, generics, lifetimes } from "./types.js";
+import {
+    arrowType,
+    generics,
+    lifetimeArguments,
+    lifetimeName,
+    parameter,
+    printType,
+    published,
+    renderType,
+} from "./types.js";
 import { queues } from "./release/work.js";
 import { driverModule } from "./driver.js";
 import { binding, functionSpelling, typeSpelling } from "./names.js";
@@ -36,12 +45,57 @@ import type { Block } from "../tree/block.js";
 import { Writer } from "./writer.js";
 import type { Type } from "../tree/type.js";
 
+function selfLoan(type: Type): string {
+    return type.bound && type.address ? concat("&", concat(lifetimeName(type.letter), " ")) : "&";
+}
+
+function ownerNames(tree: Tree, row: Routine, name: uint32): boolean {
+    const names = row.ownerNames;
+    for (let i: uint32 = 0; names !== null && i < row.ownerLifetimes; i += 1) {
+        if (tree.lifetimes.at(names + i) === name) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The lifetimes that the implementation declares, or those that it gives to its type.
+function ownerLifetimes(tree: Tree, row: Routine, declares: boolean): string {
+    const names = row.ownerNames;
+    if (names === null) {
+        return declares ? "" : lifetimeArguments(row.ownerLifetimes, "'_");
+    }
+    let result = "";
+    const count = declares ? row.result.declared : row.ownerLifetimes;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const name = declares ? i + 1 : tree.lifetimes.at(names + i);
+        if (!declares || ownerNames(tree, row, name)) {
+            result = concat(result, concat(result === "" ? "<" : ", ", lifetimeName(name)));
+        }
+    }
+    return concat(result, ">");
+}
+
+// The function declares what its implementation does not declare.
+function routineLifetimes(tree: Tree, row: Routine): string {
+    let result = row.scoped ? "<'scope" : "";
+    for (let name: uint32 = 1; row.result.bound && name <= row.result.declared; name += 1) {
+        if (!ownerNames(tree, row, name)) {
+            result = concat(result, concat(result === "" ? "<" : ", ", lifetimeName(name)));
+        }
+    }
+    return result === "" ? "" : concat(result, ">");
+}
+
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     const owner = row.item.owner;
     if (owner !== null) {
-        out.text("impl crate::");
+        out.text("impl");
+        out.text(ownerLifetimes(tree, row, true));
+        out.text(" crate::");
         out.text(owner);
-        out.text(row.ownerBorrowed ? "<'_> {" : " {");
+        out.text(ownerLifetimes(tree, row, false));
+        out.text(" {");
         out.depth += 1;
         out.line();
     }
@@ -61,11 +115,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     }
     out.text("fn ");
     out.text(row.item.name);
-    if (row.result.bound) {
-        out.text(row.scoped ? concat("<'scope, ", concat(lifetimes(row.result), ">")) : generics(row.result));
-    } else if (row.scoped) {
-        out.text("<'scope>");
-    }
+    out.text(routineLifetimes(tree, row));
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) {
@@ -75,13 +125,9 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         if (tree.receiver(input.name)) {
             out.text(
                 input.type.name === "&"
-                    ? input.type.bound
-                        ? "&'a self"
-                        : "&self"
+                    ? concat(selfLoan(input.type), "self")
                     : input.type.name === "&mut"
-                      ? input.type.bound
-                          ? "&'a mut self"
-                          : "&mut self"
+                      ? concat(selfLoan(input.type), "mut self")
                       : tree.mutable(input.name)
                         ? "mut self"
                         : "self",
@@ -284,9 +330,7 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.line();
     out.text("pub(crate) async fn produce_");
     out.text(row.item.worker);
-    if (row.result.bound) {
-        out.text("<'a>");
-    }
+    out.text(generics(row.result));
     out.text("(ts0_items: tsonic_runtime::sequence::Items<'_, ");
     printType(out, tree, tree.types.at(item));
     out.text(">");
@@ -514,7 +558,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     functionSpelling(out, name);
     out.text("pub fn ");
     out.text(name);
-    out.text(gate.mode === "value" ? "(" : concat("<", concat(lifetimes(row.output), ">(")));
+    out.text(gate.mode === "value" ? "(" : concat(generics(row.output), "("));
     for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
         if (i !== 0) {
             out.text(", ");

@@ -28,7 +28,7 @@ import { trait } from "./interface.js";
 import { kindCallable, kindInterface, kindList, kindRecord } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
-import { Forms, contentType, nativeArgument, rustPath } from "./typing.js";
+import { Forms, fieldType, nativeArgument, rustPath } from "./typing.js";
 import { threadPromises } from "./promise.js";
 
 export function emitTypes(program: Program, forms: mut<Layout>, structs: OutputStructs): Tree | Refusal {
@@ -141,7 +141,7 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
         if (access !== null) {
             tree.getters.add(publicWord(field.name));
         }
-        const form = contentType(tree, typesOf, field.type, field.content, false);
+        const form = fieldType(tree, typesOf, type, j);
         if (form === null) {
             return internal("field type", site);
         }
@@ -157,14 +157,14 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
         forms.selection.facts.contents.finish(type),
         tree.fields.count() - fields.count,
     );
-    form.lifetime = forms.lifetime(type);
+    form.lifetimes = forms.lifetimeCount(type);
     let row = new Struct(forms.structs.name(type), run, form, method, attributes);
     const problem = packing(tree, program, type, row);
     if (problem !== null) {
         return problem;
     }
     tree.items.add(row);
-    return threadPromises(tree, typesOf, type, row.form.lifetime) ? null : internal("condition of a promise", site);
+    return threadPromises(tree, typesOf, type, row.form.lifetimes) ? null : internal("condition of a promise", site);
 }
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.

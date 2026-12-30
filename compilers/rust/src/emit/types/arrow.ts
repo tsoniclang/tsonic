@@ -12,30 +12,30 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
 import type { borrow, mut, uint32 } from "@platform/core";
-import type { TypeId } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { resultPassing } from "../../layout/loan.js";
-import { inputLoan, separateContent } from "../../layout/origins.js";
+import { Lending } from "../../layout/origins.js";
 import { arrowName, arrowPath, supplierTag } from "../../selection/names.js";
 import { Arrow, Supplier } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
-import { type Forms, contentType } from "./typing.js";
+import { type Forms, contentType, lentType } from "./typing.js";
 
 export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolean): boolean {
     let inputs = new IdList<Type>();
     const origins = forms.program.types.resultBinding(id);
     const output = forms.program.types.resultType(id);
+    let given = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < forms.program.types.parameterCount(id); i += 1) {
-        const input = forms.program.types.parameterType(id, i);
-        const access = forms.program.types.parameterAccess(id, i);
-        const loan = inputLoan(forms.layout, output, origins, false, i);
-        let type = contentType(tree, forms, input, access, loan.bound);
+        given.append(forms.program.types.parameterType(id, i));
+    }
+    const lending = new Lending(forms.layout, output, origins, given, false);
+    for (let i: uint32 = 0; i < given.count(); i += 1) {
+        const type = contentType(tree, forms, given.at(i), forms.program.types.parameterAccess(id, i), false);
         if (type === null) {
             return false;
         }
-        type.address = loan.address;
-        type.content = loan.content;
-        type.separate = loan.separate;
-        inputs.append(tree.types.add(type));
+        const lent = lentType(tree, type, lending, lending.input(i));
+        inputs.append(tree.types.add(lent));
     }
     if (valueExecutor(forms.layout.selection, id)) {
         const executor = executorReference(tree, forms.layout);
@@ -45,17 +45,11 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolea
         inputs.append(tree.types.add(executor));
     }
     const mode = resultPassing(forms.program.types.resultBinding(id).access);
-    let result = contentType(
-        tree,
-        forms,
-        forms.program.types.resultType(id),
-        mode,
-        forms.program.types.resultBinding(id).count() !== 0,
-    );
-    if (result === null) {
+    const bare = contentType(tree, forms, output, mode, false);
+    if (bare === null) {
         return false;
     }
-    result.separate = separateContent(forms.layout, output, origins);
+    const result = origins.count() !== 0 ? lentType(tree, bare, lending, lending.result()) : bare;
     const run = tree.types.run(inputs);
     let form = forms.layout.arrow(forms.program, id);
     form.bound = form.bound && exposed;

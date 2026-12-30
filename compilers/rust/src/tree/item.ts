@@ -126,14 +126,14 @@ export class CopyForm implements ImplicitlyCopyable {
 }
 
 export class StructForm implements ImplicitlyCopyable {
-    lifetime: boolean;
+    lifetimes: uint32;
     readonly copies: CopyForm;
     readonly identity: boolean;
     readonly access: uint32 | null;
     readonly words: uint32 | null;
     readonly finish: boolean;
     constructor(copies: CopyForm, identity: boolean, access: uint32 | null, finish: boolean, words: uint32 | null) {
-        this.lifetime = false;
+        this.lifetimes = 0;
         this.words = words;
         this.finish = finish;
         this.access = access;
@@ -255,13 +255,13 @@ export class ThreadCondition implements ImplicitlyCopyable {
 export class ThreadImplementation implements ImplicitlyCopyable {
     readonly name: string;
     readonly send: boolean;
-    readonly lifetime: boolean;
+    readonly lifetimes: uint32;
     readonly conditions: Run<ThreadCondition>;
     readonly place: string;
-    constructor(name: string, send: boolean, lifetime: boolean, conditions: Run<ThreadCondition>, place: string) {
+    constructor(name: string, send: boolean, lifetimes: uint32, conditions: Run<ThreadCondition>, place: string) {
         this.name = name;
         this.send = send;
-        this.lifetime = lifetime;
+        this.lifetimes = lifetimes;
         this.conditions = conditions;
         this.place = place;
     }

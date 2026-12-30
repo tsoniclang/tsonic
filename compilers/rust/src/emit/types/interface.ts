@@ -15,11 +15,11 @@ import { kindSlice } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { viewName } from "../../layout/view.js";
 import { routinePath } from "../../selection/members.js";
-import { signatureLoan, separateContent } from "../../layout/origins.js";
+import { signatureLending } from "../../layout/origins.js";
 import { SliceView, Trait, TraitCall, TraitEnd, TraitMethod } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
-import { type Forms, contentType, valueType } from "./typing.js";
+import { type Forms, contentType, lentType, valueType } from "./typing.js";
 
 function method(
     tree: mut<Tree>,
@@ -34,18 +34,21 @@ function method(
     }
     const receiver = forms.program.input(forms.program.at(signature.inputs, 0));
     const access = receiver.content.owned() ? "owned" : receiver.content.mutable() ? "mut" : "read";
+    let lending = signatureLending(forms.program, forms.layout, signature);
+    const own = lending.input(0);
+    if (own.content === null || own.content !== 0) {
+        // The trait has no name for what is inside of its receiver.
+        lending.merge();
+    }
     let inputs = new IdList<Type>();
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
         const input = forms.program.input(forms.program.at(signature.inputs, i));
-        const loan = signatureLoan(forms.program, forms.layout, signature, i);
-        let type = contentType(tree, forms, input.type, input.content, loan.bound);
+        const type = contentType(tree, forms, input.type, input.content, false);
         if (type === null) {
             return null;
         }
-        type.address = loan.address;
-        type.content = loan.content;
-        type.separate = loan.separate;
-        inputs.append(tree.types.add(type));
+        const lent = lentType(tree, type, lending, lending.input(i));
+        inputs.append(tree.types.add(lent));
     }
     const plain = forms.layout.plainMethod(forms.program, key);
     const receives = forms.layout.requirementExecutor(key);
@@ -56,21 +59,16 @@ function method(
         }
         inputs.append(tree.types.add(executor));
     }
-    let result = contentType(
-        tree,
-        forms,
-        signature.result,
-        signature.content,
-        forms.program.types.binding(signature.origins).count() !== 0,
-    );
-    if (result === null) {
+    const bare = contentType(tree, forms, signature.result, signature.content, false);
+    if (bare === null) {
         return null;
     }
-    result.separate = separateContent(forms.layout, signature.result, forms.program.types.binding(signature.origins));
+    const lends = forms.program.types.binding(signature.origins).count() !== 0;
+    const result = lends ? lentType(tree, bare, lending, lending.result()) : bare;
     const run = tree.types.run(inputs);
     if (id === null) {
         let item = new TraitMethod(null, run, result, access, plain);
-        item.borrowsSelf = signatureLoan(forms.program, forms.layout, signature, 0).bound;
+        item.borrowsSelf = own.bound();
         return item;
     }
     const instance = forms.program.instance(id);
@@ -88,7 +86,7 @@ function method(
         count,
     );
     let item = new TraitMethod(call, run, result, access, plain);
-    item.borrowsSelf = signatureLoan(forms.program, forms.layout, signature, 0).bound;
+    item.borrowsSelf = own.bound();
     return item;
 }
 
