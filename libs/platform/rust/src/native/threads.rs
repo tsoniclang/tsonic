@@ -1,10 +1,8 @@
-use std::cell::UnsafeCell;
 use std::collections::VecDeque;
-use std::mem::ManuallyDrop;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
-use tsonic_runtime::Failure;
+use tsonic_runtime::{Failure, Text};
 
 pub struct Handle(JoinHandle<Result<(), Failure>>);
 
@@ -77,62 +75,50 @@ pub struct Lock {
     mutex: Mutex<()>,
     identity: AtomicU64,
     holder: AtomicUsize,
-    grant: UnsafeCell<Option<ManuallyDrop<MutexGuard<'static, ()>>>>,
 }
 
-// SAFETY: moving the owner cannot run the stored guard. Only its acquiring thread may extract it.
-unsafe impl Send for Lock {}
-// SAFETY: the standard mutex excludes concurrent slot access. The holder only detects reentry.
-unsafe impl Sync for Lock {}
+// Both borrows originate at enter. MutexGuard also makes the grant thread-local.
+pub struct Grant<'a> {
+    lock: &'a Lock,
+    held: Option<MutexGuard<'a, ()>>,
+}
+
+impl Grant<'_> {
+    pub fn leave(&mut self) {
+        if let Some(held) = self.held.take() {
+            self.lock.holder.store(0, Relaxed);
+            drop(held);
+        }
+    }
+}
+
+impl Drop for Grant<'_> {
+    fn drop(&mut self) { self.leave(); }
+}
 
 impl Lock {
     pub fn new() -> Self { Self::default() }
 
-    fn identity(&self) -> u64 {
-        static NEXT: AtomicU64 = AtomicU64::new(1);
+    fn identity(&self, last: &AtomicU64) -> Result<u64, Failure> {
         let known = self.identity.load(Relaxed);
-        if known != 0 { return known; }
-        // The key records identity only. The mutex orders the protected data.
-        let key = NEXT.fetch_update(Relaxed, Relaxed, |n| n.checked_add(1))
-            .unwrap_or_else(|_| crate::diagnostics::damaged("Lock identities exhausted"));
-        match self.identity.compare_exchange(0, key, Relaxed, Relaxed) {
-            Ok(_) => key,
-            Err(existing) => existing,
+        if known != 0 { return Ok(known); }
+        // Only the holder installs the number. The mutex orders accesses to this lock.
+        let previous = last.fetch_update(Relaxed, Relaxed, |n| n.checked_add(1))
+            .map_err(|_| Failure::new(Text::literal("Lock identities exhausted"), "wait"))?;
+        let key = previous + 1;
+        self.identity.store(key, Relaxed);
+        Ok(key)
+    }
+
+    #[inline]
+    pub fn enter(&self) -> Result<Grant<'_>, Failure> {
+        let thread = current();
+        if self.holder.load(Relaxed) == thread {
+            return Err(Failure::new(Text::literal("The lock is already held"), "enter"));
         }
-    }
-
-    #[inline]
-    fn keep(&self, guard: MutexGuard<'_, ()>) {
-        // SAFETY: only this mutex's guard enters the slot. Extraction restores the lock lifetime.
-        let kept = unsafe { std::mem::transmute::<MutexGuard<'_, ()>, MutexGuard<'static, ()>>(guard) };
-        // SAFETY: the acquired mutex grants this thread exclusive access to its empty slot.
-        unsafe { *self.grant.get() = Some(ManuallyDrop::new(kept)) };
-        self.holder.store(current(), Relaxed);
-    }
-
-    #[inline]
-    pub fn enter(&self) -> bool {
-        if self.holder.load(Relaxed) == current() { return false; }
-        self.keep(self.mutex.lock().unwrap());
-        true
-    }
-
-    // SAFETY: the caller holds the current grant at its original address.
-    #[inline]
-    unsafe fn take(&self) -> MutexGuard<'_, ()> {
-        debug_assert_eq!(self.holder.load(Relaxed), current());
-        // SAFETY: only the owning thread removes its own guard, before unlocking the mutex.
-        let held = unsafe { (*self.grant.get()).take().unwrap() };
-        self.holder.store(0, Relaxed);
-        ManuallyDrop::into_inner(held)
-    }
-
-    /// # Safety
-    /// Return the calling thread's grant once, with the lock unmoved since enter.
-    #[inline]
-    pub unsafe fn leave(&self) {
-        // SAFETY: the caller returns its current grant at the same lock identity.
-        drop(unsafe { self.take() });
+        let guard = self.mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        self.holder.store(thread, Relaxed);
+        Ok(Grant { lock: self, held: Some(guard) })
     }
 }
 
@@ -145,17 +131,20 @@ pub struct WaitSet {
 impl WaitSet {
     pub fn new() -> Self { Self::default() }
 
-    /// # Safety
-    /// Hold the grant of an unmoved lock and end its content loans before waiting.
-    pub unsafe fn wait(&self, lock: &Lock) -> bool {
-        let id = lock.identity();
+    pub fn wait(&self, grant: &mut Grant<'_>) -> Result<bool, Failure> {
+        static LAST: AtomicU64 = AtomicU64::new(0);
+        if grant.held.is_none() { return Ok(false); }
+        let lock = grant.lock;
+        let id = lock.identity(&LAST)?;
         if let Err(bound) = self.bound.compare_exchange(0, id, Relaxed, Relaxed) {
-            if bound != id { return false; }
+            if bound != id { return Ok(false); }
         }
-        // SAFETY: the caller holds this lock's grant, which wait atomically relinquishes.
-        let guard = unsafe { lock.take() };
-        lock.keep(self.ready.wait(guard).unwrap_or_else(|poisoned| poisoned.into_inner()));
-        true
+        let held = grant.held.take().unwrap();
+        lock.holder.store(0, Relaxed);
+        let held = self.ready.wait(held).unwrap_or_else(|poisoned| poisoned.into_inner());
+        lock.holder.store(current(), Relaxed);
+        grant.held = Some(held);
+        Ok(true)
     }
 
     #[allow(non_snake_case)]
@@ -163,4 +152,58 @@ impl WaitSet {
 
     #[allow(non_snake_case)]
     pub fn notifyAll(&self) { self.ready.notify_all(); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failure_keeps_the_first_grant_and_drop_allows_reentry() {
+        let lock = Lock::new();
+        let granted = lock.enter().unwrap();
+        assert!(lock.enter().is_err());
+        drop(granted);
+        let mut granted = lock.enter().unwrap();
+        granted.leave();
+        let next = lock.enter().unwrap();
+        drop(granted);
+        assert!(lock.enter().is_err());
+        drop(next);
+    }
+
+    #[test]
+    fn last_identity_is_reusable_and_exhaustion_keeps_the_grant() {
+        let counter = AtomicU64::new(u64::MAX - 1);
+        let first = Lock::new();
+        let second = Lock::new();
+        let _first = first.enter().unwrap();
+        let mut grant = second.enter().unwrap();
+        assert_eq!(first.identity(&counter).unwrap(), u64::MAX);
+        assert!(second.identity(&counter).is_err());
+        assert_eq!(second.identity.load(Relaxed), 0);
+        assert_eq!(first.identity(&counter).unwrap(), u64::MAX);
+        assert!(second.enter().is_err());
+        grant.leave();
+        assert!(second.enter().is_ok());
+    }
+
+    #[test]
+    fn wait_reacquires_the_same_lock_and_rejects_a_different_one() {
+        let set = WaitSet::new();
+        let lock = Lock::new();
+        let other = Lock::new();
+        let mut grant = lock.enter().unwrap();
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                let _held = lock.enter().unwrap();
+                set.notifyOne();
+            });
+            assert!(set.wait(&mut grant).unwrap());
+        });
+        assert!(lock.enter().is_err());
+        let mut foreign = other.enter().unwrap();
+        assert!(!set.wait(&mut foreign).unwrap());
+        assert!(other.enter().is_err());
+    }
 }
