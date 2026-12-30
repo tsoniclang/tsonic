@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { callablePairs, interfacePairs } from "./readings/dispatch.mjs";
+import { callablePairs, closureUses, interfacePairs } from "./readings/dispatch.mjs";
 import { distinctCalls, inferredCalls } from "./readings/generics.mjs";
 import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
@@ -47,7 +47,6 @@ import {
     presentConversions,
     switchSubjects,
     closureEnds,
-    closureUses,
     closureExecutors,
     compileBodyClient,
     entryReachability,

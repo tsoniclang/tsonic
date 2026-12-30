@@ -42,3 +42,29 @@ export function interfacePairs(api) {
         assert.deepEqual(api.callablePairs(selected), [], root);
     }
 }
+
+export function closureUses(api) {
+    const fn = "const f = (n: int32): int32 => n + 1;";
+    const bump = "let n: int32 = 0; let bump = (): void => { n += 1; }; bump(); bump(); return n;";
+    for (const [code, names] of [
+        [bump, ["bump"]],
+        [fn + "return f(f(1));", ["f"]],
+        [fn + "return 1;", []],
+        [fn + "return f(1) + use(f);", []],
+        [fn + "const alias = move(f); return alias(1);", []],
+        [fn + "const g = (): int32 => f(1); return g();", ["g"]],
+    ]) {
+        const source = `
+            function use(action: (n: int32) => int32): int32 { return action(1); }
+            export function run(): int32 { ${code} }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const direct = body.bindings.filter(binding => binding.storage.directCallOnly);
+        assert.deepEqual(
+            direct.map(binding => binding.name),
+            names,
+            code,
+        );
+    }
+}
