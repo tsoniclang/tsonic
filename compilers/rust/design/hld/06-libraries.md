@@ -15,6 +15,7 @@ See [native identities and omitted methods](06c-rustdoc.md) for publication of c
 | `reader/json` | the form in which `cargo` and `rustdoc` answer | what the fields mean |
 | `reader/cargo` | from a name to a crate, its version, its features and its folder | types |
 | `reader/document` | what `rustdoc` gives, as rows: items, types, bounds, impls | meaning |
+| `reader/loaded` | one inspected crate with its identity, input files and public paths, for every module and question of a command | starting a tool, naming declarations |
 | `reader/homes` | the public path, the names and the ids of the declarations | |
 | `reader/lifetimes` | where a loan of an input can go | |
 | `reader/signatures` | structured Rust type inputs and paths | Tsonic mapping |

@@ -211,6 +211,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       homes.ts                the public path, the names and the ids of the declarations
       json.ts                 the form in which cargo and rustdoc answer
       lifetimes.ts            where a loan of an input can go
+      loaded.ts               one inspected crate, kept for all its modules and questions
       links.ts                the function behind each id, and what a call needs
       markers.ts              imported Rust attributes and derives
       native.ts               a native file against its declarations
@@ -321,6 +322,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         command.test.mjs
         manifest.test.mjs       package creation, Cargo manifests, paths and versions
         host-graph.test.mjs     ordinary and projected command builds
+        inspection.test.mjs     the exact questions to the tools, and nothing left behind
         shutdown.test.mjs       unclaimed tasks at the end of a program return every block
         native-requests.test.mjs  one native module selected through two packages
       self/
