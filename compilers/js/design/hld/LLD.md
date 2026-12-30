@@ -67,6 +67,10 @@ At a published entry, observe owned tasks and validate incoming int128 and uint1
 
 ## Evaluation and representation
 
+Follow the [common writer outline](../../../shared/design/hld/writers.md#common-writer-outline). In expressions, keep the recursive `installGroup` with `writeConstruct`. Each projected initializer can itself construct a value. In calls, `handoff` finishes pending evaluations, checks any bound and completes the transfer before `invoke`. Projections, patterns and calls share the same bounds operation in bounds.ts.
+
+In iteration.ts, `request` opens the body region and emits the protocol through delivery. Return the native header to `writeTraversal`, which visits the body before choosing the labels, emitting the loop and handling continuation, exhaustion and close. The protocol never calls back into the statement dispatcher.
+
 For a value read from a binding the stored representation belongs to Binding.type. At observation convert that value to the expression’s selected type before copying or testing. A later switch test may read a smaller union after previous cases have excluded arms. The binding still contains the wider encoding. Keep the original address for a place or a keyed loan.
 
 A null Use.save permits an operand at its original position, evaluated once. A strict sibling may call another function. JavaScript evaluates a call or a binary expression left to right, so the earlier operand can remain there when both are expressions. When the later operand has prefix statements, evaluate pending earlier operands into locals before those statements. Keep the callee and receiver first. In a store, select and retain the address before evaluating the right side. Leave required homes and ordered ends in place even when a native expression would otherwise suffice.

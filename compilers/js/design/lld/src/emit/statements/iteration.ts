@@ -1,7 +1,9 @@
+import type { Binding } from "../../tree/binding.js";
+import type { Id } from "@base/identity/id";
 import type { Shape } from "../../layout/model/shape.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
+import type { mut, ImplicitlyCopyable } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Loop, Cursor, Traversal } from "@core/bodies/statements";
@@ -59,5 +61,36 @@ export function advance(frame: mut<Frame>, source: Source, loop: Walk, sequence:
 
 /** [lld] Emit a pretest or posttest at its selected phase. False takes the implicit exit. Only a true result rejoins the test before the next iteration. Use the native header expression for a quiet test with no prefix. Otherwise write a conditional break, taking the supplied Loop.exhausted leave only on false. */
 export function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): ExpressionId | null {
+    design();
+}
+
+/** [lld] Native JavaScript header retained across the recursive body visit. */
+export class Header implements ImplicitlyCopyable {
+    /** [lld] The once-evaluated collection. */
+    readonly sequence: ExpressionId;
+    /** [lld] Element binding for a native for-of loop. */
+    readonly iterator: Id<Binding> | null;
+    /** [lld] Counter for indexed elements. */
+    readonly index: Id<Binding> | null;
+    /** [lld] Indexed comparison, absent for an explicit advance. */
+    readonly test: ExpressionId | null;
+    /** [lld] True when the explicit advance owns exhaustion. */
+    readonly controlled: boolean;
+
+    /** [lld] Keep the native loop operands until the body has supplied its exit labels. */
+    constructor(
+        sequence: ExpressionId,
+        iterator: Id<Binding> | null,
+        index: Id<Binding> | null,
+        test: ExpressionId | null,
+        controlled: boolean,
+    ) {
+        design();
+    }
+}
+
+/** [lld] For Cursor the source’s Use.save has initialized the cursor home. The selected advance reads it directly, with no extra source read. Use native iteration for compatible stable elements, scalars or producers. Otherwise emit the selected request and caller-supplied advance child at its loop position. */
+/** [lld] Use an explicit producer advance for a producer with request work or a selected close duty. This keeps next failure, exhaustion and early close distinct. Complete the cursor request after saving the whole returned value. At its supplied null test take exhaustion on null, otherwise deliver the selected item once. Exhaustion and abrupt close stay separate. */
+export function request(frame: mut<Frame>, source: Source, loop: Walk, collection: Stored): Header {
     design();
 }

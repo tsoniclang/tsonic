@@ -1,6 +1,5 @@
 import type { ExpressionId } from "../frame/expression.js";
 import type { TypeId } from "@types/rows/type-rows";
-import type { List } from "@platform/list";
 import { design } from "../../../design.js";
 import type {
     Literal,
@@ -16,6 +15,7 @@ import type {
     ShortCircuit,
     Coalesce,
     Construct,
+    FieldGroup,
     Fill,
     Interpolate,
     FunctionValue,
@@ -23,7 +23,7 @@ import type {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import type { Point, ExpressionRef } from "@core/bodies/structure";
+import type { ExpressionRef } from "@core/bodies/structure";
 import type { uint32, mut } from "@platform/core";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
@@ -189,16 +189,6 @@ function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored,
     design();
 }
 
-/** [lld] Emit the required bound check at its selected reachable point using the supplied site. */
-export function bounds(frame: mut<Frame>, source: Source, point: Point, base: ExpressionId | null): void {
-    design();
-}
-
-/** [lld] Materialize unsaved inputs in order up to the current count before the next prefix, transfer, protected invocation or a non-positional use. Return the first position still to prepare. */
-function holdInputs(frame: mut<Frame>, inputs: mut<List<Stored>>, first: uint32): uint32 {
-    design();
-}
-
 /** [lld] Transfer a result directly to await, return or background. Keep the same observation, save and activation, with no extra rejection listener on the immediately handed task. */
 export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored {
     design();
@@ -236,5 +226,16 @@ function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, us
 
 /** [lld] Deliver the already observed operand to the closed target type after its use or transfer convention. Use represented from the selected saved owner type when present or the expression type otherwise. Preserve a single evaluation and the selected location ABI. A never expression has no value to convert. */
 export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: TypeId, value: Stored): Stored {
+    design();
+}
+
+/** [lld] Evaluate a group source once and reuse its save when it names the group binding. Write each field initializer and install it before visiting the next field. This operation recurses through writeUse. */
+export function installGroup(
+    frame: mut<Frame>,
+    source: Source,
+    type: TypeId,
+    receiver: ExpressionId,
+    part: FieldGroup<Use>,
+): void {
     design();
 }

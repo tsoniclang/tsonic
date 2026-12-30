@@ -1,7 +1,7 @@
 import { design } from "../../../design.js";
 import type { InstanceId } from "@core/storage/key";
 import type { Call } from "@core/bodies/expressions";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
@@ -23,5 +23,21 @@ export function invoke(
     inputs: List<Stored>,
     kernel: Forward | Submissions | null,
 ): Stored {
+    design();
+}
+
+/** [lld] Materialize unsaved inputs in order up to the current count before the next prefix, transfer, protected invocation or a non-positional use. Return the first position still to prepare. */
+export function holdInputs(frame: mut<Frame>, inputs: mut<List<Stored>>, first: uint32): uint32 {
+    design();
+}
+
+/** [lld] Stabilize pending arguments only for a checked bound, visible transfer work, native argument reordering or reuse, or an explicit invoke outcome. Complete bounds before handoff. Invocation remains in a separate failure region. */
+export function handoff(
+    frame: mut<Frame>,
+    source: Source,
+    node: Call<Use, Invocation>,
+    inputs: mut<List<Stored>>,
+    first: uint32,
+): void {
     design();
 }
