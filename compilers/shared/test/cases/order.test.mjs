@@ -126,6 +126,26 @@ test("a static field resolves its local before or after the callee and the recor
     assert.deepEqual(seen, new Set(names));
 });
 
+test("a refused initializer gives one finding in either order of a shift and its count", async () => {
+    const cases = await readCases(["constants/requests/dependencies"]);
+    const row = cases.find(item => item.name.endsWith(":bad-value-in-a-shift"));
+    const project = projectOf(row.content);
+    for (const order of [rows => rows, orders.reversed]) {
+        const modules = project.modules.map(row => {
+            const text = moved(row.text, order);
+            assert.ok(text);
+            return { ...row, text, bytes: Buffer.from(text) };
+        });
+        const { refused } = current.check({ ...project, modules });
+        assert.deepEqual(
+            refused.map(issue => issue.code),
+            ["BODY02"],
+        );
+        const { start, end } = refused[0];
+        assert.equal(modules[0].text.slice(start, end), "16");
+    }
+});
+
 test("a project with its declarations and modules in another order has the same outcome", async () => {
     const wrong = [];
     let count = 0;

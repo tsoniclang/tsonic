@@ -389,9 +389,10 @@ installedResults(compile, () => api);
 
 stagedBindings(compile, () => api);
 
-function directRead(body, use, next, handoff) {
+function savedRead(body, use, next, handoff) {
     assert.equal(api.variantAccess(use.access), "CopyValue");
-    assert.equal(use.save, null);
+    assert.ok(use.save);
+    assert.notDeepEqual(use.save, use.place.root.value);
     assert.deepEqual(use.observe.node.value, use.expression);
     assert.ok(body.event(use.observe).reachable);
     assert.ok(body.expression(use).row.site.end <= body.expression(next).row.site.start);
@@ -412,7 +413,7 @@ export function run(input: int32): int32 {
     assert.notDeepEqual(first.observe, second.observe);
     assert.equal(body.expression(first).name, "read");
     assert.equal(first.last, false);
-    directRead(body, first, second, call.value.handoff);
+    savedRead(body, first, second, call.value.handoff);
     assert.notDeepEqual(first.observe, first.handoff);
 });
 
@@ -427,7 +428,7 @@ export function field(x: mut<Box>): int32 { return x.n + change(x.n); }`);
         const body = select(name);
         const row = name === "run" ? body.named("store")[0] : body.named("return")[0];
         const { left, right, compute } = body.expression(row.value.value).value;
-        directRead(body, left, right, compute);
+        savedRead(body, left, right, compute);
         assert.deepEqual(right.handoff, compute);
         assert.equal(body.expression(right).name, "call");
         assert.equal(right.save, null);
@@ -446,9 +447,10 @@ export function run(x: mut<int32>): int32 { return three(x, x, change(x)); }`)()
     const call = body.expression(body.named("return")[0].value.value);
     const [a, b, c] = call.value.inputs;
     assert.deepEqual(calls(body, call), ["change(x)", "three(x, x, change(x))"]);
-    directRead(body, a, b, call.value.handoff);
-    directRead(body, b, c, call.value.handoff);
+    savedRead(body, a, b, call.value.handoff);
+    savedRead(body, b, c, call.value.handoff);
     assert.deepEqual(a.place.root, b.place.root);
+    assert.notDeepEqual(a.save, b.save);
     assert.notDeepEqual(a.observe, b.observe);
     assert.equal(c.save, null);
 });

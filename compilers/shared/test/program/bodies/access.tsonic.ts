@@ -175,7 +175,7 @@ function sourceAccess(program: Program, code: Verified, proof: InputProof, child
 
 class InputProof {
     readonly points: PointUses;
-    readonly makers: Fillers;
+    readonly makers: origins<Fillers, code>;
     readonly transfers: origins<Transfers, code>;
 
     constructor(program: Program, code: Verified) {
