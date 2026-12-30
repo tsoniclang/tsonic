@@ -8,6 +8,7 @@ import {
     mkdirSync,
     readdirSync,
     readFileSync,
+    realpathSync,
     statSync,
     symlinkSync,
     writeFileSync,
@@ -94,7 +95,7 @@ function installDriver(folder, manifest, direct, service) {
     const common = install(folder, { tsonic: join(librariesRoot, "common") });
     install(folder, { tsonic: join(librariesRoot, "platform/mojo") });
     if (service) {
-        cpSync(resolve(service), join(folder, "node_modules/@tsonic/service"), { recursive: true });
+        cpSync(realpathSync(service), join(folder, "node_modules/@tsonic/service"), { recursive: true });
     }
     if (!existsSync(join(wrapper, "package.json"))) {
         mkdirSync(wrapper, { recursive: true });

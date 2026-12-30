@@ -75,7 +75,7 @@ import {
 import { BindingRef, type ExpressionRef, type Point, samePoint } from "@core/bodies/structure";
 import { Error, type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { Address, Stored } from "../frame/address.js";
-import { appendField, content, emptyObject, fieldAddress, fieldRow, held } from "../values/place.js";
+import { ObjectFields, content, emptyObject, fieldAddress, fieldRow, held } from "../values/place.js";
 import { FaultSite, type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
@@ -84,7 +84,7 @@ import { ArrayShape, ListShape, SliceShape, UnionShape } from "../../layout/mode
 import { runtimeBackground, runtimeObserved, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { same } from "../values/copy.js";
-import { Choice, type Expression, type FieldValue, Spread } from "../../tree/expression.js";
+import { Choice, type Expression, Spread } from "../../tree/expression.js";
 import {
     operatorAdd,
     operatorAnd,
@@ -96,17 +96,7 @@ import {
 import { Caught, If, Protect, type Statement } from "../../tree/statement.js";
 import { releaser } from "../cleanup/release.js";
 import { eventAt } from "../frame/events.js";
-import {
-    type ExpressionId,
-    binary,
-    integer,
-    invoke2,
-    list,
-    member,
-    object,
-    reference,
-    unary,
-} from "../frame/expression.js";
+import { type ExpressionId, binary, integer, invoke2, list, member, reference, unary } from "../frame/expression.js";
 import { resume, suspend } from "../suspension/resume.js";
 import { emptyArray, emptyList, zeroArray } from "../values/array.js";
 import { constantValue } from "../values/constant.js";
@@ -910,11 +900,11 @@ function literalObject(frame: mut<Frame>, source: Source, node: Construct<Use>, 
     if (!sorted) {
         holdInputs(frame, values, first);
     }
-    let fields = new IdList<FieldValue>();
+    let fields = new ObjectFields(type);
     for (let i: uint32 = 0; i < rowCount(values); i += 1) {
-        appendField(frame, source, type, i, rowAt(values, order.at(i)), fields);
+        fields.append(frame, source, i, rowAt(values, order.at(i)));
     }
-    return new Stored(object(frame.link.tree, fields), null);
+    return new Stored(fields.build(frame), null);
 }
 
 export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: TypeId, value: Stored): Stored {

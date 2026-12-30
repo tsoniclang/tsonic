@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { limited, runMojo, scratch } from "./build.mjs";
-import { started } from "./boundary.mjs";
-import { write } from "./program.mjs";
+import { limited, runMojo, scratch } from "../build.mjs";
+import { started } from "../boundary.mjs";
+import { write } from "../program.mjs";
 
-const runtime = fileURLToPath(new URL("../../dist/mojo", import.meta.url));
-const platform = fileURLToPath(new URL("../../../../libs/platform/mojo/src", import.meta.url));
+const runtime = fileURLToPath(new URL("../../../dist/mojo", import.meta.url));
+const platform = fileURLToPath(new URL("../../../../../libs/platform/mojo/src", import.meta.url));
 const taskImports = `from native.loop import Executor
 from tsonic_runtime.frame import taketask
 from tsonic_types import closeframes
@@ -141,9 +141,9 @@ export function runReading(number, files) {
         : code;
     const main = imports + "\ndef main():\n    " + body.split("\n").join("\n    ") + "\n";
     write(folder, "main.mojo", main);
-    copyFileSync(join(import.meta.dirname, "frames.mojo"), join(folder, "support.mojo"));
+    copyFileSync(join(import.meta.dirname, "../frames.mojo"), join(folder, "support.mojo"));
     const object = join(folder, "blocks.o");
-    const cc = limited("cc", ["-O2", "-c", join(import.meta.dirname, "blocks.c"), "-o", object]);
+    const cc = limited("cc", ["-O2", "-c", join(import.meta.dirname, "../blocks.c"), "-o", object]);
     assert.equal(cc.code, 0, cc.errors);
     const args = ["-I", folder, "-I", runtime, "-I", platform, "-Xlinker", object];
     const result = runMojo(join(folder, "main.mojo"), args);

@@ -13,7 +13,7 @@ import type { SourceSite, Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import type { ModuleId } from "@source/project";
+import type { ModuleId, ModuleKey } from "@source/project";
 import { kindCallable } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
@@ -33,9 +33,18 @@ import { Type, type TypeName } from "../../tree/type.js";
 // outside of a struct.
 const typeForms: uint32 = 6;
 
-// `main.ts:3:9`
+// `main.ts:3:9`. The module has the name that its package gives it, so the text is the same wherever the package lies.
 export function placeText(program: Program, site: SourceSite): string {
-    return concat(concat(site.source, ":"), decimal(site.start));
+    for (let i: uint32 = 0; i < program.modules(); i += 1) {
+        const id = new Id<ModuleKey>(i);
+        const module = program.module(id);
+        if (module.packageInstance === site.instance && module.name === site.source) {
+            const at = program.position(id, site.start);
+            const line = concat(concat(site.source, ":"), decimal(at.line + 1));
+            return concat(concat(line, ":"), decimal(at.column + 1));
+        }
+    }
+    return site.source;
 }
 
 // One output module while it is written: its tree, and a binding for everything that a body refers to.

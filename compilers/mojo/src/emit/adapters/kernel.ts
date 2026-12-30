@@ -1,6 +1,5 @@
 import { DeviceVariant } from "../frame/kernel.js";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { DeviceCapture } from "@program/targets/selection/demand";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type borrow, Error, type mut, type uint32 } from "@platform/core";
@@ -37,7 +36,7 @@ import {
 import { type Link, placeText } from "../frame/link.js";
 import { writeBody } from "../body.js";
 import { encode, Projection } from "../types/device.js";
-import { environment, fixedLayout, fixedCapture, capture } from "../types/fixed.js";
+import { type FixedField, capture, environment, fixedCapture, fixedLayout, storedField } from "../types/fixed.js";
 import {
     captureCount,
     captureName,
@@ -117,12 +116,12 @@ class Submission {
     private projected(
         this: mut<Submission>,
         link: mut<Link>,
-        slot: DeviceCapture,
+        slot: FixedField,
         object: ExpressionId,
         i: uint32,
     ): ExpressionId {
         const field = member(link.tree, object, captureName(i));
-        const source = slot.mode.owned() ? field : load(link.tree, field, true);
+        const source = slot.owned ? field : load(link.tree, field, true);
         const inner = slot.layout;
         if (inner !== null) {
             return this.callable(link, inner, source);
@@ -148,7 +147,7 @@ class Submission {
         const object = load(link.tree, pointer, true);
         let fields = new IdList<Expression>();
         for (let i: uint32 = 0; i < count; i += 1) {
-            const field: DeviceCapture = rowAt(rowAt(link.layout.selected.facts.kernels.environments, fixed).fields, i);
+            const field = storedField(link, fixed, i);
             fields.append(this.projected(link, field, object, i));
         }
         const form = fixedLayout(link, fixed);

@@ -8,7 +8,6 @@ import { Releasing as Owners } from "@program/targets/releasing";
 import { categoryOwner } from "@source/facts";
 import { kindCallable, kindInterface, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import type { Environments } from "./environment.js";
 
 // A type of a Mojo library.
 export function foreignClassName(program: Program, type: TypeId): string | null {
@@ -21,9 +20,14 @@ export function providerOwns(layout: ClassLayout): boolean {
     return category !== null && category.same(categoryOwner);
 }
 
+// A function value that has an environment to end.
+function ownsEnvironment(selection: Selection, type: TypeId): boolean {
+    return !selection.facts.environmentFree(type) && selection.facts.index.release(type);
+}
+
 // A provider ends each of its owners as one opaque value. A containing
 // list or record must still schedule those ends in language order.
-function countedTypes(program: Program, selection: Selection, environments: Environments): Uint32Vector {
+function countedTypes(program: Program, selection: Selection): Uint32Vector {
     let own = zeros(program.types.count());
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
@@ -38,7 +42,11 @@ function countedTypes(program: Program, selection: Selection, environments: Envi
         if (kind.same(kindCallable) && selection.facts.outside.gives(type)) {
             own.replace(position, 1);
         }
-        if (kind.same(kindInterface) || produces(kind) || (kind.same(kindCallable) && environments.owned(type))) {
+        if (
+            kind.same(kindInterface) ||
+            produces(kind) ||
+            (kind.same(kindCallable) && ownsEnvironment(selection, type))
+        ) {
             own.replace(position, 1);
         }
     }
@@ -54,8 +62,8 @@ export class Releasing {
     // A native container can call a destructor, but has no way to run a release of the program.
     private readonly needsPlan: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, environments: Environments) {
-        let own = countedTypes(program, selection, environments);
+    constructor(program: Program, selection: Selection) {
+        let own = countedTypes(program, selection);
         // Types that can own themselves are planned too, because the destructors of Mojo would call each other, and so is what owns them.
         const first = new Owners(program, selection.facts, own);
         let deep = zeros(program.types.count());

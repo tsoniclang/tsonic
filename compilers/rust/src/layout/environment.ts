@@ -8,7 +8,7 @@ import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { pointer, viewAddress } from "./loan.js";
 import type { Selection } from "@program/targets/control/select";
-import { kindInterface, kindTask, steps } from "@types/domains/domains";
+import { kindCallable, kindInterface, kindTask, steps } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
@@ -120,8 +120,12 @@ export class Environments {
                 if (binding.mutable || capture.content.mutable() || binding.storage.changedAfterCapture) {
                     this.mutable.replace(type.position, 1);
                 }
+                const plain =
+                    capture.content.read() &&
+                    program.types.kind(capture.type).same(kindCallable) &&
+                    !functionStorage(program, selected, capture.type);
                 if (
-                    pointer(program, capture.type, capture.content) ||
+                    (!plain && pointer(program, capture.type, capture.content)) ||
                     (capture.content.read() && viewAddress(program, capture.type)) ||
                     selected.facts.contents.containsLoan(capture.type)
                 ) {

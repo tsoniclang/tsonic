@@ -127,9 +127,10 @@ test("plain list observations and mutations use Vec methods and preserve absence
 
 test("text predicates borrow a string or use a literal scalar and count both widths", () => {
     const { body, project } = example(`
+        import { byteCount, characterCount, contains, endsWith, isEmpty, startsWith } from "common:text";
         export function measure(s: string, word: string): uint32 {
-            if (s.isEmpty || !s.startsWith("λ") || !s.contains(word) || !s.endsWith("😀")) return 0;
-            return s.byteCount + s.characterCount;
+            if (s.isEmpty() || !s.startsWith("λ") || !s.contains(word) || !s.endsWith("😀")) return 0;
+            return s.byteCount() + s.characterCount();
         }`);
     assert.match(body, /\.contains\(.*\.as_str\(\)/);
     assert.match(body, /\.chars\(\)\)\.count\(\)/);
@@ -429,17 +430,17 @@ test("atomic exchange returns the observed value on either outcome and prepares 
 test("atomic cells use std booleans and the exact signed and unsigned widths", () => {
     const types = ["boolean", ...[8, 16, 32, 64].flatMap(n => ["int" + n, "uint" + n])];
     const { project, body } = example(
-        types
-            .map(
-                (type, i) => `import { Atomic } from "common:atomic";
-
+        'import { Atomic } from "common:atomic";' +
+            types
+                .map(
+                    (type, i) => `
         export function change${i}(before: ${type}, after: ${type}): ${type} {
             const cell = new Atomic<${type}>(before);
             cell.compareExchange(before, after);
             return cell.load();
         }`,
-            )
-            .join("\n"),
+                )
+                .join("\n"),
     );
     for (const width of ["Bool", "I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64"]) {
         assert.ok(body.includes("std::sync::atomic::Atomic" + width + "::new("), body);

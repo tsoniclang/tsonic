@@ -714,7 +714,11 @@ function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean)
 }
 function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolean): void {
     const form = row.form;
-    const grouped = !is<Variable>(tree.expressions.at(row.callee));
+    const pointer = form !== null && form.pointer;
+    const callee = tree.expressions.at(row.callee);
+    // Rust reads `environment.field()` as a method, so a captured function pointer stands in parentheses.
+    const captured = is<Variable>(callee) && tree.bindings.at(callee.name).capture !== null;
+    const grouped = !is<Variable>(callee) || (captured && pointer);
     if (grouped) {
         out.text("(");
     }
@@ -722,7 +726,7 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
     if (grouped) {
         out.text(")");
     }
-    out.text(form !== null && form.pointer ? "(" : ".call(");
+    out.text(pointer ? "(" : ".call(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) {
             out.text(", ");

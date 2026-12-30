@@ -1,12 +1,13 @@
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
-import { type mut } from "@platform/core";
+import { is, type mut } from "@platform/core";
+import { ConstructorBody } from "@program/targets/control/bodies";
 import { cell } from "../../layout/loans/forms.js";
 import { type Expression } from "../../tree/expression.js";
 import { Constant, Variable } from "../../tree/statement.js";
 import type { Frame } from "./frame.js";
 import type { Stored } from "./address.js";
-import { list } from "./expression.js";
+import { type ExpressionId, list } from "./expression.js";
 import type { Source } from "./source.js";
 import { binding } from "./bindings.js";
 
@@ -60,4 +61,13 @@ export function storeSlot(
         const companion = frame.homes.keyName(id);
         frame.setSlot(companion, key, throughExit);
     }
+}
+
+// The object that every way out of a constructor returns. A native constructor returns `this` itself.
+export function constructed(frame: Frame, source: Source): ExpressionId | null {
+    const form = source.body.form;
+    if (!is<ConstructorBody>(form) || source.layout.classes.maker(source.body.signature.result.type) !== null) {
+        return null;
+    }
+    return frame.homes.value(form.receiver);
 }

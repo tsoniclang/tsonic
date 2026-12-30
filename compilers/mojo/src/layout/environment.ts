@@ -90,7 +90,4 @@ export class Environments {
     functionObject(type: TypeId, outside: Outside): boolean {
         return outside.gives(type) || !this.facts.facts.environmentFree(type);
     }
-    owned(type: TypeId): boolean {
-        return !this.facts.facts.environmentFree(type) && this.facts.facts.index.release(type);
-    }
 }

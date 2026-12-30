@@ -24,7 +24,7 @@ import { operatorOr, operatorEqual } from "../../tree/operator.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { eventAt } from "../frame/events.js";
 import type { Reading } from "../frame/source.js";
-import { arrive, groupTransfer, loopJump } from "../statements/exits.js";
+import { GroupedOutcome, arrive, groupTransfer, loopJump } from "../statements/exits.js";
 import { movedOut, followed } from "../slots/moved.js";
 
 export function preserve(
@@ -153,7 +153,7 @@ export function finishWaiting(reading: Reading, frame: mut<Frame>, id: Statement
         }
         return;
     }
-    groupTransfer(reading, frame, event, signalCompleted, null);
+    groupTransfer(reading, frame, event, new GroupedOutcome(signalCompleted, null, event.resumesWaiting));
 }
 
 export function holdsResult(reading: Reading, frame: Frame, target: StatementRef): boolean {

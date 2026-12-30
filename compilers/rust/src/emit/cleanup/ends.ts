@@ -18,15 +18,19 @@ import { BindingRef, samePoint } from "@core/bodies/structure";
 import { location, ownerValue } from "../expressions/places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
-// The end of one selected value. An exchange has given the old value already.
-export function writeEnd(
-    frame: mut<Frame>,
-    page: Source,
-    end: End,
-    failed: EndFailure,
-    input: CleanupInput,
-    old: ExpressionId | null,
-): void {
+// The end of a value with a known expression, such as the old value that an exchange has given.
+export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: EndFailure, value: ExpressionId): void {
+    const executor = page.layout.releaseExecutor(end.type) !== null;
+    if (failed === null && !page.layout.releasing.throws(end.type)) {
+        const native = page.layout.drops(page.program, end.type) || !page.layout.ends(end.type);
+        frame.statement(new Destroy(value, native, executor));
+    } else {
+        frame.statement(new EndCall(value, failed, executor));
+    }
+}
+
+// The end of one selected value.
+export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndFailure, input: CleanupInput): void {
     if (is<EndValue>(end)) {
         const child = input;
         const root = end.value.root;
@@ -39,13 +43,10 @@ export function writeEnd(
             frame.statement(new EndCall(null, failed, false));
             return;
         }
-        const executor = page.layout.releaseExecutor(end.type) !== null;
         let value =
-            old !== null
-                ? old
-                : is<BindingRef>(root) && rowCount(end.value.path) === 0
-                  ? ownerValue(frame, root, true, false)
-                  : location(frame, page, end.value);
+            is<BindingRef>(root) && rowCount(end.value.path) === 0
+                ? ownerValue(frame, root, true, false)
+                : location(frame, page, end.value);
         const active = frame.context;
         if (frame.insideFinalizer && active !== null && is<BindingRef>(root) && rowCount(end.value.path) === 0) {
             const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(active.body).kind;
@@ -65,12 +66,7 @@ export function writeEnd(
                 }
             }
         }
-        if (failed === null && !page.layout.releasing.throws(end.type)) {
-            const native = page.layout.drops(page.program, end.type) || !page.layout.ends(end.type);
-            frame.statement(new Destroy(value, native, executor));
-        } else {
-            frame.statement(new EndCall(value, failed, executor));
-        }
+        endHeld(frame, page, end, failed, value);
     } else if (is<EndOffer>(end)) {
         const action = new EndCall(null, failed, false);
         frame.statement(action);

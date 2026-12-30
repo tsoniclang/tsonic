@@ -72,7 +72,7 @@ import {
 import { transferUse, writeAs, writeUse, writeValue } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
 import { binding } from "../frame/bindings.js";
-import { declare } from "../frame/declarations.js";
+import { constructed, declare } from "../frame/declarations.js";
 import { eventAt } from "../frame/events.js";
 import {
     binary,
@@ -92,7 +92,7 @@ import { Address, Stored } from "../frame/address.js";
 import { content, fieldRow } from "../values/place.js";
 import { countOf, Whole } from "../values/slice.js";
 import { present } from "../values/union.js";
-import { arrive, depart, jump, usedLabel, constructed } from "./exits.js";
+import { arrive, depart, jump, usedLabel } from "./exits.js";
 import { replace } from "./stores.js";
 import { loopTest, request, exhaustionWork, exhaust, close } from "./iteration.js";
 

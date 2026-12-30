@@ -1,14 +1,57 @@
 import type { Block } from "./block.js";
-import { type Growth, type MachineElement, machinePremise } from "./instruction.js";
-import type { MachineOp } from "@core/operations/machine";
+import type { Growth, MachineElement } from "./instruction.js";
+import {
+    Interior,
+    type MachineOp,
+    Storage,
+    interiorAccess,
+    interiorInspect,
+    storageEdit,
+    storageEnd,
+    storageRead,
+    storageSlide,
+    storageTake,
+    storageTransfer,
+} from "@core/operations/machine";
 import type { Arity, ArrowForm, Parameter, Type } from "./type.js";
 import type { RoutineName } from "./routine.js";
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Character, Literal } from "./literal.js";
 import type { BinaryOperator } from "./operator.js";
 import type { Run } from "./run.js";
 import type { Id } from "@base/identity/id";
+
+// The caller must supply this exact grant. The machine entry checks
+// extents. It cannot prove initialization, ownership or exclusion.
+function machinePremise(op: MachineOp): string | null {
+    if (is<Interior>(op)) {
+        if (interiorAccess.same(op.action)) {
+            return "exclusive cell loan";
+        }
+        if (interiorInspect.same(op.action)) {
+            return "cell loan excludes writers";
+        }
+    } else if (is<Storage>(op)) {
+        const action = op.action;
+        if (storageRead.same(action)) {
+            return "slot live and stable for this loan";
+        }
+        if (storageEdit.same(action)) {
+            return "slot live and exclusive for this loan";
+        }
+        if (storageTake.same(action) || storageEnd.same(action)) {
+            return "live slot becomes empty after the last loan";
+        }
+        if (storageTransfer.same(action)) {
+            return "disjoint live source and empty destination";
+        }
+        if (storageSlide.same(action)) {
+            return "live source and vacant destination outside overlap";
+        }
+    }
+    return null;
+}
 
 export class Instruction implements ImplicitlyCopyable {
     readonly operation: MachineOp;

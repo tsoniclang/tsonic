@@ -38,7 +38,7 @@ fn main() {
 test("a generated position and a slice retain a local source after its frame ends", () => {
     const { project, diagnostic } = emit(
         `
-import { Position } from "common:text";
+import { Position, end, find, findLast, slice, start } from "common:text";
 function keep(prefix: string): Position {
     const s = prefix + "😀b";
     const p = s.find("😀", s.start());

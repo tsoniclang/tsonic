@@ -27,7 +27,7 @@ const ours = new Map([
     ["@tsonic/host", host],
     ["@tsonic/javascript", dependency("javascript", "compilers/js")],
     ["@tsonic/node-js", dependency("node-js", "libs/modules/node/js")],
-    ["@tsonic/globals-js", dependency("globals-js", "libs/modules/js/js")],
+    ["@tsonic/globals-js", join(workspace, "libs/modules/js/js")],
     ["@tsonic/platform-js", dependency("platform-js", "libs/platform/js")],
     ...Array.from(commandLibraries(providers[0][1]), ([name, path]) => ["@tsonic/" + name, path]),
 ]);

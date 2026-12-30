@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emit, checkClient } from "./source.mjs";
+import { emitText, checkClient } from "./source.mjs";
 
 test("join keeps exactly one text claim per stored element", () => {
     for (const [item, extra, claims] of [
@@ -8,7 +8,7 @@ test("join keeps exactly one text claim per stored element", () => {
         ["s.clone()", "", 1],
         ["s", "parts.push(s);", 2],
     ]) {
-        const { project, diagnostic } = emit(`
+        const { project, diagnostic } = emitText(`
 export function join(s: string): string {
     let parts: string[] = [];
     parts.push(${item});

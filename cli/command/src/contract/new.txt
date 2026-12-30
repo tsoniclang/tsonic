@@ -35,6 +35,7 @@ $ new
         "useUnknownInCatchVariables": false,
         "types": ["tsonic"],
         "paths": {
+            "common:*": ["./ext/common/types/*", "./ext/common/src/*"],
             "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]
         },
         "moduleSuffixes": [".x", ""],
@@ -100,6 +101,7 @@ $ new --library node:
         "useUnknownInCatchVariables": false,
         "types": ["tsonic"],
         "paths": {
+            "common:*": ["./ext/common/types/*", "./ext/common/src/*"],
             "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]
         },
         "moduleSuffixes": [".x", ""],

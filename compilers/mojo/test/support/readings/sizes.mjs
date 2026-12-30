@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { checkReadingSizes } from "../../../../tests/programs/comparisons/reading-sizes.mjs";
+import { checkReadingSizes } from "../../../../../tests/programs/comparisons/reading-sizes.mjs";
 
 // Slice declarations only for measurement. Preserve the original physical lines
 // and each decorator. The shared checker charges the sum of exclusive fragments.

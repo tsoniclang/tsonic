@@ -43,7 +43,7 @@ import { Constant, Return } from "../tree/statement.js";
 import { inputNote } from "./attributes.js";
 import { nativeLimits } from "./cleanup/ordered.js";
 import { Stored } from "./frame/address.js";
-import { declare } from "./frame/declarations.js";
+import { constructed, declare } from "./frame/declarations.js";
 import { Homes } from "./frame/bindings.js";
 import { binary, invoke, invokeMember, list, nothing, reference } from "./frame/expression.js";
 import { Frame } from "./frame/frame.js";
@@ -51,7 +51,6 @@ import type { Link } from "./frame/link.js";
 import { Source } from "./frame/source.js";
 import { writeStatement } from "./statements/statement.js";
 import { closeUnopened } from "./suspension/close.js";
-import { constructed } from "./statements/exits.js";
 
 function parameter(
     frame: mut<Frame>,

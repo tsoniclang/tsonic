@@ -228,7 +228,7 @@ test("only the owners of loans make them, and no output casts one", async () => 
     }
     assert.deepEqual(
         lending.sort(),
-        ["adapters/apply", "frame/frame", "operations/call", "slots/operand"].map(name => `src/emit/${name}.ts`),
+        ["adapters/apply", "frame/frame"].map(name => `src/emit/${name}.ts`),
     );
     assert.doesNotMatch(await readFile("src/tree/intrinsic.ts", "utf8"), /cast/);
 });

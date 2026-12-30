@@ -69,6 +69,15 @@
         },
         { "name": "variable-that-gets-one-function", "library": true, "accepted": true }
       ]
+    },
+    {
+      "rule": "a returned value ends when an owner of the body fails at its end",
+      "cases": [
+        {
+          "name": "a-returned-value-ends-when-an-owner-fails", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": [1, 12, 2, 3, 4, -1], "evaluation": "CONST03" }]
+        }
+      ]
     }
   ]
 }

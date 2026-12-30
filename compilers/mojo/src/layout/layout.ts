@@ -6,6 +6,7 @@ import type { ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type origins, type owned, type uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/control/select";
+import { boundReceiver } from "@source/external";
 import type { DemandIndex } from "@program/rows/demand";
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
@@ -76,8 +77,11 @@ function launchedTypes(program: Program, selection: Selection): Uint32Vector {
         }
         const row = program.external(id);
         for (let j: uint32 = 0; j < row.signature.inputs.count; j += 1) {
-            const executor = row.rules.input(j).executor;
-            if (executor !== null && executor.fresh) {
+            const rule = row.rules.input(j);
+            const executor = rule.executor;
+            const grant = rule.bound;
+            const scoped = grant !== null && grant.same(boundReceiver);
+            if (executor !== null ? executor.fresh : scoped) {
                 result.replace(program.input(program.at(row.signature.inputs, j)).type.position, 1);
             }
         }
@@ -117,7 +121,7 @@ export class Layout {
         const boxes = new Boxes(places);
         const bits = new Bits(program, selection, places, boxes);
         this.boxes = move(boxes);
-        const releasing = new Releasing(program, selection, environments);
+        const releasing = new Releasing(program, selection);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
             const number = order.at(i);
             if (number >= bodies.instances) {

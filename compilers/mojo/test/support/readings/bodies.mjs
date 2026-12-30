@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { strict as assert } from "node:assert";
 import * as api from "@tsonic/mojo";
-import { caseApi, linkDriver } from "./driver.mjs";
+import { caseApi, linkDriver } from "../driver.mjs";
 
 const { limits } = await import(new URL("../test/cases/read.mjs", import.meta.resolve("@tsonic/host/build")));
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
-const text = read("../../design/hld/body-readings.md");
+const text = read("../../../design/hld/body-readings.md");
 const examples = text.split(/^## \d+\. /m);
 const source = n => examples[n].split("```ts\n")[1].split("\n```")[0];
 const entry = n => source(n).replace(/^(async )?function/m, "export $1function");
@@ -20,8 +20,8 @@ function* pending(): Sequence<int32> {
 }
 `;
 const file = start + source(11);
-const common = path => read("../../../../libs/common/src/" + path + ".ts");
-const sum = read("../../../shared/design/hld/body-page.md")
+const common = path => read("../../../../../libs/common/src/" + path + ".ts");
+const sum = read("../../../../shared/design/hld/body-page.md")
     .split("## Sum the positive elements")[1]
     .split("```ts\n")[1]
     .split("\n```")[0];

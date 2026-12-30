@@ -291,12 +291,12 @@ test("widening a nullable union maps every source payload once", () => {
     assert.match(code, /None => None/);
 });
 
-test("remove and exchange pass their call sites and propagate errors", () => {
+test("remove and swap pass their call sites and propagate errors", () => {
     const { project, diagnostic } = emit(`
         export function change(n: uint32): int32 {
             let items: int32[] = [1, 2, 3];
             items.insert(0, 0);
-            items.exchange(0, n);
+            items.swap(0, n);
             return items.remove(n);
         }`);
     assert.equal(diagnostic, null);
@@ -314,7 +314,7 @@ test("one split supplies two slice variables", () => {
         export function lengths(at: uint32): uint32 {
             const pages: int32[] = [1, 2, 3];
             const [first, last] = pages.split(at);
-            return first.count + last.count;
+            return first.len() + last.len();
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
@@ -579,7 +579,7 @@ test("a recursive optional field uses stable arm storage and iterative release",
 
 test("position equality checks that both texts are equal", () => {
     const { project, diagnostic } = emitText(`
-        export function atStart(a: string, b: string): boolean { return a.start === b.start; }
+        export function atStart(a: string, b: string): boolean { return a.start() === b.start(); }
     `);
     assert.equal(diagnostic, null);
     assert.match(project.files.map(file => file.text).join("\n"), /position::equal\(/);
@@ -593,19 +593,6 @@ test("reference comparison uses live object identity", () => {
     `);
     assert.equal(diagnostic, null);
     assert.match(project.files.map(file => file.text).join("\n"), /core::ptr::eq\(/);
-});
-
-test("unknown number width and a present absent value", () => {
-    const { project, diagnostic } = emit(`
-        export function recover(x: uint64): float64 | null {
-            return Unknown.from(x).asNumber<float64>();
-        }
-        export function empty(): boolean { return Unknown.from(null).isAbsent(); }
-    `);
-    assert.equal(diagnostic, null);
-    const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Unknown::number::<f64>/);
-    assert.match(code, /Unknown::absent\(\)/);
 });
 
 test("a read of an interface field borrows the object inside its box", () => {

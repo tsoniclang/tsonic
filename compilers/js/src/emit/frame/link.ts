@@ -233,7 +233,7 @@ export class Link {
             return this.tree.from(0);
         }
         const position = program.position(id, site.start);
-        const number = this.tree.mark(new Mark(module.path, position.line, position.column));
+        const number = this.tree.mark(new Mark(module.path, module.name, position.line, position.column));
         this.tree.from(number);
     }
 
@@ -320,9 +320,9 @@ export class Link {
 
     failurePlace(this: mut<Link>): Id<Expression> {
         const mark = this.tree.markAt(this.tree.current);
-        let place = this.module.path;
+        let place = this.module.name;
         if (mark !== null) {
-            const line = concat(concat(mark.source, ":"), decimal(mark.line + 1));
+            const line = concat(concat(mark.module, ":"), decimal(mark.line + 1));
             place = concat(concat(line, ":"), decimal(mark.column + 1));
         }
         return this.tree.addExpression(new TextLiteral(place));

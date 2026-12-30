@@ -30,7 +30,7 @@ import { Error, type borrow, is, type mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { depart, finishInterval, proceed } from "../statements/exits.js";
 import { install } from "../statements/stores.js";
-import { applyChanges, writeEnd } from "./ends.js";
+import { applyChanges, endHeld, writeEnd } from "./ends.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Tree } from "../../tree/tree.js";
 
@@ -102,7 +102,11 @@ export function writeStep(
             depart(frame, page, failed, null, rest);
             residual = frame.end();
         }
-        writeEnd(frame, page, work, residual, rest, old);
+        if (old !== null && is<EndValue>(work)) {
+            endHeld(frame, page, work, residual, old);
+        } else {
+            writeEnd(frame, page, work, residual, rest);
+        }
         if (after !== null) {
             writeStep(frame, page, after, rest, stop);
         }
@@ -207,7 +211,7 @@ function commonInstall(
         frame.statement(new EndCall(old, new SaveEnd(saved), executor));
         proceed(frame, page, value.at);
     } else {
-        writeEnd(frame, page, end, new SaveEnd(saved), input, null);
+        writeEnd(frame, page, end, new SaveEnd(saved), input);
         install(frame, page, value, is<Prepared>(input) ? input : null);
     }
     const following = entry.success;

@@ -1,4 +1,3 @@
-import { receiverField } from "./construction.js";
 import { proceed } from "../statements/exits.js";
 import { Id } from "@base/identity/id";
 import { type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
@@ -32,9 +31,11 @@ import {
     FunctionValue as NativeFunction,
     ObjectValue,
     Optional,
+    Part,
     Payload,
     Vector,
 } from "../../tree/expression.js";
+import { fieldPath } from "../../layout/packed.js";
 import { absence } from "../../layout/union.js";
 import { kindArray, kindCallable, kindInterface, kindList, kindUnion } from "@types/domains/domains";
 import { storedView } from "../values/union.js";
@@ -51,6 +52,20 @@ import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { BindingRef } from "@core/bodies/structure";
 import { converts, fieldPlace, readStored } from "../values/storage.js";
+
+export function receiverField(
+    frame: mut<Frame>,
+    page: Source,
+    receiver: BindingRef,
+    index: uint32,
+    write: boolean,
+): ExpressionId {
+    const name = fieldPath(page.program, page.layout.fields, page.body.binding(receiver).type, index);
+    const owner = frame.name(receiver);
+    const part = frame.part(receiver, index);
+    const whole = frame.assembled;
+    return frame.expression(new Part(owner, part, name, write, whole));
+}
 
 export function indexedPlace(
     frame: mut<Frame>,

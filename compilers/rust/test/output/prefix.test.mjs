@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { heap, runClient } from "../support/build.mjs";
-import { emit } from "./source.mjs";
+import { emitText as emit } from "./source.mjs";
 
 const marker = `import { drop } from "lang:classes";
 
@@ -43,7 +43,7 @@ export function ${name}(n: uint32, when: int32): uint32 {
 test("granted text and list prefixes grow linearly and end every owner on either side of Replace", () => {
     const { project, diagnostic } = emit(
         marker +
-            exercise("text", ' = ""', 's = s + (last || i % 2 === 0 ? part(fail) : ".");', "s.byteCount") +
+            exercise("text", ' = ""', 's = s + (last || i % 2 === 0 ? part(fail) : ".");', "s.byteCount()") +
             exercise("list", ": int32[] = []", "s = [...s, item(fail)];", "s.len()"),
     );
     assert.equal(diagnostic, null);
@@ -152,7 +152,7 @@ fn main() {
 
 test("a finished read may retain the old text and an overlapping suffix sees its snapshot", () => {
     const { project, diagnostic } = emit(`
-function indentOf(s: string): string { return s.byteCount === 2 ? "." : "!"; }
+function indentOf(s: string): string { return s.byteCount() === 2 ? "." : "!"; }
 export function snapshots(): boolean {
     let s = "a";
     s = s + "b";

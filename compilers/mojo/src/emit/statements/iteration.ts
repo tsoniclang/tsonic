@@ -89,26 +89,8 @@ export function request(
         frame.begin();
     }
     if (nativeFor) {
-        const home = rowAt(frame.storage, loop.item.position);
-        const direct = home.field === null && !home.guarded;
-        const name = direct ? frame.name(loop.item) : frame.link.tree.bindings.add(new Binding(null));
-        frame.begin();
-        complete(reading, frame, loop.request);
-        const item = reference(frame.link.tree, name);
-        const mode = reading.body.binding(loop.item).mode;
-        const form = loanForm(reading.program, itemType, false);
-        const element = mode.owned() || mode.mutable() ? item : lentValue(frame.link, itemType, form, item);
-        if (direct) {
-            frame.bind(loop.item, element);
-            complete(reading, frame, loop.deliver.point);
-        } else {
-            deliver(reading, frame, loop, element);
-        }
-        writeStatement(reading, frame, loop.body);
-        complete(reading, frame, loop.onContinue);
-        const body = frame.end();
-        const binder = direct && frame.aliasesUsed.at(loop.item.position) === 0 ? null : name;
-        frame.statement(new For(binder, source, body));
+        each(reading, frame, loop, source);
+        exhaust(reading, frame, loop);
     } else {
         // The cursor was installed at source.save. The advance call names
         // that binding and performs its own receiver observation.
@@ -176,9 +158,6 @@ export function request(
         const body = frame.end();
         frame.statement(new While(null, body));
     }
-    if (nativeFor) {
-        exhaust(reading, frame, loop);
-    }
     if (protectedLoop) {
         const code = frame.end();
         frame.begin();
@@ -186,6 +165,36 @@ export function request(
         const cleanup = frame.end();
         frame.statement(new Protect(code, null, cleanup));
     }
+}
+
+// The items of a list that nothing changes, in the loop of Mojo.
+function each(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): void {
+    const itemType = reading.body.binding(loop.item).type;
+    const home = rowAt(frame.storage, loop.item.position);
+    const direct = home.field === null && !home.guarded;
+    const name = direct ? frame.name(loop.item) : frame.link.tree.bindings.add(new Binding(null));
+    frame.begin();
+    complete(reading, frame, loop.request);
+    const item = reference(frame.link.tree, name);
+    const mode = reading.body.binding(loop.item).mode;
+    const form = loanForm(reading.program, itemType, false);
+    const element = mode.owned() || mode.mutable() ? item : lentValue(frame.link, itemType, form, item);
+    if (direct) {
+        frame.bind(loop.item, element);
+        complete(reading, frame, loop.deliver.point);
+    } else {
+        deliver(reading, frame, loop, element);
+    }
+    writeStatement(reading, frame, loop.body);
+    complete(reading, frame, loop.onContinue);
+    const body = frame.end();
+    const binder = direct && frame.aliasesUsed.at(loop.item.position) === 0 ? null : name;
+    frame.statement(new For(binder, source, body));
 }
 
 export function deliver(

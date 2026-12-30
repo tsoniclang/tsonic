@@ -719,16 +719,21 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         }
         return writeUse(frame, source, use);
     }
+    // A function with a receiver can take it as its first ordinary input. The body names it apart from its parameters.
+    const receives = is<CallSignature>(signature) && signature.receiver;
+    const listed = receives && node.receiver === null;
     const type = is<CallSignature>(signature)
-        ? source.program.input(
-              source.program.at(signature.inputs, signature.receiver && node.receiver !== null ? index + 1 : index),
-          ).type
+        ? source.program.input(source.program.at(signature.inputs, receives && !listed ? index + 1 : index)).type
         : source.program.types.parameterType(signature, index);
     const number = argumentBody(source, node);
     if (number !== null) {
         const selection: borrow<Selection> = source.layout.shapes.selected;
         const body = selection.body(number, new Host());
-        const id = rowAt(body.signature.parameters, index);
+        const receiver = body.signature.receiver;
+        const id =
+            listed && index === 0 && receiver !== null
+                ? receiver
+                : rowAt(body.signature.parameters, listed ? index - 1 : index);
         const input = body.binding(id);
         const formal = listHome(source.layout, input, armType(source.layout.shapes, type));
         if (storedInput(body, id, formal)) {

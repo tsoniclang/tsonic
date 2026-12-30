@@ -7,7 +7,7 @@ import { array } from "../values/array.js";
 import { IdList } from "@base/identity/list";
 import { kindArray, kindList } from "@types/domains/domains";
 import { rowAt, rowCount } from "@platform/list";
-import { type Expression, Field, Initializer as Named, ObjectValue, Part, Variable } from "../../tree/expression.js";
+import { type Expression, Field, Initializer as Named, ObjectValue, Variable } from "../../tree/expression.js";
 import { Assign, Declare, Grow, Hold, PushItem } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 import { Forms, contentType } from "../types/typing.js";
@@ -73,20 +73,6 @@ export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: b
     assignment.assembly = true;
     frame.statement(assignment);
     frame.assembled = true;
-}
-
-export function receiverField(
-    frame: mut<Frame>,
-    page: Source,
-    receiver: BindingRef,
-    index: uint32,
-    write: boolean,
-): ExpressionId {
-    const name = fieldPath(page.program, page.layout.fields, page.body.binding(receiver).type, index);
-    const owner = frame.name(receiver);
-    const part = frame.part(receiver, index);
-    const whole = frame.assembled;
-    return frame.expression(new Part(owner, part, name, write, whole));
 }
 
 export function installField(

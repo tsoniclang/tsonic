@@ -1,8 +1,8 @@
-import { DeviceCapture } from "@program/targets/selection/demand";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
-import { type mut, type uint32, is } from "@platform/core";
+import { type ImplicitlyCopyable, type mut, type uint32, is } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
 import { rowAt, rowCount } from "@platform/list";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";
@@ -19,17 +19,35 @@ export function environment(link: Link, fixed: uint32): ClosureId | null {
     return is<Id<ClosureKey>>(id) && rowCount(device.signature.captures) > 0 ? id : null;
 }
 
-export function capture(link: Link, device: uint32, position: uint32): DeviceCapture {
+// One field of the fixed value that a device body receives.
+export class FixedField implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly owned: boolean;
+    readonly layout: uint32 | null;
+
+    constructor(type: TypeId, owned: boolean, layout: uint32 | null) {
+        this.type = type;
+        this.owned = owned;
+        this.layout = layout;
+    }
+}
+
+export function storedField(link: Link, fixed: uint32, position: uint32): FixedField {
+    const row = rowAt(rowAt(link.layout.selected.facts.kernels.environments, fixed).fields, position);
+    return new FixedField(row.type, row.mode.owned(), row.layout);
+}
+
+export function capture(link: Link, device: uint32, position: uint32): FixedField {
     const body = link.layout.selected.body(device, new Device());
     const slot = body.binding(rowAt(body.signature.captures, position));
     const supplier = slot.supplier;
-    return new DeviceCapture(slot.type, slot.mode, supplier === null ? null : supplier.layout);
+    return new FixedField(slot.type, slot.mode.owned(), supplier === null ? null : supplier.layout);
 }
 export function fixedCapture(link: mut<Link>, device: uint32, position: uint32): Id<Type> {
     const field = capture(link, device, position);
     return fieldType(link, field);
 }
-function fieldType(link: mut<Link>, field: DeviceCapture): Id<Type> {
+function fieldType(link: mut<Link>, field: FixedField): Id<Type> {
     const layout = field.layout;
     return layout === null ? deviceForm(link, field.type) : fixedLayout(link, layout);
 }
@@ -54,9 +72,7 @@ function form(link: mut<Link>, fixed: uint32, count: uint32, invoked: boolean): 
     let fields = new IdList<StructField>();
     let packed = false;
     for (let i: uint32 = 0; i < count; i += 1) {
-        const field = invoked
-            ? capture(link, fixed, i)
-            : rowAt(rowAt(link.layout.selected.facts.kernels.environments, fixed).fields, i);
+        const field = invoked ? capture(link, fixed, i) : storedField(link, fixed, i);
         const type = fieldType(link, field);
         if (link.gpu.needsPacking(type.position)) {
             packed = true;

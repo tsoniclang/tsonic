@@ -190,12 +190,13 @@ test("every link of the designs leads somewhere", async () => {
         ...[...(await filesOf("docs")), ...(await filesOf("design"))].filter(path => path.endsWith(".md")),
     ];
     const titles = new Map();
-    for (const page of pages) {
-        titles.set(
-            page,
-            new Set([...(await readFile(page, "utf8")).matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))),
-        );
-    }
+    const headings = async page => {
+        if (!titles.has(page)) {
+            const text = await readFile(page, "utf8");
+            titles.set(page, new Set([...text.matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))));
+        }
+        return titles.get(page);
+    };
     const wrong = [];
     for (const page of pages) {
         for (const [, link] of (await readFile(page, "utf8")).matchAll(/\]\(([^)\s]*(?:\.md|#)[^)\s]*)\)/g)) {
@@ -204,16 +205,7 @@ test("every link of the designs leads somewhere", async () => {
             }
             const [path, title] = link.split("#"),
                 target = path === "" ? page : join(dirname(page), path);
-            if (
-                ["../shared/design/", "../../docs/", "../../cli/command/design/", "../../libs/"].some(prefix =>
-                    target.startsWith(prefix),
-                ) &&
-                !titles.has(target)
-            ) {
-                const text = await readFile(target, "utf8");
-                titles.set(target, new Set([...text.matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))));
-            }
-            if (!titles.has(target) || (title !== undefined && !titles.get(target).has(title))) {
+            if (!existsSync(target) || (title !== undefined && !(await headings(target)).has(title))) {
                 wrong.push(`${page}: ${link}`);
             }
         }

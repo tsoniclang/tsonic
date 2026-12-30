@@ -1,6 +1,8 @@
-import { concat } from "../../platform/format.js";
+import { Id } from "@base/identity/id";
+import type { ModuleKey } from "@source/project";
+import { concat, decimal } from "../../platform/format.js";
 
-import type { borrow, mut } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
 import type { Program, SourceSite } from "@program/rows/program";
 import type { Tree } from "../../tree/tree.js";
 import type { Layout } from "../../layout/layout.js";
@@ -16,6 +18,16 @@ export class Link {
     }
 }
 
+// `main.ts:3:9`. The module has the name that its package gives it, so the text is the same wherever the package lies.
 export function placeText(program: Program, site: SourceSite): string {
-    return concat(concat(site.instance, "/"), site.source);
+    for (let i: uint32 = 0; i < program.modules(); i += 1) {
+        const id = new Id<ModuleKey>(i);
+        const module = program.module(id);
+        if (module.packageInstance === site.instance && module.name === site.source) {
+            const at = program.position(id, site.start);
+            const line = concat(concat(site.source, ":"), decimal(at.line + 1));
+            return concat(concat(line, ":"), decimal(at.column + 1));
+        }
+    }
+    return site.source;
 }

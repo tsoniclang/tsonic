@@ -70,7 +70,7 @@ import type { Installation } from "../statements/stores.js";
 import { followed, movedOut } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
 import type { Fault } from "@types/domains/operators";
-import { type borrow, Error, is, type uint32, type mut } from "@platform/core";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { deviceBound } from "../adapters/checks.js";
 import { needsFrame } from "../../selection/frames.js";
 import { kindVoid, kindNever } from "@types/domains/domains";
@@ -182,7 +182,7 @@ export function complete(reading: Reading, frame: mut<Frame>, point: Point): voi
     }
     const edges = outcomesAt(event, frame.contextAt(event));
     if (edges.completed !== null && grouped(reading, frame, event)) {
-        groupTransfer(reading, frame, event, signalCompleted, null);
+        groupTransfer(reading, frame, event, new GroupedOutcome(signalCompleted, null, event.resumesWaiting));
         return;
     }
     follow(reading, frame, edges.completed);
@@ -238,7 +238,8 @@ export function leaving(
             complete(reading, frame, installation);
         }
         if (many) {
-            groupTransfer(reading, frame, event, signal, null);
+            const resumes = answers.left === null && event.resumesWaiting;
+            groupTransfer(reading, frame, event, new GroupedOutcome(signal, null, resumes));
         } else {
             depart(reading, frame, transfer.transfer, null, null);
         }
@@ -571,13 +572,21 @@ function grouped(reading: Reading, frame: Frame, event: Event): boolean {
     return rowCount(groups) > 1;
 }
 
-export function groupTransfer(
-    reading: Reading,
-    frame: mut<Frame>,
-    event: Event,
-    signal: Signal,
-    failure: ExpressionId | null,
-): void {
+// One outcome that several native routes share. A resumed wait enters the cleanup of its body.
+export class GroupedOutcome implements ImplicitlyCopyable {
+    readonly signal: Signal;
+    readonly failure: ExpressionId | null;
+    readonly resumes: boolean;
+
+    constructor(signal: Signal, failure: ExpressionId | null, resumes: boolean) {
+        this.signal = signal;
+        this.failure = failure;
+        this.resumes = resumes;
+    }
+}
+
+export function groupTransfer(reading: Reading, frame: mut<Frame>, event: Event, outcome: GroupedOutcome): void {
+    const signal = outcome.signal;
     const selector = rowAt(frame.nativeRoutes, rowCount(frame.nativeRoutes) - 1).selector;
     const groups = reading.cleanup.nativeGroups(event);
     const outer = frame.context;
@@ -590,10 +599,10 @@ export function groupTransfer(
         if (edge !== null) {
             frame.emission.handle(event, group, signal, disposition(edge));
             if (is<Path>(edge)) {
-                if (event.resumesWaiting && signal.bit === signalCompleted.bit) {
+                if (outcome.resumes) {
                     enterCleanup(reading, frame, edge.transfer, null);
                 } else {
-                    depart(reading, frame, edge.transfer, null, failure);
+                    depart(reading, frame, edge.transfer, null, outcome.failure);
                 }
             }
         }
@@ -624,7 +633,7 @@ function failureHandler(reading: Reading, frame: mut<Frame>, event: Event, depar
     const name = frame.link.tree.bindings.add(new Binding("failure"));
     const failure = reference(frame.link.tree, name);
     frame.begin();
-    groupTransfer(reading, frame, event, signalFailed, failure);
+    groupTransfer(reading, frame, event, new GroupedOutcome(signalFailed, failure, false));
     const recovery = frame.end();
     return new Handler(name, recovery);
 }

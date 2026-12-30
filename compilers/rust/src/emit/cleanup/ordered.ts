@@ -47,7 +47,7 @@ export function writeOrdered(frame: mut<Frame>, page: Source, entry: Entry, orde
         }
         applyChanges(frame, action.before);
         const residual: EndFailure = action.fails ? (combined ? new Remember() : failed) : null;
-        writeEnd(frame, page, action.work, residual, input, null);
+        writeEnd(frame, page, action.work, residual, input);
         if (test !== null) {
             const yes = frame.end();
             frame.statement(new Branch(test, yes, empty));

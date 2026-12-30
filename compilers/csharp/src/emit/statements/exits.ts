@@ -99,7 +99,7 @@ export function leaving(
         const groups = source.cleanup.nativeGroups(event);
         const count = rowCount(groups);
         frame.routine.leave();
-        let held = payload !== null && count > 1 ? frame.hold(payload, mode) : payload;
+        let held = payload !== null && count > 1 ? holdResult(frame, event, payload, mode) : payload;
         let installed = false;
         let redirected: uint32 = 0;
         for (let j: uint32 = 0; j < count; j += 1) {
@@ -164,13 +164,37 @@ export function leaving(
         if (frame.routine.blocks[prefix].nodes.len() === 0) {
             return new WrittenExit(held, false);
         }
-        const result = held === null || count > 1 || installed ? held : frame.hold(held, mode);
+        const result = held === null || count > 1 || installed ? held : holdResult(frame, event, held, mode);
         frame.routine.appendPrefix(prefix);
         return new WrittenExit(result, false);
     }
     frame.routine.leave();
     frame.routine.appendPrefix(prefix);
     return new WrittenExit(payload, false);
+}
+
+// The value that leaves while the owners of the body end. A failing end releases it under the binding that the
+// departure names, so the value takes the home of that binding.
+function holdResult(frame: mut<Frame>, event: Event, value: uint32, mode: string): uint32 {
+    const outcome: borrow<Outcome | null> = event.at(0).left;
+    if (!mode.isEmpty() || !is<Path>(outcome)) {
+        return frame.hold(value, mode);
+    }
+    const pending = outcome.transfer.pending;
+    const payload = pending.payload;
+    if (payload === null || !is<ReturnResult>(pending.reason) || !pending.mode.owned()) {
+        return frame.hold(value, mode);
+    }
+    const home = frame.homes.local(payload);
+    if (frame.pendingResults.contains(home)) {
+        return frame.hold(value, mode);
+    }
+    frame.emit(new Declare(home, value, false));
+    const outer = frame.type;
+    frame.type = frame.routine.variables[home].type;
+    const result = frame.add(new Reference(home));
+    frame.type = outer;
+    return result;
 }
 
 export class WrittenExit implements ImplicitlyCopyable {

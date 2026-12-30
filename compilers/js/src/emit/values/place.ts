@@ -160,33 +160,36 @@ export function coordinate(frame: mut<Frame>, source: Source, input: Location | 
 // The reservation names every field in the order of the layout, so the object
 // has one shape whichever field arrives first.
 export function emptyObject(frame: mut<Frame>, source: Source, type: TypeId): ExpressionId {
-    let fields = new IdList<FieldValue>();
+    let fields = new ObjectFields(type);
     const count = source.layout.shapes.object(type).fields.count;
     for (let position: uint32 = 0; position < count; position += 1) {
         const empty = nothing(frame.link.tree);
-        appendField(
-            frame,
-            source,
-            type,
-            position,
-            new Stored(empty, fieldKeyed(source, type, position) ? empty : null),
-            fields,
-        );
+        fields.append(frame, source, position, new Stored(empty, fieldKeyed(source, type, position) ? empty : null));
     }
-    return object(frame.link.tree, fields);
+    return fields.build(frame);
 }
 
-export function appendField(
-    frame: mut<Frame>,
-    source: Source,
-    type: TypeId,
-    position: uint32,
-    value: Stored,
-    fields: mut<IdList<FieldValue>>,
-): void {
-    fields.append(frame.link.tree.fields.add(new FieldValue(fieldRow(source, type, position).name, value.value)));
-    const key = value.key;
-    if (key !== null) {
-        fields.append(frame.link.tree.fields.add(new FieldValue(keyField(source, type, position), key)));
+// The fields of one object literal, each with the key of its loan where it has one.
+export class ObjectFields {
+    private readonly type: TypeId;
+    private rows: IdList<FieldValue>;
+
+    constructor(type: TypeId) {
+        this.type = type;
+        this.rows = new IdList<FieldValue>();
+    }
+
+    append(this: mut<ObjectFields>, frame: mut<Frame>, source: Source, position: uint32, value: Stored): void {
+        this.rows.append(
+            frame.link.tree.fields.add(new FieldValue(fieldRow(source, this.type, position).name, value.value)),
+        );
+        const key = value.key;
+        if (key !== null) {
+            this.rows.append(frame.link.tree.fields.add(new FieldValue(keyField(source, this.type, position), key)));
+        }
+    }
+
+    build(frame: mut<Frame>): ExpressionId {
+        return object(frame.link.tree, this.rows);
     }
 }

@@ -112,7 +112,7 @@ import { bound } from "../values/text.js";
 import { bound as checkBound } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { rawCall, taskBody } from "./calls.js";
-import { appendRange, completeReceiver, installField, installGroup, receiverField } from "./construction.js";
+import { appendRange, completeReceiver, installField, installGroup } from "./construction.js";
 import {
     bindValue,
     borrowPlace,
@@ -122,6 +122,7 @@ import {
     ownerValue,
     projectionPlace,
     readAddress,
+    receiverField,
     save,
 } from "./places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";

@@ -281,10 +281,10 @@ export class Frame {
         return exposed(this.link, value, held);
     }
     destination(this: mut<Frame>, point: Point, context: uint32): uint32 {
-        const tag: uint32 = is<StatementRef>(point.node) ? 0 : 1;
+        const side: uint32 = is<StatementRef>(point.node) ? 0 : 1;
         const node = point.node;
         const position = is<StatementRef>(node) ? node.position : node.position;
-        const key = position * 2 + tag;
+        const key = position * 2 + side;
         let phase = this.nodes.lookup(key, point.phase);
         if (phase === null) {
             phase = this.nodes.count();

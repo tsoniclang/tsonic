@@ -293,29 +293,6 @@ test("a public aggregate with a stored loan retains its provider lifetime", () =
     assert.match(root, /Borrowed::bind\(result\)/);
 });
 
-for (const sliced of [false, true]) {
-    test("Indexed borrows use a tagged read only with a slice delivery, slice = " + sliced, () => {
-        const { project, diagnostic } = emit(`
-function last(items: Indexed<string>): borrow<string, items> { return items.at(items.count() - 1); }
-export function list(items: string[]): borrow<string, items> { return last(items); }
-${sliced ? "export function slice(items: Slice<string>): borrow<string, items> { return last(items); }" : ""}
-`);
-        assert.equal(diagnostic, null);
-        const text = project.files.map(file => file.text).join("\n");
-        if (sliced) {
-            assert.match(
-                text,
-                /pub enum View_\d+_Read \{ Object\(\*const dyn View_\d+\), Slice\(\*const \[tsonic_runtime::Text\]\)/,
-            );
-            assert.match(text, /impl View_\d+ for \[tsonic_runtime::Text\]/);
-            assert.match(text, /Self::Slice\(p\) => View_\d+::call_\d+\(unsafe \{ &\*p \}/);
-            assert.doesNotMatch(text, /::Slice\(Box::new/);
-        } else {
-            assert.doesNotMatch(text, /View_\d+_Read/);
-        }
-    });
-}
-
 test("a spread followed by multiple values extends the original vector in order", () => {
     const { project, diagnostic } = emit(`
 export function extend(n: int32): int32[] {
@@ -520,12 +497,12 @@ export function run(n: int32): int32 { return new Item().next(n); }`);
 });
 
 test("a single integer and the byte count of a temporary slice use direct runtime paths", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emitText(`
         export function show(x: int32): string { return \`\${x}\`; }
         export function cut(text: string, other: string): uint32 {
             const a = other.find("{");
             const b = text.find("}");
-            if (a !== null && b !== null) return text.slice(a, b).byteCount;
+            if (a !== null && b !== null) return text.slice(a, b).byteCount();
             return 0;
         }
         export function keep(text: string, other: string): string {
