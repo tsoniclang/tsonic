@@ -24,6 +24,16 @@ import type { Subject } from "../../types/formation/bounds.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 
+// [lld] Before a use, require a determining position for each capture in
+// [lld] every alternative. Follow only injective positions, public fields
+// [lld] and determined claim outputs. A stored union can determine one
+// [lld] residual when every fixed arm is excluded by its restrictions.
+// [lld] Check exclusions through the normal proof entry without committing
+// [lld] trial obligations. Report KIND01 at the first undetermined capture.
+export function checkCaptures(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+    design();
+}
+
 // [lld] Return the reduced type or the retained open application. Null has a finding.
 export function reduce(
     bindings: Bindings,

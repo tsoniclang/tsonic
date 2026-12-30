@@ -32,6 +32,15 @@ export class Equations {
         design();
     }
 
+    // [lld] Enumerate the reserved heads with equations once in declaration checks.
+    count(): uint32 {
+        design();
+    }
+
+    head(index: uint32): TypeId {
+        design();
+    }
+
     append(this: mut<Equations>, head: TypeId, row: Equation): void {
         design();
     }
