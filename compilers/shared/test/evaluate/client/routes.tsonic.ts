@@ -70,7 +70,7 @@ import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { Evaluation } from "../../../src/program/evaluation/evaluation.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { kindUInt32 } from "../../../src/types/domains/domains.js";
-import { faultBounds } from "../../../src/types/domains/operators.js";
+import { Fault, faultBounds } from "../../../src/types/domains/operators.js";
 import { Scalar } from "../../../src/types/domains/value.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { ownedPassing, readPassing } from "../../../src/types/rows/type-rows.js";
@@ -238,5 +238,5 @@ export function insertion(): boolean {
     const code = source.request();
     const yes = compute(machine, source, code, new Bound(n, n, through, true, false));
     const no = compute(machine, source, code, new Bound(n, n, below, true, false));
-    return yes === null && no !== null && no.label === faultBounds.label;
+    return yes === null && is<Fault>(no) && no.label === faultBounds.label;
 }

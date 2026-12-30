@@ -21,7 +21,7 @@ import {
     Refused,
     Trail,
 } from "../../evaluate/state/outcome.js";
-import { constantOf } from "../../evaluate/control/result.js";
+import { constantOf, MutableStorage } from "../../evaluate/control/result.js";
 import { run } from "../../evaluate/control/run.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -48,6 +48,8 @@ import { Answers, answerKey } from "../projection/answers.js";
 import { Values, Writer } from "./values.js";
 import { projectSlash, SlashPool } from "./slash.js";
 
+const mutableData =
+    "A module constant cannot contain mutable storage. For state shared by the process use slot(process, …).";
 const plainData =
     "A constant of a module has numbers, texts, boolean, null, arrays, and classes and objects with only these. Make other values in a function.";
 
@@ -208,12 +210,12 @@ export class Execution {
     }
 
     // The same refusal whether the closed type rules the result out or the writer sees the value.
-    private prohibited(headers: Headers, position: uint32): Finding {
+    private prohibited(headers: Headers, position: uint32, hint: string): Finding {
         const syntax = this.bindings.syntax();
         const node = this.bindings.definition(this.requests.at(position));
         const data = syntax.production(node);
         return is<ModuleConstant>(data)
-            ? Finding.hinted(issueCONST03, this.place(headers, position), syntax.span(data.value.of(node)), plainData)
+            ? Finding.hinted(issueCONST03, this.place(headers, position), syntax.span(data.value.of(node)), hint)
             : Finding.plain(issueCONST03, this.name(position), null);
     }
 
@@ -242,7 +244,7 @@ export class Execution {
             const kind = headers.types().kind(this.rows.instances.at(root).signature.result);
             if (kind.same(kindSlice) || kind.same(kindCallable)) {
                 const before = reports.findingCount();
-                reports.report(this.prohibited(headers, position));
+                reports.report(this.prohibited(headers, position, plainData));
                 this.fail(headers, position, before, reports);
                 return false;
             }
@@ -500,9 +502,11 @@ export class Execution {
         const first = this.rows.constants.count();
         let output = new Writer(this.rows, headers.types());
         const value = constantOf(done.machine.memory, output, evaluations.account, data);
-        if (is<Prohibited | Refused>(value)) {
-            if (is<Prohibited>(value) && value.trail === null) {
-                reports.report(this.prohibited(headers, position));
+        if (is<MutableStorage | Prohibited | Refused>(value)) {
+            if (is<MutableStorage>(value)) {
+                reports.report(this.prohibited(headers, position, mutableData));
+            } else if (is<Prohibited>(value) && value.trail === null) {
+                reports.report(this.prohibited(headers, position, plainData));
             } else {
                 evaluations.failed(syntax, site, done.machine, value, reports);
             }

@@ -3,6 +3,15 @@
     "rule": "a constant says what it can hold",
     "cases": [
       {
+        "name": "stored-word", "library": true,
+        "refused": [{ "code": "CONST03", "at": "depth", "start": 175, "end": 180, "related": [{ "start": 183, "end": 205, "at": "new Counter<uint32>(0)" }], "reason": "A module constant cannot contain mutable storage. For state shared by the process use slot(process, …)." }]
+      },
+      {
+        "name": "stored-cell", "library": true,
+        "refused": [{ "code": "CONST03", "at": "box", "start": 171, "end": 174, "related": [{ "start": 177, "end": 186, "at": "new Box()" }], "reason": "A module constant cannot contain mutable storage. For state shared by the process use slot(process, …)." }]
+      },
+      { "name": "unused-word", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 3 }] },
+      {
         "name": "function", "library": true,
         "refused": [{ "code": "CONST03", "at": "f", "start": 13, "end": 14, "related": [{ "start": 17, "end": 32, "at": "(n: int32) => n" }], "reason": "A constant of a module has numbers, texts, boolean, null, arrays, and classes and objects with only these. Make other values in a function." }]
       },

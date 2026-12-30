@@ -107,6 +107,7 @@ import {
     opShiftRightUnsigned,
     opSubtract,
 } from "../../../src/syntax/tokens/operators.js";
+import { WrappingOperator } from "../../../src/names/declarations/core.js";
 import { arithmeticFails, conversionFails } from "../../../src/types/builtins/faults.js";
 import {
     compareIdentity,
@@ -302,17 +303,21 @@ function subject(name: string): CompareSubject {
     }
     return name === "identity" ? compareIdentity : domain(name);
 }
-export function computes(draft: mut<Draft>, result: uint32, name: string, type: string): void {
+function arithmetic(name: string, type: string, wrapping: boolean): NumericOperation {
+    const known = operator(name);
+    return wrapping
+        ? NumericOperation.wrapping(new WrappingOperator(name, known), domain(type))
+        : NumericOperation.select(known, domain(type));
+}
+export function computes(draft: mut<Draft>, result: uint32, name: string, type: string, wrapping: boolean): void {
     const right = popRow(draft.operands);
     const left = popRow(draft.operands);
-    const known = operator(name);
-    const operation = NumericOperation.select(known, domain(type));
+    const operation = arithmetic(name, type, wrapping);
     add(draft, new Arithmetic(slotAt(result), operation, left, right, arithmeticFails(operation, null)));
 }
-export function computesOne(draft: mut<Draft>, result: uint32, name: string, type: string): void {
+export function computesOne(draft: mut<Draft>, result: uint32, name: string, type: string, wrapping: boolean): void {
     const operand = popRow(draft.operands);
-    const known = operator(name);
-    const operation = NumericOperation.select(known, domain(type));
+    const operation = arithmetic(name, type, wrapping);
     add(draft, new Unary(slotAt(result), operation, operand));
 }
 export function converts(draft: mut<Draft>, result: uint32, from: string, to: string): void {

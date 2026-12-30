@@ -15,7 +15,7 @@ import type { Field } from "../../core/storage/layout.js";
 import type { Run, ProgramPool } from "../../core/storage/run.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
-import { kindAbsence, kindArray, kindList } from "../../types/domains/domains.js";
+import { kindAbsence, kindArray, kindList, kindUnsafeCell, kindWord } from "../../types/domains/domains.js";
 import { sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
@@ -212,21 +212,27 @@ class Storing {
         return is<Id<ObjectMark>>(value) && this.object(rows, memory, value, visit.type);
     }
 
-    // The constant, or null if the value cannot be one or the account does not have enough.
+    // Follow actual values, including the selected arm, never phantom type arguments.
     finish<R extends ConstantRows>(
         this: mut<Storing>,
         rows: mut<R>,
         memory: Memory,
         account: mut<Account>,
-    ): ConstantId | null {
+    ): ConstantId | MutableStorage | null {
         while (rowCount(this.work) !== 0) {
             const next = popRow(this.work);
             if (is<Join>(next)) {
                 this.join(rows, next);
             } else if (is<Change>(next)) {
                 this.change(rows, next);
-            } else if (!admit(memory, account, next.cell) || !this.visit(rows, memory, next)) {
-                return null;
+            } else {
+                const kind = rows.types().kind(next.type);
+                if (kind.same(kindWord) || kind.same(kindUnsafeCell)) {
+                    return new MutableStorage();
+                }
+                if (!admit(memory, account, next.cell) || !this.visit(rows, memory, next)) {
+                    return null;
+                }
             }
         }
         return this.done.at(0);
@@ -249,12 +255,14 @@ function admit(memory: Memory, account: mut<Account>, cell: Cell): boolean {
     return account.takeFilled() && account.takeElements(count);
 }
 
+export class MutableStorage implements ImplicitlyCopyable {}
+
 export function constantOf<R extends ConstantRows>(
     memory: Memory,
     rows: mut<R>,
     account: mut<Account>,
     result: Produced,
-): ConstantId | Prohibited | Refused {
+): ConstantId | MutableStorage | Prohibited | Refused {
     const type = result.type;
     if (type === null) {
         throw new Error("The body has no result");
