@@ -255,7 +255,7 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
     const failure: borrow<Departure | null> = row.failure;
     const block = frame.routine.child();
     frame.routine.enter(block);
-    frame.line = mark(source.program, source.layout.sourceRoot, row.site);
+    frame.line = mark(source.program, row.site);
     applyChanges(frame, source, row.before);
     const work: borrow<Work> = row.work;
     if (is<EndRange>(work) && is<ContentCall>(installation)) {

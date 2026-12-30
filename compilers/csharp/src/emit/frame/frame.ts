@@ -176,14 +176,13 @@ export class Frame {
     }
 }
 
-export function mark(program: Program, root: string, site: SourceSite): Line {
+export function mark(program: Program, site: SourceSite): Line {
     for (let i: uint32 = 0; i < program.modules(); i += 1) {
         const id = new Id<ModuleKey>(i);
         const row = program.module(id);
         if (row.packageInstance === site.instance && row.name === site.source) {
-            const path = row.path.startsWith("/") ? row.path : root + row.path;
             const at = program.position(id, site.start);
-            return new Line(path, at.line + 1, at.column + 1, row.language());
+            return new Line(row.path, at.line + 1, at.column + 1, row.language());
         }
     }
     return new Line("", 1, 1, true);
