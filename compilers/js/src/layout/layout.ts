@@ -57,7 +57,7 @@ export class Layout {
         this.outside = selection.facts.outside;
         const own = countedTypes(program, shapes);
         const releasing = new Releasing(program, selection.facts, own);
-        this.classes = new Classes(program, selection, releasing);
+        this.classes = new Classes(program, selection, shapes, releasing);
         this.releasing = move(releasing);
         this.worker = worker;
         this.shapes = move(shapes);

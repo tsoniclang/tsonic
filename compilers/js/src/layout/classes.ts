@@ -1,11 +1,11 @@
 import type { Facts } from "@program/targets/selection/facts";
+import type { Shapes } from "./model/shape.js";
 import type { Releasing } from "@program/targets/releasing";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { AggregateConstant, CallableConstant, type Constant } from "@core/storage/constant";
 import type { DeliveryId, DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
-import { takesPlace, returnsPlace } from "./loans/forms.js";
-import { Cleanup } from "@core/storage/layout";
+import { directArgument, takesPlace, returnsPlace } from "./loans/forms.js";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -90,7 +90,7 @@ export class Classes {
     private next: Uint32Vector;
     private suffix: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, releasing: Releasing) {
+    constructor(program: Program, selection: Selection, shapes: Shapes, releasing: Releasing) {
         const selected: borrow<Facts> = selection.facts;
         const count = program.instances();
         this.views = zeros(program.types.count());
@@ -137,7 +137,48 @@ export class Classes {
                 delivered.replace(method, 1);
             }
         }
+        this.chooseConstructors(program, selection, plain);
         for (let i: uint32 = 0; i < count; i += 1) {
+            if (!selected.index.body(i) || free.at(i) !== 0) {
+                continue;
+            }
+            const id = new Id<InstanceKey>(i);
+            const row = program.instance(id);
+            const owner = row.application.owner;
+            if (owner === null) {
+                continue;
+            }
+            if (!row.signature.receiver || selected.index.entry(id) || reserved(row.name)) {
+                continue;
+            }
+            const made = this.maker(owner);
+            if (made === null || !program.instance(made).module.same(row.module)) {
+                continue;
+            }
+            const input = program.input(program.at(row.signature.inputs, 0));
+            if (
+                !input.type.same(owner) ||
+                input.content.owned() ||
+                (selected.indirectCaller(i) && delivered.at(i) === 0)
+            ) {
+                continue;
+            }
+            if (input.content.mutable() && !directArgument(shapes, selection, id, 0)) {
+                continue;
+            }
+            this.add(program, owner, id);
+        }
+        this.chooseViews(program, selected, releasing);
+    }
+
+    private chooseConstructors(
+        this: mut<Classes>,
+        program: Program,
+        selection: Selection,
+        plain: mut<Uint32Vector>,
+    ): void {
+        const selected: borrow<Facts> = selection.facts;
+        for (let i: uint32 = 0; i < program.instances(); i += 1) {
             if (!selected.index.body(i)) {
                 continue;
             }
@@ -169,49 +210,6 @@ export class Classes {
                 this.constructors.replace(i, 0);
             }
         }
-        for (let i: uint32 = 0; i < count; i += 1) {
-            if (!selected.index.body(i) || free.at(i) !== 0) {
-                continue;
-            }
-            const id = new Id<InstanceKey>(i);
-            const row = program.instance(id);
-            const owner = row.application.owner;
-            if (owner === null) {
-                continue;
-            }
-            if (!row.signature.receiver || selected.index.entry(id) || reserved(row.name)) {
-                continue;
-            }
-            const made = this.maker(owner);
-            if (made === null || !program.instance(made).module.same(row.module)) {
-                continue;
-            }
-            const input = program.input(program.at(row.signature.inputs, 0));
-            if (
-                !input.type.same(owner) ||
-                input.content.owned() ||
-                (selected.indirectCaller(i) && delivered.at(i) === 0)
-            ) {
-                continue;
-            }
-            const cleanup = program.cleanup(owner);
-            if (input.content.mutable()) {
-                if (!releasing.has(owner) || !is<Cleanup>(cleanup) || cleanup.hook === null || !cleanup.hook.same(id)) {
-                    continue;
-                }
-                const body = selection.body(i, new Host());
-                const receiver = body.signature.receiver;
-                if (
-                    receiver === null ||
-                    body.binding(receiver).storage.addressRequired ||
-                    body.binding(receiver).storage.replacesInput
-                ) {
-                    continue;
-                }
-            }
-            this.add(program, owner, id);
-        }
-        this.chooseViews(program, selected, releasing);
     }
 
     private agree(program: Program, left: DeliveryId, right: DeliveryId): boolean {

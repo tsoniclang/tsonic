@@ -1,5 +1,5 @@
 import { comparison } from "./choices.js";
-import { decision, knownDecision, protectedOperation, testInput } from "../expressions/result.js";
+import { bounds, decision, knownDecision, protectedOperation, testInput } from "../expressions/result.js";
 import { runtimeDropBytes, runtimeGaps, runtimeLeaveOut, runtimeMakeBytes } from "../../runtime/catalog.js";
 import { intrinsicArray } from "../../tree/intrinsic.js";
 import {
@@ -71,7 +71,6 @@ import {
     Variable,
     ForOf,
 } from "../../tree/statement.js";
-import { bounds } from "../expressions/bounds.js";
 import { transferUse, writeAs, writeUse, writeValue } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
 import { binding } from "../frame/bindings.js";

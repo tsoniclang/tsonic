@@ -1,6 +1,8 @@
 import { Wait, type ExpressionKind } from "@core/bodies/expressions";
 import { ExpressionRef, samePoint, type Point } from "@core/bodies/structure";
-import { Use, Impossible, type Event, type Suspension } from "@program/targets/control/events";
+import { checkBound } from "./bounds.js";
+import type { Fault } from "@types/domains/operators";
+import { BoundCheck, Use, Impossible, type Event, type Suspension } from "@program/targets/control/events";
 import {
     type Invocation,
     signalYes as onYes,
@@ -217,4 +219,12 @@ export function decision(
     const skip = no ? frame.link.tree.block(second) : null;
     frame.statement(new If(branch, take, skip));
     return saved;
+}
+
+export function bounds(frame: mut<Frame>, source: Source, point: Point, base: ExpressionId | null): void {
+    const event = eventAt(source.body, point);
+    const check: borrow<Fault | BoundCheck | null> = event.check;
+    if (event.reachable && is<BoundCheck>(check)) {
+        checkBound(frame, source, check, event, base);
+    }
 }

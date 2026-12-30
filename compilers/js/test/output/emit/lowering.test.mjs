@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { run } from "../../support/source.mjs";
 
-test("private construction, independent copies and a method named then", async () => {
+test("independent copies have plain data and free methods including then", async () => {
     const { text, api } = await run(`
         class Ticket implements Copy {
             n:int32
@@ -20,10 +20,27 @@ test("private construction, independent copies and a method named then", async (
         }
     `);
     assert.equal(api.cost(3), 9);
+    assert.match(text, /function read\(/);
+    assert.match(text, /function then\(/);
+    assert.doesNotMatch(text, /class Ticket |new Ticket\(|\.read\(|\.then\(|\n    then\(/);
+});
+
+test("an ordinary private instance keeps its declared method", async () => {
+    const { text, api } = await run(`
+        class Ticket {
+            n:int32
+            constructor(n:int32) { this.n=n }
+            read():int32 { return this.n }
+        }
+        export function cost(n:int32):int32 {
+            const ticket=new Ticket(n)
+            return ticket.read()
+        }
+    `);
+    assert.equal(api.cost(3), 3);
     assert.match(text, /class Ticket \{/);
     assert.match(text, /new Ticket\(n\)/);
     assert.match(text, /\.read\(\)/);
-    assert.doesNotMatch(text, /\.then\(|\n    then\(/);
 });
 
 test("an exposed class accepts plain and cloned data in a worker profile", async () => {

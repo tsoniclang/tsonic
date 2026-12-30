@@ -1,6 +1,7 @@
 import type { Selection } from "@program/targets/control/select";
 import { nativeStep } from "../cleanup/groups.js";
 import {
+    bounds,
     completedValue,
     decision,
     knownDecision,
@@ -99,7 +100,6 @@ import { arithmetic, convert, relation, single } from "../values/number.js";
 import { formatted, joined } from "../values/text.js";
 import { active, present, untagged } from "../values/union.js";
 import { buildView } from "../values/view.js";
-import { bounds } from "./bounds.js";
 import { holdInputs, handoff, invoke } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, directList, installField } from "./construction.js";
