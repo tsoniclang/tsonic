@@ -149,6 +149,18 @@ export class Points {
         return rowAt(this.contexts, index - 1);
     }
 
+    activeClose(frame: uint32): OperationId | null {
+        let at = frame;
+        while (at !== 0) {
+            const row = this.frameAt(at);
+            if (row.closing !== null) {
+                return row.closing;
+            }
+            at = row.outer;
+        }
+        return null;
+    }
+
     hasClosing(): boolean {
         for (let i: uint32 = 0; i < rowCount(this.contexts); i += 1) {
             if (rowAt(this.contexts, i).closing !== null) {
