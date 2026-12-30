@@ -101,7 +101,9 @@ test("local retirement selects the owning executor per written argument and neve
             { name: "Lease", id: "lease", facts: { category: "owner", release: "platform" } },
             { name: "Lease.keep", id: "keep", facts: { ...whole, inputs: [{}, action] } },
         ];
-        const entry = prefix + `export function run(a: owned<Lease>, b: owned<Lease>${extra}): void {
+        const entry =
+            prefix +
+            `export function run(a: owned<Lease>, b: owned<Lease>${extra}): void {
             move(a).keep(1, () => {});
             move(b).keep(2, ${body});
         }`;

@@ -27,7 +27,13 @@ export class InputSupplier implements ImplicitlyCopyable {
     /** [lld] Whether ending the owned captures without invoking this action can fail. */
     readonly endFails: boolean;
 
-    constructor(supplier: Supplier, invocation: uint32, callExecutor: boolean, endExecutor: boolean, endFails: boolean) {
+    constructor(
+        supplier: Supplier,
+        invocation: uint32,
+        callExecutor: boolean,
+        endExecutor: boolean,
+        endFails: boolean,
+    ) {
         design();
     }
 }

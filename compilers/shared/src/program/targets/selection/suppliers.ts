@@ -22,7 +22,13 @@ export class InputSupplier implements ImplicitlyCopyable {
 
     readonly endFails: boolean;
 
-    constructor(supplier: Supplier, invocation: uint32, callExecutor: boolean, endExecutor: boolean, endFails: boolean) {
+    constructor(
+        supplier: Supplier,
+        invocation: uint32,
+        callExecutor: boolean,
+        endExecutor: boolean,
+        endFails: boolean,
+    ) {
         this.endFails = endFails;
         this.supplier = supplier;
         this.invocation = invocation;

@@ -141,14 +141,14 @@ class Code {
             }
         }
     }
-    compute(result, name, left, right, { type = "int32" } = {}) {
+    compute(result, name, left, right, { type = "int32", wrapping = false } = {}) {
         this.reads(left, right);
-        client.computes(this.draft, result, name, type);
+        client.computes(this.draft, result, name, type, wrapping);
         return result;
     }
-    computeOne(result, name, operand, type = "int32") {
+    computeOne(result, name, operand, type = "int32", wrapping = false) {
         this.reads(operand);
-        client.computesOne(this.draft, result, name, type);
+        client.computesOne(this.draft, result, name, type, wrapping);
         return result;
     }
     convert(result, from, to, operand) {
