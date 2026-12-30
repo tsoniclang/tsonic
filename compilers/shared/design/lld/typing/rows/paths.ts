@@ -40,10 +40,6 @@ export class Places {
         design();
     }
 
-    lesson(this: mut<Places>, base: ExpressionId, name: uint32): RegionId | null {
-        design();
-    }
-
     record(this: mut<Places>, id: ExpressionId, meaning: Meaning): void {
         design();
     }
