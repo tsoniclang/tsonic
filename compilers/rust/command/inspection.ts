@@ -2,7 +2,6 @@
 // Design: part 6 section 3, and "Reusing native inspection documents" of the shared writers.md.
 import { readFileSync, readdirEntriesSync, realpathSync } from "node:fs";
 import { join as joinPath, relative, resolve } from "node:path";
-import { fromBytes } from "common:text";
 import { isFolder } from "@command/package/sources";
 import { Place } from "@command/store/place";
 import { Files, Inputs, Store } from "@command/store/store";

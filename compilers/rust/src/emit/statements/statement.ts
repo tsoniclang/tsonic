@@ -144,6 +144,7 @@ import { finalizerExit, residual, throughFinalizer } from "./finalizers.js";
 import { readStored } from "../values/storage.js";
 import { Growing } from "../frame/frame.js";
 import { growsNot, growsOld } from "../expressions/growth.js";
+import { wholeValue } from "../../layout/class.js";
 
 export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef): void {
     if (!page.body.statement(id).reachable) {
@@ -350,7 +351,10 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
         point(frame, page, part.acquire);
     }
     const targets = frame.tree.destinations.run(named);
-    const pattern = dynamic || skipped !== null ? null : new BindingPattern(structure, true);
+    let pattern = dynamic || skipped !== null ? null : new BindingPattern(structure, true);
+    if (pattern !== null && rest === null) {
+        pattern.whole = wholeValue(page.program, type, fixed ? rowCount(node.parts) : named.count());
+    }
     if (fixed && rest === null) {
         rest = new Remainder(length, omitted, null, true, gap);
     }

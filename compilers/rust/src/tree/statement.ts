@@ -711,10 +711,13 @@ export class Remainder implements ImplicitlyCopyable {
 }
 
 export class BindingPattern implements ImplicitlyCopyable {
+    /** True if the pattern names every part. Another pattern ends with `..`. */
+    whole: boolean;
     readonly structure: string | null;
     readonly declare: boolean;
 
     constructor(structure: string | null, declare: boolean) {
+        this.whole = false;
         this.structure = structure;
         this.declare = declare;
     }

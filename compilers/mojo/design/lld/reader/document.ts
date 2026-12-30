@@ -89,13 +89,22 @@ function traits(row: ObjectValue, folder: string, callbacks: mut<Set<string>>): 
     design();
 }
 
-export class SourceDocuments {
-    constructor(folder: string, beside: string) {
+/** Where the reader gets what `mojo doc` prints. The command supplies it. */
+export interface Documents {
+    /**
+     * The document of an installed package, or of a source file if `root` is not empty. `root` is the outermost folder of
+     * the package with the file. Fails with the text of Mojo.
+     */
+    printed(this: mut<this>, path: string, root: string): string;
+}
+
+export class PackageDocuments {
+    constructor(supplied: owned<Documents>) {
         design();
     }
 
     source(
-        this: mut<SourceDocuments>,
+        this: mut<PackageDocuments>,
         path: string,
         module: string,
         names: string[],
@@ -103,8 +112,9 @@ export class SourceDocuments {
     ): DocModule[] {
         design();
     }
-}
 
-export function documentOf(folder: string, path: string): DocModule[] {
-    design();
+    /** The modules of an installed package. */
+    installed(this: mut<PackageDocuments>, path: string): DocModule[] {
+        design();
+    }
 }

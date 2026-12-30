@@ -34,6 +34,11 @@ export function identity(program: Program, id: TypeId): boolean {
     design();
 }
 
+/** [lld] True if the emitted value has exactly this number of parts. A native structure and an identity have further fields. */
+export function wholeValue(program: Program, type: TypeId, parts: uint32): boolean {
+    design();
+}
+
 export class FieldName implements ImplicitlyCopyable {
     readonly owner: string;
     readonly source: string;

@@ -9,6 +9,7 @@ import {
     readFileSync,
     rmSync,
     statSync,
+    symlinkSync,
     truncateSync,
     writeFileSync,
 } from "node:fs";
@@ -337,21 +338,27 @@ test("two commands at once give the same output and whole entries", async () => 
         const folder = temporaryDirectory("rust store together ");
         const app = join(folder, "app");
         project(app);
-        // The second project uses the installation above it.
+        // The second project uses the installation above it. The reader looks for the runtime below the project.
         const inner = join(app, "inner");
         for (const path of ["src", "math", "Cargo.toml", "Cargo.lock", "tsonic.json", "package.json"]) {
             cpSync(join(app, path), join(inner, path), { recursive: true });
         }
         const manifest = readFileSync(join(app, "Cargo.toml"), "utf8").replaceAll("node_modules/", "../node_modules/");
         writeFileSync(join(inner, "Cargo.toml"), manifest);
-        const runs = await Promise.all([app, inner].map(place => executeAsync(place, tool, [...args, "build"])));
+        mkdirSync(join(inner, "node_modules/@tsonic"), { recursive: true });
+        symlinkSync(join(app, "node_modules/@tsonic/rust"), join(inner, "node_modules/@tsonic/rust"), "dir");
+        const { env, starts } = recorder(folder);
+        // The variables of Cargo are inputs, so both ways to run the command have the same ones.
+        const { CARGO_BUILD_JOBS, CARGO_TARGET_DIR } = env;
+        const own = { ...env, CARGO_BUILD_JOBS, CARGO_TARGET_DIR };
+        const runs = await Promise.all([app, inner].map(place => executeAsync(place, tool, [...args, "build"], own)));
         for (const run of runs) {
             assert.equal(run.status, 0, run.stdout + run.stderr);
         }
         assert.ok(existsSync(store(app)));
-        assert.equal(existsSync(join(inner, "node_modules")), false);
+        assert.equal(existsSync(join(inner, "node_modules/.cache")), false);
         assert.deepEqual(leftovers(app), []);
-        const { env, starts } = recorder(folder);
+        starts();
         for (const place of [app, inner]) {
             commandResult([tool, ...args], place, "check", 0, env);
             assert.deepEqual(inspected(starts()), []);

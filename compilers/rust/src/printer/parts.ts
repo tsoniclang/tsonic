@@ -141,7 +141,7 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
     }
     const rest = row.rest;
     if (rest !== null && rest.fixed) {
-        if (row.named.count !== 0) {
+        if (row.named.count !== 0 && !(form.whole && rest.gap === 0)) {
             out.text(", ");
         }
         for (let slot: uint32 = 0; slot < rest.gap; slot += 1) {
@@ -153,9 +153,11 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
             out.text(binding(tree, tail));
             out.text(" @ ");
         }
-        out.text("..");
+        if (!form.whole) {
+            out.text("..");
+        }
     }
-    out.text(structure === null ? "] = " : ", .. } = ");
+    out.text(structure === null ? "] = " : form.whole ? " } = " : ", .. } = ");
     expression(out, tree, row.owner);
     if (rest !== null && rest.fixed) {
         const tail = rest.tail;

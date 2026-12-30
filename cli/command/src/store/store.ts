@@ -13,7 +13,6 @@ import {
     writeFileSync,
 } from "node:fs";
 import { dirname, join as joinPath } from "node:path";
-import { fromBytes, toBytes } from "common:text";
 import { Place, removeUnused, storeOf } from "./place";
 
 // An entry of another format is not used and is replaced.
@@ -127,7 +126,7 @@ export class Store {
     }
 
     digest(text: string): string {
-        return this.files.digest(toBytes(text));
+        return this.files.digest(text.toBytes());
     }
 
     private value(name: string): string {
