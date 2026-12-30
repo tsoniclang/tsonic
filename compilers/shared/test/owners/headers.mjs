@@ -18,6 +18,20 @@ const queries = new Map([
         "Headers.refusal",
         "const row = view.at(id); const rules = is<CallableHeader>(row) ? row.external : null; return rules === null ? null : view.rules(rules).effects.unsupported;",
     ],
+    [
+        "Headers.boundMethod",
+        `const row = view.at(declaration);
+        if (!is<CallableHeader>(row)) { return null; }
+        const receiver = view.types().parameterType(row.signature, 0);
+        const bodies = new ArrowBodies();
+        let trials = new Trials();
+        let context = new Context(bindings, view, bodies, trials, new Unit(declaration, null, null));
+        const subject = context.declared(receiver);
+        const claims = memberClaims(context, subject, bindings.nameNode(declaration), reports);
+        if (claims.count() !== 1) { return null; }
+        const member = projectMember(context, receiver, claims.at(0), required, reports);
+        return member === null ? null : member.signature;`,
+    ],
     ["Header.aggregate", "return is<ClassHeader>(view) ? view.type : null;"],
 ]);
 

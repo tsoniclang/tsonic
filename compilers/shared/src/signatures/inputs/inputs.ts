@@ -528,16 +528,17 @@ export class HeaderInputs {
             return true;
         }
         const subject = new Subject(id, defaultPart);
-        const domain = this.lookup(id, domainPart);
-        if (domain !== null) {
-            this.add(subject, new NeedHeader(bindings.nameNode(id), domain));
-        }
+        let domain = this.lookup(id, domainPart);
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const written = defaultOf(syntax, syntax.child(list, slot));
-            if (
-                written !== null &&
-                !this.collect(bindings, subject, written.position, syntax.subtreeEnd(written), reports)
-            ) {
+            if (written === null) {
+                continue;
+            }
+            if (domain !== null) {
+                this.add(subject, new NeedHeader(bindings.nameNode(id), domain));
+                domain = null;
+            }
+            if (!this.collect(bindings, subject, written.position, syntax.subtreeEnd(written), reports)) {
                 return false;
             }
         }

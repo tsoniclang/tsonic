@@ -263,6 +263,12 @@ export async function probes() {
         "ConstantAnswer",
         "Scalar",
         "Pending",
+        "ArrowBodies",
+        "Trials",
+        "Context",
+        "Unit",
+        "memberClaims",
+        "projectMember",
         "NeedHeader",
         "NeedConstant",
     ]);

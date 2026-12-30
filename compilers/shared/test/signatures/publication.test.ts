@@ -210,6 +210,7 @@ test("a delayed binder domain finishes independently of its declaration", () => 
     const { key, request, answer, term, publish, bindings, headers } = prepare(
         "class Cells<N extends comptime<Word<size>>>{}type Word<K extends comptime<uint32>>=uint32;const size:uint32=4;",
     );
+    assert.equal(headers.taskCount(), 2);
     const declaration = key(0),
         header = request(declaration);
     const domain = header.dependency();
@@ -253,7 +254,6 @@ test("a published implementation and its required signature stay specific to the
         const actual = result.implementation(head, required);
         assert.equal(actual?.position, owner + 1);
         assert.ok(actual);
-        assert.equal(result.requirement(head, required), null);
         const signature = result.at(actual)?.callable();
         assert.ok(signature);
         const self = result.types().parameterType(signature, 0);
@@ -261,8 +261,8 @@ test("a published implementation and its required signature stay specific to the
     }
 });
 
-test("a generic bound retains its substituted member signature without choosing an implementation", () => {
-    const { bindings, syntax, publish } = prepare(
+test("typing projects the bound signature from the published predicate without choosing an implementation", () => {
+    const { bindings, syntax, publish, reports } = prepare(
         "interface Compare<T>{compare(a:this,b:T):boolean;}" +
             "function test<U extends Compare<string>>(value:U):void{}",
     );
@@ -271,7 +271,8 @@ test("a generic bound retains its substituted member signature without choosing 
     const parameters = syntax.child(syntax.definition(2), 1);
     const bound = syntax.child(syntax.child(parameters, 0), 1);
     const head = syntax.constraintHead(bound);
-    const signature = result.requirement(head, required);
+    const signature = result.boundMethod(bindings, bindings.declarationAt(2), required, reports);
+    assert.equal(reports.errorCount(), 0);
     assert.ok(signature);
     assert.equal(result.implementation(head, required), null);
     const types = result.types();

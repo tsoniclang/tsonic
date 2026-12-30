@@ -17,7 +17,7 @@ import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeConformance } from "../../diagnostics/dimensions.js";
 import { issueAST05, issueEXTERNAL02, issueIMPL01, issueIMPL02 } from "../../diagnostics/codes.js";
-import { kindNominal, kindVoid } from "../../types/domains/domains.js";
+import { kindVoid } from "../../types/domains/domains.js";
 import { staticRequirement } from "../inputs/type-syntax.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import {
@@ -85,13 +85,11 @@ export class Conformance {
         this.checked = 0;
     }
 
-    answered(head: NodeId, required: DeclarationId, concrete: boolean): boolean {
+    answered(head: NodeId, required: DeclarationId): boolean {
         if (this.refused.lookup(head.position, required.position) !== null) {
             return true;
         }
-        return concrete
-            ? this.evidence.implementation(head, required) !== null
-            : this.evidence.requirement(head, required) !== null;
+        return this.evidence.implementation(head, required) !== null;
     }
 
     finished(): borrow<MemberEvidence> {
@@ -301,8 +299,8 @@ export class Witnesses {
         const syntax = bindings.syntax();
         const site = syntax.span(contract.site);
         const head = contract.head;
-        const owner = types.kind(contract.receiver).same(kindNominal) ? types.nominalOwner(contract.receiver) : null;
-        if (this.results.answered(head, required, owner !== null)) {
+        const owner = types.nominalOwner(contract.receiver);
+        if (this.results.answered(head, required)) {
             return true;
         }
         if (!reports.admitWork(chargeConformance, 1, site)) {
@@ -316,10 +314,6 @@ export class Witnesses {
         const signature = formation.substitutions.project(types, contract.environment, expected, reports, site);
         if (signature === null) {
             return !reports.stopped();
-        }
-        if (owner === null) {
-            this.results.evidence.recordRequirement(head, required, signature);
-            return true;
         }
         const operator = bindings.operatorMethod(required);
         const shared = staticRequirement(this.bindings, this.bindings.definition(required));

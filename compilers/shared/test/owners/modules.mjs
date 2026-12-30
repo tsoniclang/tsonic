@@ -1,5 +1,9 @@
 // The modules and names of the frontend that the tests of single stages use.
 export const modules = {
+    "typing/context/context.ts": "Context Unit",
+    "typing/context/trials.ts": "Trials",
+    "typing/bodies/check.ts": "ArrowBodies",
+    "typing/inputs/callee.ts": "memberClaims projectMember",
     "names/bindings/closure.ts": "Closure",
     "names/modules/discovery.ts": "Discovery",
     "names/modules/components.ts": "Components",

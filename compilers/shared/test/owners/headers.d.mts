@@ -73,7 +73,13 @@ export class Headers {
     sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean;
     requiresFinish(id: DeclarationId): boolean;
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null;
-    requirement(head: NodeId, required: DeclarationId): TypeId | null;
+    boundMethod(
+        this: mut<Headers>,
+        bindings: Bindings,
+        declaration: DeclarationId,
+        required: DeclarationId,
+        reports: mut<Reports>,
+    ): TypeId | null;
     component(type: TypeId, field: DeclarationId): TypeId | null;
 }
 export class HeaderTasks {

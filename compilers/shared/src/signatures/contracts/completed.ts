@@ -501,10 +501,6 @@ export class Headers {
         return this.members.conformance.evidence.implementation(head, required);
     }
 
-    requirement(head: NodeId, required: DeclarationId): TypeId | null {
-        return this.members.conformance.evidence.requirement(head, required);
-    }
-
     receiverAccess(id: DeclarationId): PassingMode | null {
         const header = this.at(id);
         if (is<CallableHeader>(header)) {
