@@ -59,3 +59,13 @@ export function convert(
 ): ExpressionId {
     design();
 }
+
+/** [lld] Reduce a wide sum, difference or product and keep its exact expression in Frame.exact. */
+function reduced(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] The operand of a sum or difference without its own last reduction. The outer reduction gives the same number. A product keeps the reduction of its operands. */
+function exact(frame: Frame, value: ExpressionId): ExpressionId {
+    design();
+}

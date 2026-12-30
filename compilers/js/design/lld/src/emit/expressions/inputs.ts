@@ -26,3 +26,18 @@ function privateRoot(source: Source, use: Use): BindingRef | null {
 function calm(source: Source, id: ExpressionRef): boolean {
     design();
 }
+
+/** [lld] The number of inputs with the receiver. */
+function count(node: Call<Use, Invocation>): uint32 {
+    design();
+}
+
+/** [lld] Whether the place leads through a loan. Then other names can reach it. */
+function throughLoan(use: Use): boolean {
+    design();
+}
+
+/** [lld] Whether another input lends the root for a change or takes it. With a loan in the path each such input counts. */
+function changes(source: Source, other: Use, root: BindingRef, loaned: boolean): boolean {
+    design();
+}

@@ -64,6 +64,8 @@ export class Frame {
     steps: PairIndex;
     /** [lld] Uses that a consumer takes whole, by expression position. */
     direct: PairIndex;
+    /** [lld] The wide result of an operation before its last reduction, by the position of the reduced expression. */
+    exact: PairIndex;
     /** [lld] A local whose declaration is left to the store that follows. */
     unset: BindingRef | null;
     /** [lld] Native booleans indexed by scope and flag. */
