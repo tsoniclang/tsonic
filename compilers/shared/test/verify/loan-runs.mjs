@@ -701,7 +701,9 @@ function step(context, row, state, scopes, after) {
                 ({ row: op }) => op.to != null && key(list(op.to)) === key([root]),
             );
             const history = state.trace.slice(installed + 1);
-            if (history.length) context.observe(place, history);
+            if (history.length) {
+                context.observe(place, history);
+            }
         }
     }
     if (row.kind === "choose") {
@@ -766,7 +768,9 @@ export function lendings(body, most = 4000, ruled = false, observe = null) {
         targets = new Map();
     const context = { body, finds, targets, most, ruled, observe, paths: 0, runs: 0 };
     const initial = new State(slots);
-    if (observe) initial.trace = [];
+    if (observe) {
+        initial.trace = [];
+    }
     run(context, body.operations, initial, [], () => {
         throw new Error("The body goes past its end");
     });

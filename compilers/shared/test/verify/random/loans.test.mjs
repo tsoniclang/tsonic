@@ -84,19 +84,27 @@ function impossibleCuts(body, most) {
         pins = new Map();
     lendings(body, most, true, ([root, field], history) => {
         const row = history.at(-1).row;
-        if (body.slots[root].kind !== "local") return;
+        if (body.slots[root].kind !== "local") {
+            return;
+        }
         if (row.kind === "pin" && field === undefined) {
             const blocked = pins.get(root) ?? new Set();
-            for (const { row: step } of history) blocked.add(step.id);
+            for (const { row: step } of history) {
+                blocked.add(step.id);
+            }
             pins.set(root, blocked);
         }
-        if (typeof field !== "number") return;
+        if (typeof field !== "number") {
+            return;
+        }
         const prior = reads.get(row.id);
         const candidates = new Set();
         const causes = prior?.causes ?? new Set();
         const broken = history.flatMap(step => step.broken).filter(entry => entry.root === root);
         for (const { row: step } of history) {
-            if (!prior || prior.candidates.has(step.id)) candidates.add(step.id);
+            if (!prior || prior.candidates.has(step.id)) {
+                candidates.add(step.id);
+            }
             if (broken.some(b => b.field !== field && b.at === step.id)) {
                 causes.add(step.id);
                 break;
@@ -106,8 +114,12 @@ function impossibleCuts(body, most) {
     });
     const impossible = new Set();
     for (const [use, { root, candidates, causes }] of reads) {
-        if ([...candidates].some(id => !pins.get(root)?.has(id))) continue;
-        for (const conflict of causes) impossible.add("LOAN02 " + conflict + " " + use);
+        if ([...candidates].some(id => !pins.get(root)?.has(id))) {
+            continue;
+        }
+        for (const conflict of causes) {
+            impossible.add("LOAN02 " + conflict + " " + use);
+        }
     }
     return impossible;
 }
@@ -146,7 +158,9 @@ function compare(guarded, splitting = false, most = splitting ? 200 : 4000) {
         if (found.length !== 0 && ruled.finds.length === 0) {
             const blocked = impossibleCuts(body, most);
             const unexplained = found.filter(finding => !blocked.has(finding));
-            if (unexplained.length) extra.push({ seed, extra: unexplained });
+            if (unexplained.length) {
+                extra.push({ seed, extra: unexplained });
+            }
         }
     }
     assert.deepEqual(missedPaths.slice(0, 6), [], missedPaths.length + " missed paths");
