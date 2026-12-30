@@ -127,7 +127,8 @@ export class Inference {
         }
         const previous: SubjectId | null = rowAt(this.observed, slot);
         const current = types.bounds.identify(operand);
-        const common = previous === null ? current : types.bounds.join(previous, current, subjectType(operand), false);
+        const common =
+            previous === null ? current : types.bounds.join(previous, current, subjectType(operand), false, null);
         exchangeRow<SubjectId | null>(this.observed, slot, common);
     }
 

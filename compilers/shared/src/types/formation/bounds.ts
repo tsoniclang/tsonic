@@ -208,7 +208,14 @@ export class TypeBounds {
         return null;
     }
 
-    join(this: mut<TypeBounds>, left: SubjectId, right: SubjectId, type: TypeId, both: boolean): SubjectId {
+    join(
+        this: mut<TypeBounds>,
+        left: SubjectId,
+        right: SubjectId,
+        type: TypeId,
+        both: boolean,
+        alternative: Assumption | null,
+    ): SubjectId {
         const a = this.subject(left);
         const b = this.subject(right);
         const first = subjectScope(a);
@@ -247,7 +254,7 @@ export class TypeBounds {
                 appendRow(retained, fact);
             }
         }
-        if (rowCount(retained) === 0) {
+        if (alternative === null && rowCount(retained) === 0) {
             return this.identify(base);
         }
         const scope = new Scope(rowAt(this.scopes, owner.position).owner, parent);
@@ -255,6 +262,15 @@ export class TypeBounds {
         const subject = subjectOf(local, type);
         for (let i: uint32 = 0; i < rowCount(retained); i += 1) {
             this.assume(subject, rowAt(retained, i));
+        }
+        if (alternative !== null) {
+            this.assume(subject, alternative);
+            if (!subjectType(a).same(type)) {
+                this.assume(subjectOf(local, subjectType(a)), alternative);
+            }
+            if (!subjectType(b).same(type)) {
+                this.assume(subjectOf(local, subjectType(b)), alternative);
+            }
         }
         this.seal(local);
         return this.identify(subject);

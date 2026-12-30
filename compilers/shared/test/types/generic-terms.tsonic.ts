@@ -139,9 +139,9 @@ export function joinedEvidence(): boolean {
     types.bounds.seal(b);
     const l = types.bounds.identify(left);
     const r = types.bounds.identify(right);
-    const either = types.bounds.join(l, r, x, false);
-    const both = types.bounds.join(r, l, x, true);
-    const lost = types.bounds.join(either, root, x, false);
+    const either = types.bounds.join(l, r, x, false, null);
+    const both = types.bounds.join(r, l, x, true, null);
+    const lost = types.bounds.join(either, root, x, false, null);
     const common = types.bounds.subject(either);
     const all = types.bounds.subject(both);
     return (

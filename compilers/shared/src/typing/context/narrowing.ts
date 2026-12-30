@@ -1,4 +1,11 @@
-import { type Subject, type SubjectId, subjectOf, subjectScope, subjectType } from "../../types/formation/bounds.js";
+import {
+    Assumption,
+    type Subject,
+    type SubjectId,
+    subjectOf,
+    subjectScope,
+    subjectType,
+} from "../../types/formation/bounds.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
@@ -15,7 +22,7 @@ import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Types } from "../../types/formation/formation.js";
 import { partition } from "../../types/relations/patterns.js";
 import { kindNever } from "../../types/domains/domains.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { Either, Equal, Together, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { type ExpressionId, Negation, Read, Tested, View } from "../rows/expressions.js";
 
@@ -56,7 +63,54 @@ export class Union implements Merge<Region, Subject>, Passage<Region, Subject> {
         const split = partition(this.types, left, right, this.reports, this.site);
         return split === null || this.types.kind(split.matched).same(kindNever)
             ? end
-            : this.types.bounds.join(path, end, split.matched, true);
+            : this.types.bounds.join(path, end, split.matched, true, null);
+    }
+
+    private premise(this: mut<Union>, subject: Subject): TypeId | null {
+        const count = rowCount(this.types.bounds.conditions(subject));
+        if (count === 0) {
+            const type = subjectType(subject);
+            return this.types.open(type) || this.types.memberCount(type) !== 1
+                ? null
+                : this.types.predicate(new Equal(type));
+        }
+        if (count === 1) {
+            return rowAt(this.types.bounds.conditions(subject), 0).predicate;
+        }
+        if (!this.admit(count)) {
+            return null;
+        }
+        let predicates = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            predicates.append(rowAt(this.types.bounds.conditions(subject), i).predicate);
+        }
+        const terms = this.types.list(predicates);
+        return this.types.predicate(new Together(terms));
+    }
+
+    private alternative(this: mut<Union>, left: SubjectId, right: SubjectId): Assumption | null {
+        const a = this.types.bounds.subject(left);
+        const b = this.types.bounds.subject(right);
+        if (subjectScope(a) === null && subjectScope(b) === null) {
+            return null;
+        }
+        const first = this.types.bounds.conditions(a);
+        const second = this.types.bounds.conditions(b);
+        const site: NodeId | null =
+            rowCount(first) !== 0 ? rowAt(first, 0).site : rowCount(second) !== 0 ? rowAt(second, 0).site : null;
+        if (site === null) {
+            return null;
+        }
+        const one = this.premise(a);
+        const two = this.premise(b);
+        if (one === null || two === null || one.same(two)) {
+            return null;
+        }
+        let arms = new IdList<TypeRow>();
+        arms.append(one);
+        arms.append(two);
+        const terms = this.types.list(arms);
+        return new Assumption(this.types.predicate(new Either(terms)), site);
     }
 
     merge(this: mut<Union>, _key: RegionId, left: SubjectId | null, right: SubjectId | null): SubjectId | null {
@@ -70,7 +124,11 @@ export class Union implements Merge<Region, Subject>, Passage<Region, Subject> {
         arms.append(subjectType(this.types.bounds.subject(left)));
         arms.append(subjectType(this.types.bounds.subject(right)));
         const type = this.types.union(arms, this.reports, this.site);
-        return type === null ? null : this.types.bounds.join(left, right, type, false);
+        if (type === null) {
+            return null;
+        }
+        const alternative = this.alternative(left, right);
+        return this.types.bounds.join(left, right, type, false, alternative);
     }
 }
 
