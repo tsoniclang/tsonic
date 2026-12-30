@@ -260,6 +260,11 @@ The wrapper of the entry then takes the executor as its last input, also when th
         OwnedWith::new(result, a1.clone())
     }
 
+The task of a public async entry delivers such a value in the same owner, `Task<Owned<Holder>>` or
+`Task<OwnedWith<Holder, Executor>>`. The conversion is a part of the future of the entry and allocates nothing of its own.
+A task that stands inside a value already has its slot and its end. Its payload arrives plain, and the caller puts it into an
+owner. The entry could change that only with a second slot and a second allocation.
+
 A caller that takes the value out with `transfer` takes over its release. A task inside still ends itself when it is dropped.
 The adapter validates the required caller context before transferring an input, even
 for the first poll of an async entry. Until then the caller's wrapper
