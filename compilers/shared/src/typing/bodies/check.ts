@@ -42,8 +42,7 @@ import {
 import { kindVoid } from "../../types/domains/domains.js";
 import { ownedPassing, PassingMode } from "../../types/rows/type-rows.js";
 import { appendRow } from "../../platform/list.js";
-import { projectedWrite } from "../statements/projected.js";
-import { assign, declare } from "../statements/assignment.js";
+import { WriteSite, declare } from "../statements/assignment.js";
 import { Round } from "../context/attempt.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { term } from "../places/findings.js";
@@ -74,7 +73,6 @@ import { elementType, ownInputs, refuse, suspension, YieldSite } from "../resour
 import {
     type Action,
     asks,
-    assigned,
     type Combine,
     Branch,
     type SwitchChoice,
@@ -630,24 +628,17 @@ class Checker {
             throw new Error("Expected a statement");
         }
         const source = data.expression.of(node);
-        const access = acknowledgedWrite(context, source);
-        const write = access ?? source;
-        const value = context.bindings.syntax().production(write);
+        const write = new WriteSite(source, acknowledgedWrite(context, source));
+        const value = context.bindings.syntax().production(write.node);
         if (is<Assignment>(value)) {
-            if (hasParts(context.bindings.syntax(), value.target.of(write))) {
-                return distribute(context, this.rows, write, value, reports);
+            if (hasParts(context.bindings.syntax(), value.target.of(write.node))) {
+                return distribute(context, this.rows, write.node, value, reports);
             }
-            let action: Store | Settling | Update | Extend | Combine | null;
             if (settles(value.operator)) {
-                action = settle(context, this.rows, write, value, reports);
-            } else {
-                action = assign(context, this.rows, write, value, reports);
+                const action = settle(context, this.rows, write.node, value, reports);
+                return action === null ? null : write.check(context, this.rows, action, reports);
             }
-            if (access !== null && action !== null) {
-                const target = assigned(action);
-                this.rows.acknowledge(target);
-            }
-            return action === null ? null : projectedWrite(context, this.rows, write, action, reports);
+            return write.check(context, this.rows, value, reports);
         }
         const id = checkExpression(context, this.rows, new Request(source, null, false), reports);
         return id === null ? null : new Evaluation(id);

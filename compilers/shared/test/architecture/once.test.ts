@@ -72,6 +72,8 @@ const decisions = {
         "Intact.after",
     ],
     cannotBeGenerated: [
+        // Generated functions add no module constants. A local quote is checked in its own body.
+        "moduleQuotes",
         // only classes, interfaces, their members and aliases
         "typeOrder",
         "declareContents",

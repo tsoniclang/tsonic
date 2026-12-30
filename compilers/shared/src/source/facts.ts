@@ -779,6 +779,19 @@ export function fits(subject: Subject, fact: Fact): boolean {
     );
 }
 
+function acceptsNamed(value: string): Accepts | null {
+    if (value === "kernel") {
+        return new Accepts(false, false, true);
+    }
+    if (value === "native") {
+        return new Accepts(true, false, false);
+    }
+    if (value === "passes") {
+        return new Accepts(true, true, false);
+    }
+    return value === "no" ? new Accepts(false, false, false) : null;
+}
+
 // The facts with one closed value. Null for a name or a value that is not known.
 export function factNamed(name: string, value: string): Fact | null {
     if (name === "region") {
@@ -844,16 +857,7 @@ export function factNamed(name: string, value: string): Fact | null {
         return validLabel(value) ? new DeviceFact(name, value) : null;
     }
     if (name === "accepts") {
-        if (value === "kernel") {
-            return new Accepts(false, false, true);
-        }
-        if (value === "native") {
-            return new Accepts(true, false, false);
-        }
-        if (value === "passes") {
-            return new Accepts(true, true, false);
-        }
-        return value === "no" ? new Accepts(false, false, false) : null;
+        return acceptsNamed(value);
     }
     if (name === "escapes") {
         return value === "result" ? new Escapes(true) : value === "no" ? new Escapes(false) : null;

@@ -37,7 +37,17 @@ import { Grant } from "../places/transfers.js";
 import { resolvedType } from "../inputs/static.js";
 import { uncertain } from "../branches/releases.js";
 import { checkExpression, sizes } from "../expressions/spine.js";
-import { type Combine, Declaration, type Sequence, Store, type Extend, type Update } from "../rows/statements.js";
+import {
+    type Combine,
+    Declaration,
+    type Sequence,
+    assigned,
+    Settling,
+    Store,
+    type Extend,
+    type Update,
+} from "../rows/statements.js";
+import { projectedWrite } from "./projected.js";
 import { compound, CompoundWrite } from "./updates.js";
 
 export function declare(
@@ -212,7 +222,35 @@ export class Destined implements ImplicitlyCopyable {
     }
 }
 
-export function assign(
+export class WriteSite implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    private readonly acknowledged: boolean;
+
+    constructor(source: NodeId, acknowledged: NodeId | null) {
+        this.node = acknowledged ?? source;
+        this.acknowledged = acknowledged !== null;
+    }
+
+    check(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        data: Assignment | Settling,
+        reports: mut<Reports>,
+    ): Store | Settling | Update | Extend | Combine | Sequence | null {
+        const action: Store | Settling | Update | Extend | Combine | null = is<Settling>(data)
+            ? data
+            : assign(context, rows, this.node, data, reports);
+        if (action === null) {
+            return null;
+        }
+        if (this.acknowledged) {
+            rows.acknowledge(assigned(action));
+        }
+        return projectedWrite(context, rows, this.node, action, reports);
+    }
+}
+
+function assign(
     context: mut<Context>,
     rows: mut<TypedRows>,
     node: NodeId,
