@@ -46,7 +46,7 @@ independently by [part 3](03-loans-and-releases.md). A by-value struct copy at m
 the old obligation. Clear stale references where retention matters. Only a source copy creates an additional owner. A returned loan denotes the original location through every call.
 
 Use distinct instance and closure keys. Place each closure with its owning instance, including nested closures. Use the indirect type's
-access and result contract. Use ordinary delegates for matching callables. A required closed dispatcher uses only selected suppliers, including constants and host adapters.
+access and result contract. Use ordinary delegates for matching callables. A required closed dispatcher uses the complete supplier sets from shared dispatch, including constants, host adapters and converted values. A widened interface keeps its original delivery tag. Dispatch that tag by the requirement slot of the receiving view.
 An impossible identity signals a compiler invariant failure. A known target still consumes the prepared inputs once.
 
 Before building a call, use Callable.known or the closed alternatives of the selected program, including adapters, environments and deliveries.

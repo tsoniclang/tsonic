@@ -315,6 +315,16 @@ export function callablePairs(selection: Selection): List<uint32> {
     return move(pairs);
 }
 
+export function deliveryLinks(selection: Selection): List<uint32> {
+    const dispatch: borrow<Dispatch> = selection.facts.dispatch;
+    let links = createList<uint32>();
+    for (let i: uint32 = 0; i < dispatch.deliveryCount(); i += 1) {
+        appendRow(links, dispatch.deliveryId(i).position);
+        appendRow(links, dispatch.deliveryType(i).position);
+    }
+    return move(links);
+}
+
 export function interfacePairs(selection: Selection): List<uint32> {
     const dispatch: borrow<Dispatch> = selection.facts.dispatch;
     let pairs = createList<uint32>();

@@ -1,9 +1,8 @@
 import type { Dispatch } from "@program/targets/selection/dispatch";
-import type { Facts } from "@program/targets/selection/facts";
 import { kindCallable, kindInterface } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
-import type { DeliveryKey, ExternalKey } from "@core/storage/key";
+import type { ExternalKey } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
@@ -27,8 +26,7 @@ export class Alternatives {
         this.functions = new Map<uint32, Set<uint32>>();
         this.suppliers = new Map<uint32, Set<uint32>>();
         this.deliveries = new Map<uint32, Set<uint32>>();
-        const facts: borrow<Facts> = selected.facts;
-        const dispatch: borrow<Dispatch> = facts.dispatch;
+        const dispatch: borrow<Dispatch> = selected.facts.dispatch;
         for (let i: uint32 = 0; i < dispatch.count(); i += 1) {
             const link = dispatch.callable(i);
             if (link === null) {
@@ -48,15 +46,12 @@ export class Alternatives {
                 }
             }
         }
-        for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
-            const id = new Id<DeliveryKey>(i);
-            if (facts.index.delivery(id)) {
-                const seen = program.delivery(id).seen.position;
-                if (!this.deliveries.containsKey(seen)) {
-                    this.deliveries.set(seen, new Set<uint32>());
-                }
-                this.deliveries[seen].insert(i);
+        for (let i: uint32 = 0; i < dispatch.deliveryCount(); i += 1) {
+            const seen = dispatch.deliveryType(i).position;
+            if (!this.deliveries.containsKey(seen)) {
+                this.deliveries.set(seen, new Set<uint32>());
             }
+            this.deliveries[seen].insert(dispatch.deliveryId(i).position);
         }
     }
 

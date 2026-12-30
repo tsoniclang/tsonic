@@ -314,7 +314,9 @@ const fields = new Map([
     ["Disposition", words("")],
     [
         "Dispatch",
-        words("count callable callableCount supplierType seenType interfaceCount interfaceSupplier interfaceSeen"),
+        words(
+            "count callable callableCount supplierType seenType deliveryCount deliveryId deliveryType interfaceCount interfaceSupplier interfaceSeen",
+        ),
     ],
     ["CallableLink", words("type supplier")],
     ["Supply", words("at repeated")],

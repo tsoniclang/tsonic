@@ -8,7 +8,7 @@ export function descriptorConversion(program: Program, from: TypeId, to: TypeId)
     design();
 }
 
-/** [lld] Read each Dispatch.callable(link) once. Use the supplied type and distinguish a body number from an external id. Ignore a non-callable link. Never invert dispatch nodes. */
+/** [lld] Read each Dispatch.callable(link) once. Use the supplied type and distinguish a body number from an external id. Ignore a non-callable link. Index each deliveryId by its receiving deliveryType, including converted views. Never invert dispatch nodes or reconstruct conversion paths. */
 export class Alternatives {
     readonly selected: borrow<Selection, selected>;
     consuming: Set<uint32>;
