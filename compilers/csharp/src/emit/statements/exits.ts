@@ -362,7 +362,7 @@ export function writeFallthrough(frame: mut<Frame>, source: Source, id: Statemen
         completeAt(frame, source, event.point);
         return;
     }
-    const departed = frame.routine.departs(frame.routine.current);
+    const departed = frame.routine.blocks[frame.routine.current].departs;
     const groups = source.cleanup.nativeGroups(event);
     for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
         const group = rowAt(groups, i);

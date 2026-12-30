@@ -283,6 +283,19 @@ export function main(): void { console.log("client"); }`,
     assert.equal(result.code, 0);
     assert.equal(result.output, "client\n");
     assert.equal(result.errors, "");
+    const output = join(folder, "out/csharp");
+    const manifest = JSON.parse(readFileSync(join(output, "manifest.json"), "utf8"));
+    const units = manifest.files.filter(file => file.endsWith(".cs"));
+    assert.ok(units.some(file => file.startsWith("generated/")));
+    for (const file of units) {
+        assert.doesNotMatch(file, /(?:^|\/)(?:Broker|Registry|Executor|Execution|Outcome|Registration)\.cs$/);
+        const source = readFileSync(join(output, file), "utf8");
+        assert.doesNotMatch(
+            source,
+            /\b(?:class|struct|record)\s+@?(?:Broker|Registry|Executor|Execution|Registration)\b/,
+            file,
+        );
+    }
     const [command, ...args] = result.command;
     assert.equal(execFileSync(command, args, { cwd: folder, timeout: 15000, encoding: "utf8" }), result.output);
 });

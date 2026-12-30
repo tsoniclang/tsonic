@@ -210,10 +210,18 @@ export class MachineUnit {
 export class Syntax {
     readonly parts: string[];
     readonly children: uint32[];
+    projection: boolean;
     constructor(parts: owned<string[]>, children: owned<uint32[]>) {
+        this.projection = false;
         this.parts = move(parts);
         this.children = move(children);
     }
+}
+
+export function placeStep(parts: owned<string[]>, children: owned<uint32[]>): Syntax {
+    let step = new Syntax(move(parts), move(children));
+    step.projection = true;
+    return move(step);
 }
 
 export class FieldAccess {

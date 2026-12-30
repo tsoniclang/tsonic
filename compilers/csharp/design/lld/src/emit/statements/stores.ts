@@ -5,7 +5,7 @@ import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 import type { Point } from "@core/bodies/structure";
 
-/** [lld] Build one installation. Pass it to Outcomes.replacement when present, including on a failing old end. Otherwise install directly. Preserve source and destination once before selecting a group. Each arm uses its own replacement and installation rows. Record signalReplacement at the installation or its cleanup entry. Report a separate completed edge only if supplied. An unreachable replacement has no installation and no emitted signal. */
+/** [lld] Build one installation. Pass it to Outcomes.replacement when present, including on a failing old end. Otherwise install directly. Preserve source and destination once before selecting a group. Each arm uses its own replacement and installation rows. Record signalReplacement at the installation or its cleanup entry. Report a separate completed edge only if supplied. An unreachable replacement has no installation and no emitted signal. A straight replacement that ends one platform owner without a hook and then installs the new owner in that same place may use Place.Exchange on the evaluated location. Complete the installation and end the displaced owner. A throwing Dispose then unwinds with the new owner installed. Keep guards, hooks and explicit failure paths on the supplied cleanup plan. */
 export function replace(
     frame: mut<Frame>,
     source: Source,

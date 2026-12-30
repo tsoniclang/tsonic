@@ -1,3 +1,4 @@
+import type { TypeId } from "@types/rows/type-rows";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Location, Use } from "@program/targets/control/events";
@@ -5,6 +6,11 @@ import { design } from "../../../design.js";
 
 /** [lld] Choose the original local or backing, then call projection once per component of the saved path. SelectOnly never reads the occupant. Carry the root binding or module constant type along the selected path. Each component supplies the type for the following projection. */
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
+    design();
+}
+
+/** [lld] Deliver an observed argument to the selected formal. Supply the whole descriptor to a sum, project a single member for its own type, and materialize an independent read only where required. */
+export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: TypeId, value: uint32): uint32 {
     design();
 }
 
@@ -46,7 +52,7 @@ export function requireLocation(frame: mut<Frame>, source: Source, use: Use): vo
     design();
 }
 
-/** [lld] Use the existing loan or the selected backing for an already evaluated operand. Stabilize its owning slot when necessary. Snapshot only an independent value. The access to a cell or a block gives a reference and no place. Project it again at each use of the loan, because a copy would lose every later change. Never recreate a loan from lifetime evidence alone. */
+/** [lld] Use the existing loan or the selected backing for an already evaluated operand. Stabilize its owning slot when necessary. Snapshot only an independent value. For a stored read from a coalescing choice with a temporary value on the left, snapshot the selected result. A reference conditional over two genuine places retains the selected backing. The access to a cell or a block gives a reference and no place. Project it again at each use of the loan, because a copy would lose every later change. Never recreate a loan from lifetime evidence alone. */
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }

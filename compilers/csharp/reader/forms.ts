@@ -104,7 +104,7 @@ export function taskProjection(name: string): boolean {
 }
 
 function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings): Form {
-    if (type.parameter) {
+    if (type.parameter()) {
         return new Form(type.name, "handle", true);
     }
     const name = type.name;

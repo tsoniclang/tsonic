@@ -1,3 +1,6 @@
+import { type Work, Action, Arrive, EndValue, Install, StepRef } from "@program/targets/control/cleanup";
+import type { EntryKey } from "@program/targets/control/events";
+import { platformOwner } from "../../layout/class.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type Store, type Update, Destructure } from "@core/bodies/statements";
@@ -15,6 +18,46 @@ import { extentOf, elementOf } from "../values/array.js";
 import { collectTail, appendTail } from "./iteration.js";
 import { growList, onlyInstalls } from "../values/growth.js";
 import { deliverValue } from "../values/union.js";
+
+// The CLR can throw from Dispose even when there is no source hook.
+// Only combine a straight end and its installation, without any intervening work.
+function exchangesOwner(source: Source, replacement: EntryKey, node: Store<Use> | Update<Use>): boolean {
+    const entry = rowAt(source.cleanup.entries, replacement.position);
+    const start = entry.start;
+    if (
+        !is<StepRef>(start) ||
+        !is<Arrive>(entry.success) ||
+        entry.install === null ||
+        rowCount(entry.sample) !== 0 ||
+        rowCount(entry.changes) !== 0
+    ) {
+        return false;
+    }
+    const step = rowAt(rowAt(source.cleanup.generals, start.plan.position).steps, start.position);
+    if (!is<Action>(step) || step.failure !== null || rowCount(step.before) !== 0) {
+        return false;
+    }
+    const end: borrow<Work> = step.work;
+    const next = step.success;
+    if (
+        !is<EndValue>(end) ||
+        end.hook !== null ||
+        next === null ||
+        !end.type.same(source.body.expression(node.place.expression).type) ||
+        !platformOwner(source.program, end.type)
+    ) {
+        return false;
+    }
+    const last = rowAt(rowAt(source.cleanup.generals, next.plan.position).steps, next.position);
+    return (
+        is<Action>(last) &&
+        is<Install>(last.work) &&
+        last.work.entry.position === replacement.position &&
+        last.success === null &&
+        last.failure === null &&
+        rowCount(last.before) === 0
+    );
+}
 
 export function replace(
     frame: mut<Frame>,
@@ -47,6 +90,18 @@ export function replace(
             const entry = rowAt(source.cleanup.entries, replacement.position);
             if (onlyInstalls(source, replacement)) {
                 install(frame, source, node.install, location, prepared);
+            } else if (exchangesOwner(source, replacement, node)) {
+                frame.requests.runtime.place = true;
+                const outer = frame.type;
+                frame.type = frame.routine.expressionTypes[prepared];
+                const swap = frame.add(
+                    new Syntax(["global::Tsonic.Runtime.Place.Exchange(ref ", ", ", ")"], [location, prepared]),
+                );
+                const old = frame.keep(swap);
+                frame.type = outer;
+                completeAt(frame, source, node.install);
+                const close = frame.add(new Syntax(["", ".End()"], [old]));
+                frame.emit(new NativeEvaluate(close));
             } else {
                 const held = count > 1 ? prepared : frame.keep(prepared);
                 if (entry.install !== null) {

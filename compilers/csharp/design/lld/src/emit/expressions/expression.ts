@@ -26,7 +26,7 @@ import type {
     FieldGroup,
     Initializer,
 } from "@core/bodies/expressions";
-import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
+import type { Forward, Invocation } from "@program/targets/control/bodies";
 import type { TypeId } from "@types/rows/type-rows";
 
 /** [lld] Read body.expression once at this position. Return the native expression index, retaining addressability. Dispatch using its kind, passing kernel to the relevant forms. For a conditional operation, keep its result before a nonempty normal join. The arm writer has already made the predicate decision. Preserve by reference when required. */
@@ -147,14 +147,8 @@ export function writeFunctionValue(
     design();
 }
 
-/** [lld] Visit callee, receiver and inputs in order. Preserve each child failure, then handoff and invoke with the supplied kernel choice. A stopping input cancels all later arguments and the call itself. Evaluate each reached input exactly once and preserve the prefix before the one that stops. */
-export function writeCall(
-    frame: mut<Frame>,
-    source: Source,
-    id: ExpressionRef,
-    node: Call<Use, Invocation>,
-    kernel: Forward | Submissions | null,
-): uint32 {
+/** [lld] Visit callee, receiver and inputs in order. Preserve each child failure, then handoff and invoke with the supplied kernel choice. Protect a narrower owned result in its selected type before widening on success. A stopping input cancels all later arguments and the call itself. Evaluate each reached input exactly once and preserve the prefix before the one that stops. */
+export function writeCall(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Call<Use, Invocation>): uint32 {
     design();
 }
 
@@ -173,7 +167,7 @@ export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: T
     design();
 }
 
-/** [lld] Evaluate the argument at its source position and use the selected parameter representation. For a known callable selected as a direct lexical function, read the actual selected formal just as for an instance. Pass a stored address if the closure body requires one. Indirect function values keep the ordinary delegate ABI. Resolve the selected formal before deciding whether an owned argument can go straight to the parameter. A constant or owned temporary for a retained read goes into fresh storage. An ordinary value argument still takes its destination conversion. */
+/** [lld] Evaluate the argument at its source position and use the selected parameter representation. A lent sum supplied to a single member delivers that member. For a known callable selected as a direct lexical function, read the actual selected formal just as for an instance. Pass a stored address if the closure body requires one. Indirect function values keep the ordinary delegate ABI. Resolve the selected formal before deciding whether an owned argument can go straight to the parameter. A constant or owned temporary for a retained read goes into fresh storage. An ordinary value argument still takes its destination conversion. */
 export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, index: uint32): uint32 {
     design();
 }

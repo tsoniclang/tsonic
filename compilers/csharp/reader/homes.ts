@@ -10,7 +10,7 @@ import { Spellings } from "./packages/identity";
 // LLD 11 §4. The signature decoder distinguishes the class parameters
 // T0, T1 ... from method parameters. A result may contain several of them.
 function delivered(type: Type, pending: mut<Set<string>>): void {
-    if (type.parameter) {
+    if (type.parameter()) {
         pending.insert(type.name);
     }
     for (const part of type.args) {

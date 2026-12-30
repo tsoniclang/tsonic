@@ -17,6 +17,7 @@ import {
     TextCall,
     MachineUnit,
     CollectionCall,
+    placeStep,
     Syntax,
 } from "../../tree/expression.js";
 import type { Layout } from "../../layout/layout.js";
@@ -130,9 +131,6 @@ export class Frame {
     value(this: mut<Frame>, expression: owned<Expression>, site: Line): uint32 {
         const index = this.routine.expressions.len();
         this.requests.record(expression, this.site, this.type.address && this.type.refReturn.isEmpty());
-        if (is<Invoke>(expression) && expression.native) {
-            this.routine.nativeCalls.push(index);
-        }
         this.routine.expressions.push(move(expression));
         this.routine.expressionSites.push(site);
         this.routine.expressionTypes.push(this.type);
@@ -286,8 +284,14 @@ export function finishNever(frame: mut<Frame>, value: uint32): void {
 // A range of raw memory that stays in its statement, or in a local that is a ref struct, needs no memory manager.
 export function callOnly(frame: mut<Frame>, value: uint32): void {
     let row: mut<Expression> = frame.routine.expressions[value];
-    if (is<Invoke>(row)) {
+    if (is<Invoke>(row) && row.native && !row.callOnly) {
         row.callOnly = true;
+        const method = row.method;
+        const count = frame.requests.retained.get(method);
+        if (count === null || count === 0) {
+            throw new Error("Missing native use for a call-local range");
+        }
+        frame.requests.retained.set(method, count - 1);
     }
 }
 
@@ -301,7 +305,7 @@ export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     const outer = frame.type;
     frame.type = type;
     frame.type.address = false;
-    const result = frame.add(new Syntax(["", ".Value"], [value]));
+    const result = frame.add(placeStep(["", ".Value"], [value]));
     frame.type = outer;
     return result;
 }

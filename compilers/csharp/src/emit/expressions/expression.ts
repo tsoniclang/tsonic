@@ -53,7 +53,6 @@ import {
     Proven,
     TestOnly,
     MeasuredLength,
-    CopyValue,
     Lend,
     SelectOnly,
 } from "@program/targets/control/events";
@@ -99,8 +98,8 @@ import { extentOf, elementOf, beginAggregate, array, sliceOf } from "../values/a
 import { conversion, binaryNumber, unaryNumber } from "../values/number.js";
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
-import { If, Declare, Assign, Evaluate, Try, Raise } from "../../tree/statement.js";
-import { addressable, requireLocation, storedLocation } from "./places.js";
+import { If, Declare, Assign, Evaluate, Try } from "../../tree/statement.js";
+import { addressable, requireLocation, storedLocation, inputPlace } from "./places.js";
 import { installField, appendRange, stageGroup, groupValue } from "./construction.js";
 import { joinText } from "../values/text.js";
 import { growsList, growsText, growText } from "../values/growth.js";
@@ -164,7 +163,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     } else if (is<FunctionValue<Use>>(node)) {
         value = writeFunctionValue(frame, source, id, node, is<Forward>(kernel) ? kernel : null);
     } else if (is<Call<Use, Invocation>>(node)) {
-        value = writeCall(frame, source, id, node, kernel);
+        value = writeCall(frame, source, id, node);
     } else if (is<Start<Use>>(node)) {
         value = writeStart(frame, source, id, node);
     } else if (is<Wait<Use, Suspension>>(node)) {
@@ -584,13 +583,7 @@ export function writeFunctionValue(
     return finishValue(frame, source, node.complete, value, "");
 }
 
-export function writeCall(
-    frame: mut<Frame>,
-    source: Source,
-    id: ExpressionRef,
-    node: Call<Use, Invocation>,
-    kernel: Forward | Submissions | null,
-): uint32 {
+export function writeCall(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Call<Use, Invocation>): uint32 {
     let values: uint32[] = [];
     const callee: borrow<Use | null> = node.callee;
     const receiver: borrow<Use | null> = node.receiver;
@@ -629,7 +622,7 @@ export function writeCall(
         }
     }
     handoff(frame, source, node, values);
-    return invoke(frame, source, node, values, kernel);
+    return invoke(frame, source, node, values, id);
 }
 
 export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Start<Use>): uint32 {
@@ -768,23 +761,7 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         return writeInto(frame, source, use, type);
     }
     const value = writeUse(frame, source, use);
-    if (use.mode.read() && tagged(source.program, type)) {
-        return unionRead(frame, source, use, value);
-    }
-    const native = frame.routine.expressionTypes[value];
-    if (
-        use.save === null &&
-        use.mode.read() &&
-        is<CopyValue>(use.access) &&
-        use.place !== null &&
-        !native.scalar &&
-        !native.view &&
-        !native.borrowed &&
-        !(native.storage() && native.copyMethod())
-    ) {
-        return frame.keep(value);
-    }
-    return value;
+    return inputPlace(frame, source, use, type, value);
 }
 
 export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
