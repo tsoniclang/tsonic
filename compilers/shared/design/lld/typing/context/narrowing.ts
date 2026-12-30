@@ -61,9 +61,9 @@ export function forked(mark: uint32): Fork {
 }
 
 export class StaticFact implements ImplicitlyCopyable {
-    readonly term: TypeId | null;
+    readonly term: SubjectId | null;
 
-    constructor(term: TypeId | null) {
+    constructor(term: SubjectId | null) {
         design();
     }
 }
@@ -110,7 +110,7 @@ export class Narrowing {
         design();
     }
 
-    doubt(this: mut<Narrowing>, rows: mut<TypedRows>, never: TypeId): void {
+    doubt(this: mut<Narrowing>, rows: mut<TypedRows>, never: SubjectId): void {
         design();
     }
 
@@ -118,7 +118,14 @@ export class Narrowing {
         design();
     }
 
-    exclusive(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+    exclusive(
+        this: mut<Narrowing>,
+        types: Types,
+        rows: mut<TypedRows>,
+        id: ExpressionId,
+        site: Span,
+        reports: mut<Reports>,
+    ): void {
         design();
     }
 

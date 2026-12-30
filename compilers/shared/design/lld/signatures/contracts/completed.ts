@@ -1,3 +1,4 @@
+import type { ScopeId } from "../../types/formation/bounds.js";
 /** [lld]
  * Data and work: Queries over completed headers, instance formation and completion of prepared body types
  * Excludes: Building declaration records
@@ -232,6 +233,10 @@ export class Headers {
         design();
     }
     // [lld] Resolve lexical assumptions at a use, preserving an explicit inner proof scope.
+    scopeAt(bindings: Bindings, site: NodeId): ScopeId | null {
+        design();
+    }
+
     subjectAt(bindings: Bindings, site: NodeId, subject: Subject): Subject {
         design();
     }
