@@ -301,3 +301,7 @@ Do not inspect the following operation to construct an address at the check. A s
 A text made of parts reads its parts. Pass each part as it stands, never as `part.copy()`. The same holds for each operand that an operation only reads. A comparison with a union reads it through `ref` and does not copy it. A module constant is lent, and copied only where the program needs an owner.
 
 An owned rest of an object or an array contains only the parts that no other name took. A part without a name is ended when it has something to end, and otherwise left out.
+
+### Positions in packed arrays
+
+The runtime counts packed elements with the native `Int`. An index of another width is converted at this call, after its bounds check.

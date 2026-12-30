@@ -21,6 +21,7 @@ import type { Block } from "../../tree/block.js";
 import type { Home } from "./bindings.js";
 import type { PassingMode } from "@types/rows/type-rows";
 import type { HeldArms } from "./arms.js";
+import type { SeparatedFields } from "./separated.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
 import { type Expression } from "../../tree/expression.js";
@@ -87,6 +88,8 @@ export class Frame {
     routes: List<FinalizerRoute>;
     /** [lld] The arms that changing loans of this routine hold. Read by expressions/expression to end those of a call. */
     arms: HeldArms;
+    /** [lld] The fields that have left their holder in the open blocks. */
+    separated: SeparatedFields;
     /** [lld] Receiver for the selected capture environment. */
     environment: Id<Binding> | null;
     /** [lld] Contiguous native names and unsealed output, partitioned by lexical block. */
@@ -173,6 +176,12 @@ export class Frame {
 
     /** [lld] Complete the operand before a selected point. A child requiring an address inside the future stays there. */
     crossValue(this: mut<Frame>, at: Point | null, value: ExpressionId, inPlace: boolean): ExpressionId {
+        design();
+    }
+
+    /** [lld] Whether an expression formed since the last statement has an effect and reads this local. Asked by
+     * expressions/separate, because a statement would run before that expression. */
+    pendingEffect(root: BindingRef): boolean {
         design();
     }
 

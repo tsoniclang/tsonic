@@ -450,3 +450,23 @@ empty and non-ASCII text, the decimal exponent limits and both builds
 of the acknowledged index. Compare output, error site, release order
 and live owners under §11. A removed spelling with the same unchecked
 operation behind another name still fails the inventory.
+
+### Separated fields
+
+Event.separations names fields that a Rust writer takes out of a holder before a conflicting access. On Mojo the loan in a field carries no origin that excludes the other fields, so the fields stay where they are and are read there. The event writes nothing.
+
+### The receiver of a changing call
+
+A saved changing loan of a local whose place needs no evaluation is a reference: `ref t = batch`. A named pointer keeps the owner alive up to its last possible use, and the planned release of the owner then has no value to consume.
+
+### A call that never returns
+
+A native call with the result type never gives Mojo no end of the way. When something has been moved out before it, Mojo would ask for the missing value at the end of the function. A statement whose expression has the type never is followed by `unreached()`.
+
+### The parts of a construction that can still fail
+
+A part of an object is ended when a later part fails. Such a part gets its name when it is evaluated, and the object takes it from that name. The end of the unfinished object uses the same name. A part that no end can reach stays inside of the constructor call.
+
+### The first value of a place in a frame
+
+Whether a field of a frame is occupied comes from Event.frameOccupancy and InstallValue.frameOccupancy of selectWithFrameStorage. An occupied field is replaced, a vacant field is filled, and a guard decides at run time. The writer does not conclude the answer from the mode of a binding.

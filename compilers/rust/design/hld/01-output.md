@@ -34,12 +34,14 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           expression.ts           Typed expression recursion and the consumption of each operand at its use.
           places.ts               Prepared Rust lvalues and observations.
           results.ts              Results of statements and arms that reach no value.
+          separate.ts             The names of the fields that leave a holder at an event.
         frame/
           arms.ts                 The match that lends several parts of one arm.
           bindings.ts             Native homes for the selected declarations, implicit inputs and storage obligations.
           events.ts               Direct phase and context reads in the current activation.
           frame.ts                The native routine, current block and named joins under construction.
           link.ts                 The Rust output under construction and its immutable module inputs.
+          separated.ts            The fields that have left their holder in the open blocks.
           source.ts               The body read for one admitted host body.
         operations/
           job.ts                  The selected native job adapter.

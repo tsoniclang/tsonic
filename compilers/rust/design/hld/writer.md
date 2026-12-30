@@ -61,6 +61,42 @@ For a captured binding, homes receives the environment binding before allocating
 
 Use one native home for the assembled receiver, declared outside the statement that first assigns it. Route subsequent accesses to that home. The assembly point comes from the active outcome. A sibling arm starts with its own incoming homes. Reuse the receiver for return and cleanup. Record the actual field home as the destination of an initial write, including when a second write precedes completion. Use the selected incoming state for a join that can have both representations.
 
+### Separated fields
+
+Shared accepts a use of the backing of a loan while another field of the holder is still read later. Event.separations then names the fields that leave the holder before this access, and Use.separated names the event that took the field a later use reads.
+
+    let holder = new Holder(row[1], 7);
+    print(row[0]);
+    print(holder.key);
+
+    let holder = Holder::new(&mut row[1], 7);
+    let key = holder.key;
+    print(row[0]);
+    print(key);
+
+frame/separated.ts keeps one row for each field with its root, position, native name and event. A row holds for the native block that declares the name. expressions/separate.ts writes the declarations at the first operation of the event, in the order of the list, once. A read or a write below the field starts at the native name. A store of the whole root hides the rows of that root. The end of the root as a whole ends each field that has an end of its own, in reverse order of the fields, and starts at the native name for a separated one. A root without such a field needs no statement.
+
+A name can be written only as a statement. When the value of the event has already been formed and its effect reads the same root, the value gets a name first. A use with Use.separated and no row, a holder kept in an Option, a receiver under construction and two fields whose ends can fail are errors of the writer. None of them may fall back to the holder.
+
+### Unions at a delivery
+
+The form of a value comes from its own type and access, never from the consumer.
+
+| Given | Wanted | Text |
+|---|---|---|
+| Union lent, consumer reads one arm | the arm | The payload of that arm out of the loan |
+| Result of a call whose signature names a wider or narrower union | the type of the expression | The arms of the result, converted once after the failure check |
+| Place reached through a loan | an owned union | The arms are copied out of the loan enum |
+| Owned place of a reference type | `Option<&T>` or a loan enum | `Some(&place)` |
+
+### Choices with one possible arm
+
+When a comptime test excludes one arm of a conditional expression, only the selected arm is written. Its statements stand in the current block. The test is written only for its effect.
+
+### Values that nothing reads
+
+`observed;` on a loan has no effect and no owner to end. It is written as `let _ = *observed;`. A part of a decomposition that nothing reads keeps its authored name, because the name decides when the part ends. The `let` carries `#[allow(unused_variables)]`. A function type that is stored and never called keeps the variant for the stored value with `#[allow(dead_code)]`.
+
 ### Checking emitted outcomes
 
 Follow [Checking emitted outcomes](../../../shared/design/hld/writers.md#checking-emitted-outcomes). Open body.emission(cleanup) with the same projected cleanup used by the writer. After writing the block and before accepting the routine, check the record, also for a task, a sequence, an arrow or a selected device routine. Never mark a signal during selection, preflight, inlining tests, lookup or cleanup comparison. A failed check is an error in the writer. There is no second emission attempt.
