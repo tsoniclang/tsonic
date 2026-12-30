@@ -22,7 +22,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
-import type { Splits } from "../slots/split.js";
+import type { Splits } from "../../selection/splits.js";
 import type { Home } from "./bindings.js";
 import type { ClosureId } from "@core/storage/key";
 import { wildcard } from "../types/typing.js";

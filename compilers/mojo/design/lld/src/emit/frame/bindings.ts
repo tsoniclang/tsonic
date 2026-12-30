@@ -102,3 +102,8 @@ function markCrossed(link: mut<Link>, body: SelectedBody, way: Outcome | null, m
 export function fieldForm(link: mut<Link>, row: Binding, home: Home): Id<Type> {
     design();
 }
+
+/** [lld] An operand that takes over a direct arrow gets the home of an arrow: the type of the captures, with its own field, end and guard. */
+export function adoptArrow(link: mut<Link>, arrow: ClosureId, storage: mut<List<Home>>, position: uint32): void {
+    design();
+}

@@ -64,6 +64,16 @@ export function directCallee(reading: Reading, frame: Frame, call: Call<Use, Inv
     design();
 }
 
+/** [lld] The place of the captures of a direct arrow, for a call that lends them. A call that takes them over gets null: the operand of the callee adopts the arrow, and the caller writes the use. */
+export function directCaptures(
+    reading: Reading,
+    frame: mut<Frame>,
+    callee: Use,
+    arrow: ClosureId,
+): ExpressionId | null {
+    design();
+}
+
 /** [lld] Bind a direct native destination and prepare the observed arguments. Null delegates to the selected adapter without requesting a module function, a struct for an intrinsic operand or an unused receiver. Take Forward.number or Submissions.launches from expression.kernel. Perform all fallible adapter preparation while the caller still owns the values. */
 export function prepareCall(
     callee: ExpressionId | null,
