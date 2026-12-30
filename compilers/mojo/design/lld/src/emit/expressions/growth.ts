@@ -17,11 +17,11 @@ import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 
 /** [lld] A fresh value. */
-export const growsNot: uint32 = design();
+export const growsNot: uint32 = 0;
 /** [lld] The value of the store itself. Its calls stand where the store stands. */
-export const growsPlace: uint32 = design();
+export const growsPlace: uint32 = 1;
 /** [lld] An arm, another type or a replacement with work. The arm takes the content out of the place and gives it. */
-export const growsArm: uint32 = design();
+export const growsArm: uint32 = 2;
 
 /** [lld] The store that is being written and its place, or the content of that place that grows. */
 export class Growing implements ImplicitlyCopyable {

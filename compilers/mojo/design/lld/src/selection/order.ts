@@ -7,7 +7,7 @@ import { design } from "../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { StatementRef } from "@core/bodies/structure";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
 
 /** [lld] The reachable statements and uses of a body, numbered in the order of the source. */
 export class Order {
@@ -30,6 +30,30 @@ export class Order {
     /** [lld] Two entries for each move out of an owner or store into it: number and binding. */
     changes: Uint32Vector;
     constructor(body: SelectedBody) {
+        design();
+    }
+    /** [lld] The next number. */
+    next(this: mut<Order>): uint32 {
+        design();
+    }
+    /** [lld] Number the declaration of a binding. Nothing without one. */
+    declare(this: mut<Order>, id: BindingRef | null): void {
+        design();
+    }
+    /** [lld] Number a use of the whole value. */
+    read(this: mut<Order>, id: BindingRef): void {
+        design();
+    }
+    /** [lld] Number a move out of an owner or a store into it. */
+    change(this: mut<Order>, id: BindingRef): void {
+        design();
+    }
+    /** [lld] Note a jump with its own number. `again` is one for a continue. */
+    jump(this: mut<Order>, now: uint32, loop: StatementRef, again: uint32): void {
+        design();
+    }
+    /** [lld] Note a loop when its last part is walked. `from` is its first number. */
+    loop(this: mut<Order>, id: StatementRef, from: uint32): void {
         design();
     }
     /** [lld] Whether a reachable continue of the source goes to this loop. */

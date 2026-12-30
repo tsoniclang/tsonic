@@ -6,6 +6,8 @@
 import type { Growing } from "../expressions/growth.js";
 import type { Order } from "../../selection/order.js";
 import { design } from "../../../design.js";
+import type { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
 import type { List } from "@platform/list";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";

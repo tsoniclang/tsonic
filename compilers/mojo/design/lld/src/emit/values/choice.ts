@@ -38,3 +38,8 @@ export function readChoice(link: mut<Link>, union: TypeId, value: ExpressionId, 
 export function presentChoice(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     design();
 }
+
+/** [lld] Take one arm out of an owned union: `self.payload^.unwrap[String]()`. A plain arm is read. A wrapped arm gives its content. */
+export function takeChoice(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
+    design();
+}

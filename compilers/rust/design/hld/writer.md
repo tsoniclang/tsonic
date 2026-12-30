@@ -397,7 +397,20 @@ A finalizer may displace every return. Its pending value can then have a differe
 
 Use the same splitSignal in statements/exits at a projected replacement, a waiting failure or a close with distinct groups. This replaces the store-specific splitReplacement. Only the chosen arm executes. The node supplying the failed or closed result stays outside the choice. Use the exact outstanding binding of the selected suspension case at a close. Ordinary local continuation is still native. No selector is needed at a single-group site.
 
-At the lexical fallthrough of a finalizer, local end work may leave resumesWaiting false. In that case use the completed departure of each native group, including its actual arrival, inside the scope of the local bindings. Use splitSignal when there are several groups and the ordinary completed edge otherwise. A true resumesWaiting keeps only the residual cleanup and uses the saved continuation. Neither form may run both the representative end and another group's end.
+At the lexical fallthrough of a finalizer, local end work may leave resumesWaiting false. In that case use the completed departure of each native group, including its actual arrival, inside the scope of the local bindings. With one group write the ordinary completed edge there. With several groups whose departures all arrive at the end of the finalizer, the ends of a group stand in the arms of its routes, in front of the saved continuation. So one match ends the values of a way and leaves on it:
+
+```rust
+match _ts0_pending20 {
+    (0, Err(ts0_error)) => { release(a9)?; release(a4)?; break 'catch162 ts0_error; }
+    (1, Ok(Some(value))) => { release(a9)?; release(a4)?; release(a2)?; return Ok(value); }
+    (2, Ok(None)) => { release(a9)?; }
+    _ => unreachable!(),
+}
+```
+
+A first match over the number with the ends and a second one with the departures would make rustc treat `a4` as moved behind both, since it does not connect the two. Use splitSignal only where a group leaves the finalizer on a way of its own. This holds for every body, also for a sequence and a task.
+
+Departures that wait in the same context of a finalizer have the same continuation. They share one route and so one arm. The number alone selects nothing that the context does not. A true resumesWaiting keeps only the residual cleanup and uses the saved continuation. Neither form may run both the representative end and another group's end.
 
 A return or throw from inside a finalizer can displace several saved transfers. At Leave use the same splitSignal selector as for other departures. Compute and stage a supplied return operand before matching the pending route. Keep the already bound error of a throw. In each arm follow that group's left departure, including the distinction between a normal handler and an outstanding close. Do not register a different route's transfer as written.
 

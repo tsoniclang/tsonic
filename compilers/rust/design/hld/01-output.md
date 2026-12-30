@@ -87,7 +87,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         driver.ts               Selected hidden argument and its Rust type.
         environment.ts          Rust environment declarations, lifetimes and adapter names.
         layout.ts               Native forms for selected types, loans and ends.
-        lifetimes.ts            The lifetimes that the struct of a type names, and those of each field.
         loan.ts                 Choose the form under the checked access and support.
         origins.ts              The lifetimes of a signature, from the origins of its result.
         packed.ts               Physical storage and access of packed fields.
