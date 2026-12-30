@@ -1,4 +1,7 @@
 /** [lld]
+ * Compare arity before domain inclusion. For different arities report the
+ * two counts at the argument with the required binder. A supplier whose
+ * parameter has the wrong kind fails against the same required binder.
  * An ordinary constructor entry requires a value at the written argument, even for
  * an unconstrained entry. Constructor, condition and static entries keep their own domains.
  * Distinguish an unsatisfied entry bound from an incompatible entry

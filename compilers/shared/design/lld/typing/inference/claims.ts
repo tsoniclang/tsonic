@@ -4,16 +4,18 @@
  * predicate and visible evidence of this trial. Unify determined outputs, never
  * select by result. For a slot require both inputs before asking about the output.
  * Suspend on a missing input and retry on progress. Preserve both conflict sites.
+ * Keep the conflicting claim spans from the proof in this round only. With no
+ * claim locations available, retain the operand of the failed projection.
  * A failed or invalid attempt contributes no solution to another candidate.
  * Excludes: independently collecting witnesses, deciding a proof or ranking a call.
  */
 
 import { design } from "../../design.js";
-import { IdList } from "../../base/identity/list.js";
+import type { Span } from "../../source/span.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
-import type { Node, NodeId } from "../../syntax/nodes/node.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { PartialCall } from "../inputs/callee.js";
 import type { Context } from "../context/context.js";
@@ -35,7 +37,7 @@ export function canAsk(context: mut<Context>, call: PartialCall, site: NodeId, r
 
 export class Answers {
     found: List<Question>;
-    open: IdList<Node>;
+    open: List<Span>;
 
     constructor() {
         design();

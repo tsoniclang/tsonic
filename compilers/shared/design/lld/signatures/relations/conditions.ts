@@ -1,4 +1,7 @@
 /** [lld]
+ * Retain the offering claim with a local answer for diagnostics. When
+ * successful alternatives disagree, relate both offers, falling back to
+ * the supplying declarations. Locations do not participate in equality.
  * Preserve the declaration site of failed obligations. For a single
  * structural, capability or equality bound relate the parameter declaration.
  * For explicit defaults, nested entry restrictions, individual conjuncts
