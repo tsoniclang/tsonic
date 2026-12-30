@@ -14,6 +14,7 @@ import { type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Subject } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import { Question } from "./claims.js";
@@ -35,6 +36,11 @@ export class Inference {
     readonly call: PartialCall;
 
     constructor(types: Types, call: PartialCall, inputs: owned<TypeList>) {
+        design();
+    }
+
+    /** [lld] For a bare formal, retain only premises shared by all the operands for that formal. */
+    observe(this: mut<Inference>, types: mut<Types>, position: uint32, operand: Subject): void {
         design();
     }
 

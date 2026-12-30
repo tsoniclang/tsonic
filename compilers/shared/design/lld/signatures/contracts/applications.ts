@@ -5,7 +5,8 @@
  * Excludes: admission, supplier selection and structural capability checks.
  */
 import { design } from "../../design.js";
-import { type TypeId, type TypeList, Variable } from "../../types/rows/type-rows.js";
+import type { Subject } from "../../types/formation/bounds.js";
+import { type TypeList, Variable } from "../../types/rows/type-rows.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -16,11 +17,11 @@ import { Application } from "../inputs/kinds.js";
 
 export class Filled implements ImplicitlyCopyable {
     readonly parameter: Variable;
-    readonly actual: TypeId;
+    readonly actual: Subject;
     readonly scope: Environment | null;
     readonly enclosing: Environment | null;
 
-    constructor(parameter: Variable, actual: TypeId, scope: Environment | null, enclosing: Environment | null) {
+    constructor(parameter: Variable, actual: Subject, scope: Environment | null, enclosing: Environment | null) {
         design();
     }
 

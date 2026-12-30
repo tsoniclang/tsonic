@@ -1,4 +1,4 @@
-import type { Subject } from "../../types/formation/bounds.js";
+import type { Subject, ScopeId } from "../../types/formation/bounds.js";
 /** [lld]
  * Owns: Bind written arguments to a declaration, check its restrictions on the completed solution and read the single
  *   argument of a unary operation
@@ -18,7 +18,7 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/c
 import { type List } from "../../platform/list.js";
 import { type CallableHeader } from "../../signatures/types/publication.js";
 import type { Span } from "../../source/span.js";
-import type { Node, NodeId } from "../../syntax/nodes/node.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { type TypeId, type TypeList, type TypeRow } from "../../types/rows/type-rows.js";
 import type { ExpressionId } from "../rows/expressions.js";
@@ -120,6 +120,18 @@ export function projectMember(
     design();
 }
 
+/** [lld] A solved slot keeps its diagnostic site and the common evidence of its direct operands.
+ * Written types and nested occurrences receive no extra permission. The evidence is for checking
+ * the argument only. It is never part of the applied signature, the instance key or a result. */
+export class Inferred implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly scope: ScopeId | null;
+
+    constructor(site: NodeId, scope: ScopeId | null) {
+        design();
+    }
+}
+
 export class Callee implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly owner: TypeId | null;
@@ -153,7 +165,7 @@ export class Callee implements ImplicitlyCopyable {
         context: mut<Context>,
         node: NodeId,
         actuals: TypeList,
-        inferred: IdList<Node> | null,
+        inferred: List<Inferred> | null,
         reports: mut<Reports>,
     ): Selected | null {
         design();

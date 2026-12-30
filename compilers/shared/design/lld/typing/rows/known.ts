@@ -92,7 +92,7 @@ export class Known {
         design();
     }
 
-    learn(this: mut<Known>, id: ExpressionId, value: Scalar): void {
+    learn(this: mut<Known>, id: ExpressionId, value: Scalar | string): void {
         design();
     }
 
