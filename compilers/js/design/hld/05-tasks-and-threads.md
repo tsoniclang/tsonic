@@ -127,7 +127,7 @@ Use `function*`. Check done separately from value. Native return enters finally.
 
 ### Synchronous requests
 
-Use `for (const x of numbers(n))` when the supplied request, delivery and early close agree with native iteration. Preserve independent iterators, one request per round and the observable position after a break. Use [the explicit request loop](04-functions.md#9-loops-over-values) for an incompatible close or failure priority. Never replace a producer with a callback or infer a counted iterator by inspecting its body.
+Use `for (const x of numbers(n))` when the supplied request, delivery and early close agree with native iteration. Preserve independent iterators, one request per round and the observable position after a break. Use [the explicit request loop](04-functions.md#9-loops-over-values) for an incompatible close or failure priority. A sequence of a library is only an iterable. That loop opens it once with `openItems` or `openAsyncItems` at its first request, and the iterator takes the home of the iterable, so an early exit returns the iterator. Never replace a producer with a callback or infer a counted iterator by inspecting its body.
 
 ## 8. Async sequences
 

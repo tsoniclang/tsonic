@@ -281,7 +281,7 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 | entry.mjs | Supply the caller executor for a loaded library through the platform Executor. | — |
 | library.mjs | Capture malformed host text, preserve thrown values, attach release work and adapt native promises and iterators. | fault |
 | suspension.mjs | Bridge one registration to the selected executor and make its stop function available to close. | library |
-| iterable.mjs | `asyncItems` and `itemsOf` convert changed items. `guardInputs` carries the generated unopened end or provider return and the first transfer. | library |
+| iterable.mjs | `asyncItems` and `itemsOf` convert changed items. `openItems` and `openAsyncItems` open an iterable of a library for the explicit request loop. `guardInputs` carries the generated unopened end or provider return and the first transfer. | library |
 
 `…` stands for `operation, site, start, end`.
 
