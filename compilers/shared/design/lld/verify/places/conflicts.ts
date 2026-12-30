@@ -14,6 +14,7 @@ import { type mut } from "../../platform/core.js";
 import { by, Reached, Touch } from "../state/entries.js";
 import type { Crossings } from "../effects/crossings.js";
 import { type Lending } from "../state/supports.js";
+import type { Endings } from "./uses.js";
 import type { Ledger } from "./access.js";
 
 export function part(ledger: mut<Ledger>, held: mut<Lending>, scope: ScopeId, kept: SetId<Region>): void {
@@ -32,6 +33,12 @@ export function witness(ledger: mut<Ledger>, held: Lending, crossings: mut<Cross
     design();
 }
 
-export function suspend(ledger: mut<Ledger>, held: mut<Lending>, crossings: mut<Crossings>): void {
+/** [lld] At a release skip lenders that have already ended. An ordinary wait has no release cursor. */
+export function suspend(
+    ledger: mut<Ledger>,
+    held: mut<Lending>,
+    crossings: mut<Crossings>,
+    endings: Endings | null,
+): void {
     design();
 }
