@@ -365,11 +365,11 @@ export class Projections {
     constructor(body: SelectedBody, code: Body) {
         const slots = code.slotCount();
         const scopes = code.scopeCount();
-        const empty = body.cleanup(createList<BindingRef>());
+        const empty = body.cleanup(createList<BindingRef>(), null);
         if (rowCount(body.bindings) !== slots + rowCount(body.signature.implicit)) {
             throw new Error("Selected binding inventory disagrees with verified and implicit homes");
         }
-        const full = body.cleanup(allBindings(body));
+        const full = body.cleanup(allBindings(body), null);
         partitions(body, code, empty);
         partitions(body, code, full);
         if (empty.owner.serial !== body.owner.serial || full.owner.serial !== body.owner.serial) {

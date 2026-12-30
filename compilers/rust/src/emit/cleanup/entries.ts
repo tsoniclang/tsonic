@@ -62,7 +62,7 @@ export function onlyInstalls(page: Source, entry: EntryKey): boolean {
 export type CleanupInput = Prepared | RangeCall | BindingRef | null;
 
 export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
-    return body.cleanup(retained);
+    return body.cleanup(retained, null);
 }
 
 export function enterRegion(frame: mut<Frame>, region: Region | null): void {

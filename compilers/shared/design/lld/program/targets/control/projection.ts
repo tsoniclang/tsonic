@@ -3,6 +3,7 @@
  * required for retained native storage. Departures owns the transfers.
  */
 
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { design } from "../../../design.js";
 import type { BindingRef, Enter, Point } from "../../../core/bodies/structure.js";
 import type { owned } from "../../../platform/core.js";
@@ -39,7 +40,12 @@ export class CleanupPlan {
     /** [lld]
      * Check every binding's owner and range before treating retained as a set.
      * For physical duties select ReleaseStorage by its binding and
-     * storageOnly EndValue by its location's root binding. Omit only
+     * storageOnly EndValue by its location's root binding. For the old
+     * value displaced through a dereference, also keep a storageOnly
+     * EndValue if through marks its closed type. A null vector adds no
+     * types. The binding that holds the loan need not own storage.
+     * Never treat a field or an index alone as a dereference. Apply the
+     * same test to ordered and general plans and their guards. Omit only
      * unretained physical duties and their dependent changes. Preserve
      * observable infallible ends, independent changes, samples and destinations.
      * Retain the guards read by surviving conditions, unless tests and
@@ -87,7 +93,7 @@ export class CleanupPlan {
      * transfers on the attached departure. Never infer this from signature
      * failure alone. Recompute this decision for the retained set.
      */
-    project(retained: List<BindingRef>): Cleanup {
+    project(retained: List<BindingRef>, through: Uint32Vector | null): Cleanup {
         design();
     }
 }

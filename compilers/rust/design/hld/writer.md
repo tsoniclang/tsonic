@@ -35,7 +35,7 @@ Each visitor that needs shared rows takes a read-only Source next to the mutable
 | body.binding(id)               | frame/bindings.binding                 | Resolve a stamped reference into the same declarations used by homes.  |
 | body.statement(id)             | statements/statement.writeStatement    | Dispatch a single named statement.                                     |
 | body.expression(id)            | expressions/expression.writeExpression | Dispatch a single named expression at writeUse.                        |
-| body.cleanup(retained)         | cleanup/entries.projectCleanup         | Project once into the frame, indexed by scope, entry and general plan. |
+| body.cleanup(retained, null)         | cleanup/entries.projectCleanup         | Project once into the frame, indexed by scope, entry and general plan. |
 
 Frame is output state for one routine. Link holds module resources. The frame's child blocks hold Rust rows only. `eventAt` uses Point.node to choose the statement or expression read, then indexes events by phase. `outcomesAt` reads the answer with Event.at. A context index belongs to exactly one event. For a FinalizeAt, read its index directly on the named Sequence.enter. At any other event pass that checked Context to Event.index. Outside a finalizer use the single answer directly or the root entry context. For a resumption use its supplied index directly at Suspension.point and translate the point's Context through Event.index at pending and resume. Never match waiting chains locally or cache a table of destinations. Owner stamps never cross selected bodies. Never compare numeric ids to infer order, reachability, fusion, a lifetime or an exit.
 

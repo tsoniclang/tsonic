@@ -644,8 +644,8 @@ export class SelectedBody {
         return rowAt(this.bindings, id.position);
     }
 
-    cleanup(retained: List<BindingRef>): Cleanup {
-        return this.rows.cleanup.project(retained);
+    cleanup(retained: List<BindingRef>, through: Uint32Vector | null): Cleanup {
+        return this.rows.cleanup.project(retained, through);
     }
 
     emission(cleanup: Cleanup): Emission {

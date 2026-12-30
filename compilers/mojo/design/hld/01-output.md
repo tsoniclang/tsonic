@@ -408,7 +408,7 @@ Call `select(assembly, choices)` with the original Assembly. Keep its single Sel
 | layout | TypeContents, carriers, layouts, cleanup, executor queries | size, alignment, storage and native ends |
 | emit/frame | SelectedBody.signature, bindings, storage, support and point events | native homes, frame fields and destinations |
 | emit/statements, emit/expressions | statement, expression, use, selected invocation and outcomes | native syntax in source order |
-| emit/cleanup, emit/releases | body.cleanup(retained), selected ends and effects | native scopes, joins and typed consuming methods |
+| emit/cleanup, emit/releases | body.cleanup(retained, needsPlan), selected ends and effects | native scopes, joins and typed consuming methods |
 | emit/suspension | initial, waiting cases, delivery and closed outcomes | native resume and close entries |
 | `project` | origins, positions, declaration names, module constants, attributes and entry signatures | UTF-16 diagnostics, imports, launcher and manifest |
 

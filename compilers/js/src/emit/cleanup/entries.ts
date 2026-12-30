@@ -56,7 +56,7 @@ import { GeneralRange, writeGeneral } from "./general.js";
 
 export function projectCleanup(body: SelectedBody): Cleanup {
     const keep = retained();
-    return body.cleanup(keep);
+    return body.cleanup(keep, null);
 }
 
 export function onExit(frame: mut<Frame>, source: Source, outcome: Outcome | null): void {

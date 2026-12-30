@@ -64,7 +64,7 @@ test("a writer can query one selection and use the four reads of its selected bo
             const statement = body.statement(body.root);
             const value = body.expression(expression);
             const storage = body.binding(binding).storage;
-            return [body.cleanup(retained), statement.events, value.kind, storage.requiresBacking, storage.list];
+            return [body.cleanup(retained, null), statement.events, value.kind, storage.requiresBacking, storage.list];
         }
     `);
 });

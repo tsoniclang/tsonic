@@ -819,7 +819,7 @@ export function protectedFailure(assembly: mut<Assembly>): boolean {
     const selected = reachOf(assembly, 0);
     const id = assembly.program.entry(0).instance;
     const body = selected.body(id.position, new Host());
-    const plan = body.cleanup(createList<BindingRef>());
+    const plan = body.cleanup(createList<BindingRef>(), null);
     const tree = assembly.program.instance(id).code.body.structure();
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const row = body.expression(new ExpressionRef(body.owner, i));
@@ -838,7 +838,7 @@ export function separateInstalls(assembly: mut<Assembly>): uint32 {
     const selected = reachOf(assembly, 0);
     const id = assembly.program.entry(0).instance;
     const body = selected.body(id.position, new Host());
-    const plan = body.cleanup(createList<BindingRef>());
+    const plan = body.cleanup(createList<BindingRef>(), null);
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < rowCount(plan.entries); i += 1) {
         const entry = rowAt(plan.entries, i);

@@ -176,7 +176,7 @@ export class EndValue {
     readonly hook: InstanceId | ExternalId | null;
 
     /** [lld]
-     * True only for a physical end below a retained binding. Such an end
+     * True only for a physical end of a part or a displaced value behind a loan. Such an end
      * has no hook and cannot fail. A null hook alone does not distinguish
      * it from an observable end of a value containing other values.
      * Preserve this distinction when comparing duties and sharing suffixes.
