@@ -107,6 +107,8 @@ export interface Evidence {
     stores(target: Target): boolean;
     unreliable(type: TypeId): boolean;
     delayed(type: TypeId): boolean;
+    /** [lld] At a semantic release, require both BodyForm.mayWaitAtEnd and a waiting target protocol. */
+    waitsAtEnd(type: TypeId, closing: boolean): boolean;
     doubtful(type: TypeId): boolean;
     conceals(type: TypeId): boolean;
     hooks(type: TypeId): IdList<InstanceKey>;
