@@ -120,7 +120,6 @@ import {
     takesValue,
     wholeBinding,
 } from "./places.js";
-import { storedInput } from "./machine.js";
 import { zeros } from "@base/identity/uint32-vector";
 
 export function writeExpression(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
@@ -959,7 +958,7 @@ function callInput(frame: mut<Frame>, source: Source, node: Call<Use, Invocation
     if (is<MachineTarget>(target)) {
         const direct = is<Storage>(target.operation) || (index === 0 && is<ListAction | SliceAction>(target.operation));
         const item = operand(frame, source, use, !direct);
-        const stored = storedInput(source.program.types, target, index);
+        const stored = target.storedInput(source.program.types, index);
         return stored === null ? item : writeAs(frame, source, use, stored, item);
     }
     const signature: borrow<CallSignature | TypeId> = invocation.signature;

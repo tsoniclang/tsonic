@@ -18,6 +18,7 @@ import {
     permitsStore,
     permitsUpdate,
 } from "../../types/builtins/orders.js";
+import type { Types } from "../../types/formation/formation.js";
 import type { Kind } from "../../types/domains/domains.js";
 import { carrierBlock, type Carrier, carrierUnsafeCell, carrierWord } from "../../types/rows/carrier.js";
 import { type TypeId, type PassingMode, mutablePassing, readPassing } from "../../types/rows/type-rows.js";
@@ -294,6 +295,25 @@ export class MachineTarget implements ImplicitlyCopyable {
     constructor(operation: MachineOp, type: TypeId) {
         this.operation = operation;
         this.type = type;
+    }
+
+    storedInput(types: Types, index: uint32): TypeId | null {
+        const operation = this.operation;
+        if (is<ReplaceValue>(operation)) {
+            return index === 1 ? this.type : null;
+        }
+        if (is<ListAction>(operation)) {
+            const action = operation.action;
+            const at: uint32 = is<Resize>(action) || listInsert.same(action) ? 2 : listPush.same(action) ? 1 : 0;
+            return at !== 0 && index === at ? types.argument(this.type, 0) : null;
+        }
+        const put = is<Storage>(operation) && storagePut.same(operation.action) && index === 2;
+        const enclose = is<Interior>(operation) && interiorEnclose.same(operation.action) && index === 0;
+        if (!put && !enclose) {
+            return null;
+        }
+        const carrier = types.carrier(this.type);
+        return carrier === null ? this.type : carrier.element;
     }
 }
 

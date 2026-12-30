@@ -71,7 +71,9 @@ For `for (let item of items)`, a read loan on items alone cannot justify a nativ
 
 Both `sum` and `longest` receive Lend for a borrowed element. The native representation of a read loan of a copyable scalar may hold the value when the source is unchanged and the item requires neither an address nor escape, as for a read parameter. Shared sets `Storage.addressRequired` or `Storage.escapes` whenever the loan itself is returned, saved, captured, compared by identity or used to back another loan. In those cases retain the original backing even for a scalar.
 
-Use closed alternatives and typed references throughout. An external without a body has a selected contract and no invented block. A written call and an implicit call use the same call form. A selected machine operation keeps its exact instruction, types, permission, bounds and fault policy.
+Use closed alternatives and typed references throughout. An external without a body has a selected contract and no invented block. A written call and an implicit call use the same call form. A selected machine operation keeps its exact instruction, types, permission, bounds and fault policy. Its MachineTarget.storedInput reports the storage type filled by each input, or no type when the operation does not store that input.
+
+A record spread projects each surviving field at its source storage type. Any conversion to the destination field belongs to the child at the same point as for an explicit field. A writer sees the projection and the conversion separately.
 
 ### Decisions, arguments and construction
 

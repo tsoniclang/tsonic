@@ -7,6 +7,7 @@ import { design } from "../../design.js";
 import { type BuiltIn } from "../../types/builtins/operations.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { type OrderChoice, type OrderArgument } from "../../types/builtins/orders.js";
+import type { Types } from "../../types/formation/formation.js";
 import type { Kind } from "../../types/domains/domains.js";
 import { type Carrier } from "../../types/rows/carrier.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
@@ -256,6 +257,16 @@ export class MachineTarget implements ImplicitlyCopyable {
     readonly type: TypeId;
 
     constructor(operation: MachineOp, type: TypeId) {
+        design();
+    }
+
+    /** [lld]
+     * The type filled by this input. Replacement uses the target type.
+     * Push, insert and resize use the list element. Put and enclose use
+     * the carrier element or the direct element type. All other inputs
+     * give null. Indices include the receiver.
+     */
+    storedInput(types: Types, index: uint32): TypeId | null {
         design();
     }
 }

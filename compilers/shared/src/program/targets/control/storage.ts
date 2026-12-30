@@ -400,7 +400,18 @@ function consumesPlace(code: Verified, id: OperationId, operation: Move): boolea
 
 // No separate load is needed for a retained binding or a slot
 // already delivered by decomposition of its owned source.
-function retainedTake(code: Verified, makers: Fillers, ref: ExpressionRef, slot: SlotId): boolean {
+function retainedTake(code: Verified, makers: Fillers, points: PointUses, child: Child, taken: SlotId): boolean {
+    const ref = child.expression;
+    const convert = child.convert;
+    let slot = taken;
+    if (convert !== null && points.count(convert) === 1) {
+        const at = points.operation(convert, 0);
+        const maker = makers.source(taken);
+        const op = code.body.row(at).operation;
+        if (maker !== null && maker.same(at) && is<Widen>(op) && is<Id<Slot>>(op.value)) {
+            slot = op.value;
+        }
+    }
     const tree = code.body.structure();
     const expression = rowAt(tree.expressions, ref.position);
     const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = expression.kind;
@@ -492,7 +503,11 @@ export function modeOf(
             }
         }
         const action = useAccess(code, use, program, expression.type);
-        if (load && is<MoveValue>(action) && (!is<Id<Slot>>(subject) || !retainedTake(code, makers, ref, subject))) {
+        if (
+            load &&
+            is<MoveValue>(action) &&
+            (!is<Id<Slot>>(subject) || !retainedTake(code, makers, points, child, subject))
+        ) {
             return null;
         }
         return action;

@@ -30,6 +30,8 @@ import type { ExpressionRef } from "../../../core/bodies/structure.js";
  * operand's take. A destructive load must consume the place there.
  * Distinguish passing a result from consuming its source. Follow
  * a retained take through its exact binding or unpacked field only.
+ * If handoff takes a widened slot, follow its source only when the
+ * unique maker is the Widen at this child's own conversion point.
  * Obtain the access of each implicit acquisition from Transfers.
  * Return null on missing evidence. Observations publishes the answer.
  */

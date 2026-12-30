@@ -7,6 +7,7 @@ import { caseFrame, withCaseDriver } from "../entry/executor.mjs";
 import { compareBrokerExits } from "./broker.mjs";
 import { account, compareAccount } from "./account.mjs";
 import { nested } from "./damage.mjs";
+import { spreadConversions } from "./readings/homes.mjs";
 import { bodyText } from "./readings/text.mjs";
 
 export const clientRoots = [
@@ -150,6 +151,7 @@ export function armInstalls(api) {
 }
 
 export function inputConversions(api) {
+    spreadConversions(api);
     const returns = checked(api, {
         library: true,
         source: "export function run(b: boolean): int32 | null { if (b) return 1; return 2; }",

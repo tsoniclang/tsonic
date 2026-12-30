@@ -54,7 +54,7 @@ import { arrowPath, externalName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { callerArgument } from "../../layout/driver.js";
 import { eventAt } from "../frame/events.js";
-import { machineCall, storedInput } from "../operations/machine.js";
+import { machineCall } from "../operations/machine.js";
 import { Hold } from "../../tree/statement.js";
 import { operand } from "./expression.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -196,7 +196,7 @@ export function handoff(
                 wanted = page.program.types.parameterType(signature, i - offset);
                 address = page.layout.pointer(wanted, page.program.types.parameterAccess(signature, i - offset));
             } else if (is<MachineTarget>(call.target.target)) {
-                wanted = storedInput(page.program.types, call.target.target, i);
+                wanted = call.target.target.storedInput(page.program.types, i);
             }
         } else {
             const input = page.program.input(page.program.at(signature.inputs, i));

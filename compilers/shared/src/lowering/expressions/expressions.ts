@@ -764,7 +764,7 @@ class Expressions {
             } else if (is<ConvertInput>(task)) {
                 const source = rows.expressions.at(task.input);
                 const input = this.results.take();
-                const value = widenInput(frame, source, task.to, input);
+                const value = widenInput(frame, source, source.type, task.to, input);
                 this.results.put(deliver(frame, source.node, value, task.mode, new ProofOnly()));
             } else if (is<CopiedInput>(task)) {
                 const input = this.results.take();

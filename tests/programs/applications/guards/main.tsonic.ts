@@ -55,7 +55,20 @@ function work(gate: Mutex<Data>): void {
     throw new Error("leave");
 }
 
+function increment(gate: Mutex<int32>): void {
+    let guard = gate.lock();
+    guard.value += 1;
+}
+
+function scalar(): void {
+    const gate = new Mutex<int32>(16);
+    increment(gate);
+    const next = gate.lock();
+    print(`scalar ${next.value}`);
+}
+
 export function main(): void {
+    scalar();
     const gate = new Mutex<Data>(new Data(new Item(() => 17)));
     try {
         work(gate);

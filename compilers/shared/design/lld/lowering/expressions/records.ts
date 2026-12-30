@@ -33,6 +33,8 @@ export class Spread implements ImplicitlyCopyable {
 /** [lld]
  * Create one FieldGroup per spread. Bind the source once, including when
  * every field is replaced. Project its surviving fields in the chosen order.
+ * End each projection at the source field type. Widen that completed
+ * child to its destination as for an explicit field, before the next one.
  * Return the source acquisition point at the actual unpack or loan.
  * Carry the complete output run before filtering replaced fields.
  */

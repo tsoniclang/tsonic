@@ -82,7 +82,14 @@ class SlowOutside {
             }
             for (let row: uint32 = 0; row < program.rows.entries.count(); row += 1) {
                 const entry = program.rows.entries.at(new Id<Entry>(row));
-                this.passes(program, program.rows.instances.at(entry.instance).signature, 0, false);
+                const signature = program.rows.instances.at(entry.instance).signature;
+                if (all === null) {
+                    this.passes(program, signature, 0, false);
+                } else {
+                    // All incoming values were seeded above. Only the result
+                    // leaves the invocation under the caller's ownership.
+                    this.mark(signature.result, true);
+                }
             }
             for (let row: uint32 = 0; row < program.rows.interfaces.count(); row += 1) {
                 const layout = program.rows.interfaces.at(new Id<InterfaceLayout>(row));
