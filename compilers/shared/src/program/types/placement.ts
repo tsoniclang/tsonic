@@ -115,8 +115,15 @@ export function placingOf(bindings: Bindings, headers: Headers, outer: TypeId, s
         work += 1;
         const kind = types.kind(part.type);
         const header = kind.same(kindNominal) ? headers.at(types.nominalOwner(part.type)) : null;
-        // Nobody says what is inside of a class of the platform.
-        const foreign = is<ClassHeader>(header) && header.rule !== null;
+        // The exclusion proves something about the source for every
+        // request. Type parameters in the request still match via fits,
+        // both here and when visiting the declared fields.
+        const foreign =
+            is<ClassHeader>(header) &&
+            header.rule !== null &&
+            (seen === null ||
+                types.argumentCount(part.type) !== 0 ||
+                headers.nativeLender(types.nominalOwner(part.type)));
         if (hides(types, part.type)) {
             behind = true;
         }

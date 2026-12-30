@@ -57,6 +57,7 @@ import type { Application } from "../inputs/kinds.js";
 import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "../types/threads.js";
 
 export class Members {
+    nativeLenders: PairIndex | null;
     deviceBodies: PairIndex;
     scalarCalls: ScalarCalls;
     contracts: Contracts;
@@ -66,6 +67,7 @@ export class Members {
 
     constructor() {
         this.storage = new Storage();
+        this.nativeLenders = null;
         this.deviceBodies = new PairIndex();
         this.scalarCalls = new ScalarCalls();
         this.asts = new AstTypes();
@@ -94,6 +96,15 @@ export class Headers {
         this.table = types;
         this.declarations = rows;
         this.members = members;
+    }
+
+    publishLenders(this: mut<Headers>, lenders: owned<PairIndex | null>): void {
+        this.members.nativeLenders = move(lenders);
+    }
+
+    nativeLender(owner: DeclarationId): boolean {
+        const lenders: borrow<PairIndex | null> = this.members.nativeLenders;
+        return lenders === null || lenders.lookup(owner.position, 0) !== null;
     }
 
     substitutionMark(this: mut<Headers>): SubstitutionMark {
