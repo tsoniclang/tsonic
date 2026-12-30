@@ -11,6 +11,9 @@
  * On a retained choice relocate each ArmInstalls point with its own
  * write, preserving predicate order and absence. A folded choice has
  * only its selected result. Never retain a skipped installation.
+ * For each retained test with a computation, take its alternatives from the output
+ * operation during compaction and substitution. A resolved claim disappears from
+ * the structural expression as soon as the proof operation becomes a tag test.
  * Keep the operation's exact phase through substitution and compaction.
  * Relocate FunctionValue.complete independently of the capture count.
  * A literal keeps its materialization point exactly when the write

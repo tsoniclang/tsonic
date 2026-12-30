@@ -209,6 +209,8 @@ export class HeaderTasks {
     editTypes(this: mut<HeaderTasks>): mut<Types> {
         design();
     }
+    // [lld] An inspection takes the declaration rows and checked substitution cache
+    // directly from the finished header work. Release all transient formation state.
     intoTypes(this: owned<HeaderTasks>, reports: Reports, inspected: mut<InspectedHeaders>): Types {
         design();
     }
