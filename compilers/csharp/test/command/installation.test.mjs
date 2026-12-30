@@ -93,13 +93,8 @@ export function main(): void { const n = read(); }`,
         assert.equal(result.status, 0, result.stdout + result.stderr);
     }
     assert.deepEqual(readFileSync(assembly), before);
-    assert.deepEqual(readFileSync(env.CALLS, "utf8").trim().split("\n"), [
-        "msbuild",
-        "msbuild",
-        "exec",
-        "msbuild",
-        "exec",
-    ]);
+    // The build reads what the check stored about the assemblies. It asks only MSBuild again.
+    assert.deepEqual(readFileSync(env.CALLS, "utf8").trim().split("\n"), ["msbuild", "msbuild", "exec", "msbuild"]);
 });
 
 test("the manifest records the portable compile image and the runtime image deployed by the SDK", () => {
@@ -347,7 +342,7 @@ export function main(): void {
 test("a synchronous uncaught error exits with the program status and message", () => {
     const app = loopProject('export function main(): void { throw new Error("synchronous failure"); }');
     app.build();
-    assert.equal(app.run(1).stderr, "Error: synchronous failure\n");
+    assert.equal(app.run(1).stderr, "Error: synchronous failure\n    at src/main.ts:1:32\n");
 });
 
 test("only a demanding library export takes the caller's executor and shares its slots", () => {

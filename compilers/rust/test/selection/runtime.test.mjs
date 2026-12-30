@@ -69,9 +69,7 @@ test("a closed renamed pointer method uses the element and the receiver address"
                 runtime: "pointer.Pointer",
                 category: "handle",
                 identity: true,
-                sendable: false,
-                shareable: false,
-                types: [{ takes: "any" }],
+                types: [{ takes: "any", storage: "absent" }],
             },
             "Addr.cast": { ...total, runtime: "pointer.cast", receiver: {}, types: [{ takes: "any" }] },
             "Addr.get": {
@@ -133,9 +131,7 @@ test("a read address starts at the slice offset without an exclusive loan", () =
                 runtime: "pointer.Pointer",
                 category: "handle",
                 identity: true,
-                sendable: false,
-                shareable: false,
-                types: [{ takes: "any" }],
+                types: [{ takes: "any", storage: "absent" }],
             },
             "Addr.get": {
                 ...total,

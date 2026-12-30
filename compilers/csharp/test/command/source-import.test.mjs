@@ -85,19 +85,19 @@ import { createFloatCodec, packFloat, unpackFloat } from "./frontend/platform/ie
 import { NumericBits } from "./frontend/platform/bits";
 import { wideInteger, wideLength, signedWide, unsignedWide, compareWide, wideBits, truncateWide } from "./frontend/platform/wide";
 export function main(): void {
-    const all = wideInteger(new NumericBits(0xffff_ffff, 0xffff_ffff));
+    const all = wideInteger(new NumericBits(0, 0, 0xffff_ffff, 0xffff_ffff));
     const minus = signedWide(all, 64);
     const restored = unsignedWide(minus, 64);
     const words = wideBits(minus);
     if (wideLength(all) !== 64 || compareWide(all, restored) !== 0) throw new Error("width");
-    if (words.low !== 0xffff_ffff || words.high !== 0xffff_ffff) throw new Error("words");
+    if (words.word3 !== 0xffff_ffff || words.word2 !== 0xffff_ffff) throw new Error("words");
     if (truncateWide(1.0 / 0.0) !== null) throw new Error("infinity");
     let codec = createFloatCodec();
-    const negative = unpackFloat(codec, new NumericBits(0x8000_0000, 0), false);
+    const negative = unpackFloat(codec, new NumericBits(0, 0, 0x8000_0000, 0), false);
     const bits = packFloat(codec, negative, false);
-    const smallest = unpackFloat(codec, new NumericBits(0, 1), true);
+    const smallest = unpackFloat(codec, new NumericBits(0, 0, 0, 1), true);
     const single = packFloat(codec, smallest, true);
-    if (bits.high !== 0x8000_0000 || bits.low !== 0 || single.low !== 1) throw new Error("bits");
+    if (bits.word2 !== 0x8000_0000 || bits.word3 !== 0 || single.word3 !== 1) throw new Error("bits");
 }`);
     const { sources } = await commandPackage(true);
     writeFileSync(
@@ -105,7 +105,7 @@ export function main(): void {
         JSON.stringify({ main: "src/main.ts", targets: ["csharp"], autoImport: compilerImports }),
     );
     mkdirSync(join(cwd, "src/frontend/platform"), { recursive: true });
-    for (const file of ["ieee.ts", "bitcast.ts", "bits.ts", "core.ts", "wide.ts"]) {
+    for (const file of ["ieee.ts", "bitcast.ts", "bits.ts", "core.ts", "wide.ts", "words.ts"]) {
         const path = "frontend/platform/" + file;
         writeFileSync(join(cwd, "src", path), sources.get(path));
     }

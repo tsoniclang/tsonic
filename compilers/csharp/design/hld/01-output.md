@@ -165,7 +165,6 @@ Check the remaining files against this list in both directions.
         direct.mjs
         executor.mjs
         locations.mjs
-        process-slot.mjs
         project.mjs
         temporary.mjs
 
