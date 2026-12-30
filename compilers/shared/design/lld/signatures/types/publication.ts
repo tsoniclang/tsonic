@@ -31,9 +31,9 @@ export class InspectedHeaders {
 
     /** [lld]
      * Keep the declarations together with the projections checked for them.
-     * Take the cache from the finished formation without retaining its pending work.
+     * Consume the finished formation, retaining only its checked substitutions.
      */
-    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: mut<SignatureFormation>): void {
+    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: owned<SignatureFormation>): void {
         design();
     }
 }
