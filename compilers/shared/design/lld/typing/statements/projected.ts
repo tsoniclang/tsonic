@@ -1,10 +1,11 @@
 /** [lld]
  * Owns: express an assignment through user projections with ordinary declarations, calls and stores.
  * Evaluate the receiver and keys once in source order. Reserve the receiver while computing each
- * key and the replacement. Resolve a built-in index before later keys and the right operand.
- * For a simple store, read only as far as the last such index. For an update, read the old
- * value. Use the paired operators with the selected type arguments for these reads. On the
- * storing path, call the mutable operators only after the replacement succeeds.
+ * key and the replacement. Check built-in indexes before the first user projection as part
+ * of resolving the receiver. A simple assignment evaluates all keys before the right operand
+ * and resolves the path from the first user projection onward only at the store. An update
+ * reads the old value through the paired operators with the selected type arguments.
+ * Call the mutable operators only after the replacement succeeds and only on the storing path.
  * No temporary escapes the statement.
  * Excludes: resolving a new overload, deciding releases or choosing a target representation
  */
