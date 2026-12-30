@@ -48,21 +48,19 @@ import {
     Evaluate,
     type Finalized,
     ForOf,
-    Group,
+    type Group,
     If,
     Protect,
     Raise,
     Repeat,
     Return,
     Switch,
-    Tail,
     Variable,
     type Statement,
 } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Names } from "./names.js";
 import { floatText, wideText } from "./numbers.js";
-import { Kept, Repeats } from "./repeats.js";
 import { leftStrength, objectStrength, rightStrength, strength } from "./strength.js";
 import { deprecation, memberName, quote } from "./words.js";
 import { Writer } from "./writer.js";
@@ -75,7 +73,6 @@ export class Code {
     // The unfinished left operands of all open expressions, outermost first.
     private spine: IdList<Expression>;
     private wrapped: Uint32Vector;
-    private repeats: Repeats;
 
     constructor(tree: Tree) {
         this.tree = tree;
@@ -83,7 +80,6 @@ export class Code {
         this.out = new Writer(tree.home);
         this.spine = new IdList<Expression>();
         this.wrapped = new Uint32Vector(0xffff_ffff);
-        this.repeats = new Repeats();
     }
 
     declare(this: mut<Code>, binding: Id<Binding>): void {
@@ -573,48 +569,7 @@ export class Code {
         if (is<Protect>(row)) {
             return this.protect(row);
         }
-        if (is<Group>(row)) {
-            return this.group(row);
-        }
-        this.tail(id);
-    }
-
-    // The statement and the others after it, from kept texts where there are some.
-    private tail(this: mut<Code>, first: Id<Statement>): void {
-        let id = first;
-        while (true) {
-            const known = this.repeats.text(id, this.out.depth);
-            if (known !== null) {
-                this.out.repeat(known.text, known.rows);
-                id = known.rest;
-                continue;
-            }
-            const row = this.tree.statementAt(id);
-            if (!is<Tail>(row)) {
-                return this.statement(id);
-            }
-            this.shared(id, row);
-            id = row.rest;
-        }
-    }
-
-    // The statement of a `Tail`, and the line break after it.
-    private shared(this: mut<Code>, id: Id<Statement>, row: Tail): void {
-        const again = this.repeats.again(id, this.out.depth) && !this.out.copies;
-        const before = this.out.row;
-        if (again) {
-            this.out.record();
-        }
-        this.statement(row.statement);
-        this.out.line();
-        if (!again) {
-            return;
-        }
-        const text = this.out.recorded();
-        if (text === null) {
-            return;
-        }
-        this.repeats.keep(id, new Kept(text, this.out.row - before, 1, row.rest));
+        this.group(row);
     }
 
     constant(this: mut<Code>, binding: Id<Binding>, value: Id<Expression>): void {

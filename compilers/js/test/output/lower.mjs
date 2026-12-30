@@ -164,11 +164,6 @@ function addStatement(state, row) {
             return state.api.proceed(state.b, label(state, row.label));
         case "group":
             return state.api.group(state.b, label(state, row.label), block(state, row.body));
-        case "tail":
-            return once(state.tails, row, () => {
-                const first = statement(state, row.statement);
-                return state.api.tail(state.b, first, statement(state, row.rest));
-            });
         case "protect":
             if (row.handler === null) {
                 return state.api.finalized(state.b, block(state, row.body), block(state, row.finalizer));
@@ -198,7 +193,6 @@ export function printed(api, items) {
         b: api.createBuilder(),
         bindings: new Map(),
         labels: new Map(),
-        tails: new Map(),
         current: 0,
     };
     for (const row of items) {

@@ -203,7 +203,7 @@ test("a function can use a binding that is declared after it", () => {
     );
 });
 
-test("statements that several blocks share are printed like their copies", () => {
+test("nested blocks keep statement order and indentation at every occurrence", () => {
     for (let seed = 1; seed <= 100; seed += 1) {
         const r = random(seed),
             held = name("held");
@@ -212,29 +212,36 @@ test("statements that several blocks share are printed like their copies", () =>
             value: { kind: "assign", target: reference(held), value: integer(value) },
         });
         const guard = body => ({ kind: "if", test: reference(held), yes: body, no: null });
-        const tails = [call(0)];
+        const runs = [[call(0)]];
         for (let value = 1; value <= 200; value += 1) {
             const own = r.chance(20) ? guard([call(value), call(value + 1)]) : call(value);
-            tails.push({ kind: "tail", statement: own, rest: r.chance(90) ? tails.at(-1) : r.pick(tails) });
+            runs.push([own, ...(r.chance(90) ? runs.at(-1) : r.pick(runs))]);
         }
         const block = (depth, shared) => {
             const own = [call(depth)];
             if (depth !== 0) {
                 own.push(guard(block(depth - 1, shared)));
             }
-            own.push(shared[r.below(shared.length)]);
+            own.push(...r.pick(shared));
             return own;
         };
-        const blocks = Array.from({ length: 120 }, () => guard(block(r.below(4), tails)));
-        const flat = row => {
-            const rows = [];
-            for (; row.kind === "tail"; row = row.rest) {
-                rows.push(row.statement);
+        const blocks = Array.from({ length: 120 }, () => guard(block(r.below(4), runs)));
+        const expected = ["function run(held) {"];
+        function visit(rows, indent) {
+            for (const row of rows) {
+                if (row.kind === "if") {
+                    expected.push(indent + "if (held) {");
+                    visit(row.yes, indent + "    ");
+                    expected.push(indent + "}");
+                } else {
+                    expected.push(indent + "held = " + row.value.value.magnitude + ";");
+                }
             }
-            return [...rows, row].map(one => (one.kind === "if" ? guard(one.yes.flatMap(flat)) : one));
-        };
-        const module = body => print(api, [{ ...routine("function", [held], body), binding: name("run") }]);
-        assert.equal(module(blocks) === module(blocks.flatMap(flat)), true, "seed " + seed);
+        }
+        visit(blocks, "    ");
+        expected.push("}", "");
+        const actual = print(api, [{ ...routine("function", [held], blocks), binding: name("run") }]);
+        assert.equal(actual, expected.join("\n"), "seed " + seed);
     }
 });
 

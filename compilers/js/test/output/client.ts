@@ -86,7 +86,6 @@ import {
     Raise,
     Repeat,
     Return,
-    Tail,
     Variable,
     type Statement,
 } from "../../src/tree/statement.js";
@@ -406,10 +405,6 @@ export function proceed(builder: mut<Builder>, label: uint32 | null): uint32 {
 }
 export function group(builder: mut<Builder>, label: uint32 | null, body: uint32): uint32 {
     const row = new Group(target(label), block(builder, body));
-    return builder.tree.addStatement(row).position;
-}
-export function tail(builder: mut<Builder>, statement: uint32, rest: uint32): uint32 {
-    const row = new Tail(new Id<Statement>(statement), new Id<Statement>(rest));
     return builder.tree.addStatement(row).position;
 }
 export function finalized(builder: mut<Builder>, body: uint32, finalizer: uint32): uint32 {
