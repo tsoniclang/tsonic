@@ -93,7 +93,8 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         if (owner.union && !owner.storage()) {
             return;
         }
-        frame.emit(new Evaluate(endOwner(frame, source, end.type, value, ".End()")));
+        const call = endOwner(frame, source, end.type, value, ".End()");
+        frame.emit(new Evaluate(call));
         return;
     }
     if (is<EndRange>(end)) {
@@ -128,7 +129,8 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     const carrier = source.program.types.carrier(type);
     const release = carrier !== null && carrierBlock.same(carrier.kind) ? ".Free()" : ".End()";
     const reference = frame.add(new Reference(index));
-    frame.emit(new Evaluate(endOwner(frame, source, type, reference, release)));
+    const call = endOwner(frame, source, type, reference, release);
+    frame.emit(new Evaluate(call));
 }
 
 // What a function or an implementation holds can need the executor of the caller for its own end.
