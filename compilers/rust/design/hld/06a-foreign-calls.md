@@ -60,8 +60,9 @@ distinct declaration ids by the positions taking ranges. All retain
 the exact native path. The ordinary overload check selects by input
 type. `reader/forms.ts` preserves the element and mutability for
 each choice. A mutable slice permits writing its contents. A mutable
-record permits replacing the record. No slice of owner wrappers may
-be reinterpreted as a slice of payloads. Keep the original caller
+record permits replacing the record. A lent list of owner wrappers
+becomes a shared slice of payloads only through `Native::slice` of
+section 6. Keep the original caller
 premise on every form. Test a record and an array of that record
 under the same import, multiple positions, a read slice and a
 mutable slice with an explicit count.
@@ -132,6 +133,15 @@ A final target step selects the object already lent. For an owned
 resource, project zero as a place inside the borrow, including when
 its storage is guarded. Check a second loan through a parameter and
 an owner selected in both branches of a conditional.
+
+A native function can read a list of foreign owners, as in
+`leases(values: &[Lease])`. The list holds `Native<Lease>`, so the
+writer passes `tsonic_runtime::Native::slice(rows)`, for a slice, a list
+and an array alike. `Native<T>` is transparent over T, so both slices
+have the same address, length, stride and lifetime. The function gives a
+shared slice only. An exclusive slice would permit a replacement that
+skips the guarded end, and a Vec would hand over the owners. Both stay
+refused. Nothing is copied and no list is allocated.
 
 A function returning a reference can name an unsized object, as in
 PathBuf.as_path returning a Path, or return the very mutable object it

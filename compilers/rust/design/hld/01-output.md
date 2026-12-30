@@ -180,6 +180,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       storage/              addresses and representation
         function.rs           function values
         guard.rs              guard native calls, future polls and destruction
+        native.rs             the storage of a foreign owner and its lent slice
         machine.rs            typed blocks, initialized ranges and cell access
         place.rs              checked element and optional payload projection
         space.rs              lifetime-bound aggregate and zero-extent marker
@@ -499,6 +500,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `sharing/steps.rs` | Deep recursive ends need bounded native stack use and the last failure. Use typed owned work. |
 | `storage/function.rs` | A stored heterogeneous callable can owe an explicit capture end. Direct function items and closures need no handle. |
 | `storage/guard.rs` | Native panic containment covers entry, suspension and destruction at the host boundary. |
+| `storage/native.rs` | A foreign owner ends under the panic guard. A lent list of owners is lent as a slice of the foreign type. |
 | `storage/machine.rs` | Retain the allocation layout and typed holes. Each read, move or cell projection has the proof of part 10. |
 | `storage/place.rs` | Test saved indices and disjoint typed projections. |
 | `storage/space.rs` | Lifetime-bound aggregate and zero-extent marker. No raw local storage. |
