@@ -21,6 +21,11 @@ export function residual(frame: mut<Frame>, page: Source, event: SharedEvent): v
     design();
 }
 
+/** [lld] Whether the groups at the end of a finalizer have different work and all of them arrive there. Their ends then stand in the arms of the routes. False where one of them leaves on a way of its own. */
+export function endsPerWay(page: Source, event: SharedEvent): boolean {
+    design();
+}
+
 export class FinalizedReturn implements ImplicitlyCopyable {
     readonly site: StatementRef;
     readonly entry: FinalizeAt;

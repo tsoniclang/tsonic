@@ -1,6 +1,6 @@
 /** [lld]
  * Owns: The lifetimes of a signature, from the origins of its result.
- * Excludes: Inferring source obligations from uses or walking a body. The lifetimes of a struct, see lifetimes.
+ * Excludes: Inferring source obligations from uses or walking a body. The lifetimes of a struct, see layout.
  */
 
 import { design } from "../../design.js";

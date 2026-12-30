@@ -47,7 +47,7 @@ import {
     Update,
 } from "@core/bodies/statements";
 import { BindingRef, type StatementRef } from "@core/bodies/structure";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Invocation, SelectedBody } from "@program/targets/control/bodies";
 import {
@@ -133,7 +133,7 @@ export class Order {
 export function orderOf(body: SelectedBody): Order {
     let walk = new Order(body);
     visit(body, walk, body.root);
-    return walk;
+    return move(walk);
 }
 
 // The row of a loop that contains this place, or null.

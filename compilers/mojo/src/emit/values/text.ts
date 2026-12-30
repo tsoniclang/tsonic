@@ -7,7 +7,7 @@ import { intrinsicString } from "../../tree/intrinsic.js";
 import { invoke, typeValue, text, type ExpressionId } from "../frame/expression.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { typed } from "./number.js";
-import { is, type mut, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
 
@@ -25,7 +25,7 @@ export function readParts(frame: mut<Frame>, given: IdList<Expression>): IdList<
         const row = frame.link.tree.expressions.at(given.at(i));
         parts.append(is<Take>(row) ? row.place : given.at(i));
     }
-    return parts;
+    return move(parts);
 }
 
 export function showPart(frame: mut<Frame>, type: TypeId, given: ExpressionId): ExpressionId {

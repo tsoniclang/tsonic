@@ -102,7 +102,7 @@ export class Protect implements ImplicitlyCopyable {
     }
 }
 
-class Jump implements ImplicitlyCopyable {
+export class Jump implements ImplicitlyCopyable {
     readonly text: string;
 
     constructor(text: string) {
@@ -112,8 +112,6 @@ class Jump implements ImplicitlyCopyable {
         design();
     }
 }
-
-export type { Jump };
 
 export const jumpBreak = new Jump("break");
 export const jumpContinue = new Jump("continue");

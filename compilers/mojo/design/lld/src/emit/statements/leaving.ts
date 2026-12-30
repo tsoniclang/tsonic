@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { ExpressionId } from "../frame/expression.js";
 import type { Point, StatementRef } from "@core/bodies/structure";
 import { ReturnValue, ThrowValue, BreakLoop, ContinueLoop, CloseBody } from "@core/bodies/statements";
 import type { Use } from "@program/targets/control/events";

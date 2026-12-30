@@ -184,6 +184,13 @@ function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: A
         is<ReturnResult>(reason) && source !== null && !returningReceiver(page.body, exit.pending)
             ? frame.name(source)
             : null;
+    for (let i = frame.firstRoute; i < rowCount(frame.routes); i += 1) {
+        const earlier = rowAt(frame.routes, i);
+        if (earlier.entry.body.position === label && earlier.entry.context === arrival.context) {
+            frame.statement(new Pause(label, i, failed, payload));
+            return;
+        }
+    }
     frame.begin();
     if (next < rowCount(exit.continuation) && everCompletes(page, arrival.body)) {
         continueAt(frame, page, exit, rowAt(exit.continuation, next), next + 1);

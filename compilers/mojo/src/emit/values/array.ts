@@ -5,13 +5,20 @@ import type { Expression } from "../../tree/expression.js";
 import { kindArray } from "@types/domains/domains";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
+import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
+
+function emptyArray(program: Program, type: TypeId): boolean {
+    if (!program.types.kind(type).same(kindArray)) {
+        return false;
+    }
+    const size = program.types.size(program.types.extent(type));
+    return size !== null && size === 0;
+}
 
 export function filled(frame: mut<Frame>, type: TypeId): ExpressionId {
     // Without elements no zero value of the element type is needed.
-    const types = frame.link.program.types;
-    const size = types.kind(type).same(kindArray) ? types.size(types.extent(type)) : null;
-    if (size !== null && size === 0) {
+    if (emptyArray(frame.link.program, type)) {
         const nothing = new IdList<Expression>();
         return list(frame.link.tree, nothing);
     }

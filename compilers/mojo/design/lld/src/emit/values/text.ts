@@ -20,3 +20,8 @@ export function join(frame: mut<Frame>, given: IdList<Expression>): ExpressionId
 export function showPart(frame: mut<Frame>, type: TypeId, given: ExpressionId): ExpressionId {
     design();
 }
+
+/** [lld] The parts as a native text reads them: a part that is only read is not transferred. */
+export function readParts(frame: mut<Frame>, given: IdList<Expression>): IdList<Expression> {
+    design();
+}

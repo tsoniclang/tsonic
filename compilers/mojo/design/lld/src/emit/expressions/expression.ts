@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { Join } from "./joins.js";
 import { type ExpressionRef, samePoint, type Point } from "@core/bodies/structure";
 import { type ExpressionId, integer, list, take, binary, member, load } from "../frame/expression.js";
 import { type uint32, type mut, is, move } from "@platform/core";
@@ -141,7 +142,13 @@ function writeTypeTest(
 }
 
 /** [lld] Read the native fault site only for an occurrence with a selected fault check. Wrapping integer casts and exact widening without a check use the native conversion. Use the given conversion or delivery. Preserve its width, fault, origin and actual interface object. Use the operand handoff as the conversion point. Attach the fault site only where that event has a check. */
-function writeCast(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Cast<Use>): ExpressionId | null {
+function writeCast(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    node: Cast<Use>,
+    use: Use | null,
+): ExpressionId | null {
     design();
 }
 
@@ -197,22 +204,17 @@ function writeCoalesce(
     design();
 }
 
-/** [lld] Stop at a never-valued initializer, spread source or group field after its effects and failed edge, without installing a value or sealing the receiver. Record demand for the fieldwise constructor on this visit. Emit parts in order and seal the receiver only at complete. For a nonempty fixed array whose receiver never has a partially live prefix, build the typed native literal from its selected initializer values in source order. Materialize each result before the next part. Install the complete array once in the receiver, with no default-constructor requirement on the element. Preserve each install event. A receiver that can have a partially live prefix must remain addressable during initialization. FieldGroup.parts gives the homes already filled by splitting the owner. Consume an installed field from its exact saved part and complete its observation once. An unsplit source uses the ordinary expression writer. */
-function writeConstruct(
-    reading: Reading,
-    frame: mut<Frame>,
-    id: ExpressionRef,
-    node: Construct<Use>,
-): ExpressionId | null {
-    design();
-}
-
 /** [lld] Use the closed array extent and zero of its element type. There are no operands, including for nested arrays. */
 function writeFill(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Fill): ExpressionId | null {
     design();
 }
 
-/** [lld] Evaluate parts in order. Use the selected scalar formatting and append to an independent native String. */
+/** [lld] The first part is the content that grows, so it is not copied. Where the place holds a union, the content is one arm of it. Complete the phases of the part. */
+export function growFrom(reading: Reading, frame: mut<Frame>, id: ExpressionRef, first: Use): void {
+    design();
+}
+
+/** [lld] Evaluate parts in order. Use the selected scalar formatting. The constructor of String reads the parts of an independent text, a granted text writes them behind its content in the forms of growth.ts. */
 function writeInterpolate(
     reading: Reading,
     frame: mut<Frame>,
@@ -258,26 +260,7 @@ function writeWait(
     design();
 }
 
-/** [lld] Reserve one native destination at the type of this join before writing its alternatives. */
-function joinPlace(reading: Reading, frame: mut<Frame>, id: ExpressionRef, arm: Use): ExpressionId | null {
-    design();
-}
-
-/** [lld] A native join destination and the expression that supplies its checked type. An absent destination accepts only an effect. */
-class Join {
-    readonly target: ExpressionId | null;
-    readonly expression: ExpressionRef;
-    constructor(target: ExpressionId | null, expression: ExpressionRef) {
-        design();
-    }
-}
-
 /** [lld] Store the chosen value, complete its supplied handoff and then commit the matching optional installation. A stopped arm performs none of these. */
 function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, installation: Point | null): Block {
-    design();
-}
-
-/** [lld] Read a complete fixed array in source order when no partial receiver can be observed. Only direct initializers qualify. Use the delivered type of each element, including the type of a selected owned union save, for insertion. The result of the native literal is installed in the same receiver as other aggregate constructions. */
-function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>, type: TypeId): ExpressionId | null {
     design();
 }

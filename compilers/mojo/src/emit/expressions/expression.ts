@@ -27,6 +27,7 @@ import {
     type ExpressionId,
     load,
     negated,
+    invoke as invokeNative,
 } from "../frame/expression.js";
 import { followed, movedOut } from "../slots/moved.js";
 import { Error, type borrow, is, move, type uint32, type mut } from "@platform/core";
@@ -749,7 +750,8 @@ function writeInterpolate(
         const write = member(frame.link.tree, target, "write");
         let calls = new IdList<Expression>();
         if (parts.count() !== 0) {
-            calls.append(invoke(frame.link.tree, write, parts));
+            const written = invokeNative(frame.link.tree, write, parts);
+            calls.append(written);
         }
         return grown(frame, way, type, target, calls);
     }

@@ -121,3 +121,13 @@ export function callInput(
 export function deviceText(reading: Reading, call: Call<Use, Invocation>): string | null {
     design();
 }
+
+/** [lld] Two elements of one list in one call. Mojo sees no difference between them, so all but the last are lent before the call without a tracked origin. Not in a kernel. */
+export function separateElements(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    args: mut<IdList<Expression>>,
+): void {
+    design();
+}

@@ -105,6 +105,8 @@ export class Frame {
     offered: BindingRef | null;
     usesPending: boolean;
     insideFinalizer: boolean;
+    // The first route of the protected body that is being written.
+    firstRoute: uint32;
     boundary: StatementRef | Point | null;
     prefix: Block | null;
     prefixExits: boolean;
@@ -240,6 +242,7 @@ export class Frame {
         this.offered = null;
         this.usesPending = false;
         this.insideFinalizer = false;
+        this.firstRoute = 0;
         this.boundary = null;
         this.prefix = null;
         this.prefixExits = false;

@@ -1,7 +1,6 @@
-import { aggregate, fieldLifetimes, insideCount } from "./lifetimes.js";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { IdList } from "@base/identity/list";
-import type { Layout } from "./layout.js";
+import { aggregate, fieldLifetimes, insideCount, type Layout } from "./layout.js";
 import type { StepId } from "@types/domains/steps";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { ResultBinding } from "@types/rows/origins";

@@ -72,6 +72,8 @@ export class Frame {
     usesPending: boolean;
     /** [lld] A finalizer is still executing its body. After this, Resume binds its own payload. */
     insideFinalizer: boolean;
+    /** [lld] The first route of the protected body that is being written. A departure with the same destination takes over a route from here on. */
+    firstRoute: uint32;
     /** [lld] Shared boundary for ending caller loans. Null when no split is needed or the cut was consumed. */
     boundary: StatementRef | Point | null;
     /** [lld] Native statements already run before the task's first possible suspension. */

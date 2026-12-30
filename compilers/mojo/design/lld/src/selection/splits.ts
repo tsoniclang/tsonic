@@ -4,13 +4,17 @@
  */
 
 import { design } from "../../design.js";
-import type { uint32 } from "@platform/core";
+import type { owned, uint32 } from "@platform/core";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { StatementRef } from "@core/bodies/structure";
 import type { Order } from "./order.js";
 
 /** [lld] For each statement the records that are taken apart before it. */
 export class Splits {
+    constructor(statements: owned<Uint32Vector>, bindings: owned<Uint32Vector>) {
+        design();
+    }
     /** [lld] The number of records of all statements. */
     count(): uint32 {
         design();
@@ -22,6 +26,6 @@ export class Splits {
 }
 
 /** [lld] For each named owner with partial storage whose fields no store writes: the statements that contain a move of one field. A statement is chosen when no whole use stands in it or can follow it. Null without such an owner. */
-export function splitsOf(body: SelectedBody, order: Order): Splits | null {
+export function splitsOf(body: SelectedBody, walk: Order): Splits | null {
     design();
 }
