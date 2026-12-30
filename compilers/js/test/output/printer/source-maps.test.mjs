@@ -374,7 +374,7 @@ test("UTF-8 and UTF-16 hosts print the same identifiers, escapes, columns and di
     assert.deepEqual(files(bytes), expected);
     const { text, mappings } = expected.find(file => file.sources !== null);
     assert.ok(text.includes('"é漢😀\\u2028a\\u2029b\\n\\x01c"'), text);
-    const at = text.indexOf("= π漢𝒳()") + 2;
+    const at = text.indexOf(", π漢𝒳()") + 2;
     assert.ok(at > 1, text);
     assert.deepEqual(sourceOf(decoded(mappings), ...placeAt(text, at)), placeAt(source, source.lastIndexOf("π漢𝒳()")));
     const bad = unicodeError;
