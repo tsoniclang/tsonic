@@ -133,6 +133,10 @@ export class Frame {
     flag(this: mut<Frame>, guard: Guard): Id<Binding> {
         design();
     }
+    /** [lld] Write a flag. A write of the same value that already stands in the same block is enough, because every other write of the flag goes through here. */
+    mark(this: mut<Frame>, name: Id<Binding>, value: boolean): void {
+        design();
+    }
     /** [lld] Request the selected type only for a printed declaration, parameter or field. Inferred locals do not name a type. */
     type(this: mut<Frame>, page: Source, id: BindingRef): Type {
         design();

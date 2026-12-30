@@ -22,6 +22,32 @@ export function closeLink(link: Link, actuals: string[]): Match {
     design();
 }
 
+/** [lld]
+ * Replaces whole names in the text of a type.
+ */
+export function renamed(text: string, names: Map<string, string>): string {
+    design();
+}
+
+/** [lld]
+ * The types of a function as its declaration in TypeScript states them. Classes have their Rust names.
+ */
+export class Declared {
+    inputs: string[];
+    result: string;
+    constructor(result: string) {
+        design();
+    }
+}
+
+/** [lld]
+ * The first difference between a declared function and the Rust function that it names, with both signatures.
+ * The text is empty when the types agree. The origins of a returned loan belong to the declaration.
+ */
+export function compareFunction(link: Link, declared: Declared): string {
+    design();
+}
+
 export function compareClass(
     link: Link,
     actuals: string[],
