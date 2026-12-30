@@ -34,7 +34,7 @@ A device number identifies one selected kernel instance with its supplier bindin
 
 Read `binding.storage.list` for the selected whole list. Its lengthChange, capacity, removal, readProjection and changeProjection describe separate obligations. A reserve can change capacity without changing length. A synchronous reader need not change either. readInput records a read formal in this body sharing the whole owner. A null answer permits no private specialization. A target chooses a list, array or view only when it can meet all obligations, including element ends and the calling convention.
 
-`Storage.storedLoan` marks each loan binding that supplies a field or closure environment. This includes a saved loan whose projection is captured. Preserve the loan for the stored use even when the binding itself is never captured. A binding that owns the referent has separate address and lifetime requirements.
+`Storage.storedLoan` marks each loan binding that supplies a field or closure environment or stays in a frame across a wait. This includes a saved loan whose projection is captured. Preserve the loan for the stored use even when the binding itself is never captured. A binding that owns the referent has separate address and lifetime requirements.
 
 `Storage.requiresBacking` covers a list, fixed array or slice whose backing must survive a projection. Returning a subslice can require this of the input slice and its backing collection even when their names do not escape. Keep that backing even for a list with unknown requirements. A writer that needs one layout for all occurrences of a type honors all their requirements. It never traces loan edges or compares private group numbers. `Use.wholeBacking` separately authorizes the whole owner at a particular use.
 

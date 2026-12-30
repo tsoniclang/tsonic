@@ -7,8 +7,8 @@
  * A loan into a producer needs general storage on both sides. Inputs exposed
  * through entries, function values or interface slots, and inputs supplied
  * without a storage slot, cannot assume a private caller representation.
- * For a stored loan use the selected graph's field and environment
- * destinations. Carry the mark towards origins, including projection
+ * For a stored loan use the selected graph's field, environment
+ * and wait-frame destinations. Carry the mark towards origins, including projection
  * and result paths. Isolate the outside node in both directions. At
  * external calls connect each returned loan only to its declared
  * sources. A loan carried in the returned value already has storage.
@@ -144,7 +144,9 @@ export class StorageUses {
  * A write through a projected loan does not replace its containing binding.
  *
  * Mark loans stored in fields or closure environments, even when the
- * holder is local. Follow the selected loan flow back to supplying
+ * holder is local. At a wait, mark each non-owning root kept by a live
+ * place, its supporting places or the outstanding slot. Apply the same
+ * keyed location requirement as for a field. Leave other locals alone. Follow the selected loan flow back to supplying
  * loans through transfers, reborrows, constructors, receivers and
  * direct or indirect calls. Keep the mark at each intermediate node,
  * including a saved result behind a stored projection. Include retention

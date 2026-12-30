@@ -553,8 +553,9 @@ export class Storage {
      */
     readonly replacesInput: boolean;
     /** [lld]
-     * True for a loan binding that supplies a field or closure environment,
-     * directly or through selected calls, results and projections. Include
+     * True for a loan binding that supplies a field, closure environment
+     * or wait frame, directly or through selected calls, results and
+     * projections. Include
      * a saved base when a derived loan is stored. Preserve its identity
      * for the stored lifetime. This implies neither whole replacement
      * nor capture or escape of this binding. False for owning bindings.
