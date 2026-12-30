@@ -230,7 +230,7 @@ test("name a part before the hundredth nested operation", () => {
     );
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path.endsWith("/m0.rs")).text;
-    const additions = body.split("\n").map(line => line.match(/\.wrapping_add\(/g)?.length ?? 0);
+    const additions = body.split("\n").map(line => line.match(/ \+ /g)?.length ?? 0);
     assert.equal(Math.max(...additions), 99);
     assert.equal(
         additions.reduce((a, b) => a + b),
@@ -275,8 +275,8 @@ test("scalar calls and direct results use their granted expressions", () => {
         export function calc(n: int32): int32 { return triple(n) + triple(n + 1); }`);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.match(body, /return \(\w+\)\.wrapping_mul\(3i32\);/);
-    assert.match(body, /return .*\.wrapping_add\(/);
+    assert.match(body, /return \(?\w+ \* 3i32\)?;/);
+    assert.match(body, /return .* \+ /);
     assert.equal(body.match(/crate::main::\w+\(/g)?.length, 2);
 });
 
@@ -307,7 +307,7 @@ test("the loop index leaves an input named at visible", () => {
     const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.match(code, /fn total\(at: i32,/);
     assert.match(code, /let Some\(\(ts0_at, /);
-    assert.match(code, /\.wrapping_add\(at\)/);
+    assert.match(code, / \+ at\b/);
 });
 
 test("a field named stride coexists with the identity byte and a Rust keyword", () => {

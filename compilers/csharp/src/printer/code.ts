@@ -381,8 +381,8 @@ function numericCall(symbols: Symbols, row: Routine, call: NumericCall, site: st
         const logical = name === "RightLogical" ? "true" : "false";
         return `${symbols.support("Number")}.Right(${args}, ${logical}, ${site})`;
     }
-    if (name === "Power") {
-        return `${symbols.support("Number")}.Power(${args})`;
+    if (name === "Power" || name === "WrappingPower") {
+        return `${symbols.support("Number")}.${name}(${args})`;
     }
     return `${symbols.support("Number")}.Left(${args}, ${site})`;
 }
@@ -464,10 +464,10 @@ function runtimeExpression(symbols: Symbols, row: Routine, call: TextCall, site:
 function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapped: boolean): string {
     if (wrapped && is<Child>(value)) {
         const part: borrow<Expression> = row.expressions[value.index];
-        if (is<Binary>(part)) {
+        if (is<Binary>(part) && part.modular) {
             return binaryExpression(symbols, row, part, true);
         }
-        if (is<Cast>(part)) {
+        if (is<Cast>(part) && part.modular) {
             const site = row.expressionSites.len() === 0 ? "" : symbols.site(row.method, value.index);
             return castExpression(symbols, row, part, site, true);
         }
@@ -478,9 +478,7 @@ function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapp
 function castExpression(symbols: Symbols, row: Routine, value: Cast, site: string, wrapped: boolean): string {
     const name = value.type.keyword;
     const via = value.via;
-    const local =
-        !value.type.small() && via !== "global::System.Int128" && via !== "global::System.UInt128" && !value.truncating;
-    const inner = arithmeticOperand(symbols, row, value.value, wrapped || local);
+    const inner = arithmeticOperand(symbols, row, value.value, value.modular);
     const source = via === "" ? inner : `(${via})(${inner})`;
     if (value.type.small()) {
         const argument = via === "" ? `${value.symbol}(double)(${inner})` : source;
@@ -502,12 +500,12 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast, site: strin
         input = value.symbol + input;
     }
     const converted = `((${name})(${input}))`;
-    return wrapped ? converted : "unchecked" + converted;
+    return wrapped || !value.modular ? converted : "unchecked" + converted;
 }
 
 function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean): string {
     const cast = value.cast;
-    const inside = wrapped || (cast !== null && !cast.small());
+    const inside = value.modular;
     const first = arithmeticOperand(symbols, row, value.left, inside);
     const a: borrow<Operand> = value.left;
     const b: borrow<Operand> = value.right;
@@ -550,11 +548,18 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped
     if (cast === null) {
         return inner;
     }
-    if (cast.keyword === "int" || cast.keyword === "uint" || cast.keyword === "long" || cast.keyword === "ulong") {
-        return wrapped ? inner : "unchecked" + inner;
+    if (
+        cast.keyword === "float" ||
+        cast.keyword === "double" ||
+        cast.keyword === "int" ||
+        cast.keyword === "uint" ||
+        cast.keyword === "long" ||
+        cast.keyword === "ulong"
+    ) {
+        return wrapped || !value.modular ? inner : "unchecked" + inner;
     }
     const converted = `((${cast.keyword})${inner})`;
-    return wrapped ? converted : "unchecked" + converted;
+    return wrapped || !value.modular ? converted : "unchecked" + converted;
 }
 
 function environment(symbols: Symbols, row: Routine, value: Environment): string {

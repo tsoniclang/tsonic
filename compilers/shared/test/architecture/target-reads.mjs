@@ -63,7 +63,7 @@ allow(
 allow(
     "types/domains/operators",
     `faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultOrder
-    faultThrow modeExact modeWrapping modeIEEE policy
+    faultThrow modeExact modeTarget modeWrapping modeIEEE policy
     NumericOperation platformPower NumericConversion convertingTo relationEqual relationNotEqual relationLess
     relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity compareExternal
     CompareSubject orderOf Fault ArithmeticPolicy PlainSubject Relation`,

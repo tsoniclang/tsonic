@@ -18,12 +18,21 @@ import {
     opComplement,
 } from "@syntax/tokens/operators";
 import { convertTruncateOrFault, conversionRule, floating } from "@types/domains/domains";
-import { Binary, Cast as NativeCast, Child, Negated, NumericCall } from "../../tree/expression.js";
+import {
+    Binary,
+    Cast as NativeCast,
+    type Expression,
+    Literal,
+    Reference,
+    Child,
+    Negated,
+    NumericCall,
+} from "../../tree/expression.js";
 import { NumericMethod } from "../../tree/operator.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Scalar, Negate, Cast } from "@core/bodies/expressions";
-import type { NumericOperation } from "@types/domains/operators";
+import { modeWrapping, type NumericOperation } from "@types/domains/operators";
 import type { Use } from "@program/targets/control/events";
 
 export function binaryNumber(
@@ -40,6 +49,19 @@ export function unaryNumber(frame: mut<Frame>, source: Source, node: Negate<Use>
     return frame.add(new Negated(new Child(value)));
 }
 
+// An unchecked context also reaches expressions in arguments. End it at
+// a value already read, a literal, or a modular operation with isolated inputs.
+function isolate(frame: Frame, index: uint32): boolean {
+    const value: borrow<Expression> = frame.routine.expressions[index];
+    if (is<Binary>(value)) {
+        return !value.modular;
+    }
+    if (is<NativeCast>(value)) {
+        return !value.modular;
+    }
+    return !is<Reference | Literal>(value);
+}
+
 export function conversion(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32): uint32 {
     const row = node.numeric;
     if (row === null) {
@@ -47,7 +69,9 @@ export function conversion(frame: mut<Frame>, source: Source, node: Cast<Use>, v
     }
     const type = frame.type;
     const truncate = conversionRule(row.from, row.to).same(convertTruncateOrFault);
-    let cast = new NativeCast(type, "", new Child(value), truncate);
+    const modular = row.policy.same(modeWrapping);
+    const operand = modular && isolate(frame, value) ? frame.keep(value) : value;
+    let cast = new NativeCast(type, "", new Child(operand), truncate, modular);
     if (
         (type.small() || type.keyword === "float" || type.keyword === "double") &&
         (row.from.same(domainInt128) || row.from.same(domainUInt128))
@@ -63,17 +87,25 @@ export function conversion(frame: mut<Frame>, source: Source, node: Cast<Use>, v
 
 export function operation(frame: mut<Frame>, row: NumericOperation, left: uint32, right: uint32 | null): uint32 {
     const type = frame.type;
+    const modular = row.policy.same(modeWrapping);
     if (right === null) {
         const op = row.operator;
         if (!op.same(opPositive) && !op.same(opNegate) && !op.same(opComplement)) {
             throw new Error("Unknown unary numeric operation");
         }
         const symbol = op.same(opPositive) ? "+" : op.same(opNegate) ? "-" : "\u007e";
-        return frame.add(new NativeCast(type, symbol, new Child(left), false));
+        const operand = modular && isolate(frame, left) ? frame.keep(left) : left;
+        return frame.add(new NativeCast(type, symbol, new Child(operand), false, modular));
     }
     const op = arithmetic(row);
     if (op !== null) {
-        return frame.add(new Binary(new Child(left), op, new Child(right), type));
+        if (modular) {
+            const keepRight = isolate(frame, right);
+            const first = keepRight || isolate(frame, left) ? frame.keep(left) : left;
+            const second = keepRight ? frame.keep(right) : right;
+            return frame.add(new Binary(new Child(first), op, new Child(second), type, true));
+        }
+        return frame.add(new Binary(new Child(left), op, new Child(right), type, false));
     }
     const method = numericMethod(row);
     if (method === null) {
@@ -115,7 +147,9 @@ function arithmetic(row: NumericOperation): string | null {
 function numericMethod(row: NumericOperation): NumericMethod | null {
     const op = row.operator;
     if (op.same(opPower)) {
-        return new NumericMethod(floating(row.domain) ? "Pow" : "Power");
+        return new NumericMethod(
+            floating(row.domain) ? "Pow" : row.policy.same(modeWrapping) ? "WrappingPower" : "Power",
+        );
     }
     if (op.same(opDivide)) {
         return new NumericMethod("Divide");

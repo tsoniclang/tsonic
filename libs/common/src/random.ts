@@ -1,3 +1,4 @@
+import { wrappingAdd, wrappingMultiply } from "lang:arithmetic";
 import { Mutex } from "./mutex";
 import { executor, slot } from "./threads";
 import { open } from "platform:fs";
@@ -38,7 +39,7 @@ class Samples {
 
     next(): uint64 {
         let guard = this.state.lock();
-        guard.value += 0x9e37_79b9_7f4a_7c15;
+        guard.value = wrappingAdd(guard.value, 0x9e37_79b9_7f4a_7c15);
         return guard.value;
     }
 }
@@ -57,8 +58,8 @@ function create(): Samples {
 export function sample(): float64 {
     const samples = slot<Samples>(executor, create);
     let word = samples.value.next();
-    word = (word ^ (word >> 30)) * 0xbf58_476d_1ce4_e5b9;
-    word = (word ^ (word >> 27)) * 0x94d0_49bb_1331_11eb;
+    word = wrappingMultiply(word ^ (word >> 30), 0xbf58_476d_1ce4_e5b9);
+    word = wrappingMultiply(word ^ (word >> 27), 0x94d0_49bb_1331_11eb);
     word ^= word >> 31;
     return float64(word >> 11) / 9007199254740992.0;
 }

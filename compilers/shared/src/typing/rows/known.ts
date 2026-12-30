@@ -6,7 +6,7 @@ import { NumericDomain } from "../../names/declarations/standard.js";
 import type { NumericBits } from "../../platform/bits.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { Calculation as Arithmetic } from "../../types/domains/arithmetic.js";
+import { Calculation as Arithmetic, IntegerOverflow } from "../../types/domains/arithmetic.js";
 import { kindAbsence } from "../../types/domains/domains.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import {
@@ -88,13 +88,16 @@ function compared(test: Comparison, left: Scalar | string, right: Scalar | strin
 }
 
 // A failed calculation supplies no proof. Its runtime operation still executes in source order.
-function calculate(operation: NumericOperation, left: Scalar, right: Scalar | null): Scalar | null {
+function calculate(operation: NumericOperation, left: Scalar, right: Scalar | null): Scalar | IntegerOverflow | null {
     if (platformPower(operation.operator, operation.domain)) {
         return null;
     }
     let arithmetic = new Arithmetic();
     const second = right === null ? null : right.bits;
-    const result = arithmetic.calculate(operation.operator, operation.domain, left.bits, second);
+    const result = arithmetic.calculate(operation, left.bits, second);
+    if (is<IntegerOverflow>(result)) {
+        return result;
+    }
     return result === null ? null : Scalar.number(operation.domain, result);
 }
 
@@ -158,14 +161,14 @@ class KnownOutside implements ImplicitlyCopyable {
 
 // Facts refer to the initializer in this same body, so a local and its initializer cannot disagree.
 export class Known {
-    private values: Table<TypedExpression, Value>;
+    private values: Table<TypedExpression, Value | IntegerOverflow>;
     private standings: Table<TypedExpression, uint32>;
     private locals: Facts<Local, TypedExpression>;
     private outsides: PairIndex;
     private outside: List<KnownOutside>;
 
     constructor() {
-        this.values = new Table<TypedExpression, Value>();
+        this.values = new Table<TypedExpression, Value | IntegerOverflow>();
         this.standings = new Table<TypedExpression, uint32>();
         this.locals = new Facts<Local, TypedExpression>();
         this.outsides = new PairIndex();
@@ -278,7 +281,13 @@ export class Known {
         if (is<string>(meaning)) {
             return meaning;
         }
-        return this.values.at(id);
+        const value = this.values.at(id);
+        return is<IntegerOverflow>(value) ? null : value;
+    }
+
+    overflow(id: ExpressionId): IntegerOverflow | null {
+        const value = this.values.at(id);
+        return is<IntegerOverflow>(value) && this.settled(id) ? value : null;
     }
 
     constant(rows: Arena<TypedExpression>, id: ExpressionId): Value {
@@ -396,7 +405,7 @@ export class Known {
         this.values.append(proof);
     }
 
-    private derive(rows: Arena<TypedExpression>, meaning: Meaning): Value {
+    private derive(rows: Arena<TypedExpression>, meaning: Meaning): Value | IntegerOverflow {
         if (is<Scalar>(meaning) || is<string>(meaning)) {
             return null;
         }

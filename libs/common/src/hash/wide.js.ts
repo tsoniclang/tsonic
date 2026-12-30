@@ -1,3 +1,4 @@
+import { wrappingAdd } from "lang:arithmetic";
 // LLD-crypto section 6. RFC 6234 sections 5–6 with each word split between two uint32 values.
 import { bigWord } from "./words";
 
@@ -27,15 +28,15 @@ function extend(high: mut<uint32[16]>, low: mut<uint32[16]>, i: uint32): void {
     const bottom = (low[at] & 65535) + (s0l & 65535) + (low[prior] & 65535) + (s1l & 65535);
     const middle = (low[at] >> 16) + (s0l >> 16) + (low[prior] >> 16) + (s1l >> 16) + (bottom >> 16);
     low[at] = (middle << 16) | (bottom & 65535);
-    const upper = s0h + high[prior] + s1h + (middle >> 16);
-    high[at] += upper;
+    const upper = wrappingAdd(wrappingAdd(wrappingAdd(s0h, high[prior]), s1h), middle >> 16);
+    high[at] = wrappingAdd(high[at], upper);
 }
 
 function add(high: mut<uint32[8]>, low: mut<uint32[8]>, at: uint32, h: uint32, l: uint32): void {
     const before = low[at];
-    const sum = before + l;
+    const sum = wrappingAdd(before, l);
     low[at] = sum;
-    high[at] += h + carry(before, l, sum);
+    high[at] = wrappingAdd(high[at], wrappingAdd(h, carry(before, l, sum)));
 }
 
 function rounds(
@@ -74,29 +75,32 @@ function rounds(
         const bottom = (hl & 65535) + (s1l & 65535) + (chooseL & 65535) + (kl & 65535) + (word & 65535);
         const middle = (hl >> 16) + (s1l >> 16) + (chooseL >> 16) + (kl >> 16) + (word >> 16) + (bottom >> 16);
         const firstL = (middle << 16) | (bottom & 65535);
-        const firstH = hh + s1h + chooseH + table[i * 2] + wh[i & 15] + (middle >> 16);
+        const firstH = wrappingAdd(
+            wrappingAdd(wrappingAdd(wrappingAdd(wrappingAdd(hh, s1h), chooseH), table[i * 2]), wh[i & 15]),
+            middle >> 16,
+        );
         const s0h = right(ah, al, 28) ^ right(al, ah, 2) ^ right(al, ah, 7);
         const s0l = right(al, ah, 28) ^ right(ah, al, 2) ^ right(ah, al, 7);
         const majorityH = (ah & bh) ^ (ah & ch) ^ (bh & ch);
         const majorityL = (al & bl) ^ (al & cl) ^ (bl & cl);
-        const secondL = s0l + majorityL;
-        const secondH = s0h + majorityH + carry(s0l, majorityL, secondL);
+        const secondL = wrappingAdd(s0l, majorityL);
+        const secondH = wrappingAdd(wrappingAdd(s0h, majorityH), carry(s0l, majorityL, secondL));
         hh = gh;
         hl = gl;
         gh = fh;
         gl = fl;
         fh = eh;
         fl = el;
-        el = dl + firstL;
-        eh = dh + firstH + carry(dl, firstL, el);
+        el = wrappingAdd(dl, firstL);
+        eh = wrappingAdd(wrappingAdd(dh, firstH), carry(dl, firstL, el));
         dh = ch;
         dl = cl;
         ch = bh;
         cl = bl;
         bh = ah;
         bl = al;
-        al = firstL + secondL;
-        ah = firstH + secondH + carry(firstL, secondL, al);
+        al = wrappingAdd(firstL, secondL);
+        ah = wrappingAdd(wrappingAdd(firstH, secondH), carry(firstL, secondL, al));
     }
     add(high, low, 0, ah, al);
     add(high, low, 1, bh, bl);

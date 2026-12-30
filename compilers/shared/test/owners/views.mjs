@@ -25,6 +25,10 @@ function inspect(value, output) {
     if (value == null) {
         return value;
     }
+    if (output === "NumericBits | IntegerOverflow") {
+        const payload = value.value;
+        return inspect(payload, "word3" in payload ? "NumericBits" : "IntegerOverflow");
+    }
     if (output === "uint64") {
         const number = Number(value);
         if (!Number.isSafeInteger(number) || BigInt(number) !== value) {

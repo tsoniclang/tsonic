@@ -1,3 +1,4 @@
+import { wrappingMultiply } from "lang:arithmetic";
 import { Copy } from "lang:capabilities";
 
 export class Match implements Copy {
@@ -15,7 +16,7 @@ export class Match implements Copy {
 function hash(bytes: Slice<uint8>, at: uint32, mask: uint32): uint32 {
     let word = uint32(bytes[at]) | (uint32(bytes[at + 1]) << 8);
     word |= (uint32(bytes[at + 2]) << 16) | (uint32(bytes[at + 3]) << 24);
-    return ((word * 0x9e3779b1) >> 16) & mask;
+    return (wrappingMultiply(word, 0x9e3779b1) >> 16) & mask;
 }
 
 export function findMatches(bytes: Slice<uint8>, depth: uint32, stride: uint32): Match[] {

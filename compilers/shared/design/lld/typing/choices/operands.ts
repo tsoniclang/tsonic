@@ -12,10 +12,28 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type Binary, type Unary } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
+import type { SelectedOperation } from "../../types/builtins/open-numbers.js";
 import type { TypedRows } from "../rows/body.js";
 import { receiver } from "../inputs/construction.js";
 import { type Context, type Expectation } from "../context/context.js";
 import { type ExpressionId } from "../rows/expressions.js";
+
+/** [lld]
+ * Complete one selected operation for operator syntax or a wrapping intrinsic. Keep
+ * dependent operands open. For a closed result report overflow at the operation.
+ */
+export function numericResult(
+    context: Context,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    operation: SelectedOperation,
+    left: ExpressionId,
+    right: ExpressionId | null,
+    fails: boolean,
+    reports: mut<Reports>,
+): ExpressionId {
+    design();
+}
 
 export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;

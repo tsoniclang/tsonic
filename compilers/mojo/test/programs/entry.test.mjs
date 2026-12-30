@@ -84,6 +84,23 @@ export function main(): void {
     assert.equal(result.errors, "");
 });
 
+test("explicit modular operations retain their selected width", () => {
+    const result = run(`import { uint8, uint32 } from "lang:numbers";
+import { Error } from "lang:basics";
+import { wrappingAdd as add, wrappingSubtract as sub, wrappingMultiply as mul,
+         wrappingNegate as neg, wrappingPower as power } from "lang:arithmetic";
+
+function testWord(x:uint8, n:uint32):uint8 {
+    return sub(add(mul(x, x), power(x, n)), neg(x));
+}
+export function main(): void {
+    if (testWord(255, 256) !== 1) { throw new Error("modular arithmetic"); }
+}
+`);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.errors, "");
+});
+
 test("synchronous entry calls the program and reports an escaping error at its origin", () => {
     const ok = run(twice(42));
     assert.equal(ok.code, 0, ok.errors);

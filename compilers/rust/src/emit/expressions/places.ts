@@ -51,6 +51,15 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Location, Use } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
 
+export function indexedPlace(
+    frame: mut<Frame>,
+    owner: ExpressionId,
+    index: ExpressionId,
+    fixed: boolean,
+): ExpressionId {
+    return frame.expression(new Element(owner, index, fixed));
+}
+
 export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, write: boolean): ExpressionId {
     const slot = frame.name(root);
     const home = frame.tree.receiverUse(slot, take, write);
@@ -115,7 +124,7 @@ export function selectPlace(
                 throw new Error("Missing Rust array selector");
             }
             const fixed = page.program.types.kind(type).same(kindArray);
-            result = frame.expression(new Element(result, index, write, null, fixed));
+            result = indexedPlace(frame, result, index, fixed);
         } else if (is<Deref>(part)) {
             if (
                 previousReference ||

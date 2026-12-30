@@ -81,6 +81,7 @@ import {
     Prefix,
     Ready,
     FirstInput,
+    WrappingInput,
     Require,
     Settle,
     Then,
@@ -634,6 +635,8 @@ class Spine {
                 this.calls.method(context, rows, task, reports);
             } else if (is<Through>(task)) {
                 this.calls.through(context, rows, task, reports);
+            } else if (is<WrappingInput>(task)) {
+                this.calls.wrappingInput(context, rows, task, reports);
             } else if (is<FirstInput>(task)) {
                 this.calls.firstInput(context, rows, task, reports);
             } else if (is<Pair>(task)) {

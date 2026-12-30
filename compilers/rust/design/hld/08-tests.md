@@ -403,7 +403,7 @@ In `output/places.test.mjs` check part 4 §10 with two fixed values and a record
 
 ## Subscript boundary
 
-Check the approved row 25 printer instructions individually. Check that only the place emitter constructs Element. Inspect a checked list read, fixed and empty arrays, a mutable subscript, a field of a selected element and adjacent acknowledged and ordinary reads. In output and places, compile and run the applicable normal and test clients. Count the exact access and its source premise. Verify failures and side effects at the original sites, including a bad index in the test build. Never run an out-of-range access without the check.
+Check that only the place emitter constructs Element. Inspect a checked list read, fixed and empty arrays, a mutable subscript, a field of a selected element and adjacent acknowledged and ordinary reads. In output and places, compile and run the applicable normal and test clients. Count the selected language checks separately from native indexing. Reject any unchecked native access. Verify failures and side effects at the original sites, including a bad index in the test build. Never run an out-of-range access without the check.
 
 ## Handwritten sources
 
@@ -439,7 +439,7 @@ The storage operations of [part 10](10-machine.md#5-storage-safety) have their o
 Each case is independent.
 
 * A deliberate device or address operation or a declared C call may use the required native instruction after checking its contract. A fixed C name permits only the required `#[unsafe(export_name = ...)]` on the verified ABI export. Neither grants an unsafe implementation of an ordinary library operation. Keep the implementation of the exported function in the safe tree.
-* Only the exact indexed operation selected by an acknowledged source Bound, as in `unsafe(() => xs[i])`, may use unchecked access in an ordinary build. Keep that access in its own boundary. Prove the connection to that single selection and keep the caller's obligation explicit. In a test build use the checked access. Every other index stays checked, including other indices in the same expression. Preserve evaluation, rights, width and the failure site wherever a check remains.
+* Require native safe indexing even for an acknowledged subscript. Only its own language check may be absent in an ordinary build. Test builds retain all selected checks. Check adjacent ordinary and acknowledged accesses for evaluation order, access rights, width and failure sites.
 
 ### Approved cases
 
@@ -450,7 +450,6 @@ These are the Rust decisions in the common register `12-lowering/unsafe-exceptio
 | Rust | row 24: device, given address, declared C call | asked for by the program or an exact required boundary, small part of its own, proof beside it |
 | Rust | row 24: fixed C name, attr(cname("score")) | one attribute on an isolated entry, only scalars, cannot fail |
 | Rust | row 24: unsafe(() => host()) for a native unsafe fn | the user writes unsafe around exactly this call, the linked declaration carries its safety premise, only the invocation stands inside; Ada A-2221, Claude, Jeswin by the standing yes for deliberate unsafe |
-| Rust | row 25: unsafe(() => xs[i]) | exactly this index, ordinary build only |
 | Rust, tests only | test/support/heap.rs, allocator that finds memory errors | one file, never in a product or package, layout proof and negative tests; Ada A-2227, Claude, Jeswin by the standing yes for what Rust itself requires |
 | Rust | §5 line 131, generated tsonic_host_v2_ entry | Isolated export-name attribute for exactly the checked signature. No unwind across the call. |
 | Rust | §5 lines 131 and 133, one range adapter | Only from_raw_parts on a proven nonempty input or from_raw_parts_mut on a proven nonempty exclusive output. |

@@ -35,7 +35,7 @@ static class Probe {
         if (Number.Divide(int.MinValue, -1, true, 7) != 0) { return 2; }
         if (Number.Power((byte)2, 7) != 128) { return 3; }
         if (Number.Right((sbyte)-1, 4, true, 7) != 15) { return 4; }
-        if (Number.Left((sbyte)64, 1, 7) != sbyte.MinValue || Number.Power((byte)2, 8) != 0) { return 5; }
+        if (Number.Left((sbyte)64, 1, 7) != sbyte.MinValue || Number.WrappingPower((byte)2, 8) != 0) { return 5; }
         try { Number.Right(1, 32, true, 7); return 6; } catch (Fault e) when (e.Message == "shift") {}
         try { Number.Divide(1, 0, false, 7); return 7; } catch (Fault e) when (e.Message == "zero" && e.Origin?.Operation == 7) {}
         return 0;

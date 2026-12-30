@@ -91,7 +91,7 @@ union together with another bound (KIND01). A bound has no parentheses.
    known must be valid for every member. Each member keeps its own rules for overflow,
    rounding, zero and NaN. For an integer set the exponent of a power
    is a `uint32`. Check [constant overflow](VALUES.md#integer-overflow)
-   separately for each selected member.
+   for each selected member that retains the operation.
 4. A written number where a `T` is expected, or beside a `T`, is a `T` if it
    fits every member. So `0` is right for `int32 | float64`, and `0.5` and
    `1.0` are not. The count of a shift is not beside a `T` in this sense: it
@@ -465,6 +465,21 @@ does not qualify, even if pure or folded by an optimizer.
 This is a rule for **knowledge**, not a request to execute every expression.
 A definite bad index, invalid shift count or overflowing ordinary integer
 operation on constant operands is a source error even in an untaken arm.
+When the operands depend on a generic instance, check overflow in each
+instance that keeps the operation. An arm removed because the condition
+is constant in that instance has no dependent overflow check.
+
+```ts
+function f<T extends int8 | int16>(): T {
+    const x: T = 127;
+    return true ? x : x + 1;
+}
+```
+
+Here `f<int8>()` returns 127. Changing `true` to `false` keeps the addition
+and the compiler rejects `f<int8>()` because 128 does not fit in `int8`.
+With that change `f<int16>()` returns 128.
+
 The check of each operation does not execute the arm. If an ordinary
 expression would fault before producing a value, it supplies no constant
 result; preserve its runtime fault and control flow. Required evaluation

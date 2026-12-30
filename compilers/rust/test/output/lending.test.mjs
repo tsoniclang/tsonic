@@ -508,9 +508,9 @@ test("placement nests the last arithmetic operand without delaying a checked err
     `);
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
-    assert.match(body, /wrapping_add\([^;]*wrapping_mul\(/);
+    assert.match(body, / \+ [^;]* \* /);
     assert.match(body, /= tsonic_runtime::number::i32::divide[^;]*\)\?;/);
-    assert.ok(body.indexOf("div") < body.indexOf("wrapping_add"));
+    assert.ok(body.indexOf("div") < body.indexOf(" + "));
 });
 
 test("a write consumes the old owner before the install, once per assignment", () => {

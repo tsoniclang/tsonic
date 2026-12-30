@@ -3,6 +3,8 @@ import type { Attempt } from "../tree/statement.js";
 import { endCall, endTail } from "./release/header.js";
 import type { Id } from "@base/identity/id";
 import {
+    Binary,
+    Field,
     Instruction,
     Negated,
     Load,
@@ -282,6 +284,18 @@ export function store(out: mut<Writer>, tree: Tree, row: Store): void {
         origin(out, tree, written, false, true);
     }
     expression(out, tree, row.place);
+    const value = tree.expressions.at(row.value);
+    const place = tree.expressions.at(row.place);
+    if (is<Binary>(value) && value.left.same(row.place) && is<Variable | Load | Field>(place)) {
+        const op = value.operator.text;
+        if (op === "+" || op === "-" || op === "*") {
+            out.text(" ");
+            out.text(op);
+            out.text("= ");
+            expression(out, tree, value.right);
+            return;
+        }
+    }
     out.text(" = ");
     expression(out, tree, row.value);
 }

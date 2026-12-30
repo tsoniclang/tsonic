@@ -1,6 +1,14 @@
 import { domainBFloat16, domainFloat16, domainFloat32, type NumericDomain } from "../../names/declarations/standard.js";
 import { floating } from "./domains.js";
-import { type Fault, faultConversionRange, faultShiftRange, faultZeroDivisor, faultBounds } from "./operators.js";
+import {
+    type NumericOperation,
+    modeTarget,
+    type Fault,
+    faultConversionRange,
+    faultShiftRange,
+    faultZeroDivisor,
+    faultBounds,
+} from "./operators.js";
 import {
     type NumericOperator,
     opAdd,
@@ -24,7 +32,7 @@ import {
     shift,
 } from "../../syntax/tokens/operators.js";
 import { NumericBits } from "../../platform/bits.js";
-import { Error, type float64, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type float64, type mut, type uint32 } from "../../platform/core.js";
 import { createFloatCodec, type FloatCodec, packFloat, unpackFloat } from "../../platform/ieee.js";
 import {
     addWide,
@@ -91,6 +99,22 @@ function floatOperation(operator: NumericOperator, left: float64, right: float64
         return left % right;
     }
     throw new Error("Non-floating operation");
+}
+
+export class IntegerOverflow implements ImplicitlyCopyable {
+    readonly domain: NumericDomain;
+
+    constructor(domain: NumericDomain) {
+        this.domain = domain;
+    }
+}
+
+function resultBits(operation: NumericOperation, value: Wide): NumericBits | IntegerOverflow {
+    if (!operation.policy.same(modeTarget)) {
+        return store(value, operation.domain);
+    }
+    const bits = fitted(value, operation.domain);
+    return bits === null ? new IntegerOverflow(operation.domain) : bits;
 }
 
 // Reused for one completed step at a time. The evaluator drains any fault
@@ -280,40 +304,49 @@ export class Calculation {
         throw new Error("Expected integer operation");
     }
 
-    // Exponentiation by squaring reduces each product to the result width.
-    private power(domain: NumericDomain, base: NumericBits, exponent: uint32): NumericBits {
+    private power(operation: NumericOperation, base: NumericBits, exponent: uint32): NumericBits | IntegerOverflow {
+        const domain = operation.domain;
         let result: NumericBits = new NumericBits(0, 0, 0, 1);
         let factor: NumericBits = base;
         let rest = exponent;
         while (rest !== 0) {
             if ((rest & 1) !== 0) {
-                result = store(multiplyWide(integer(result, domain), integer(factor, domain)), domain);
+                const product = resultBits(operation, multiplyWide(integer(result, domain), integer(factor, domain)));
+                if (is<IntegerOverflow>(product)) {
+                    return product;
+                }
+                result = product;
             }
             rest = rest >> 1;
             if (rest === 0) {
                 break;
             }
-            factor = store(multiplyWide(integer(factor, domain), integer(factor, domain)), domain);
+            const square = resultBits(operation, multiplyWide(integer(factor, domain), integer(factor, domain)));
+            if (is<IntegerOverflow>(square)) {
+                return square;
+            }
+            factor = square;
         }
         return result;
     }
 
     calculate(
         this: mut<Calculation>,
-        operator: NumericOperator,
-        domain: NumericDomain,
+        operation: NumericOperation,
         first: NumericBits,
         second: NumericBits | null,
-    ): NumericBits | null {
+    ): NumericBits | IntegerOverflow | null {
+        const operator = operation.operator;
+        const domain = operation.domain;
         if (floating(domain)) {
             const left = this.read(first, domain);
             const right: float64 = second === null ? 0 : this.read(second, domain);
             return this.rounded(floatOperation(operator, left, right), domain);
         }
         if (operator.same(opPower) && second !== null) {
-            return this.power(domain, first, second.word3);
+            return this.power(operation, first, second.word3);
         }
         const result = this.integerOperation(operator, domain, first, second);
-        return result === null ? null : store(result, domain);
+        return result === null ? null : resultBits(operation, result);
     }
 }

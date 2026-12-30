@@ -24,11 +24,21 @@ test("application root and generated modules have one path each", () => {
     }
 });
 
-test("integer arithmetic keeps wrapping semantics in debug builds", () => {
+test("ordinary integer addition follows the selected Rust profile", () => {
     const { project, diagnostic } = emit("export function plus(a: int32, b: int32): int32 { return a + b; }");
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].name, "plus");
     assert.deepEqual(project.manifest.exports[0].types, ["i32", "i32"]);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /a \+ b/);
+    assert.doesNotMatch(code, /wrapping_add/);
+});
+
+test("explicit wrapping addition keeps its meaning in every profile", () => {
+    const { project, diagnostic } = emit(
+        'import { wrappingAdd as sum } from "lang:arithmetic"; export function plus(a: int32, b: int32): int32 { return sum(a,b); }',
+    );
+    assert.equal(diagnostic, null);
     assert.ok(project.files.some(file => file.text.includes(".wrapping_add(")));
 });
 
@@ -484,13 +494,8 @@ test("only the acknowledged subscript loses its check, and only outside test mod
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         assert.equal(text.match(/slice::check\(/g)?.length, testBuild ? 2 : 1);
-        assert.equal(text.match(/mod ts0_index_/g)?.length ?? 0, testBuild ? 0 : 1);
-        assert.equal(text.match(/get_unchecked\(at\)/g)?.length ?? 0, testBuild ? 0 : 1);
-        assert.equal(
-            text.match(/SAFETY: source guarantees at < xs\.len\(\) at "main\.ts:3:/g)?.length ?? 0,
-            testBuild ? 0 : 1,
-        );
-        assert.equal(text.match(/ as usize\]/g)?.length, testBuild ? 2 : 1);
+        assert.doesNotMatch(text, /get_unchecked|mod ts0_index_|unsafe \{/);
+        assert.equal(text.match(/ as usize\]/g)?.length, 2);
         assert.doesNotMatch(text, /\.as_(?:mut_)?ptr\(\)\.add/);
         checkClient(
             project,

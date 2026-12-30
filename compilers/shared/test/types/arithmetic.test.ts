@@ -1,4 +1,8 @@
 import {
+    NumericOperation,
+    modeWrapping,
+    modeTarget,
+    policy,
     Calculation,
     NumericBits,
     type NumericDomain,
@@ -68,6 +72,28 @@ test("static integer arguments must fit even where a conversion would wrap", () 
     assert.equal(fitInteger(raw(128n, 64), domainUInt64, domainInt8), null);
 });
 
+test("ordinary integer overflow never becomes a language fault or a wrapped constant", () => {
+    const calculation = new Calculation();
+    for (const [operator, first, second] of [
+        [opAdd, 127n, 1n],
+        [opSubtract, -128n, 1n],
+        [opMultiply, -128n, -1n],
+        [opNegate, -128n, null],
+        [opPower, 2n, 7n],
+    ] as const) {
+        const selected = policy(operator, domainInt8);
+        assert.ok(selected.same(modeTarget));
+        const operation = new NumericOperation(operator, domainInt8, selected);
+        const result = calculation.calculate(operation, raw(first, 8), second === null ? null : raw(second, 32));
+        assert.ok(result && "domain" in result);
+        assert.equal(calculation.takeFault(), null);
+    }
+    const power = new NumericOperation(opPower, domainInt8, modeTarget);
+    const last = calculation.calculate(power, raw(-2n, 8), raw(7n, 32));
+    assert.ok(last && "word3" in last);
+    assert.equal(last.word3, 128);
+});
+
 test("integer operations preserve fixed-width signedness and fault independently of host arithmetic", () => {
     const domains: [NumericDomain, number, boolean][] = [
         [domainInt8, 8, true],
@@ -95,7 +121,15 @@ test("integer operations preserve fixed-width signedness and fault independently
                 return calculation.compare(operator, domain, a, b);
             }
             const unary = operator.same(opNegate) || operator.same(opComplement);
-            return value(calculation, calculation.calculate(operator, domain, a, unary ? null : b));
+            const selected = policy(operator, domain);
+            const operation = new NumericOperation(
+                operator,
+                domain,
+                selected.same(modeTarget) ? modeWrapping : selected,
+            );
+            const result = calculation.calculate(operation, a, unary ? null : b);
+            assert.ok(result === null || "word3" in result);
+            return value(calculation, result);
         };
         for (const left of samples) {
             assert.equal(run(opNegate, left, 0n), BigInt.asUintN(width, -left));
@@ -184,8 +218,12 @@ test("floating operations round at each source operation and preserve unordered 
             if (comparison(operator)) {
                 return calculation.compare(operator, domain, a, b);
             }
-            const result = calculation.calculate(operator, domain, a, operator.same(opNegate) ? null : b);
-            assert.ok(result);
+            const result = calculation.calculate(
+                new NumericOperation(operator, domain, policy(operator, domain)),
+                a,
+                operator.same(opNegate) ? null : b,
+            );
+            assert.ok(result && "word3" in result);
             assert.equal(calculation.takeFault(), null);
             return unpackFloat(codec, result, single);
         };
