@@ -8,7 +8,7 @@ import { type Location, type Use, CopyValue, Lend, SelectOnly } from "@program/t
 import { type Frame, heldAs, holding } from "../frame/frame.js";
 import { type uint32, type mut, is } from "@platform/core";
 import type { Reading } from "../frame/source.js";
-import type { TypeId } from "@types/rows/type-rows";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { type ExpressionId, reference, load, member } from "../frame/expression.js";
 import { BindingRef } from "@core/bodies/structure";
 import { insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
