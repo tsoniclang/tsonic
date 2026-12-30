@@ -1,4 +1,4 @@
-import { memberClaims, projectMember } from "../inputs/callee.js";
+import { checkInput, memberClaims, projectMember, Projection } from "../inputs/callee.js";
 import type { SlotOperator } from "../../syntax/tokens/operators.js";
 import { issueSEND01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -11,7 +11,6 @@ import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type Subject, subjectType } from "../../types/formation/bounds.js";
-import { Question, prove, Proven } from "../../signatures/relations/conditions.js";
 import { kindInterface, kindNominal, kindUnion, kindVariable } from "../../types/domains/domains.js";
 import { Claim, noArguments, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
@@ -171,9 +170,8 @@ function interfaceOf(
         let head: NodeId | null = null;
         if (context.headers.types().kind(type).same(kindVariable)) {
             const predicate = context.headers.editTypes().predicate(new Claim(arm));
-            const request = new Question(from, predicate, noArguments, site);
-            const answer = prove(context.bindings, context.headers, request, reports);
-            if (!is<Proven>(answer)) {
+            const request = new Projection(from, predicate, noArguments, site);
+            if (checkInput(context, request, reports) === null) {
                 if (reports.stopped()) {
                     return null;
                 }

@@ -11,6 +11,7 @@ import {
     type Subject,
     type ScopeId,
     subjectOf,
+    subjectScope,
     subjectType,
 } from "../../types/formation/bounds.js";
 import { IdList } from "../../base/identity/list.js";
@@ -270,12 +271,12 @@ export class BoundPattern implements ImplicitlyCopyable {
 }
 
 export class Projection implements ImplicitlyCopyable {
-    readonly subject: TypeId;
+    readonly subject: Subject;
     readonly predicate: TypeId;
     readonly captures: TypeRange;
     readonly site: NodeId;
 
-    constructor(subject: TypeId, predicate: TypeId, captures: TypeRange, site: NodeId) {
+    constructor(subject: Subject, predicate: TypeId, captures: TypeRange, site: NodeId) {
         this.subject = subject;
         this.predicate = predicate;
         this.captures = captures;
@@ -290,7 +291,7 @@ export function checkInput(context: mut<Context>, request: Projection, reports: 
     const actual = reduce(context.bindings, context.headers, scoped, span, reports);
     let result: TypeRange | null = null;
     if (actual !== null) {
-        const subject = context.headers.subjectAt(context.bindings, request.site, actual);
+        const subject = subjectOf(subjectScope(scoped), actual);
         const input = new ProofQuestion(subject, request.predicate, request.captures, request.site);
         const answer = prove(context.bindings, context.headers, input, reports);
         if (is<Proven>(answer) && answer.bindings.count === request.captures.count) {
