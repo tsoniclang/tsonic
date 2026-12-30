@@ -3,6 +3,8 @@
  * Intern trees by typed input positions, literals, field names, operators and child links relative to the
  * start of the tree. Source positions serve diagnostics. A forwarded parameter denotes its enclosing
  * argument until projection. Intern the complete ordered list after replacing parameters and closing types.
+ * Use hashes to find candidate trees and tuples. Compare their contents before sharing any entry.
+ * Keep the arrow of each use separate from its structural key. A forwarded input inherits the caller's arrow.
  * Must not: hold an arrow that somebody can call
  */
 
@@ -10,7 +12,7 @@ import { design } from "../../design.js";
 import type { List } from "../../platform/list.js";
 import { Id } from "../../base/identity/id.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { NodeId, NodeList } from "../../syntax/nodes/node.js";
 import type { OpenNumber } from "../builtins/open-numbers.js";
 import { Quotes } from "../rows/type-rows.js";
 import type { TypeId, TypeList } from "../rows/type-rows.js";
@@ -169,7 +171,11 @@ export class QuotedArguments {
         design();
     }
 
-    pack(this: mut<QuotedArguments>, inputs: List<QuoteRef>): Quotes {
+    pack(this: mut<QuotedArguments>, inputs: List<QuoteRef>, places: NodeList): Quotes {
+        design();
+    }
+
+    place(quotes: Quotes, position: uint32): NodeId {
         design();
     }
 
