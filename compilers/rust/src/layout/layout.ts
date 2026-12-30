@@ -328,6 +328,9 @@ export class Layout {
 
     // The result stays in the task until claimed or released on close.
     releasePolicy(output: TypeId): uint32 {
+        if (this.releaseExecutor(output) !== null) {
+            return 3;
+        }
         return this.releasing.throws(output) ? 2 : this.releasing.has(output) ? 1 : 0;
     }
 }

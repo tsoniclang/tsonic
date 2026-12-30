@@ -55,6 +55,8 @@ export class Type implements ImplicitlyCopyable {
     // Which part of a reference the relation ties: its address, its content or both.
     address: boolean;
     content: boolean;
+    // The content has a lifetime of its own, apart from the one of the address.
+    separate: boolean;
     readonly name: string;
 
     readonly inner: Id<Type> | null;
@@ -67,6 +69,7 @@ export class Type implements ImplicitlyCopyable {
         this.lifetime = false;
         this.address = true;
         this.content = true;
+        this.separate = false;
         this.bound = false;
         this.second = second;
         this.extent = extent;

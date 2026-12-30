@@ -16,7 +16,7 @@ import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
 import { functionSpelling, mixedCase, typeSpelling } from "./names.js";
-import { closeCall, openCall, printType, renderType } from "./types.js";
+import { closeCall, openCall, printType, renderType, generics } from "./types.js";
 import type { Writer } from "./writer.js";
 import { quote } from "./words.js";
 
@@ -193,9 +193,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     out.line();
     out.text(dispatch ? "pub(crate) fn call_" : "fn call_");
     out.text(decimal(i));
-    if (item.result.bound) {
-        out.text("<'a>");
-    }
+    out.text(generics(item.result));
     if (item.receiver === "owned") {
         out.text("(self: Box<Self>");
     } else {
@@ -250,7 +248,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     }
     out.text(")");
     if (!item.plain) {
-        closeCall(out, call.effect);
+        closeCall(out, call.effect, call.count === 0 ? null : concat("a", decimal(call.count - 1)));
     }
     out.text(" }");
 }

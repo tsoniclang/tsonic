@@ -15,7 +15,7 @@ import { kindSlice } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { viewName } from "../../layout/view.js";
 import { routinePath } from "../../selection/members.js";
-import { signatureLoan } from "../../layout/origins.js";
+import { signatureLoan, separateContent } from "../../layout/origins.js";
 import { SliceView, Trait, TraitCall, TraitEnd, TraitMethod } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
@@ -44,6 +44,7 @@ function method(
         }
         type.address = loan.address;
         type.content = loan.content;
+        type.separate = loan.separate;
         inputs.append(tree.types.add(type));
     }
     const plain = forms.layout.plainMethod(forms.program, key);
@@ -55,7 +56,7 @@ function method(
         }
         inputs.append(tree.types.add(executor));
     }
-    const result = contentType(
+    let result = contentType(
         tree,
         forms,
         signature.result,
@@ -65,6 +66,7 @@ function method(
     if (result === null) {
         return null;
     }
+    result.separate = separateContent(forms.layout, signature.result, forms.program.types.binding(signature.origins));
     const run = tree.types.run(inputs);
     if (id === null) {
         let item = new TraitMethod(null, run, result, access, plain);

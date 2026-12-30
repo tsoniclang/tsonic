@@ -1,31 +1,36 @@
-import { Arena } from "@base/identity/arena";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { ImplicitlyCopyable, mut, origins, uint32 } from "@platform/core";
+import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "@platform/list";
 import { Run } from "./run.js";
 
 // All rows of one type in a tree, and the pool for lists of them. Rows are small values, so reading one copies it.
 export class Rows<Row extends ImplicitlyCopyable> {
-    private rows: Arena<Row>;
+    private rows: List<Row>;
     private pool: Uint32Vector;
 
     constructor() {
-        this.rows = new Arena<Row>();
+        this.rows = createList<Row>();
         this.pool = new Uint32Vector(0xffff_ffff);
     }
 
     count(): uint32 {
-        return this.rows.count();
+        return rowCount(this.rows);
     }
     add(this: mut<Rows<Row>>, row: Row): Id<Row> {
-        return this.rows.add(row);
+        const position = rowCount(this.rows);
+        appendRow(this.rows, row);
+        return new Id<Row>(position);
+    }
+    replace(this: mut<Rows<Row>>, id: Id<Row>, row: Row): void {
+        replaceRow(this.rows, id.position, row);
     }
     at(id: Id<Row>): origins<Row, this> {
-        return this.rows.at(id);
+        return rowAt(this.rows, id.position);
     }
     row(position: uint32): origins<Row, this> {
-        return this.rows.at(new Id<Row>(position));
+        return rowAt(this.rows, position);
     }
 
     run(this: mut<Rows<Row>>, ids: IdList<Row>): Run<Row> {

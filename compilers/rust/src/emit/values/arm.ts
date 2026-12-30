@@ -1,5 +1,5 @@
 import { optionalPayload } from "@program/types/type-contents";
-import { fieldPath } from "../../layout/packed.js";
+import { fieldPath, storageWrapper } from "../../layout/packed.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { rowAt, rowCount } from "@platform/list";
@@ -25,6 +25,9 @@ import {
     VariantPath,
 } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
+import type { ClassLayout } from "@core/storage/layout";
+import type { PackedPlacement } from "@core/storage/packed";
+import { is } from "@platform/core";
 
 export function armPath(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): string {
     const path = loan ? loanPath(union) : unionPath(union);
@@ -55,6 +58,25 @@ export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, 
     return tree.expressions.add(new Optional(payload));
 }
 
+// The struct whose pattern can name this field. A wrapped packed field and a native struct have none.
+export function patternPath(tree: mut<Tree>, forms: Forms, type: TypeId, position: uint32): string | null {
+    const row: borrow<ClassLayout | null> = forms.program.classLayout(type);
+    const plan: borrow<PackedPlacement | null> = forms.program.packed(type);
+    if ((row !== null && row.form.external !== null) || (plan !== null && storageWrapper(plan, position) !== null)) {
+        return null;
+    }
+    const path = forms.layout.structs.path(type);
+    tree.usage.name(path);
+    return path;
+}
+
+export function belowArm(tree: Tree, object: Id<Expression>): boolean {
+    const row = tree.expressions.at(object);
+    return (
+        is<Payload | Common>(row) || (is<Extract>(row) && !row.consume) || (is<Field>(row) && row.structure !== null)
+    );
+}
+
 export function common(tree: mut<Tree>, forms: Forms, owner: ArmSource, step: SharedField): Id<Expression> | null {
     const type = owner.type;
     if (rowCount(step.members) === 0) {
@@ -73,7 +95,9 @@ export function common(tree: mut<Tree>, forms: Forms, owner: ArmSource, step: Sh
         if (value === null) {
             return null;
         }
-        return tree.expressions.add(new Field(value, fieldPath(forms.program, forms.layout.fields, field.type, at)));
+        let place = new Field(value, fieldPath(forms.program, forms.layout.fields, field.type, at));
+        place.structure = belowArm(tree, value) ? patternPath(tree, forms, field.type, at) : null;
+        return tree.expressions.add(place);
     }
     const optional = nullable(forms.program, type);
     let fields = new IdList<Projection>();
@@ -87,12 +111,14 @@ export function common(tree: mut<Tree>, forms: Forms, owner: ArmSource, step: Sh
             return null;
         }
         const tag = new VariantPath(armPath(tree, forms, type, field.type, owner.loan), optional);
+        const structure = owner.loan ? null : patternPath(tree, forms, field.type, at);
         fields.append(
             tree.projections.add(
                 new Projection(
                     tag,
                     forms.layout.boxes.has(field.type),
                     fieldPath(forms.program, forms.layout.fields, field.type, at),
+                    structure,
                 ),
             ),
         );

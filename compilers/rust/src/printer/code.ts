@@ -62,7 +62,7 @@ import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
-import { groupElements, groupedElement } from "./access.js";
+import { ArmPrinter, groupElements, groupedElement } from "./access.js";
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern, payloadVariant, routinePath } from "./names.js";
@@ -131,7 +131,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Launch>(row)) {
         launch(out, tree, row, propagate);
     } else if (is<Common>(row)) {
-        common(out, tree, row);
+        new ArmPrinter(expression).place(out, tree, id);
     } else if (is<Dispatch>(row)) {
         dispatch(out, tree, row, propagate);
     } else if (is<Captured>(row)) {
@@ -143,9 +143,9 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Remap>(row)) {
         remap(out, tree, row);
     } else if (is<Extract>(row) || is<Matches>(row)) {
-        selection(out, tree, row);
+        selection(out, tree, id, row);
     } else if (is<Optional | Payload>(row)) {
-        shape(out, tree, row);
+        shape(out, tree, id, row);
     } else if (is<Filled>(row)) {
         filled(out, tree, row);
     } else if (is<Receiver>(row)) {
@@ -153,7 +153,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Literal>(row)) {
         out.text(numberText(row, false));
     } else if (is<Field>(row) || is<ObjectValue>(row)) {
-        object(out, tree, row);
+        object(out, tree, id, row);
     } else if (is<Cast>(row) || is<Minus>(row) || is<Method>(row)) {
         numeric(out, tree, row);
     } else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) {
@@ -319,6 +319,7 @@ function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     }
     const grouped =
         is<Payload | Extract | Common | Address | Load | IfValue | Cast | Minus | Remap>(row) ||
+        (is<Field>(row) && row.structure !== null && new ArmPrinter(expression).reaches(tree, id)) ||
         (is<Binary>(row) && !row.operator.method);
     if (grouped) {
         out.text("(");
@@ -330,12 +331,8 @@ function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
 }
 function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vector): void {
     if (is<Address>(row)) {
-        const referent = tree.expressions.at(row.place);
-        if (is<Payload>(referent) && referent.write === row.mutable) {
-            return projected(out, tree, referent, true);
-        }
-        if (is<Extract>(referent) && !referent.consume && referent.write === row.mutable) {
-            return projected(out, tree, referent, true);
+        if (new ArmPrinter(expression).reach(out, tree, row.place, row.mutable)) {
+            return;
         }
         out.text(row.mutable ? "&mut " : "&");
         expression(out, tree, row.place);
@@ -377,8 +374,11 @@ function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void
         out.text(concat(" as ", row.type));
     }
 }
-function object(out: mut<Writer>, tree: Tree, row: Field | ObjectValue): void {
+function object(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Field | ObjectValue): void {
     if (is<Field>(row)) {
+        if (row.structure !== null && new ArmPrinter(expression).reach(out, tree, id, null)) {
+            return;
+        }
         const base = tree.expressions.at(row.object);
         postfix(out, tree, is<Load>(base) ? base.pointer : row.object);
         out.text(".");
@@ -537,7 +537,7 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         out.text("?");
     }
 }
-function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
+function selection(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Matches | Extract): void {
     if (is<Matches>(row)) {
         const tags = row.tags;
         if (is<boolean>(tags)) {
@@ -563,7 +563,7 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
         return;
     }
     if (!row.consume) {
-        return projected(out, tree, row, false);
+        return new ArmPrinter(expression).place(out, tree, id);
     }
     out.text(row.boxed ? "(match " : "match ");
     expression(out, tree, row.value);
@@ -573,36 +573,6 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
     if (row.boxed) {
         out.text(").into_inner()");
     }
-}
-function openProjection(out: mut<Writer>, tree: Tree, owner: Id<Expression>, write: boolean): void {
-    out.text(write ? "match &mut " : "match &");
-    expression(out, tree, owner);
-    out.text(" { ");
-}
-function projected(out: mut<Writer>, tree: Tree, row: Extract | Payload, reference: boolean): void {
-    if (!reference) {
-        out.text("*(");
-    }
-    if (is<Extract>(row)) {
-        openProjection(out, tree, row.value, row.write);
-        pattern(out, row.tag, true);
-        finishProjection(out, row.boxed, row.write);
-    } else {
-        openProjection(out, tree, row.owner, row.write);
-        out.text("Some(payload)");
-        finishProjection(out, row.boxed, row.write);
-    }
-    if (!reference) {
-        out.text(")");
-    }
-}
-function finishProjection(out: mut<Writer>, boxed: boolean, write: boolean): void {
-    if (boxed) {
-        out.text(write ? " => &mut **payload" : " => &**payload");
-    } else {
-        out.text(" => payload");
-    }
-    out.text(", _ => unreachable!() }");
 }
 function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
     const input = tree.expressions.at(row.value);
@@ -666,7 +636,7 @@ function independent(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: 
     openCall(out, row.effect);
     out.text(row.path);
     out.text(capture === null ? "()" : "(environment)");
-    closeCall(out, row.effect);
+    closeCall(out, row.effect, null);
     out.text(
         capture === null
             ? " } else { Ok(()) }) })"
@@ -766,29 +736,6 @@ function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolea
     }
     out.text(")");
     callResult(out, row.fails, propagate);
-}
-function common(out: mut<Writer>, tree: Tree, row: Common): void {
-    // A loan variant already contains a reference to the original payload.
-    const lent = is<Lent>(tree.expressions.at(row.owner));
-    if (lent) {
-        out.text("*(match ");
-        expression(out, tree, row.owner);
-        out.text(" { ");
-    } else {
-        out.text("*(");
-        openProjection(out, tree, row.owner, row.write);
-    }
-    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        const field = tree.projections.at(tree.projections.item(row.fields, i));
-        pattern(out, field.tag, true);
-        out.text(row.write ? " => &mut payload." : " => &payload.");
-        out.text(field.name);
-        out.text(", ");
-    }
-    if (!row.exhaustive) {
-        out.text("_ => unreachable!()");
-    }
-    out.text(" })");
 }
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
@@ -900,10 +847,10 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
     if (completion !== null) {
         out.text("))())");
     }
-    taskResult(out, row.release, false);
+    taskResult(out, row.release);
     out.text('.expect("fresh task cannot fail before admission")');
 }
-function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {
+function shape(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Optional | Payload): void {
     if (is<Optional>(row)) {
         const value = row.value;
         if (value === null) {
@@ -914,7 +861,7 @@ function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {
             out.text(")");
         }
     } else if (is<Payload>(row)) {
-        projected(out, tree, row, false);
+        new ArmPrinter(expression).place(out, tree, id);
     }
 }
 function template(out: mut<Writer>, tree: Tree, row: Template): void {

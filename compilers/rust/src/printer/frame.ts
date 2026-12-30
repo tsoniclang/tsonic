@@ -12,7 +12,7 @@ import {
 } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { expression } from "./code.js";
-import { taskResult } from "./types.js";
+import { heldResult } from "./types.js";
 import { binding } from "./names.js";
 
 import type { Writer } from "./writer.js";
@@ -83,7 +83,7 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         out.text(index);
         out.text(", ");
         expression(out, tree, future);
-        taskResult(out, row.release, true);
+        heldResult(out, row.release);
     }
     if (manual) {
         out.text(")");

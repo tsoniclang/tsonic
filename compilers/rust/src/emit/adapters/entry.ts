@@ -10,7 +10,7 @@ import { type Refusal, siteOf } from "@program/targets/refusal";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { AsyncSequence, Host, SequenceBody, Task } from "@program/targets/control/bodies";
 import { scalarType } from "../../layout/shape.js";
-import { originIndex } from "../../layout/origins.js";
+import { originIndex, inputLoan, separateContent } from "../../layout/origins.js";
 import { Boundary, Export, Gate } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
@@ -82,6 +82,9 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     }
     const id = waits ? forms.program.types.argument(signature.result, 0) : signature.result;
     const release: uint32 = signature.content.owned() ? forms.layout.releasePolicy(id) : 0;
+    if (release === 3) {
+        return internal("the release of a public result with a task inside", site);
+    }
     const result = contentType(tree, forms, id, signature.content, false);
     if (result === null) {
         return internal("public result type", site);
@@ -90,10 +93,12 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const optional = optionalLoan(tree, result);
     const nested = origins.count() !== 0 && !loan && !optional && scalarType(forms.program.types.kind(id)) === null;
     const mode = loan ? "loan" : optional ? "optional" : nested ? "bound" : "value";
-    const output = loan ? tied(result) : optional ? new Type("optional-bound", result.inner, null, null) : result;
+    let output = loan ? tied(result) : optional ? new Type("optional-bound", result.inner, null, null) : result;
     if (output === null) {
         return internal("public dynamic loan", site);
     }
+    output.bound = mode !== "value";
+    output.separate = loan && separateContent(forms.layout, id, origins);
     let linked = zeros(signature.inputs.count);
     let wrap = waits || mode !== "value" || release !== 0;
     if ((loan || optional) && origins.count() === 0) {
@@ -125,7 +130,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
             !kind.same(kindSlice) &&
             !(input.content.read() && kind.same(kindInterface));
         const erased = input.content.read() && !optionalLoan(tree, type) && carriesAddress(forms, input.type);
-        const exposed = erased
+        let exposed = erased
             ? new Type(
                   linked.at(i) === 0 ? "borrowed-local" : "tsonic_runtime::Borrowed",
                   tree.types.add(type),
@@ -137,6 +142,12 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
               : expose(tree, type, linked.at(i), planned);
         if (exposed === null) {
             return internal("a checked public loan provider", site);
+        }
+        if (mode !== "value") {
+            const lent = inputLoan(forms.layout, id, origins, signature.receiver, i);
+            exposed.bound = lent.bound;
+            exposed.content = lent.content;
+            exposed.separate = lent.separate;
         }
         if (stored || erased || planned || optionalLoan(tree, type)) {
             wrap = true;

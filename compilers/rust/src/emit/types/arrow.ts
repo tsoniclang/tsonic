@@ -14,7 +14,7 @@ import type { PairIndex } from "@base/identity/pair-index";
 import type { borrow, mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { resultPassing } from "../../layout/loan.js";
-import { inputLoan } from "../../layout/origins.js";
+import { inputLoan, separateContent } from "../../layout/origins.js";
 import { arrowName, arrowPath, supplierTag } from "../../selection/names.js";
 import { Arrow, Supplier } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
@@ -34,6 +34,7 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolea
         }
         type.address = loan.address;
         type.content = loan.content;
+        type.separate = loan.separate;
         inputs.append(tree.types.add(type));
     }
     if (valueExecutor(forms.layout.selection, id)) {
@@ -44,7 +45,7 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolea
         inputs.append(tree.types.add(executor));
     }
     const mode = resultPassing(forms.program.types.resultBinding(id).access);
-    const result = contentType(
+    let result = contentType(
         tree,
         forms,
         forms.program.types.resultType(id),
@@ -54,6 +55,7 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolea
     if (result === null) {
         return false;
     }
+    result.separate = separateContent(forms.layout, output, origins);
     const run = tree.types.run(inputs);
     let form = forms.layout.arrow(forms.program, id);
     form.bound = form.bound && exposed;

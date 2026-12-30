@@ -1,6 +1,6 @@
 import { Authored, RustFile, RustVariant } from "./files.js";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { arrowType, parameter, printType, published, renderType, taskResult } from "./types.js";
+import { arrowType, parameter, printType, published, renderType, taskResult, generics, lifetimes } from "./types.js";
 import { queues } from "./release/work.js";
 import { driverModule } from "./driver.js";
 import { binding, functionSpelling, typeSpelling } from "./names.js";
@@ -61,7 +61,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text("fn ");
     out.text(row.item.name);
     if (row.result.bound) {
-        out.text(row.scoped ? "<'scope, 'a>" : "<'a>");
+        out.text(row.scoped ? concat("<'scope, ", concat(lifetimes(row.result), ">")) : generics(row.result));
     } else if (row.scoped) {
         out.text("<'scope>");
     }
@@ -496,7 +496,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     functionSpelling(out, name);
     out.text("pub fn ");
     out.text(name);
-    out.text(gate.mode !== "value" ? "<'a>(" : "(");
+    out.text(gate.mode === "value" ? "(" : concat("<", concat(lifetimes(row.output), ">(")));
     for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
         if (i !== 0) {
             out.text(", ");
@@ -536,7 +536,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     }
     invokeEntry(out, tree, item);
     if (gate.waits) {
-        taskResult(out, gate.release, false);
+        taskResult(out, gate.release);
         out.text(" }");
         return;
     }
@@ -621,6 +621,9 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
 }
 
 function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
+    // A test that the compiler decided can have been the only reader.
+    out.text("#[allow(dead_code)]");
+    out.line();
     out.text(row.constant ? "pub(crate) const VALUE_" : "pub(crate) static VALUE_");
     out.text(decimal(row.index));
     out.text(": ");

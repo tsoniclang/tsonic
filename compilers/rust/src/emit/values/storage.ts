@@ -8,6 +8,7 @@ import { fieldPath } from "../../layout/packed.js";
 import { Adapt, Builtin, Cast, type Expression, Field, Optional } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Forms } from "../types/typing.js";
+import { belowArm, patternPath } from "./arm.js";
 
 // The place of one field. A native field keeps the form of its storage.
 export function fieldPlace(
@@ -18,6 +19,9 @@ export function fieldPlace(
     position: uint32,
 ): Id<Expression> {
     let field = new Field(object, fieldPath(forms.program, forms.layout.fields, type, position));
+    if (belowArm(tree, object)) {
+        field.structure = patternPath(tree, forms, type, position);
+    }
     if (rowCount(forms.layout.fields.native) !== 0) {
         const native = nativeField(forms.program, forms.layout.fields, type, position);
         if (native !== null) {

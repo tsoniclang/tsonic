@@ -265,9 +265,12 @@ export class Minus implements ImplicitlyCopyable {
 export class Field implements ImplicitlyCopyable {
     // Form of a native field whose stored type differs from the source type.
     storage: string;
+    // The struct of this field, for a pattern below an arm of a union.
+    structure: string | null;
     readonly object: Id<Expression>;
     readonly name: string;
     constructor(object: Id<Expression>, name: string) {
+        this.structure = null;
         this.storage = "direct";
         this.object = object;
         this.name = name;
@@ -642,8 +645,10 @@ export class Projection implements ImplicitlyCopyable {
     readonly tag: VariantPath;
     readonly boxed: boolean;
     readonly name: string;
+    readonly structure: string | null;
 
-    constructor(tag: VariantPath, boxed: boolean, name: string) {
+    constructor(tag: VariantPath, boxed: boolean, name: string, structure: string | null) {
+        this.structure = structure;
         this.tag = tag;
         this.boxed = boxed;
         this.name = name;

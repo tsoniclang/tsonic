@@ -76,7 +76,7 @@ import {
     Store,
 } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import { parameter } from "./types.js";
+import { parameter, heldResult } from "./types.js";
 import { expression, printExpression } from "./code.js";
 import { binding, payloadVariant, bindingAttributes, origin, keyPattern } from "./names.js";
 import type { Writer } from "./writer.js";
@@ -692,15 +692,9 @@ function offer(out: mut<Writer>, tree: Tree, row: Offer): void {
     } else {
         out.text("match ts0_items.give(");
         expression(out, tree, value);
-        if (row.release === 2) {
-            out.text(", tsonic_runtime::TryRelease::try_release)");
-        } else if (row.release === 1) {
-            out.text(", |item| { tsonic_runtime::Release::release(item); Ok(()) })");
-        } else {
-            out.text(", |_| Ok(()))");
-        }
+        heldResult(out, row.release);
     }
-    out.text(".await {");
+    out.text(value === null ? ".await {" : " {");
     out.depth += 1;
     out.line();
     out.text("tsonic_runtime::task::Delivery::Delivered(()) => (),");

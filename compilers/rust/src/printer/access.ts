@@ -1,14 +1,26 @@
 import { PairIndex } from "@base/identity/pair-index";
 import type { Id } from "@base/identity/id";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type mut, type uint32, type origins, type owned } from "@platform/core";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Binding } from "../tree/binding.js";
 import type { Run } from "../tree/run.js";
 import { Literal } from "../tree/literal.js";
-import { decimal } from "../platform/format.js";
-import { binding } from "./names.js";
+import { decimal, concat } from "../platform/format.js";
+import { binding, pattern } from "./names.js";
 import type { Writer } from "./writer.js";
-import { Address, Element, type Expression, Load, Variable } from "../tree/expression.js";
+import {
+    Address,
+    Element,
+    type Expression,
+    Field,
+    Load,
+    Variable,
+    Common,
+    Extract,
+    Lent,
+    Payload,
+    type VariantPath,
+} from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 
 function fixedElement(tree: Tree, run: Run<Expression>, i: uint32): Element | null {
@@ -38,7 +50,7 @@ function fixedRoot(tree: Tree, run: Run<Expression>, i: uint32): Id<Binding> | n
         }
         owner = tree.expressions.at(owner.list);
     }
-    if (is<Load>(owner) && !owner.safe) {
+    if (is<Load>(owner)) {
         const input = tree.expressions.at(owner.pointer);
         if (is<Variable>(input) && tree.reference(input.name)) {
             return input.name;
@@ -231,4 +243,196 @@ export function groupedElement(
     }
     argumentName(out, i);
     out.text(" }");
+}
+
+type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
+
+// A place below an arm of a union is one match whose pattern ends at the place.
+export class ArmPrinter {
+    private readonly expression: origins<Print, expression>;
+    constructor(expression: owned<Print>) {
+        this.expression = move(expression);
+    }
+
+    // The outermost arm that a pattern reaches from this place. Every step between them is part of the pattern.
+    private outermost(tree: Tree, id: Id<Expression>): Id<Expression> | null {
+        let found: Id<Expression> | null = null;
+        let at = id;
+        while (true) {
+            const row = tree.expressions.at(at);
+            if (is<Field>(row)) {
+                if (row.structure === null) {
+                    return found;
+                }
+                at = row.object;
+            } else if (is<Extract>(row) && !row.consume) {
+                // Nothing continues a pattern into a block.
+                if (row.boxed && !at.same(id)) {
+                    return found;
+                }
+                found = at;
+                at = row.value;
+            } else if (is<Payload>(row)) {
+                if (row.boxed && !at.same(id)) {
+                    return found;
+                }
+                found = at;
+                at = row.owner;
+            } else if (is<Common>(row)) {
+                if (!nameable(tree, row)) {
+                    return found;
+                }
+                found = at;
+                at = row.owner;
+            } else {
+                return found;
+            }
+        }
+    }
+
+    reaches(tree: Tree, id: Id<Expression>): boolean {
+        return this.outermost(tree, id) !== null;
+    }
+
+    // The place itself without a loan, or a shared or changing loan of it.
+    reach(out: mut<Writer>, tree: Tree, id: Id<Expression>, loan: boolean | null): boolean {
+        const first = this.outermost(tree, id);
+        if (first === null) {
+            return false;
+        }
+        const write = loan ?? changing(tree, id);
+        out.text(loan === null ? "*(match " : "match ");
+        const whole = tree.expressions.at(first);
+        const place = this.scrutinee(out, tree, armOwner(tree, first), write);
+        out.text(" { ");
+        this.steps(out, tree, id, first, place ? (write ? "ref mut payload" : "ref payload") : "payload");
+        const last = tree.expressions.at(id);
+        const boxed = is<Extract>(last) ? last.boxed : is<Payload>(last) && last.boxed;
+        out.text(boxed ? (write ? " => &mut **payload" : " => &**payload") : " => payload");
+        out.text(
+            is<Common>(whole) && whole.exhaustive && fieldsOnly(tree, id, first) ? " }" : ", _ => unreachable!() }",
+        );
+        if (loan === null) {
+            out.text(")");
+        }
+        return true;
+    }
+
+    place(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
+        const row = tree.expressions.at(id);
+        if (!this.reach(out, tree, id, null) && is<Common>(row)) {
+            this.common(out, tree, row);
+        }
+    }
+
+    // A place keeps its other parts free. A value is lent, and the pattern binds by default.
+    private scrutinee(out: mut<Writer>, tree: Tree, owner: Id<Expression>, write: boolean): boolean {
+        const row = tree.expressions.at(owner);
+        const place = is<Variable | Load | Field | Element>(row);
+        if (!place) {
+            out.text(write ? "&mut " : "&");
+        } else if (tree.isReference(owner)) {
+            out.text("*");
+        }
+        this.expression(out, tree, owner);
+        return place;
+    }
+
+    private steps(out: mut<Writer>, tree: Tree, id: Id<Expression>, first: Id<Expression>, inner: string): void {
+        const row = tree.expressions.at(id);
+        let text = inner;
+        if (is<Field>(row)) {
+            const structure = row.structure ?? "";
+            text = fieldPattern(structure, row.name, inner);
+            return this.steps(out, tree, row.object, first, text);
+        }
+        if (is<Extract>(row)) {
+            text = tagPattern(row.tag, inner);
+        } else if (is<Payload>(row)) {
+            text = concat("Some(", concat(inner, ")"));
+        } else if (is<Common>(row)) {
+            text = "";
+            for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+                const field = tree.projections.at(tree.projections.item(row.fields, i));
+                const part = tagPattern(field.tag, fieldPattern(field.structure ?? "", field.name, inner));
+                text = i === 0 ? part : concat(text, concat(" | ", part));
+            }
+        }
+        if (id.same(first)) {
+            return out.text(text);
+        }
+        this.steps(out, tree, armOwner(tree, id), first, text);
+    }
+
+    // An arm of a union of loans holds a reference, and a block has no pattern.
+    private common(out: mut<Writer>, tree: Tree, row: Common): void {
+        const lent = is<Lent>(tree.expressions.at(row.owner));
+        out.text(lent ? "*(match " : row.write ? "*(match &mut " : "*(match &");
+        this.expression(out, tree, row.owner);
+        out.text(" { ");
+        for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+            const field = tree.projections.at(tree.projections.item(row.fields, i));
+            pattern(out, field.tag, true);
+            out.text(row.write ? " => &mut payload." : " => &payload.");
+            out.text(field.name);
+            out.text(", ");
+        }
+        out.text(row.exhaustive ? " })" : "_ => unreachable!() })");
+    }
+}
+
+function nameable(tree: Tree, row: Common): boolean {
+    if (is<Lent>(tree.expressions.at(row.owner))) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        const field = tree.projections.at(tree.projections.item(row.fields, i));
+        if (field.boxed || field.structure === null) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The access that the nearest arm was selected for.
+function changing(tree: Tree, id: Id<Expression>): boolean {
+    const row = tree.expressions.at(id);
+    if (is<Field>(row)) {
+        return changing(tree, row.object);
+    }
+    if (is<Extract>(row)) {
+        return row.write;
+    }
+    return is<Payload>(row) ? row.write : is<Common>(row) && row.write;
+}
+
+function armOwner(tree: Tree, id: Id<Expression>): Id<Expression> {
+    const row = tree.expressions.at(id);
+    if (is<Extract>(row)) {
+        return row.value;
+    }
+    if (is<Payload>(row)) {
+        return row.owner;
+    }
+    if (is<Common>(row)) {
+        return row.owner;
+    }
+    throw new Error("Expected an arm");
+}
+
+function fieldsOnly(tree: Tree, id: Id<Expression>, first: Id<Expression>): boolean {
+    if (id.same(first)) {
+        return true;
+    }
+    const row = tree.expressions.at(id);
+    return is<Field>(row) && fieldsOnly(tree, row.object, first);
+}
+
+function fieldPattern(structure: string, name: string, inner: string): string {
+    return concat(structure, concat(" { ", concat(name, concat(": ", concat(inner, ", .. }")))));
+}
+
+function tagPattern(tag: VariantPath, inner: string): string {
+    const arm = concat(tag.path, concat("(", concat(inner, ")")));
+    return tag.optional ? concat("Some(", concat(arm, ")")) : arm;
 }

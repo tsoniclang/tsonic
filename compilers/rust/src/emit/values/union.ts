@@ -12,6 +12,7 @@ import {
     Read,
     type TypeTest,
     Coalesce,
+    ThroughLoan,
 } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { Callable, type Invocation, type Target } from "@program/targets/control/bodies";
@@ -208,6 +209,10 @@ export function storedView(page: Source, use: Use): boolean {
         }
         if (is<Element<Use>>(kind.part)) {
             return false;
+        }
+        if (is<ThroughLoan>(kind.part)) {
+            // Reading through a loan keeps the form in which the loan refers to the union.
+            return use.mode.read() && storedView(page, kind.base);
         }
     }
     return use.mode.read();

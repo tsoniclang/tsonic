@@ -313,6 +313,7 @@ function argumentsOf(
         }
         type.address = loan.address;
         type.content = loan.content;
+        type.separate = loan.separate;
         const name = tree.bindings.add(new Binding(null, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {

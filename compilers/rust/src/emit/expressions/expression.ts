@@ -95,6 +95,7 @@ import { zeroArray } from "../values/array.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { rowAt, rowCount } from "@platform/list";
+import { reachPlace } from "../values/held.js";
 import type { ClosureKey } from "@core/storage/key";
 import { BindingRef, type ExpressionRef, Point, sameNode, samePoint } from "@core/bodies/structure";
 import { Arity } from "../../tree/type.js";
@@ -159,6 +160,7 @@ function finishUse(
         return child;
     }
     const value = observe(frame, page, use, child);
+    reachPlace(frame, page, use, value);
     const temporary = use.save;
     const conversion = use.convert;
     const separate =
@@ -850,9 +852,13 @@ function writeCall(
     future: boolean,
 ): ExpressionId | null {
     const id = use.expression;
+    const arms = frame.arms.count();
     const value = rawCall(frame, page, node, future);
     if (value === null) {
         return null;
+    }
+    if (!page.layout.lifetime(page.body.expression(id).type) && !readAddress(frame, page, use, value)) {
+        frame.releaseArms(arms);
     }
     const kind = page.program.types.kind(page.body.expression(id).type);
     const checked = checkedValue(frame, page, node.invoke, value, kind.same(kindVoid));

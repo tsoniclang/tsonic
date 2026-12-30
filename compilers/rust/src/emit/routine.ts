@@ -1,4 +1,4 @@
-import { type InputLoan, inputLoan } from "../layout/origins.js";
+import { type InputLoan, inputLoan, separateContent } from "../layout/origins.js";
 import { type Effects, Routine, type RoutineName } from "../tree/routine.js";
 import type { Source } from "./frame/source.js";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
@@ -56,10 +56,11 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
             (page.layout.pointer(outputType, result.mode) ||
                 page.layout.lifetime(outputType) ||
                 (result.mode.read() && page.layout.viewAddress(outputType))));
-    const output = contentType(frame.tree, forms, outputType, result.mode, bound);
+    let output = contentType(frame.tree, forms, outputType, result.mode, bound);
     if (output === null) {
         return internal("selected result representation", body.definition.site);
     }
+    output.separate = separateContent(page.layout, outputType, origins);
     let inputs = new IdList<Parameter>();
     if (is<Id<ClosureKey>>(id) && rowCount(signature.captures) > 0) {
         const environment = new Type(concat("crate::tsonic_types::", environmentName(id)), null, null, null);
@@ -127,6 +128,7 @@ function parameter(
         type.bound = loan.bound;
         type.address = loan.address;
         type.content = loan.content;
+        type.separate = loan.separate;
     }
     inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
 }

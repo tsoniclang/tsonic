@@ -13,6 +13,8 @@ import {
     Simultaneous,
     type Suspension,
     type Use,
+    type Location,
+    SavedIndex,
 } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
 import type { CallSignature } from "@core/storage/signature";
@@ -73,6 +75,38 @@ function heldInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionI
     return borrowPlace(frame, page, use, value, true);
 }
 
+// A changing loan of an element at a constant position. Selecting it has no effect, so the call itself can form it
+// together with the loan of another element.
+function constantElement(page: Source, use: Use): boolean {
+    const place: borrow<Location | null> = use.place;
+    if (place === null || !is<Lend>(use.access) || !use.mode.mutable()) {
+        return false;
+    }
+    let element = false;
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+        const part = rowAt(place.path, i);
+        if (is<SavedIndex>(part)) {
+            if (is<BindingRef>(part.index)) {
+                return false;
+            }
+            element = true;
+        }
+    }
+    return element;
+}
+
+// Loans of one call that shared grants together have the same number.
+function jointGrant(page: Source, use: Use): uint32 | null {
+    const activation: borrow<Activation | null> = use.activation;
+    if (is<Simultaneous>(activation)) {
+        return rowAt(activation.children, 0).position;
+    }
+    if (!constantElement(page, use)) {
+        return null;
+    }
+    return is<Deferred>(activation) ? activation.child.position : use.expression.position;
+}
+
 export function prepareCall(
     frame: mut<Frame>,
     page: Source,
@@ -93,7 +127,9 @@ export function prepareCall(
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
         const use = rowAt(call.inputs, i);
         const value = operand(frame, page, use);
-        const laterValue = through !== null && (!is<Lend>(use.access) || is<Immediate>(use.activation));
+        const laterValue =
+            through !== null &&
+            (!is<Lend>(use.access) || (is<Immediate>(use.activation) && !constantElement(page, use)));
         if (use.save === null && (laterValue || (holdsOwner && use.place === null && !use.mode.mutable()))) {
             const name = frame.fresh();
             const input = heldInput(frame, page, use, value);
@@ -173,10 +209,9 @@ export function handoff(
                 values.replace(i, delivered);
             }
         }
-        const activation: borrow<Activation | null> = use.activation;
-        if (is<Simultaneous>(activation)) {
-            const grant = rowAt(activation.children, 0);
-            frame.tree.joint.insert(values.at(i).position, 0, grant.position);
+        const grant = jointGrant(page, use);
+        if (grant !== null) {
+            frame.tree.joint.insert(values.at(i).position, 0, grant);
         }
     }
     proceed(frame, page, call.handoff);

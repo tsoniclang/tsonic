@@ -24,7 +24,7 @@ import { environmentName } from "../../layout/environment.js";
 import { concat } from "../../platform/format.js";
 import { Forms, contentType } from "../types/typing.js";
 import type { Source } from "./source.js";
-import type { FinalizeAt, Guard } from "@program/targets/control/events";
+import type { FinalizeAt, Guard, Location } from "@program/targets/control/events";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
 import {
     type BindingRef,
@@ -40,7 +40,9 @@ import type { Block } from "../../tree/block.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
-import { type Expression, Variable } from "../../tree/expression.js";
+import { type Expression, Variable, Address } from "../../tree/expression.js";
+import { ArmAccess, HeldArms, armPrefix, armRows } from "./arms.js";
+import type { PassingMode } from "@types/rows/type-rows";
 
 export type ExpressionId = Id<Expression>;
 
@@ -88,6 +90,7 @@ export class Frame {
     private labelsAtLoop: Uint32Vector;
     private exits: Uint32Vector;
     private continues: Uint32Vector;
+    arms: HeldArms;
     environment: Id<Binding> | null;
     readonly first: uint32;
     bindDirect(this: mut<Frame>, home: BindingRef, value: ExpressionRef, target: ClosureId): void {
@@ -183,8 +186,10 @@ export class Frame {
         this.labelsAtLoop = new Uint32Vector(0xffff_ffff);
         this.exits = new Uint32Vector(0xffff_ffff);
         this.continues = new Uint32Vector(0xffff_ffff);
+        this.arms = new HeldArms();
         this.environment = null;
         this.blocks.append(0);
+        this.arms.open(0);
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const binding = rowAt(body.bindings, i);
             if (binding.declaration === null) {
@@ -204,6 +209,7 @@ export class Frame {
     }
     openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
         this.loops.append(label);
+        this.arms.openLoop(this.pending.count());
         this.labelsAtLoop.append(this.labels);
         this.exits.extend(label + 1);
         this.continues.extend(label + 1);
@@ -212,6 +218,7 @@ export class Frame {
     }
     closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
         this.labelsAtLoop.pop();
+        this.arms.closeLoop();
         if (this.loops.pop() !== label) {
             throw new Error("Unbalanced Rust loop");
         }
@@ -231,9 +238,11 @@ export class Frame {
         }
         // The supplied cut lies on the straight path. Enclosing lexical
         // scopes close in the continuation at their original departures.
-        const prefix = this.tree.block(this.pending);
+        const rows = this.written(0);
+        const prefix = this.tree.block(rows);
         this.prefix = prefix;
         this.pending.truncate(0);
+        this.arms.clear();
         for (let i: uint32 = 0; i < this.blocks.count(); i += 1) {
             this.blocks.replace(i, 0);
         }
@@ -334,13 +343,50 @@ export class Frame {
     }
     begin(this: mut<Frame>): void {
         this.blocks.append(this.pending.count());
+        this.arms.open(this.pending.count());
+    }
+    // The loan of a whole arm stands only where a second loan below it needs one.
+    private written(start: uint32): IdList<Statement> {
+        let block = new IdList<Statement>();
+        for (let i: uint32 = start; i < this.pending.count(); i += 1) {
+            if (!this.arms.unused(i)) {
+                block.append(this.pending.at(i));
+            }
+        }
+        return move(block);
+    }
+    // A use of a place whose root is a binding, before its address is formed. A changing loan below an arm can need a later
+    // access below the same arm to go through a loan of the whole arm.
+    reachArms(this: mut<Frame>, place: Location, value: ExpressionId | null, loan: PassingMode | null): void {
+        const rows = value === null ? null : armRows(this.tree, place, value);
+        const access = new ArmAccess(this.pending.count(), loan !== null && loan.read());
+        const covered = this.arms.reach(this.tree, place, rows, access);
+        if (rows === null || loan === null || !loan.mutable()) {
+            return;
+        }
+        for (let i: uint32 = covered; i < rows.count(); i += 1) {
+            const prefix = armPrefix(place, i);
+            if (prefix === null) {
+                return;
+            }
+            const selected = rows.at(i);
+            const row: Expression = this.tree.expressions.at(selected);
+            const direct = this.expression(row);
+            const name = this.tree.bindings.add(new Binding(null, "arm", false, null));
+            this.tree.markReference(name);
+            const whole = this.expression(new Address(direct, true, true));
+            const at = this.arms.next(this.pending.count(), i + 1);
+            this.arms.add(move(prefix), name, selected, direct, at);
+            this.statement(new Hold(name, whole));
+        }
+    }
+    releaseArms(this: mut<Frame>, from: uint32): void {
+        this.arms.release(from, this.pending.count());
     }
     end(this: mut<Frame>): Block {
         const start = this.blocks.pop();
-        let block = new IdList<Statement>();
-        for (let i: uint32 = start; i < this.pending.count(); i += 1) {
-            block.append(this.pending.at(i));
-        }
+        const block = this.written(start);
+        this.arms.close(start);
         this.pending.truncate(start);
         return this.tree.block(block);
     }
