@@ -1,3 +1,5 @@
+extracted 42
+slot empty
 scalar 17
 item 17
 empty
