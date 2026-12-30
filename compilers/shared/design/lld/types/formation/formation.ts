@@ -162,6 +162,11 @@ export class Types {
         design();
     }
 
+    // Intern by relative binder depth and remaining argument position.
+    boundEntry(this: mut<Types>, depth: uint32, position: uint32): TypeId {
+        design();
+    }
+
     constructorType(this: mut<Types>, owner: DeclarationId, entries: TypeRange, template: TypeId): TypeId {
         design();
     }

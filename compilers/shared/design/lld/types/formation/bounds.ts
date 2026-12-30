@@ -126,6 +126,8 @@ export class TypeBounds {
         design();
     }
 
+    // The parent must already be sealed, including the global region at the root.
+    // A child's inherited views can then be materialized once, on first extension.
     enter(this: mut<TypeBounds>, scope: Scope): ScopeId {
         design();
     }

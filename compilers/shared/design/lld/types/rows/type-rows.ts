@@ -225,6 +225,20 @@ export class Either implements ImplicitlyCopyable {
 
 export type Predicate = Equal | Claim | Fields | Capability | Together | Either;
 
+// Index into the remaining entries of the enclosing constructor. Depth zero
+// names the nearest binder. This is never a declaration or an inference variable.
+export class BoundEntry implements ImplicitlyCopyable {
+    readonly depth: uint32;
+    readonly position: uint32;
+
+    constructor(depth: uint32, position: uint32) {
+        design();
+    }
+}
+
+// Entries identify the formal domains, in hole order. Only BoundEntry
+// occurrences in the template refer to them. A Variable of this same
+// declaration in a fixed argument is still a free variable.
 export class ConstructorType implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly entries: TypeRange;
@@ -330,6 +344,7 @@ export type Type =
     | Wildcard
     | SelfType
     | Variable
+    | BoundEntry
     | ConstructorType
     | StaticValue
     | StaticCalculation
@@ -343,7 +358,7 @@ export type Type =
 
 /** [lld] Row traversal belongs to this module. The ordered range excludes the single child
  * (result, head, template, predicate operand or selected receiver) and selected call actuals.
- * A constructor closes over free variables of its template, excluding its own entries.
+ * Bound entries contribute no free declaration variables. A constructor inherits the openness of its template.
  */
 export function children(shape: Type): TypeRange | null {
     design();

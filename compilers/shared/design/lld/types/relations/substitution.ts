@@ -4,6 +4,10 @@
  * Substitute constructor entries, captured outer arguments, selected actuals, ordered operands and
  * predicates with the same binder-aware walk. Substitute only free occurrences. Preserve Equal versus
  * Claim. Rebuild terms through Types. Apply a known constructor by filling retained holes in order.
+ * A declaration substitution descends even into constructors of that declaration. Filling a
+ * constructor replaces only entries at the current depth and lowers deeper references by one.
+ * Under nested binders, raise free entry references in inserted terms by the number crossed.
+ * Reuse the same work list. Memoize by operation, environment or actuals, depth and term.
  * Hold a conditional or open application for the proof layer. Do not run the evaluator here.
  */
 
