@@ -6,6 +6,7 @@ import {
     Cast,
     Element as AtIndex,
     type ExpressionKind,
+    Literal,
     Member,
     Prefix,
     Projection,
@@ -866,6 +867,20 @@ export class Observations {
         return createList<Support>();
     }
 
+    private literalEscapes(ref: ExpressionRef, action: Access): boolean {
+        if (!is<Lend>(action) || !is<Literal>(rowAt(this.code.body.structure().expressions, ref.position).kind)) {
+            return false;
+        }
+        const keys = this.points.takes(ref);
+        for (let i: uint32 = 0; i < keys.count(); i += 1) {
+            const slot = slotOf(this.code, this.code.use(keys.at(i)).subject);
+            if (slot === null || this.selected.lifetimes.escapes(this.selected.loans.nodes.slot(this.number, slot))) {
+                return true;
+            }
+        }
+        return keys.count() === 0;
+    }
+
     use(child: Child): ChildUse {
         const ref = child.expression;
         const keys = this.points.takes(ref);
@@ -983,7 +998,7 @@ export class Observations {
             backing === null ? null : this.location(backing),
         );
         const input = new Operand(this.local(ref), action, mode, last);
-        return new ChildUse(input, times, move(locations), move(activation));
+        return new ChildUse(input, times, move(locations), move(activation), this.literalEscapes(ref, action));
     }
 
     item(deliver: Point): ItemDelivery {

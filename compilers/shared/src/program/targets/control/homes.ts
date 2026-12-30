@@ -386,6 +386,7 @@ function storageFacts(
         const node = selected.loans.nodes.slot(number, slot);
         let state = new SlotState();
         state.conditional = code.conditionalAtFinalizer(slot);
+        state.suspended = selected.lifetimes.suspended(node);
         state.written = selected.loans.changed(node) || selected.loans.replaced(node);
         appendRow(states, move(state));
     }
@@ -462,10 +463,6 @@ function storageFacts(
             }
         }
     }
-    for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {
-        const frame = code.frameRow(new Id<Frame>(i));
-        frameStorage(code, frame, states);
-    }
     return move(states);
 }
 
@@ -525,34 +522,6 @@ function inspectOperation(code: Verified, id: OperationId, states: mut<List<Slot
             let state: mut<SlotState> = editRow(states, slot.position);
             if (place.parts !== null) {
                 state.partial = true;
-            }
-        }
-    }
-}
-
-function frameStorage(code: Verified, frame: Frame, states: mut<List<SlotState>>): void {
-    const offer = frame.ready;
-    if (offer !== null) {
-        editRow(states, offer.position).suspended = true;
-    }
-    const outstanding = frame.outstanding;
-    if (outstanding !== null) {
-        editRow(states, outstanding.position).suspended = true;
-    }
-    for (let i: uint32 = 0; i < frame.live.count; i += 1) {
-        const item = code.livePlace(code.at(frame.live, i));
-        const slot = slotOf(code, item.place);
-        if (slot !== null) {
-            editRow(states, slot.position).suspended = true;
-        }
-        for (let j: uint32 = 0; j < item.indices.count; j += 1) {
-            editRow(states, code.at(item.indices, j).position).suspended = true;
-        }
-        for (let j: uint32 = 0; j < item.supports.count; j += 1) {
-            const right = code.support(code.at(item.supports, j));
-            const backing = slotOf(code, right.backing);
-            if (backing !== null) {
-                editRow(states, backing.position).suspended = true;
             }
         }
     }
