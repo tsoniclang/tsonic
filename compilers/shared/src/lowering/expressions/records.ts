@@ -32,7 +32,7 @@ import { type ExpressionId, RecordSource, RecordValue, type TypedExpression } fr
 import type { Frame } from "../frame/frame.js";
 import { extended, through } from "../places/places.js";
 import { copied } from "../places/transfers.js";
-import { widen } from "../places/unions.js";
+import { widenInput } from "../places/unions.js";
 
 // A field of the new record, and the node of its value.
 class Filled implements ImplicitlyCopyable {
@@ -108,7 +108,7 @@ export function takeFields(
         if (field.place === null) {
             continue;
         }
-        frame.occurrences.expression(frame.builder, origin, field.to);
+        frame.occurrences.expression(frame.builder, origin, field.type);
         frame.occurrences.expression(frame.builder, origin, row.type);
         frame.occurrences.endExpression(frame.builder, new Read(binding, null), readPassing, null);
         const base = frame.occurrences.child(frame.builder.point(new SelectPlace()));
@@ -121,10 +121,9 @@ export function takeFields(
         } else if (held !== null) {
             value = slots.at(at);
         }
-        const wide = widen(frame, row, field.type, field.to, value);
         const projection = new Projection<Child>(base, new Field(at), frame.builder.acquisition(null));
         frame.occurrences.endExpression(frame.builder, move(projection), ownedPassing, null);
-        appendRow<Taken | null>(values, wide);
+        appendRow<Taken | null>(values, widenInput(frame, row, field.type, field.to, value));
     }
     return new Spread(binding, acquire, parts);
 }

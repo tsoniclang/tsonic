@@ -107,7 +107,7 @@ function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store
     const source = rows.expressions.at(action.value);
     const hold = pinParent(frame, rows, destinationRow.node, place, action.value);
     const input = granted(frame, rows, action.value, mode);
-    const value = widenInput(frame, source, destinationRow.type, input);
+    const value = widenInput(frame, source, source.type, destinationRow.type, input);
     unpin(frame, destinationRow.node, hold);
     if (!frame.stopped()) {
         closeStore(frame, origin, selected, value === null ? null : new Write(place, value, action.view), null);
@@ -283,7 +283,7 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     const lent = deliverSlot(frame, target.node, previous.slot, mode, new ProofOnly());
     const operand = new StoreOperand(previous.at, frame.builder.binding(lent));
     const input = supplied(frame, rows, action.call, lent);
-    const value = widenInput(frame, result, target.type, input);
+    const value = widenInput(frame, result, result.type, target.type, input);
     if (!frame.stopped()) {
         closeStore(frame, origin, selected, value === null ? null : new Write(held, value, null), operand);
     }
@@ -324,7 +324,7 @@ export function assign(
             pin = reserve(frame, rows.expressions.at(base).node, place);
         }
         const input = granted(frame, rows, initial, local.content);
-        const value = widenInput(frame, source, local.type, input);
+        const value = widenInput(frame, source, source.type, local.type, input);
         unpin(frame, node, pin);
         if (frame.stopped()) {
             return;

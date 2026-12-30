@@ -64,7 +64,7 @@ export function give(
     given: Taken,
 ): Offer<Child, Pause> {
     const source = rows.expressions.at(action.value);
-    const value = widenInput(frame, source, action.element, given);
+    const value = widenInput(frame, source, source.type, action.element, given);
     if (value === null) {
         throw new Error("Lost the value of a converted offer");
     }

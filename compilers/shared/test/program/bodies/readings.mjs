@@ -150,6 +150,27 @@ export function armInstalls(api) {
 }
 
 export function inputConversions(api) {
+    for (const source of ["p", '{ name: "a", nick: "b" }']) {
+        const assembly = checked(api, {
+            library: true,
+            source: `
+                type Q = { name: string, nick: string | null };
+                export function run(): string {
+                    const p = { name: "a", nick: "b" };
+                    const q: Q = { ...${source} };
+                    return q.nick ?? "-";
+                }
+            `,
+        });
+        const rows = api.entryStructure(assembly).expressions;
+        const group = rows.map(row => row.kind.value.parts?.[0]?.value).find(part => part?.fields?.length === 2);
+        const [name, nick] = group.fields;
+        assert.equal(name.value.convert, null);
+        assert.ok(nick.value.convert);
+        assert.deepEqual(nick.value.convert.node, nick.install.node);
+        assert.ok(nick.value.convert.phase < nick.install.phase);
+        assert.equal(api.publicationIssue(assembly), null);
+    }
     const returns = checked(api, {
         library: true,
         source: "export function run(b: boolean): int32 | null { if (b) return 1; return 2; }",

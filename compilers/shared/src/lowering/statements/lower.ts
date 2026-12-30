@@ -594,7 +594,7 @@ function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Retu
         const source = rows.expressions.at(action.value);
         const input = granted(frame, rows, action.value, mode);
         const type = frame.output.type;
-        const value = widenInput(frame, source, type, input);
+        const value = widenInput(frame, source, source.type, type, input);
         if (frame.stopped()) {
             return;
         }

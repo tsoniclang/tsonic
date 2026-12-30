@@ -218,7 +218,7 @@ export class CopiedInput implements ImplicitlyCopyable {
 
     finish(frame: mut<Frame>, rows: TypedRows, value: Taken | null): Taken | null {
         const source = rows.expressions.at(this.input);
-        const converted = widenInput(frame, source, this.to, value);
+        const converted = widenInput(frame, source, source.type, this.to, value);
         if (converted === null || is<Id<Slot>>(converted) || !frame.targets.kind(source.type).same(kindAbsence)) {
             return deliver(frame, source.node, converted, readPassing, new ProofOnly());
         }

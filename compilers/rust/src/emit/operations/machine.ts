@@ -17,28 +17,18 @@ import type { Run } from "../../tree/run.js";
 import {
     Atomic,
     ErrorAction,
-    Interior,
     ListAction,
     MachineTarget,
-    ReplaceValue,
-    Resize,
     cloneOf,
     errorNativeError,
-    interiorEnclose,
     listAppendOwned,
-    listInsert,
     listPop,
-    listPush,
     projection,
-    storagePut,
     validMachineShape,
     validWord,
-    Storage,
 } from "@core/operations/machine";
 import { pointerClass } from "../../layout/class.js";
 import { kindUnion } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
-import type { Types } from "@types/formation/formation";
 
 function instruction(
     target: MachineTarget,
@@ -131,25 +121,4 @@ export function machineCall(
     return is<ListAction>(op) && listPop.same(op.action) && layout.boxes.has(type)
         ? frame.expression(new Adapt(result, "option-block"))
         : result;
-}
-
-// The type of the storage that a built-in operation fills with its input `index`.
-// An arm of a union takes the form of this type on its way in.
-export function storedInput(types: Types, target: MachineTarget, index: uint32): TypeId | null {
-    const operation = target.operation;
-    if (is<ReplaceValue>(operation)) {
-        return index === 1 ? target.type : null;
-    }
-    if (is<ListAction>(operation)) {
-        const action = operation.action;
-        const at: uint32 = is<Resize>(action) || listInsert.same(action) ? 2 : listPush.same(action) ? 1 : 0;
-        return at !== 0 && index === at ? types.argument(target.type, 0) : null;
-    }
-    const put = is<Storage>(operation) && storagePut.same(operation.action) && index === 2;
-    const enclose = is<Interior>(operation) && interiorEnclose.same(operation.action) && index === 0;
-    if (!put && !enclose) {
-        return null;
-    }
-    const carrier = types.carrier(target.type);
-    return carrier === null ? target.type : carrier.element;
 }
