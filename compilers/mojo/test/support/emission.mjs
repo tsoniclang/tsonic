@@ -113,8 +113,8 @@ export function projectsOf(content) {
 }
 
 // Hold every export of an uncovered selection. Stand-in links allow emission only.
-export async function* emittedCases(start = "") {
-    for (const { name, content } of [...(await readCases()), ...(await localCases())]) {
+export async function* emittedCases(start = "", choose = rows => rows) {
+    for (const { name, content } of choose([...(await readCases()), ...(await localCases())])) {
         if (content.accepted === undefined || !name.startsWith(start)) {
             continue;
         }

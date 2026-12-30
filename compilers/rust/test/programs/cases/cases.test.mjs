@@ -7,14 +7,14 @@ import { interpreterCases } from "../../support/miri.mjs";
 import { groups, runAll, runRows } from "../../support/join.mjs";
 
 const { requests } = await shared("comparison/judge.mjs");
-const { calledCases, everyOutput, runCalls } = await shared("runner.mjs");
+const { calledCases, everyOutput, part, runCalls } = await shared("runner.mjs");
 
 // Only observed temporary refusals belong here. Unrun cases remain required.
 const pending = [];
 
 test("shared calls agree with the case results and pending inventory", async context => {
     const called = await calledCases();
-    const cases = [...interpreterCases(called, context), ...returnedLoans()];
+    const cases = part([...interpreterCases(called, context), ...returnedLoans()]);
     const failures = [];
     const every = rows => runAll(rows, undefined, failures);
     const { ran, wrong } = await runCalls(engine(), cases, { runAll: every, pending });
@@ -324,10 +324,8 @@ test("Cargo checks accepted original libraries without calls", async context => 
     const compiler = engine();
     const rows = [];
     const failures = [];
-    for (const { name, content } of await readCases()) {
-        if (!content.accepted?.length || content.calls !== undefined) {
-            continue;
-        }
+    const uncalled = (await readCases()).filter(row => row.content.accepted?.length && row.content.calls === undefined);
+    for (const { name, content } of part(uncalled)) {
         const { program: assembly, differences } = found(compiler, content);
         if (differences.length) {
             failures.push(name + " " + differences.join(" "));
@@ -352,7 +350,7 @@ test("Cargo checks each additional entry exposed by shared inline cases", async 
     const { readCases } = await shared("read.mjs");
     const rows = [],
         failures = [];
-    for (const row of await readCases()) {
+    for (const row of part(await readCases())) {
         const { wrong } = await everyOutput(caseApi, [row], additional(rows, row.name));
         failures.push(...wrong);
     }

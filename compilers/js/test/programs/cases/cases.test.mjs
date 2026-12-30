@@ -7,8 +7,12 @@ import { parsed } from "../../output/shape.mjs";
 // The cases of the frontend belong to its repository. Their calls run there with no backend.
 const cases = new URL("../test/cases/", import.meta.resolve("@tsonic/host/build"));
 const load = name => import(new URL(name, cases));
-const [{ addedTo, takes }, { build, compiler }, { projectOf, readCases }, { calledCases, everyOutput, runCalls }] =
-    await Promise.all(["added.mjs", "current.mjs", "read.mjs", "runner.mjs"].map(load));
+const [
+    { addedTo, takes },
+    { build, compiler },
+    { projectOf, readCases },
+    { calledCases, everyOutput, part, runCalls },
+] = await Promise.all(["added.mjs", "current.mjs", "read.mjs", "runner.mjs"].map(load));
 
 async function agrees(current, cases) {
     const { ran, wrong } = await runCalls(current, cases, { target: "js" });
@@ -74,7 +78,7 @@ const withCalls = await calledCases();
 const called = withCalls.filter(row => !taskLosses.has(row.name));
 
 test("every called case gives its specified results or its exact JavaScript refusal", async t => {
-    await agrees(compiler(api, emit), called);
+    await agrees(compiler(api, emit), part(called));
     const refused = withCalls.filter(row => taskLosses.has(row.name));
     assert.deepEqual(refused.map(row => row.name).sort(), [...calledLosses.keys()].sort());
     for (const { name, content } of refused) {
@@ -222,7 +226,7 @@ for (const [name, [lost, others, primary, related]] of taskLosses) {
 }
 
 test("the other accepted cases have parseable output for every exported function", async () => {
-    const cases = (await readCases()).filter(row => !taskLosses.has(row.name));
+    const cases = part((await readCases()).filter(row => !taskLosses.has(row.name)));
     const { emitted, wrong } = await everyOutput(api, cases, {
         emit: output,
         single: ({ separate, diagnostic }) => separate || diagnostic?.code === "JS_EXPORT",

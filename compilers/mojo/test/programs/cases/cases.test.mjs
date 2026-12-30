@@ -8,11 +8,11 @@ import { refusedSignatures, signatures } from "../../support/signatures.mjs";
 
 // The cases and their runner belong to the repository of the shared compiler.
 const load = name => import(new URL("../test/cases/" + name, import.meta.resolve("@tsonic/host/build")));
-const { calledCases, runCalls } = await load("runner.mjs");
+const { calledCases, part, runCalls } = await load("runner.mjs");
 const { checkForms } = await load("evidence/check.mjs");
 
 test("the output of every shared case gives the results of its calls", async context => {
-    const cases = await calledCases();
+    const every = await calledCases();
     const warnings = new Map([
         ["modules/attributes/places:stacked-generic", ["app/entry.mojo:4:22: warning: Try double"]],
         [
@@ -28,15 +28,16 @@ test("the output of every shared case gives the results of its calls", async con
     ]);
     for (const name of warnings.keys()) {
         assert.ok(
-            cases.some(row => row.name === name),
+            every.some(row => row.name === name),
             name,
         );
     }
+    const cases = part(every);
     const { ran, wrong } = await runCalls(compiler(), cases, { runAll: rows => runAll(rows, warnings) });
     context.diagnostic(ran + " cases ran");
     assert.equal(wrong.length, 0, wrong.map(text => JSON.stringify(text) + ",").join("\n"));
     assert.equal(ran, cases.length);
-    context.diagnostic(checkForms(cases));
+    context.diagnostic(checkForms(every));
 });
 
 test("tasks and sequences end with their owners on Mojo", async context => {
@@ -70,7 +71,7 @@ test("every accepted case with an entry has an output, and Mojo accepts those th
     const wrong = [],
         rows = [],
         counts = { emitted: 0, "without an entry": 0, "with links that stand in": 0 };
-    for await (const { name, projects, hold, linked, failed } of emittedCases()) {
+    for await (const { name, projects, hold, linked, failed } of emittedCases("", part)) {
         if (failed !== undefined) {
             wrong.push(name + ": " + failed);
             continue;

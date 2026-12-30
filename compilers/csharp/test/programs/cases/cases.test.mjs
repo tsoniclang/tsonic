@@ -6,7 +6,7 @@ import { joined } from "../../support/build.mjs";
 const load = file => import(new URL("../test/cases/" + file, import.meta.resolve("@tsonic/host/build")));
 const { compiler } = await load("current.mjs");
 const { readCases } = await load("read.mjs");
-const { calledCases, everyOutput, runCalls } = await load("runner.mjs");
+const { calledCases, everyOutput, part, runCalls } = await load("runner.mjs");
 const api = await caseEngine();
 const { selected, emit } = adapter(api);
 
@@ -125,7 +125,8 @@ test("a pending return jumps to a unique finalizer label", async () => {
 });
 
 test("the published C# entries answer every shared call", async context => {
-    const cases = await calledCases();
+    const every = await calledCases();
+    const cases = part(every);
     const { ran, wrong } = await runCalls(compiler(api, emit), cases, { runAll });
     const calls = cases.reduce((sum, row) => sum + row.content.calls.length, 0);
     context.diagnostic(JSON.stringify({ programs: cases.length, ran, calls, wrong: wrong.length }));
@@ -133,7 +134,7 @@ test("the published C# entries answer every shared call", async context => {
     assert.equal(ran, cases.length);
     assert.ok(ran > 0);
     const { checkForms } = await load("evidence/check.mjs");
-    context.diagnostic(checkForms(cases));
+    context.diagnostic(checkForms(every));
 });
 
 test("the SDK builds the original uncalled libraries including complete module projects", async context => {
@@ -230,7 +231,7 @@ test("the SDK compiles all additional shared roots as internal functions", async
     const rows = [];
     const failures = [];
     const uncalled = new Set();
-    for (const row of await readCases()) {
+    for (const row of part(await readCases())) {
         const { wrong } = await everyOutput(api, [row], {
             emit(program, positions) {
                 // A declaration-only case or open generic can have no closed roots.

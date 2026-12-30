@@ -12,6 +12,17 @@ export async function calledCases() {
     return cases;
 }
 
+// A run may divide the cases of one test among processes. TSONIC_CASE_PART is "2/8" in the second of eight.
+// Every case is in exactly one part. Without the variable the only part has all of them.
+export function part(cases, text = process.env.TSONIC_CASE_PART) {
+    if (text === undefined) {
+        return cases;
+    }
+    const [, position, count] = /^([1-9]\d*)\/([1-9]\d*)$/.exec(text) ?? [];
+    assert.ok(Number(position) <= Number(count), "TSONIC_CASE_PART is " + text);
+    return cases.filter((_, index) => index % Number(count) === Number(position) - 1);
+}
+
 // One case after the other, with an output that Node can load.
 async function eachAlone(rows) {
     const results = [];
