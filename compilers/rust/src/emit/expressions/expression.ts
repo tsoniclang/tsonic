@@ -56,6 +56,7 @@ import {
     Compare,
     Conditional,
     Construct,
+    type ConstructionPart,
     type ExpressionKind,
     Initializer as FieldInput,
     Fill,
@@ -692,6 +693,22 @@ function arrives(page: Source, use: Use): boolean {
     return source.reachable && !page.program.types.kind(source.type).same(kindNever);
 }
 
+function builds(page: Source, part: ConstructionPart<Use>): boolean {
+    if (is<FieldInput<Use>>(part)) {
+        return arrives(page, part.value);
+    }
+    return is<AppendRange<Use>>(part) ? arrives(page, part.source) : arrives(page, part.source);
+}
+
+function completes(page: Source, node: Construct<Use>): boolean {
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        if (!builds(page, rowAt(node.parts, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // The parts after one that never arrives have no value and no statement.
 function neverBuilt(frame: mut<Frame>, value: ExpressionId): ExpressionId {
     frame.statement(new Evaluate(value));
@@ -704,6 +721,7 @@ function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node
     if (kind.same(kindList)) {
         return listLiteral(frame, page, node);
     }
+    const complete = completes(page, node);
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<FieldInput<Use>>(part)) {
@@ -711,7 +729,12 @@ function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node
             if (!arrives(page, part.value)) {
                 return neverBuilt(frame, value);
             }
-            installField(frame, page, node.receiver, part, value);
+            if (complete || !frame.tree.quiet(value)) {
+                installField(frame, page, node.receiver, part, value);
+            } else {
+                // The object never exists. A part without an effect is not worth a name.
+                proceed(frame, page, part.install);
+            }
         } else if (is<AppendRange<Use>>(part)) {
             const value = operand(frame, page, part.source);
             if (!arrives(page, part.source)) {

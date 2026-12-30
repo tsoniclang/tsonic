@@ -109,7 +109,9 @@ export function sourceWarning(message, folder, files) {
         return null;
     }
     const primary = message.spans.filter(span => span.is_primary);
-    if (primary.length !== 1 || primary[0].expansion) {
+    // rustc reports the parameter of an async function inside its own desugaring. A macro is another matter.
+    const expanded = primary[0]?.expansion?.macro_decl_name;
+    if (primary.length !== 1 || (expanded !== undefined && !expanded.startsWith("desugaring of "))) {
         return null;
     }
     const span = primary[0];

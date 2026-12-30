@@ -207,6 +207,10 @@ function throughValue(
     const form = call.form;
     const home = frame.tree.expressions.at(target);
     if (form.exclusive && !form.consumes) {
+        if (is<Address>(home) && is<IfValue>(frame.tree.expressions.at(home.place))) {
+            // Each arm is a loan already.
+            return throughValue(frame, page, home.place, args, call);
+        }
         if (is<IfValue>(home) && !home.keepOption) {
             const yes = home.yes;
             let choice: IfValue;

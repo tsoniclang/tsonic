@@ -15,13 +15,21 @@ test("only a source declaration or a source write can own its corresponding Rust
             ],
         },
     ];
-    const classify = (code, line, word = "value", level = "warning", file = path) =>
+    const classify = (code, line, word = "value", level = "warning", file = path, expansion = null) =>
         sourceWarning(
             {
                 level,
                 code: { code },
                 message: "diagnostic for `" + word + "`",
-                spans: [{ is_primary: true, file_name: resolve(folder, file), line_start: line, column_start: 5 }],
+                spans: [
+                    {
+                        is_primary: true,
+                        file_name: resolve(folder, file),
+                        line_start: line,
+                        column_start: 5,
+                        expansion,
+                    },
+                ],
             },
             folder,
             files,
@@ -35,6 +43,9 @@ test("only a source declaration or a source write can own its corresponding Rust
     assert.equal(classify("unused_variables", 5), null);
     assert.equal(classify("unused_variables", 3, "value", "warning", "driver.rs"), null);
     assert.equal(classify("unused_mut", 3), null);
+    const inside = name => classify("unused_variables", 3, "value", "warning", path, { macro_decl_name: name });
+    assert.equal(inside("desugaring of `async` block or function").word, "value");
+    assert.equal(inside("format!"), null);
     files[0].authored.push(files[0].authored[0]);
     assert.equal(classify("unused_variables", 3), null);
 });
