@@ -983,3 +983,18 @@ export function run(early: boolean): void {
     });
     assert.ok(api.separateInstalls(assembly) >= 2);
 });
+
+test("constant use queries keep program numbers across distinct selections", () => {
+    const assembly = compile({
+        "entry.ts": `
+            export function first(): int32 { return 41; }
+            export function second(): int32 { return 83; }
+        `,
+    });
+    const first = api.constantUsers(assembly, 0);
+    const second = api.constantUsers(assembly, 1);
+    assert.equal(first.length, 1);
+    assert.equal(second.length, 1);
+    assert.notEqual(first[0], second[0]);
+    assert.deepEqual(api.constantUsers(assembly, 0), first);
+});
