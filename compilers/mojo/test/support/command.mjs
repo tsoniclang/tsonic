@@ -62,6 +62,11 @@ function writeChanged(path, change) {
 }
 
 // The printed invocation in the environment of the client.
+// The words of a printed line. A path with a space stands in quotes.
+function wordsOf(line) {
+    return line.match(/(?:'[^']*'|\\'|[^\s'])+/g).map(word => word.replace(/'([^']*)'|\\(')/g, "$1$2"));
+}
+
 export function buildLine(at, out, options = []) {
     const words = out.split("\n").find(text => text.startsWith("mojo build "));
     if (!words) {
@@ -70,7 +75,7 @@ export function buildLine(at, out, options = []) {
     const root = join(at, ".pixi/envs/default");
     return [
         join(root, "bin/mojo"),
-        ["build", "-I", join(root, "lib/mojo"), ...(options.flags ?? options), ...words.split(" ").slice(2)],
+        ["build", "-I", join(root, "lib/mojo"), ...(options.flags ?? options), ...wordsOf(words).slice(2)],
     ];
 }
 
