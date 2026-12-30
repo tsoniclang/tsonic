@@ -1,6 +1,7 @@
 /** [lld]
  * Bind contextual starts and their continuations to the points that own them.
  * Suspension and cleanup use the same outcomes as ordinary execution.
+ * Locate starts and arrivals in the same body outline that determined the homes.
  */
 
 import { design } from "../../../design.js";
