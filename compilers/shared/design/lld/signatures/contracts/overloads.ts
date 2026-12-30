@@ -1,5 +1,6 @@
 /** [lld]
  * Data and work: Rename binder domains, detect duplicates and validate operator slots
+ * Retain the matching read declaration of each mutable projection in the same binder order.
  * Excludes: ranking candidates
  */
 

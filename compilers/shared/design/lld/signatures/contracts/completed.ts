@@ -310,6 +310,10 @@ export class Headers {
         design();
     }
 
+    readOperator(write: DeclarationId): DeclarationId | null {
+        design();
+    }
+
     claimMark(): uint32 {
         design();
     }

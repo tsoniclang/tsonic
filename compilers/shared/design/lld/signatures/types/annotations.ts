@@ -91,6 +91,14 @@ export class SignatureFormation {
         design();
     }
 
+    pair(this: mut<SignatureFormation>, write: DeclarationId, read: DeclarationId): void {
+        design();
+    }
+
+    readOperator(write: DeclarationId): DeclarationId | null {
+        design();
+    }
+
     hasWork(): boolean {
         design();
     }

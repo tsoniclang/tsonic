@@ -709,13 +709,22 @@ file has.
 ## Execution
 
 - Evaluate in source order, once, including receiver, each argument and each
-  index. For an assignment resolve the destination and validate the index
+  index. For an assignment resolve the destination and check built-in indexes
   before the right side. For a compound update read the old value once, by
   the input mode of the selected operator, evaluate the right side, apply
   the operator and store only on success. From the read until the store the
   destination is held: it and everything in it can be read, but not changed,
   moved or lent for change. So `n += n` is legal and `n += change(n)` is an
   error (`ACCESS03`).
+- For a user-defined place, evaluate the receiver and each key once and hold
+  the receiver. A compound update reads through `deref` or `index`. Evaluate
+  the right side and compute the new value before calling `derefMut` or
+  `indexMut` to store it. Skip those calls when the update does not store,
+  including when the right side fails. In `r[i] = f(r[j])`, a check in
+  `indexMut` runs after `f`. A built-in list checks `i` before calling
+  `f`. An inferred binding of an implicitly copyable value from `r[i]` or
+  `r.value` copies it as it would a field. A call returning a loan still
+  lends the value.
 - The same holds for the inputs of a call that are lent for change, the
   receiver included. The place is resolved in the order of the inputs, with
   its indexes and their checks, and is held while the later inputs are
