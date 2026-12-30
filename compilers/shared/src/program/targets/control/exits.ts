@@ -39,7 +39,7 @@ import {
 } from "../../../core/bodies/release.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { Child } from "../../../core/bodies/links.js";
-import { Store, Update } from "../../../core/bodies/statements.js";
+import { Store, StorePoints, Update } from "../../../core/bodies/statements.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { FrameOccupied, FrameVacant, Guard, type FrameOccupancy } from "./events.js";
 import { type BodyStamp, type Point, samePoint, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
@@ -337,13 +337,15 @@ export function frameOccupancy(code: Verified, owner: BodyStamp, points: PointUs
         return null;
     }
     const row = rowAt(code.body.structure().statements, node.position);
-    if (!is<Store<Child> | Update<Child>>(row.kind)) {
+    const pair = is<Store<Child>>(row.kind)
+        ? new StorePoints(row.kind.replace, row.kind.install)
+        : is<Update<Child>>(row.kind)
+          ? new StorePoints(row.kind.replace, row.kind.install)
+          : null;
+    if (pair === null || (!samePoint(pair.install, at) && !samePoint(pair.replace, at))) {
         return null;
     }
-    if (!samePoint(row.kind.install, at) && !samePoint(row.kind.replace, at)) {
-        return null;
-    }
-    const point = row.kind.install;
+    const point = pair.install;
     for (let i: uint32 = 0; i < points.count(point); i += 1) {
         const op = points.operation(point, i);
         const stored = code.facts.frameWrites.lookup(op.position, 0);
