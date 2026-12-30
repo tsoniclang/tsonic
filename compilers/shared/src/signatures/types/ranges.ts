@@ -1,6 +1,7 @@
+import { chargeHeaders } from "../../diagnostics/dimensions.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
-import { Assumption } from "../../types/formation/bounds.js";
+import { Assumption, ConditionInput } from "../../types/formation/bounds.js";
 import { Equation } from "../../types/formation/equations.js";
 import { parameters as inputRange, headOf, typeParameterCount } from "../../names/bindings/inputs.js";
 import { fit } from "../../types/formation/static.js";
@@ -57,6 +58,7 @@ import {
     type TypeBinder,
     typeSource,
     extentInput,
+    Family,
     type BinderValue,
     type ClassValue,
 } from "../../names/declarations/symbol.js";
@@ -760,6 +762,36 @@ export class Ranges {
         return types.constructorInfo(type).declaration;
     }
 
+    private callRoles(
+        this: mut<Ranges>,
+        bindings: Bindings,
+        types: Types,
+        family: Family,
+        written: NodeId,
+        reports: mut<Reports>,
+    ): boolean {
+        const syntax = bindings.syntax();
+        const count = syntax.childCount(written);
+        const site = syntax.span(written);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (!reports.admitWork(chargeHeaders, family.count(), site)) {
+                return false;
+            }
+            let predicate = true;
+            for (let j: uint32 = 0; j < family.count(); j += 1) {
+                const method = bindings.overload(family, j);
+                if (i >= bindings.typeCount(method) || !is<ConditionInput>(types.bounds.domain(method, i))) {
+                    predicate = false;
+                    break;
+                }
+            }
+            if (predicate) {
+                this.kinds.expectCondition(syntax, syntax.child(written, i));
+            }
+        }
+        return true;
+    }
+
     bodyAnnotations(
         this: mut<Ranges>,
         bindings: Bindings,
@@ -778,6 +810,12 @@ export class Ranges {
             const form = syntax.production(target);
             if (is<Call>(form) && form.typeArguments !== null) {
                 const value = bindings.callTarget(target);
+                if (
+                    is<Family>(value) &&
+                    !this.callRoles(bindings, types, value, form.typeArguments.of(target), reports)
+                ) {
+                    return false;
+                }
                 if (is<CoreDeclaration>(value) && value.isPatternOperation()) {
                     if (value.isShapeOperation()) {
                         const argumentsList = form.typeArguments.of(target);

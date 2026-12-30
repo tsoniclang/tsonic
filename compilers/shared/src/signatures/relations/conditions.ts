@@ -4,7 +4,8 @@ import { issueKIND01, issueCALL06, issueIMPL02 } from "../../diagnostics/codes.j
 import { chargeRelation } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { headOf } from "../../names/bindings/inputs.js";
+import { defaultOf } from "../../names/bindings/arguments.js";
+import { headOf, typeParameters } from "../../names/bindings/inputs.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type ImplicitlyCopyable, type borrow, type mut, type uint32, is, Error } from "../../platform/core.js";
@@ -848,6 +849,21 @@ export function prove(bindings: Bindings, headers: mut<Headers>, request: Questi
     return proof.run(request);
 }
 
+function boundOrigin(bindings: Bindings, headers: Headers, filled: Filled, predicate: TypeId, site: NodeId): NodeId {
+    const formal = filled.parameter;
+    const syntax = bindings.syntax();
+    const list = typeParameters(syntax, bindings.definition(formal.declaration));
+    if (list === null || formal.position >= syntax.childCount(list)) {
+        return site;
+    }
+    const binder = syntax.child(list, formal.position);
+    if (defaultOf(syntax, binder) !== null || is<Claim>(headers.types().at(predicate).shape)) {
+        return site;
+    }
+    const type = headers.types().parameterAt(formal.declaration, formal.position);
+    return type !== null && rowCount(headers.types().bounds.conditions(type)) === 1 ? binder : site;
+}
+
 // Project the enclosing and local substitutions before asking for each
 // declared predicate. The same entry serves written applications and calls.
 // Return the first unproved declaration site. Invalid work already has a finding.
@@ -874,13 +890,13 @@ export function missingBound(
         const test = outer === null || scope === null ? outer : headers.project(scope, outer, reports, at);
         if (test === null) {
             headers.rewindClaims(mark);
-            return related;
+            return boundOrigin(bindings, headers, filled, pred, related);
         }
         const request = new Question(filled.actual, test, noArguments, site);
         const answer = prove(bindings, headers, request, reports);
         if (!is<Proven>(answer)) {
             headers.rewindClaims(mark);
-            return related;
+            return boundOrigin(bindings, headers, filled, pred, related);
         }
     }
     return null;

@@ -36,7 +36,8 @@ import { Filled, tuple } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
 
-const asksMore = "It does not accept every argument allowed here or guarantee the required result.";
+const incompatible = "It does not accept every argument allowed here or guarantee the required result.";
+const asksMore = "It does not take every type that can be given to it here. Its bound asks for more.";
 
 function domain(types: Types, parameter: Variable): ConstructorInput {
     const input = types.bounds.domain(parameter.declaration, parameter.position);
@@ -122,6 +123,9 @@ class Trial implements ImplicitlyCopyable {
             const filled = new Filled(formal, actuals.at(i), scope, null);
             const unmet = missingBound(bindings, headers, filled, this.site, reports);
             if (unmet !== null) {
+                if (!reports.stopped()) {
+                    reports.report(Finding.hinted(issueKIND02.diagnostic, at, bindings.syntax().span(unmet), asksMore));
+                }
                 return unmet;
             }
         }
@@ -161,7 +165,9 @@ export function takesAll(
             headers.rewindClaims(initial);
             if (unmet !== null && !reports.stopped() && reports.findingCount() === before) {
                 const syntax = bindings.syntax();
-                reports.report(Finding.hinted(issueKIND02.diagnostic, syntax.span(site), syntax.span(unmet), asksMore));
+                reports.report(
+                    Finding.hinted(issueKIND02.diagnostic, syntax.span(site), syntax.span(unmet), incompatible),
+                );
             }
             return false;
         }

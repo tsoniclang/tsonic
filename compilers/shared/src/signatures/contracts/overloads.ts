@@ -99,7 +99,7 @@ function lendsSelf(types: Types, signature: TypeId, cursor: boolean): boolean {
             return false;
         }
     }
-    return origins.count() !== 0;
+    return cursor || origins.count() !== 0;
 }
 
 // Resolve the written key once at binding. A computed method is never an ordinary member.
