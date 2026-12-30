@@ -8,6 +8,21 @@ The checked external or type carries any instruction required by its representat
 
 All other services, including process and thread slots, waits, timers, diagnostics, descriptors, job submission, raw allocation and slice projections, are ordinary source methods and contracted native calls. Retain the actual backing for a projected slice. Check layout before allocation and free with the same allocator and layout. The caller proves exclusive access to writable ranges and valid initialization of every readable element.
 
+### Unfilled storage
+
+A Plain element is a number, a fixed array, a record or a Plain class of
+such parts, so each one has a zero value that ordinary Rust can write.
+Both roles use that value and need no unsafe operation.
+
+| Role | Rust operation |
+| --- | --- |
+| memory.list | Create an empty `Vec`, call `try_reserve_exact` for the exact extent and turn its error into the failure of the call. Then `resize_with` the zero value. The value is made in place for each element, so it needs neither Clone nor a pass over a second buffer. |
+| memory.array | The zero value of the fixed array. |
+
+`filled` in `src/emit/values/constant.ts` builds the zero value. It
+recurses through the fields of a record and of a Plain class. A type
+without such a value is refused at the external.
+
 ## 2. Explicit addresses
 
 Use `core::ptr::NonNull<T>` for `pointer.Pointer`. It preserves

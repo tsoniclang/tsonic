@@ -279,7 +279,9 @@ export class RuntimeOperation implements ImplicitlyCopyable {
     readonly key: string;
     readonly inputs: Run<Parameter>;
     readonly element: Type | null;
-    constructor(key: string, inputs: Run<Parameter>, element: Type | null) {
+    /** [lld] The zero value of one element of an unfilled list. Otherwise null. */
+    readonly zero: Id<Expression> | null;
+    constructor(key: string, inputs: Run<Parameter>, element: Type | null, zero: Id<Expression> | null) {
         design();
     }
 }

@@ -5,12 +5,16 @@
 
 import { design } from "../../design.js";
 import { type mut } from "@platform/core";
-import type { AtomicMethod, RuntimeOperation } from "../tree/expression.js";
+import type { Id } from "@base/identity/id";
+import type { AtomicMethod, Expression, RuntimeOperation } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 
 import type { Writer } from "./writer.js";
 
-export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
+type Write = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
+
+/** [lld] Print the operation of the role. An unfilled list prints its zero value through the given function. */
+export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation, write: Write): void {
     design();
 }
 

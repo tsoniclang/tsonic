@@ -189,9 +189,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         words.rs              comparison, conversion and extension
     reader/                reading crates and staging native package sources
       packages/
-        memory/
-          src/
-            index.rs          storage operations of the memory package
         pointers/
           src/
             index.rs          operations on explicit addresses
