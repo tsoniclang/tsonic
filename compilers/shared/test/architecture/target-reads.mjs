@@ -308,7 +308,10 @@ const fields = new Map([
     ["Emission", words("handle labels check")],
     ["Signal", words("outcome replacing")],
     ["Disposition", words("")],
-    ["Dispatch", words("count callable callableCount supplierType seenType")],
+    [
+        "Dispatch",
+        words("count callable callableCount supplierType seenType interfaceCount interfaceSupplier interfaceSeen"),
+    ],
     ["CallableLink", words("type supplier")],
     ["Supply", words("at repeated")],
     [
