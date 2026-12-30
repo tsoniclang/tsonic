@@ -3,34 +3,34 @@
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 
-import type { Source } from "../frame/source.js";
+import { type Literal } from "@core/bodies/expressions";
+import { type Read } from "@core/bodies/expressions";
+import { type Projection } from "@core/bodies/expressions";
+import { type TypeTest } from "@core/bodies/expressions";
+import { type Cast } from "@core/bodies/expressions";
+import { type Scalar } from "@core/bodies/expressions";
+import { type Negate } from "@core/bodies/expressions";
+import { type Compare } from "@core/bodies/expressions";
+import { type Prefix } from "@core/bodies/expressions";
+import { type Conditional } from "@core/bodies/expressions";
+import { type ShortCircuit } from "@core/bodies/expressions";
+import { type Coalesce } from "@core/bodies/expressions";
+import { type Construct } from "@core/bodies/expressions";
+import { type Fill } from "@core/bodies/expressions";
+import { type Interpolate } from "@core/bodies/expressions";
+import { type FunctionValue } from "@core/bodies/expressions";
+import { type Call } from "@core/bodies/expressions";
+import { type Start } from "@core/bodies/expressions";
+import { type Wait } from "@core/bodies/expressions";
+import { type ExpressionRef } from "@core/bodies/structure";
+import { type Invocation } from "@program/targets/control/bodies";
+import { type Suspension } from "@program/targets/control/events";
 import { design } from "../../../design.js";
-import type {
-    Literal,
-    Read,
-    Projection,
-    TypeTest,
-    Cast,
-    Scalar,
-    Negate,
-    Compare,
-    Prefix,
-    Conditional,
-    ShortCircuit,
-    Coalesce,
-    Construct,
-    Fill,
-    Interpolate,
-    FunctionValue,
-    Call,
-    Start,
-    Wait,
-} from "@core/bodies/expressions";
 import type { Arm } from "@core/bodies/statements";
-import type { ExpressionRef, Point } from "@core/bodies/structure";
-import type { mut, uint32 } from "@platform/core";
-import type { Invocation } from "@program/targets/control/bodies";
-import type { Suspension, Use } from "@program/targets/control/events";
+import { type Source } from "../frame/source.js";
+import { type mut, type uint32 } from "@platform/core";
+import { type Use } from "@program/targets/control/events";
+import { Point } from "@core/bodies/structure";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
 /** [lld] A required operand must produce a Rust expression, including unit. */
@@ -128,11 +128,6 @@ function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null, r
     design();
 }
 
-/** [lld] Preserve evaluation before the named change or normal join. Stage once only when work follows. */
-function afterValue(frame: mut<Frame>, page: Source, value: ExpressionId, at: Point | null): ExpressionId {
-    design();
-}
-
 /** [lld] Write the decisive constant and its installation inside the selected short circuit arm. */
 function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, install: Point | null): ExpressionId {
     design();
@@ -189,17 +184,6 @@ function writeFunctionValue(
     page: Source,
     id: ExpressionRef,
     node: FunctionValue<Use>,
-): ExpressionId | null {
-    design();
-}
-
-/** [lld] Consume failed and replacement at their own phases. An effective content end writes the invocation once and completes with unit. */
-function checkedValue(
-    frame: mut<Frame>,
-    page: Source,
-    at: Point,
-    value: ExpressionId,
-    unit: boolean,
 ): ExpressionId | null {
     design();
 }

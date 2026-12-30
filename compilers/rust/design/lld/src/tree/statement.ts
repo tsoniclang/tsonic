@@ -4,12 +4,11 @@
  */
 
 import { design } from "../../design.js";
-import type { Part } from "./expression.js";
+import type { Expression, Part, VariantPath } from "./expression.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Run } from "./run.js";
 import type { Block } from "./block.js";
-import type { Expression, VariantPath } from "./expression.js";
 import type { Parameter, Type } from "./type.js";
 import type { Id } from "@base/identity/id";
 
@@ -225,6 +224,8 @@ export class Guarded implements ImplicitlyCopyable {
 }
 
 export class Storage implements ImplicitlyCopyable {
+    /** [lld] The first value, where the declaration writes it at once. */
+    initial: Id<Expression> | null;
     readonly variable: Parameter;
     readonly input: boolean;
 
@@ -258,6 +259,7 @@ export class UnitChain implements ImplicitlyCopyable {
     readonly calls: Run<Expression>;
     readonly owner: Id<Expression>;
     readonly executor: boolean;
+
     constructor(result: Id<Binding>, calls: Run<Expression>, owner: Id<Expression>, executor: boolean) {
         design();
     }
@@ -336,6 +338,7 @@ export class PassEnd implements ImplicitlyCopyable {}
 /** [lld] Save the end Result until the common installation has completed. */
 export class SaveEnd implements ImplicitlyCopyable {
     readonly result: Id<Binding>;
+
     constructor(result: Id<Binding>) {
         design();
     }
@@ -345,6 +348,7 @@ export class SaveEnd implements ImplicitlyCopyable {
 export class ReportEnd implements ImplicitlyCopyable {
     readonly result: Id<Binding>;
     readonly failed: Block | null;
+
     constructor(result: Id<Binding>, failed: Block | null) {
         design();
     }
@@ -400,6 +404,7 @@ export class CatchError implements ImplicitlyCopyable {
 export class Group implements ImplicitlyCopyable {
     readonly body: Block;
     readonly scoped: boolean;
+
     constructor(body: Block, scoped: boolean) {
         design();
     }

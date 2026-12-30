@@ -7,15 +7,16 @@ import { design } from "../../design.js";
 import { type Requirement } from "@core/storage/layout";
 import type { Selection } from "@program/targets/control/select";
 import type { ClosureId, InstanceId } from "@core/storage/key";
+import { pointer, viewAddress } from "./loan.js";
 import { Boxes } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames } from "./class.js";
 import { type List } from "@platform/list";
 import { Id } from "@base/identity/id";
-import { type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
+import { type borrow, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import { Environments } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
-import type { TypeId } from "@types/rows/type-rows";
+import { type PassingMode, type TypeId } from "@types/rows/type-rows";
 import { type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
@@ -64,6 +65,7 @@ export class Layout {
     carriesLoan(type: TypeId): boolean {
         design();
     }
+
     /** [lld] Whether the selected Rust storage actually names a lifetime. Shared loan duties remain unchanged. */
     lifetime(type: TypeId): boolean {
         design();
@@ -121,6 +123,16 @@ export class Layout {
         selection: Selection,
         fields: owned<List<FieldName>>,
     ) {
+        design();
+    }
+
+    /** [lld] Apply the rule of the plain types to a loan as this program represents it. A slice needs no address of its own, and a callable value without an environment is a function pointer. */
+    pointer(type: TypeId, mode: PassingMode): boolean {
+        design();
+    }
+
+    /** [lld] Whether a read of the value lends an address. Slices always do. */
+    viewAddress(type: TypeId): boolean {
         design();
     }
 

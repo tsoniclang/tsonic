@@ -3,8 +3,8 @@
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
-import type { RustFile } from "./files.js";
 import { design } from "../../design.js";
+import { RustFile } from "./files.js";
 import type { Tree } from "../tree/tree.js";
 
 export function requiresBoundary(tree: Tree): boolean {
@@ -13,6 +13,11 @@ export function requiresBoundary(tree: Tree): boolean {
 
 /** [lld] Emit declarations and collect variant and static information at the declaration that owns it. */
 export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): RustFile {
+    design();
+}
+
+/** [lld] Print the promised implementations into a file apart from the structs. Every other file keeps the lint against unsafe code. */
+export function printThreads(tree: Tree, path: string): RustFile | null {
     design();
 }
 

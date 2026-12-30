@@ -1,11 +1,13 @@
-import type { ConstantId } from "@core/storage/constant";
 import { design } from "../../../design.js";
-import type { mut, uint32 } from "@platform/core";
-import type { Field } from "@core/storage/layout";
+import type { ConstantId } from "@core/storage/constant";
 import type { TypeId } from "@types/rows/type-rows";
-import type { Location } from "@program/targets/control/events";
+import { Location } from "@program/targets/control/events";
+import type { Field } from "@core/storage/layout";
+import { type mut, type uint32 } from "@platform/core";
+import { IdList } from "@base/identity/list";
+import { FieldValue } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
-import type { ExpressionId } from "../frame/expression.js";
+import { type ExpressionId, object } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Address, Stored } from "../frame/address.js";
@@ -63,5 +65,17 @@ export function coordinate(frame: mut<Frame>, source: Source, input: Location | 
 
 /** [lld] Begin a staged native record or plain constructor receiver with an own data slot for any field whose ordinary assignment would invoke an inherited setter. */
 export function emptyObject(frame: mut<Frame>, source: Source, type: TypeId): ExpressionId {
+    design();
+}
+
+/** [lld] Append one field to a literal in the order of the layout. */
+export function appendField(
+    frame: mut<Frame>,
+    source: Source,
+    type: TypeId,
+    position: uint32,
+    value: Stored,
+    fields: mut<IdList<FieldValue>>,
+): void {
     design();
 }

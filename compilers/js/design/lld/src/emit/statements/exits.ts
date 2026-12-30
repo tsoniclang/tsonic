@@ -1,13 +1,24 @@
-import type { BindingRef, Point, StatementRef } from "@core/bodies/structure";
-import type { Label } from "../../tree/binding.js";
-import type { Id } from "@base/identity/id";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
+import { ReturnValue, type ThrowValue } from "@core/bodies/statements";
+import type { Use } from "@program/targets/control/events";
+import { Id } from "@base/identity/id";
+import type { BindingRef, Point, StatementRef } from "@core/bodies/structure";
+import { type mut } from "@platform/core";
+import { Label } from "../../tree/binding.js";
+import type { Stored } from "../frame/address.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Use } from "@program/targets/control/events";
-import type { ReturnValue, ThrowValue } from "@core/bodies/statements";
-import type { Stored } from "../frame/address.js";
+import type { ExpressionId } from "../frame/expression.js";
+
+/** [lld] Allocate a native label on demand for a loop exit or a loop step. */
+export function label(frame: mut<Frame>, id: StatementRef, step: boolean): Id<Label> {
+    design();
+}
+
+/** [lld] Read the target of a continue directly. Exit its body through the selected step, post-test or explicit continuation work when present. Otherwise continue the native loop. A break targets the loop exit. */
+export function jump(frame: mut<Frame>, source: Source, id: StatementRef, again: boolean): void {
+    design();
+}
 
 /** [lld] Take the left outcome at the supplied leave point and return its selected pending payload home, if any. The statement owns the departure, independently of its destination. */
 export function depart(frame: mut<Frame>, source: Source, point: Point): BindingRef | null {
@@ -25,17 +36,12 @@ export function arrive(
     design();
 }
 
+/** [lld] The object that every exit of a constructor returns, or null for a native constructor. */
+export function constructed(frame: Frame, source: Source): ExpressionId | null {
+    design();
+}
+
 /** [lld] Read a label already referenced by a jump. A loop never requests one just for its header. */
 export function usedLabel(frame: Frame, id: StatementRef, step: boolean): Id<Label> | null {
-    design();
-}
-
-/** [lld] Allocate a native label on demand for a loop exit or a loop step. */
-export function label(frame: mut<Frame>, id: StatementRef, step: boolean): Id<Label> {
-    design();
-}
-
-/** [lld] Read the target of a continue directly. Exit its body through the selected step, post-test or explicit continuation work when present. Otherwise continue the native loop. A break targets the loop exit. */
-export function jump(frame: mut<Frame>, source: Source, id: StatementRef, again: boolean): void {
     design();
 }

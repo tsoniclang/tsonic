@@ -1,9 +1,8 @@
-import type { Uint32Vector } from "@base/identity/uint32-vector";
-import type { List } from "@platform/list";
 import { design } from "../../../design.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
+import { Uint32Vector } from "@base/identity/uint32-vector";
 import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "@platform/core";
 import { type RuntimeFunction } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -12,11 +11,11 @@ import { type Expression } from "../../tree/expression.js";
 import { Protect, type Statement } from "../../tree/statement.js";
 import { type ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
-import type { Homes } from "./bindings.js";
+import { type List } from "@platform/list";
 import type { StatementRef } from "@core/bodies/structure";
 import type { Emission } from "@program/targets/control/bodies";
-
 import type { SourceSite } from "@program/rows/program";
+import type { Homes } from "./bindings.js";
 
 export class FaultSite implements ImplicitlyCopyable {
     readonly operation: string;
@@ -37,7 +36,6 @@ export class Frame {
     link: mut<Link>;
     /** [lld] Stable native locations for this body only. */
     readonly homes: Homes;
-
     /** [lld] The emission record with the selected cleanup projection. Shared credits ordinary sequential completion. Only the corresponding operation discharges any remaining duty. */
     emission: Emission;
     /** [lld] Active lexical finalizer during emission, restored after each nested finalizer. */
@@ -56,8 +54,6 @@ export class Frame {
     closing: Id<Binding> | null;
     /** [lld] Per-finalizer native selectors for entries with several destinations. */
     selectors: PairIndex;
-    /** [lld] Number of open conditional expression arms. */
-    armDepth: uint32;
     /** [lld] Per scope, first ordered end handled by an open native finally, initially the end count. Ineligible scopes have no native suffix. */
     limits: Uint32Vector;
     labels: PairIndex;
@@ -65,11 +61,13 @@ export class Frame {
     guards: PairIndex;
     /** [lld] Snapshots valid only in the current cleanup entry. */
     samples: List<PairIndex>;
-    /** [lld] Caller-provided trailing key destination for a returned address. */
-    outputKey: Id<Binding> | null;
     /** [lld] Actual nesting at the current child, including the depth of an enclosing closure creation. */
     depth: uint32;
+    /** [lld] Number of open conditional expression arms. */
+    armDepth: uint32;
     executor: Id<Binding> | null;
+    /** [lld] Caller-provided trailing key destination for a returned address. */
+    outputKey: Id<Binding> | null;
 
     /** [lld] Enter an empty native block with the prepared homes and a stack of snapshots for nested cleanup entries. */
     constructor(link: mut<Link>, homes: owned<Homes>, limits: owned<Uint32Vector>, emission: owned<Emission>) {
@@ -81,11 +79,6 @@ export class Frame {
         design();
     }
 
-    /** [lld] Read the native executor supplied to this routine. */
-    executorValue(this: mut<Frame>): ExpressionId {
-        design();
-    }
-
     /** [lld] Count nested native blocks as they are entered, with sibling alternatives at one level. Record JS_LIMIT at the opening site beyond the supported depth. */
     enterLevel(this: mut<Frame>, site: SourceSite): void {
         design();
@@ -93,6 +86,11 @@ export class Frame {
 
     /** [lld] Restore the parent mark, waiting context and lexical depth after a child. */
     leaveLevel(this: mut<Frame>): void {
+        design();
+    }
+
+    /** [lld] Read the native executor supplied to this routine. */
+    executorValue(this: mut<Frame>): ExpressionId {
         design();
     }
 
@@ -109,6 +107,11 @@ export class Frame {
     }
 
     keep(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
+        design();
+    }
+
+    /** [lld] Protect a body with its finalizer. A block without a statement cannot fail, so its finalizer follows directly. */
+    finalize(this: mut<Frame>, body: Block, finalizer: Block): void {
         design();
     }
 

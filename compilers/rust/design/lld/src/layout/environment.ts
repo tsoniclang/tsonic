@@ -4,13 +4,11 @@
  */
 
 import { design } from "../../design.js";
-import { PairIndex } from "@base/identity/pair-index";
 import type { ClosureId } from "@core/storage/key";
-
+import { PairIndex } from "@base/identity/pair-index";
 import type { Selection } from "@program/targets/control/select";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
-
 import { type mut, type uint32 } from "@platform/core";
 
 /** [lld] Generate a private type name for the closed capture record. */
@@ -34,8 +32,8 @@ export class Environments {
         design();
     }
 
-    /** [lld] Keep the selected callable independent when the native adapter retains its invocation. */
-    retainIndependent(this: mut<Environments>, type: TypeId, invocation: uint32): void {
+    /** [lld] Record an arrow whose job a thread of its own invokes. The checked program gives such a job its own launch where it needs an executor. */
+    retainIndependent(this: mut<Environments>, type: TypeId): void {
         design();
     }
 
@@ -44,7 +42,7 @@ export class Environments {
         design();
     }
 
-    /** [lld] Read the calling convention of this selected alternative. */
+    /** [lld] Whether an arrow of mixed demand holds a body that needs a caller neither at its call nor at its end. */
     independent(type: TypeId, invocation: uint32): boolean {
         design();
     }
@@ -67,6 +65,7 @@ export class Environments {
     lifetime(body: uint32, capture: boolean): boolean {
         design();
     }
+
     /** [lld] Reserve the scoped worker token type. */
     token(this: mut<Environments>, type: TypeId): void {
         design();

@@ -4,30 +4,28 @@
  */
 
 import { design } from "../../design.js";
-import type { ClosureCase } from "./expression.js";
+import { type Destination, type MatchArm, type Statement } from "./statement.js";
+import {
+    type ClosureCase,
+    type Expression,
+    type Initializer,
+    type Mapping,
+    type Projection,
+    type TemplatePart,
+    type VariantPath,
+} from "./expression.js";
 import { Queues } from "./work.js";
 import type { DriverCalls } from "./driver.js";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { StoredField, Supplier, PublicName, Item, TraitMethod, Variant } from "./item.js";
-
+import type { Item, PublicName, StoredField, Supplier, ThreadCondition, TraitMethod, Variant } from "./item.js";
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type mut, type uint32 } from "@platform/core";
 import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
-import {
-    type Expression,
-    type Mapping,
-    type TemplatePart,
-    type Initializer,
-    type Projection,
-    type VariantPath,
-} from "./expression.js";
-
 import { Rows } from "./rows.js";
-import { type MatchArm, type Destination, type Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 export class Tree {
@@ -42,6 +40,7 @@ export class Tree {
     /** [lld] Only for heterogeneous pending returns. Map the finalizer label and native binding to its tuple variant. */
     pendingVariants: PairIndex;
     publicNames: Rows<PublicName>;
+
     /** [lld] Anonymous static identities and initialization modes for this module. */
     constants: PairIndex;
     getters: Rows<string>;
@@ -64,6 +63,7 @@ export class Tree {
     variants: Rows<Variant>;
     projections: Rows<Projection>;
     mappings: Rows<Mapping>;
+    conditions: Rows<ThreadCondition>;
     templateParts: Rows<TemplatePart>;
     arms: Rows<MatchArm>;
     tags: Rows<VariantPath>;

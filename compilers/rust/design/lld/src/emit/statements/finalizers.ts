@@ -1,0 +1,40 @@
+/** [lld]
+ * Owns: What leaves a finalizer, and a return that only passes through one.
+ * Excludes: The cleanup plans of the protected body.
+ */
+
+import { design } from "../../../design.js";
+import type { Event as SharedEvent } from "@program/targets/control/events";
+import { FinalizeAt } from "@program/targets/control/events";
+import { type ImplicitlyCopyable, type borrow, type mut } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { StatementRef } from "@core/bodies/structure";
+
+/** [lld] The published event of the fallthrough of the finalizer sequence. */
+export function finalizerExit(page: Source, finalizer: StatementRef): borrow<SharedEvent, page> {
+    design();
+}
+
+/** [lld] Run only the work that remains on the checked completion. The labelled block already owns the continuation. */
+export function residual(frame: mut<Frame>, page: Source, event: SharedEvent): void {
+    design();
+}
+
+export class FinalizedReturn implements ImplicitlyCopyable {
+    readonly site: StatementRef;
+    readonly entry: FinalizeAt;
+
+    constructor(site: StatementRef, entry: FinalizeAt) {
+        design();
+    }
+}
+
+export function throughFinalizer(
+    frame: Frame,
+    page: Source,
+    body: StatementRef,
+    finalizer: StatementRef,
+): FinalizedReturn | null {
+    design();
+}

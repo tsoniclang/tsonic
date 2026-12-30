@@ -1,9 +1,9 @@
 import { design } from "../../../design.js";
-import type { AppendRange, Construct, Initializer } from "@core/bodies/expressions";
+import { AppendRange, type Construct, type Initializer } from "@core/bodies/expressions";
+import { type mut } from "@platform/core";
+import { type Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
-import type { mut } from "@platform/core";
-import type { Use } from "@program/targets/control/events";
-import type { ExpressionId } from "../frame/expression.js";
+import { type ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Stored } from "../frame/address.js";
@@ -38,5 +38,10 @@ export function directList(frame: Frame, source: Source, node: Construct<Use>, e
 
 /** [lld] Permit a literal or a direct read with no save and no explicit acquisition, observation, Literal.install or Use.convert work. Apply this also to a spread source. */
 function simpleItem(frame: Frame, source: Source, use: Use): boolean {
+    design();
+}
+
+/** [lld] Whether one literal can store all fields at once, in the order of the layout, after the inputs ran in source order. Only the last field may owe an end. */
+export function directObject(frame: Frame, source: Source, node: Construct<Use>, type: TypeId): boolean {
     design();
 }

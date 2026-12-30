@@ -3,29 +3,25 @@
  * Excludes: Determining liveness, invasively modifying the plan or rebuilding entry chains.
  */
 
-import type { ImplicitlyCopyable } from "@platform/core";
 import { design } from "../../../design.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Source } from "../frame/source.js";
-import { type ExpressionId } from "../frame/frame.js";
-import { type Guard } from "@program/targets/control/events";
-
-import type { mut } from "@platform/core";
-import type { Frame } from "../frame/frame.js";
-import type { Departure, EntryKey } from "@program/targets/control/events";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import { type Departure, type EntryKey, type Guard } from "@program/targets/control/events";
+import { type List } from "@platform/list";
+import { type Cleanup, type Region } from "@program/targets/control/cleanup";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Cleanup } from "@program/targets/control/cleanup";
-import type { List } from "@platform/list";
-import type { Region } from "@program/targets/control/cleanup";
 import type { BindingRef, Point } from "@core/bodies/structure";
 
 /** [lld] Save the evaluated destination and source together until the selected installation. */
 export class Prepared implements ImplicitlyCopyable {
+    readonly place: ExpressionId;
+    readonly depth: uint32;
+    installed: boolean;
+    readonly value: ExpressionId;
     /** [lld] Carry the authored destination through every install of the same replacement. */
     readonly written: BindingRef | null;
-    readonly place: ExpressionId;
-    readonly slot: BindingRef | null;
-    readonly value: ExpressionId;
-    constructor(place: ExpressionId, value: ExpressionId, slot: BindingRef | null, written: BindingRef | null) {
+    constructor(place: ExpressionId, value: ExpressionId, depth: uint32, written: BindingRef | null) {
         design();
     }
 }

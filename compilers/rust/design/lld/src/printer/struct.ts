@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import { type mut } from "@platform/core";
-import { type SliceView, type Struct, type Trait } from "../tree/item.js";
+import { type SliceView, type Struct, type ThreadImplementation, type Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
@@ -18,5 +18,9 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
 }
 
 export function sliceView(out: mut<Writer>, tree: Tree, row: SliceView): void {
+    design();
+}
+
+export function threadImplementation(out: mut<Writer>, tree: Tree, row: ThreadImplementation): void {
     design();
 }

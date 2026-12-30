@@ -86,6 +86,8 @@ export class NativeDrop implements ImplicitlyCopyable {
 
 export class Cleanup implements ImplicitlyCopyable {
     group: uint32 | null;
+    /** [lld] A caller that knows the end cannot fail ends the value without a result. */
+    certain: boolean;
     readonly actions: Block;
     readonly fails: boolean;
 
@@ -195,7 +197,29 @@ export class SliceView implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] One bound of a promise, on the actual type of the application. */
+export class ThreadCondition implements ImplicitlyCopyable {
+    readonly type: Id<Type>;
+    readonly send: boolean;
+    constructor(type: Id<Type>, send: boolean) {
+        design();
+    }
+}
+
+/** [lld] The implementation of Send or Sync that a class promises for itself. */
+export class ThreadImplementation implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly send: boolean;
+    readonly lifetime: boolean;
+    readonly conditions: Run<ThreadCondition>;
+    readonly place: string;
+    constructor(name: string, send: boolean, lifetime: boolean, conditions: Run<ThreadCondition>, place: string) {
+        design();
+    }
+}
+
 export type Item =
+    | ThreadImplementation
     | SliceView
     | NativeAlias
     | LoanEnum

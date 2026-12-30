@@ -353,15 +353,18 @@ has the Rust static default. Also accept explicit static.
 Require a checked owned consuming input, no foreign or overlapping
 use and no inherited executor at the invocation or the end.
 
-In selection/once query Suppliers.input at each retained native input when
-the ordinary arrow needs a caller or an executor at release. Require a
-nonempty set with neither demand on any supplier. Record the invocation
-bodies against their arrow in layout/environment. Keep that arrow's normal
-indirect call signature. Its independent variant takes a single decision,
-invoke or end, and owns the closed environment. Emit that variant for the
-proved functions and closures, including those arriving through moves.
-End its actual captures without an executor. Only a native input with
-this proof can extract it. Other inhabitants continue to take the caller.
+The checked program gives a job its own launch where the job needs an
+executor and the native input has no caller to supply one. So every value
+that arrives at such an input needs a caller neither at its call nor at its
+end. In selection/once record the function type of the input in
+layout/environment. Do not search the suppliers of the input again.
+
+Another value of the same function type can still need a caller. Keep the
+normal indirect call signature of the arrow. Its independent variant takes a
+single decision, invoke or end, and owns the closed environment. Emit that
+variant for each body of the arrow that needs no caller at its call or at the
+end of its captures. End its actual captures without an executor. Only the
+native input extracts it. Other values continue to take the caller.
 
 Use the same typed invocation and explicit end as for a worker.
 Here the caller transfers the box at entry. Its environment holds

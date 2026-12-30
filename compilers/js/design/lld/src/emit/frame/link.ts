@@ -1,21 +1,21 @@
-import type { Stored } from "./address.js";
-import type { List } from "@platform/list";
 import { design } from "../../../design.js";
+import type { Stored } from "./address.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ConstantId } from "@core/storage/constant";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "@core/storage/key";
+import type { SourceSite, Program } from "@program/rows/program";
+import { type owned, type borrow, type mut, type uint32 } from "@platform/core";
+import { type List } from "@platform/list";
 import { Refusal } from "@program/targets/refusal";
-import type { Program, SourceSite } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import type { borrow, mut, owned, uint32 } from "@platform/core";
-import type { RuntimeFunction } from "../../runtime/catalog.js";
+import { type RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
-import type { LibraryExport } from "../../selection/library.js";
-import type { Links } from "../../selection/links.js";
+import { type LibraryExport } from "../../selection/library.js";
+import { type Links } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
-import type { Expression } from "../../tree/expression.js";
-import type { ModuleItem } from "../../tree/module.js";
+import { type Expression } from "../../tree/expression.js";
+import { type ModuleItem } from "../../tree/module.js";
 import { Tree } from "../../tree/tree.js";
 import { invoke } from "./expression.js";
 
@@ -52,16 +52,6 @@ export class ClosureSite {
 }
 
 export class Link {
-    /** [lld] Intern the local or imported binding for the given selected instance. */
-    instance(this: mut<Link>, program: Program, id: InstanceId): Id<Binding> {
-        design();
-    }
-
-    /** [lld] Preserve the first located promise delivery refusal together with the active instance. */
-    report(this: mut<Link>, issue: Refusal | null): void {
-        design();
-    }
-
     tree: Tree;
     readonly links: borrow<Links, links>;
     subject: TypeId | null;
@@ -87,12 +77,17 @@ export class Link {
         design();
     }
 
+    refuse(this: mut<Link>, message: string): void {
+        design();
+    }
+
     /** [lld] Attach a target limit to the original site, even inside nested closures. */
     limit(this: mut<Link>, message: string, site: SourceSite): void {
         design();
     }
 
-    refuse(this: mut<Link>, message: string): void {
+    /** [lld] Preserve the first located promise delivery refusal together with the active instance. */
+    report(this: mut<Link>, issue: Refusal | null): void {
         design();
     }
 
@@ -125,11 +120,6 @@ export class Link {
         design();
     }
 
-    /** [lld] Reference the selected driver function for the task frame or subscription installer. */
-    driverFunction(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
-        design();
-    }
-
     /** [lld] Queue the native function expression at its actual creation site after all capture observations. */
     requestClosure(this: mut<Link>, site: owned<ClosureSite>): void {
         design();
@@ -142,6 +132,16 @@ export class Link {
 
     /** [lld] The current lexical creation, absent for an ordinary definition. */
     creation(): borrow<ClosureSite | null, this> {
+        design();
+    }
+
+    /** [lld] Reference the selected driver function for the task frame or subscription installer. */
+    driverFunction(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
+        design();
+    }
+
+    /** [lld] Intern the local or imported binding for the given selected instance. */
+    instance(this: mut<Link>, program: Program, id: InstanceId): Id<Binding> {
         design();
     }
 

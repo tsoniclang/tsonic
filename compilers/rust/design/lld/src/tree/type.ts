@@ -42,8 +42,10 @@ export class ArrowForm implements ImplicitlyCopyable {
 export class Type implements ImplicitlyCopyable {
     lifetime: boolean;
     bound: boolean;
-    /** [lld] Bind nested storage while leaving the outer address lifetime independent. */
-    carriedOnly: boolean;
+    /** [lld] The relation ties the address of the reference. */
+    address: boolean;
+    /** [lld] The relation ties the content of the reference. */
+    content: boolean;
     readonly name: string;
 
     readonly inner: Id<Type> | null;

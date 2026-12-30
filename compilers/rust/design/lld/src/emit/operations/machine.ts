@@ -5,14 +5,16 @@
 
 import { design } from "../../../design.js";
 import type { Source } from "../frame/source.js";
-import { type mut } from "@platform/core";
-import { type IdList } from "@base/identity/list";
-import { type Call } from "@core/bodies/expressions";
-import { type Invocation } from "@program/targets/control/bodies";
-import { type Use } from "@program/targets/control/events";
-import { type Frame, type ExpressionId } from "../frame/frame.js";
+import { type mut, type uint32 } from "@platform/core";
+import { IdList } from "@base/identity/list";
+import type { Call } from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
+import type { ExpressionId, Frame } from "../frame/frame.js";
 import { type Expression } from "../../tree/expression.js";
 import { MachineTarget } from "@core/operations/machine";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Types } from "@types/formation/formation";
 
 /** [lld] Use prepared native arguments at invoke. Apply only the admitted operation and premise. Preserve the site for instruction failure. */
 export function machineCall(
@@ -22,5 +24,10 @@ export function machineCall(
     call: Call<Use, Invocation>,
     values: IdList<Expression>,
 ): ExpressionId | null {
+    design();
+}
+
+/** [lld] The type of the storage that a built-in operation fills with this input, or null. */
+export function storedInput(types: Types, target: MachineTarget, index: uint32): TypeId | null {
     design();
 }

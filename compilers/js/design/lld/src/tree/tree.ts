@@ -1,7 +1,7 @@
 import { design } from "../../design.js";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
-import type { mut, uint32 } from "@platform/core";
+import { type mut, type uint32 } from "@platform/core";
 import type { Binding, Label } from "./binding.js";
 import { Block } from "./block.js";
 import type { Anonymous, Arrow, Expression, FieldValue } from "./expression.js";
@@ -28,6 +28,11 @@ export class Tree {
 
     /** [lld] Mark a binding fixed before constructing any repeatable reads of it. */
     settle(this: mut<Tree>, binding: Id<Binding>): void {
+        design();
+    }
+
+    /** [lld] Whether the binding keeps its first value. Read inputs and the object of a constructor do. */
+    settled(binding: Id<Binding>): boolean {
         design();
     }
 

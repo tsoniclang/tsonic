@@ -114,6 +114,10 @@ export const runtimeReturnIterator = new RuntimeFunction(libraryFile, "returnIte
 export const runtimeGuardSequence = new RuntimeFunction(iterableFile, "guardSequence");
 export const runtimeGuardInputs = new RuntimeFunction(iterableFile, "guardInputs");
 export const runtimeAsyncItems = new RuntimeFunction(iterableFile, "asyncItems");
+/** [lld] Open the iterator of a native iterable once. */
+export const runtimeOpen = new RuntimeFunction(iterableFile, "openItems");
+/** [lld] Open the asynchronous iterator of a native iterable, or its synchronous one with awaited items. */
+export const runtimeOpenAsync = new RuntimeFunction(iterableFile, "openAsyncItems");
 export const runtimeItemsOf = new RuntimeFunction(iterableFile, "itemsOf");
 
 export const machineAllocate = new RuntimeFunction(blockFile, "allocate");

@@ -3,30 +3,24 @@
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
-import type { ImplicitlyCopyable } from "@platform/core";
-import type { Source } from "./source.js";
 import { design } from "../../../design.js";
-import { type LoopHead } from "../../tree/statement.js";
-import { IdList } from "@base/identity/list";
-import { Uint32Vector } from "@base/identity/uint32-vector";
+import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "@platform/core";
+import { LoopHead, type Resume, type Statement } from "../../tree/statement.js";
+import { type List } from "@platform/list";
 import { PairIndex } from "@base/identity/pair-index";
-
 import { Binding } from "../../tree/binding.js";
-import type { Type } from "../../tree/type.js";
+import { Type } from "../../tree/type.js";
+import type { Source } from "./source.js";
 import type { FinalizeAt, Guard } from "@program/targets/control/events";
 import type { ClosureId } from "@core/storage/key";
-import type { BindingRef, ExpressionRef, Point, ScopeRef, StatementRef } from "@core/bodies/structure";
-import type { mut, owned, uint32 } from "@platform/core";
-import type { List } from "@platform/list";
+import { type BindingRef, type ExpressionRef, Point, type ScopeRef, StatementRef } from "@core/bodies/structure";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
-
 import type { Block } from "../../tree/block.js";
-import type { Resume, Statement } from "../../tree/statement.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
-import type { Expression } from "../../tree/expression.js";
+import { type Expression } from "../../tree/expression.js";
 
 /** [lld] A native expression in this Rust tree. */
 export type ExpressionId = Id<Expression>;
@@ -46,23 +40,6 @@ export class FinalizerRoute implements ImplicitlyCopyable {
 
 /** [lld] Writer state for one Rust routine, independent of the runtime frame choice. */
 export class Frame {
-    /** [lld] Shared boundary for ending caller loans. Null when no split is needed or the cut was consumed. */
-    boundary: StatementRef | Point | null;
-    /** [lld] Native statements already run before the task's first possible suspension. */
-    prefix: Block | null;
-    /** [lld] A Finish was emitted before the supplied boundary. */
-    prefixExits: boolean;
-
-    /** [lld] At a matching boundary hand over the preceding statements to the caller and continue in the future. */
-    cross(this: mut<Frame>, at: StatementRef | Point): void {
-        design();
-    }
-
-    /** [lld] Complete the operand before a selected point. A child requiring an address inside the future stays there. */
-    crossValue(this: mut<Frame>, at: Point | null, value: ExpressionId, inPlace: boolean): ExpressionId {
-        design();
-    }
-
     /** [lld] Independent record required before this routine can be sealed. */
     emission: Emission;
     /** [lld] Output tree of the selected module. */
@@ -77,20 +54,18 @@ export class Frame {
     usesPending: boolean;
     /** [lld] A finalizer is still executing its body. After this, Resume binds its own payload. */
     insideFinalizer: boolean;
+    /** [lld] Shared boundary for ending caller loans. Null when no split is needed or the cut was consumed. */
+    boundary: StatementRef | Point | null;
+    /** [lld] Native statements already run before the task's first possible suspension. */
+    prefix: Block | null;
+    /** [lld] A Finish was emitted before the supplied boundary. */
+    prefixExits: boolean;
     /** [lld] The current native path has assembled the selected constructor receiver. */
     assembled: boolean;
     /** [lld] Stack of guard snapshots by entry and native binding. */
     sample: PairIndex;
     /** [lld] Finalizer labels and continuations in registration order. */
     routes: List<FinalizerRoute>;
-    /** [lld] Enter one loop in this routine. Its direct form accepts an unlabelled continue. */
-    openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
-        design();
-    }
-    /** [lld] Finish one loop with the labels referenced while constructing its body. */
-    closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
-        design();
-    }
     /** [lld] Receiver for the selected capture environment. */
     environment: Id<Binding> | null;
     /** [lld] Contiguous native names and unsealed output, partitioned by lexical block. */
@@ -132,6 +107,31 @@ export class Frame {
     constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
         design();
     }
+    /** [lld] Enter a labelled block. It separates a loop from a jump inside of the block. */
+    openLabel(this: mut<Frame>): void {
+        design();
+    }
+    closeLabel(this: mut<Frame>): void {
+        design();
+    }
+    /** [lld] Enter one loop in this routine. Its direct form accepts an unlabelled continue. */
+    openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
+        design();
+    }
+    /** [lld] Finish one loop with the labels referenced while constructing its body. */
+    closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
+        design();
+    }
+    /** [lld] At a matching boundary hand over the preceding statements to the caller and continue in the future. */
+    cross(this: mut<Frame>, at: StatementRef | Point): void {
+        design();
+    }
+
+    /** [lld] Complete the operand before a selected point. A child requiring an address inside the future stays there. */
+    crossValue(this: mut<Frame>, at: Point | null, value: ExpressionId, inPlace: boolean): ExpressionId {
+        design();
+    }
+
     /** [lld] Append to the current native block without moving child effects to the parent. */
     statement(this: mut<Frame>, value: owned<Statement>): void {
         design();
@@ -178,6 +178,13 @@ export class Frame {
     }
     /** [lld] Register or reuse the catch home by body key. A catch without a source name receives a native temporary. */
     handler(this: mut<Frame>, index: uint32, error: BindingRef | null): Id<Binding> {
+        design();
+    }
+    /** [lld] Record that a handler with this index receives a failure. */
+    catches(this: mut<Frame>, index: uint32): void {
+        design();
+    }
+    caught(index: uint32): boolean {
         design();
     }
 }

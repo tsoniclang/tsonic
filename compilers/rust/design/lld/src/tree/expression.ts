@@ -1,11 +1,11 @@
-import type { Block } from "./block.js";
 /** [lld]
- * Owns: Expressions.
- * Excludes: Source semantics or an executable copy of shared instructions.
+ * Owns: Closed Rust expression rows of one tree.
+ * Excludes: Source semantics and printing.
  */
 
 import { design } from "../../design.js";
-import { type MachineElement, type Growth } from "./instruction.js";
+import type { Block } from "./block.js";
+import { type Growth, type MachineElement } from "./instruction.js";
 import type { MachineOp } from "@core/operations/machine";
 import type { Arity, ArrowForm, Parameter, Type } from "./type.js";
 import type { RoutineName } from "./routine.js";
@@ -194,6 +194,8 @@ export class Minus implements ImplicitlyCopyable {
 }
 
 export class Field implements ImplicitlyCopyable {
+    /** [lld] Form of a native field whose stored type differs from the source type. */
+    storage: string;
     readonly object: Id<Expression>;
     readonly name: string;
     constructor(object: Id<Expression>, name: string) {

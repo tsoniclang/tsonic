@@ -232,6 +232,16 @@ Supply an owned job once. Retain the original when a later argument has yet to c
 
 In native queue integrations exercise startup refusal twice, successful execution by a remaining worker, ordered claims, close during submission and single disposal outside the lock. Preserve the package's bounds on scheduled work and its independent completion path. No native policy is implemented by the writer.
 
+A foreign function can invoke a job on a thread of its own. The job then has
+no caller that supplies an executor, and the checked program gives it a launch
+of its own where it needs one. Another value of the same function type can
+still take the executor of its caller. The dispatch of such a type therefore
+has a second method, `launch`, without the executor parameter. It holds the
+alternatives that need no executor. An alternative that needs one cannot reach
+this thread, and its branch reports an unreachable state. `launch` exists only
+for function types at an input whose executor is fresh. All other types keep
+the single method `call`.
+
 ## 14. Bounded library calls
 
 Use Invocation.suppliers in Call.inputs order, with the receiver separate. An empty set proves absence. Null means unresolved. Preserve each selected invocation and its separate callExecutor and endExecutor. The receiver convention borrows the designated executor for the synchronous callback. A fresh worker starts under its own launch. Preserve admission failure, multiplicity and release at their actual cuts.

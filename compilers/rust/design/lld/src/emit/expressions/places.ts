@@ -3,14 +3,13 @@
  * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.
  */
 
-import type { TypeId } from "@types/rows/type-rows";
-import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { borrow, mut } from "@platform/core";
+import { type TypeId } from "@types/rows/type-rows";
+import { type Location, type Use } from "@program/targets/control/events";
+import type { Source } from "../frame/source.js";
+import { type borrow, type mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-
-import type { Location, Use } from "@program/targets/control/events";
-import type { BindingRef } from "@core/bodies/structure";
+import { BindingRef } from "@core/bodies/structure";
 
 /** [lld] The sole constructor of a Rust indexed place, shared by projection and saved-index paths.
  * Use the original selector once. The caller has consumed its own Bound or static proof. */
@@ -20,11 +19,6 @@ export function indexedPlace(
     index: ExpressionId,
     fixed: boolean,
 ): ExpressionId {
-    design();
-}
-
-/** [lld] Resolve the native reference representation of a selected field, call, machine projection or binding before copying or comparing it. */
-export function readAddress(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
     design();
 }
 
@@ -66,6 +60,16 @@ export function borrowPlace(
 
 /** [lld] Does the element have a native coercion from a function item or concrete box at its staging site? */
 export function coercedItem(page: Source, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] Resolve the native reference representation of a selected field, call, machine projection or binding before copying or comparing it. */
+export function readAddress(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
+    design();
+}
+
+/** [lld] Record the mutable access that Rust requires of every owner up to the first stored address. */
+export function markPlace(frame: mut<Frame>, page: Source, place: Location, whole: boolean): void {
     design();
 }
 

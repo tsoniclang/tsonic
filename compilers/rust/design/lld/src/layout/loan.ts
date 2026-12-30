@@ -4,15 +4,20 @@
  */
 
 import { design } from "../../design.js";
-import type { Layout } from "./layout.js";
+import { type PassingMode, type TypeId } from "@types/rows/type-rows";
+import type { ResultMode } from "@types/rows/origins";
 import type { Program } from "@program/rows/program";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
 
-export function pointer(program: Program, type: TypeId, mode: PassingMode, layout: Layout | null): boolean {
+/** [lld] The way a callable value hands over its result. */
+export function resultPassing(access: ResultMode): PassingMode {
+    design();
+}
+
+export function pointer(program: Program, type: TypeId, mode: PassingMode): boolean {
     design();
 }
 
 /** [lld] Whether a read union or sliced interface contains a native pointer in any selected alternative. */
-export function viewAddress(program: Program, layout: Layout | null, type: TypeId): boolean {
+export function viewAddress(program: Program, type: TypeId): boolean {
     design();
 }

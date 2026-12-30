@@ -4,12 +4,12 @@
  */
 
 import { design } from "../../../design.js";
-import type { Binding as Name } from "../../tree/binding.js";
-import type { Id } from "@base/identity/id";
-import type { BindingRef } from "@core/bodies/structure";
-import type { borrow, mut } from "@platform/core";
-import type { List } from "@platform/list";
 import type { Binding, SelectedBody } from "@program/targets/control/bodies";
+import { type List } from "@platform/list";
+import { type borrow, type mut } from "@platform/core";
+import { Binding as Name } from "../../tree/binding.js";
+import type { Id } from "@base/identity/id";
+import { BindingRef } from "@core/bodies/structure";
 import type { Tree } from "../../tree/tree.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
@@ -18,10 +18,9 @@ import type { Program } from "@program/rows/program";
 export class Home {
     /** [lld] This storage requires a consuming use at its projected end. */
     readonly explicitEnd: boolean;
-    /** [lld] A replaceable input with explicit release lives in a caller-owned Option during consumption. */
-    readonly vacant: boolean;
+
     /** [lld] Record only native choices. The selected binding retains its own rights. */
-    constructor(explicitEnd: boolean, vacant: boolean) {
+    constructor(explicitEnd: boolean) {
         design();
     }
 }
