@@ -280,6 +280,9 @@ export class Observations {
      * and id(r.right).parsed the owner r alone proves only a lifetime.
      * Preserve the saved call result in both cases. Neither loan can be
      * recreated from r alone.
+     * For a lent literal query LoanLifetimes on the checked slots supplying
+     * this operand. Require lasting backing if any loan leaves this step or
+     * no local lifetime can be established. Do not group by literal value.
      */
     use(child: Child): Use {
         design();
@@ -344,8 +347,8 @@ export class Observations {
      * conditional and partial independent.
      * Use selected capture edges and reaching writes to distinguish capture,
      * later mutation and escape. Require a shared cell when distinct aliases
-     * must observe the same writes. Set suspended from actual live frame
-     * cases, including their supporting owners, selectors and traversal positions.
+     * must observe the same writes. Read frame membership from LoanLifetimes
+     * and retain traversal positions with their suspended sources.
      * Each scalar position is a mutable uint32 in its source scope. Follow the
      * identity of a lent item through saved loans, returned loans, captures,
      * identity comparisons and reborrows. A copied value alone exposes no address.
