@@ -204,7 +204,7 @@ function parameter(
         adapter.inputs.push(error);
         return token;
     }
-    if (clrHandle(program, id)) {
+    if (clrHandle(program, id) || (!isReceiver && transport(program, id) !== null)) {
         const handle = clrField(program, layout, id, input.content);
         if (handle === null || input.content.mutable()) {
             return null;
@@ -230,12 +230,7 @@ function parameter(
         // A lent struct needs a parameter by reference. By value the callee would hold a second owner.
         return (type.foreignValue && !input.content.owned() ? "&" : "") + owner.signature;
     }
-    const scalar = transport(program, id);
-    if (isReceiver || input.content.mutable() || scalar === null || !scalar.scalar) {
-        return null;
-    }
-    adapter.inputs.push(move(slot));
-    return metadata(scalar);
+    return null;
 }
 
 function resultOf(program: Program, layout: mut<Layout>, row: External): Transport | null {

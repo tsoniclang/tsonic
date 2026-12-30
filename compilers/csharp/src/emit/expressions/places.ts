@@ -333,11 +333,18 @@ export function addressable(source: Source, use: Use): boolean {
 
 // Selecting a payload of a temporary union by ref does not give the
 // getter a place that survives the selection.
-function snapshotChoice(kind: ExpressionKind<Use, Invocation, Suspension>, row: Expression, use: Use): boolean {
+function snapshotChoice(
+    source: Source,
+    kind: ExpressionKind<Use, Invocation, Suspension>,
+    row: Expression,
+    use: Use,
+): boolean {
     return (
         is<Coalesce<Use>>(kind) &&
         (!(is<NativeConditional>(row) && row.byRef) ||
-            (use.mode.read() && kind.left.place === null && kind.left.wholeBacking === null))
+            (use.mode.read() &&
+                kind.left.wholeBacking === null &&
+                (kind.left.place === null || is<Conditional<Use>>(source.body.expression(kind.left.expression).kind))))
     );
 }
 
@@ -378,7 +385,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         const input = frame.routine.variables[row.slot];
         independent = !input.localStorage && input.mode.isEmpty() && input.backing.isEmpty();
     }
-    const choice = !named && snapshotChoice(kind, row, use);
+    const choice = !named && snapshotChoice(source, kind, row, use);
     const constant = is<Reference>(row) && row.constant && use.mode.read();
     if (independent || constant || is<CopyValue>(use.access) || (whole === null && !named && (temporary || choice))) {
         const initial = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]));
