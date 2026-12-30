@@ -124,7 +124,7 @@ Use `npx tsonic check` for the language rules. A dedicated language server and e
 Replace the contents of `src/main.ts` with this file. The import brings the name `console` into this file. The program starts by calling the exported function `main`. The empty parentheses mean that the function takes no inputs. The result type `void` means that the call returns no value.
 
 ```ts {file="main.ts" prints="Tea costs 125 cents\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     console.log("Tea costs 125 cents");
@@ -164,7 +164,7 @@ The application prints `Tea costs 125 cents`. If a name or package is missing, [
 Change `src/main.ts` to this version. A second function calculates the price of several cups. The program calls it with a count of three and puts the result inside a [template](../basics/strings.md).
 
 ```ts {file="main.ts" prints="3 cups cost 375 cents\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 
 function price(cups: int32): int32 {
     return cups * 125;

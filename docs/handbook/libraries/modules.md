@@ -99,7 +99,7 @@ Some Node and browser properties become function calls. `stdout()` gives a strea
 
 ```ts {file="link.ts" prints="https://example.org/shop\n"}
 import { env, environment, stdout } from "node:process";
-import { URL } from "js:globals";
+import { URL } from "js:url";
 
 export function main(): void {
     environment().unset("SHOP");

@@ -65,12 +65,14 @@ A `Position` keeps the text and a place within it. The start lies before the fir
 
 ```ts {file="first.ts" call='[first("😀!"), first("")]' gives='["😀", ""]'}
 export function first(text: string): string {
-    const start: Position = text.start();
-    const code = start.code();
+    const from: Position = text.start();
+    const code = from.code();
     if (code === null) { return ""; }
     return fromCode(code) ?? "";
 }
 ```
+
+`start` and `end` are functions that the prelude supplies for a string. A local variable with one of these names hides the function, and `text.start()` is then refused with `FIELD04`. Choose another name for the variable, as `from` above.
 
 Move one whole character with `next()` or `previous()`. Trying to move past either end gives `null`. The two positions in `slice` include the start and exclude the end.
 
@@ -84,7 +86,7 @@ export function last(text: string): string {
 
 ## Match a position to its text
 
-Positions can be compared for equality or order. Both must belong to equal texts. The same rule holds for taking a slice. Even an offset of zero cannot carry a position from one text to a different text.
+`first.compare(second)` gives a negative number when `first` lies before `second`, zero for the same place and a positive number otherwise. `===` and `<` are not defined for positions. Both must belong to equal texts. The same rule holds for taking a slice. Even an offset of zero cannot carry a position from one text to a different text.
 
 ```ts {file="borrowed.ts" call='suffix("car", "bus")' throws="The position belongs to another text"}
 export function suffix(label: string, other: string): string {
@@ -92,11 +94,22 @@ export function suffix(label: string, other: string): string {
 }
 ```
 
+```ts {file="order.ts" call="order()" gives='"-1 0 1"'}
+export function order(): string {
+    const text = "ab";
+    const first = text.start();
+    const last = text.end();
+    const forward = first.compare(last);
+    const back = last.compare(first);
+    return `${forward} ${first.compare(first)} ${back}`;
+}
+```
+
 ## Read a UTF-8 byte offset
 
 Use `at8` to convert a byte offset to a position and `offset8` to count the bytes before it. In `"a😀b"`, `b` starts at byte 5 and the text ends at byte 6. An offset inside a character, such as 2, gives `null`. An offset larger than `byteCount` also gives `null`.
 
-```ts
+```ts {file="tail.ts" call='[suffix("a😀b", 5), suffix("a😀b", 2)]' gives='["b", null]'}
 export function suffix(text: string, bytes: uint32): string | null {
     const start = text.at8(bytes);
     return start === null ? null : text.slice(start);

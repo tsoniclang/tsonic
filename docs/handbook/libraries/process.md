@@ -9,7 +9,7 @@ spec: ["LANGUAGE.md", "RESOURCES.md"]
 Install the [globals and Node packages](../modules/packages.md) for these examples. A call of `console.log` writes a line including the final line break. Use a [template string](../basics/strings.md) to include values in the message.
 
 ```ts {file="report.ts" prints="3 orders\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     const orders = 3;
@@ -35,7 +35,7 @@ export function main(): void {
 Standard error carries separate messages for the person running the program. Use `console.error` for those. The normal output of this example contains just the price. The warning goes to standard error.
 
 ```ts {file="price.ts" prints="100\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     console.error("Using the default price");
@@ -58,7 +58,7 @@ before indexing.
 
 ```ts {file="greet.ts" prints="Hello, guest\n"}
 import { argv } from "node:process";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     const args = argv();
@@ -73,7 +73,7 @@ export function main(): void {
 
 ```ts {file="currency.ts" prints="EUR\n"}
 import { env, environment } from "node:process";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     environment().set("SHOP_CURRENCY", "EUR");
@@ -87,7 +87,7 @@ A caller such as a script looks at the exit status. Zero usually means success. 
 
 ```ts {file="status.ts" prints="2\ncleared\n"}
 import { exitCode, setExitCode } from "node:process";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     setExitCode(2);
@@ -105,7 +105,7 @@ This program gives the command line priority over the environment, then uses a d
 
 ```ts {file="orders.ts" prints="item,price\nTea,120\nRice,90\n"}
 import { argv, env, setExitCode, stdout } from "node:process";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 function format(): string {
     const args = argv();

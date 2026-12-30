@@ -83,6 +83,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Maps](collections/maps.md)
 - [Sets](collections/sets.md)
 - [Collections of your own](collections/indexed.md)
+- [A loop over a class of your own](collections/cursors.md)
 - [Blocks and cells](collections/blocks.md)
 - [Walk a tree](collections/trees.md)
 

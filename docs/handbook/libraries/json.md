@@ -65,7 +65,7 @@ An absent [nullable field](../basics/absence.md) becomes `null`. Any other field
 
 ```ts {file="contact.ts" prints='{\n  "name": "Noor",\n  "phone": null\n}\n'}
 import { parse, stringify } from "@tsonic/json";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 type Contact = { name: string, phone: string | null };
 
@@ -92,7 +92,7 @@ export function sum(): int32 {
 
 ```ts {file="labels.ts" prints='[[2,"Rice"],[5,"Tea"]]\n'}
 import { parse, stringify } from "@tsonic/json";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     const labels = parse<Map<int32, string>>('[[2,"Rice"],[5,"Tea"]]');
@@ -118,7 +118,7 @@ A class needs public fields. To read it, supply a public constructor that covers
 
 ```ts {file="stock.ts" prints="Tea 3\nRice 2\n$[0] — Quantity must be positive at UTF-16 offset 1\n"}
 import { parse } from "@tsonic/json";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 class Stock {
     readonly name: string;

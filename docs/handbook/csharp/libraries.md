@@ -34,7 +34,7 @@ installed package supplies the implementations for this target.
 Put this program in `src/main.ts`.
 
 ```ts {file="main.ts" target="csharp" prints="today.json 360\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 import { basename, join } from "node:path";
 import { parse } from "@tsonic/json";
 

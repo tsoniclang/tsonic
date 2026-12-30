@@ -189,7 +189,7 @@ Install the [globals library](../libraries/globals.md) and choose `src/main.ts` 
 
 ```ts {file="main.ts" project="query" prints="SELECT name FROM products WHERE stock >= ?\n5\nTea, Beans\nSELECT name FROM products WHERE cents <= ?\n100\nRice, Beans\n"}
 import { select, type Product } from "./filter.ts";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     const goods: Product[] = [

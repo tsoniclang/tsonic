@@ -20,7 +20,7 @@ export function prices(): string {
 
 A key can be a string, a whole number or a boolean. Floating-point numbers and user-defined types cannot be keys. The map needs one rule for deciding when two keys are equal.
 
-```ts {file="weight.ts" refused="MAP01"}
+```ts {file="weight.ts" refused="BOUND01"}
 export function sizes(): uint32 {
     const prices = new Map<float64, int32>();
     return prices.len();
@@ -29,7 +29,7 @@ export function sizes(): uint32 {
 
 ```errors
 const prices = new Map<float64, int32>();
-                       ^ MAP01 A key is a string, a boolean or an integer.
+                       ^ BOUND01 The supplied type does not meet its declared bound.
 ```
 
 ## Look for a key that might be absent

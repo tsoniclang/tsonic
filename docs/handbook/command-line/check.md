@@ -60,7 +60,7 @@ At the terminal the message starts with the file, line, column and code. Lines a
 Keep the quantity as a number and format it when you need a label.
 
 ```ts {file="main.ts" prints="6 packs\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     const quantity: int32 = 6;

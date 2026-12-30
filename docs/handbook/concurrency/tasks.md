@@ -66,7 +66,7 @@ If the executor refuses to start a task, native targets close its frame and repo
 
 ```ts {file="main.ts" prints="Starting\nSaved\n"}
 import { schedulerWait } from "node:timers/promises";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 async function saveReport(): Task<void> {
     await schedulerWait(1);

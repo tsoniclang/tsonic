@@ -15,7 +15,7 @@ A package has a `tsonic.json` file at its root. Give it a `main` path to build a
 Install the [globals library](packages.md) for the console. The program prints one line.
 
 ```ts {file="greeting.ts" prints="Ready\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     console.log("Ready");
@@ -69,7 +69,7 @@ identify the host and program. The example prints a default when there
 is no third entry.
 
 ```ts {file="main.ts" prints="Hello, visitor\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 import { argv } from "node:process";
 
 export function main(): void {

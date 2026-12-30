@@ -14,7 +14,8 @@ and import the names you need from `js:globals`.
 In this library, `Math.round` takes the nearer integer and breaks a tie towards positive infinity. A direct call to Mojo’s own `round(2.5)` gives 2. Arithmetic, numeric parsing, limits and the last digits of math functions can vary by target.
 
 ```ts {file="round.ts" prints="3\n-2\n"}
-import { Math, console } from "js:globals";
+import { console } from "js:console";
+import { Math } from "js:math";
 
 export function main(): void {
     console.log(`${Math.round(2.5)}`);
@@ -37,7 +38,8 @@ export function distance(): float64 {
 `Date.parse` returns a count of milliseconds since the start of 1970 in UTC, or `null`. Construct a date from that count to format it. A date on its own means midnight in UTC. A time needs an explicit zone. The suffix `Z` means UTC.
 
 ```ts {file="dates.ts" prints="2024-02-29T00:00:00.000Z\n2026-05-15T08:00:00.000Z\ninvalid\ninvalid\n"}
-import { Date, console } from "js:globals";
+import { console } from "js:console";
+import { Date } from "js:date";
 
 function show(input: string): void {
     const time = Date.parse(input);
@@ -64,7 +66,7 @@ A nonexistent day stays invalid. A time without a zone cannot silently take the 
 The `URL` constructor accepts a path relative to a base address. Add a value through `searchParams` to encode spaces and punctuation. The change belongs to the same URL.
 
 ```ts {file="link.ts" call="search()" gives='"https://example.org/search?q=tea+%26+rice"'}
-import { URL } from "js:globals";
+import { URL } from "js:url";
 
 export function search(): string {
     let url = new URL("../search", "https://example.org/shop/");
@@ -87,7 +89,8 @@ Here `main` waits until the callback signals that it finished.
 ```ts {file="wait.ts" prints="Started\nDone\n"}
 import { Rc } from "common:rc";
 import { Atomic } from "common:atomic";
-import { setTimeout, console } from "js:globals";
+import { console } from "js:console";
+import { setTimeout } from "js:timers";
 import { schedulerWait } from "node:timers/promises";
 
 export async function main(): Task<void> {
@@ -109,7 +112,8 @@ export async function main(): Task<void> {
 `setTimeout` returns a handle. Give that handle to `clearTimeout` to cancel a pending call.
 
 ```ts {file="cancel.ts" prints="Ready\n"}
-import { setTimeout, clearTimeout, console } from "js:globals";
+import { console } from "js:console";
+import { setTimeout, clearTimeout } from "js:timers";
 
 export function main(): void {
     const reminder = setTimeout((): void => {
@@ -125,7 +129,7 @@ export function main(): void {
 If the next statement should wait, use `schedulerWait` from the [Node library](../modules/packages.md). It gives a task. This program checks for a report up to three times. It waits only between checks.
 
 ```ts {file="retry.ts" prints="Attempt 1\nAttempt 2\nReport ready\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 import { schedulerWait } from "node:timers/promises";
 
 class Reports {
