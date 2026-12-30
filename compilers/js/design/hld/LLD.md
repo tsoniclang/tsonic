@@ -147,6 +147,8 @@ A full unmodified range of a private dense array with identity element copies ca
 
 A function returning a keyed loan takes the output key array as `key_out`. Its own calls share the separate local `keys` array. Keep these roles distinct when forwarding a result inside a function with a keyed result of its own. Apply normal name allocation to both.
 
+Use the existing checked conversion and wrapping operations for narrowing. A union test consumes its saved operand. A source store supplies the install point directly. The replacement entry owns the timing of the prepared assignment, including the failed old end. No auxiliary limits list, repeated-test query or alternative store action is needed.
+
 ### Representation helpers
 
 The native frame owns Address and Stored. Both are data required by links, captures and declarations before value operations. The values/copy module chooses identity, copying and the reference to a requested copier. The adapters/helper module emits those requested functions. Statements use the copy operation directly. The expressions/result module owns temporary declarations, branch assignments, tested inputs, decisions, protected operations and delivery. Use the same operation for a call and a producer request.
@@ -267,6 +269,12 @@ A finalizer reached under those handlers can itself contain a local handler. Whe
 Check SelectedBody.taskLoss once, using its site, optional field and related site. A task lost in a synchronous end is covered even when the caller of that end is the only public entry. In the language cases, check JS_ASYNC01 and both exact sites, including the end of each source span, through each affected entry and the combined selection. Continue parsing output through unaffected entries. Check Outcomes.delivered at the supplying return, provider call, wait or offer during emission. Test the actual JS layout for Promise assimilation only on a delivered type. A finalizer displacing a return on every path removes that delivery. Keep an independent root when Invocation.retainsTask requires one. Executor choice, callback multiplicity and background reporting follow the selected contract.
 
 The selected body of a source yield* contains an ordinary Traversal and one Offer in its body. The request and its possible failure belong to Traversal. Emit one yield of the delivered item for Offer and use the same close work as for every other paused offer. The producer is an owner in that work. Native iterator closing must not repeat an explicit end. Use explicit producer advancement when the selected protocol needs a separate request or close path.
+
+### Ending an async sequence
+
+Enable NativeSlots.waitsForAsyncEnd. At an ordinary selected EndValue with mayWait, emit the return call at the action site in its existing failure route. Keep the value of returnIterator(sequence, true) once. Await it only if a method was present. The helper reserves undefined for an absent method and returns a fulfilled promise for a present method returning undefined. The public call uses the actual receiver, even on an unread iterable. Never open an iterator to end it. A rejection replaces the pending error through the selected failed action. The separate traversal close keeps its own precedence.
+
+For other ends use the existing release operation. Without waiting, prefer the private synchronous close. Otherwise call public return once without consuming the result or attaching a rejection handler. A synchronous throw still propagates. Exercise the queued return after a pending next and observe a late rejection in a separate Node process. Keep the task observation and abandonment behavior unchanged.
 
 ### Package subscriptions
 

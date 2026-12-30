@@ -1,12 +1,10 @@
 import { design } from "../../../design.js";
 import type { Link } from "../frame/link.js";
 import type { NumericOperation, NumericConversion, Relation } from "@types/domains/operators";
-import { IdList } from "@base/identity/list";
 import { type NumericDomain } from "@names/declarations/standard";
 import { type NumericOperator } from "@syntax/tokens/operators";
 import { NumericBits } from "@platform/bits";
 import { type mut } from "@platform/core";
-import type { Expression } from "../../tree/expression.js";
 import { type BinaryOperator } from "../../tree/operator.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ExpressionId } from "../frame/expression.js";
@@ -21,10 +19,6 @@ export function require128(link: mut<Link>, domain: NumericDomain, value: Expres
 }
 
 export function wideLiteral(tree: mut<Tree>, domain: NumericDomain, bits: NumericBits): ExpressionId {
-    design();
-}
-
-export function appendLimits(tree: mut<Tree>, domain: NumericDomain, inputs: mut<IdList<Expression>>): void {
     design();
 }
 

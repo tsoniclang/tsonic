@@ -14,10 +14,6 @@ export function active(tree: mut<Tree>, layout: Layout, union: TypeId, value: Ex
     design();
 }
 
-export function testsTwice(layout: Layout, union: TypeId, arm: TypeId): boolean {
-    design();
-}
-
 /** [lld] Decide whether these two native union representations need an arm-specific tag conversion. */
 export function widensByArm(layout: Layout, from: TypeId, to: TypeId): boolean {
     design();

@@ -6,7 +6,6 @@ import type { Block } from "../../tree/block.js";
 import type { Store, Update } from "@core/bodies/statements";
 import type { Use } from "@program/targets/control/events";
 import type { Point } from "@core/bodies/structure";
-import type { InstallValue } from "@program/targets/control/cleanup";
 import type { Address, Stored } from "../frame/address.js";
 
 /** [lld] Write a replacement without losing the selected location or duplicating its installation. */
@@ -22,12 +21,6 @@ export function replace(
 }
 
 /** [lld] Build the single native block for the prepared value, optional key and projected installation completion. Only replace or the designated Install emits it. */
-export function install(
-    frame: mut<Frame>,
-    source: Source,
-    destination: Address,
-    value: Stored,
-    action: Point | InstallValue,
-): Block {
+export function install(frame: mut<Frame>, source: Source, destination: Address, value: Stored, at: Point): Block {
     design();
 }
