@@ -57,18 +57,14 @@ export function offer(frame: mut<Frame>, origin: Origin, value: Taken): Offer<Ch
 }
 
 /** [lld]
+ * Use the delivered expression as the source of a direct offer so that a
+ * retained loan identifies the value offered. Keep the statement on its occurrence.
  * Require a delivered operand before recording the Yield at its pause. Close the operand
  * at Acquire for both direct and relayed offers. Any intervening failed end prevents
  * suspension. No close or resume edge repeats an end completed at acquisition.
  * Convert the child before its transfer and attach it to that point. The producer retains
  * the offer until acceptance, including on failed delivery and close.
  */
-export function give(
-    frame: mut<Frame>,
-    rows: TypedRows,
-    node: NodeId,
-    action: Yielding,
-    given: Taken,
-): Offer<Child, Pause> {
+export function give(frame: mut<Frame>, rows: TypedRows, action: Yielding, given: Taken): Offer<Child, Pause> {
     design();
 }
