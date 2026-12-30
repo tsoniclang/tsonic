@@ -200,36 +200,20 @@ function addFile(project, part, outcome) {
     project.part = part;
 }
 
-// A nested C# companion puts the shared files under the same folder as printed.
-function colocate(sample) {
-    const folders = new Set([...sample.sources.keys()].filter(file => file.endsWith(".cs")).map(dirname));
-    if (folders.size === 0 || (folders.has("src") && folders.size === 1)) {
-        return;
-    }
-    if (folders.size !== 1) {
-        throw new Error("Ambiguous folder for shared sources");
-    }
-    const [folder] = folders;
-    const path = file => (dirname(file) === "src" ? join(folder, file.slice(4)) : file);
-    const files = new Map();
-    for (const [file, code] of sample.sources) {
-        const name = path(file);
-        if (files.has(name)) {
-            throw new Error("Repeated file " + name);
+// A project with printed settings names every target, as a reader's project does. Give
+// each target the declaration files of the others, so that a module they select exists.
+function shareDeclarations(group) {
+    const files = [...group.values()].flatMap(sample => [...sample.sources]);
+    for (const [kind, { sources }] of group) {
+        if (!sources.has("tsonic.json")) {
+            continue;
         }
-        if (file === "tsonic.json") {
-            const settings = JSON.parse(code);
-            if (settings.main) {
-                settings.main = path(settings.main);
+        for (const [file, code] of files) {
+            const suffix = /\.(js|mojo|csharp|rust)\.ts$/.exec(file);
+            if (suffix !== null && suffix[1] !== kind) {
+                sources.set(file, code);
             }
-            files.set(name, JSON.stringify(settings));
-        } else {
-            files.set(name, code);
         }
-    }
-    sample.sources = files;
-    if (sample.outcome) {
-        sample.outcome.file = path(sample.outcome.file);
     }
 }
 
@@ -292,6 +276,7 @@ const packageNames = new Map([
     ["node:", "@tsonic/node-" + (javascript ? "js" : "native")],
     ["js:", "@tsonic/globals-" + (javascript ? "js" : "native")],
     ["gpu:", "@tsonic/gpu"],
+    ["platform:", "@tsonic/platform-" + target],
 ]);
 const standard = {
     autoImport: ["lang:defaults", "common:prelude"],
@@ -308,6 +293,8 @@ function libraries(sources) {
         .flatMap(([, text]) => ts.preProcessFile(text).importedFiles.map(file => file.fileName));
     for (const [prefix, field, folder] of [
         ["common:", "COMMON", "libs/common"],
+        ["platform:", "PLATFORM_" + target.toUpperCase(), "libs/platform/" + target],
+        ["@tsonic/service", "SERVICE", "libs/service"],
         ["node:", "NODE_" + target.toUpperCase(), "libs/modules/node/" + suffix],
         ["js:", "GLOBALS_" + target.toUpperCase(), "libs/modules/js/" + suffix],
         ["@tsonic/json", "JSON", "libs/packages/json"],
@@ -353,14 +340,15 @@ function libraries(sources) {
 
 const installed = new Set();
 
-// One folder above the examples holds each package once. The manifest of an example
-// names only the packages that it imports.
-function installOnce(name, source, files) {
-    if (installed.has(name)) {
+// On JavaScript one folder above the examples holds each package once. A native
+// project holds its own copies, because Cargo and MSBuild name paths inside it.
+// The manifest of an example names only the packages that it imports.
+function installOnce(place, name, source, files) {
+    const destination = join(place, "node_modules", name);
+    if (installed.has(destination)) {
         return;
     }
-    installed.add(name);
-    const destination = join(work, "node_modules", name);
+    installed.add(destination);
     mkdirSync(destination, { recursive: true });
     for (const file of ["package.json", ...files]) {
         if (existsSync(join(source, file))) {
@@ -373,9 +361,9 @@ function installOnce(name, source, files) {
 function installBackend() {
     const source = resolve(dirname(command), "..");
     const pkg = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
-    installOnce(pkg.name, source, pkg.files);
+    installOnce(work, pkg.name, source, pkg.files);
     const compiler = createRequire(join(source, "package.json")).resolve("typescript/package.json");
-    installOnce("typescript", dirname(compiler), ["lib"]);
+    installOnce(work, "typescript", dirname(compiler), ["lib"]);
     for (const [name, folder] of [
         ["@tsonic/common", "libs/common"],
         ["@tsonic/platform-js", "libs/platform/js"],
@@ -383,7 +371,7 @@ function installBackend() {
         ["@tsonic/node-js", "libs/modules/node/js"],
     ]) {
         const from = join(root, folder);
-        installOnce(name, from, JSON.parse(readFileSync(join(from, "package.json"), "utf8")).files);
+        installOnce(work, name, from, JSON.parse(readFileSync(join(from, "package.json"), "utf8")).files);
     }
     return join(work, "node_modules", pkg.name, relative(source, command));
 }
@@ -391,7 +379,7 @@ function installBackend() {
 function install(place, packages) {
     const dependencies = {};
     for (const { name, source, version, direct, files } of packages) {
-        installOnce(name, source, files);
+        installOnce(javascript ? work : place, name, source, files);
         if (direct) {
             dependencies[name] = version;
         }
@@ -724,11 +712,9 @@ for (const path of pages) {
     }
     const batch = [];
     for (const group of groups.values()) {
+        shareDeclarations(group);
         for (const [kind, sample] of group) {
             try {
-                if (kind === "csharp") {
-                    colocate(sample);
-                }
                 validate(sample);
             } catch (error) {
                 report(sample, new Error(kind + " " + error.message));

@@ -146,10 +146,8 @@ async function checked(folder, argv, enableFeatures) {
 
 const read = path => JSON.parse(readFileSync(path, "utf8"));
 
-async function dotnet(folder, packages) {
-    const references = packages.map(
-        ({ name }) => '    <ProjectReference Include="node_modules/' + name + "/" + name.split("/")[1] + '.csproj" />',
-    );
+// Every Tsonic library is source, so the project needs no reference to one.
+async function dotnet(folder) {
     writeFileSync(
         join(folder, "app.csproj"),
         [
@@ -164,7 +162,6 @@ async function dotnet(folder, packages) {
             "  </PropertyGroup>",
             "  <ItemGroup>",
             '    <Compile Remove="node_modules/**/*.cs" />',
-            ...references,
             "  </ItemGroup>",
             "</Project>",
             "",
@@ -207,7 +204,9 @@ async function cargo(folder, packages) {
     const output = (data.targets?.rust?.output ?? data.output ?? "out/{target}").replaceAll("{target}", "rust");
     const crates = [];
     for (const pkg of packages) {
-        crates.push(await crate(folder, pkg));
+        if (existsSync(join(folder, "node_modules", pkg.name, "Cargo.toml"))) {
+            crates.push(await crate(folder, pkg));
+        }
     }
     const dependencies = crates.map(crate => crate.name + ' = { path = "' + crate.path + '" }');
     writeFileSync(
@@ -220,6 +219,7 @@ async function cargo(folder, packages) {
             "",
             "[dependencies]",
             'tsonic_runtime = { path = "' + path + '" }',
+            'libc = "0.2"',
             ...dependencies,
             "",
             "[[bin]]",
