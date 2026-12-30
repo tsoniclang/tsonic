@@ -1,4 +1,5 @@
 /** [lld]
+ * The enclosing static parameter determines the requested domain even for a computed expression.
  * Data and work: Bind type parameters, static inputs, origin names and wildcard sites
  * Record a type application in an argument alongside its formal for delayed classification.
  * Reuse staticInput once the formal is resolved. An explicit extent needs no formal.

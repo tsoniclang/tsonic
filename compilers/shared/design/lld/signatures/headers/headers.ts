@@ -1,4 +1,6 @@
 /** [lld]
+ * Validate a question against its original site and lexical owner.
+ * Fit its result to the requested input domain exactly as for a constant.
  * Visit every declared claim, including unused ones, through the same
  * resumable member step as an early demand. A projected binary signature
  * needs a unique proof before recording the implementation. Report a

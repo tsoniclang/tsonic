@@ -1,4 +1,6 @@
 /** [lld]
+ * Schedule a function application in a signature as a value question in
+ * the enclosing declaration. Do not assume the first member of a family wins.
  * Data and work: Typed task identities, states, ordered prerequisites and validated answers
  * Excludes: evaluating a constant
  * Schedule NeedCalculation with the original use and environment. Wait for the selected callable
@@ -54,6 +56,15 @@ export class NeedConstant implements ImplicitlyCopyable {
     }
 }
 
+export class NeedExpression implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly owner: DeclarationId;
+
+    constructor(site: NodeId, owner: DeclarationId) {
+        design();
+    }
+}
+
 export class NeedHeader implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly header: HeaderId;
@@ -72,7 +83,7 @@ export class NeedCalculation implements ImplicitlyCopyable {
     }
 }
 
-export type Prerequisite = NeedConstant | NeedHeader | NeedCalculation;
+export type Prerequisite = NeedExpression | NeedConstant | NeedHeader | NeedCalculation;
 
 export class Pending implements ImplicitlyCopyable {
     readonly task: HeaderId;

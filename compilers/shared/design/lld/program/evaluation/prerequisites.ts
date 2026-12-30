@@ -1,4 +1,7 @@
 /** [lld]
+ * A header may depend on the selection of a static call before its inputs
+ * close. Return an open term to that header. Evaluate closed uses on the same
+ * work list as other mandatory questions, keeping each dependency site.
  * Responsibility: Run the steps, submit each answer once, give up what is only useful, report a cycle and propagate
  *   the original failure
  * Drain one Calculations queue for header and body uses. Wait for each required signature, then

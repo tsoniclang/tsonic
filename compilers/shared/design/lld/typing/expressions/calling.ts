@@ -10,6 +10,7 @@
  * Excludes: Selection of a declaration, operators
  */
 
+import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type mut } from "../../platform/core.js";
@@ -47,7 +48,7 @@ export class Calls {
         context: mut<Context>,
         rows: mut<TypedRows>,
         request: Request,
-        data: Call | Construct,
+        data: Call | TypeApplication | Construct,
         reports: mut<Reports>,
     ): void {
         design();

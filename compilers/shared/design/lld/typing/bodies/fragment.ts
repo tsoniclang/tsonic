@@ -1,4 +1,6 @@
 /** [lld]
+ * Preserve an open static application as its selected call with typed inputs.
+ * When the inputs close, use its specialization for the ordinary question body.
  * Responsibility: Check an initializer with its declared expectation or infer a result, then check its transfer to a
  *   result slot
  * Check a closed static result against its declared domain. Preserve char and exact string values in

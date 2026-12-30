@@ -1,4 +1,7 @@
 /** [lld]
+ * An application selected in a static input has a value family at its head.
+ * Record that use as a mandatory expression with the original input domain.
+ * Nested arguments retain the formal roles of their own callable.
  * Resolve each supplied position even when the remaining arguments need equality evidence.
  * Data and work: Walk occurrences in source order and record type and value answers
  * Resolve the children of an intersection independently. The caller establishes the requested kind.

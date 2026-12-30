@@ -1,4 +1,5 @@
 /** [lld]
+ * Do not report a second arity error when the original application was not formed.
  * Owns: the complete ordered actuals of a use and the enclosing substitutions
  * for each obligation. The relation pass projects those predicates and calls
  * prove once. No ad hoc admission by kind of predicate or separate claim search.

@@ -1,4 +1,6 @@
 /** [lld]
+ * A located, newly closed free call supplies its own ordered actuals as
+ * its evaluation environment. Never select its declaration a second time.
  * Data and work: Bind, expand, specialize and rename domains with an explicit work list
  * Keep a reserved equation head opaque. Project its actuals in the same
  * walk as all applications. Applying a partial constructor always rebuilds

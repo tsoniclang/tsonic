@@ -1,5 +1,7 @@
 import type { Subject, ScopeId } from "../../types/formation/bounds.js";
 /** [lld]
+ * Determine the first explicit argument from the supplied syntax, independently
+ * of whether this is a class use. Preserve each argument site through inference.
  * Only a call may defer missing arguments to inference. Complete a class application with the signature substitutions.
  * Discover result claims from the projected promise of an applied constructor.
  * Apply an unapplied constructor to its arbitrary entries for discovery and
@@ -30,7 +32,7 @@ import type { Context } from "../context/context.js";
 import { Selected, type Requirement } from "../rows/targets.js";
 import { type ValueBinding } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import type { Child, Siblings } from "../../syntax/nodes/children.js";
+import type { Siblings } from "../../syntax/nodes/children.js";
 
 export class Argument implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
@@ -45,7 +47,7 @@ export class Argument implements ImplicitlyCopyable {
 }
 
 export class WrittenArguments implements ImplicitlyCopyable {
-    constructor(declaration: DeclarationId, supplied: NodeId, first: uint32) {
+    constructor(declaration: DeclarationId, supplied: NodeId, constructing: boolean) {
         design();
     }
 
@@ -211,14 +213,14 @@ export class SuppliedReceiver implements ImplicitlyCopyable {
 
 export class CallArguments implements ImplicitlyCopyable {
     readonly inputs: Siblings;
-    readonly supplied: Child | null;
+    readonly supplied: NodeId | null;
     readonly like: DeclarationId | null;
     readonly base: SuppliedReceiver | null;
     readonly quoted: uint32;
 
     constructor(
         inputs: Siblings,
-        supplied: Child | null,
+        supplied: NodeId | null,
         like: DeclarationId | null,
         quoted: uint32,
         base: SuppliedReceiver | null,
