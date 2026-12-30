@@ -223,6 +223,37 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A delayed integer fit checks the range. An explicit integer cast wraps before the fit.",
+      "cases": [
+        {
+          "name": "delayed-implicit-fit",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "item",
+              "start": 197,
+              "end": 201,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "delayed-explicit-cast",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        }
+      ]
     }
   ]
 }
