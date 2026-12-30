@@ -6,7 +6,7 @@
  */
 import { design } from "../../design.js";
 import type { Subject } from "../../types/formation/bounds.js";
-import { type TypeList, Variable } from "../../types/rows/type-rows.js";
+import { type TypeId, type TypeRange, type TypeList, Variable } from "../../types/rows/type-rows.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -14,6 +14,17 @@ import type { Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import { Application } from "../inputs/kinds.js";
+
+// [lld] Map constructor entries by declaration position. Preserve fixed inputs
+// of a partially applied nominal and leave the other enclosing formals free.
+export function tuple(
+    types: mut<Types>,
+    entries: TypeRange,
+    argumentsList: TypeList,
+    result: TypeId | null,
+): Environment {
+    design();
+}
 
 export class Filled implements ImplicitlyCopyable {
     readonly parameter: Variable;

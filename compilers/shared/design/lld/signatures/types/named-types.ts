@@ -1,4 +1,5 @@
 /** [lld]
+ * In a value position reject an interface requiring static dispatch with SIG05.
  * Data and work: Constructor arguments, built-in and declared type applications from a resolved head
  * Excludes: scheduling annotation ranges
  * Normalize a pure forwarder only if all and only its own entries pass in order without stronger

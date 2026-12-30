@@ -1,4 +1,5 @@
 /** [lld]
+ * Resolve constructor-wide calls on the projected arbitrary tuple. If no uniform supplier exists, report BOUND01 at the application before demanding a body.
  * Owns: Bind selected keys and project the owner and actuals of nested applications
  * Excludes: Source selection
  * A static requirement's subject selects the supplier. The resulting

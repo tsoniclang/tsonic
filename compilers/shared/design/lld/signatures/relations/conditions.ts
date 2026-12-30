@@ -44,6 +44,7 @@
  */
 
 import { design } from "../../design.js";
+import type { Span } from "../../source/span.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { ImplicitlyCopyable, mut } from "../../platform/core.js";
@@ -82,6 +83,12 @@ export function admitsMethod(
     pair: MethodPair,
     reports: mut<Reports>,
 ): boolean {
+    design();
+}
+
+// [lld] The result promise is a premise only of the applied head. Substitute
+// all missing entries together. Candidate discovery reads the same premise.
+export function appliedPromise(headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
     design();
 }
 

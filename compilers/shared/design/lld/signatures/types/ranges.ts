@@ -1,4 +1,5 @@
 /** [lld]
+ * Reject a void receiver marker on a class method at its receiver name with SIG07.
  * Data and work: Form one prepared annotation in its written context, before publication or on a delayed body request
  * Use one bottom-up traversal for all requested kinds. A condition position changes
  * how the current term is formed, never the meaning of an ordinary argument inside

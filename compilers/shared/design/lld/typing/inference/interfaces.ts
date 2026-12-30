@@ -1,4 +1,5 @@
 /** [lld]
+ * For an unapplied constructor, discover static requirements on its arbitrary application. Keep the constructor itself as the supplying subject.
  * Owns: Select a required member or an interface conversion
  * Excludes: Building a delivery table
  * Use the same proof projection for a claim, including a computed slot. Require all non-output

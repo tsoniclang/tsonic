@@ -31,6 +31,16 @@ export function staticRequirement(bindings: Bindings, definition: NodeId): boole
 export class Annotations {
     loans: LoanPositions;
 
+    // [lld] A static requirement is callable through a bound but prevents
+    // representing the interface as a dynamically dispatched value.
+    declareStatic(this: mut<Annotations>, id: DeclarationId): void {
+        design();
+    }
+
+    requiresStatic(id: DeclarationId): boolean {
+        design();
+    }
+
     declareInterface(this: mut<Annotations>, id: DeclarationId, template: TypeId): void {
         design();
     }

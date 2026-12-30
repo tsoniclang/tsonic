@@ -17,40 +17,55 @@
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import { type mut } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type TypeId, Variable } from "../../types/rows/type-rows.js";
 import type { Filled } from "../contracts/applications.js";
+import type { Types } from "../../types/formation/formation.js";
+import type { Span } from "../../source/span.js";
+import type { Question } from "./conditions.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
 
-export class GivenConstructor implements ImplicitlyCopyable {
-    readonly type: TypeId;
-    readonly parameter: Variable;
-
-    constructor(type: TypeId, parameter: Variable) {
-        design();
-    }
-}
-
+// [lld] Use the enclosing and local actuals of the written application
+// when projecting the promised result on the arbitrary tuple.
 export function takesAll(
     bindings: Bindings,
     headers: mut<Headers>,
-    use: GivenConstructor,
+    use: Filled,
     site: NodeId,
     reports: mut<Reports>,
 ): boolean {
     design();
 }
 
+// [lld] Use the projected claim and the original formal entries. Bind the
+// static member only if the result head fixes a concrete supplier. Never
+// turn a proof about each possible entry into a single supplier for them all.
 export function uniformSupplier(
     bindings: Bindings,
     headers: mut<Headers>,
-    use: GivenConstructor,
-    member: NodeId,
+    parameter: Variable,
+    request: Question,
     reports: mut<Reports>,
 ): NodeId | null {
+    design();
+}
+
+export function arbitraryApplication(types: mut<Types>, formal: TypeId): TypeId {
+    design();
+}
+
+// [lld] No input, result or nested constructor in the static signature can
+// depend on the missing entries of a constructor-wide call.
+export function independent(
+    types: Types,
+    formal: TypeId,
+    signature: TypeId,
+    site: Span,
+    reports: mut<Reports>,
+): boolean {
     design();
 }
 

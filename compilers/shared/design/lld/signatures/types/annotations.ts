@@ -1,4 +1,5 @@
 /** [lld]
+ * Mark an interface with a static requirement before considering a value template.
  * Data and work: Form annotations from resolved sites under an owner, receiver and allowed role
  * Excludes: inferring a call
  * Resolve interface defaults under their own self. At a claim, this self denotes
