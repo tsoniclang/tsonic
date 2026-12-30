@@ -78,7 +78,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { parameter, heldResult } from "./types.js";
 import { expression, printExpression } from "./code.js";
-import { binding, payloadVariant, bindingAttributes, origin, keyPattern } from "./names.js";
+import { binding, payloadVariant, bindingAttributes, origin, keyPattern, unreadName } from "./names.js";
 import type { Writer } from "./writer.js";
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
     routineBlock(out, tree, body, false);
@@ -712,12 +712,11 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     const name = binding(tree, row.source);
     const target = binding(tree, row.target);
     const held = tree.bindings.at(row.target).manual;
+    bindingAttributes(out, tree, row.target);
     origin(out, tree, row.target, true, false);
     out.text(held ? "let mut " : "let ");
     out.text(target);
-    out.text(";");
-    out.line();
-    out.text("match ");
+    out.text(" = match ");
     out.text(name);
     out.text(".take().unwrap()");
     out.text(row.waits ? ".next().await {" : ".next() {");
@@ -729,9 +728,7 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     out.text(name);
     out.text(" = Some(rest);");
     out.line();
-    origin(out, tree, row.target, false, true);
-    out.text(target);
-    out.text(held ? " = Some(ts0_item);" : " = ts0_item;");
+    out.text(held ? "Some(ts0_item)" : "ts0_item");
     out.depth -= 1;
     out.line();
     out.text("},");
@@ -752,7 +749,7 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     failureExit(out, tree, row.exits.closed);
     out.depth -= 1;
     out.line();
-    out.text("}");
+    out.text("};");
 }
 
 function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
@@ -776,6 +773,10 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
 }
 
 function pair(out: mut<Writer>, tree: Tree, row: Pair): void {
+    if (unreadName(tree, row.first) || unreadName(tree, row.second)) {
+        out.text("#[allow(unused_variables)]");
+        out.line();
+    }
     origin(out, tree, row.first, true, false);
     origin(out, tree, row.second, true, false);
     out.text("let (");

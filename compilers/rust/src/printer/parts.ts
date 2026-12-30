@@ -39,7 +39,7 @@ import type { Tree } from "../tree/tree.js";
 import { printType } from "./types.js";
 import { assembledPart } from "./access.js";
 import { expression } from "./code.js";
-import { binding, bindingAttributes, origin, pattern as variantPattern } from "./names.js";
+import { binding, bindingAttributes, origin, pattern as variantPattern, unreadName } from "./names.js";
 import type { Writer } from "./writer.js";
 
 function assign(out: mut<Writer>, tree: Tree, target: Id<Binding>, rhs: string | Id<Expression>): void {
@@ -115,8 +115,7 @@ function elements(out: mut<Writer>, tree: Tree, row: Decompose, rest: Remainder)
 function unreadParts(out: mut<Writer>, tree: Tree, row: Decompose): void {
     for (let i: uint32 = 0; i < row.named.count; i += 1) {
         const id = tree.destinations.at(tree.destinations.item(row.named, i)).target;
-        const name = tree.localName(id);
-        if (name !== null && name.authored && !tree.observedName(id)) {
+        if (unreadName(tree, id)) {
             out.text("#[allow(unused_variables)]");
             out.line();
             return;

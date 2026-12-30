@@ -82,13 +82,18 @@ export function origin(out: mut<Writer>, tree: Tree, id: Id<Binding>, declaratio
     appendRow(out.authored, move(site));
 }
 
+// The author keeps a name that nothing reads, such as the owner of a value that only has to end.
+export function unreadName(tree: Tree, id: Id<Binding>): boolean {
+    const name = tree.localName(id);
+    return name !== null && name.authored && !tree.observedName(id);
+}
+
 export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>): void {
     const source = tree.localName(id);
     if (source === null || tree.receiver(id)) {
         return;
     }
-    // The author keeps a name that nothing reads, such as the owner of a value that only has to end.
-    if (source.authored && !tree.observedName(id)) {
+    if (unreadName(tree, id)) {
         out.text("#[allow(unused_variables)]");
         out.line();
     }

@@ -449,7 +449,7 @@ export function main(): void {
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.match(body, /fn count\(value: i32, value_2: i32\)/);
     assert.match(body, /let mut result = value;/);
-    assert.match(body, /\bitem = ts0_item;/);
+    assert.match(body, /let item = match /);
     assert.match(body, /fn read\(n: i32\) -> i32 \{\s*return n;/);
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
