@@ -78,6 +78,21 @@ import {
     ValueRequirements,
 } from "../../types/relations/requirements.js";
 
+// Only the literal this: void marker on a named interface requirement
+// drops the receiver. It leaves the implementing self type in the result.
+export function staticRequirement(syntax: Syntax, definition: NodeId): boolean {
+    const data = syntax.production(definition);
+    if (!is<Routine>(data) || !data.modifiers.role.same(routineRequirement)) {
+        return false;
+    }
+    const receiver = data.parameters.receiver;
+    if (receiver === null) {
+        return false;
+    }
+    const marker = syntax.production(syntax.child(receiver.of(definition), 1));
+    return is<Primitive>(marker) && marker.same(primitiveVoidType);
+}
+
 export class Annotations {
     private rows: Uint32Vector;
     loans: LoanPositions;
@@ -255,7 +270,9 @@ export function callable(
         return null;
     }
     const receiver =
-        is<Routine>(data) && (data.modifiers.role.same(routineMethod) || data.modifiers.role.same(routineRequirement))
+        is<Routine>(data) &&
+        (data.modifiers.role.same(routineMethod) ||
+            (data.modifiers.role.same(routineRequirement) && !staticRequirement(syntax, node)))
             ? annotations.receiverAccess(syntax, node)
             : null;
     const origins = new CallableOrigins(node, owner, receiver, items, result);

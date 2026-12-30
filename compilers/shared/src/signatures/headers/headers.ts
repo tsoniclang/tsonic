@@ -1,3 +1,4 @@
+import { staticRequirement } from "../inputs/type-syntax.js";
 import { noSource } from "../inputs/origins.js";
 import { bodyOf } from "../../names/bindings/locals.js";
 import { fit } from "../../types/formation/static.js";
@@ -411,7 +412,10 @@ export class HeaderTasks {
     // The access of `this`. Null for a function without it.
     private receiverOf(syntax: Syntax, id: DeclarationId, data: Routine): PassingMode | null {
         const role = data.modifiers.role;
-        return role.same(routineMethod) || role.same(routineRequirement) ? this.receiverAccess(syntax, id) : null;
+        return role.same(routineMethod) ||
+            (role.same(routineRequirement) && !staticRequirement(syntax, syntax.definition(id.position)))
+            ? this.receiverAccess(syntax, id)
+            : null;
     }
 
     // A function that does not write its result. Without a value in a `return` the result is known at once.
@@ -737,7 +741,7 @@ export class HeaderTasks {
             return false;
         }
         let values = this.signatures.substitutions.requirements();
-        if (!this.members.conformance.checkDomains(syntax, this.table, values, this.members.contracts, reports)) {
+        if (!this.members.conformance.checkDomains(syntax, this.table, values, reports)) {
             return false;
         }
         this.signatures.close();

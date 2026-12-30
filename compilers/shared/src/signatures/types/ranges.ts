@@ -47,7 +47,7 @@ import {
     type ValuePosition,
 } from "../../types/relations/requirements.js";
 import { Substitutions } from "../../types/relations/substitution.js";
-import { Annotations, TypeReader } from "../inputs/type-syntax.js";
+import { Annotations, TypeReader, staticRequirement } from "../inputs/type-syntax.js";
 import { beside, type DeclarationId } from "../../names/declarations/declaration.js";
 import { CaseTest, Local, Uninitialized } from "../../syntax/nodes/statement.js";
 import { Arrow, Call } from "../../syntax/nodes/expression.js";
@@ -530,7 +530,8 @@ export class Ranges {
         if (!this.inputRanges(bindings, id, types, whole, reports)) {
             return false;
         }
-        const actual = receiver === null ? self : this.annotations.get(receiver);
+        const actual =
+            receiver === null || staticRequirement(syntax, definition) ? self : this.annotations.get(receiver);
         if (receiver !== null && parent !== null && self !== null) {
             if (actual === null) {
                 return false;
