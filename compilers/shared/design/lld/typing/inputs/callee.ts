@@ -95,13 +95,15 @@ export class BoundPattern implements ImplicitlyCopyable {
 
 // [lld] Keep proof operations in the input layer. Inference receives only
 // [lld] the bindings of this projection, in the requested order.
+// [lld] Preserve the operand's evidence across reduction. A successful query with no
+// [lld] captures proves the requested conversion without selecting a concrete supplier.
 export class Projection implements ImplicitlyCopyable {
-    readonly subject: TypeId;
+    readonly subject: Subject;
     readonly predicate: TypeId;
     readonly captures: TypeRange;
     readonly site: NodeId;
 
-    constructor(subject: TypeId, predicate: TypeId, captures: TypeRange, site: NodeId) {
+    constructor(subject: Subject, predicate: TypeId, captures: TypeRange, site: NodeId) {
         design();
     }
 }
