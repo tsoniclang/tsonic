@@ -240,8 +240,19 @@ independent of selection. The printer may use its own files, tree and formatting
 Reject even an import of runtime/catalog by the printer. The Tsonic runtime
 selector reads tree. The shipped C# runtime builds without compiler imports.
 Only the command combines reader and emitter.
-Each listed choice must have its class in the named owner. Check Goto and
-its unique labels in tree/statement. NumericMethod is a name and a mode.
+Check that `tree/statement.ts` alone declares `Goto` and `Label`, each
+exactly once, and includes each once in its `Statement` union. Fail on a
+missing, duplicate or misplaced declaration or a reintroduced `Jump`.
+Use the shared TypeScript parser for these declarations. The literal
+choice check is for fixed vocabularies. The destination numbers in this
+writer are local to a routine. Check the generated method for
+`failure/releases/order:result-evaluated-before-finalizer-return-1`.
+Require an actual jump, exactly one definition for each label and a
+definition for every jump target. Include negative examples with
+duplicate definitions and a missing destination. The SDK also checks
+these properties in each compiled application.
+
+NumericMethod is a name and a mode.
 Test both Right modes with -2 >> 1 and -2 >>> 1.
 Enforce the import restrictions by resolved symbol, including aliases,
 relative paths, re-exports, type imports, generated and transitive code.
