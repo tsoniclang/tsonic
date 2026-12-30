@@ -2,6 +2,7 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type ui
 import {
     Assign,
     Declare,
+    Evaluate,
     Finish,
     Hold,
     Jump,
@@ -11,6 +12,7 @@ import {
     Storage,
     localJump,
     repeatLoop,
+    Return,
 } from "../../tree/statement.js";
 import { type List, createList, rowAt, rowCount } from "@platform/list";
 import { IdList } from "@base/identity/list";
@@ -67,6 +69,8 @@ export class Frame {
     prefix: Block | null;
     prefixExits: boolean;
     assembled: boolean;
+    callsSelf: boolean;
+    private leaves: boolean;
     private boundScopes: Uint32Vector;
     private blocks: Uint32Vector;
     private pending: IdList<Statement>;
@@ -110,6 +114,15 @@ export class Frame {
         }
         return new Id<Binding>(this.first + id.position);
     }
+    // Whether the checked program holds a shared loan at this name.
+    lentRead(page: Source, name: Id<Binding>): boolean {
+        const index = name.position - this.first;
+        return (
+            name.position >= this.first &&
+            index < rowCount(this.storage) &&
+            rowAt(page.body.bindings, index).mode.read()
+        );
+    }
     expression(this: mut<Frame>, value: Expression): ExpressionId {
         return this.tree.expressions.add(value);
     }
@@ -151,6 +164,8 @@ export class Frame {
         this.prefix = null;
         this.prefixExits = false;
         this.assembled = false;
+        this.callsSelf = false;
+        this.leaves = false;
         this.boundScopes = new Uint32Vector(0xffff_ffff);
         this.blocks = new Uint32Vector(0xffff_ffff);
         this.pending = new IdList<Statement>();
@@ -245,6 +260,9 @@ export class Frame {
         if (this.boundary !== null && is<Finish>(value)) {
             this.prefixExits = true;
         }
+        if (is<Return | Finish>(value)) {
+            this.leaves = true;
+        }
         const depth = this.loops.count();
         if (is<Jump>(value) && (value.target === "break 'outer" || value.target === "break 'step")) {
             const label = value.label;
@@ -252,20 +270,32 @@ export class Frame {
             const direct = this.continues.at(label) === 0;
             const inside = depth !== 0 && this.labelsAtLoop.at(depth - 1) === this.labels;
             if (direct && inside && this.loops.at(depth - 1) === label) {
-                this.pending.append(this.tree.addStatement(localJump(label, stop), true));
+                this.pending.append(this.tree.addStatement(localJump(label, stop), depth));
                 return;
             }
             if (stop || direct) {
                 this.exits.replace(label, 1);
                 if (!stop) {
-                    this.pending.append(this.tree.addStatement(repeatLoop(label), true));
+                    this.pending.append(this.tree.addStatement(repeatLoop(label), depth));
                     return;
                 }
             } else {
                 this.continues.replace(label, 2);
             }
         }
-        this.pending.append(this.tree.addStatement(value, depth !== 0));
+        this.pending.append(this.tree.addStatement(value, depth));
+    }
+    // Keeps the effects of a value that nothing reads.
+    discard(this: mut<Frame>, value: ExpressionId): void {
+        if (!this.tree.quiet(value)) {
+            this.statement(new Evaluate(value));
+        }
+    }
+    // Every way through the function passes a call that stands before its first exit.
+    recurse(this: mut<Frame>): void {
+        if (this.blocks.count() === 1 && !this.leaves) {
+            this.callsSelf = true;
+        }
     }
     local(this: mut<Frame>, id: BindingRef): ExpressionId {
         const name = this.name(id);
@@ -286,12 +316,12 @@ export class Frame {
         const parameter = new Parameter(name, this.type(page, id));
         if (this.tree.bindings.at(name).manual) {
             this.guardedSaves.insert(id.position, 0, 1);
-            this.reservations.append(this.tree.addStatement(new Storage(parameter, false), false));
+            this.reservations.append(this.tree.addStatement(new Storage(parameter, false), 0));
         } else {
-            this.reservations.append(this.tree.addStatement(new Declare(parameter), false));
+            this.reservations.append(this.tree.addStatement(new Declare(parameter), 0));
         }
         // The declaration is evaluated afresh on each visit to the choice.
-        this.pending.append(this.tree.addStatement(new Assign(name, value), false));
+        this.pending.append(this.tree.addStatement(new Assign(name, value), 0));
     }
     closeChoice(this: mut<Frame>): void {
         this.choices -= 1;

@@ -45,6 +45,7 @@ export function functionStorage(program: Program, selected: Selection, type: Typ
 export class Environments {
     variants: PairIndex;
     private mutable: Uint32Vector;
+    private changers: PairIndex;
     private borrowed: Uint32Vector;
     private tokens: Uint32Vector;
     // Arrows of jobs that a thread of its own invokes, and the bodies that need a caller at the call or at the end.
@@ -78,6 +79,7 @@ export class Environments {
         this.scopes = new PairIndex();
         this.views = new PairIndex();
         this.variants = new PairIndex();
+        this.changers = new PairIndex();
         this.mutable = zeros(program.types.count());
         this.borrowed = zeros(program.types.count());
         for (let i: uint32 = 0; i < selected.facts.bodies.count; i += 1) {
@@ -119,6 +121,7 @@ export class Environments {
                 const binding = body.binding(rowAt(body.signature.captures, j));
                 if (binding.mutable || capture.content.mutable() || binding.storage.changedAfterCapture) {
                     this.mutable.replace(type.position, 1);
+                    this.changers.insert(key.position, 0, 1);
                 }
                 const plain =
                     capture.content.read() &&
@@ -192,6 +195,11 @@ export class Environments {
         return this.tokens.at(type.position) !== 0;
     }
 
+    // Whether the closure itself changes what it holds. Another closure of the same type can do so
+    // while this one only reads.
+    mutates(closure: Id<ClosureKey>): boolean {
+        return this.changers.lookup(closure.position, 0) !== null;
+    }
     changes(type: TypeId): boolean {
         return this.mutable.at(type.position) !== 0;
     }

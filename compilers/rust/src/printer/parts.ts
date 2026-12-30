@@ -339,7 +339,10 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
         out.text("; }");
         return;
     }
-    if (is<Address | Negated | Global>(value) || (is<Instruction>(value) && is<ReplaceValue>(value.operation))) {
+    if (
+        is<Address | Negated | Global | Binary>(value) ||
+        (is<Instruction>(value) && is<ReplaceValue>(value.operation))
+    ) {
         out.text("let _ = ");
     }
     expression(out, tree, row.value);

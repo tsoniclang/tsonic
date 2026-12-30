@@ -11,6 +11,7 @@ import {
     Projection,
     Read,
     type TypeTest,
+    Coalesce,
 } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { Callable, type Invocation, type Target } from "@program/targets/control/bodies";
@@ -131,6 +132,17 @@ export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value:
     const pattern = new Matches(value, frame.tree.tags.run(tags));
     return frame.expression(pattern);
 }
+// A function value keeps its own type inside the type that a caller sees.
+function supplied(frame: mut<Frame>, from: TypeId, target: TypeId, value: ExpressionId): ExpressionId {
+    const path = arrowPath(target);
+    frame.tree.usage.name(path);
+    let inputs = new IdList<Expression>();
+    inputs.append(value);
+    const variant = concat(path, concat("::", supplierTag(from)));
+    const args = frame.tree.expressions.run(inputs);
+    return frame.expression(new Builtin(variant, args, false));
+}
+
 export function widen(
     frame: mut<Frame>,
     page: Source,
@@ -145,13 +157,7 @@ export function widen(
     }
     const forms = new Forms(page.program, page.layout);
     if (page.program.types.kind(target).same(kindCallable) && page.program.types.kind(type).same(kindCallable)) {
-        const path = arrowPath(target);
-        frame.tree.usage.name(path);
-        let inputs = new IdList<Expression>();
-        inputs.append(value);
-        const variant = concat(path, concat("::", supplierTag(type)));
-        const args = frame.tree.expressions.run(inputs);
-        return frame.expression(new Builtin(variant, args, false));
+        return supplied(frame, type, target, value);
     }
     const source = new ArmSource(type, value, storedView(page, row.value), false);
     if (page.program.types.kind(target).same(kindUnion)) {
@@ -175,6 +181,10 @@ export function storedView(page: Source, use: Use): boolean {
     if (is<Conditional<Use>>(kind)) {
         // Each arm was delivered in the mode of its own use, and that is the form of the result.
         return kind.yes.mode.read() || kind.no.mode.read();
+    }
+    if (is<Coalesce<Use>>(kind) && !nullable(page.program, page.body.expression(kind.left.expression).type)) {
+        // Nothing decides here. The left value is the result as it stands.
+        return storedView(page, kind.left);
     }
     if (is<Call<Use, Invocation>>(kind)) {
         const signature = kind.target.signature;
@@ -210,7 +220,13 @@ export function deliverUnion(
     value: ExpressionId,
     wanted: TypeId,
 ): ExpressionId {
-    if (!page.program.types.kind(wanted).same(kindUnion) || use.mode.mutable()) {
+    const kind = page.program.types.kind(wanted);
+    if (kind.same(kindCallable) && use.mode.owned()) {
+        const given = page.body.expression(use.expression).type;
+        const changes = page.program.types.kind(given).same(kindCallable) && !given.same(wanted);
+        return changes ? supplied(frame, given, wanted, value) : value;
+    }
+    if (!kind.same(kindUnion) || use.mode.mutable()) {
         return value;
     }
     const saved = use.save;

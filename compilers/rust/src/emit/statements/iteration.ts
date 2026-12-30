@@ -10,7 +10,6 @@ import { continues, depart, excludesMiss, proceed, splitSignal, unchanged } from
 import { kindArray, kindUnion } from "@types/domains/domains";
 import {
     Branch,
-    Evaluate,
     Hold,
     Traversal as NativeLoop,
     NextItem,
@@ -207,7 +206,7 @@ export function close(frame: mut<Frame>, page: Source, loop: Traversal<Use, Susp
     if (close !== null) {
         const action = writeUse(frame, page, close, null);
         if (action !== null) {
-            frame.statement(new Evaluate(action));
+            frame.discard(action);
         }
     }
 }
@@ -226,7 +225,7 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
     }
     const event = eventAt(page.body, at);
     if (!event.reachable || excludesMiss(frame, page, use.decision)) {
-        frame.statement(new Evaluate(value));
+        frame.discard(value);
         if (decision !== null) {
             proceed(frame, page, decision);
         }
@@ -235,7 +234,7 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
     const exit: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
     if (is<Impossible>(exit)) {
         written(frame, page, event, signalLeft, exit);
-        frame.statement(new Evaluate(value));
+        frame.discard(value);
         if (decision !== null) {
             proceed(frame, page, decision);
         }

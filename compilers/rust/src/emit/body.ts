@@ -105,6 +105,11 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
     writeStatement(frame, page, body.root);
     const block = frame.end();
     frame.emission.check();
-    const effects = new Effects(signature.fails, new Convention(waits, yields, false, false), attributes, inline);
+    const effects = new Effects(
+        signature.fails,
+        new Convention(waits, yields, frame.callsSelf, false),
+        attributes,
+        inline,
+    );
     return sealRoutine(frame, page, block, effects);
 }

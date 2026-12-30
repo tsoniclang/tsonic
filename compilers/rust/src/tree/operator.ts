@@ -8,6 +8,11 @@ export class BinaryOperator implements ImplicitlyCopyable {
         this.text = text;
         this.method = method;
     }
+
+    compares(): boolean {
+        const text = this.text;
+        return text === "<" || text === "<=" || text === ">" || text === ">=" || text === "==" || text === "!=";
+    }
 }
 
 export const rustLess = new BinaryOperator("<", false);

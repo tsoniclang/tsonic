@@ -1,5 +1,6 @@
 import {
     Assign,
+    Declare,
     Decompose,
     Delivery,
     type Destination,
@@ -12,24 +13,30 @@ import {
     PushItem,
     Request,
     type Statement,
+    Storage,
     Store,
 } from "./statement.js";
 import {
     Address,
+    Binary,
     type ClosureCase,
     Excluded,
     type Expression,
+    Global,
     IfValue,
     type Initializer,
     Load,
     type Mapping,
+    Negated,
     Part,
     type Projection,
     TailValue,
     type TemplatePart,
+    Truth,
     Variable,
     type VariantPath,
 } from "./expression.js";
+import { Character, Literal } from "./literal.js";
 import { Queues } from "./work.js";
 import type { DriverCalls } from "./driver.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -162,6 +169,21 @@ export class Tree {
     private placeWrites: Uint32Vector;
     private observed: PairIndex;
 
+    // A value without an effect, a move or a failure. Nothing is lost when it is not calculated.
+    quiet(id: Id<Expression>): boolean {
+        const row = this.expressions.at(id);
+        if (is<Truth | Literal | Character | Excluded>(row)) {
+            return true;
+        }
+        if (is<Global>(row)) {
+            return !row.lazy;
+        }
+        if (is<Negated>(row)) {
+            return this.quiet(row.value);
+        }
+        return is<Binary>(row) && row.operator.compares() && this.quiet(row.left) && this.quiet(row.right);
+    }
+
     observedName(id: Id<Binding>): boolean {
         return this.observed.lookup(id.position, 0) !== null;
     }
@@ -179,53 +201,65 @@ export class Tree {
         this.placeWrites.replace(id.position, count + writes);
     }
 
-    private assigned(this: mut<Tree>, id: Id<Binding> | null, repeated: boolean): void {
+    // The depth of the loops around the declaration of a binding, counted from one.
+    private declaredDepths: Uint32Vector;
+
+    private declareAt(this: mut<Tree>, id: Id<Binding>, depth: uint32): void {
+        this.declaredDepths.extend(id.position + 1);
+        this.declaredDepths.replace(id.position, depth + 1);
+    }
+
+    // A round of a loop that declares a binding writes a new one each time.
+    private assigned(this: mut<Tree>, id: Id<Binding> | null, depth: uint32): void {
         if (id !== null && this.bindings.at(id).local !== null) {
-            this.writeBinding(id, repeated);
+            const own = id.position < this.declaredDepths.count() && this.declaredDepths.at(id.position) === depth + 1;
+            this.writeBinding(id, depth !== 0 && !own);
         }
     }
 
     // Destinations printed without going through a place expression.
-    private destinationsOf(this: mut<Tree>, row: Statement, loop: boolean): void {
-        if (is<Store>(row)) {
+    private destinationsOf(this: mut<Tree>, row: Statement, depth: uint32): void {
+        if (is<Declare | Storage>(row)) {
+            this.declareAt(is<Declare>(row) ? row.variable.name : row.variable.name, depth);
+        } else if (is<Store>(row)) {
             const place = this.expressions.at(row.place);
             if (is<Variable>(place)) {
                 const name = place.name;
                 const target = this.bindings.at(name);
                 const wanted = target.wanted;
                 if ((target.local !== null && row.authored === null) || (wanted !== null && wanted === "part")) {
-                    this.writeBinding(name, loop);
+                    this.writeBinding(name, depth !== 0);
                 }
             }
         } else if (is<Handled>(row)) {
-            this.assigned(row.error, false);
+            this.assigned(row.error, 0);
         } else if (is<Hold>(row)) {
-            this.assigned(row.target, false);
+            this.assigned(row.target, 0);
         } else if (is<Assign>(row)) {
             if (!row.assembly) {
-                this.assigned(row.target, loop);
+                this.assigned(row.target, depth);
             }
         } else if (is<Delivery>(row)) {
-            this.assigned(row.target, loop);
+            this.assigned(row.target, depth);
         } else if (is<Request>(row)) {
-            this.assigned(row.target, loop);
+            this.assigned(row.target, depth);
         } else if (is<Pair>(row)) {
-            this.assigned(row.first, loop);
-            this.assigned(row.second, loop);
+            this.assigned(row.first, depth);
+            this.assigned(row.second, depth);
         } else if (is<Decompose>(row)) {
             const form = row.pattern;
-            const repeated = loop && (form === null || !form.declare);
+            const at: uint32 = form !== null && form.declare ? 0 : depth;
             for (let i: uint32 = 0; i < row.named.count; i += 1) {
                 const target = this.destinations.at(this.destinations.item(row.named, i)).target;
-                this.assigned(target, repeated);
+                this.assigned(target, at);
             }
             const rest = row.rest;
             if (rest === null) {
                 return;
             }
-            this.assigned(rest.count, repeated);
-            this.assigned(rest.tail, repeated);
-            this.assigned(rest.skipped, repeated);
+            this.assigned(rest.count, at);
+            this.assigned(rest.tail, at);
+            this.assigned(rest.skipped, at);
         }
     }
 
@@ -336,6 +370,7 @@ export class Tree {
         this.pendingVariants = new PairIndex();
         this.patterns = new PairIndex();
         this.nested = new Uint32Vector(0xffff_ffff);
+        this.declaredDepths = new Uint32Vector(0xffff_ffff);
         this.placeWrites = new Uint32Vector(0xffff_ffff);
         this.observed = new PairIndex();
         this.references = new Uint32Vector(0xffff_ffff);
@@ -370,18 +405,20 @@ export class Tree {
         this.tags = new Rows<VariantPath>();
     }
 
-    addStatement(this: mut<Tree>, statement: Statement, loop: boolean): Id<Statement> {
+    addStatement(this: mut<Tree>, statement: Statement, depth: uint32): Id<Statement> {
         if (is<Store>(statement)) {
             const place = this.expressions.at(statement.place);
             if (is<Part>(place)) {
                 return this.statements.add(new Installed(place, statement.value));
             }
         }
-        this.destinationsOf(statement, loop);
+        this.destinationsOf(statement, depth);
         if (is<PushItem | Grow>(statement)) {
             const expr = this.expressions.at(is<PushItem>(statement) ? statement.target : statement.target);
             if (is<Variable>(expr)) {
-                this.assigned(expr.name, true);
+                if (this.bindings.at(expr.name).local !== null) {
+                    this.writeBinding(expr.name, true);
+                }
             }
         }
         if (is<Request>(statement)) {

@@ -369,6 +369,7 @@ export class RuntimeOperation implements ImplicitlyCopyable {
 export type Expression =
     | Fallible
     | IfValue
+    | Chosen
     | TailValue
     | Absurd
     | Excluded
@@ -584,7 +585,10 @@ export class Indirect implements ImplicitlyCopyable {
     readonly fails: boolean | null;
 
     form: ArrowForm | null;
+    // The callee is a shared loan of a value whose type also has changing functions.
+    reads: boolean;
     constructor(callee: Id<Expression>, inputs: Run<Expression>, fails: boolean | null) {
+        this.reads = false;
         this.form = null;
         this.callee = callee;
         this.inputs = inputs;
@@ -611,7 +615,9 @@ export class ClosureCase implements ImplicitlyCopyable {
     readonly name: string;
     readonly local: boolean;
     readonly borrowed: boolean;
+    mutates: boolean;
     constructor(entry: FunctionValue, name: string, local: boolean, borrowed: boolean) {
+        this.mutates = false;
         this.entry = entry;
         this.name = name;
         this.local = local;
@@ -765,13 +771,19 @@ export class TailValue implements ImplicitlyCopyable {
     }
 }
 
+// The payload that the enclosing choice has matched.
+export class Chosen implements ImplicitlyCopyable {}
+
 export class IfValue implements ImplicitlyCopyable {
+    // What stands for a matched payload, when it is not the payload itself.
+    applied: Id<Expression> | null;
     keepOption: boolean;
     present: Block | null;
     readonly test: Id<Expression>;
     readonly yes: Id<Expression> | null;
     readonly no: Id<Expression>;
     constructor(test: Id<Expression>, yes: Id<Expression> | null, no: Id<Expression>) {
+        this.applied = null;
         this.keepOption = false;
         this.present = null;
         this.test = test;

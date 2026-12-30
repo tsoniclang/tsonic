@@ -12,7 +12,7 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     const source = tree.localName(row.name);
     if (source !== null && source.input) {
         bindingAttributes(out, tree, row.name);
-        origin(out, tree, row.name, true, false);
+        origin(out, tree, row.name, true, true);
     }
     if (!tree.bindings.at(row.name).manual && tree.mutable(row.name)) {
         out.text("mut ");
@@ -250,7 +250,7 @@ export function beginInvocation(out: mut<Writer>, form: ArrowForm | null): void 
     out.text(form !== null && form.pointer ? "function(" : "function.call(");
 }
 
-function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow): void {
+function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow, reads: boolean): void {
     for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
         const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
         out.text(concat("if let Self::", source.variant));
@@ -258,7 +258,11 @@ function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow): void {
         if (!row.form.plain && source.form.plain) {
             out.text("Ok(");
         }
-        beginInvocation(out, source.form);
+        if (reads && source.form.exclusive) {
+            out.text("function.call_ref(");
+        } else {
+            beginInvocation(out, source.form);
+        }
         invoke(out, source.count, "", false);
         if (!row.form.plain && source.form.plain) {
             out.text(")");
@@ -383,6 +387,8 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const path = concat("crate::tsonic_types::", row.name);
     const stored = tree.usage.constructs(path);
     const called = tree.usage.invokes(path);
+    // The call is the only use of the bodies that the closures of this type hold, even where nothing alive calls one.
+    const callable = called || row.firstCase < row.afterCases;
     if (row.form.bound) {
         bindingTrait(out, tree, row);
     }
@@ -409,7 +415,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(", Independent(Box<dyn FnOnce(bool) -> Result<(), tsonic_runtime::Failure>");
         out.text(close);
     }
-    if (called && row.form.consumes) {
+    if (callable && row.form.consumes) {
         out.text(", Spent");
     }
     if (stored) {
@@ -426,7 +432,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     }
     out.text(" }");
     out.line();
-    if (!stored && !called && !row.form.bound && !row.form.mixed) {
+    if (!stored && !callable && !row.form.bound && !row.form.mixed) {
         return endArrow(out, tree, row);
     }
     out.text(row.form.borrowed ? "impl<'env> " : "impl ");
@@ -459,8 +465,16 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text("> { let Self::Independent(job) = self else { unreachable!() }; job }");
         out.line();
     }
-    if (called) {
+    if (callable) {
+        if (row.firstCase < row.afterCases) {
+            out.text("#[allow(dead_code)] ");
+        }
         storedCall(out, tree, row, stored);
+        if (row.form.exclusive && !row.form.consumes) {
+            out.line();
+            out.text("#[allow(dead_code)] ");
+            readCall(out, tree, row, stored);
+        }
     }
     out.text(" }");
     out.line();
@@ -473,7 +487,7 @@ function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): 
     inputs(out, tree, row, true);
     result(out, tree, row);
     out.text(" { ");
-    suppliedCall(out, tree, row);
+    suppliedCall(out, tree, row, false);
     out.text(
         row.form.consumes
             ? "match std::mem::replace(self, Self::Spent) { Self::Spent => unreachable!(), Self::Plain(f) => "
@@ -496,6 +510,36 @@ function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): 
         }
     }
     if (row.suppliers.count !== 0) {
+        out.text(", _ => unreachable!()");
+    }
+    out.text(" } }");
+}
+
+// A shared loan reaches only functions that change nothing. The checker lends a changing one exclusively.
+function readCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): void {
+    out.text(row.result.bound ? "pub fn call_ref<'a>(&self" : "pub fn call_ref(&self");
+    inputs(out, tree, row, true);
+    result(out, tree, row);
+    out.text(" { ");
+    suppliedCall(out, tree, row, true);
+    out.text("match self { Self::Plain(f) => ");
+    invoke(out, row.inputs.count, "f(", false);
+    let excluded = row.suppliers.count !== 0;
+    for (let i = row.firstCase; i < row.afterCases; i += 1) {
+        const item = tree.closures.row(i);
+        if (item.mutates) {
+            excluded = true;
+        } else {
+            caseCall(out, item);
+        }
+    }
+    if (stored) {
+        invoke(out, row.inputs.count, ", Self::Stored(f) => f(", false);
+    }
+    if (row.form.bound) {
+        invoke(out, row.inputs.count, ", Self::Bound(f) => f.call(", false);
+    }
+    if (excluded) {
         out.text(", _ => unreachable!()");
     }
     out.text(" } }");

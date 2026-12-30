@@ -1,5 +1,6 @@
 import {
     Absurd,
+    Chosen,
     Adapt,
     Address,
     AtomicMethod,
@@ -74,6 +75,9 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 }
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
+    if (is<Chosen>(row)) {
+        return out.text("value");
+    }
     if (is<Absurd>(row)) {
         return absurd(out, tree, row);
     }
@@ -217,9 +221,15 @@ function ifValue(out: mut<Writer>, tree: Tree, row: IfValue): void {
         if (present !== null) {
             out.text("{ ");
             sequence(out, tree, present);
-            out.text("value }");
-        } else {
+        }
+        const applied = row.applied;
+        if (applied === null) {
             out.text("value");
+        } else {
+            expression(out, tree, applied);
+        }
+        if (present !== null) {
+            out.text(" }");
         }
         out.text(", None => ");
     } else {
@@ -335,7 +345,7 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
     } else if (is<Element>(row)) {
         postfix(out, tree, row.list);
         out.text("[");
-        expression(out, tree, row.index);
+        operand(out, tree, row.index);
         out.text(" as usize]");
     } else {
         if (row.fixed && row.elements.count === 0) {
@@ -718,7 +728,7 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
     const callee = tree.expressions.at(row.callee);
     // Rust reads `environment.field()` as a method, so a captured function pointer stands in parentheses.
     const captured = is<Variable>(callee) && tree.bindings.at(callee.name).capture !== null;
-    const grouped = !is<Variable>(callee) || (captured && pointer);
+    const grouped = !is<Variable | Chosen>(callee) || (captured && pointer);
     if (grouped) {
         out.text("(");
     }
@@ -726,7 +736,7 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
     if (grouped) {
         out.text(")");
     }
-    out.text(pointer ? "(" : ".call(");
+    out.text(pointer ? "(" : row.reads ? ".call_ref(" : ".call(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) {
             out.text(", ");

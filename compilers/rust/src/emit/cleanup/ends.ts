@@ -7,6 +7,8 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
+import { ConstructorBody } from "@program/targets/control/bodies";
+import { assembleReceiver } from "../expressions/construction.js";
 import { eventAt, returningReceiver } from "../frame/events.js";
 import { PendingPart, Truth } from "../../tree/expression.js";
 import { Assign, Branch, Destroy, End as EndCall, type EndFailure } from "../../tree/statement.js";
@@ -43,6 +45,18 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
             frame.statement(new EndCall(null, failed, false));
             return;
         }
+        const form = page.body.form;
+        const assembled = frame.assembled;
+        if (
+            !assembled &&
+            is<ConstructorBody>(form) &&
+            is<BindingRef>(root) &&
+            form.receiver.position === root.position &&
+            rowCount(end.value.path) === 0
+        ) {
+            // The parts were written on ways that only this end's own test brings together.
+            assembleReceiver(frame, page, true);
+        }
         let value =
             is<BindingRef>(root) && rowCount(end.value.path) === 0
                 ? ownerValue(frame, root, true, false)
@@ -67,6 +81,7 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
             }
         }
         endHeld(frame, page, end, failed, value);
+        frame.assembled = assembled;
     } else if (is<EndOffer>(end)) {
         const action = new EndCall(null, failed, false);
         frame.statement(action);

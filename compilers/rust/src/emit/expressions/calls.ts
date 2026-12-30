@@ -19,7 +19,7 @@ import type { CallSignature } from "@core/storage/signature";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { deliverUnion, storedView } from "../values/union.js";
 import type { Source } from "../frame/source.js";
-import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
+import { Error, type borrow, is, type mut, type uint32, type ImplicitlyCopyable } from "@platform/core";
 import {
     Callable,
     DispatchSlot,
@@ -42,6 +42,10 @@ import {
     Launch,
     Truth,
     Variable,
+    Chosen,
+    IfValue,
+    Optional,
+    TailValue,
 } from "../../tree/expression.js";
 import { arrowPath, externalName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
@@ -55,6 +59,8 @@ import { IdList } from "@base/identity/list";
 import { Forms } from "../types/typing.js";
 import { stable } from "../values/constant.js";
 import { kindUnion } from "@types/domains/domains";
+import type { ArrowForm } from "../../tree/type.js";
+import type { Run } from "../../tree/run.js";
 
 // A union has no pointer form, so its read input still names the place of the
 // owner here. Holding it takes the address. The view of its arm follows at the handoff.
@@ -180,6 +186,85 @@ export function handoff(
     }
 }
 
+class CallForm implements ImplicitlyCopyable {
+    readonly form: ArrowForm;
+    readonly fails: boolean | null;
+
+    constructor(form: ArrowForm, fails: boolean | null) {
+        this.form = form;
+        this.fails = fails;
+    }
+}
+
+// The arms of a choice can lend a changing function and a shared one. Each arm makes its own call then.
+function throughValue(
+    frame: mut<Frame>,
+    page: Source,
+    target: ExpressionId,
+    args: Run<Expression>,
+    call: CallForm,
+): ExpressionId {
+    const form = call.form;
+    const home = frame.tree.expressions.at(target);
+    if (form.exclusive && !form.consumes) {
+        if (is<IfValue>(home) && !home.keepOption) {
+            const yes = home.yes;
+            let choice: IfValue;
+            if (yes !== null) {
+                const first = throughValue(frame, page, yes, args, call);
+                choice = new IfValue(home.test, first, throughValue(frame, page, home.no, args, call));
+            } else {
+                const reads = sharedCallee(frame, page, home.test);
+                const value = frame.expression(new Chosen());
+                const first = indirectCall(frame, value, args, call, reads);
+                choice = new IfValue(home.test, null, throughValue(frame, page, home.no, args, call));
+                choice.present = home.present;
+                choice.applied = first;
+            }
+            return frame.expression(choice);
+        }
+        if (is<TailValue>(home)) {
+            const last = throughValue(frame, page, home.value, args, call);
+            return frame.expression(new TailValue(home.before, last));
+        }
+        if (sharedCallee(frame, page, target)) {
+            return indirectCall(frame, target, args, call, true);
+        }
+    }
+    if ((form.exclusive || form.consumes) && is<Variable>(home) && !home.take) {
+        frame.tree.markWrite(home.name);
+    }
+    return indirectCall(frame, target, args, call, false);
+}
+
+function indirectCall(
+    frame: mut<Frame>,
+    target: ExpressionId,
+    args: Run<Expression>,
+    call: CallForm,
+    reads: boolean,
+): ExpressionId {
+    let indirect = new Indirect(target, args, call.fails);
+    indirect.form = call.form;
+    indirect.reads = reads;
+    return frame.expression(indirect);
+}
+
+function sharedCallee(frame: Frame, page: Source, id: ExpressionId): boolean {
+    const row = frame.tree.expressions.at(id);
+    if (is<Address>(row)) {
+        return !row.mutable;
+    }
+    if (is<Optional>(row)) {
+        const value = row.value;
+        return value !== null && sharedCallee(frame, page, value);
+    }
+    if (is<IfValue>(row)) {
+        return sharedCallee(frame, page, row.no);
+    }
+    return is<Variable>(row) && frame.lentRead(page, row.name);
+}
+
 export function invoke(
     frame: mut<Frame>,
     page: Source,
@@ -198,7 +283,7 @@ export function invoke(
         const type = page.program.closure(closure).type;
         let receiver = target;
         if (!page.program.callableOnce(type)) {
-            const exclusive = page.layout.environments.changes(type);
+            const exclusive = page.layout.environments.mutates(closure);
             const given = frame.tree.expressions.at(target);
             const place = is<Address>(given) ? given.place : target;
             if (exclusive) {
@@ -233,13 +318,7 @@ export function invoke(
         if (!form.pointer) {
             frame.tree.usage.invoke(arrowPath(type));
         }
-        const home = frame.tree.expressions.at(target);
-        if ((form.exclusive || form.consumes) && is<Variable>(home) && !home.take) {
-            frame.tree.markWrite(home.name);
-        }
-        let indirect = new Indirect(target, args, form.plain ? null : fails);
-        indirect.form = form;
-        result = frame.expression(indirect);
+        result = throughValue(frame, page, target, args, new CallForm(form, form.plain ? null : fails));
     } else if (is<DispatchSlot>(destination)) {
         const receiver: borrow<Use | null> = call.receiver;
         if (receiver === null) {
@@ -250,6 +329,10 @@ export function invoke(
         const plain = page.layout.plainMethod(page.program, key);
         result = frame.expression(new Dispatch(destination.position, args, plain ? null : fails, null));
     } else if (is<Id<InstanceKey>>(destination)) {
+        const own = page.body.id;
+        if (is<Id<InstanceKey>>(own) && own.position === destination.position) {
+            frame.recurse();
+        }
         result = frame.expression(new Invoke(page.layout.routines.at(destination), args, fails));
     } else {
         const path = is<Id<ClosureKey>>(destination)

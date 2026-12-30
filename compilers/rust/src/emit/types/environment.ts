@@ -82,7 +82,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
                 executor && action !== "visit" ? (plan.throws(slot.type) ? "attempt_with" : "release_with") : action;
             const type = tree.types.at(fields.at(index));
             const item = job(tree, queue, type, method);
-            actions.append(tree.addStatement(new Defer(localField(index), item), false));
+            actions.append(tree.addStatement(new Defer(localField(index), item), 0));
             continue;
         }
         if (!forms.layout.releasing.has(slot.type)) {
@@ -94,7 +94,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
                 forms.layout.releasing.throws(slot.type)
                     ? new Attempt(field, false, executor)
                     : new Destroy(field, false, executor),
-                false,
+                0,
             ),
         );
     }

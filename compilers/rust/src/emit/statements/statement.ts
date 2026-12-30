@@ -35,7 +35,6 @@ import {
     Cloned,
     Excluded,
     type Expression,
-    Global,
     IfValue,
     Method,
     Negated,
@@ -134,7 +133,7 @@ import { operand, writeExpression, writeKeys, writeUse } from "../expressions/ex
 import { assembleReceiver } from "../expressions/construction.js";
 import { enterRegion } from "../cleanup/entries.js";
 import { suspend, terminalAwait } from "../suspension/resume.js";
-import { bindValue, ownerValue, save } from "../expressions/places.js";
+import { bindValue, ownerValue, save, moduleConstant } from "../expressions/places.js";
 import { replace } from "./stores.js";
 import { TraversalInput, close, deliver, loopTest, request } from "./iteration.js";
 import type { ConstantId } from "@core/storage/constant";
@@ -247,7 +246,7 @@ function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: 
         return;
     }
     if (result !== null) {
-        frame.statement(new EvaluateValue(result));
+        frame.discard(result);
     }
 }
 
@@ -267,6 +266,9 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
         }
     }
     const given = initial === null ? null : writeUse(frame, page, initial, node.complete);
+    if (given !== null && is<Absurd | Excluded>(frame.tree.expressions.at(given))) {
+        return frame.discard(given);
+    }
     const value =
         given === null || initial === null
             ? null
@@ -544,7 +546,7 @@ function namedConstant(frame: mut<Frame>, page: Source, key: Use): ExpressionId 
     if (page.layout.selection.constantLoanEscapes(kind.root)) {
         return null;
     }
-    return frame.expression(new Global(kind.root.position, false, false));
+    return moduleConstant(frame, page, kind.root);
 }
 
 function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop<Use>): void {
@@ -696,9 +698,9 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
                 frame.context = outer;
                 frame.statement(new Group(arm.body, false));
                 const tail = frame.end();
-                routes.append(frame.tree.addStatement(new Resume(arm.number, tail, arm.error, arm.payload), false));
+                routes.append(frame.tree.addStatement(new Resume(arm.number, tail, arm.error, arm.payload), 0));
             } else {
-                routes.append(frame.tree.addStatement(arm, false));
+                routes.append(frame.tree.addStatement(arm, 0));
             }
         }
         const arms = frame.tree.block(routes);
@@ -839,6 +841,8 @@ function writeCloseBody(frame: mut<Frame>, page: Source, id: StatementRef, node:
 
 function writeOffer(frame: mut<Frame>, page: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     const value = operand(frame, page, node.value);
+    const item = page.program.types.argument(page.body.signature.result.type, 0);
+    const delivered = deliverUnion(frame, page, node.value, value, item);
     const wait: borrow<Suspension> = node.waiting;
     for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
         const active = rowAt(wait.cases, i);
@@ -847,7 +851,7 @@ function writeOffer(frame: mut<Frame>, page: Source, id: StatementRef, node: Off
         }
         const closing = suspend(frame, page, wait, active);
         const policy = page.layout.releasePolicy(page.body.expression(node.value.expression).type);
-        const suspension = new YieldValue(value, policy, closing);
+        const suspension = new YieldValue(delivered, policy, closing);
         frame.statement(suspension);
         return;
     }
@@ -926,7 +930,7 @@ function testStore(frame: mut<Frame>, page: Source, node: Store<Use>, place: Exp
         !eventAt(page.body, node.replace).reachable ||
         page.program.types.kind(page.body.expression(node.value.expression).type).same(kindNever)
     ) {
-        frame.statement(new EvaluateValue(value));
+        frame.discard(value);
         return;
     }
     const wanted = page.body.expression(node.place.expression).type;

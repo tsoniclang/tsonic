@@ -219,6 +219,15 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         const signature = kind.target.signature;
         temporary = use.place === null && is<CallSignature>(signature) && signature.content.owned();
     }
+    // A local that holds its value through a location already has the answer.
+    if (is<Reference>(row) && !row.constant && whole === null && !is<CopyValue>(use.access)) {
+        const held = frame.routine.variables[row.slot].backing;
+        if (!held.isEmpty()) {
+            const existing = frame.add(new Syntax([held], []));
+            frame.type = outer;
+            return existing;
+        }
+    }
     let independent = false;
     if (is<Reference>(row) && !row.constant && native.scalar && use.mode.read()) {
         const input = frame.routine.variables[row.slot];

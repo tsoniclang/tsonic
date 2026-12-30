@@ -111,8 +111,8 @@ function environments(tree: mut<Tree>, forms: Forms, type: TypeId): void {
         );
         const form = layout.arrow(forms.program, type);
         const entry = new FunctionValue(arrowPath(type), layout.routines.closure(id), arity, action, form);
-        tree.closures.add(
-            new ClosureCase(entry, environmentName(id), form.group === null, records.lifetime(body, true)),
-        );
+        let item = new ClosureCase(entry, environmentName(id), form.group === null, records.lifetime(body, true));
+        item.mutates = records.mutates(id);
+        tree.closures.add(item);
     }
 }

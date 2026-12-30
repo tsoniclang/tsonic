@@ -202,7 +202,7 @@ function releaseMethod(
         body.append(
             tree.addStatement(
                 layout.selection.facts.failures.body(target) ? new Attempt(call, true, false) : new Evaluate(call),
-                false,
+                0,
             ),
         );
         if (native) {

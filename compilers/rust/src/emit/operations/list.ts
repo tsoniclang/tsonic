@@ -4,7 +4,7 @@ import { kindSlice } from "@types/domains/domains";
 import type { ConstantId } from "@core/storage/constant";
 import type { Fault } from "@types/domains/operators";
 import { Address, Builtin, type Expression, Fallible, Method, TextValue } from "../../tree/expression.js";
-import { Evaluate, Hold, Pair } from "../../tree/statement.js";
+import { Hold, Pair } from "../../tree/statement.js";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
 import { location, readAddress } from "../expressions/places.js";
@@ -88,10 +88,10 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
         depart(frame, page, outcome.transfer, null, null);
         const failed = frame.end();
         const result = frame.expression(new Fallible(value, failed, true));
-        frame.statement(new Evaluate(result));
+        frame.discard(result);
         return;
     }
-    frame.statement(new Evaluate(value));
+    frame.discard(value);
 }
 export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
     let args = new IdList<Expression>();

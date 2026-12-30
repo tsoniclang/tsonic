@@ -274,7 +274,7 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
         return sequence(out, tree, row.body);
     }
     if (is<CatchError>(row)) {
-        return caught(out, row);
+        return caught(out, tree, row);
     }
     if (is<Offer | Request | Delivery>(row)) {
         return suspension(out, tree, row);
@@ -882,7 +882,8 @@ function pause(out: mut<Writer>, tree: Tree, row: Pause): void {
     }
 }
 
-function caught(out: mut<Writer>, row: CatchError): void {
+function caught(out: mut<Writer>, tree: Tree, row: CatchError): void {
+    origin(out, tree, row.target, false, true);
     out.text("break 'catch");
     out.text(decimal(row.target.position));
     out.text(" ts0_error;");

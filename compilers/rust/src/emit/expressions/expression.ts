@@ -26,7 +26,6 @@ import {
     Cloned,
     Excluded,
     type Expression,
-    Global,
     IfValue,
     Initializer,
     Launch,
@@ -124,6 +123,7 @@ import {
     readAddress,
     receiverField,
     save,
+    moduleConstant,
 } from "./places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { afterValue, checkedValue } from "./results.js";
@@ -290,7 +290,13 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
     if (!page.body.expression(id).reachable) {
         return frame.expression(new Excluded());
     }
-    return dispatch(frame, page, use);
+    const value = dispatch(frame, page, use);
+    if (value === null || !page.program.types.kind(page.body.expression(id).type).same(kindNever)) {
+        return value;
+    }
+    // A place of a type without values cannot be read. Rust sees that nothing follows a match on it.
+    const row = frame.tree.expressions.at(value);
+    return is<Absurd | Excluded>(row) ? value : frame.expression(new Absurd(value));
 }
 
 function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
@@ -375,7 +381,7 @@ function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Rea
         const home = ownerValue(frame, root, false, false);
         return readMember(frame, page, page.body.expression(id).type, root, home);
     }
-    return frame.expression(new Global(root.position, false, page.layout.lazyConstants.at(root.position) !== 0));
+    return moduleConstant(frame, page, root);
 }
 
 function writeProjection(
@@ -519,7 +525,7 @@ function writePrefix(frame: mut<Frame>, page: Source, id: ExpressionRef, node: P
     for (let i: uint32 = 0; i < rowCount(node.effects); i += 1) {
         const value = writeUse(frame, page, rowAt(node.effects, i), null);
         if (value !== null) {
-            frame.statement(new Evaluate(value));
+            frame.discard(value);
         }
     }
     return writeUse(frame, page, node.result, null);
@@ -681,6 +687,17 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     return afterValue(frame, page, result, at);
 }
 
+function arrives(page: Source, use: Use): boolean {
+    const source = page.body.expression(use.expression);
+    return source.reachable && !page.program.types.kind(source.type).same(kindNever);
+}
+
+// The parts after one that never arrives have no value and no statement.
+function neverBuilt(frame: mut<Frame>, value: ExpressionId): ExpressionId {
+    frame.statement(new Evaluate(value));
+    return frame.expression(new Excluded());
+}
+
 function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Construct<Use>): ExpressionId | null {
     const type = page.body.expression(id).type;
     const kind = page.program.types.kind(type);
@@ -691,12 +708,21 @@ function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node
         const part = rowAt(node.parts, i);
         if (is<FieldInput<Use>>(part)) {
             const value = operand(frame, page, part.value);
+            if (!arrives(page, part.value)) {
+                return neverBuilt(frame, value);
+            }
             installField(frame, page, node.receiver, part, value);
         } else if (is<AppendRange<Use>>(part)) {
             const value = operand(frame, page, part.source);
+            if (!arrives(page, part.source)) {
+                return neverBuilt(frame, value);
+            }
             appendRange(frame, page, node.receiver, part, value);
         } else {
             const value = operand(frame, page, part.source);
+            if (!arrives(page, part.source)) {
+                return neverBuilt(frame, value);
+            }
             installGroup(frame, page, part, value);
             for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
                 const field = rowAt(part.fields, j);

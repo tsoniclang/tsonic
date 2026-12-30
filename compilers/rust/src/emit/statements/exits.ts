@@ -114,7 +114,7 @@ export function depart(
         saved = null;
     } else if (!direct && payload === null && saved !== null && !is<ConstructorBody>(form)) {
         // A result without a value has no home. Its call still runs before the ends and the finalizers.
-        frame.statement(new EvaluateValue(saved));
+        frame.discard(saved);
         saved = null;
     }
     enterCleanup(frame, page, exit, input);
@@ -185,7 +185,7 @@ function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: A
             ? frame.name(source)
             : null;
     frame.begin();
-    if (next < rowCount(exit.continuation)) {
+    if (next < rowCount(exit.continuation) && everCompletes(page, arrival.body)) {
         continueAt(frame, page, exit, rowAt(exit.continuation, next), next + 1);
     }
     const continuation = frame.end();
@@ -494,7 +494,7 @@ export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: 
     const event = eventAt(page.body, at);
     if (!event.reachable) {
         if (value !== null) {
-            frame.statement(new EvaluateValue(value));
+            frame.discard(value);
         }
         return;
     }
@@ -503,7 +503,7 @@ export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: 
     if (!is<Path>(exit)) {
         written(frame, page, event, signalLeft, exit);
         if (value !== null) {
-            frame.statement(new EvaluateValue(value));
+            frame.discard(value);
         }
         return;
     }
@@ -652,15 +652,21 @@ export function splitSignal(
     return true;
 }
 
+// A finalizer that always leaves on its own way has no continuation in any context.
+function everCompletes(page: Source, id: StatementRef): boolean {
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    return !is<Sequence>(node) || eventAt(page.body, node.fallthrough).reachable;
+}
+
 export function completes(frame: Frame, page: Source, id: StatementRef): boolean {
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
     if (!is<Sequence>(node)) {
         return true;
     }
-    const event = eventAt(page.body, node.fallthrough);
-    if (!event.reachable) {
+    if (!everCompletes(page, id)) {
         return false;
     }
+    const event = eventAt(page.body, node.fallthrough);
     if (event.resumesWaiting) {
         return true;
     }

@@ -68,14 +68,11 @@ export function schedule(
             const action = executor && !visit ? (fails ? "attempt_with" : "release_with") : method;
             const item = job(tree, queue, fieldType, action);
             const name = fieldName(program, layout.fields, type, at);
-            out.append(tree.addStatement(new Defer(name, item), false));
+            out.append(tree.addStatement(new Defer(name, item), 0));
         } else if (end) {
             const value = tree.expressions.add(new Field(receiver, fieldName(program, layout.fields, type, at)));
             out.append(
-                tree.addStatement(
-                    fails ? new Attempt(value, false, executor) : new Destroy(value, false, executor),
-                    false,
-                ),
+                tree.addStatement(fails ? new Attempt(value, false, executor) : new Destroy(value, false, executor), 0),
             );
         }
     }

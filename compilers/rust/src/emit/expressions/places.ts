@@ -52,6 +52,8 @@ import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { BindingRef } from "@core/bodies/structure";
 import { converts, fieldPlace, readStored } from "../values/storage.js";
+import type { ModuleConstantKey } from "@core/storage/key";
+import { concat, decimal } from "../../platform/format.js";
 
 export function receiverField(
     frame: mut<Frame>,
@@ -91,11 +93,14 @@ export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, w
     return take ? owner : frame.expression(new Load(owner, true));
 }
 
+export function moduleConstant(frame: mut<Frame>, page: Source, key: Id<ModuleConstantKey>): ExpressionId {
+    frame.tree.usage.name(concat("crate::tsonic_types::VALUE_", decimal(key.position)));
+    return frame.expression(new Global(key.position, false, page.layout.lazyConstants.at(key.position) !== 0));
+}
+
 export function location(frame: mut<Frame>, page: Source, place: Location): ExpressionId {
     const root = place.root;
-    const value = is<BindingRef>(root)
-        ? frame.local(root)
-        : frame.expression(new Global(root.position, false, page.layout.lazyConstants.at(root.position) !== 0));
+    const value = is<BindingRef>(root) ? frame.local(root) : moduleConstant(frame, page, root);
     return selectPlace(frame, page, place, value, false);
 }
 export function selectPlace(
@@ -281,6 +286,18 @@ function armsOnly(place: Location): boolean {
     return rowCount(place.path) !== 0;
 }
 
+// Whether the place that holds the arms has an end of its own, such as a field of a finisher's receiver.
+function ownerEnds(page: Source, place: Location): boolean {
+    let type: TypeId | null = null;
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+        const part = rowAt(place.path, i);
+        if (!is<ArmPath>(part)) {
+            type = is<FieldPath>(part) ? part.type : is<SavedIndex>(part) ? part.type : null;
+        }
+    }
+    return type !== null && page.layout.ends(type);
+}
+
 // A moved arm leaves its owner. An owner with an end of its own stays usable for that end,
 // so an optional place gives up its contents and an occupied home gives up itself.
 function takeArm(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
@@ -294,8 +311,10 @@ function takeArm(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId)
             const home = ownerValue(frame, root, true, false);
             owner = selectPlace(frame, page, place, home, false);
         } else {
-            takes = !manual && rowAt(frame.storage, root.position).explicitEnd;
+            takes = !manual && (rowAt(frame.storage, root.position).explicitEnd || ownerEnds(page, place));
         }
+        const optional = frame.tree.expressions.at(owner);
+        takes = takes && (is<Payload>(optional) || (is<Extract>(optional) && optional.tag.optional));
         if (takes) {
             const name = frame.name(root);
             frame.tree.markWrite(name);
@@ -308,8 +327,7 @@ function takeArm(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId)
         return selected.boxed ? frame.expression(new Method(content, "into_inner")) : content;
     }
     if (is<Extract>(selected)) {
-        const held =
-            takes && selected.tag.optional ? frame.expression(new Method(selected.value, "take")) : selected.value;
+        const held = takes ? frame.expression(new Method(selected.value, "take")) : selected.value;
         return frame.expression(new Extract(held, selected.tag, false, true, selected.boxed));
     }
     return value;

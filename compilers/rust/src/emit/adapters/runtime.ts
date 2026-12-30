@@ -106,7 +106,7 @@ export function runtimeBody(
         ? restored(tree, forms, id, inputs)
         : tree.expressions.add(new RuntimeOperation(role.key, inputs, element));
     let rows = new IdList<Statement>();
-    rows.append(tree.addStatement(new Return(value, effects.fails && !host, host), false));
+    rows.append(tree.addStatement(new Return(value, effects.fails && !host, host), 0));
     const body = tree.block(rows);
     tree.items.add(new Routine(externalName(id), inputs, result, body, effects));
     return null;

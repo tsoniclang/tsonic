@@ -347,9 +347,13 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             continue;
         }
         if (is<StaticValue>(item)) {
+            const name = concat(prefix, concat("VALUE_", decimal(item.index)));
+            if (!item.local && !tree.usage.names(concat("crate::", name))) {
+                continue;
+            }
             storage(out, tree, item);
             if (item.lazy) {
-                appendRow(statics, concat(prefix, concat("VALUE_", decimal(item.index))));
+                appendRow(statics, name);
             }
         } else if (is<Notice>(item)) {
             out.text("// deprecated ");

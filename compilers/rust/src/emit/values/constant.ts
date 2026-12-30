@@ -216,7 +216,7 @@ export function globals(tree: mut<Tree>, program: Program, layout: mut<Layout>):
         const forms = new Forms(program, layout);
         const type = valueType(tree, forms, row.type);
         const inline = layout.bitwise(row.type) && !layout.selection.constantLoanEscapes(subject);
-        const stored = type === null ? null : store(tree, forms, row.value, new Storage(index, type), inline);
+        const stored = type === null ? null : store(tree, forms, row.value, new Storage(index, type, false), inline);
         if (stored === null) {
             return internal("module constant", siteOf(program, row.origin));
         }
@@ -230,9 +230,11 @@ export function globals(tree: mut<Tree>, program: Program, layout: mut<Layout>):
 class Storage {
     readonly index: uint32;
     readonly type: Type;
-    constructor(index: uint32, type: Type) {
+    readonly local: boolean;
+    constructor(index: uint32, type: Type, local: boolean) {
         this.index = index;
         this.type = type;
+        this.local = local;
     }
 }
 
@@ -242,7 +244,8 @@ function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage, inl
     if (value === null) {
         return null;
     }
-    const item = new StaticValue(slot.index, slot.type, value, init.lazy, inline && !init.lazy);
+    let item = new StaticValue(slot.index, slot.type, value, init.lazy, inline && !init.lazy);
+    item.local = slot.local;
     tree.items.add(item);
     return item;
 }
@@ -263,7 +266,7 @@ export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expres
     if (previous !== null) {
         return tree.expressions.add(new Global(id.position, true, previous !== 0));
     }
-    const item = store(tree, forms, id, new Storage(id.position, type), false);
+    const item = store(tree, forms, id, new Storage(id.position, type, true), false);
     if (item === null) {
         return null;
     }

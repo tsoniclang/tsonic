@@ -101,8 +101,8 @@ export function foreign(
         const slot = tree.bindings.add(new Binding(null, null, false, null));
         adapter = new Completion(slot, close);
         const parameter = new Parameter(slot, new Type("_", null, null, null));
-        rows.append(tree.addStatement(new Declare(parameter), false));
-        rows.append(tree.addStatement(new Assign(slot, value), false));
+        rows.append(tree.addStatement(new Declare(parameter), 0));
+        rows.append(tree.addStatement(new Assign(slot, value), 0));
         value = tree.expressions.add(new Variable(slot));
     }
     const completion = link.completion;
@@ -127,7 +127,7 @@ export function foreign(
         );
     }
     const fails = external.rules.effects.mayFail;
-    rows.append(tree.addStatement(new Return(call, fails, false), false));
+    rows.append(tree.addStatement(new Return(call, fails, false), 0));
     const body = tree.block(rows);
     let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null, false));
     routine.scoped = receiverJob(program, id);
