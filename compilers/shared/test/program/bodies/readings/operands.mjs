@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readCases } from "../../../cases/read.mjs";
-import { selection } from "../readings.mjs";
+import { checked, selection } from "../readings.mjs";
 
 function statement(api, body, index) {
     const root = api.textStatement(body, body.root).kind.value;
@@ -207,3 +207,24 @@ export async function separatedFields(api) {
     }
     assert.equal(wanted.size, 0);
 }
+
+export function foldedDecision(api) {
+    const source = `
+        import { Plain } from "lang:capabilities";
+        import { comptime } from "lang:comptime";
+        function kind<T extends Plain>(): uint8 {
+            return comptime(is<T>(uint8(0))) ? 1 : 0;
+        }
+
+export function sharedAlternatives(api) {
+    const types = `
+        type Score = { score: int32 };
+        type Player = { first: boolean; score: int32 };
+        function points<T>(x: T): int32 { if (has<Score>(x)) return x.score; return 0; }
+    `;
+    for (const [type, count] of [
+        ["int32", 0],
+        ["Score | null", 1],
+        ["Score | Player | null", 2],
+    ]) {
+        const source = types + `

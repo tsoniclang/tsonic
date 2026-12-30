@@ -62,14 +62,7 @@ export function repeatedTest(api) {
     assert.ok(api.eventAt(replace, 0).replacement);
 }
 
-export function foldedDecision(api) {
-    const source = `
-        import { Plain } from "lang:capabilities";
-        import { comptime } from "lang:comptime";
-        function kind<T extends Plain>(): uint8 {
-            return comptime(is<T>(uint8(0))) ? 1 : 0;
-        }
-        export function read(): uint8 { return kind<uint8>() + kind<uint16>(); }
+export function read(): uint8 { return kind<uint8>() + kind<uint16>(); }
     `;
     const assembly = checked(api, { library: true, source });
     assert.equal(api.publicationIssue(assembly), null);
@@ -274,18 +267,7 @@ export function inputConversions(api) {
     assert.equal(api.publicationIssue(assembly), null);
 }
 
-export function sharedAlternatives(api) {
-    const types = `
-        type Score = { score: int32 };
-        type Player = { first: boolean; score: int32 };
-        function points<T>(x: T): int32 { if (has<Score>(x)) return x.score; return 0; }
-    `;
-    for (const [type, count] of [
-        ["int32", 0],
-        ["Score | null", 1],
-        ["Score | Player | null", 2],
-    ]) {
-        const source = types + `export function read(x: ${type}): int32 { return points<${type}>(x); }`;
+export function read(x: ${type}): int32 { return points<${type}>(x); }`;
         const selected = selection(api, { library: true, source }, "read");
         const body = api.textBody(selected, "points", null);
         const fields = body.rows.expressions.filter(

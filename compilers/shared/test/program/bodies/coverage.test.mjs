@@ -38,12 +38,10 @@ import {
     traversalStorage,
     conditionalStorage,
     awaitedAccess,
-    foldedDecision,
     armInstalls,
     operandDuties,
     repeatedTest,
     inputConversions,
-    sharedAlternatives,
     decidedTests,
     emptyArms,
     retainedPart,
@@ -66,6 +64,8 @@ import { joinedText, waitingOperands, waitingRanges } from "./readings/grouped.m
 import { missingDeparture } from "./readings/outcomes.mjs";
 import {
     directOperands,
+    sharedAlternatives,
+    foldedDecision,
     separatedFields,
     earlierOperand,
     lentOperand,
