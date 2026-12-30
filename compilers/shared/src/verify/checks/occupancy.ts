@@ -291,9 +291,9 @@ class Replay {
             const row = facts.at(next);
             if (settled(row.state)) {
                 const slot = rootOf(this.code, row.place) ?? positionOf(this.code, row.place, this.states.receiver);
-                if (slot !== null && this.duties.at(slot.position) !== 0) {
-                    const state = this.state;
-                    this.state = this.states.narrow(state, slot.position);
+                // The test read its subject before cleanup. Its answer can survive that owner.
+                if (slot !== null && this.states.ready(this.state, slot.position)) {
+                    this.narrow(slot);
                 }
             }
             next = row.rest;
