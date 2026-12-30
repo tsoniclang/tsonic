@@ -63,7 +63,7 @@ function inferenceEquationTests(client, check, accepted) {
         assert.equal(client().instanceCount(accepted(check(files))), 2);
     });
 
-    test("a supplied type constructor can be expanded but an erased or missing input cannot be guessed", () => {
+    test("a nominal head determines the constructor, but an erased argument cannot be inferred", () => {
         const source = call => `
             class Box<T> {}
             type Wrap<T> = Box<T>;
@@ -71,21 +71,18 @@ function inferenceEquationTests(client, check, accepted) {
             function take<F extends typefn<1>, T>(x: F<T>): void {}
             export function run(x: Box<boolean>): void { ${call}; }
         `;
-        const program = accepted(check({ "entry.ts": source("take<Box>(x); take<Wrap>(x); take<Box, boolean>(x)") }));
-        // All three calls share take<Box, boolean>. The other instance is run.
+        const calls = "take(x); take<Box>(x); take<Wrap>(x); take<Box, boolean>(x)";
+        const program = accepted(check({ "entry.ts": source(calls) }));
+        // All four calls share take<Box, boolean>. The other instance is run.
         assert.equal(client().instanceCount(program), 2);
-        for (const [call, binder] of [
-            ["take(x)", "F extends"],
-            ["take<Erase>(int32(1))", "T>(x: F"],
-        ]) {
-            const text = source(call);
-            const result = check({ "entry.ts": text });
-            assert.equal(result.assembly, null);
-            assert.deepEqual(
-                result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
-                [["CALL06", text.indexOf(call), text.indexOf(binder)]],
-            );
-        }
+        const call = "take<Erase>(int32(1))";
+        const text = source(call);
+        const result = check({ "entry.ts": text });
+        assert.equal(result.assembly, null);
+        assert.deepEqual(
+            result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+            [["CALL06", text.indexOf(call), text.indexOf("T>(x: F")]],
+        );
     });
 
     test("a result expectation is never an equation for a missing call input", () => {

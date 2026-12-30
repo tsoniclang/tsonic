@@ -668,7 +668,11 @@ export function closureEnds(api) {
         ["let held = new Resource(); f = move((): void => { held = new Resource(); });", true],
     ]) {
         const source = `
-            class Resource { @drop end(this: mut<Resource>): void { throw new Error("release"); } }
+            class Resource {
+                n: int32;
+                constructor() { this.n = 1; }
+                @drop end(this: mut<Resource>): void { this.n = 0; }
+            }
             function apply(f: mut<() => void>): void { ${action} }
             export function run(n: int32): int32 {
                 let total = n;

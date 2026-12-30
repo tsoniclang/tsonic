@@ -217,23 +217,27 @@ export function storedExternal(api) {
 
 function releaseBacking(api) {
     for (const [hook, wait] of [
-        ["this.n = 0;", false],
-        ["observe(this.n);", false],
-        ["observe(this.n);", true],
+        ["this.data.n = 0;", false],
+        ["observe(this.data);", false],
+        ["observe(this.data);", true],
     ]) {
         const source = `
             ${wait ? 'import { later } from "./turn";' : ""}
-            function observe(n: borrow<int32>): void {}
-            class Ticket {
+            class Data {
                 n: int32;
                 constructor(n: int32) { this.n = n; }
+            }
+            function observe(data: Data): int32 { return data.n; }
+            class Ticket {
+                data: Data;
+                constructor(n: int32) { this.data = new Data(n); }
                 @drop end(this: mut<Ticket>): void { ${hook} }
             }
             export ${wait ? "async " : ""}function run(): ${wait ? "Task<int32>" : "int32"} {
                 let row: Ticket[2] = [new Ticket(1), new Ticket(2)];
                 row[1] = new Ticket(3);
                 ${wait ? "await later();" : ""}
-                return row[1].n;
+                return row[1].data.n;
             }
         `;
         const chosen = selection(api, { library: true, turn: wait, source }, "run");

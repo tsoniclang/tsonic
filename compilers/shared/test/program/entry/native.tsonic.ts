@@ -99,8 +99,8 @@ export function refused(program: Program, body: uint32): Refusal {
 export function nodeCount(program: Program): uint32 {
     return new Nodes(program, new BodyList(program)).count;
 }
-export function rowCounts(program: Program): uint32 {
-    return program.rows.constants.count() + program.rows.externals.count();
+export function externalRows(program: Program): uint32 {
+    return program.rows.externals.count();
 }
 export function startsTask(program: Program): Reached {
     const scope = new BodyList(program);

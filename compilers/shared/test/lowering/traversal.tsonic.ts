@@ -558,7 +558,9 @@ export function producers(): boolean {
                 last.position === 0 &&
                 is<Projection<Child>>(projected.kind) &&
                 field.install.phase === field.value.take.phase &&
-                field.install.phase < last.install.phase;
+                field.install.phase === row.kind.complete.phase &&
+                last.install.phase === row.kind.complete.phase &&
+                last.value.take.phase === row.kind.complete.phase;
         }
     }
     let linked: uint32 = 0;
