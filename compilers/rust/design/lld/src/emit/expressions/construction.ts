@@ -42,6 +42,16 @@ export function savedOwner(frame: Frame, use: Use, value: ExpressionId): boolean
     design();
 }
 
+/** [lld] A field that a spread takes, delivered from the type of the source field to the type of the destination field. */
+export function spreadField(
+    frame: mut<Frame>,
+    page: Source,
+    field: Initializer<Use>,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
+
 /** [lld] Install at the selected position and phase. Publish this duty only when the field has been acquired. */
 export function installField(
     frame: mut<Frame>,
