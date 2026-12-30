@@ -492,7 +492,11 @@ function inspectOperation(code: Verified, id: OperationId, states: mut<List<Slot
             const slot = slotOf(code, capture.source);
             if (slot !== null) {
                 let state: mut<SlotState> = editRow(states, slot.position);
-                state.captured = true;
+                // The acquisition already counts a Copy or Move from the source.
+                // Only a capture that keeps a loan needs the original binding.
+                if (!code.body.slot(capture.value).content.owned()) {
+                    state.captured = true;
+                }
                 state.readOnlyInput = false;
             }
         }

@@ -37,6 +37,31 @@ export function captureWrites(api) {
     }
 }
 
+export function captureSharing(api) {
+    for (const order of ["only", "first", "last"]) {
+        const copied = "const f = move((): int32 => n);";
+        const lent = "const g = (): int32 => n;";
+        const source = `
+            export function run(): int32 {
+                let n: int32 = 1;
+                ${order === "first" ? lent : ""}
+                ${copied}
+                ${order === "last" ? lent : ""}
+                const old = ${order === "only" ? "0" : "g()"};
+                n = 5;
+                return f() * 10 + n + old;
+            }
+        `;
+        const plan = selection(api, { library: true, source }, "run");
+        const body = api.textBody(plan, "run", null);
+        const { storage } = body.bindings.find(binding => binding.name === "n");
+        const sharing = order !== "only";
+        assert.equal(storage.captured, sharing, order);
+        assert.equal(storage.changedAfterCapture, sharing, order);
+        assert.equal(storage.sharedCell, sharing, order);
+    }
+}
+
 export function narrowedAddress(api) {
     const source = `
         class Box {

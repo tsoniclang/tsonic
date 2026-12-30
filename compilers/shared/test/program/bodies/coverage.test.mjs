@@ -22,6 +22,7 @@ import { projectOf, readCases } from "../../cases/read.mjs";
 import {
     inputReplacement,
     captureWrites,
+    captureSharing,
     narrowedAddress,
     mutableAddresses,
     indirectAddresses,
@@ -197,6 +198,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("publish only guard changes of the retained projection", () => projectedChanges(api));
     await context.test("reuse a branch test slot without a replacement", () => repeatedTest(api));
     await context.test("initialize guards without a lexical sequence", () => syntheticActivation(api));
+    await context.test("share only the bindings a closure borrows", () => captureSharing(api));
     await context.test("carry writes through a moved closure home", () => captureWrites(api));
     await context.test("distinguish whole moves from reusable capture homes", () => captureMoves(api));
     await context.test("preserve whole replacement across union narrowing", () => narrowedAddress(api));

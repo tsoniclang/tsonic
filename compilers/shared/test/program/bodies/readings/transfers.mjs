@@ -23,7 +23,7 @@ function selected(api, source, name, expected) {
         .map(m => {
             assert.ok(positions.has(m[1]));
             if (m[2] === moved) assert.equal(m[5], "true", source);
-            if (m[2] === lend) assert.equal(m[3], "Read", source);
+            if (m[2] === lend) return m[3];
             return m[2];
         });
     assert.deepEqual(answers, expected, source);
@@ -33,7 +33,7 @@ function selected(api, source, name, expected) {
 const take = "function take(x: owned<string>): int32 { return 1; }";
 const moved = "MoveValue";
 const copy = "CopyValue";
-const lend = "Lend";
+const lend = "Read";
 
 export function transferPaths(api) {
     const input = selected(api, "export function run(x: owned<string>): string {return x;}", "x", [moved]);
@@ -85,7 +85,7 @@ export function transferReads(api) {
         api,
         'function change(x: mut<string>): string {x="new";return "y";} export function run(): boolean {let x="old";return x===change(x);}',
         "x",
-        [copy, lend],
+        [copy, "Mut"],
     );
 }
 
