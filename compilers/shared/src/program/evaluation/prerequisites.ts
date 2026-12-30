@@ -25,10 +25,10 @@ import {
     NeedConstant,
     NeedExpression,
     NeedHeader,
-    Pending,
     PrerequisiteAnswer,
 } from "../../signatures/inputs/inputs.js";
 import type { Span } from "../../source/span.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { Unresolved } from "../../typing/rows/returned.js";
 import type { Bodies } from "../search/bodies.js";
@@ -154,7 +154,7 @@ export class Order {
     private blocked(
         this: mut<Order>,
         bindings: Bindings,
-        id: DeclarationId | Pending | Question,
+        id: DeclarationId | NodeId,
         first: uint32,
         reports: mut<Reports>,
     ): boolean {
@@ -171,8 +171,7 @@ export class Order {
             return this.giveUp(entry);
         }
         if (!is<Id<Declaration>>(id)) {
-            const site = is<Pending>(id) ? id.site() : id.node;
-            reports.report(Finding.plain(issueKIND01, bindings.syntax().span(site), null));
+            reports.report(Finding.plain(issueKIND01, bindings.syntax().span(id), null));
             return false;
         }
         return this.path.cycle(bindings, id, first, createList<Span>(), reports);
@@ -606,7 +605,7 @@ export class Order {
             } else if (step.needed) {
                 const first = this.active.insert(node.position, selecting, this.path.count());
                 if (first !== null) {
-                    return this.blocked(bindings, step, first, reports);
+                    return this.blocked(bindings, node, first, reports);
                 }
             }
             let needs = new Needs(step.owner);
@@ -672,7 +671,7 @@ export class Order {
         if (entering) {
             const first = this.active.insert(id.position, reading + this.walk(), this.path.count());
             if (first !== null) {
-                return this.blocked(bindings, state, first, reports);
+                return this.blocked(bindings, state.site(), first, reports);
             }
         }
         const need = state.input;
@@ -736,16 +735,13 @@ export class Order {
         entering: boolean,
         reports: mut<Reports>,
     ): boolean {
-        if (is<NeedExpression>(next)) {
+        if (is<NeedExpression | NeedCalculation>(next)) {
+            const task = is<NeedExpression>(next)
+                ? new Question(next.site, next.owner, true, null)
+                : Question.required(bindings, next.request);
             popRow(this.work);
             this.path.leave();
-            appendRow<Step>(this.work, new Question(next.site, next.owner, true, null));
-            return true;
-        }
-        if (is<NeedCalculation>(next)) {
-            popRow(this.work);
-            this.path.leave();
-            appendRow<Step>(this.work, Question.required(bindings, next.request));
+            appendRow<Step>(this.work, task);
             return true;
         }
         if (is<NeedHeader>(next)) {
