@@ -1284,6 +1284,14 @@ executor itself cannot receive or store the report, terminate through
 failure.damaged with the reason. A second offer could repeat a listener.
 Check acceptance, refusal, a failing handler and executor unavailability.
 
+endMain gives a failure of main the same route as any other uncaught
+failure. This holds for both forms of main that run on the loop. It releases the claim of main and signals the
+change under the state guard, ends the guard, and then calls
+report(move(failure), false). The listener runs without the guard, so it
+can use the loop. An accepted failure leaves the loop running until its
+remaining work ends, and the program ends with zero. A refused failure
+stays on the loop, and the driver ends with it.
+
 ## Exact numbers from host operations
 
 Use common:numbers/exact for checked signed and unsigned 32-bit
