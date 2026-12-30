@@ -347,25 +347,25 @@ class Requirements {
     }
 }
 
-// The candidate has a fixed field path. With an uncertain projection on
-// the other path, a read may overlap but a complete installation is unproved.
-function includes(code: Verified, candidate: Place, need: Requirement): boolean {
-    const path = need.path;
+// Both paths have the same root. Null means disjoint. On overlap,
+// true means that installing path replaces the entire candidate.
+// Only candidates with a fixed field path reach this comparison.
+function covers(code: Verified, candidate: Place, path: PlaceId | null): boolean | null {
     if (path === null) {
         return true;
     }
     const other = code.body.place(path);
     for (let i: uint32 = 0; i < other.steps.count; i += 1) {
         if (i === candidate.steps.count) {
-            return !need.install;
+            return false;
         }
         const step = code.body.step(code.body.at(other.steps, i));
         if (!is<FieldStep>(step)) {
-            return !need.install;
+            return false;
         }
         const held = code.body.step(code.body.at(candidate.steps, i));
         if (!is<FieldStep>(held) || held.position !== step.position) {
-            return false;
+            return null;
         }
     }
     return true;
@@ -402,8 +402,9 @@ class Demand {
         let index = needs.first(root);
         while (index !== 0) {
             const need = needs.at(index);
-            if (includes(code, place, need)) {
-                if (need.install) {
+            const whole = covers(code, place, need.path);
+            if (whole !== null) {
+                if (need.install && whole) {
                     this.installed.replace(need.node, this.epoch);
                 } else {
                     this.require(need.node);
@@ -513,7 +514,7 @@ function decide(
         if (
             is<Copy>(op) &&
             code.body.place(op.place).steps.count === place.steps.count &&
-            includes(code, place, new Requirement(id.position, op.place, false, 0))
+            (covers(code, place, op.place) ?? false)
         ) {
             if (!demand.later(id)) {
                 moved.replace(id.position, 1);
