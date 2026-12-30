@@ -1,3 +1,4 @@
+import type { Block } from "./block.js";
 import { machinePremise, type MachineElement, type Growth } from "./instruction.js";
 import type { MachineOp } from "@core/operations/machine";
 import type { Arity, ArrowForm, Parameter, Type } from "./type.js";
@@ -32,9 +33,22 @@ export class Instruction implements ImplicitlyCopyable {
     }
 }
 
+export class PendingPart implements ImplicitlyCopyable {
+    readonly label: uint32;
+    readonly payload: Id<Binding> | null;
+    constructor(label: uint32, payload: Id<Binding> | null) {
+        this.label = label;
+        this.payload = payload;
+    }
+}
+
 export class Variable implements ImplicitlyCopyable {
+    take: boolean;
+    write: boolean;
     readonly name: Id<Binding>;
     constructor(name: Id<Binding>) {
+        this.take = false;
+        this.write = false;
         this.name = name;
     }
 }
@@ -270,8 +284,16 @@ export class Launch implements ImplicitlyCopyable {
     readonly release: uint32;
     readonly action: string;
     readonly completion: Completion | null;
+    readonly fallibleProducer: boolean;
 
-    constructor(value: Id<Expression>, release: uint32, action: string, completion: Completion | null) {
+    constructor(
+        value: Id<Expression>,
+        release: uint32,
+        action: string,
+        completion: Completion | null,
+        fallibleProducer: boolean,
+    ) {
+        this.fallibleProducer = fallibleProducer;
         this.completion = completion;
         this.value = value;
         this.release = release;
@@ -302,11 +324,15 @@ export class RuntimeOperation implements ImplicitlyCopyable {
 }
 
 export type Expression =
+    | Fallible
+    | IfValue
+    | TailValue
+    | Absurd
+    | Excluded
+    | Truth
     | Instruction
     | ByteStep
     | RuntimeOperation
-    | Separated
-    | Joined
     | Part
     | Callback
     | Converted
@@ -346,6 +372,7 @@ export type Expression =
     | Builtin
     | Cloned
     | Literal
+    | PendingPart
     | Variable
     | Binary
     | Negated
@@ -655,23 +682,14 @@ export class Callback implements ImplicitlyCopyable {
 
 // During construction the fields are separately owned until the first
 // checked use of the complete value. A join consumes each field once.
-export class Joined implements ImplicitlyCopyable {
-    readonly owner: Id<Binding>;
-    readonly value: Id<Expression>;
-    readonly consume: boolean;
-    constructor(owner: Id<Binding>, value: Id<Expression>, consume: boolean) {
-        this.owner = owner;
-        this.value = value;
-        this.consume = consume;
-    }
-}
-
 export class Part implements ImplicitlyCopyable {
+    readonly whole: boolean;
     readonly owner: Id<Binding>;
     readonly local: Id<Binding>;
     readonly name: string;
     readonly write: boolean;
-    constructor(owner: Id<Binding>, local: Id<Binding>, name: string, write: boolean) {
+    constructor(owner: Id<Binding>, local: Id<Binding>, name: string, write: boolean, whole: boolean) {
+        this.whole = whole;
         this.owner = owner;
         this.local = local;
         this.name = name;
@@ -679,11 +697,53 @@ export class Part implements ImplicitlyCopyable {
     }
 }
 
-export class Separated implements ImplicitlyCopyable {
-    readonly part: Part;
-    readonly fields: Run<Initializer>;
-    constructor(part: Part, fields: Run<Initializer>) {
-        this.part = part;
-        this.fields = fields;
+export class Excluded implements ImplicitlyCopyable {}
+
+export class Absurd implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    constructor(value: Id<Expression>) {
+        this.value = value;
+    }
+}
+
+export class Truth implements ImplicitlyCopyable {
+    readonly value: boolean;
+    constructor(value: boolean) {
+        this.value = value;
+    }
+}
+
+export class TailValue implements ImplicitlyCopyable {
+    readonly before: Block;
+    readonly value: Id<Expression>;
+    constructor(before: Block, value: Id<Expression>) {
+        this.before = before;
+        this.value = value;
+    }
+}
+
+export class IfValue implements ImplicitlyCopyable {
+    keepOption: boolean;
+    present: Block | null;
+    readonly test: Id<Expression>;
+    readonly yes: Id<Expression> | null;
+    readonly no: Id<Expression>;
+    constructor(test: Id<Expression>, yes: Id<Expression> | null, no: Id<Expression>) {
+        this.keepOption = false;
+        this.present = null;
+        this.test = test;
+        this.yes = yes;
+        this.no = no;
+    }
+}
+
+export class Fallible implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly failed: Block;
+    readonly unit: boolean;
+    constructor(value: Id<Expression>, failed: Block, unit: boolean) {
+        this.unit = unit;
+        this.value = value;
+        this.failed = failed;
     }
 }

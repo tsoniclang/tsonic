@@ -1,0 +1,130 @@
+/** [lld]
+ * Owns: Native forms for selected types, loans and ends.
+ * Excludes: Inferring source obligations from uses or walking a body.
+ */
+
+import { design } from "../../design.js";
+import { type Requirement } from "@core/storage/layout";
+import type { Selection } from "@program/targets/control/select";
+import type { ClosureId, InstanceId } from "@core/storage/key";
+import { Boxes } from "./box.js";
+import type { Mark } from "../tree/attribute.js";
+import { type FieldName, FieldNames, type StructNames } from "./class.js";
+import { type List } from "@platform/list";
+import { Id } from "@base/identity/id";
+import { type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
+import { Environments } from "./environment.js";
+import { ArrowForm } from "../tree/type.js";
+import type { TypeId } from "@types/rows/type-rows";
+import { type Uint32Vector } from "@base/identity/uint32-vector";
+import type { Program } from "@program/rows/program";
+import { Releasing } from "@program/targets/releasing";
+import type { RoutineName } from "../tree/routine.js";
+
+export class RoutineNames {
+    constructor(count: uint32, closures: uint32) {
+        design();
+    }
+    place(this: mut<RoutineNames>, id: ClosureId, path: string): void {
+        design();
+    }
+    closure(id: ClosureId): string {
+        design();
+    }
+    add(this: mut<RoutineNames>, id: InstanceId, name: RoutineName): void {
+        design();
+    }
+    at(id: InstanceId): RoutineName {
+        design();
+    }
+}
+
+export class ItemNames {
+    readonly structs: StructNames;
+    readonly routines: RoutineNames;
+
+    constructor(structs: owned<StructNames>, routines: owned<RoutineNames>) {
+        design();
+    }
+}
+
+export class EntryContext {
+    readonly test: boolean;
+    readonly names: ItemNames;
+    constructor(test: boolean, names: owned<ItemNames>) {
+        design();
+    }
+}
+
+export class Layout {
+    bitwise(type: TypeId): boolean {
+        design();
+    }
+
+    carriesLoan(type: TypeId): boolean {
+        design();
+    }
+    /** [lld] Whether the selected Rust storage actually names a lifetime. Shared loan duties remain unchanged. */
+    lifetime(type: TypeId): boolean {
+        design();
+    }
+    independent(type: TypeId): boolean {
+        design();
+    }
+    sliced(type: TypeId): boolean {
+        design();
+    }
+
+    fields: FieldNames;
+    readonly attributes: List<Mark>;
+    readonly boxes: Boxes;
+    readonly test: boolean;
+    lazyConstants: Uint32Vector;
+
+    ends(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Pass the selected executor at release unless the native AsyncSequence already owns it from the factory. */
+    releaseExecutor(type: TypeId): string | null {
+        design();
+    }
+
+    requirementExecutor(key: Id<Requirement>): boolean {
+        design();
+    }
+
+    drops(program: Program, type: TypeId): boolean {
+        design();
+    }
+
+    plainArrow(program: Program, type: TypeId): boolean {
+        design();
+    }
+    plainMethod(program: Program, key: Id<Requirement>): boolean {
+        design();
+    }
+    readonly selection: borrow<Selection, selection>;
+    readonly structs: borrow<StructNames, context>;
+    readonly routines: borrow<RoutineNames, context>;
+    environments: Environments;
+    arrow(program: Program, type: TypeId): ArrowForm {
+        design();
+    }
+    /** [lld] Native representation of selected release groups and their effects. */
+    readonly releasing: origins<Releasing, selection>;
+
+    constructor(
+        program: Program,
+        attributes: owned<List<Mark>>,
+        context: EntryContext,
+        selection: Selection,
+        fields: owned<List<FieldName>>,
+    ) {
+        design();
+    }
+
+    releasePolicy(output: TypeId): uint32 {
+        design();
+    }
+}

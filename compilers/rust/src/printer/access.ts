@@ -11,22 +11,6 @@ import type { Writer } from "./writer.js";
 import { Address, Element, type Expression, Load, Variable } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 
-// A full read needs no parentheses. A place that continues with a
-// projection still uses the parenthesized dereference in plain.
-export function readReference(out: mut<Writer>, tree: Tree, id: Id<Expression>): boolean {
-    const row = tree.expressions.at(id);
-    if (!is<Load>(row) || row.safe) {
-        return false;
-    }
-    const base = tree.expressions.at(row.pointer);
-    if (!is<Variable>(base) || !tree.reference(base.name)) {
-        return false;
-    }
-    out.text("*");
-    out.text(binding(tree, base.name));
-    return true;
-}
-
 function fixedElement(tree: Tree, run: Run<Expression>, i: uint32): Element | null {
     const input = tree.expressions.at(tree.expressions.item(run, i));
     if (!is<Address>(input) || !input.mutable) {
@@ -36,7 +20,7 @@ function fixedElement(tree: Tree, run: Run<Expression>, i: uint32): Element | nu
     if (!is<Element>(item) || item.premise !== null || !is<Literal>(tree.expressions.at(item.index))) {
         return null;
     }
-    if (!item.fixed && tree.joint.lookup(tree.expressions.item(run, i).position, 0) === null) {
+    if (tree.joint.lookup(tree.expressions.item(run, i).position, 0) === null) {
         return null;
     }
     return item;
@@ -87,7 +71,15 @@ export function groupElements(out: mut<Writer>, tree: Tree, run: Run<Expression>
         if (root === null) {
             continue;
         }
+        const grant = tree.joint.lookup(tree.expressions.item(run, i).position, 0);
+        if (grant === null) {
+            continue;
+        }
         for (let j = i + 1; j < run.count; j += 1) {
+            const sibling = tree.joint.lookup(tree.expressions.item(run, j).position, 0);
+            if (sibling === null || sibling !== grant) {
+                continue;
+            }
             const next = fixedRoot(tree, run, j);
             if (next === null || !next.same(root)) {
                 continue;

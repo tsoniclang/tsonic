@@ -1,0 +1,81 @@
+/** [lld]
+ * Owns: Rust enum tests and widening.
+ * Excludes: Visiting operands or recovering a shared decision.
+ */
+
+import { design } from "../../../design.js";
+import type { BindingRef } from "@core/bodies/structure";
+import type { Source } from "../frame/source.js";
+import { type Id } from "@base/identity/id";
+import { type mut } from "@platform/core";
+import { type TypeId } from "@types/rows/type-rows";
+import { type Cast, type TypeTest } from "@core/bodies/expressions";
+import { type Use } from "@program/targets/control/events";
+import { type Tree } from "../../tree/tree.js";
+import { type Expression, VariantPath } from "../../tree/expression.js";
+import { type Frame, type ExpressionId } from "../frame/frame.js";
+import type { ArmSource } from "./arm.js";
+import { Forms } from "../types/typing.js";
+
+/** [lld] Build the selected Rust arm tag for the union representation. */
+export function tag(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
+    design();
+}
+
+/** [lld] Use the native code representation of a selected failure. */
+export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: Id<Expression>): Id<Expression> {
+    design();
+}
+
+/** [lld] A narrowed read still occupies its declared binding. Project only a named member and keep the original tag for predicates. */
+export function readMember(
+    frame: mut<Frame>,
+    page: Source,
+    type: TypeId,
+    root: BindingRef,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Use matches! on the selected alternatives without taking ownership of a tested payload. */
+export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
+    design();
+}
+/** [lld] Remap only source members in the cast expression type. A strict narrowing has a diverging remainder. */
+export function widen(
+    frame: mut<Frame>,
+    page: Source,
+    row: Cast<Use>,
+    value: ExpressionId,
+    consumer: Use,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] The selected Rust representation of a union place, before any conversion for its consumer. */
+export function storedView(page: Source, use: Use): boolean {
+    design();
+}
+
+/** [lld] Construct the receiving union once from the materialized save type and mode, or the original operand if unsaved. */
+export function deliverUnion(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    value: ExpressionId,
+    wanted: TypeId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Convert the stored enum to the selected view or owner at a cast, save, iteration delivery or handoff. Keep only the selected arms. At widening from absence retain the source computation exactly once and create None with the new type. */
+export function convertUnion(
+    frame: mut<Frame>,
+    page: Source,
+    source: ArmSource,
+    target: TypeId,
+    read: boolean,
+): ExpressionId {
+    design();
+}

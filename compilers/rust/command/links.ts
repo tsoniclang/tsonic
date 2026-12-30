@@ -1,3 +1,4 @@
+import { type Assembly } from "@program/rows/program";
 import { attrCname } from "@program/rows/attributes";
 import type { ClassLayout } from "@core/storage/layout";
 import { Output } from "@command/output/output";
@@ -59,18 +60,19 @@ export class Bindings {
     prepare(
         this: mut<Bindings>,
         reader: Reader,
-        program: Program,
+        assembly: mut<Assembly>,
         options: mut<RustOptions>,
         output: mut<Output>,
     ): Selected | null {
-        const selected = selectExports(program, options);
+        const selected = selectExports(assembly, options);
+        const program: borrow<Program> = assembly.program;
         if (is<Refusal>(selected)) {
             reportEmission(output, selected);
             return null;
         }
         this.collect(program, selected);
-        for (let i: uint32 = 0; i < rowCount(selected.selection.attributes); i += 1) {
-            const row = program.attributes.at(rowAt(selected.selection.attributes, i));
+        for (let i: uint32 = 0; i < rowCount(selected.selection.facts.attributes); i += 1) {
+            const row = program.attributes.at(rowAt(selected.selection.facts.attributes, i));
             const core = row.core;
             if (core !== null && core.same(attrCname)) {
                 const name = program.attributes.text(row);

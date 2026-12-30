@@ -46,7 +46,7 @@ import {
 } from "@core/operations/machine";
 
 import { kindArray } from "@types/domains/domains";
-import { Error, is, move, type owned, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type origins, type owned, type mut, type uint32 } from "@platform/core";
 import { endCall, endTail } from "./release/header.js";
 import { MemoryOrder, relaxed, acquire, release, acquireRelease, sequential } from "@types/builtins/orders";
 function order(value: MemoryOrder): string {
@@ -76,14 +76,18 @@ import { narrow, quote } from "./words.js";
 import { routinePath } from "./names.js";
 import type { Writer } from "./writer.js";
 import { AtomicMethod, TextValue, type Instruction, type Expression } from "../tree/expression.js";
+import type { Block } from "../tree/block.js";
 import type { Tree } from "../tree/tree.js";
 
+type PrintBlock = (out: mut<Writer>, tree: Tree, rows: Block) => void;
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 
 // Machine operands are expressions. The outer printer supplies their recursive operation.
 export class MachinePrinter {
-    private readonly expression: Print;
-    constructor(expression: owned<Print>) {
+    private readonly expression: origins<Print, expression>;
+    private readonly block: origins<PrintBlock, block>;
+    constructor(expression: owned<Print>, block: owned<PrintBlock>) {
+        this.block = move(block);
         this.expression = move(expression);
     }
 
@@ -255,7 +259,7 @@ export class MachinePrinter {
             }
             return;
         }
-        const fallible = row.element.policy === 2 || (clone !== null && clone.fails);
+        const fallible = row.element.policy === 2 || (clone !== null && clone.fails && clone.failure === null);
         out.text("{ let (ts0_items, ts0_n, ts0_value) = ");
         this.argumentsTo(out, tree, row, false);
         out.text("; ");
@@ -279,7 +283,14 @@ export class MachinePrinter {
             out.text("(ts0_value");
             endTail(out, clone.executor);
             if (clone.fails) {
-                out.text(" { Ok(v) => v, Err(e) => { ts0_result = Err(e); break; } }");
+                const failure = clone.failure;
+                if (failure === null) {
+                    out.text(" { Ok(v) => v, Err(e) => { ts0_result = Err(e); break; } }");
+                } else {
+                    out.text(" { Ok(v) => v, Err(ts0_error) => ");
+                    this.block(out, tree, failure);
+                    out.text(" }");
+                }
             }
         }
         out.text("; ts0_items.push(ts0_next); } } ");

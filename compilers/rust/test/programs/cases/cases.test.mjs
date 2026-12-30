@@ -225,11 +225,11 @@ import { read, type Row, type Choice } from "./left";
 export function visit(row: Row, item: Choice): int32 { return read(row, item); }`),
     );
     api.addRoot(input, "project", "left.ts");
-    const { program, diagnostics } = api.checkSource(input);
-    assert.ok(program, JSON.stringify(diagnostics));
+    const { assembly, diagnostics } = api.checkSource(input);
+    assert.ok(assembly, JSON.stringify(diagnostics));
     const options = api.createOptions();
-    api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
-    const { project, diagnostic } = api.emitRust(program, options);
+    api.programEntries(assembly.program).forEach((_, i) => api.selectEntry(options, i));
+    const { project, diagnostic } = api.emitRust(assembly, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const types = project.files.find(file => file.path === "tsonic_types.rs").text;
     assert.equal(types.match(/pub struct Row\b/g)?.length, 1, types);
@@ -248,7 +248,7 @@ fn main() {
 // Other refusals, including a refused single entry, fail the test.
 function additional(rows, name) {
     return {
-        emit(program, positions) {
+        emit(assembly, positions) {
             if (!positions.length) {
                 return null;
             }
@@ -256,7 +256,7 @@ function additional(rows, name) {
             for (const position of positions) {
                 api.selectEntry(options, position);
             }
-            return { ...selected(program, options), multiple: positions.length > 1 };
+            return { ...selected(assembly, options), multiple: positions.length > 1 };
         },
         single(output) {
             return (
@@ -285,15 +285,15 @@ test("Cargo checks accepted original libraries without calls", async context => 
         if (!content.accepted?.length || content.calls !== undefined) {
             continue;
         }
-        const { program, differences } = found(compiler, content);
+        const { program: assembly, differences } = found(compiler, content);
         assert.deepEqual(differences, [], name);
         const check = additional(rows, name);
-        const positions = [...api.programEntries(program).keys()];
+        const positions = [...api.programEntries(assembly.program).keys()];
         assert.ok(positions.length, name);
-        const output = check.emit(program, positions);
+        const output = check.emit(assembly, positions);
         if (check.single(output)) {
             for (const position of positions) {
-                assert.equal(check.check(check.emit(program, [position])), null, name);
+                assert.equal(check.check(check.emit(assembly, [position])), null, name);
             }
         } else {
             assert.equal(check.check(output), null, name);
@@ -316,4 +316,175 @@ test("Cargo checks each additional entry exposed by shared inline cases", async 
     assert.ok(rows.length);
     context.diagnostic(rows.length + " additional libraries");
     runAll(rows);
+});
+
+test("an owned four-arm union narrows to one optional payload before the call", () => {
+    const input = sourceProject(
+        false,
+        `
+class A { n: int32; constructor(n: int32) { this.n = n; } }
+class B { m: int32; constructor(m: int32) { this.m = m; } }
+function take(a: owned<A | null>): int32 { return a === null ? 7 : a.n; }
+function one(x: owned<A | B | string | null>): int32 {
+    if (is<B>(x)) return x.m;
+    if (is<string>(x)) return 5;
+    return take(move(x));
+}
+export function run(kind: int32): int32 {
+    if (kind === 0) return one(null);
+    if (kind === 1) return one(new A(1));
+    if (kind === 2) return one(new B(2));
+    return one("text");
+}`,
+    );
+    const checked = api.checkSource(input);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectNamedEntry(options, 0, "run");
+    const { project, diagnostic } = selected(checked.assembly, options);
+    assert.equal(diagnostic, null);
+    runClient(
+        project,
+        `
+fn main() {
+    assert_eq!(library::run(0), 7);
+    assert_eq!(library::run(1), 1);
+    assert_eq!(library::run(2), 2);
+    assert_eq!(library::run(3), 5);
+}
+`,
+    );
+});
+
+test("a present or fallback Mark is acquired and ended exactly once", async () => {
+    const cases = [];
+    for (const nested of [false, true]) {
+        const fallback = nested ? "maybe(!on) ?? new Mark(6)" : "new Mark(6)";
+        const content = {
+            library: true,
+            boundary: true,
+            ambient: { app: ["lang:all"] },
+            accepted: ["run"],
+            source: [
+                'import { record, notes } from "./boundary";',
+                "class Mark {",
+                "    n: int32;",
+                "    constructor(n: int32) { this.n = n; }",
+                "    @drop end(this: mut<Mark>): void { record(this.n); }",
+                "}",
+                "function maybe(on: boolean): Mark | null { return on ? new Mark(3) : null; }",
+                "function useMark(on: boolean): void {",
+                "    const got: Mark = maybe(on) ?? " + fallback + ";",
+                "    record(got.n + 10);",
+                "}",
+                "export function run(on: boolean): int32[] { useMark(on); return notes(); }",
+            ],
+            calls: [
+                { call: "run", with: [true], gives: [13, 3] },
+                { call: "run", with: [false], gives: nested ? [13, 3] : [16, 6] },
+            ],
+        };
+        cases.push({ name: nested ? "rust/coalesce:nested" : "rust/coalesce:plain", content });
+    }
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, cases.length);
+});
+
+test("a nested choice borrows its selected local through the consuming call", async () => {
+    const content = {
+        library: true,
+        ambient: { app: ["lang:all"] },
+        accepted: ["run"],
+        source: [
+            "interface Shape { area(): int32; }",
+            "class A implements Shape { area(): int32 { return 1; } }",
+            "class B implements Shape { area(): int32 { return 2; } }",
+            "function readArea(s: Shape): int32 { return s.area(); }",
+            "export function run(first: boolean, second: boolean): int32 {",
+            "    return readArea(first ? (second ? new A() : new B()) : new A());",
+            "}",
+        ],
+        calls: [
+            { call: "run", with: [true, true], gives: 1 },
+            { call: "run", with: [true, false], gives: 2 },
+            { call: "run", with: [false, false], gives: 1 },
+        ],
+    };
+    const cases = [{ name: "rust/choices:borrowed-owner", content }];
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});
+
+test("a discarded call releases its result once before the next effect", async () => {
+    const content = {
+        library: true,
+        boundary: true,
+        ambient: { app: ["lang:all"] },
+        accepted: ["run"],
+        source: [
+            'import { record, notes } from "./boundary";',
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "function make(id: int32): Token {",
+            '    if (id === 0) throw new Error("failed");',
+            "    return new Token(id);",
+            "}",
+            "function consume(first: owned<Token>, next: int32): void { record(next); }",
+            'function stop(): never { throw new Error("stop"); }',
+            "export function run(id: int32): int32[] {",
+            "    try {",
+            "        make(id);",
+            "        record(9);",
+            "        consume(make(4), stop());",
+            "    } catch (error) { record(8); }",
+            "    return notes();",
+            "}",
+        ],
+        calls: [
+            { call: "run", with: [2], gives: [2, 9, 4, 8] },
+            { call: "run", with: [0], gives: [8] },
+        ],
+    };
+    const cases = [{ name: "rust/calls:discard-on-production", content }];
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});
+
+test("a reused closure takes its owner, restores the field and releases the last occupant", async () => {
+    const content = {
+        library: true,
+        boundary: true,
+        ambient: { app: ["lang:all"] },
+        accepted: ["run"],
+        source: [
+            'import { record, notes } from "./boundary";',
+            "class Item {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    @drop end(this: mut<Item>): void { record(this.n); }",
+            "}",
+            "function advance(n: int32): void {",
+            "    let item = new Item(n);",
+            "    let next = move((): int32 => {",
+            "        const old = move(item);",
+            "        item = new Item(old.n + 1);",
+            "        return item.n;",
+            "    });",
+            "    record(next() + 10);",
+            "    record(next() + 10);",
+            "}",
+            "export function run(n: int32): int32[] { advance(n); return notes(); }",
+        ],
+        calls: [{ call: "run", with: [1], gives: [1, 12, 2, 13, 3] }],
+    };
+    const cases = [{ name: "rust/captures:release-restored-owner", content }];
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, cases.length);
 });

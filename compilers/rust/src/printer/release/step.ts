@@ -1,3 +1,4 @@
+import { concat } from "../../platform/format.js";
 import { enqueue } from "./work.js";
 import { header, releaseHeader } from "./header.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
@@ -42,7 +43,7 @@ export function cleanupBody(out: mut<Writer>, tree: Tree, cleanup: Cleanup): voi
 }
 
 export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {
-    header(out, row.name, row.fails, row.executor, row.group);
+    header(out, row.lifetime ? concat(row.name, "<'_>") : row.name, row.fails, row.executor, row.group);
     out.text("match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {

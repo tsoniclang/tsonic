@@ -127,14 +127,15 @@ function batch(rows, release) {
             lines.push(name + "::ts0_client::client(heap::measure);");
         }
     }
+    const sources = new Map(rows.map(({ output }, index) => [index, output.files]));
     if (checkOnly) {
         const members = rows.map((_, index) => "case_" + index);
         writeFileSync(
             join(folder, "Cargo.toml"),
             `[workspace]\nresolver = "3"\nmembers = ${JSON.stringify(members)}\n`,
         );
-        const { rejected } = buildCalls(folder, release, true);
-        return rejected ? { rejected } : { answers: rows.map(() => []) };
+        const { rejected, warnings } = buildCalls(folder, release, true, sources);
+        return rejected ? { rejected, warnings } : { answers: rows.map(() => []), warnings };
     }
     writeFileSync(
         join(folder, "Cargo.toml"),
@@ -159,7 +160,7 @@ fn main() {
 }
 `,
     );
-    const built = buildCalls(folder, release, false);
+    const built = buildCalls(folder, release, false, sources);
     if (built.rejected) {
         return built;
     }
@@ -178,7 +179,7 @@ fn main() {
         answers.length,
         rows.reduce((count, row) => count + row.calls.length, 0),
     );
-    return { answers: rows.map(row => answers.splice(0, row.calls.length)) };
+    return { answers: rows.map(row => answers.splice(0, row.calls.length)), warnings: built.warnings };
 }
 
 // Re-number a smaller group after each rejection. Keep row names and
@@ -186,10 +187,16 @@ fn main() {
 export function groups(rows, compile) {
     const results = new Array(rows.length);
     const failures = [];
+    const authored = { unused_variables: new Set(), unused_assignments: new Set() };
     for (let start = 0; start < rows.length; start += 32) {
         let pending = rows.slice(start, start + 32).map((row, i) => ({ row, index: start + i }));
         while (pending.length) {
-            const { answers, rejected } = compile(pending.map(item => item.row));
+            const { answers, rejected, warnings } = compile(pending.map(item => item.row));
+            for (const [i, diagnostics] of warnings ?? []) {
+                for (const warning of diagnostics) {
+                    authored[warning.code].add(JSON.stringify([pending[i].index, warning]));
+                }
+            }
             if (!rejected) {
                 assert.equal(answers.length, pending.length);
                 pending.forEach(({ index }, i) => {
@@ -204,6 +211,15 @@ export function groups(rows, compile) {
             }
             pending = pending.filter((_, i) => !rejected.has(i));
         }
+    }
+    if (authored.unused_variables.size || authored.unused_assignments.size) {
+        console.info(
+            "Rust source warnings",
+            "unused_variables",
+            authored.unused_variables.size,
+            "unused_assignments",
+            authored.unused_assignments.size,
+        );
     }
     assert.equal(failures.length, 0, failures.join("\n"));
     return results;

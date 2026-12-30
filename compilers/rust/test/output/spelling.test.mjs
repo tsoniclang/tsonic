@@ -383,8 +383,8 @@ test("module basenames reserve authored suffixes, escape keywords and keep numer
     }
     api.addRoot(input, "project", "main.ts");
     const checked = api.checkSource(input);
-    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
-    const { project, diagnostic } = api.emitRust(checked.program, api.createOptions());
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "main.rs").text;
     const names = [...root.matchAll(/path = "tsonic_program\/m\d+\.rs"\] mod ([^;]+);/g)].map(row => row[1]);
@@ -398,19 +398,19 @@ test("an embedded module prefix precedes keyword escaping and must be a reserved
     const input = sourceProject(false);
     api.addModule(input, "project", "match.ts", Buffer.from("export function read(): int32 { return 1; }"));
     api.addRoot(input, "project", "match.ts");
-    const { program, diagnostics } = api.checkSource(input);
-    assert.ok(program, JSON.stringify(diagnostics));
+    const { assembly, diagnostics } = api.checkSource(input);
+    assert.ok(assembly, JSON.stringify(diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
     options.modulePrefix = "ts0_reader_";
-    const { project, diagnostic } = api.emitRust(program, options);
+    const { project, diagnostic } = api.emitRust(assembly, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /mod ts0_reader_match;/);
     assert.match(root, /crate::ts0_reader_match::read/);
     for (const prefix of ["user_", "ts0_a::b", "ts0_bad-"]) {
         options.modulePrefix = prefix;
-        assert.equal(api.emitRust(program, options).diagnostic.code, "RUST_LINK");
+        assert.equal(api.emitRust(assembly, options).diagnostic.code, "RUST_LINK");
     }
 });
 

@@ -10,12 +10,12 @@ export function emit(text, application = false, testBuild = false, imports = [])
     const options = api.createOptions();
     collect(source, options);
     const checked = api.checkSource(source);
-    assert.ok(checked.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+    assert.ok(checked.assembly, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
     options.test = testBuild;
     if (!application) {
-        api.programEntries(checked.program).forEach((_, index) => api.selectEntry(options, index));
+        api.programEntries(checked.assembly.program).forEach((_, index) => api.selectEntry(options, index));
     }
-    return emitUniform(checked.program, options);
+    return emitUniform(checked.assembly, options);
 }
 
 export function checkClient(project, body) {

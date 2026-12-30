@@ -1,27 +1,21 @@
-import { ready, type ReadyTasks } from "@program/targets/selection/ready";
 import { Cleanup, type Requirement } from "@core/storage/layout";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { ClosureId, DeliveryKey, InstanceId } from "@core/storage/key";
 import { TypeContents } from "@program/types/type-contents";
+import { pointer, viewAddress } from "./loan.js";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames, nativeOwner } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
-import { wholeLoans } from "./whole.js";
-import type { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { is, move, type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
-import { Callers, type Reached } from "@program/targets/callers";
 import { sendable, shareable } from "@names/declarations/standard";
 import { Environments, functionStorage } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
-import { Rounds } from "./rounds.js";
-import { Frames } from "@program/targets/control/frames";
 
-import { kindSlice, kindTask, steps, kindInterface, kindCallable } from "@types/domains/domains";
+import { kindAsyncSequence, kindSlice, kindTask, steps, kindInterface, kindCallable } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
 import { Rows } from "../tree/rows.js";
@@ -64,11 +58,9 @@ export class ItemNames {
 
 export class EntryContext {
     readonly test: boolean;
-    readonly iterators: List<uint32>;
     readonly names: ItemNames;
-    constructor(test: boolean, iterators: owned<List<uint32>>, names: owned<ItemNames>) {
+    constructor(test: boolean, names: owned<ItemNames>) {
         this.names = move(names);
-        this.iterators = move(iterators);
         this.test = test;
     }
 }
@@ -76,14 +68,19 @@ export class EntryContext {
 // Native Rust fields and buffers destroy themselves. The shared graph adds
 // hooks, their owning aggregates, hidden owners and recursive groups.
 export class Layout {
-    readonly whole: PairIndex;
     private readonly clones: Uint32Vector;
     bitwise(type: TypeId): boolean {
         return this.clones.at(type.position) === 0;
     }
 
     carriesLoan(type: TypeId): boolean {
-        return this.selection.contents.containsLoan(type);
+        return this.selection.facts.contents.containsLoan(type);
+    }
+
+    private lifetimes: Uint32Vector;
+
+    lifetime(type: TypeId): boolean {
+        return this.lifetimes.at(type.position) !== 0;
     }
 
     private readonly local: Uint32Vector;
@@ -103,20 +100,24 @@ export class Layout {
     lazyConstants: Uint32Vector;
 
     ends(type: TypeId): boolean {
-        return this.releasing.has(type) && this.selection.index.release(type);
+        return this.releasing.has(type) && this.selection.facts.index.release(type);
+    }
+
+    releaseExecutor(type: TypeId): string | null {
+        const id = this.selection.facts.driver.executor;
+        if (id === null || !this.selection.facts.needsExecutorRelease(type)) {
+            return null;
+        }
+        // The factory moves the executor into the producer before its first request.
+        return this.program.types.kind(type).same(kindAsyncSequence) ? null : this.structs.path(id);
+    }
+
+    requirementExecutor(key: Id<Requirement>): boolean {
+        return this.selection.facts.driver.executor !== null && this.selection.facts.needsExecutorRequirement(key);
     }
 
     // Drop borrows the receiver. No part can require a move from it, and
     // no reference may depend on extending a checked loan until unwinding.
-    releaseExecutor(type: TypeId): string | null {
-        const id = this.selection.driver.executor;
-        return id !== null && this.selection.needsExecutorRelease(type) ? this.structs.path(id) : null;
-    }
-
-    requirementExecutor(key: Id<Requirement>): boolean {
-        return this.selection.driver.executor !== null && this.selection.needsExecutorRequirement(key);
-    }
-
     drops(program: Program, type: TypeId): boolean {
         if (this.releaseExecutor(type) !== null) {
             return false;
@@ -124,7 +125,7 @@ export class Layout {
         if (!this.ends(type) || this.releasing.throws(type) || this.releasing.group(type) !== null) {
             return false;
         }
-        if (program.implicit(type) || this.carriesLoan(type) || this.selection.contents.finish(type)) {
+        if (program.implicit(type) || this.carriesLoan(type) || this.selection.facts.contents.finish(type)) {
             return false;
         }
         const cleanup = program.cleanup(type);
@@ -149,43 +150,27 @@ export class Layout {
         return true;
     }
 
-    private functionPointer(type: TypeId): boolean {
-        return !this.releasing.has(type);
-    }
-
-    private readonly starts: Reached;
-
-    // An adapter creating a Task must return the runtime startup Result.
     plainArrow(program: Program, type: TypeId): boolean {
-        if (this.selection.failures.value(type)) {
-            return false;
-        }
-        return !program.types.kind(program.types.resultType(type)).same(kindTask) || !this.starts.value(type);
+        return !this.selection.facts.failures.value(type);
     }
-
     plainMethod(program: Program, key: Id<Requirement>): boolean {
-        if (this.selection.failures.requirement(key)) {
-            return false;
-        }
-        return (
-            !program.types.kind(program.requirement(key).signature.result).same(kindTask) ||
-            !this.starts.requirement(key)
-        );
+        return !this.selection.facts.failures.requirement(key);
     }
-
+    private readonly program: borrow<Program, program>;
     readonly selection: borrow<Selection, selection>;
     readonly structs: borrow<StructNames, context>;
     readonly routines: borrow<RoutineNames, context>;
-    readonly rounds: Rounds;
-    readonly frames: Frames;
-    readonly immediate: ReadyTasks;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
-        const form = program.callableOnce(type) ? "consuming" : this.functionPointer(type) ? "pointer" : "stored";
+        const form = program.callableOnce(type)
+            ? "consuming"
+            : functionStorage(program, this.selection, type)
+              ? "stored"
+              : "pointer";
         let row = new ArrowForm(
             this.plainArrow(program, type),
             form,
-            this.selection.outside.crosses(type),
+            this.selection.facts.outside.gives(type),
             program.threadQualified(type, sendable),
             program.threadQualified(type, shareable),
         );
@@ -210,8 +195,8 @@ export class Layout {
         this.routines = context.names.routines;
         this.fields = new FieldNames(program.types.count(), move(fields));
         let slices = zeros(program.types.count());
-        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-            const demand = rowAt(selection.demand, i);
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const demand = rowAt(selection.facts.demand, i);
             const key = demand.subject;
             if (!is<Id<DeliveryKey>>(key) || demand.reason !== "Delivery") {
                 continue;
@@ -222,20 +207,13 @@ export class Layout {
             }
         }
         this.slices = move(slices);
-        const places = placesOf(program, selection.contents);
+        const places = placesOf(program, selection.facts.contents);
         this.boxes = new Boxes(places);
         this.clones = needsClone(program, selection, places, this.boxes);
         this.test = context.test;
         this.lazyConstants = zeros(program.constants());
         this.attributes = move(attributes);
-        const bodies: borrow<BodyList> = selection.bodies;
-        const callers = new Callers(program, selection);
-        this.starts = callers.startsTask();
-        this.immediate = ready(program, bodies);
-        const frames = new Frames(program, bodies);
-        this.rounds = new Rounds(program, selection, frames, context.iterators);
-        this.frames = move(frames);
-        const contents: borrow<TypeContents> = selection.contents;
+        const contents: borrow<TypeContents> = selection.facts.contents;
         let local = zeros(program.types.count());
         let native = zeros(program.types.count());
         // Unlock and make a last-owner transition at the exact planned edge,
@@ -258,10 +236,10 @@ export class Layout {
             // A copied platform handle has native destruction. It does not
             // acquire the release trait of an owned resource by being external.
             const resource = nativeOwner(program, type);
-            const callable = kind.same(kindCallable) && functionStorage(program, selection, type);
+            const callable = kind.same(kindCallable) && selection.facts.outside.crosses(type);
             if (
                 resource ||
-                (contents.group(type) !== null && !selection.environmentFree(type)) ||
+                (contents.group(type) !== null && !selection.facts.environmentFree(type)) ||
                 kind.same(kindTask) ||
                 steps(kind) ||
                 kind.same(kindInterface) ||
@@ -272,10 +250,42 @@ export class Layout {
         }
         contents.named().spread(local);
         this.local = move(local);
-        this.releasing = new Releasing(program, selection, native);
+        this.releasing = new Releasing(program, selection.facts, native);
         this.environments = new Environments(program, selection);
+        this.program = program;
         this.selection = selection;
-        this.whole = wholeLoans(program, selection);
+        this.lifetimes = zeros(program.types.count());
+        this.storedAddresses(program);
+    }
+
+    // A read part is a source loan even when its representation is a
+    // scalar or function pointer. Only references need Rust lifetimes.
+    private storedAddresses(this: mut<Layout>, program: Program): void {
+        const contents: borrow<TypeContents> = this.selection.facts.contents;
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (program.types.open(type)) {
+                continue;
+            }
+            if (program.types.kind(type).same(kindCallable)) {
+                if (this.environments.borrows(type)) {
+                    this.lifetimes.replace(i, 1);
+                }
+                continue;
+            }
+            for (let at = contents.first(type); at !== 0; at = contents.next(at)) {
+                const edge = contents.edge(at);
+                const mode = edge.access;
+                if (!edge.support || mode === null) {
+                    continue;
+                }
+                if (pointer(program, edge.type, mode, this) || viewAddress(program, this, edge.type)) {
+                    this.lifetimes.replace(i, 1);
+                    break;
+                }
+            }
+        }
+        contents.named().spread(this.lifetimes);
     }
 
     // The result stays in the task until claimed or released on close.

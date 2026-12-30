@@ -1,3 +1,4 @@
+import { kindCallable, kindList } from "@types/domains/domains";
 import type { RustOptions } from "../../selection/options.js";
 import { satisfies } from "../../selection/arguments.js";
 import { callerParameter, externalExecutor } from "../../layout/driver.js";
@@ -5,7 +6,7 @@ import { addresses, runtimeBody } from "./runtime.js";
 import { boundFresh, boundReceiver } from "@source/external";
 import { concat } from "../../platform/format.js";
 import { once } from "../../selection/once.js";
-import { lendsInput } from "../../layout/origins.js";
+import { signatureLoan } from "../../layout/origins.js";
 import { internal } from "../../selection/diagnostic.js";
 import type { Run } from "../../tree/run.js";
 import type { Id } from "@base/identity/id";
@@ -17,7 +18,7 @@ import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { constantAccess, type Link, type Links } from "../../selection/links.js";
-import { arrowPath, externalName, externalWalk } from "../../selection/names.js";
+import { arrowPath, externalName } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
 import {
@@ -33,7 +34,7 @@ import {
     NativeResult,
     Variable,
 } from "../../tree/expression.js";
-import { Convention, Effects, Routine, requestsOnly, walkOnly } from "../../tree/routine.js";
+import { Convention, Effects, Routine } from "../../tree/routine.js";
 import { Declare, Assign, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ArrowForm, Parameter, Type } from "../../tree/type.js";
@@ -41,7 +42,7 @@ import { Forms, contentType, nativeArgument, rustPath } from "../types/typing.js
 import { children, convert, Side } from "./conversion.js";
 
 function nativeEffects(fails: boolean, isolated: boolean, inline: boolean): Effects {
-    return new Effects(fails, new Convention(false, false, false, isolated), null, inline, 0);
+    return new Effects(fails, new Convention(false, false, false, isolated), null, inline);
 }
 
 // One wrapper per demanded closed form. Callers retain the signature
@@ -73,6 +74,9 @@ export function foreign(
         );
     }
     const boundResult = program.types.binding(signature.origins).count() !== 0;
+    if (program.types.kind(signature.result).same(kindCallable)) {
+        tree.usage.store(arrowPath(signature.result));
+    }
     const result = contentType(tree, forms, signature.result, signature.content, boundResult);
     if (result === null) {
         return internal("native result", site);
@@ -87,7 +91,7 @@ export function foreign(
     let rows = new IdList<Statement>();
     const condition = external.rules.effects.condition;
     const premise = link.unsafe() ? (condition === null ? external.rules.id : condition) : null;
-    const place = placeText(program, external.origin);
+    const place = placeText(program, site);
     const native = tree.expressions.add(new Foreign(target, args.values, premise, args.worker));
     let value = tree.expressions.add(new NativeResult(native, link.error, place));
     let adapter: Completion | null = null;
@@ -95,8 +99,8 @@ export function foreign(
         const slot = tree.bindings.add(new Binding(null, null, false, null));
         adapter = new Completion(slot, close);
         const parameter = new Parameter(slot, new Type("_", null, null, null));
-        rows.append(tree.addStatement(new Declare(parameter)));
-        rows.append(tree.addStatement(new Assign(slot, value)));
+        rows.append(tree.addStatement(new Declare(parameter), false));
+        rows.append(tree.addStatement(new Assign(slot, value), false));
         value = tree.expressions.add(new Variable(slot));
     }
     const completion = link.completion;
@@ -114,30 +118,14 @@ export function foreign(
     if (converted === null) {
         return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
     }
-    const entries = forms.layout.rounds.nativeEntries(id.position);
-    if (entries !== requestsOnly) {
-        const direct = nativeWalk(tree, converted);
-        if (direct === null || result.inner === null) {
-            return internal("native traversal", site);
-        }
-        const fails = external.rules.effects.mayFail;
-        let walk = new IdList<Statement>();
-        walk.append(tree.addStatement(new Return(direct, fails, false)));
-        const block = tree.block(walk);
-        const type = new Type("native-walk", result.inner, null, null);
-        tree.items.add(
-            new Routine(externalWalk(id), inputs, type, block, nativeEffects(fails, premise !== null, true)),
-        );
-        if (entries === walkOnly) {
-            return null;
-        }
-    }
     let call = converted;
     if (link.waits) {
-        call = tree.expressions.add(new Launch(converted, forms.layout.releasePolicy(idResult), "start", adapter));
+        call = tree.expressions.add(
+            new Launch(converted, forms.layout.releasePolicy(idResult), "start", adapter, false),
+        );
     }
     const fails = external.rules.effects.mayFail;
-    rows.append(tree.addStatement(new Return(call, fails, false)));
+    rows.append(tree.addStatement(new Return(call, fails, false), false));
     const body = tree.block(rows);
     let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null, false));
     routine.scoped = receiverJob(program, id);
@@ -219,15 +207,6 @@ function resultConversion(result: string): string | null {
     return !constant && element === "string" ? "copy-string" : element;
 }
 
-function nativeWalk(tree: mut<Tree>, value: Id<Expression>): Id<Expression> | null {
-    const row = tree.expressions.at(value);
-    if (!is<Converted>(row)) {
-        return null;
-    }
-    const form = row.container === "iterator-result" ? "walk-result" : "walk";
-    return tree.expressions.add(new Converted(row.source, row.local, form, row.body, row.close));
-}
-
 function receiverJob(program: Program, id: ExternalId): boolean {
     const row = program.external(id);
     if (!row.signature.receiver || row.signature.inputs.count !== 2) {
@@ -294,15 +273,17 @@ function argumentsOf(
             continue;
         }
         const scoped = receiverJob(program, id);
-        const type =
+        const loan = signatureLoan(program, signature, i);
+        let type =
             scoped && i === 0
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
                 : scoped && i === 1
                   ? new Type("tsonic_runtime::scope::Job<'scope>", null, null, null)
-                  : contentType(tree, forms, input.type, input.content, lendsInput(program, signature, i));
+                  : contentType(tree, forms, input.type, input.content, loan.bound);
         if (type === null) {
             return internal("native argument", site);
         }
+        type.carriedOnly = loan.carriedOnly;
         const name = tree.bindings.add(new Binding(null, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {
@@ -336,7 +317,17 @@ function argumentsOf(
             argumentsList.append(variable);
             continue;
         }
-        let side = new Side(input.type, type, true, !lendsInput(program, signature, i), null);
+        const kind = program.types.kind(input.type);
+        if (kind.same(kindCallable)) {
+            tree.usage.invoke(arrowPath(input.type));
+        }
+        if (kind.same(kindList)) {
+            const item = program.types.argument(input.type, 0);
+            if (program.types.kind(item).same(kindCallable)) {
+                tree.usage.invoke(arrowPath(item));
+            }
+        }
+        let side = new Side(input.type, type, true, !signatureLoan(program, signature, i).bound, null);
         side.executor = external.rules.input(i).executor;
         side.retained = external.rules.input(i).retained;
         // A by-value native parameter may receive a read loan of a Copy

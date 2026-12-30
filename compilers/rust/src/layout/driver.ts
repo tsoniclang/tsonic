@@ -1,7 +1,7 @@
 import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { TypeId } from "@types/rows/type-rows";
 import { type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -13,11 +13,11 @@ import { Parameter, Type } from "../tree/type.js";
 
 // An SA program has no described executor. Its existing signatures stay intact.
 export function bodyExecutor(selection: Selection, body: uint32): boolean {
-    return selection.driver.executor !== null && selection.needsExecutor(body);
+    return selection.facts.driver.executor !== null && selection.facts.needsExecutor(body);
 }
 
 export function valueExecutor(selection: Selection, type: TypeId): boolean {
-    return selection.driver.executor !== null && selection.needsExecutorValue(type);
+    return selection.facts.driver.executor !== null && selection.facts.needsExecutorValue(type);
 }
 
 export function externalExecutor(program: Program, id: ExternalId): boolean {
@@ -25,7 +25,7 @@ export function externalExecutor(program: Program, id: ExternalId): boolean {
 }
 
 export function caller(tree: mut<Tree>): Id<Binding> {
-    return tree.bindings.add(new Binding(null, new LocalName("ts0_executor", true, true), false, null));
+    return tree.bindings.add(new Binding(null, new LocalName("ts0_executor", true, false), false, null));
 }
 
 // Append after source parameters so a method receiver remains first.
@@ -35,7 +35,7 @@ export function callerParameter(
     inputs: mut<IdList<Parameter>>,
     held: boolean,
 ): Id<Binding> | null {
-    const executor = layout.selection.driver.executor;
+    const executor = layout.selection.facts.driver.executor;
     const type =
         held && executor !== null
             ? new Type(layout.structs.path(executor), null, null, null)
@@ -49,7 +49,7 @@ export function callerParameter(
 }
 
 export function executorReference(tree: mut<Tree>, layout: Layout): Type | null {
-    const type = layout.selection.driver.executor;
+    const type = layout.selection.facts.driver.executor;
     if (type === null) {
         return null;
     }

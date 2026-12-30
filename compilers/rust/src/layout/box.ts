@@ -1,4 +1,4 @@
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { rowAt, rowCount } from "@platform/list";
 import type { TypeContents } from "@program/types/type-contents";
 import { Circles } from "@base/order/circles";
@@ -61,8 +61,8 @@ export class Boxes {
 // Use the same in-place edges as boxing. A loan field is already a pointer.
 export function needsClone(program: Program, selection: Selection, places: Graph, boxes: Boxes): Uint32Vector {
     let marks = zeros(program.types.count());
-    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-        const row = rowAt(selection.demand, i);
+    for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+        const row = rowAt(selection.facts.demand, i);
         const type = row.subject;
         if (!is<Id<TypeRow>>(type) || row.reason !== "Type") {
             continue;

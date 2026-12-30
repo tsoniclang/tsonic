@@ -16,7 +16,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { DeliveryKey } from "@core/storage/key";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { tagged } from "../layout/union.js";
 import {
     kindInterface,
@@ -48,12 +48,12 @@ export class OutputStructs {
         this.types = new IdList<TypeRow>();
         this.known = zeros(program.types.count());
         if (program.main === null) {
-            this.seed(program, selection.entries);
+            this.seed(program, selection.facts.entries);
             this.expand(program);
         }
         this.exposed = this.types.count();
-        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-            const row = rowAt(selection.demand, i);
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const row = rowAt(selection.facts.demand, i);
             const id = row.subject;
             if (is<Id<DeliveryKey>>(id) && row.reason === "Delivery") {
                 this.deliveries.append(id);

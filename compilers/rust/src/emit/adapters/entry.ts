@@ -1,4 +1,4 @@
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { bodyExecutor, executorReference } from "../../layout/driver.js";
 import { internal } from "../../selection/diagnostic.js";
 import { optionalLoan } from "./conversion.js";
@@ -75,7 +75,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         !signature.content.owned() && pointer(forms.program, signature.result, signature.content, forms.layout);
     const waits = instance.form.waits && !instance.form.yields;
     const selection: borrow<Selection> = forms.layout.selection;
-    const body = selection.bodies.instance(entry.instance);
+    const body = selection.facts.bodies.instance(entry.instance);
     const site = siteOf(forms.program, entry.origin);
     if (loan && (instance.form.waits || instance.form.yields)) {
         return internal("the owned suspension result", site);
@@ -159,7 +159,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const boundary = new Boundary(
         output,
         signature.content.mutable(),
-        !instance.form.yields && !waits && selection.failures.body(body),
+        !instance.form.yields && !waits && selection.facts.failures.body(body),
         gate,
         caller,
     );

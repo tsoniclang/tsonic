@@ -161,7 +161,7 @@ function transfers(program: Program, layout: Layout, row: External, type: TypeId
             work.append(input.type);
         }
     }
-    const contents: borrow<TypeContents> = layout.selection.contents;
+    const contents: borrow<TypeContents> = layout.selection.facts.contents;
     let seen = zeros(program.types.count());
     for (let i: uint32 = 0; i < work.count(); i += 1) {
         const next = work.at(i);
@@ -213,10 +213,10 @@ function problem(
 // The provider owns only what the checked fields retain. In particular,
 // a private loan is not an obligation to end the borrowed value.
 function retained(layout: Layout, type: TypeId): boolean {
-    const contents: borrow<TypeContents> = layout.selection.contents;
+    const contents: borrow<TypeContents> = layout.selection.facts.contents;
     for (let i = contents.first(type); i !== 0; i = contents.next(i)) {
         const edge = contents.edge(i);
-        if (edge.owned && layout.selection.endWork(edge.type)) {
+        if (edge.owned && layout.selection.facts.endWork(edge.type)) {
             return true;
         }
     }
@@ -285,7 +285,10 @@ export function checkArguments(
             }
             const part = argument(program, row, bound);
             const issue =
-                bound.actual && part !== null && layout.selection.endWork(part) && transfers(program, layout, row, part)
+                bound.actual &&
+                part !== null &&
+                layout.selection.facts.endWork(part) &&
+                transfers(program, layout, row, part)
                     ? releaseProblem(bound.position)
                     : problem(program, layout, part, bound, bounds);
             if (issue !== null) {

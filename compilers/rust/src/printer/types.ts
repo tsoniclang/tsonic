@@ -1,6 +1,6 @@
 import { queueName } from "./release/header.js";
 import { endCall, endTail, releaseHeader, header } from "./release/header.js";
-import { binding, bindingAttributes, typeSpelling } from "./names.js";
+import { binding, bindingAttributes, origin, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
@@ -15,8 +15,9 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     const source = tree.localName(row.name);
     if (source !== null && source.input) {
         bindingAttributes(out, tree, row.name);
+        origin(out, tree, row.name, true, false);
     }
-    if (tree.mutable(row.name)) {
+    if (!tree.bindings.at(row.name).manual && tree.mutable(row.name)) {
         out.text("mut ");
     }
     out.text(binding(tree, row.name));
@@ -24,15 +25,15 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     printType(out, tree, row.type);
 }
 
-function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32): void {
+function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32, bound: boolean): void {
     if (extent === 0) {
         out.text("tsonic_runtime::Empty<");
-        printType(out, tree, element);
+        renderType(out, tree, element, bound);
         out.text(">");
         return;
     }
     out.text("[");
-    printType(out, tree, element);
+    renderType(out, tree, element, bound);
     out.text("; ");
     out.text(decimal(extent));
     out.text("]");
@@ -46,7 +47,19 @@ export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: bool
     const inner = type.inner;
     const extent = type.extent;
     if (extent !== null && inner !== null) {
-        return arrayType(out, tree, tree.types.at(inner), extent);
+        return arrayType(out, tree, tree.types.at(inner), extent, bound);
+    }
+    if ((type.name === "boxed-object" || type.name === "read-object") && inner !== null) {
+        const box = type.name === "boxed-object";
+        out.text(box ? "::std::boxed::Box<dyn " : "(dyn ");
+        renderType(out, tree, tree.types.at(inner), false);
+        if (type.lifetime) {
+            out.text(bound ? " + 'a" : " + '_");
+        } else if (!box) {
+            out.text(" + 'static");
+        }
+        out.text(box ? ">" : ")");
+        return;
     }
     if (type.name === "once" && inner !== null) {
         out.text("impl FnOnce() -> ");
@@ -75,7 +88,7 @@ export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: bool
         const target = tree.types.at(inner).inner;
         out.text(type.name === "optional-ref" ? "Option<&" : "Option<&'a ");
         if (target !== null) {
-            printType(out, tree, tree.types.at(target));
+            renderType(out, tree, tree.types.at(target), type.name === "optional-bound");
         }
         out.text(">");
         return;
@@ -85,9 +98,10 @@ export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: bool
         return;
     }
     const spelling = out.surface ? published(tree, name) : name;
-    if (bound && type.name === "&") {
+    const address = bound && !type.carriedOnly;
+    if (address && type.name === "&") {
         out.text("&'a");
-    } else if (bound && type.name === "&mut") {
+    } else if (address && type.name === "&mut") {
         out.text("&'a mut");
     } else {
         out.text(spelling);
@@ -271,14 +285,18 @@ function caseCall(out: mut<Writer>, item: ClosureCase): void {
     const entry = item.entry;
     out.text(concat(", Self::", item.name));
     out.text("(environment) => ");
-    if (!entry.form.plain) {
+    const producer = is<TaskStart>(entry.effect);
+    if (!entry.form.plain || producer) {
         openCall(out, entry.effect);
     }
     out.text(entry.path);
     out.text(entry.form.consumes && !item.local ? "(*environment" : "(environment");
     adapterArguments(out, entry, true);
-    if (!entry.form.plain) {
+    if (!entry.form.plain || producer) {
         closeCall(out, entry.effect);
+        if (entry.form.plain) {
+            out.text('.expect("fresh task cannot fail before admission")');
+        }
     }
 }
 
@@ -485,11 +503,12 @@ function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): 
 }
 
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    const path = concat("crate::tsonic_types::", row.name);
+    if (!tree.usage.names(path) && !tree.usage.constructs(path) && !tree.usage.invokes(path)) {
+        return;
+    }
     if (!row.form.pointer) {
         return storedArrow(out, tree, row);
-    }
-    if (tree.usage.privateTypes && !tree.usage.names(concat("crate::tsonic_types::", row.name))) {
-        return;
     }
     typeSpelling(out, row.name);
     out.text("pub type ");
@@ -501,19 +520,22 @@ export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
 
 export function functionItem(out: mut<Writer>, row: FunctionValue): void {
     const effect = row.effect;
-    const direct = row.form.plain || (is<boolean>(effect) && effect);
+    const direct = is<boolean>(effect) && (row.form.plain || effect);
     if (direct && row.arity.accepted === row.arity.forwarded) {
         return out.text(row.path);
     }
     adapterInputs(out, row);
     if (!direct) {
-        out.text("Ok(");
+        openCall(out, effect);
     }
     out.text(row.path);
     out.text("(");
     adapterArguments(out, row, false);
     if (!direct) {
-        out.text(")");
+        closeCall(out, effect);
+        if (row.form.plain) {
+            out.text('.expect("fresh task cannot fail before admission")');
+        }
     }
 }
 
@@ -558,17 +580,8 @@ export function published(tree: Tree, name: string): string {
     for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
         const row = tree.publicNames.row(i);
         const path = concat("crate::tsonic_types::", row.target);
-        if (name === concat("::std::boxed::Box<dyn ", concat(path, ">"))) {
-            return concat("::std::boxed::Box<dyn crate::types::", concat(row.name, ">"));
-        }
         if (name === path) {
             return concat("crate::types::", row.name);
-        }
-        if (name === concat("dyn ", path)) {
-            return concat("dyn crate::types::", row.name);
-        }
-        if (name === concat("(dyn ", concat(path, " + 'static)"))) {
-            return concat("(dyn crate::types::", concat(row.name, " + 'static)"));
         }
     }
     return name;

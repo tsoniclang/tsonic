@@ -13,7 +13,8 @@ function string(text) {
 function literal(value, type) {
     const loan = type.match(/^&(?:'a )?(mut )? *(.*)$/);
     if (loan) {
-        return "&" + (loan[1] ?? "") + literal(value, loan[2]);
+        const inner = literal(value, loan[2]);
+        return "&" + (loan[1] ?? "") + (loan[2] === "f32" ? "(" + inner + ")" : inner);
     }
     if (type === "tsonic_runtime::Text") {
         return "tsonic_runtime::Text::literal(" + string(value) + ")";
@@ -50,7 +51,10 @@ function literal(value, type) {
                 : Object.is(number, -0)
                   ? "-0.0f64"
                   : String(number) + "f64";
-        return type.startsWith("f") ? "(" + source + " as " + type + ")" : type + "::from(" + source + ")";
+        if (type === "f64") {
+            return source;
+        }
+        return type === "f32" ? source + " as f32" : type + "::from(" + source + ")";
     }
     throw new Error("No Rust test input for " + type);
 }
@@ -98,7 +102,7 @@ function input(project, locals, value, type) {
     const borrowed = type.match(/^tsonic_runtime::Borrowed<'_, (.+)>$/);
     if (borrowed) {
         const inner = input(project, locals, value, borrowed[1]);
-        return "unsafe { tsonic_runtime::Borrowed::bind(" + inner + ") }";
+        return "tsonic_runtime::Borrowed::bind(" + inner + ")";
     }
     if (type.startsWith("Option<")) {
         if (value === null) {
@@ -106,22 +110,23 @@ function input(project, locals, value, type) {
         }
         return "Some(" + input(project, locals, value, type.slice(7, -1)) + ")";
     }
-    const arms = project.files.flatMap(file => file.variants).filter(row => row.owner === type);
+    const owner = type.replace(/<'_>$/, "");
+    const arms = project.files.flatMap(file => file.variants).filter(row => row.owner === owner);
     if (arms.length === 0) {
         return literal(value, type);
     }
-    const matches = arms.filter(row => compatible(value, row.payload.replace(/^core::ptr::NonNull<(.+)>$/, "$1")));
+    const matches = arms.filter(row => compatible(value, row.payload.replace(/^&\s*/, "")));
     assert.equal(matches.length, 1, "Ambiguous or missing input arm in " + type);
     const [arm] = matches;
-    const loan = arm.payload.match(/^core::ptr::NonNull<(.+)>$/);
+    const loan = arm.payload.match(/^&\s*(.+)$/);
     let payload = literal(value, loan ? loan[1] : arm.payload);
     if (loan) {
         // The provider outlives both the invocation and the result observation.
         const name = "provider_" + locals.length;
         locals.push("let " + name + " = " + payload + ";");
-        payload = "core::ptr::NonNull::from(&" + name + ")";
+        payload = "&" + name;
     }
-    return type + "::" + arm.name + "(" + payload + ")";
+    return owner + "::" + arm.name + "(" + payload + ")";
 }
 
 export function invocation(project, call) {
@@ -136,7 +141,7 @@ export function invocation(project, call) {
     const run = "crate::" + entry.symbol + "(" + inputs.join(", ") + ")";
     const result = entry.fails ? run : "Ok(" + run + ")";
     const task = entry.fails ? run + "?" : run;
-    const handle = entry.task ? "unsafe { " + task + ".transfer() }" : task;
+    const handle = entry.task ? task + ".transfer()" : task;
     const waits = entry.task || entry.waits;
     const action = waits
         ? "use tsonic_runtime::task::Delivery::*; match " +

@@ -115,9 +115,9 @@ function compile(group, selected) {
     const options = api.createOptions();
     const platform = collect(source, options);
     const result = api.checkSource(source);
-    assert.ok(result.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    assert.ok(result.assembly, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
     const names = [];
-    api.programEntries(result.program).forEach((entry, index) => {
+    api.programEntries(result.assembly.program).forEach((entry, index) => {
         names.push(entry.name);
         if (selected.includes(entry.name)) {
             api.selectEntry(options, index);
@@ -126,14 +126,14 @@ function compile(group, selected) {
     assert.deepEqual(names.sort(), Object.keys(pairs[group]).sort());
     if (group === "waits" && selected.some(name => turns[name] > 0)) {
         const tick = api
-            .externals(result.program)
+            .externals(result.assembly.program)
             .findIndex(site => site.instance === "app" && site.source === "clock.ts" && site.name === "tick");
         assert.notEqual(tick, -1);
-        api.linkApplication(options, result.program, tick, "crate::clock::tick");
+        api.linkApplication(options, result.assembly.program, tick, "crate::clock::tick");
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", "failure", null, "safe");
     }
-    const emitted = emitClient(result.program, options);
+    const emitted = emitClient(result.assembly, options);
     assert.equal(emitted.diagnostic, null, JSON.stringify(emitted.diagnostic));
     if (group === "waits") {
         const root = emitted.project.files.find(file => file.path === "lib.rs");

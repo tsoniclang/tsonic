@@ -1,0 +1,183 @@
+/** [lld]
+ * Owns: The native routine, current block and named joins under construction.
+ * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
+ */
+
+import type { ImplicitlyCopyable } from "@platform/core";
+import type { Source } from "./source.js";
+import { design } from "../../../design.js";
+import { type LoopHead } from "../../tree/statement.js";
+import { IdList } from "@base/identity/list";
+import { Uint32Vector } from "@base/identity/uint32-vector";
+import { PairIndex } from "@base/identity/pair-index";
+
+import { Binding } from "../../tree/binding.js";
+import type { Type } from "../../tree/type.js";
+import type { FinalizeAt, Guard } from "@program/targets/control/events";
+import type { ClosureId } from "@core/storage/key";
+import type { BindingRef, ExpressionRef, Point, ScopeRef, StatementRef } from "@core/bodies/structure";
+import type { mut, owned, uint32 } from "@platform/core";
+import type { List } from "@platform/list";
+import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Emission, SelectedBody } from "@program/targets/control/bodies";
+
+import type { Block } from "../../tree/block.js";
+import type { Resume, Statement } from "../../tree/statement.js";
+import type { Home } from "./bindings.js";
+import type { Tree } from "../../tree/tree.js";
+import { Id } from "@base/identity/id";
+import type { Expression } from "../../tree/expression.js";
+
+/** [lld] A native expression in this Rust tree. */
+export type ExpressionId = Id<Expression>;
+
+/** [lld] One Rust continuation with the finalizer that consumes its optional payload. */
+export class FinalizerRoute implements ImplicitlyCopyable {
+    readonly entry: FinalizeAt;
+    readonly resume: Resume;
+    /** [lld] The precise normal resumption point, if there is one. */
+    readonly after: Point | null;
+    /** [lld] The error continues directly out of this routine. */
+    readonly raises: boolean;
+    constructor(entry: FinalizeAt, resume: Resume, after: Point | null, raises: boolean) {
+        design();
+    }
+}
+
+/** [lld] Writer state for one Rust routine, independent of the runtime frame choice. */
+export class Frame {
+    /** [lld] Shared boundary for ending caller loans. Null when no split is needed or the cut was consumed. */
+    boundary: StatementRef | Point | null;
+    /** [lld] Native statements already run before the task's first possible suspension. */
+    prefix: Block | null;
+    /** [lld] A Finish was emitted before the supplied boundary. */
+    prefixExits: boolean;
+
+    /** [lld] At a matching boundary hand over the preceding statements to the caller and continue in the future. */
+    cross(this: mut<Frame>, at: StatementRef | Point): void {
+        design();
+    }
+
+    /** [lld] Complete the operand before a selected point. A child requiring an address inside the future stays there. */
+    crossValue(this: mut<Frame>, at: Point | null, value: ExpressionId, inPlace: boolean): ExpressionId {
+        design();
+    }
+
+    /** [lld] Independent record required before this routine can be sealed. */
+    emission: Emission;
+    /** [lld] Output tree of the selected module. */
+    tree: mut<Tree, tree>;
+    /** [lld] Stamp of the selected binding table. */
+    readonly owner: uint32;
+    /** [lld] Preselected representation in binding order. This writer state is used even when no native activation is emitted. */
+    readonly storage: List<Home>;
+    /** [lld] Selected waiting and closing context for this native arm. */
+    context: FinalizeAt | null;
+    /** [lld] Keep the full pending tuple for any selector emitted inside the current finalizer. */
+    usesPending: boolean;
+    /** [lld] A finalizer is still executing its body. After this, Resume binds its own payload. */
+    insideFinalizer: boolean;
+    /** [lld] The current native path has assembled the selected constructor receiver. */
+    assembled: boolean;
+    /** [lld] Stack of guard snapshots by entry and native binding. */
+    sample: PairIndex;
+    /** [lld] Finalizer labels and continuations in registration order. */
+    routes: List<FinalizerRoute>;
+    /** [lld] Enter one loop in this routine. Its direct form accepts an unlabelled continue. */
+    openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
+        design();
+    }
+    /** [lld] Finish one loop with the labels referenced while constructing its body. */
+    closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
+        design();
+    }
+    /** [lld] Receiver for the selected capture environment. */
+    environment: Id<Binding> | null;
+    /** [lld] Contiguous native names and unsealed output, partitioned by lexical block. */
+    readonly first: uint32;
+    /** [lld] Bind a direct closure to its initializer and native local at declaration. */
+    bindDirect(this: mut<Frame>, home: BindingRef, value: ExpressionRef, target: ClosureId): void {
+        design();
+    }
+    /** [lld] Use the capture record as the native initializer for this direct binding. */
+    directRecord(value: ExpressionRef): boolean {
+        design();
+    }
+    /** [lld] Name the closure item bound to this local, if it has a direct representation. */
+    directTarget(home: BindingRef): ClosureId | null {
+        design();
+    }
+    /** [lld] Query the body-local index of scopes that own at least one binding with a declaration. */
+    binds(scope: ScopeRef): boolean {
+        design();
+    }
+    /** [lld] Native local identifier for a stamped binding. */
+    name(id: BindingRef): Id<Binding> {
+        design();
+    }
+    /** [lld] Append a typed Rust expression. */
+    expression(this: mut<Frame>, value: Expression): ExpressionId {
+        design();
+    }
+    /** [lld] One boolean home per projected guard. */
+    flag(this: mut<Frame>, guard: Guard): Id<Binding> {
+        design();
+    }
+    /** [lld] Request the selected type only for a printed declaration, parameter or field. Inferred locals do not name a type. */
+    type(this: mut<Frame>, page: Source, id: BindingRef): Type {
+        design();
+    }
+
+    /** [lld] Begin an empty root block and reserve names for shared cleanup and resume joins. */
+    constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
+        design();
+    }
+    /** [lld] Append to the current native block without moving child effects to the parent. */
+    statement(this: mut<Frame>, value: owned<Statement>): void {
+        design();
+    }
+    /** [lld] Allocate or read the native home. Keep authored spelling and case, quoting reserved words. */
+    local(this: mut<Frame>, id: BindingRef): ExpressionId {
+        design();
+    }
+    /** [lld] Start a conditional result in the current expression. Nested choices share one declaration boundary. */
+    openChoice(this: mut<Frame>): void {
+        design();
+    }
+    /** [lld] Whether the anonymous save received a native occupancy slot for this choice. */
+    guardedSave(id: BindingRef): boolean {
+        design();
+    }
+    /** [lld] Reserve a plain declaration or empty occupancy slot outside the choice and assign it at the selected arm's save. Use a direct binding outside choices. */
+    saveOwner(this: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): void {
+        design();
+    }
+    /** [lld] Emit the reserved declarations into the consuming block when leaving the outermost choice. */
+    closeChoice(this: mut<Frame>): void {
+        design();
+    }
+    /** [lld] Save the enclosing block while emitting a conditional child. */
+    begin(this: mut<Frame>): void {
+        design();
+    }
+    /** [lld] Seal the current native block and restore the enclosing block. */
+    end(this: mut<Frame>): Block {
+        design();
+    }
+    /** [lld] Look up a native part already reserved during construction without creating a home. */
+    existingPart(id: BindingRef, index: uint32): Id<Binding> | null {
+        design();
+    }
+    /** [lld] Name a separately initialized receiver member. */
+    part(this: mut<Frame>, id: BindingRef, index: uint32): Id<Binding> {
+        design();
+    }
+    /** [lld] Reserve a native temporary. */
+    fresh(this: mut<Frame>): Id<Binding> {
+        design();
+    }
+    /** [lld] Register or reuse the catch home by body key. A catch without a source name receives a native temporary. */
+    handler(this: mut<Frame>, index: uint32, error: BindingRef | null): Id<Binding> {
+        design();
+    }
+}

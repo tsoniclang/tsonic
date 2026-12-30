@@ -1,0 +1,654 @@
+import { Type } from "../../tree/type.js";
+import { smallLiteral } from "../../tree/literal.js";
+import { PendingPart, Excluded } from "../../tree/expression.js";
+import { Match, MatchArm } from "../../tree/statement.js";
+import { type Signal, writtenSignal, impossibleSignal, nativeSignal } from "@program/targets/control/bodies";
+import { returningReceiver, written } from "../frame/events.js";
+import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
+import { type borrow } from "@platform/core";
+import { kindVoid } from "@types/domains/domains";
+import {
+    Sequence,
+    ReturnValue,
+    ThrowValue,
+    BreakLoop,
+    ContinueLoop,
+    CloseBody,
+    Evaluate,
+    type StatementKind,
+} from "@core/bodies/statements";
+import { type ScopeRef, type StatementRef } from "@core/bodies/structure";
+import { type ExpressionKind, Call, Read, Literal } from "@core/bodies/expressions";
+import { type Invocation } from "@program/targets/control/bodies";
+import {
+    type EntryKey,
+    type Event,
+    type ItemDelivery,
+    Suspension,
+    Impossible,
+    ContinueHere,
+    type Outcome,
+    type Use,
+    Path,
+} from "@program/targets/control/events";
+import { type End, type GeneralRef, OrderedStart, Ordered, EndValue } from "@program/targets/control/cleanup";
+import { Id } from "@base/identity/id";
+import { PairIndex } from "@base/identity/pair-index";
+import { IdList } from "@base/identity/list";
+import { Builtin, Dispatch, Indirect, Invoke, type Expression } from "../../tree/expression.js";
+import { UnitChain } from "../../tree/statement.js";
+import { rawCall } from "../expressions/calls.js";
+import { location } from "../expressions/places.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
+import { appendRow } from "@platform/list";
+import { FinalizerRoute } from "../frame/frame.js";
+import type { ExpressionId } from "../frame/frame.js";
+import type { CleanupInput } from "../cleanup/entries.js";
+import type { Source } from "../frame/source.js";
+import { is, Error, type uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import { Point, samePoint } from "@core/bodies/structure";
+import { ConstructorBody, SequenceBody, AsyncSequence, Task } from "@program/targets/control/bodies";
+import {
+    BreakTo,
+    ContinueAt,
+    ReturnResult,
+    Raise,
+    Closing,
+    CatchAt,
+    FinalizeAt,
+    Finish,
+    Normal,
+} from "@program/targets/control/events";
+import {
+    Evaluate as EvaluateValue,
+    Return,
+    Finish as Complete,
+    Pause,
+    Resume,
+    exitLoop,
+    nextIteration,
+    CatchError,
+    Hold,
+} from "../../tree/statement.js";
+import { Arrive } from "@program/targets/control/cleanup";
+import { assembleReceiver } from "../expressions/construction.js";
+import { enterCleanup, entryBlock, RangeCall } from "../cleanup/entries.js";
+
+import type { mut } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { Departure, Pending, Arrival } from "@program/targets/control/events";
+
+export function directFinish(page: Source, exit: Departure): boolean {
+    return is<Finish>(exit.arrival) && rowCount(exit.continuation) === 0 && unchanged(page, exit);
+}
+
+export function unchanged(page: Source, exit: Departure): boolean {
+    return is<Arrive>(page.cleanup.first(exit.entry));
+}
+
+export function depart(
+    frame: mut<Frame>,
+    page: Source,
+    exit: Departure,
+    result: ExpressionId | null,
+    input: CleanupInput,
+): void {
+    const payload = exit.pending.payload;
+    let saved = result;
+    const form = page.body.form;
+    if (saved === null && is<ConstructorBody>(form) && is<ReturnResult>(exit.pending.reason)) {
+        const receiver = frame.name(form.receiver);
+        saved = frame.tree.receiverUse(receiver, true, false);
+    }
+    const direct = directFinish(page, exit);
+    if (
+        !direct &&
+        payload !== null &&
+        saved !== null &&
+        !is<Raise>(exit.pending.reason) &&
+        !returningReceiver(page.body, exit.pending)
+    ) {
+        const target = frame.name(payload);
+        frame.statement(new Hold(target, saved));
+        saved = null;
+    }
+    enterCleanup(frame, page, exit, input);
+    finishInterval(frame, page, exit, saved);
+}
+
+export function arrive(
+    frame: mut<Frame>,
+    page: Source,
+    arrival: Arrival,
+    pending: Pending,
+    result: ExpressionId | null,
+): void {
+    const reason = pending.reason;
+    if (is<CatchAt>(arrival)) {
+        const error = arrival.error;
+        const target = frame.handler(arrival.handler.position, error);
+        frame.statement(new CatchError(target));
+        return;
+    }
+    if (is<FinalizeAt>(arrival)) {
+        throw new Error("Missing Rust finalizer continuation");
+    }
+    if (is<BreakTo>(reason)) {
+        frame.statement(exitLoop(reason.loop.position));
+        return;
+    }
+    if (is<ContinueAt>(reason)) {
+        frame.statement(nextIteration(reason.loop.position));
+        return;
+    }
+    if (is<Point>(arrival)) {
+        return;
+    }
+    const payload = pending.payload;
+    const error = is<Raise>(reason) || (is<Closing>(reason) && payload !== null);
+    const value = error ? null : result !== null || payload === null ? result : frame.local(payload);
+    const form = page.body.form;
+    if (is<SequenceBody | AsyncSequence | Task>(form)) {
+        frame.statement(new Complete(value, error, is<Closing>(reason)));
+        return;
+    }
+    if (is<ReturnResult | Raise | Closing>(reason) || is<Finish>(arrival)) {
+        frame.statement(new Return(value, !error && page.body.signature.fails, error));
+    }
+}
+
+export function finishInterval(frame: mut<Frame>, page: Source, exit: Departure, result: ExpressionId | null): void {
+    if (is<FinalizeAt>(exit.arrival)) {
+        continueAt(frame, page, exit, exit.arrival, 0);
+    } else {
+        arrive(frame, page, exit.arrival, exit.pending, result);
+    }
+}
+
+function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: Arrival, next: uint32): void {
+    if (!is<FinalizeAt>(arrival)) {
+        arrive(frame, page, arrival, exit.pending, null);
+        return;
+    }
+    const label = arrival.body.position;
+    const source = exit.pending.payload;
+    const reason = exit.pending.reason;
+    const failed = is<Raise>(reason) || (is<Closing>(reason) && source !== null);
+    const payload =
+        is<ReturnResult>(reason) && source !== null && !returningReceiver(page.body, exit.pending)
+            ? frame.name(source)
+            : null;
+    frame.begin();
+    if (next < rowCount(exit.continuation)) {
+        continueAt(frame, page, exit, rowAt(exit.continuation, next), next + 1);
+    }
+    const continuation = frame.end();
+    const index = rowCount(frame.routes);
+    const resume = new Resume(index, continuation, failed, payload);
+    const last = next + 1 === rowCount(exit.continuation) ? rowAt(exit.continuation, next) : null;
+    const after = is<Normal>(exit.pending.reason) && is<Point>(last) ? last : null;
+    appendRow(frame.routes, new FinalizerRoute(arrival, resume, after, is<Raise>(reason) && is<Finish>(last)));
+    frame.statement(new Pause(label, index, failed, payload));
+}
+
+// The function result can be unit even when distinct owners reach the same
+// finalizer. Group only the native return carries registered for this label.
+export function payloadCount(frame: mut<Frame>, page: Source, finalizer: StatementRef, first: uint32): uint32 {
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(finalizer).kind;
+    if (!is<Sequence>(node)) {
+        throw new Error("Expected a finalizer sequence");
+    }
+    const enter = eventAt(page.body, node.enter);
+    let kinds = new PairIndex();
+    const start = frame.tree.pendingVariants.count();
+    for (let i: uint32 = first; i < rowCount(frame.routes); i += 1) {
+        const route = rowAt(frame.routes, i);
+        const name = route.resume.payload;
+        if (route.entry.body.position !== finalizer.position || name === null) {
+            continue;
+        }
+        const waiting = enter.at(route.entry.context);
+        const pending = rowAt(waiting.context.waiting, 0).pending;
+        const source = pending.payload;
+        if (source === null) {
+            throw new Error("Expected a pending return value");
+        }
+        const mode: uint32 = pending.mode.mutable() ? 2 : pending.mode.read() ? 1 : 0;
+        const next = kinds.count();
+        const key = kinds.insert(page.body.binding(source).type.position, mode, next);
+        frame.tree.pendingVariants.insert(finalizer.position, name.position, key === null ? next : key);
+    }
+    if (kinds.count() === 1) {
+        while (frame.tree.pendingVariants.count() > start) {
+            frame.tree.pendingVariants.pop();
+        }
+    }
+    return kinds.count();
+}
+
+// Compare the effective entry within the selected scope. Empty links can
+// separate the call site from the shared ordered end.
+function terminalEnd(page: Source, node: Sequence, exit: Departure): boolean {
+    if (!is<Finish>(exit.arrival) || rowCount(exit.continuation) !== 0) {
+        return false;
+    }
+    return lastEnd(page, node.scope, exit.entry, false);
+}
+
+export function lastEnd(page: Source, scope: ScopeRef, first: EntryKey, closing: boolean): boolean {
+    const key = page.cleanup.first(first);
+    if (is<Arrive>(key)) {
+        return false;
+    }
+    const entry = rowAt(page.cleanup.entries, key.position);
+    if (rowCount(entry.changes) !== 0 || rowCount(entry.sample) !== 0 || entry.install !== null) {
+        return false;
+    }
+    const start = entry.start;
+    const next = entry.success;
+    const selectedScope = entry.scope;
+    if (
+        !is<OrderedStart>(start) ||
+        !is<Arrive>(next) ||
+        selectedScope === null ||
+        selectedScope.position !== scope.position ||
+        selectedScope.owner.serial !== scope.owner.serial
+    ) {
+        return false;
+    }
+    const region = rowAt(page.cleanup.regions, scope.position);
+    if (region === null) {
+        return false;
+    }
+    const order: borrow<Ordered | GeneralRef> = region.form;
+    if (!is<Ordered>(order) || start.index + 1 !== rowCount(order.ends)) {
+        return false;
+    }
+    const action = rowAt(order.ends, start.index);
+    const failed: borrow<Departure | null> = entry.onFailure;
+    return (
+        action.fails &&
+        action.condition === null &&
+        rowCount(action.before) === 0 &&
+        is<EndValue>(action.work) &&
+        failed !== null &&
+        (closing
+            ? is<Closing>(failed.pending.reason) && failed.pending.payload !== null
+            : is<Raise>(failed.pending.reason)) &&
+        directFinish(page, failed)
+    );
+}
+
+export function inlineInput(frame: Frame, page: Source, use: Use): boolean {
+    const conversion = use.convert;
+    if (
+        use.save !== null ||
+        (conversion !== null && !continues(frame, page, eventAt(page.body, conversion))) ||
+        !continues(frame, page, eventAt(page.body, use.observe)) ||
+        !continues(frame, page, eventAt(page.body, use.handoff))
+    ) {
+        return false;
+    }
+    const leaf: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    return is<Read | Literal>(leaf);
+}
+
+function unitCall(frame: Frame, page: Source, node: Sequence, id: StatementRef): boolean {
+    const statement: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    if (!is<Evaluate<Use>>(statement) || statement.value.save !== null) {
+        return false;
+    }
+    const source = page.body.expression(statement.value.expression);
+    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    if (
+        !is<Call<Use, Invocation>>(call) ||
+        !call.target.fails ||
+        !page.program.types.kind(source.type).same(kindVoid)
+    ) {
+        return false;
+    }
+    if (
+        !continues(frame, page, eventAt(page.body, call.handoff)) ||
+        !continues(frame, page, eventAt(page.body, statement.value.observe)) ||
+        !continues(frame, page, eventAt(page.body, statement.value.handoff))
+    ) {
+        return false;
+    }
+    const callee: borrow<Use | null> = call.callee;
+    const receiver: borrow<Use | null> = call.receiver;
+    if (
+        (callee !== null && !inlineInput(frame, page, callee)) ||
+        (receiver !== null && !inlineInput(frame, page, receiver))
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
+        if (!inlineInput(frame, page, rowAt(call.inputs, i))) {
+            return false;
+        }
+    }
+    const invokeAt = eventAt(page.body, call.invoke);
+    if (!invokeAt.reachable || !continues(frame, page, invokeAt)) {
+        return false;
+    }
+    const failed: borrow<Outcome | null> = outcomesAt(page.body, invokeAt, frame.context).failed;
+    return is<Path>(failed) && is<Raise>(failed.transfer.pending.reason) && terminalEnd(page, node, failed.transfer);
+}
+
+export function chainStart(frame: Frame, page: Source, node: Sequence): uint32 {
+    let first = rowCount(node.children);
+    if (
+        !page.body.signature.fails ||
+        is<ConstructorBody | Task | SequenceBody | AsyncSequence>(page.body.form) ||
+        !page.program.types.kind(page.body.signature.result.type).same(kindVoid)
+    ) {
+        return first;
+    }
+    const event = eventAt(page.body, node.fallthrough);
+    if (!event.reachable || !continues(frame, page, event)) {
+        return first;
+    }
+    const left: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
+    if (!is<Path>(left) || left.transfer.pending.payload !== null || !terminalEnd(page, node, left.transfer)) {
+        return first;
+    }
+    while (first > 0 && unitCall(frame, page, node, rowAt(node.children, first - 1))) {
+        first -= 1;
+    }
+    return first;
+}
+
+export function writeChain(frame: mut<Frame>, page: Source, node: Sequence, first: uint32): void {
+    let calls = new IdList<Expression>();
+    for (let i = first; i < rowCount(node.children); i += 1) {
+        const id = rowAt(node.children, i);
+        const statement: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+        if (!is<Evaluate<Use>>(statement)) {
+            throw new Error("Missing unit statement");
+        }
+        const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
+            statement.value.expression,
+        ).kind;
+        if (!is<Call<Use, Invocation>>(call)) {
+            throw new Error("Missing unit call");
+        }
+        const result = rawCall(frame, page, call, false);
+        if (result === null) {
+            throw new Error("Missing unit invocation");
+        }
+        calls.append(result);
+        const invoke = eventAt(page.body, call.invoke);
+        const answers = outcomesAt(page.body, invoke, frame.context);
+        written(frame, page, invoke, signalCompleted, answers.completed);
+        written(frame, page, invoke, signalFailed, answers.failed);
+    }
+    const region = rowAt(page.cleanup.regions, node.scope.position);
+    if (region === null) {
+        throw new Error("Missing release region");
+    }
+    const order: borrow<Ordered | GeneralRef> = region.form;
+    if (!is<Ordered>(order)) {
+        throw new Error("Missing ordered end");
+    }
+    const end: borrow<End> = rowAt(order.ends, rowCount(order.ends) - 1).work;
+    if (!is<EndValue>(end)) {
+        throw new Error("Missing common release");
+    }
+    const owner = location(frame, page, end.value);
+    const run = frame.tree.expressions.run(calls);
+    const name = frame.fresh();
+    frame.statement(new UnitChain(name, run, owner, page.layout.releaseExecutor(end.type) !== null));
+    const last = eventAt(page.body, node.fallthrough);
+    const answers = outcomesAt(page.body, last, frame.context);
+    written(frame, page, last, signalLeft, answers.left);
+}
+
+export function proceed(frame: mut<Frame>, page: Source, at: Point): void {
+    const event = eventAt(page.body, at);
+    if (!event.reachable) {
+        return;
+    }
+    const answers = outcomesAt(page.body, event, frame.context);
+    if (answers.completesReceiver) {
+        assembleReceiver(frame, page, answers.conditionalReceiver);
+    }
+    const outcome: borrow<Outcome | null> = answers.completed;
+    written(frame, page, event, signalCompleted, outcome);
+    if (is<Path>(outcome)) {
+        depart(frame, page, outcome.transfer, null, null);
+    }
+}
+
+export function continues(frame: Frame, page: Source, event: Event): boolean {
+    if (!event.reachable) {
+        return true;
+    }
+    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).completed;
+    return !is<Path>(outcome) || (is<Point>(outcome.transfer.arrival) && unchanged(page, outcome.transfer));
+}
+
+function returnsCall(frame: Frame, page: Source, id: StatementRef, value: ExpressionId): boolean {
+    const native = frame.tree.expressions.at(value);
+    if (is<Builtin>(native) ? !native.propagate : !is<Dispatch | Indirect | Invoke>(native) || native.fails !== true) {
+        return false;
+    }
+    if (!page.body.signature.fails || is<SequenceBody | AsyncSequence | Task>(page.body.form)) {
+        return false;
+    }
+    const statement: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    if (!is<ReturnValue<Use>>(statement)) {
+        return false;
+    }
+    const input: borrow<Use | null> = statement.value;
+    if (input === null || input.save !== null) {
+        return false;
+    }
+    const source = page.body.expression(input.expression);
+    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    if (!is<Call<Use, Invocation>>(call) || !call.target.fails || !source.type.same(page.body.signature.result.type)) {
+        return false;
+    }
+    const event = eventAt(page.body, call.invoke);
+    const failed: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
+    return is<Path>(failed) && is<Raise>(failed.transfer.pending.reason) && directFinish(page, failed.transfer);
+}
+
+export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: ExpressionId | null): void {
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    let install: Point | null = null;
+    let at: Point;
+    if (is<ReturnValue<Use>>(node)) {
+        install = node.install;
+        at = node.leave;
+    } else if (is<ThrowValue<Use>>(node)) {
+        at = node.leave;
+    } else if (is<BreakLoop>(node)) {
+        at = node.leave;
+    } else if (is<ContinueLoop>(node)) {
+        at = node.leave;
+    } else if (is<CloseBody>(node)) {
+        at = node.leave;
+    } else {
+        throw new Error("Missing Rust departure");
+    }
+    const event = eventAt(page.body, at);
+    if (!event.reachable) {
+        if (value !== null) {
+            frame.statement(new EvaluateValue(value));
+        }
+        return;
+    }
+    const answers = outcomesAt(page.body, event, frame.context);
+    const exit: borrow<Outcome | null> = answers.left;
+    if (!is<Path>(exit)) {
+        written(frame, page, event, signalLeft, exit);
+        if (value !== null) {
+            frame.statement(new EvaluateValue(value));
+        }
+        return;
+    }
+    if (install !== null && continues(frame, page, eventAt(page.body, install))) {
+        proceed(frame, page, install);
+    } else if (install !== null) {
+        const payload = exit.transfer.pending.payload;
+        if (value !== null && payload !== null && !returningReceiver(page.body, exit.transfer.pending)) {
+            const name = frame.name(payload);
+            frame.statement(new Hold(name, value));
+            proceed(frame, page, install);
+            if (splitSignal(frame, page, event, signalLeft, null)) {
+                return;
+            }
+            written(frame, page, event, signalLeft, exit);
+            enterCleanup(frame, page, exit.transfer, null);
+            finishInterval(frame, page, exit.transfer, null);
+            return;
+        }
+        proceed(frame, page, install);
+    }
+    if (splitSignal(frame, page, event, signalLeft, value)) {
+        return;
+    }
+    written(frame, page, event, signalLeft, exit);
+    if (value !== null && directFinish(page, exit.transfer) && returnsCall(frame, page, id, value)) {
+        let result = new Return(value, false, false);
+        result.direct = true;
+        frame.statement(result);
+        return;
+    }
+    depart(frame, page, exit.transfer, value, null);
+}
+
+export function splitSignal(
+    frame: mut<Frame>,
+    page: Source,
+    event: Event,
+    signal: Signal,
+    input: CleanupInput | Suspension | ExpressionId,
+): boolean {
+    const active = frame.context;
+    if (active === null || !frame.insideFinalizer) {
+        return false;
+    }
+    const groups = page.cleanup.nativeGroups(event);
+    if (rowCount(groups) < 2) {
+        return false;
+    }
+    frame.usesPending = true;
+    let returned: ExpressionId | null = null;
+    if (is<Id<Expression>>(input)) {
+        const name = frame.fresh();
+        frame.statement(new Hold(name, input));
+        returned = frame.tree.read(name);
+    }
+    let arms = new IdList<MatchArm>();
+    const limit = rowCount(frame.routes);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        let keys = new IdList<Expression>();
+        for (let j: uint32 = 0; j < rowCount(group.indices); j += 1) {
+            const row = event.at(rowAt(group.indices, j));
+            const entry = rowAt(row.context.waiting, 0).entry;
+            for (let k: uint32 = 0; k < limit; k += 1) {
+                const route = rowAt(frame.routes, k);
+                if (route.entry.body.position === active.body.position && route.entry.context === entry) {
+                    const number = route.resume.number;
+                    const key = smallLiteral(new Type("u32", null, null, null), number);
+                    keys.append(frame.expression(key));
+                }
+            }
+        }
+        if (keys.count() === 0) {
+            continue;
+        }
+        const selected = event.at(group.representative);
+        frame.context = new FinalizeAt(active.body, rowAt(selected.context.waiting, 0).entry);
+        frame.begin();
+        if (signal.replacing()) {
+            const replacement = selected.replacement;
+            if (replacement === null || is<Suspension | Id<Expression>>(input)) {
+                throw new Error("Missing waiting replacement");
+            }
+            if (is<RangeCall>(input) && is<Arrive>(page.cleanup.first(replacement))) {
+                frame.statement(new EvaluateValue(input.value));
+                frame.emission.handle(event, group, signal, nativeSignal);
+            } else {
+                entryBlock(frame, page, replacement, input);
+                frame.emission.handle(event, group, signal, writtenSignal);
+            }
+        } else {
+            const outcome: borrow<Outcome | null> = signal.outcome(selected);
+            if (outcome === null) {
+                throw new Error("Missing waiting outcome");
+            }
+            if (is<Path>(outcome)) {
+                if (is<Suspension>(input)) {
+                    const index = samePoint(event.point, input.point)
+                        ? group.representative
+                        : eventAt(page.body, input.point).index(selected.context);
+                    let found = false;
+                    for (let j: uint32 = 0; j < rowCount(input.cases); j += 1) {
+                        const resume = rowAt(input.cases, j);
+                        if (resume.context === index) {
+                            depart(frame, page, outcome.transfer, null, resume.outstanding);
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) {
+                        throw new Error("Missing waiting resumption");
+                    }
+                } else if (is<Id<Expression>>(input)) {
+                    depart(frame, page, outcome.transfer, returned, null);
+                } else {
+                    depart(frame, page, outcome.transfer, null, input);
+                }
+            } else if (is<Impossible>(outcome)) {
+                const excluded = frame.expression(new Excluded());
+                frame.statement(new EvaluateValue(excluded));
+            }
+            frame.emission.handle(
+                event,
+                group,
+                signal,
+                is<Impossible>(outcome) ? impossibleSignal : is<Path>(outcome) ? writtenSignal : nativeSignal,
+            );
+        }
+        const body = frame.end();
+        frame.context = active;
+        const patterns = frame.tree.expressions.run(keys);
+        arms.append(frame.tree.arms.add(new MatchArm(patterns, body)));
+    }
+    frame.begin();
+    const impossible = frame.expression(new Excluded());
+    frame.statement(new EvaluateValue(impossible));
+    const miss = frame.end();
+    const tag = frame.expression(new PendingPart(active.body.position, null));
+    const choices = frame.tree.arms.run(arms);
+    frame.statement(new Match(tag, choices, miss));
+    return true;
+}
+
+export function completes(frame: Frame, page: Source, id: StatementRef): boolean {
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    if (!is<Sequence>(node)) {
+        return true;
+    }
+    const event = eventAt(page.body, node.fallthrough);
+    if (!event.reachable) {
+        return false;
+    }
+    if (event.resumesWaiting) {
+        return true;
+    }
+    const normal: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).completed;
+    return is<ContinueHere>(normal) || (is<Path>(normal) && is<Point>(normal.transfer.arrival));
+}
+
+export function excludesMiss(frame: Frame, page: Source, at: Point | null): boolean {
+    if (at === null) {
+        return false;
+    }
+    const event = eventAt(page.body, at);
+    return event.reachable && is<Impossible>(outcomesAt(page.body, event, frame.context).no);
+}

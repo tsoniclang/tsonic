@@ -16,7 +16,6 @@ import { join as joinPath, relative } from "node:path";
 import { quoted } from "@command/output/json";
 import { forward } from "@command/settings/paths";
 import { createOptions } from "../src/index";
-import type { RustFile } from "../src/project/files";
 import { emitSelected, RustProject } from "../src/project/emission";
 import { RustOptions } from "../src/selection/options";
 import { input } from "../reader/bytes";
@@ -145,7 +144,7 @@ export class Rust implements Target {
         this.reader.files.insert(joinPath(plan.folder, "Cargo.toml"));
         this.reader.files.insert(joinPath(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
         let bindings = new Bindings();
-        let selected = bindings.prepare(this.reader, assembly.program, options, output);
+        let selected = bindings.prepare(this.reader, assembly, options, output);
         if (selected === null || output.failure !== null || output.refusals.len() > 0) {
             return;
         }
@@ -188,7 +187,7 @@ function modules(plan: Plan, sources: string[]): string {
 
 function write(project: RustProject, output: mut<Output>, manifest: string, native: string): void {
     for (let position: uint32 = 0; position < rowCount(project.files); position += 1) {
-        const file: borrow<RustFile> = rowAt(project.files, position);
+        const file = rowAt(project.files, position);
         const root = project.manifest.start ? "main.rs" : "lib.rs";
         if (file.path === root && !native.isEmpty()) {
             output.text(file.path, file.text + "\n" + native + "\n");

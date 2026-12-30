@@ -1,0 +1,77 @@
+/** [lld]
+ * Owns: The struct of a class or a record: fields, what is derived.
+ * Excludes: Inferring source obligations from uses or walking a body.
+ */
+
+import { design } from "../../design.js";
+import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "@platform/core";
+import { type List } from "@platform/list";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+
+export class StructNames {
+    constructor(count: uint32) {
+        design();
+    }
+
+    add(this: mut<StructNames>, type: TypeId, word: string): void {
+        design();
+    }
+
+    name(type: TypeId): string {
+        design();
+    }
+    path(type: TypeId): string {
+        design();
+    }
+}
+
+export function nativeOwner(program: Program, id: TypeId): boolean {
+    design();
+}
+
+export function identity(program: Program, id: TypeId): boolean {
+    design();
+}
+
+export class FieldName implements ImplicitlyCopyable {
+    readonly owner: string;
+    readonly source: string;
+    readonly native: string;
+    readonly storage: string;
+    constructor(owner: string, source: string, native: string, storage: string) {
+        design();
+    }
+}
+
+export function localField(position: uint32): string {
+    design();
+}
+
+export function pointerClass(program: Program, id: TypeId): boolean {
+    design();
+}
+
+export class FieldNames {
+    readonly native: List<FieldName>;
+
+    constructor(count: uint32, native: owned<List<FieldName>>) {
+        design();
+    }
+
+    append(this: mut<FieldNames>, type: TypeId, word: string): void {
+        design();
+    }
+
+    word(type: TypeId, position: uint32): string {
+        design();
+    }
+}
+
+export function nativeField(program: Program, paths: FieldNames, type: TypeId, position: uint32): FieldName | null {
+    design();
+}
+
+export function fieldName(program: Program, names: FieldNames, type: TypeId, position: uint32): string {
+    design();
+}

@@ -1,3 +1,4 @@
+import { type Assembly } from "@program/rows/program";
 import { driverCalls } from "../emit/adapters/driver.js";
 import type { OutputStructs } from "../selection/structs.js";
 import { exposeTypes, Spellings } from "./exposure.js";
@@ -18,15 +19,15 @@ import type { Program } from "@program/rows/program";
 import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
 import { descendingField } from "../emit/releases/step.js";
-import { emitTypes } from "../emit/types/struct.js";
+import { emitArrows, emitTypes } from "../emit/types/struct.js";
 import type { Mark } from "../tree/attribute.js";
 import { resolved } from "../layout/attributes.js";
 import { EntryContext, Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat } from "../platform/format.js";
 import { printModule, requiresBoundary, unicodeModule } from "../printer/module.js";
-import type { Selection } from "@program/targets/selection/selection";
-import { iteratorSites, type Providers, resolveLinks } from "../selection/links.js";
+import type { Selection } from "@program/targets/control/select";
+import { type Providers, resolveLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
 import { filePath, OutputModules, type OutputModule, rootNames } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
@@ -34,7 +35,7 @@ import { entryPoint } from "../emit/adapters/entry.js";
 import { Forms } from "../emit/types/typing.js";
 
 import { Tree } from "../tree/tree.js";
-import { RustFile } from "./files.js";
+import { RustFile } from "../printer/files.js";
 import { RustExport, RustManifest } from "./manifest.js";
 import { startModule } from "./start.js";
 
@@ -66,12 +67,12 @@ function refused(diagnostic: Refusal): RustEmission {
     return new RustEmission(null, diagnostic);
 }
 
-export function emitProject(program: Program, options: RustOptions): RustEmission {
-    let output = selectExports(program, options);
+export function emitProject(assembly: mut<Assembly>, options: RustOptions): RustEmission {
+    let output = selectExports(assembly, options);
     if (is<Refusal>(output)) {
         return refused(output);
     }
-    return emitSelected(program, options, output);
+    return emitSelected(assembly.program, options, output);
 }
 
 export function emitSelected(program: Program, options: RustOptions, output: mut<Selected>): RustEmission {
@@ -90,13 +91,13 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (is<Refusal>(attributes)) {
         return refused(attributes);
     }
-    const aliases = entryNames(program, selection.entries);
+    const aliases = entryNames(program, selection.facts.entries);
     if (!validModulePrefix(options.modulePrefix)) {
         return refused(new Refusal("RUST_LINK", "Invalid private module prefix", null));
     }
     const modules = new OutputModules(program, selection, rootNames(aliases, structs, links), options.modulePrefix);
     const names = itemNames(program, output, modules);
-    const context = new EntryContext(options.test, iteratorSites(links, options.links, providers), move(names));
+    const context = new EntryContext(options.test, move(names));
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
     selectFields(program, layout, structs);
     const bound =
@@ -109,7 +110,6 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (is<Refusal>(types)) {
         return refused(types);
     }
-    recordLazy(layout, types);
     let files = createList<RustFile>();
     let manifest = new RustManifest(program.main !== null, createList<string>(), createList<RustExport>());
     let root = new Tree();
@@ -129,27 +129,30 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         return refused(missing);
     }
     if (structs.exposed !== 0 || structs.sequences.count() !== 0) {
-        manifest.types = exposeTypes(root, program, structs, layout, layout.selection.names);
-    }
-    types.usage.privateTypes = program.main !== null;
-    types.usage.include(root.usage);
-    if (types.items.count() !== 0) {
-        addTypes(root, types, manifest, files);
+        manifest.types = exposeTypes(root, program, structs, layout, layout.selection.facts.names);
     }
     const issue = entriesOf(root, program, layout, manifest, aliases);
     if (issue !== null) {
         return refused(issue);
     }
+    types.usage.include(root.usage);
+    const arrows = emitArrows(types, program, layout, structs);
+    if (arrows !== null) {
+        return refused(arrows);
+    }
+    if (types.items.count() !== 0) {
+        addTypes(root, types, manifest, files);
+    }
     const start = program.main === null ? "lib.rs" : "main.rs";
     appendRow(manifest.files, start);
-    appendRow(files, new RustFile(start, printModule(root, types), "", root, root));
+    appendRow(files, printModule(root, types, start, "", root));
     return new RustEmission(new RustProject(move(files), move(manifest)), null);
 }
 
 function addTypes(root: mut<Tree>, types: Tree, manifest: mut<RustManifest>, files: mut<List<RustFile>>): void {
     root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
     appendRow(manifest.files, "tsonic_types.rs");
-    appendRow(files, new RustFile("tsonic_types.rs", printModule(types, null), "tsonic_types::", types, root));
+    appendRow(files, printModule(types, null, "tsonic_types.rs", "tsonic_types::", root));
 }
 
 function addModules(
@@ -167,7 +170,7 @@ function addModules(
         }
         root.usage.include(tree.usage);
         if (requiresBoundary(tree)) {
-            root.childBoundary = true;
+            root.moduleBoundary = true;
         }
         if (unicodeModule(tree)) {
             root.unicodeModule = true;
@@ -175,7 +178,7 @@ function addModules(
         const path = filePath(file.id);
         root.items.add(new Module(file.name, path));
         appendRow(manifest.files, path);
-        appendRow(files, new RustFile(path, printModule(tree, null), concat(file.name, "::"), tree, root));
+        appendRow(files, printModule(tree, null, path, concat(file.name, "::"), root));
     }
     return null;
 }
@@ -184,16 +187,9 @@ function notices(root: mut<Tree>, program: Program, layout: Layout): void {
     for (let i: uint32 = 0; i < rowCount(layout.attributes); i += 1) {
         const mark = rowAt(layout.attributes, i);
         if (mark.name === "notice") {
-            root.items.add(new Notice(program.attributes.at(rowAt(layout.selection.attributes, i)).label, mark.text));
-        }
-    }
-}
-
-function recordLazy(layout: mut<Layout>, types: Tree): void {
-    for (let i: uint32 = 0; i < types.items.count(); i += 1) {
-        const item = types.items.row(i);
-        if (is<StaticValue>(item) && item.lazy) {
-            layout.lazyConstants.replace(item.index, 1);
+            root.items.add(
+                new Notice(program.attributes.at(rowAt(layout.selection.facts.attributes, i)).label, mark.text),
+            );
         }
     }
 }
@@ -225,8 +221,8 @@ function fieldsOf(options: RustOptions): List<FieldName> {
 
 function plan(program: Program, selection: Selection, options: RustOptions): List<Mark> | Refusal {
     let attributes = createList<Mark>();
-    for (let i: uint32 = 0; i < rowCount(selection.attributes); i += 1) {
-        const mark = resolved(program, options.markers, rowAt(selection.attributes, i));
+    for (let i: uint32 = 0; i < rowCount(selection.facts.attributes); i += 1) {
+        const mark = resolved(program, options.markers, rowAt(selection.facts.attributes, i));
         if (is<Refusal>(mark)) {
             return mark;
         }
@@ -240,7 +236,7 @@ function describe(tree: Tree, program: Program, layout: Layout, entry: Entry, it
     const boundary = item.boundary;
     const fails =
         boundary === null
-            ? layout.selection.failures.body(layout.selection.bodies.instance(entry.instance))
+            ? layout.selection.facts.failures.body(layout.selection.facts.bodies.instance(entry.instance))
             : boundary.fails || boundary.gate.waits;
     const waits = boundary !== null && boundary.gate.waits;
     let row = new RustExport(entry.name, program.module(entry.root).name, item.alias, fails, waits);
@@ -283,7 +279,7 @@ function entriesOf(
         const start = startModule(main, layout);
         root.items.add(start);
     } else {
-        const entries: borrow<List<Entry>> = layout.selection.entries;
+        const entries: borrow<List<Entry>> = layout.selection.facts.entries;
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
             const alias = rowAt(aliases, i);

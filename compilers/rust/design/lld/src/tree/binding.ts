@@ -1,0 +1,41 @@
+/** [lld]
+ * Owns: Bindings: a wanted name, or none.
+ * Excludes: Source semantics or an executable copy of shared instructions.
+ */
+
+import { design } from "../../design.js";
+import type { Id } from "@base/identity/id";
+import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
+
+export class LocalName implements ImplicitlyCopyable {
+    readonly word: string;
+    readonly input: boolean;
+    readonly authored: boolean;
+
+    constructor(word: string, input: boolean, authored: boolean) {
+        design();
+    }
+}
+
+export class Binding implements ImplicitlyCopyable {
+    readonly wanted: string | null;
+    readonly local: LocalName | null;
+
+    readonly parts: Id<Binding> | null;
+    readonly manual: boolean;
+
+    readonly capture: Member | null;
+
+    constructor(parts: Id<Binding> | null, wanted: string | LocalName | null, manual: boolean, capture: Member | null) {
+        design();
+    }
+}
+
+export class Member implements ImplicitlyCopyable {
+    readonly receiver: Id<Binding>;
+    readonly position: uint32;
+
+    constructor(receiver: Id<Binding>, position: uint32) {
+        design();
+    }
+}

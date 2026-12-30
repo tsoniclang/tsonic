@@ -1,3 +1,4 @@
+import type { Layout } from "../../layout/layout.js";
 import { activeType } from "@program/types/type-contents";
 import { internal } from "../../selection/diagnostic.js";
 import { decimal } from "../../platform/format.js";
@@ -20,7 +21,7 @@ import {
     TextValue,
     Vector,
 } from "../../tree/expression.js";
-import { type Forms, valueType } from "../types/typing.js";
+import { Forms, valueType } from "../types/typing.js";
 import { Id } from "@base/identity/id";
 import { plain } from "../adapters/plain.js";
 
@@ -47,22 +48,39 @@ import { smallLiteral, Literal } from "../../tree/literal.js";
 import type { Tree } from "../../tree/tree.js";
 
 export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
+    let init = new Initialization();
+    return valueOf(tree, forms, id, init);
+}
+
+class Initialization {
+    lazy: boolean;
+    constructor() {
+        this.lazy = false;
+    }
+}
+
+function valueOf(tree: mut<Tree>, forms: Forms, id: ConstantId, init: mut<Initialization>): Id<Expression> | null {
     const program: borrow<Program> = forms.program;
     const row = program.value(id);
     if (is<AbsentConstant>(row)) {
         return tree.expressions.add(new Optional(null));
     }
     if (is<CallableConstant>(row)) {
-        return tree.expressions.add(plain(forms, row));
+        const item = plain(forms, row);
+        if (!item.form.pointer) {
+            tree.usage.name(item.alias);
+            init.lazy = true;
+        }
+        return tree.expressions.add(item);
     }
     if (is<AggregateConstant>(row)) {
-        return aggregate(tree, forms, row);
+        return aggregate(tree, forms, row, init);
     }
     if (is<TextConstant>(row)) {
         return tree.expressions.add(new TextValue(row.value, true));
     }
     if (is<FilledConstant>(row)) {
-        return zeros(tree, forms, row.type, row);
+        return filled(tree, forms, row.type, row, init);
     }
     if (!is<ScalarConstant>(row)) {
         return null;
@@ -74,19 +92,30 @@ export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expr
     return tree.expressions.add(new Literal(type, row.value.bits));
 }
 
-function aggregate(tree: mut<Tree>, forms: Forms, row: AggregateConstant): Id<Expression> | null {
+function aggregate(
+    tree: mut<Tree>,
+    forms: Forms,
+    row: AggregateConstant,
+    init: mut<Initialization>,
+): Id<Expression> | null {
     const program: borrow<Program> = forms.program;
     if (program.types.kind(row.type).same(kindUnion)) {
         const part = program.at(row.components, 0);
         if (is<AbsentConstant>(program.value(part))) {
             return tree.expressions.add(new Optional(null));
         }
-        const value = constant(tree, forms, part);
+        const value = valueOf(tree, forms, part, init);
         if (value === null) {
             return null;
         }
         const arm = activeType(program, row.type, part);
-        return arm === null ? null : pack(tree, forms, row.type, arm, value);
+        if (arm === null) {
+            return null;
+        }
+        if (forms.layout.boxes.has(arm)) {
+            init.lazy = true;
+        }
+        return pack(tree, forms, row.type, arm, value);
     }
     const fixed = program.types.kind(row.type).same(kindArray);
     const sequence = fixed || program.types.kind(row.type).same(kindList);
@@ -96,7 +125,7 @@ function aggregate(tree: mut<Tree>, forms: Forms, row: AggregateConstant): Id<Ex
     let values = new IdList<Expression>();
     let fields = new IdList<Initializer>();
     for (let i: uint32 = 0; i < row.components.count; i += 1) {
-        const value = constant(tree, forms, program.at(row.components, i));
+        const value = valueOf(tree, forms, program.at(row.components, i), init);
         if (value === null) {
             return null;
         }
@@ -109,16 +138,30 @@ function aggregate(tree: mut<Tree>, forms: Forms, row: AggregateConstant): Id<Ex
     }
     if (sequence) {
         const items = tree.expressions.run(values);
+        if (!fixed) {
+            init.lazy = true;
+        }
         return tree.expressions.add(new Vector(items, fixed));
     }
     const parts = tree.initializers.run(fields);
-    return tree.expressions.add(
-        new ObjectValue(forms.layout.structs.path(row.type), parts, identity(program, row.type)),
-    );
+    const path = forms.layout.structs.path(row.type);
+    tree.usage.name(path);
+    return tree.expressions.add(new ObjectValue(path, parts, identity(program, row.type)));
 }
 
 // Keep the sparse representation. A very large extent does not grow the source.
 export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledConstant | null): Id<Expression> | null {
+    let init = new Initialization();
+    return filled(tree, forms, type, row, init);
+}
+
+function filled(
+    tree: mut<Tree>,
+    forms: Forms,
+    type: TypeId,
+    row: FilledConstant | null,
+    init: mut<Initialization>,
+): Id<Expression> | null {
     const program: borrow<Program> = forms.program;
     if (program.types.kind(type).same(kindUnion) && nullable(program, type)) {
         return tree.expressions.add(new Optional(null));
@@ -142,7 +185,7 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
         const empty = tree.expressions.run(new IdList<Expression>());
         return tree.expressions.add(new Vector(empty, true));
     }
-    const initial = zeros(tree, forms, program.types.argument(type, 0), null);
+    const initial = filled(tree, forms, program.types.argument(type, 0), null, init);
     if (initial === null) {
         return null;
     }
@@ -150,7 +193,7 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
     if (row !== null) {
         for (let i: uint32 = 0; i < row.changes.count; i += 1) {
             const change = program.component(program.at(row.changes, i));
-            const value = constant(tree, forms, change.value);
+            const value = valueOf(tree, forms, change.value, init);
             if (value === null) {
                 return null;
             }
@@ -161,17 +204,24 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
     return tree.expressions.add(new Filled(initial, count, run));
 }
 
-export function globals(tree: mut<Tree>, forms: Forms): Refusal | null {
-    for (let i: uint32 = 0; i < rowCount(forms.layout.selection.demand); i += 1) {
-        const demand = rowAt(forms.layout.selection.demand, i);
+export function globals(tree: mut<Tree>, program: Program, layout: mut<Layout>): Refusal | null {
+    for (let i: uint32 = 0; i < rowCount(layout.selection.facts.demand); i += 1) {
+        const demand = rowAt(layout.selection.facts.demand, i);
         const subject = demand.subject;
         if (!is<Id<ModuleConstantKey>>(subject) || demand.reason !== "Constant") {
             continue;
         }
-        const row = forms.program.constant(subject);
+        const index = subject.position;
+        const row = program.constant(subject);
+        const forms = new Forms(program, layout);
         const type = valueType(tree, forms, row.type);
-        if (type === null || store(tree, forms, row.value, new Storage(subject.position, type)) === null) {
-            return internal("module constant", siteOf(forms.program, row.origin));
+        const inline = layout.bitwise(row.type) && !layout.selection.constantLoanEscapes(subject);
+        const stored = type === null ? null : store(tree, forms, row.value, new Storage(index, type), inline);
+        if (stored === null) {
+            return internal("module constant", siteOf(program, row.origin));
+        }
+        if (stored.lazy) {
+            layout.lazyConstants.replace(index, 1);
         }
     }
     return null;
@@ -186,26 +236,13 @@ class Storage {
     }
 }
 
-function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage): StaticValue | null {
-    const start = tree.expressions.count();
-    const value = constant(tree, forms, id);
+function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage, inline: boolean): StaticValue | null {
+    let init = new Initialization();
+    const value = valueOf(tree, forms, id, init);
     if (value === null) {
         return null;
     }
-    let lazy = false;
-    for (let j = start; j < tree.expressions.count(); j += 1) {
-        const expression = tree.expressions.row(j);
-        if (is<Builtin>(expression) && expression.path === "tsonic_runtime::Block::new") {
-            lazy = true;
-        }
-        if (is<FunctionValue>(expression) && !expression.form.pointer) {
-            lazy = true;
-        }
-        if (is<Vector>(expression) && !expression.fixed) {
-            lazy = true;
-        }
-    }
-    const item = new StaticValue(slot.index, slot.type, value, lazy);
+    const item = new StaticValue(slot.index, slot.type, value, init.lazy, inline && !init.lazy);
     tree.items.add(item);
     return item;
 }
@@ -222,16 +259,15 @@ export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expres
     if (type === null) {
         return null;
     }
-    for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
-        const item = tree.items.row(i);
-        if (is<StaticValue>(item) && item.index === id.position) {
-            return tree.expressions.add(new Global(id.position, true, item.lazy));
-        }
+    const previous = tree.constants.lookup(id.position, 0);
+    if (previous !== null) {
+        return tree.expressions.add(new Global(id.position, true, previous !== 0));
     }
-    const item = store(tree, forms, id, new Storage(id.position, type));
+    const item = store(tree, forms, id, new Storage(id.position, type), false);
     if (item === null) {
         return null;
     }
+    tree.constants.insert(id.position, 0, item.lazy ? 1 : 0);
     return tree.expressions.add(new Global(id.position, true, item.lazy));
 }
 

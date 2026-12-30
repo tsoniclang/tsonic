@@ -1,5 +1,7 @@
+import { appendRow } from "@platform/list";
+import { Authored } from "./files.js";
 import { findUnits, scalarAt, unitLength } from "@platform/strings";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { numberText } from "./numbers.js";
 import { quote } from "./words.js";
 import { Literal } from "../tree/literal.js";
@@ -11,6 +13,11 @@ import type { RoutineName } from "../tree/routine.js";
 import type { Binding } from "../tree/binding.js";
 import type { Tree } from "../tree/tree.js";
 
+export function payloadVariant(tree: Tree, label: uint32, id: Id<Binding>): string | null {
+    const index = tree.pendingVariants.lookup(label, id.position);
+    return index === null ? null : concat(concat("Ts0Payload", decimal(label)), concat("::P", decimal(index)));
+}
+
 export function binding(tree: Tree, id: Id<Binding>): string {
     if (tree.receiver(id)) {
         return "self";
@@ -18,8 +25,7 @@ export function binding(tree: Tree, id: Id<Binding>): string {
     const capture = tree.bindings.at(id).capture;
     if (capture !== null) {
         const receiver = binding(tree, capture.receiver);
-        const field = concat(concat("(*", receiver), concat(").field", decimal(capture.position)));
-        return field;
+        return concat(receiver, concat(".field", decimal(capture.position)));
     }
     const source = tree.localName(id);
     if (source !== null) {
@@ -61,13 +67,19 @@ export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void
     }
 }
 
+export function origin(out: mut<Writer>, tree: Tree, id: Id<Binding>, declaration: boolean, write: boolean): void {
+    const local = tree.localName(id);
+    if (local === null || !local.authored || tree.receiver(id) || tree.bindings.at(id).capture !== null) {
+        return;
+    }
+    let site = new Authored(out.lineNumber, local.word, declaration, write);
+    appendRow(out.authored, move(site));
+}
+
 export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>): void {
     const source = tree.localName(id);
     if (source === null || tree.receiver(id)) {
         return;
-    }
-    if (!tree.observedName(id)) {
-        out.text("#[allow(unused_variables)] ");
     }
     functionSpelling(out, source.word);
 }

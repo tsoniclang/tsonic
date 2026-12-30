@@ -1,4 +1,4 @@
-use std::{cell::RefCell, pin::Pin, task::{Context, Poll}};
+use std::cell::RefCell;
 use tsonic_runtime::sequence::{Advance, Sequence};
 use tsonic_runtime::{Failure, Text};
 
@@ -31,21 +31,6 @@ pub struct B(std::rc::Rc<i32>);
 impl PartialEq for B {
     fn eq(&self, other: &Self) -> bool { std::rc::Rc::ptr_eq(&self.0, &other.0) }
 }
-pub struct Turn(bool);
-pub fn later() -> Turn { Turn(false) }
-
-impl Future for Turn {
-    type Output = Result<(), Failure>;
-    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        if std::mem::replace(&mut self.0, true) {
-            return Poll::Ready(Ok(()));
-        }
-        cx.waker().wake_by_ref();
-        Poll::Pending
-    }
-}
-
-pub fn close_later(_: Pin<&mut Turn>) -> Result<(), Failure> { Ok(()) }
 
 pub fn started(items: Sequence<i32>) -> Sequence<i32> {
     let Advance::Item(rest, _) = items.next() else { panic!("Expected a yield before release") };
@@ -136,64 +121,9 @@ pub fn read_unknown(key: &Text) -> Unknown {
 }
 pub fn finish() { drop(VALUES.take()); }
 
-use tsonic_runtime::{TryRelease, function::{Code, Function, free, nothing}};
-type Action = Function<unsafe fn(*mut ()) -> Result<(), Failure>>;
-type Forward = Function<unsafe fn(*mut (), Action) -> Result<(), Failure>>;
-type Consumer = Function<unsafe fn(*mut (), i32, Action) -> Result<(), Failure>>;
-// The fixture supplies an internal Code table directly. Its result can
-// carry a loan of the action, so the call slot receives the original pointer.
-type Nested = Function<unsafe fn(*mut (), *const Action) -> Result<Forward, Failure>>;
-type Later = Function<unsafe fn(*mut ()) -> Result<Text, Failure>>;
-
 pub fn invoke<T>(f: impl FnOnce() -> Result<i32, Failure>) -> Result<i32, Failure> { f() }
 pub fn map(items: &[Text], f: impl Fn(&Text) -> Result<Text, Failure>) -> Result<Vec<Text>, Failure> {
     items.iter().map(f).collect()
-}
-// Use the table and address from the same live handle synchronously.
-// The plain callbacks below ignore their null environment and consume
-// owned inputs exactly once. Borrowed inputs never escape.
-fn run(action: &Action) -> Result<(), Failure> {
-    unsafe { (action.call())(action.environment()) }
-}
-pub fn twice(action: &mut Action) {
-    run(action).expect("first callback");
-    run(action).expect("second callback");
-}
-pub fn each(mut actions: Vec<Action>) {
-    let mut result = actions.iter().try_for_each(run);
-    while let Some(action) = actions.pop() { result = result.and(action.try_release()); }
-    result.expect("each callback");
-}
-fn consume(_: *mut (), action: Action) -> Result<(), Failure> {
-    run(&action).and(action.try_release())
-}
-pub fn forward() -> Forward {
-    unsafe { Function::plain(&Code { call: consume, release: nothing }) }
-}
-fn recorded(at: *mut (), n: i32, action: Action) -> Result<(), Failure> {
-    record(n);
-    consume(at, action)
-}
-pub fn consumer() -> Consumer {
-    unsafe { Function::plain(&Code { call: recorded, release: nothing }) }
-}
-pub fn generic_consumer<T>() -> Consumer { consumer() }
-unsafe fn first_call(_: *mut (), action: *const Action) -> Result<Forward, Failure> {
-    // The caller lends the action for this invocation. Forward keeps nothing.
-    run(unsafe { &*action })?;
-    Ok(forward())
-}
-pub fn nested() -> Nested {
-    unsafe { Function::plain(&Code { call: first_call, release: nothing }) }
-}
-// later_call owns a boxed Action. This call borrows it only until return.
-// The matching free::<Action> entry consumes it after the last call.
-unsafe fn delayed(at: *mut ()) -> Result<Text, Failure> {
-    run(unsafe { &*at.cast::<Action>() })?;
-    Ok(Text::literal("called"))
-}
-pub fn later_call(action: Action) -> Later {
-    unsafe { Function::owned(action, &Code { call: delayed, release: free::<Action> }) }
 }
 
 pub fn right_from(value: i32) -> Right { Right(value) }

@@ -1,0 +1,304 @@
+import { borrowPlace } from "./places.js";
+import { bound } from "../operations/list.js";
+import type { Selection } from "@program/targets/control/select";
+import { proceed } from "../statements/exits.js";
+import type { ExpressionKind } from "@core/bodies/expressions";
+import type { Suspension } from "@program/targets/control/events";
+import { BindingRef } from "@core/bodies/structure";
+import { Read } from "@core/bodies/expressions";
+import type { CallSignature } from "@core/storage/signature";
+import type { TypeId } from "@types/rows/type-rows";
+import type { TypeRow } from "@types/rows/type-rows";
+import { deliverUnion } from "../values/union.js";
+import { pointer } from "../../layout/loan.js";
+import type { Source } from "../frame/source.js";
+import type { borrow } from "@platform/core";
+import type { Target as SharedTarget } from "@program/targets/control/bodies";
+import { jobAt } from "../operations/job.js";
+import { Id } from "@base/identity/id";
+import { rowCount, rowAt } from "@platform/list";
+import { is, Error, type uint32 } from "@platform/core";
+import { type InstanceKey, type ClosureKey, type ClosureId } from "@core/storage/key";
+import { MachineTarget, ReplaceValue, ListAction, listPush, listInsert } from "@core/operations/machine";
+import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
+import {
+    Lend,
+    Immediate,
+    Deferred,
+    MoveValue,
+    CopyValue,
+    Simultaneous,
+    type Activation,
+} from "@program/targets/control/events";
+import { Invoke, Indirect, Dispatch, Builtin, Address, Launch, Truth } from "../../tree/expression.js";
+import { arrowPath, externalName } from "../../selection/names.js";
+import { concat } from "../../platform/format.js";
+import { callerArgument } from "../../layout/driver.js";
+import { eventAt } from "../frame/events.js";
+import { machineCall } from "../operations/machine.js";
+import { Hold } from "../../tree/statement.js";
+import { operand } from "./expression.js";
+
+import type { mut } from "@platform/core";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+
+import type { Call } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
+import type { Invocation } from "@program/targets/control/bodies";
+import { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
+
+export function prepareCall(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): ExpressionId {
+    const callee: borrow<Use | null> = call.callee;
+    const dest = callee === null ? frame.expression(new Truth(false)) : operand(frame, page, callee);
+    const receiver: borrow<Use | null> = call.receiver;
+    if (receiver !== null) {
+        values.append(operand(frame, page, receiver));
+    }
+    let holdsOwner = receiver !== null && is<MoveValue>(receiver.access) && receiver.save !== null;
+    let through: uint32 | null = null;
+    if (receiver !== null && is<Deferred>(receiver.activation)) {
+        through = receiver.activation.child.position;
+    }
+    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
+        const use = rowAt(call.inputs, i);
+        const value = operand(frame, page, use);
+        const laterValue = through !== null && (!is<Lend>(use.access) || is<Immediate>(use.activation));
+        if (use.save === null && (laterValue || (holdsOwner && use.place === null && !use.mode.mutable()))) {
+            const name = frame.fresh();
+            frame.statement(new Hold(name, value));
+            const observed = frame.tree.read(name);
+            values.append(jobAt(frame, page, call.target, i, observed));
+        } else {
+            values.append(jobAt(frame, page, call.target, i, value));
+        }
+        if (is<MoveValue>(use.access) && use.save !== null) {
+            holdsOwner = true;
+        }
+        if (through !== null && through === use.expression.position) {
+            through = null;
+        }
+        if (is<Deferred>(use.activation)) {
+            through = use.activation.child.position;
+        }
+    }
+    return dest;
+}
+
+export function handoff(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): void {
+    const receiver: borrow<Use | null> = call.receiver;
+    const offset: uint32 = receiver === null ? 0 : 1;
+    const signature: borrow<CallSignature | TypeId> = call.target.signature;
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
+        const deferred = is<Lend>(use.access) && !is<Immediate>(use.activation);
+        const held = is<CopyValue>(use.access) && use.mode.read() && use.save !== null;
+        if (deferred || held) {
+            const value = values.at(i);
+            const type = page.body.expression(use.expression).type;
+            if (pointer(page.program, type, use.mode, page.layout) && (held || !frame.tree.isReference(value))) {
+                values.replace(i, borrowPlace(frame, page, use, value, false));
+            }
+        }
+        let wanted: TypeId | null = null;
+        let address = false;
+        if (is<Id<TypeRow>>(signature)) {
+            if (
+                is<Callable>(call.target.target) &&
+                i >= offset &&
+                i - offset < page.program.types.parameterCount(signature)
+            ) {
+                wanted = page.program.types.parameterType(signature, i - offset);
+                address = pointer(
+                    page.program,
+                    wanted,
+                    page.program.types.parameterAccess(signature, i - offset),
+                    page.layout,
+                );
+            } else if (is<MachineTarget>(call.target.target)) {
+                const operation = call.target.target.operation;
+                if (is<ReplaceValue>(operation) && i === 1) {
+                    wanted = call.target.target.type;
+                } else if (
+                    is<ListAction>(operation) &&
+                    ((i === 1 && listPush.same(operation.action)) || (i === 2 && listInsert.same(operation.action)))
+                ) {
+                    wanted = page.program.types.argument(call.target.target.type, 0);
+                }
+            }
+        } else {
+            const slot = signature.receiver && receiver === null ? i + 1 : i;
+            if (slot < signature.inputs.count) {
+                const input = page.program.input(page.program.at(signature.inputs, slot));
+                wanted = input.type;
+                address = pointer(page.program, input.type, input.content, page.layout);
+            }
+        }
+        if (wanted !== null) {
+            const supplied = values.at(i);
+            const delivered = deliverUnion(frame, page, use, supplied, wanted);
+            if (address && !is<Lend>(use.access) && !held && !frame.tree.isReference(delivered)) {
+                values.replace(i, borrowPlace(frame, page, use, delivered, true));
+            } else {
+                values.replace(i, delivered);
+            }
+        }
+        const activation: borrow<Activation | null> = use.activation;
+        if (is<Simultaneous>(activation)) {
+            const grant = rowAt(activation.children, 0);
+            frame.tree.joint.insert(values.at(i).position, 0, grant.position);
+        }
+    }
+    proceed(frame, page, call.handoff);
+    if (call.target.requiresExecutor) {
+        const owns = taskBody(frame, page, call) !== null;
+        callerArgument(frame.tree, values, owns);
+    }
+}
+
+export function invoke(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    target: ExpressionId,
+    values: IdList<Expression>,
+): ExpressionId | null {
+    const invocation: borrow<Invocation> = call.target;
+    const destination: borrow<SharedTarget> = invocation.target;
+    if (is<MachineTarget>(destination)) {
+        return machineCall(frame, page, destination, call, values);
+    }
+    const callee: borrow<Use | null> = call.callee;
+    const closure = directClosure(frame, page, call);
+    if (closure !== null && callee !== null) {
+        const type = page.program.closure(closure).type;
+        let receiver = target;
+        if (!page.program.callableOnce(type)) {
+            const exclusive = page.layout.environments.changes(type);
+            const given = frame.tree.expressions.at(target);
+            const place = is<Address>(given) ? given.place : target;
+            if (exclusive) {
+                const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
+                    callee.expression,
+                ).kind;
+                if (is<Read>(read) && is<BindingRef>(read.root)) {
+                    const name = frame.name(read.root);
+                    frame.tree.markWrite(name);
+                }
+            }
+            receiver = frame.expression(new Address(place, exclusive, false));
+        }
+        let inputs = new IdList<Expression>();
+        inputs.append(receiver);
+        for (let i: uint32 = 0; i < values.count(); i += 1) {
+            inputs.append(values.at(i));
+        }
+        const path = page.layout.routines.closure(closure);
+        const argumentsRun = frame.tree.expressions.run(inputs);
+        return frame.expression(new Builtin(path, argumentsRun, invocation.fails));
+    }
+    const args = frame.tree.expressions.run(values);
+    const fails = invocation.fails;
+    let result: ExpressionId;
+    if (is<Callable>(destination)) {
+        if (callee === null) {
+            throw new Error("Missing Rust callable value");
+        }
+        const type = page.body.expression(callee.expression).type;
+        const form = page.layout.arrow(page.program, type);
+        if (!form.pointer) {
+            frame.tree.usage.invoke(arrowPath(type));
+        }
+        let indirect = new Indirect(target, args, form.plain ? null : fails);
+        indirect.form = form;
+        result = frame.expression(indirect);
+    } else if (is<DispatchSlot>(destination)) {
+        const receiver: borrow<Use | null> = call.receiver;
+        if (receiver === null) {
+            throw new Error("Missing Rust dispatch receiver");
+        }
+        const type = page.body.expression(receiver.expression).type;
+        const key = page.program.requirementAt(type, destination.position);
+        const plain = page.layout.plainMethod(page.program, key);
+        result = frame.expression(new Dispatch(destination.position, args, plain ? null : fails, null));
+    } else if (is<Id<InstanceKey>>(destination)) {
+        result = frame.expression(new Invoke(page.layout.routines.at(destination), args, fails));
+    } else {
+        const path = is<Id<ClosureKey>>(destination)
+            ? page.layout.routines.closure(destination)
+            : concat("crate::", externalName(destination));
+        result = frame.expression(new Builtin(path, args, fails));
+    }
+    return result;
+}
+
+function directClosure(frame: Frame, page: Source, call: Call<Use, Invocation>): ClosureId | null {
+    const callee: borrow<Use | null> = call.callee;
+    if (!is<Callable>(call.target.target) || callee === null) {
+        return null;
+    }
+    const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(callee.expression).kind;
+    if (is<Read>(read) && is<BindingRef>(read.root)) {
+        return frame.directTarget(read.root);
+    }
+    return null;
+}
+
+export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>): uint32 | null {
+    const target: borrow<SharedTarget> = call.target.target;
+    const selection: borrow<Selection> = page.layout.selection;
+    let index: uint32;
+    if (is<Id<InstanceKey>>(target)) {
+        index = selection.facts.bodies.instance(target);
+    } else {
+        const closure = is<Id<ClosureKey>>(target) ? target : directClosure(frame, page, call);
+        if (closure === null) {
+            return null;
+        }
+        index = selection.facts.bodies.closure(closure);
+    }
+    return is<Task>(selection.body(index, call.target.domain).form) ? index : null;
+}
+
+export function rawCall(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    future: boolean,
+): ExpressionId | null {
+    let values = new IdList<Expression>();
+    const target = prepareCall(frame, page, call, values);
+    const bounds = call.bounds;
+    if (bounds !== null) {
+        const event = eventAt(page.body, bounds);
+        bound(frame, page, event, values.at(0));
+        proceed(frame, page, bounds);
+    }
+    handoff(frame, page, call, values);
+    const value = invoke(frame, page, call, target, values);
+    if (value === null || future) {
+        return value;
+    }
+    const producer = taskBody(frame, page, call);
+    let result: ExpressionId = value;
+    if (producer !== null) {
+        const selected = page.layout.selection.body(producer, call.target.domain);
+        const payload = page.program.types.argument(selected.signature.result.type, 0);
+        result = frame.expression(new Launch(value, page.layout.releasePolicy(payload), "start", null, false));
+    }
+    if (call.target.retainsTask) {
+        frame.tree.usage.invoke("crate::tsonic_driver::retain");
+        return frame.expression(new Launch(result, 0, "retain", null, producer === null && call.target.fails));
+    }
+    return result;
+}

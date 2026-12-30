@@ -196,12 +196,14 @@ export class Notice implements ImplicitlyCopyable {
 }
 
 export class StaticValue implements ImplicitlyCopyable {
+    readonly constant: boolean;
     readonly index: uint32;
     readonly type: Type;
     readonly value: Id<Expression>;
     readonly lazy: boolean;
 
-    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean) {
+    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean, constant: boolean) {
+        this.constant = constant;
         this.index = index;
         this.type = type;
         this.value = value;
@@ -400,8 +402,10 @@ export class Trait implements ImplicitlyCopyable {
 
     send: boolean;
     sync: boolean;
+    lifetime: boolean;
     constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd) {
         this.parents = null;
+        this.lifetime = false;
         this.send = false;
         this.sync = false;
         this.name = name;

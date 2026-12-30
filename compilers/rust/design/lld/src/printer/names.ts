@@ -1,0 +1,59 @@
+/** [lld]
+ * Owns: Names of bindings, global values and variant patterns.
+ * Excludes: Choosing ownership, control flow or evaluation order.
+ */
+
+import { design } from "../../design.js";
+import { type mut, type uint32 } from "@platform/core";
+import { type Expression, type Global, VariantPath } from "../tree/expression.js";
+import type { Writer } from "./writer.js";
+import type { Id } from "@base/identity/id";
+import type { RoutineName } from "../tree/routine.js";
+import type { Binding } from "../tree/binding.js";
+import type { Tree } from "../tree/tree.js";
+
+export function binding(tree: Tree, id: Id<Binding>): string {
+    design();
+}
+
+export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | VariantPath): void {
+    design();
+}
+
+export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void {
+    design();
+}
+
+/** [lld] Save an authored binding at this declaration or source write. Ignore generated names, even when printed without a suffix. */
+export function origin(out: mut<Writer>, tree: Tree, id: Id<Binding>, declaration: boolean, write: boolean): void {
+    design();
+}
+
+export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>): void {
+    design();
+}
+
+export function globalName(out: mut<Writer>, row: Global): void {
+    design();
+}
+
+export function typeSpelling(out: mut<Writer>, name: string): void {
+    design();
+}
+
+export function mixedCase(name: string): boolean {
+    design();
+}
+
+export function functionSpelling(out: mut<Writer>, name: string): void {
+    design();
+}
+
+export function routinePath(out: mut<Writer>, item: RoutineName): void {
+    design();
+}
+
+/** [lld] Print the same constructor path at the break, resumption and displacement. Leave a homogeneous value unwrapped. */
+export function payloadVariant(tree: Tree, label: uint32, id: Id<Binding>): string | null {
+    design();
+}

@@ -1,0 +1,180 @@
+/** [lld]
+ * Owns: One complete Rust module, native names and expression rows.
+ * Excludes: Source semantics or an executable copy of shared instructions.
+ */
+
+import { design } from "../../design.js";
+import type { ClosureCase } from "./expression.js";
+import { Queues } from "./work.js";
+import type { DriverCalls } from "./driver.js";
+import { Usage } from "./usage.js";
+import { PairIndex } from "@base/identity/pair-index";
+import type { StoredField, Supplier, PublicName, Item, TraitMethod, Variant } from "./item.js";
+
+import type { Mark } from "./attribute.js";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { type mut, type uint32 } from "@platform/core";
+import { Binding, type LocalName } from "./binding.js";
+import { Block } from "./block.js";
+import {
+    type Expression,
+    type Mapping,
+    type TemplatePart,
+    type Initializer,
+    type Projection,
+    type VariantPath,
+} from "./expression.js";
+
+import { Rows } from "./rows.js";
+import { type MatchArm, type Destination, type Statement } from "./statement.js";
+import type { Parameter, Type } from "./type.js";
+
+export class Tree {
+    driver: DriverCalls | null;
+    unicodeModule: boolean;
+    /** [lld] A selected instruction with an acknowledged premise here or a child module that requires the boundary. */
+    moduleBoundary: boolean;
+    usesAlloc: boolean;
+    usage: Usage;
+    activeArm: Id<Expression> | null;
+    joint: PairIndex;
+    /** [lld] Only for heterogeneous pending returns. Map the finalizer label and native binding to its tuple variant. */
+    pendingVariants: PairIndex;
+    publicNames: Rows<PublicName>;
+    /** [lld] Anonymous static identities and initialization modes for this module. */
+    constants: PairIndex;
+    getters: Rows<string>;
+    storage: Rows<StoredField>;
+    fields: Rows<string>;
+    parents: Rows<string>;
+    attributes: Rows<Mark>;
+    bindings: Rows<Binding>;
+    expressions: Rows<Expression>;
+    initializers: Rows<Initializer>;
+    queues: Queues;
+    types: Rows<Type>;
+    typeIndex: PairIndex;
+    parameters: Rows<Parameter>;
+    items: Rows<Item>;
+    suppliers: Rows<Supplier>;
+    closures: Rows<ClosureCase>;
+    destinations: Rows<Destination>;
+    methods: Rows<TraitMethod>;
+    variants: Rows<Variant>;
+    projections: Rows<Projection>;
+    mappings: Rows<Mapping>;
+    templateParts: Rows<TemplatePart>;
+    arms: Rows<MatchArm>;
+    tags: Rows<VariantPath>;
+
+    bindPattern(this: mut<Tree>, slot: Id<Binding>): void {
+        design();
+    }
+
+    declared(slot: Id<Binding>): boolean {
+        design();
+    }
+
+    substitute(this: mut<Tree>, slot: Id<Binding>, value: Id<Expression>): void {
+        design();
+    }
+
+    inlined(slot: Id<Binding>): boolean {
+        design();
+    }
+
+    private mixedHomes: PairIndex;
+
+    /** [lld] Record the native storage choice at conditional completion for the whole and each field. */
+    markMixed(this: mut<Tree>, slot: Id<Binding>): void {
+        design();
+    }
+
+    mixed(slot: Id<Binding>): boolean {
+        design();
+    }
+
+    /** [lld] Preserve the selected access on a whole receiver or a separate field through late declaration printing. */
+    receiverUse(this: mut<Tree>, slot: Id<Binding>, take: boolean, write: boolean): Id<Expression> {
+        design();
+    }
+
+    read(this: mut<Tree>, slot: Id<Binding>): Id<Expression> {
+        design();
+    }
+
+    dereference(this: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
+        design();
+    }
+
+    observedName(id: Id<Binding>): boolean {
+        design();
+    }
+
+    /** [lld] Register a mutation of an owned home without allocating another read or evaluating a place twice. */
+    markWrite(this: mut<Tree>, id: Id<Binding>): void {
+        design();
+    }
+
+    localName(id: Id<Binding>): LocalName | null {
+        design();
+    }
+
+    mutable(id: Id<Binding>): boolean {
+        design();
+    }
+
+    liveFlag(id: Id<Binding>): boolean {
+        design();
+    }
+
+    markReceiver(this: mut<Tree>, id: Id<Binding>): void {
+        design();
+    }
+
+    receiver(id: Id<Binding>): boolean {
+        design();
+    }
+
+    bindElement(this: mut<Tree>, at: Id<Binding>): void {
+        design();
+    }
+
+    element(at: Id<Binding>): Id<Binding> | null {
+        design();
+    }
+
+    markReference(this: mut<Tree>, id: Id<Binding>): void {
+        design();
+    }
+
+    /** [lld] Preserve references through the tail of a block and the arms of a Rust conditional. */
+    isReference(value: Id<Expression>): boolean {
+        design();
+    }
+
+    reference(id: Id<Binding>): boolean {
+        design();
+    }
+
+    constructor() {
+        design();
+    }
+
+    addStatement(this: mut<Tree>, statement: Statement, loop: boolean): Id<Statement> {
+        design();
+    }
+
+    statementAt(id: Id<Statement>): Statement {
+        design();
+    }
+
+    block(this: mut<Tree>, statements: IdList<Statement>): Block {
+        design();
+    }
+
+    statement(block: Block, position: uint32): Statement {
+        design();
+    }
+}

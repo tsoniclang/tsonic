@@ -1,7 +1,19 @@
+import { ReplaceValue } from "@core/operations/machine";
 import type { Attempt } from "../tree/statement.js";
 import { endCall, endTail } from "./release/header.js";
 import type { Id } from "@base/identity/id";
-import { Load, Matches, Method, Variable, type Expression } from "../tree/expression.js";
+import {
+    Instruction,
+    Negated,
+    Load,
+    Matches,
+    Method,
+    Variable,
+    Global,
+    Address,
+    Optional,
+    type Expression,
+} from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
@@ -9,8 +21,8 @@ import type { Assign, Evaluate, BindingPattern, Decompose, Remainder, Grow, Stor
 import type { Tree } from "../tree/tree.js";
 import { Storage, Destroy, Initialize, type Installed, type Hold } from "../tree/statement.js";
 import { printType } from "./types.js";
-import { expression, plain } from "./code.js";
-import { binding, pattern as variantPattern } from "./names.js";
+import { expression } from "./code.js";
+import { binding, bindingAttributes, origin, pattern as variantPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 
 function assign(out: mut<Writer>, tree: Tree, target: Id<Binding>, rhs: string | Id<Expression>): void {
@@ -59,10 +71,12 @@ function elements(out: mut<Writer>, tree: Tree, row: Decompose, rest: Remainder)
         const target = tree.destinations.at(tree.destinations.item(row.named, i));
         gap(out, target.gap, skipped !== null);
         const next = target.next;
-        if (next === null) {
-            assign(out, tree, target.target, "ts0_items.next().unwrap()");
-        } else {
+        if (next !== null) {
             assign(out, tree, target.target, next);
+        } else if (target.optional) {
+            assign(out, tree, target.target, target.flatten ? "ts0_items.next().flatten()" : "ts0_items.next()");
+        } else {
+            assign(out, tree, target.target, "ts0_items.next().unwrap()");
         }
     }
     gap(out, rest.gap, skipped !== null);
@@ -96,17 +110,51 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
             out.text(", ");
         }
         const part = tree.destinations.at(tree.destinations.item(row.named, i));
-        if (structure !== null) {
+        if (structure === null) {
+            for (let slot: uint32 = 0; slot < part.gap; slot += 1) {
+                out.text("_, ");
+            }
+        }
+        if (structure !== null && part.field !== binding(tree, part.target)) {
             out.text(part.field);
             out.text(": ");
         }
         if (form.declare && tree.mutable(part.target)) {
             out.text("mut ");
         }
+        origin(out, tree, part.target, form.declare, true);
         out.text(binding(tree, part.target));
+    }
+    const rest = row.rest;
+    if (rest !== null && rest.fixed) {
+        if (row.named.count !== 0) {
+            out.text(", ");
+        }
+        for (let slot: uint32 = 0; slot < rest.gap; slot += 1) {
+            out.text("_, ");
+        }
+        const tail = rest.tail;
+        if (tail !== null) {
+            origin(out, tree, tail, form.declare, true);
+            out.text(binding(tree, tail));
+            out.text(" @ ");
+        }
+        out.text("..");
     }
     out.text(structure === null ? "] = " : ", .. } = ");
     expression(out, tree, row.owner);
+    if (rest !== null && rest.fixed) {
+        const tail = rest.tail;
+        if (tail !== null) {
+            out.text(";");
+            out.line();
+            out.text(tree.mutable(tail) ? "let mut " : "let ");
+            out.text(binding(tree, tail));
+            out.text(" = Vec::from(");
+            out.text(binding(tree, tail));
+            out.text(")");
+        }
+    }
 }
 
 export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {
@@ -114,11 +162,12 @@ export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {
     if (form !== null) {
         return pattern(out, tree, row, form);
     }
-    out.text(row.rest === null ? "{ let ts0_source = " : "{ let mut ts0_source = ");
+    const rest = row.rest;
+    const drains = rest !== null && rest.tail !== null && rest.count !== null;
+    out.text(drains ? "{ let mut ts0_source = " : "{ let ts0_source = ");
     expression(out, tree, row.owner);
     out.text(";");
     out.depth += 1;
-    const rest = row.rest;
     if (rest !== null) {
         elements(out, tree, row, rest);
     } else {
@@ -134,16 +183,24 @@ export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {
 
 // The projected write is required even when this branch leaves immediately.
 export function setFlag(out: mut<Writer>, tree: Tree, row: Assign): void {
-    out.text("#[allow(unused_assignments)] { ");
     out.text(binding(tree, row.target));
     out.text(" = ");
     expression(out, tree, row.value);
-    out.text("; }");
+    out.text(";");
 }
 
 export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
-    out.text("let ");
+    bindingAttributes(out, tree, row.target);
+    if (row.authored) {
+        origin(out, tree, row.target, true, true);
+    }
+    out.text(tree.mutable(row.target) ? "let mut " : "let ");
     out.text(binding(tree, row.target));
+    const annotation = row.annotation;
+    if (annotation !== null) {
+        out.text(": ");
+        printType(out, tree, annotation);
+    }
     out.text(" = ");
     const arm = row.variant;
     if (arm === null) {
@@ -190,13 +247,24 @@ export function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy 
     } else if (is<Destroy>(row)) {
         destroy(out, tree, row);
     } else if (is<Initialize>(row)) {
-        plain(out, tree, row.place, true);
+        expression(out, tree, row.place);
         out.text(" = ");
         expression(out, tree, row.value);
     }
 }
 
 export function install(out: mut<Writer>, tree: Tree, row: Installed): void {
+    if (!tree.mixed(row.part.owner)) {
+        if (row.part.whole) {
+            out.text(binding(tree, row.part.owner));
+            out.text(".");
+            out.text(row.part.name);
+        } else {
+            out.text(binding(tree, row.part.local));
+        }
+        out.text(" = ");
+        return expression(out, tree, row.value);
+    }
     out.text("{ let ts0_field = ");
     expression(out, tree, row.value);
     out.text("; if let Some(whole) = ");
@@ -208,82 +276,39 @@ export function install(out: mut<Writer>, tree: Tree, row: Installed): void {
     out.text(" = Some(ts0_field); } }");
 }
 
-export function unreadStore(out: mut<Writer>, tree: Tree, name: Id<Binding>, place: Id<Expression> | null): boolean {
-    if (tree.localName(name) === null) {
-        return false;
-    }
-    if (tree.observedName(name) && (place === null || !tree.overwritten(place))) {
-        return false;
-    }
-    out.text("#[allow(unused_assignments)] { ");
-    return true;
-}
-
 export function store(out: mut<Writer>, tree: Tree, row: Store): void {
-    const place = tree.expressions.at(row.place);
-    const unused = is<Variable>(place) && unreadStore(out, tree, place.name, row.place);
-    plain(out, tree, row.place, true);
+    const written = row.authored;
+    if (written !== null) {
+        origin(out, tree, written, false, true);
+    }
+    expression(out, tree, row.place);
     out.text(" = ");
     expression(out, tree, row.value);
-    if (unused) {
-        out.text("; }");
-    }
 }
 
 export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
-    const active = row.active;
-    if (active !== null) {
-        out.text("if ");
-        out.text(binding(tree, active.name));
-        out.text(" == ");
-        out.text(decimal(active.source));
-        out.text(" ");
-    }
-    out.text("{ let (");
-    const tag = row.tag;
-    if (tag === null) {
-        out.text("prefix, suffix");
-    } else {
-        if (tag.optional) {
-            out.text("Some(");
-        }
-        out.text(tag.path);
-        out.text(tag.optional ? "(prefix)), Some(" : "(prefix), ");
-        out.text(tag.path);
-        out.text(tag.optional ? "(suffix))" : "(suffix)");
-    }
-    out.text(") = (");
     expression(out, tree, row.target);
-    out.text(", ");
+    out.text(row.borrowed ? ".extend_from_slice(" : ".extend(");
     expression(out, tree, row.suffix);
-    out.text(tag === null ? "); " : ") else { unreachable!() }; ");
-    const items = row.items;
-    if (items === null) {
-        out.text("tsonic_runtime::words::extend(&*suffix, prefix); ");
-    } else if (items.count === 0) {
-        out.text("tsonic_runtime::list::spread_list(prefix, 0, core::mem::take(suffix)); ");
-    } else {
-        for (let i: uint32 = 0; i < items.count; i += 1) {
-            out.text("tsonic_runtime::list::add(prefix, ");
-            expression(out, tree, tree.expressions.item(items, i));
-            out.text("); ");
-        }
-    }
-    out.text("core::mem::swap(prefix, suffix); }");
+    out.text(");");
 }
 
-// Only the discriminant is observed. A wildcard leaves the payload in
-// place and preserves the checked access of every later projection.
 export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
-    // The impossible successor is checked even when rustc already knows
-    // that this particular call returns Infallible (part 2, Divergence).
-    if (row.stops) {
-        out.text("#[allow(unreachable_code)] { let _ = ");
+    const value = tree.expressions.at(row.value);
+    if (is<Optional>(value) && value.value === null) {
+        out.text("()");
+        return;
+    }
+    if (is<Variable>(value)) {
+        out.text("{ let _ts0_discard = ");
+        expression(out, tree, row.value);
+        out.text("; }");
+        return;
+    }
+    if (is<Address | Negated | Global>(value) || (is<Instruction>(value) && is<ReplaceValue>(value.operation))) {
+        out.text("let _ = ");
     }
     expression(out, tree, row.value);
-    if (row.stops) {
-        out.text("; unreachable!() }");
-    }
 }
 
 function scrutinee(out: mut<Writer>, tree: Tree, value: Id<Expression>): void {

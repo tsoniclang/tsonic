@@ -24,7 +24,7 @@ export class ArrowForm implements ImplicitlyCopyable {
     readonly once: boolean;
     readonly job: boolean;
     exclusive: boolean;
-    readonly bound: boolean;
+    bound: boolean;
     readonly sent: boolean;
     readonly sync: boolean;
     readonly consumes: boolean;
@@ -52,6 +52,7 @@ export class Type implements ImplicitlyCopyable {
     // relation of this occurrence. Cached value rows never acquire a binding.
     lifetime: boolean;
     bound: boolean;
+    carriedOnly: boolean;
     readonly name: string;
 
     readonly inner: Id<Type> | null;
@@ -62,6 +63,7 @@ export class Type implements ImplicitlyCopyable {
 
     constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
         this.lifetime = false;
+        this.carriedOnly = false;
         this.bound = false;
         this.second = second;
         this.extent = extent;

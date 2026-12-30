@@ -500,7 +500,7 @@ test("the program rejects duplicate exported symbols across library roots", () =
         api.addRoot(source, name, file);
     }
     const checked = api.checkSource(source);
-    assert.equal(checked.program, null);
+    assert.equal(checked.assembly, null);
     const [issue] = checked.diagnostics;
     assert.equal(issue.code, "ATTR03");
     assert.deepEqual(new Set([issue.site.instance, issue.related[0].instance]), new Set(["one", "two"]));

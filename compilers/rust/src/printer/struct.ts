@@ -310,7 +310,7 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
     if (type !== null) {
         return;
     }
-    const name = concat("Box<dyn ", concat(row.name, ">"));
+    const name = concat("Box<dyn ", concat(row.name, row.lifetime ? " + '_>" : ">"));
     if (row.end.walk) {
         header(out, name, row.end.fails, executor, row.end.group);
         out.text(row.name);
