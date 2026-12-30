@@ -1,0 +1,325 @@
+{
+  "rules": [
+    {
+      "rule": "an ast constant or forwarded argument denotes its checked arrow at compile time",
+      "cases": [
+        {
+          "name": "local-and-module",
+          "graph": true,
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "through-method-and-recursion",
+          "graph": true,
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "ordered-inputs",
+          "graph": true,
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "181212181818"
+            }
+          ]
+        },
+        {
+          "name": "package",
+          "graph": true,
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "main.ts",
+              "logical": "main.ts",
+              "path": "src/main.ts"
+            },
+            {
+              "instance": "ages",
+              "module": "index.ts",
+              "logical": "index.ts",
+              "path": "src/index.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "main.ts"
+            ]
+          ],
+          "maps": [
+            [
+              "app",
+              "ages",
+              [
+                "ages",
+                "index.ts"
+              ]
+            ],
+            [
+              "ages",
+              "foreign",
+              [
+                "reader",
+                "expose.ts"
+              ]
+            ]
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "target-renames-input",
+          "graph": true,
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "form": true
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "p.t.ts"
+            ]
+          ],
+          "accepted": true
+        },
+        {
+          "name": "target-changes-literal",
+          "graph": true,
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "form": true
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "p.t.ts"
+            ]
+          ],
+          "refused": [
+            {
+              "code": "LINK08",
+              "at": "adult",
+              "start": 76,
+              "end": 81,
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "p.ts"
+                  ],
+                  "at": "adult",
+                  "start": 76,
+                  "end": 81
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "mutable",
+          "graph": true,
+          "library": true,
+          "refused": [
+            {
+              "code": "AST05",
+              "at": "ast<(v: int32) => boolean>",
+              "start": 98,
+              "end": 124,
+              "related": [],
+              "reason": "Write ast<F> directly at a named const or a parameter of a function or method with a body."
+            }
+          ]
+        },
+        {
+          "name": "copy-of-a-name",
+          "graph": true,
+          "library": true,
+          "refused": [
+            {
+              "code": "AST03",
+              "at": "adult",
+              "start": 159,
+              "end": 164,
+              "related": [
+                {
+                  "at": "bad",
+                  "start": 125,
+                  "end": 128
+                }
+              ],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            }
+          ]
+        },
+        {
+          "name": "block",
+          "graph": true,
+          "library": true,
+          "refused": [
+            {
+              "code": "AST03",
+              "at": "v => { return v > 0; }",
+              "start": 159,
+              "end": 181,
+              "related": [
+                {
+                  "at": "bad",
+                  "start": 125,
+                  "end": 128
+                }
+              ],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            }
+          ]
+        },
+        {
+          "name": "choice",
+          "graph": true,
+          "library": true,
+          "refused": [
+            {
+              "code": "AST03",
+              "at": "true ? (v => v > 0) : (v => v < 0)",
+              "start": 159,
+              "end": 193,
+              "related": [
+                {
+                  "at": "bad",
+                  "start": 125,
+                  "end": 128
+                }
+              ],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            }
+          ]
+        },
+        {
+          "name": "run-time-read",
+          "graph": true,
+          "library": true,
+          "refused": [
+            {
+              "code": "AST01",
+              "at": "adult",
+              "start": 158,
+              "end": 163,
+              "related": [
+                {
+                  "at": "adult",
+                  "start": 69,
+                  "end": 74
+                }
+              ],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            }
+          ]
+        },
+        {
+          "name": "unused-capture",
+          "graph": true,
+          "library": true,
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "minimum",
+              "start": 135,
+              "end": 142,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            }
+          ]
+        },
+        {
+          "name": "unrepresentable-input",
+          "graph": true,
+          "library": true,
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "use(predicate)",
+              "start": 279,
+              "end": 293,
+              "related": [
+                {
+                  "at": "value",
+                  "start": 138,
+                  "end": 143
+                }
+              ],
+              "spelling": "() => int32",
+              "reason": "A function is no data. The way to it: field f."
+            }
+          ]
+        },
+        {
+          "name": "parameter-in-a-local-tree",
+          "graph": true,
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

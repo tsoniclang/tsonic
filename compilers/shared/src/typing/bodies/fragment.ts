@@ -15,7 +15,7 @@ import { ownedPassing } from "../../types/rows/type-rows.js";
 import { declare } from "../statements/assignment.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { settled } from "../closures/callables.js";
-import { refuseMade } from "../expressions/computed.js";
+import { quoteInitializer, refuseMade } from "../expressions/computed.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId, Faulty } from "../rows/expressions.js";
 import { Destination } from "../places/findings.js";
@@ -27,6 +27,22 @@ import { checkExpression, selectPath } from "../expressions/spine.js";
 import { resolve } from "../inputs/static.js";
 import { Declaration, Return, type TypedStatement, type StatementId } from "../rows/statements.js";
 import { Grant } from "../places/transfers.js";
+
+// Bind only the checked tree. There is no value or storage for a quotation.
+export function declareQuote(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    reports: mut<Reports>,
+): boolean {
+    const id = quoteInitializer(context, rows, node, reports);
+    if (id === null) {
+        return false;
+    }
+    let types = context.headers.editTypes();
+    types.quoted.bind(node, id);
+    return true;
+}
 
 // Returning from a declaration, an arrow or a constant initializer requires the same transfer.
 export class Result {
@@ -167,7 +183,11 @@ function around(
             continue;
         }
         const site = value.site;
-        if (rows.locals.settled(site) || context.headers.learned(site) !== null) {
+        if (
+            context.bindings.quotedConstant(site) ||
+            rows.locals.settled(site) ||
+            context.headers.learned(site) !== null
+        ) {
             continue;
         }
         const data = context.bindings.syntax().production(site);

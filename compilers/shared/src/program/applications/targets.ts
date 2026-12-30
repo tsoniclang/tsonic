@@ -1,3 +1,4 @@
+import type { Quotes } from "../../types/rows/type-rows.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
 import { contractConversion } from "../../types/relations/relations.js";
@@ -65,7 +66,7 @@ export class ResolvedTargets implements Targets {
         return this.demand.followed.clones.at(this.headers.types().argument(list, 0));
     }
 
-    call(target: Selected, quotes: NodeId | null): Target {
+    call(target: Selected, quotes: Quotes | null): Target {
         const head = target.bound;
         const owner = target.owner;
         if (owner !== null && this.kind(owner).same(kindInterface)) {
@@ -80,7 +81,7 @@ export class ResolvedTargets implements Targets {
         return new RequirementTarget(owner, target.declaration, target.actuals, head, target.header.signature);
     }
 
-    private declared(target: Selected, quotes: NodeId | null): InstanceId | ExternalId {
+    private declared(target: Selected, quotes: Quotes | null): InstanceId | ExternalId {
         const key = selectedKey(target, quotes);
         return target.header.external === null ? this.demand.required(key) : this.demand.externals.lookup(key);
     }

@@ -27,7 +27,7 @@ import type { TypedRows } from "../rows/body.js";
 import { FunctionValue, isFunction } from "../closures/callables.js";
 import type { Context } from "../context/context.js";
 import { CharacterCall, ScalarCall } from "../values/conversions.js";
-import { DefaultObject, type ExpressionId, Faulty } from "../rows/expressions.js";
+import { DefaultObject, type ExpressionId, Faulty, QuotedRead } from "../rows/expressions.js";
 import { NewError } from "../branches/errors.js";
 import { Destination, term } from "../places/findings.js";
 import { LeftOut, leftOut, Overloads } from "../inference/overloads.js";
@@ -465,8 +465,10 @@ export class Invocation implements ImplicitlyCopyable {
         const syntax = context.bindings.syntax();
         const types = context.headers.types();
         if (!isFunction(context, value.type)) {
+            const form = value.meaning;
+            const related = is<QuotedRead>(form) ? syntax.span(form.declaration) : null;
             reports.report(
-                Finding.difference(issueCALL01, syntax.span(callee), null, "Callable", term(context, value.type)),
+                Finding.difference(issueCALL01, syntax.span(callee), related, "Callable", term(context, value.type)),
             );
             return null;
         }

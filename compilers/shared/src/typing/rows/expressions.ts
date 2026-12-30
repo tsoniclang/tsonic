@@ -8,7 +8,8 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import type { BuiltIn } from "../../types/builtins/operations.js";
 import type { OpenNumber, OpenOperation } from "../../types/builtins/open-numbers.js";
 import type { CompareSubject, NumericConversion, NumericOperation, Relation } from "../../types/domains/operators.js";
-import type { Quotes } from "../../types/formation/quotations.js";
+import type { Quotes } from "../../types/rows/type-rows.js";
+import type { QuoteRef } from "../../types/formation/quotations.js";
 import type { Partition, PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import type { Scalar } from "../../types/domains/value.js";
 import type { FieldAt, Rights, SharedName } from "./field-rows.js";
@@ -32,10 +33,12 @@ export class ModuleRead implements ImplicitlyCopyable {
 
 // The `ast` parameter at this position among those of the function.
 export class QuotedRead implements ImplicitlyCopyable {
-    readonly position: uint32;
+    readonly source: QuoteRef;
+    readonly declaration: NodeId;
 
-    constructor(position: uint32) {
-        this.position = position;
+    constructor(source: QuoteRef, declaration: NodeId) {
+        this.source = source;
+        this.declaration = declaration;
     }
 }
 

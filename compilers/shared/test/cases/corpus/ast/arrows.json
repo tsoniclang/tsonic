@@ -42,17 +42,17 @@
       {
         "name": "places-of-the-type", "graph": true, "library": true,
         "refused": [
-          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 72, "end": 96, "related": [], "reason": "ast<F> stands directly at a parameter of a function or a method with a body." },
-          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 115, "end": 139, "related": [], "reason": "ast<F> stands directly at a parameter of a function or a method with a body." },
-          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 160, "end": 184, "related": [], "reason": "ast<F> stands directly at a parameter of a function or a method with a body." },
-          { "code": "AST05", "at": "ast<(x: int32) => boolean>", "start": 216, "end": 242, "related": [], "reason": "ast<F> stands directly at a parameter of a function or a method with a body." },
-          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 266, "end": 290, "related": [], "reason": "ast<F> stands directly at a parameter of a function or a method with a body." },
-          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 320, "end": 344, "related": [], "reason": "ast<F> stands directly at a parameter of a function or a method with a body." },
-          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 388, "end": 412, "related": [], "reason": "ast<F> stands directly at a parameter of a function or a method with a body." },
-          { "code": "AST05", "at": "int32", "start": 447, "end": 452, "related": [], "reason": "An ast parameter takes an arrow, so its type is a function type, as in ast<(user: User) => boolean>." },
-          { "code": "AST05", "at": "ast<(x: int32) => int32, int32>", "start": 480, "end": 511, "related": [], "reason": "ast<F> stands directly at a parameter of a function or a method with a body." },
+          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 72, "end": 96, "related": [], "reason": "Write ast<F> directly at a named const or a parameter of a function or method with a body." },
+          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 115, "end": 139, "related": [], "reason": "Write ast<F> directly at a named const or a parameter of a function or method with a body." },
+          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 160, "end": 184, "related": [], "reason": "Write ast<F> directly at a named const or a parameter of a function or method with a body." },
+          { "code": "AST05", "at": "ast<(x: int32) => boolean>", "start": 216, "end": 242, "related": [], "reason": "Write ast<F> directly at a named const or a parameter of a function or method with a body." },
+          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 266, "end": 290, "related": [], "reason": "Write ast<F> directly at a named const or a parameter of a function or method with a body." },
+          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 320, "end": 344, "related": [], "reason": "Write ast<F> directly at a named const or a parameter of a function or method with a body." },
+          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 388, "end": 412, "related": [], "reason": "Write ast<F> directly at a named const or a parameter of a function or method with a body." },
+          { "code": "AST05", "at": "int32", "start": 447, "end": 452, "related": [], "reason": "The type inside ast must be a function type, as in ast<(user: User) => boolean>." },
+          { "code": "AST05", "at": "ast<(x: int32) => int32, int32>", "start": 480, "end": 511, "related": [], "reason": "Write ast<F> directly at a named const or a parameter of a function or method with a body." },
           { "code": "AST05", "at": "{ a }", "start": 537, "end": 542, "related": [], "reason": "The code of an arrow has no parts. Give the parameter one name." },
-          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 597, "end": 621, "related": [], "reason": "ast<F> stands directly at a parameter of a function or a method with a body." }
+          { "code": "AST05", "at": "ast<(x: int32) => int32>", "start": 597, "end": 621, "related": [], "reason": "Write ast<F> directly at a named const or a parameter of a function or method with a body." }
         ]
       },
       {

@@ -1,3 +1,4 @@
+import { IdList } from "../base/identity/list.js";
 import type { OperatorBound } from "../types/formation/bounds.js";
 import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
 import {
@@ -49,7 +50,7 @@ import type { Types } from "../types/formation/formation.js";
 import { OpenNumber } from "../types/builtins/open-numbers.js";
 import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { Witnesses } from "./witnesses.js";
-import type { Quotation, QuotationId } from "../types/formation/quotations.js";
+import type { Quotation, QuoteRef } from "../types/formation/quotations.js";
 
 const ofOperand: uint32 = 0;
 const ofModule: uint32 = 1;
@@ -79,7 +80,7 @@ export class Relocation {
     constants: PairIndex;
     closures: PairIndex;
     // The first row of the arrows that the call gives. Null for a function without an `ast` parameter.
-    quotes: QuotationId | null;
+    quotes: IdList<Quotation>;
 
     constructor() {
         this.constants = new PairIndex();
@@ -99,7 +100,7 @@ export class Relocation {
         this.bits = createList<NumericBits>();
         this.captures = new PairIndex();
         this.arrow = null;
-        this.quotes = null;
+        this.quotes = new IdList<Quotation>();
     }
 
     prove(this: mut<Relocation>, position: uint32): void {
@@ -118,12 +119,8 @@ export class Relocation {
     }
 
     // From the position of the `ast` parameter to the row.
-    quotation(id: QuotationId): QuotationId {
-        const first = this.quotes;
-        if (first === null) {
-            throw new Error("Missing arrows of an instance");
-        }
-        return new Id<Quotation>(first.position + id.position);
+    quotation(id: QuoteRef): QuoteRef {
+        return is<Id<Quotation>>(id) ? id : this.quotes.at(id.position);
     }
 
     begin(this: mut<Relocation>, arrow: ClosureId | null): void {

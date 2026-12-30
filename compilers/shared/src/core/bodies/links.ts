@@ -1,7 +1,7 @@
 import { move } from "../../platform/core.js";
 import type { ImplicitlyCopyable, owned, uint32 } from "../../platform/core.js";
 import { createList, rowAt, type List } from "../../platform/list.js";
-import type { QuotationId } from "../../types/formation/quotations.js";
+import type { QuoteRef } from "../../types/formation/quotations.js";
 import type { OpenOperation } from "../../types/builtins/open-numbers.js";
 import type { Target } from "../operations/call.js";
 import type { OperationId } from "../operations/operation.js";
@@ -83,8 +83,8 @@ export class OpenScalar {
 }
 
 export class OpenQuotation implements ImplicitlyCopyable {
-    readonly quotation: QuotationId;
-    constructor(quotation: QuotationId) {
+    readonly quotation: QuoteRef;
+    constructor(quotation: QuoteRef) {
         this.quotation = quotation;
     }
 }

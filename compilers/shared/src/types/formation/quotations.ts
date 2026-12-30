@@ -6,9 +6,10 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { OpenNumber } from "../builtins/open-numbers.js";
-import type { TypeId, TypeList, TypeRange, TypeRow } from "../rows/type-rows.js";
-import type { Scalar } from "../domains/value.js";
+import { OpenNumber } from "../builtins/open-numbers.js";
+import { Quotes } from "../rows/type-rows.js";
+import type { TypeId, TypeList, TypeRow } from "../rows/type-rows.js";
+import { Scalar } from "../domains/value.js";
 
 export class ReadInput implements ImplicitlyCopyable {
     readonly position: uint32;
@@ -73,7 +74,7 @@ export function termType(term: Term): TypeId {
 
 // A term stands behind the terms that it reads. So those of one quotation are consecutive, and the last one is the result.
 export class Quotation implements ImplicitlyCopyable {
-    // The arrow. It is the only one with this node in the whole compilation, so it is what a key of an instance keeps.
+    // The original arrow, for diagnostics.
     readonly place: NodeId;
     readonly firstInput: uint32;
     readonly inputCount: uint32;
@@ -91,19 +92,14 @@ export class Quotation implements ImplicitlyCopyable {
 
 export type QuotationId = Id<Quotation>;
 
-// What a call gives to the `ast` parameters of its function, in their order, as consecutive rows.
-export class Quotes implements ImplicitlyCopyable {
-    // The first arrow. No other call has it.
-    readonly place: NodeId;
-    readonly first: QuotationId;
-    readonly count: uint32;
-
-    constructor(place: NodeId, first: QuotationId, count: uint32) {
-        this.place = place;
-        this.first = first;
-        this.count = count;
+export class QuoteSlot implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) {
+        this.position = position;
     }
 }
+
+export type QuoteRef = QuotationId | QuoteSlot;
 
 // From the types of a template to those of an instance.
 export class ClosedTypes {
@@ -254,76 +250,152 @@ export class Quotations {
     }
 }
 
-// What each call gives to its function, by the first arrow, the receiver and the type arguments. The types of the rows follow
-// from these. A call in a generic function has rows with open types, and each instance of that function adds closed ones.
+function sameLiteral(left: Written, right: Written): boolean {
+    const a = left.value;
+    const b = right.value;
+    if (is<Scalar>(a)) {
+        return is<Scalar>(b) && a.kind.same(b.kind) && a.bits.same(b.bits);
+    }
+    if (is<OpenNumber>(a)) {
+        return is<OpenNumber>(b) && a.same(b);
+    }
+    return is<string>(b) && a === b;
+}
+
+function sameTerm(a: Term, b: Term, first: uint32, other: uint32): boolean {
+    if (!termType(a).same(termType(b))) {
+        return false;
+    }
+    if (is<ReadInput>(a)) {
+        return is<ReadInput>(b) && a.position === b.position;
+    }
+    if (is<ReadField>(a)) {
+        return is<ReadField>(b) && a.name === b.name && a.object.position - first === b.object.position - other;
+    }
+    if (is<Written>(a)) {
+        return is<Written>(b) && sameLiteral(a, b);
+    }
+    if (!is<Named>(b) || a.name !== b.name || a.first.position - first !== b.first.position - other) {
+        return false;
+    }
+    const x = a.second;
+    const y = b.second;
+    return x === null ? y === null : y !== null && x.position - first === y.position - other;
+}
+
+function sameTree(rows: Quotations, a: Quotation, b: Quotation): boolean {
+    const last = a.result.position - a.firstTerm;
+    if (a.inputCount !== b.inputCount || last !== b.result.position - b.firstTerm) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < a.inputCount; i += 1) {
+        if (!rows.input(a, i).same(rows.input(b, i))) {
+            return false;
+        }
+    }
+    for (let i: uint32 = 0; i <= last; i += 1) {
+        const left = rows.term(new Id<Term>(a.firstTerm + i));
+        const right = rows.term(new Id<Term>(b.firstTerm + i));
+        if (!sameTerm(left, right, a.firstTerm, b.firstTerm)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sameRef(a: QuoteRef, b: QuoteRef): boolean {
+    return is<QuoteSlot>(a) ? is<QuoteSlot>(b) && a.position === b.position : is<Id<Quotation>>(b) && a.same(b);
+}
+
+// Source nodes name declarations. The ordered, typed trees alone identify the arguments.
 export class QuotedArguments {
     rows: Quotations;
-    private receivers: PairIndex;
-    private calls: PairIndex;
-    private quotes: List<Quotes>;
+    private names: PairIndex;
+    private inputs: List<QuoteRef>;
+    private groups: List<Quotes>;
 
     constructor() {
         this.rows = new Quotations();
-        this.receivers = new PairIndex();
-        this.calls = new PairIndex();
-        this.quotes = createList<Quotes>();
+        this.names = new PairIndex();
+        this.inputs = createList<QuoteRef>();
+        this.groups = createList<Quotes>();
     }
 
-    find(place: NodeId, owner: TypeId | null, actuals: TypeRange): Quotes | null {
-        const receiver = this.receivers.lookup(place.position, owner === null ? 0 : owner.position + 1);
-        const call = receiver === null ? null : this.calls.lookup(receiver, actuals.domain);
-        return call === null ? null : rowAt(this.quotes, call);
-    }
-
-    at(place: NodeId, owner: TypeId | null, actuals: TypeRange): Quotes {
-        const quotes = this.find(place, owner, actuals);
-        if (quotes === null) {
-            throw new Error("Missing arrows of a call");
+    private canonical(this: mut<QuotedArguments>, next: QuotationId): QuotationId {
+        const incoming: Quotation = this.rows.at(next);
+        for (let i: uint32 = 0; i < next.position; i += 1) {
+            const id = new Id<Quotation>(i);
+            if (sameTree(this.rows, this.rows.at(id), incoming)) {
+                this.rows.truncate(next.position);
+                return id;
+            }
         }
-        return quotes;
+        return next;
     }
 
-    // The next rows are those of this key. False if it has rows: a second call with the same key would give the same ones.
-    private reserve(this: mut<QuotedArguments>, owner: TypeId | null, actuals: TypeRange, quotes: Quotes): boolean {
-        const next = this.receivers.count();
-        const receiver =
-            this.receivers.insert(quotes.place.position, owner === null ? 0 : owner.position + 1, next) ?? next;
-        if (this.calls.insert(receiver, actuals.domain, rowCount(this.quotes)) !== null) {
+    intern(this: mut<QuotedArguments>, source: Quotations, id: QuotationId): QuotationId {
+        const next = this.rows.take(source, id);
+        return this.canonical(next);
+    }
+
+    bind(this: mut<QuotedArguments>, declaration: NodeId, id: QuotationId): void {
+        this.names.insert(declaration.position, 0, id.position);
+    }
+
+    named(declaration: NodeId): QuotationId | null {
+        const position = this.names.lookup(declaration.position, 0);
+        return position === null ? null : new Id<Quotation>(position);
+    }
+
+    private matches(group: Quotes, inputs: List<QuoteRef>): boolean {
+        if (rowCount(inputs) !== group.count) {
             return false;
         }
-        appendRow(this.quotes, new Quotes(quotes.place, new Id<Quotation>(this.rows.count()), quotes.count));
+        for (let i: uint32 = 0; i < group.count; i += 1) {
+            if (!sameRef(this.at(group, i), rowAt(inputs, i))) {
+                return false;
+            }
+        }
         return true;
     }
 
-    // What a call in a checked body gives.
-    keep(
-        this: mut<QuotedArguments>,
-        owner: TypeId | null,
-        actuals: TypeRange,
-        source: Quotations,
-        quotes: Quotes,
-    ): void {
-        if (!this.reserve(owner, actuals, quotes)) {
-            return;
+    pack(this: mut<QuotedArguments>, inputs: List<QuoteRef>): Quotes {
+        for (let i: uint32 = 0; i < rowCount(this.groups); i += 1) {
+            const group: Quotes = rowAt(this.groups, i);
+            if (this.matches(group, inputs)) {
+                return group;
+            }
         }
-        for (let i: uint32 = 0; i < quotes.count; i += 1) {
-            this.rows.take(source, new Id<Quotation>(quotes.first.position + i));
+        const group = new Quotes(rowCount(this.inputs), rowCount(inputs));
+        for (let i: uint32 = 0; i < group.count; i += 1) {
+            const input: QuoteRef = rowAt(inputs, i);
+            appendRow(this.inputs, input);
         }
+        appendRow(this.groups, group);
+        return group;
     }
 
-    // What the same call gives in an instance of the function around it.
-    close(
-        this: mut<QuotedArguments>,
-        owner: TypeId | null,
-        actuals: TypeRange,
-        quotes: Quotes,
-        map: ClosedTypes,
-    ): void {
-        if (!this.reserve(owner, actuals, quotes)) {
-            return;
+    at(quotes: Quotes, position: uint32): QuoteRef {
+        if (position >= quotes.count) {
+            throw new Error("Missing quotation argument");
         }
+        return rowAt(this.inputs, quotes.first + position);
+    }
+
+    close(this: mut<QuotedArguments>, enclosing: Quotes | null, quotes: Quotes, map: ClosedTypes): Quotes {
+        let inputs = createList<QuoteRef>();
         for (let i: uint32 = 0; i < quotes.count; i += 1) {
-            this.rows.close(new Id<Quotation>(quotes.first.position + i), map);
+            const source = this.at(quotes, i);
+            if (is<QuoteSlot>(source)) {
+                if (enclosing === null) {
+                    throw new Error("No enclosing quotation argument");
+                }
+                appendRow(inputs, this.at(enclosing, source.position));
+            } else {
+                const next = this.rows.close(source, map);
+                appendRow<QuoteRef>(inputs, this.canonical(next));
+            }
         }
+        return this.pack(inputs);
     }
 }

@@ -74,9 +74,6 @@ class Uses {
 
     private wrong(context: mut<Context>, row: TypedExpression): boolean {
         const form = row.meaning;
-        if (is<QuotedRead>(form)) {
-            return true;
-        }
         // The value of `comptime` has a rule of its own, CONST03.
         if (is<Required>(form)) {
             return form.made && leads(context, row.type);
@@ -115,6 +112,11 @@ class Uses {
             if (is<ArrowValue>(form)) {
                 const inner: borrow<TypedBody> = rowAt(rows.arrows, form.body);
                 this.expressions(context, inner.rows, reports);
+            } else if (is<QuotedRead>(form)) {
+                const syntax = context.bindings.syntax();
+                reports.report(
+                    Finding.hinted(issueAST01, syntax.span(row.node), syntax.span(form.declaration), twoForms),
+                );
             } else if (this.wrong(context, row)) {
                 this.report(context, row.node, reports);
             }

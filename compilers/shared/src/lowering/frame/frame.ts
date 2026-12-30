@@ -1,3 +1,4 @@
+import type { Quotes } from "../../types/rows/type-rows.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
@@ -114,10 +115,10 @@ export class Surroundings {
 export interface Targets {
     // `made`: the node is `code<F>(…)`.
     required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget;
-    // With the first arrow that the call gives to an `ast` parameter.
     copy(type: TypeId): InstanceId | CopyTarget | null;
     resize(list: TypeId): InstanceId | null;
-    call(target: Selected, quotes: NodeId | null): Target;
+    // A call carries the ordered quotation arguments until specialization.
+    call(target: Selected, quotes: Quotes | null): Target;
     target(target: Selected): InstanceId | ExternalId;
     resultAccess(target: Selected): PassingMode;
     parameter(target: Selected, position: uint32): TypeId | null;
