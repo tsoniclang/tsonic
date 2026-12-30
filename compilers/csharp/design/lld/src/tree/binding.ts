@@ -96,6 +96,8 @@ export class PlainRow {
     stride: uint32;
     leaf: boolean;
     inline: boolean;
+    /** [lld] The element of a packed vector value. Empty for every other row. */
+    lanes: string;
     count: uint32 | null;
     names: string[];
     children: uint32[];

@@ -167,6 +167,11 @@ export class OpenReader {
     }
 }
 
+/** [lld] Mark a call whose raw range stays in its statement or in a ref struct local. Every unmarked range of the same provider is kept, and its adapter then lends through a memory manager. */
+export function callOnly(frame: mut<Frame>, value: uint32): void {
+    design();
+}
+
 /** [lld] The value behind a stored loan. Any other value, a returned reference and a performed call stay as they are. */
 export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     design();

@@ -36,6 +36,11 @@ export function outsideHolder(frame: mut<Frame>, source: Source, place: Location
     design();
 }
 
+/** [lld] Record a named field whose location is used: it is lent, a loan of it is stored, or a part of it changes. A property-only attribute on such a field is refused. */
+export function requireLocation(frame: mut<Frame>, source: Source, use: Use): void {
+    design();
+}
+
 /** [lld] Use the existing loan or the selected backing for an already evaluated operand. Stabilize its owning slot when necessary. Snapshot only an independent value. The access to a cell or a block gives a reference and no place. Project it again at each use of the loan, because a copy would lose every later change. Never recreate a loan from lifetime evidence alone. */
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();

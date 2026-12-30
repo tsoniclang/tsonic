@@ -5,6 +5,7 @@ import type { Program } from "@program/rows/program";
 import type { CSharpOptions } from "../selection/options.js";
 import type { Layout } from "../layout/layout.js";
 import type { Routine } from "../tree/routine.js";
+import type { Source } from "./frame/source.js";
 import type { Alternatives } from "../layout/view.js";
 import type { Refusal } from "@program/targets/refusal";
 

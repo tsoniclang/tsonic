@@ -50,6 +50,11 @@ export function wide(shapes: Shapes, id: TypeId): boolean {
     design();
 }
 
+/** [lld] The value of a vector: its lanes without a header, in place or behind an immutable range. The raw layout reads and writes it lane by lane. */
+export function packedLanes(program: Program, id: TypeId): boolean {
+    design();
+}
+
 export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     design();
 }

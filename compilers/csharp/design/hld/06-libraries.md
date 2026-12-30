@@ -232,6 +232,13 @@ Key and Value are managed objects. Check both as text. Never claim a
 Sequence contract from these declarations. Keep the complete safety and
 disposal checks for implicit iteration.
 
+### Changing methods
+
+`this: mut<T>` on a method of a CLR struct passes the location of the
+value by `ref`. On a CLR class it states that the object changes, so the
+handle itself is passed by `in`. Any other changing input of a handle type
+has no CLR form.
+
 ### Indexed properties
 
 For an instance Item accessor with one or more index arguments, record

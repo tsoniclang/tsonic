@@ -133,6 +133,8 @@ export class Invoke {
     arguments: Operand[];
     modes: string[];
     address: boolean;
+    /** [lld] The result does not outlive its statement or its ref struct local. */
+    callOnly: boolean;
     constructor(method: uint32, requiresExecutor: boolean) {
         design();
     }
