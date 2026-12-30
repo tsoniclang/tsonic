@@ -583,10 +583,11 @@ export class Callee implements ImplicitlyCopyable {
             for (let i: uint32 = 0; i < count; i += 1) {
                 const bound: TypeId = rowAt(context.headers.types().bounds.conditions(parameter), i).predicate;
                 const projected = scope.project(context.headers, bound, site, reports);
-                const normalized =
-                    projected === null
-                        ? null
-                        : reduce(context.bindings, context.headers, context.declared(projected), site, reports);
+                if (projected === null) {
+                    return move(found);
+                }
+                const subject = context.declared(projected);
+                const normalized = reduce(context.bindings, context.headers, subject, site, reports);
                 if (normalized === null) {
                     return move(found);
                 }
