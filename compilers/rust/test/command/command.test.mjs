@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { execute, runtime } from "../support/build.mjs";
 import { installProvider } from "../../build/native-command.mjs";
 import { executable, commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
-import { application, documentation } from "../../reader/tool.mjs";
+import { documentation } from "../../reader/tool.mjs";
 
 const markers = 'import { attr, native } from "lang:attributes";\n';
 const plain = 'attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false }));\n';
@@ -453,28 +453,27 @@ export declare function put(a: string, b: owned<string>): void;`,
     assert.equal(result.status, 0, result.stderr);
 });
 
-test("fresh Rustdoc output shares Cargo intermediates only within the same graph", () => {
+test("each Rustdoc output is fresh and shares the build products of Cargo", () => {
     const folder = temporaryDirectory("rustdoc reuse ");
     const write = project(folder);
     write("math/build.rs", "fn main() {}");
-    const build = join(folder, "target/tsonic/read/build");
-    const inspect = () => {
-        const result = documentation(folder, "calc");
+    const products = () =>
+        readdirSync(join(folder, "target/tsonic/read/build"), { recursive: true }).filter(name =>
+            name.endsWith("/output"),
+        );
+    const inspect = (alias, modules) => {
+        const result = documentation(folder, alias, folder, modules);
         assert.equal(result[0], "");
         return result;
     };
-    assert.ok(inspect().includes("twice"));
-    const initial = readdirSync(build);
+    assert.ok(inspect("calc", []).includes("twice"));
+    const initial = products();
     assert.equal(initial.length, 1);
-    assert.ok(inspect().includes("twice"));
     write("src/helper.rs", "pub fn direct(n: i32) -> i32 { calc::twice(n) }");
-    const probe = application(folder, ["helper", "src/helper.rs"]);
-    assert.equal(probe[0], "");
-    assert.ok(probe.includes("direct"));
-    assert.deepEqual(readdirSync(build), initial);
+    assert.ok(inspect("", ["helper", "src/helper.rs"]).includes("direct"));
+    assert.deepEqual(products(), initial);
     write("math/src/lib.rs", "pub fn changed() {}");
-    assert.ok(inspect().includes("changed"));
-    assert.equal(readdirSync(build).length, 2);
+    assert.ok(inspect("calc", []).includes("changed"));
 });
 
 test("a mismatched native field fails at the declaration before output", async () => {

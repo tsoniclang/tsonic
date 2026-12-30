@@ -25,6 +25,7 @@ import { handbook, projectIssue, setup } from "./project";
 import { Reader } from "../reader/describe";
 import { Bindings, reportEmission } from "./links";
 import { describe } from "./describe";
+import { Inspections } from "./inspection";
 import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
 
@@ -57,7 +58,7 @@ export class Rust implements Target {
 
     constructor(projection: owned<Projection | null>) {
         this.projection = move(projection);
-        this.reader = new Reader();
+        this.reader = new Reader(new Inspections());
         this.setupProblem = null;
     }
 
