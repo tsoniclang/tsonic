@@ -6,14 +6,13 @@ import { eventAt, handled, emitGroup } from "../frame/events.js";
 import { rowCount, rowAt } from "@platform/list";
 import { signalCompleted, signalReplacement, writtenSignal } from "@program/targets/control/bodies";
 import { enterCleanup, completeAt } from "../cleanup/entries.js";
-import { StepRef, Arrive, Action, Install } from "@program/targets/control/cleanup";
 import { Try, Assign, Declare as NativeDeclare, Evaluate as NativeEvaluate, If } from "../../tree/statement.js";
 import type { Point } from "@core/bodies/structure";
 import { writeUse } from "../expressions/expression.js";
 import { type Expression, Reference, Syntax, FieldAccess } from "../../tree/expression.js";
 import { extentOf, elementOf } from "../values/array.js";
 import { collectTail, appendTail } from "./iteration.js";
-import { growList } from "../values/growth.js";
+import { growList, onlyInstalls } from "../values/growth.js";
 import { deliverValue } from "../values/union.js";
 
 export function replace(
@@ -45,23 +44,7 @@ export function replace(
         } else {
             frame.emission.handle(at, group, signalReplacement, writtenSignal);
             const entry = rowAt(source.cleanup.entries, replacement.position);
-            const start = entry.start;
-            let direct = false;
-            if (
-                is<StepRef>(start) &&
-                is<Arrive>(entry.success) &&
-                rowCount(entry.sample) === 0 &&
-                rowCount(entry.changes) === 0
-            ) {
-                const step = rowAt(rowAt(source.cleanup.generals, start.plan.position).steps, start.position);
-                direct =
-                    is<Action>(step) &&
-                    is<Install>(step.work) &&
-                    step.success === null &&
-                    step.failure === null &&
-                    rowCount(step.before) === 0;
-            }
-            if (direct) {
+            if (onlyInstalls(source, replacement)) {
                 install(frame, source, node.install, location, prepared);
             } else {
                 const held = count > 1 ? prepared : frame.keep(prepared);

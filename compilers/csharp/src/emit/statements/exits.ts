@@ -374,8 +374,11 @@ export function writeFallthrough(frame: mut<Frame>, source: Source, id: Statemen
         frame.routine.enter(block);
         if (is<Path>(result)) {
             depart(frame, source, result.transfer);
-        } else if (is<Path>(implicit)) {
-            enterCleanup(frame, source, implicit.transfer, null);
+        } else if (is<Path>(implicit) || (result === null && implicit === null)) {
+            // A body that ends without a signal has nothing to release, but its task still needs a result.
+            if (is<Path>(implicit)) {
+                enterCleanup(frame, source, implicit.transfer, null);
+            }
             if (id.position === source.body.root.position) {
                 if (is<Task>(source.body.form)) {
                     frame.emit(new Return(null, false));
