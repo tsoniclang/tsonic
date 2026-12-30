@@ -56,7 +56,6 @@ The words `boolean`, `string`, `null`, `void` and `never` are part of the [type 
 | `uint8`, `uint16`, `uint32`, `uint64` | `uint32(code)` | [Unsigned number types](../basics/numbers.md) and their conversions |
 | `float16`, `bfloat16`, `float32`, `float64` | `float64(total)` | [Floating types and conversions](../basics/conversions.md) |
 | `add` from `common:wrapping` | `add(count, 1)` | [Keep the low bits](../basics/arithmetic.md#recognise-overflow) |
-| `Wrapping` from `common:wrapping` | `new Wrapping<uint32>(0)` | [An integer whose operators wrap](../basics/arithmetic.md#use-wrapping-values-with-operators) |
 | `add` from `common:checked` | `add(count, 1)` | [Report overflow](operators.md#check-integer-overflow) |
 | `operators` | `static [operators.add]` | [Define a binary operation](../types/operators.md) on a class |
 | `add`, `subtract`, `multiply`, `divide`, `remainder` | `operators.remainder` | Members of `operators` for `+`, `-`, `*`, `/` and `%` respectively |
