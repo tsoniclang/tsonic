@@ -143,6 +143,8 @@ A loan for reading that can be missing is a loan of a union with `null`. Mojo ne
 
 So `f(m.get("a"))` with an input `x: V | null` passes the loan on. After the test `=== null` it is a `borrow<V>`, which is the pointer itself.
 
+**Arms with an origin of their own.** A function or an interface in a stored union carries the origin that the stored type names. The loan of the union names the wildcard for such an arm, and `lent` changes the origin with `rebind`. Mojo has no conversion for it inside an `Optional`. The pointer arms beside it are lent with the wildcard as well, so that the result has one type.
+
 **Conversions to an optional loan.** A loan of a single arm becomes the optional loan with the wildcard origin at the place where it is passed: `Optional[Pointer[V, ImmUnsafeAnyOrigin]](lend(x))`. A choice, an argument, a field and a result use the same conversion. The payload of an optional loan is a pointer. Read it with `value()[]`, and copy the value only where the result is owned.
 
 `mut<V | null>` is something else: through it `null` can be stored. It is a pointer for change to the whole place, and cannot be widened. A loan for change that can be missing does not exist in the language.
@@ -255,6 +257,8 @@ A planned value that is still there is a defect of the compiler and stops the pr
 **Shared variables.** A variable that closures change is an ordinary variable of the body, or a field of its frame. Each environment holds a pointer to it. It needs no box, because the checked program proves that the owner outlives each environment that lends it. A box remains only for the arm of a recursive type.
 
 **A write into a mutable input or an owner behind a pointer.** Assignment in Mojo ends the old value. When the plan has ended it already, write with `fillplace`. This also holds for a field whose type has a planned release in a method that changes its object. Only the receiver of a constructor starts without old values.
+
+**A store through a loan without an end in the plan.** The plan names no end when the old value ends without any effect that a program can see. The place is still occupied, because nothing can be moved out of a loan. A type that Mojo does not end by itself therefore gives its old value back, and the store ends it: `exchangeplace(s[], new^).release()`. The place is behind a loan when its root is not owned or when its path goes through a stored loan. For an owned root the plan names every end of an old value, so a store without one finds a vacant place and uses `fillplace`.
 
 **Heads of errors.** A handler that waits needs its error after the wait. Give the native exception its own name, fill the kept variable of the program from it, and take it at the start of the handler.
 

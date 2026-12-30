@@ -110,13 +110,32 @@ Use a native Variant where copying is sufficient and each alternative has a dist
 - Read and copy only the active permitted alternative. Preserve origins of carried read loans. The presence test precedes projection.
 - For an `Optional` the test comes first, and absence touches no payload.
 
+### A value for a place of another type
+
+A value can arrive with another type than its place has: `A` for `A | B`, `A | B | null` for `A | B`, or `A | B` for `A` after a test. One function, `typedInput`, writes this change. Every place that takes a value calls it with the type that arrives and the type of the place.
+
+| Place | Its type |
+| --- | --- |
+| an input of a function | the input of the selected signature |
+| an input that a machine operation stores, such as the value of `xs.push(x)` or `exchange(u, x)` | `MachineTarget.storedInput`. The operation only looks at an input for which this is null |
+| a field, an element, a saved operand | the declared type |
+| a capture | the type of the selected environment slot |
+| the result of a function | the result of the signature. For a task it is the type argument of the result |
+| an arm of `?:`, `??`, `&&` and the right side of an update | the type of the whole expression |
+| a cast to a type that has an interface as one arm | the interface view first, then the union with it |
+
+- **One arm out of a union.** An owned value is taken apart, and the arm is moved out. For a loan the place of that arm is read. The tag needs no test, because the shared compiler has excluded the other arms.
+- **A union that leaves its place.** When the operand of a cast is moved, its place is emptied first, and the new type is formed from the moved value.
+- **A choice between two loans.** When one arm is lent for change and the other for reading, the result is a loan for reading.
+- **A smaller union for reading** has the same fields under the same names, so its loan is built from the fields of the larger loan.
+
 ## 5. Fixed arrays
 
 Use the closed extent in the program as the integer parameter of `Array`. No call remains to obtain the size. Check the generated source for this property. The shared cases cover evaluation, fitting and diagnostics. For an extent from a class constant, read the number on the specialized field or signature. No table of constants indexed by class arguments is needed in the output.
 
 Choose `Array[T, N]` in place for every closed fixed extent, including zero. Only when an empty array closes a storage cycle, use `Array[NoneType, 0]` so Mojo need not lay out an element that cannot exist. This keeps native indexing and fixed-array signatures direct. A very large local can exhaust the native stack. That is a cost of this Mojo choice. The same type has the same layout in a literal, a field, an argument, a result and [unfilled storage](06-libraries.md#8-native-files). For `unsafe(()=>unfilledArray<int32,2>())` write `Array[Int32, 2](uninitialized=True)` in the adapter. A flat growable `int32[]` uses `List[Int32]`.
 
-- Emit a selected array Construct with its closed element type. Use `Array[T,N]()` for Fill when it gives the required zero element. For a nested array use the selected closed zero recursively, including for extent zero.
+- Emit a selected array Construct with its closed element type. Use `Array[T,N]()` for Fill when it gives the required zero element. An array without elements is written `[]`, because its element type need not have a zero value. For a nested array use the selected closed zero recursively, including for extent zero.
 - An array of planned owners remains an `Array`. `releasearray` takes and ends each element from last to first. A stepped release uses `steparray`.
 - Emit the supplied Bound even for a statically typed index when its fields require the check.
 - `length` is a constant, and `exchange(i, j)` is that of [section 6](#6-lists-and-slices).
