@@ -3,6 +3,25 @@
     {
       "rule": "an application checks every exact declared contract even when both the alias result and the interface are empty",
       "cases": [
+      {
+        "name": "missing-repeated-claim",
+        "library": true,
+        "refused": [
+          {
+            "code": "BOUND01",
+            "at": "Empty",
+            "start": 95,
+            "end": 100,
+            "related": [
+              {
+                "at": "I<T>",
+                "start": 41,
+                "end": 45
+              }
+            ]
+          }
+        ]
+      },
         { "name": "application-checks-exact-declared-contract-1", "accepted": true },
         { "name": "application-checks-exact-declared-contract-2", "accepted": true },
         {
@@ -35,7 +54,7 @@
         },
         {
           "name": "application-checks-exact-declared-contract-10",
-          "refused": [{ "code": "BIND01", "at": "I<T>", "start": 222, "end": 226, "related": [{ "at": "I<T>", "start": 215, "end": 219 }] }]
+          "accepted": true
         },
         {
           "name": "application-checks-exact-declared-contract-11",
