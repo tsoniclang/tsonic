@@ -1,5 +1,7 @@
 /** [lld]
  * Data and work: Bind type parameters, static inputs, origin names and wildcard sites
+ * Record a type application in an argument alongside its formal for delayed classification.
+ * Reuse staticInput once the formal is resolved. An explicit extent needs no formal.
  * Excludes: evaluating an extent
  */
 
@@ -89,6 +91,10 @@ export class Inputs {
     }
 
     wildcard(site: NodeId): NodeId | null {
+        design();
+    }
+
+    application(this: mut<Inputs>, site: NodeId, binder: NodeId): void {
         design();
     }
 
