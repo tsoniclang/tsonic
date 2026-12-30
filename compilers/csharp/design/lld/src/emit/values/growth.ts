@@ -1,5 +1,5 @@
 import { design } from "../../../design.js";
-import type { AppendRange, Construct, Interpolate } from "@core/bodies/expressions";
+import type { Construct, Interpolate } from "@core/bodies/expressions";
 import type { ExpressionRef, StatementRef } from "@core/bodies/structure";
 import type { Store } from "@core/bodies/statements";
 import type { Use } from "@program/targets/control/events";
@@ -27,7 +27,6 @@ export function growsList(
     source: Source,
     id: ExpressionRef,
     node: Construct<Use>,
-    first: AppendRange<Use>,
 ): boolean {
     design();
 }
