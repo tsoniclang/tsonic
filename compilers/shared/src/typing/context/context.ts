@@ -1,5 +1,6 @@
+import { scalarChoices } from "../../types/formation/scalar-choices.js";
 import type { Environment } from "../../types/rows/environments.js";
-import { PairIndex } from "../../base/identity/pair-index.js";
+import { subjectOf, type ScopeId, type Subject } from "../../types/formation/bounds.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { type Region } from "../../flow/regions.js";
 import { Routes } from "../../flow/routes.js";
@@ -36,7 +37,7 @@ import type { BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { Choices } from "./dependencies.js";
 import { Narrowing } from "./narrowing.js";
 import type { Trials } from "./trials.js";
-import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
 // Literal defaults and conversion targets need not occur in a written signature.
 export function preparePrimitives(types: mut<Types>): void {
@@ -88,8 +89,9 @@ export interface Bodies {
 export class Context {
     readonly bindings: borrow<Bindings, bindings>;
     headers: mut<Headers, headers>;
+    readonly scope: ScopeId | null;
     flow: Narrowing;
-    exits: Routes<Region, TypeRow>;
+    exits: Routes<Region, Subject>;
     choices: Choices;
     releases: Releases;
     readonly bodies: borrow<Bodies, bodies>;
@@ -98,7 +100,6 @@ export class Context {
     readonly arrow: NodeId | null;
     readonly result: TypeId | null;
     // In the trial of an arrow. The answers of requests are not used there.
-    extents: PairIndex;
     tried: boolean;
     // For a question by itself, which reads the locals of its function as answers.
     asked: boolean;
@@ -109,17 +110,17 @@ export class Context {
 
     constructor(bindings: Bindings, headers: mut<Headers>, bodies: Bodies, trials: mut<Trials>, unit: Unit) {
         this.trials = trials;
+        this.scope = headers.scopeAt(bindings, unit.arrow ?? bindings.definition(unit.declaration));
         this.bindings = bindings;
         this.headers = headers;
         this.flow = new Narrowing();
-        this.exits = new Routes<Region, TypeRow>();
+        this.exits = new Routes<Region, Subject>();
         this.choices = new Choices();
         this.releases = new Releases();
         this.bodies = bodies;
         this.declaration = unit.declaration;
         this.arrow = unit.arrow;
         this.result = unit.result;
-        this.extents = new PairIndex();
         this.tried = false;
         this.asked = false;
         this.application = null;
@@ -127,10 +128,20 @@ export class Context {
         this.halves = null;
     }
 
+    declared(type: TypeId): Subject {
+        return subjectOf(this.scope, type);
+    }
+
+    finite(type: TypeId, numeric: boolean): boolean {
+        const set = scalarChoices(this.headers.types(), this.declared(type));
+        return set !== null && (!numeric || set.numeric());
+    }
+
     constant(id: DeclarationId): TypeId | null {
-        if (this.application !== null && this.bindings.associated(id) !== null) {
-            return this.headers.calculated(this.bindings.definition(id).position, null, this.application.domain);
+        const term = this.headers.term(id);
+        if (term === null || this.application === null || this.bindings.associated(id) === null) {
+            return term;
         }
-        return this.headers.term(id);
+        return this.headers.types().calculations.answer(term);
     }
 }

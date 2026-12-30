@@ -1,3 +1,4 @@
+import { scalarChoices } from "../../types/formation/scalar-choices.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { issueSWITCH01, issueSWITCH02, issueSWITCH04 } from "../../diagnostics/codes.js";
@@ -11,10 +12,9 @@ import { CaseLabel, caseOther } from "../../syntax/tokens/leaves.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { CaseTest, type Clause, type Switch } from "../../syntax/nodes/statement.js";
 import { kindAbsence, kindNever, kindUnion } from "../../types/domains/domains.js";
-import type { Types } from "../../types/formation/formation.js";
 import { noScalars, scalarCount, scalarKind, ScalarSet } from "../../types/builtins/open-numbers.js";
 import { includes, partition } from "../../types/relations/patterns.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { noArguments, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { closeScope } from "../branches/exits.js";
@@ -24,7 +24,7 @@ import { type Exits, exits } from "../context/narrowing.js";
 import { Request } from "../choices/operands.js";
 import { constantNames, Steps } from "../patterns/steps.js";
 import { absenceTest, Pattern } from "../values/patterns.js";
-import { hasMember } from "../places/shared-fields.js";
+import { prove, Proven, Question as ProofQuestion } from "../../signatures/relations/conditions.js";
 import { checkExpression } from "../expressions/spine.js";
 import {
     CaseArm,
@@ -136,12 +136,26 @@ export class Cases {
     }
 
     // The case that took what this type has, or a member with these fields. Null if the value never had it.
-    private taker(context: mut<Context>, type: TypeId, shape: boolean, reports: mut<Reports>): Span | null {
+    private taker(
+        context: mut<Context>,
+        label: NodeId,
+        type: TypeId,
+        shape: boolean,
+        reports: mut<Reports>,
+    ): Span | null {
         for (let position: uint32 = 0; position < rowCount(this.taken); position += 1) {
             const row = rowAt(this.taken, position);
             if (shape) {
-                if (hasMember(context, row.type, type, row.site, reports)) {
-                    return row.site;
+                const count = context.headers.types().memberCount(row.type);
+                for (let i: uint32 = 0; i < count; i += 1) {
+                    const member = context.headers.types().member(row.type, i);
+                    const question = new ProofQuestion(context.declared(member), type, noArguments, label);
+                    const mark = context.headers.claimMark();
+                    const result = prove(context.bindings, context.headers, question, reports);
+                    context.headers.rewindClaims(mark);
+                    if (is<Proven>(result)) {
+                        return row.site;
+                    }
                 }
                 continue;
             }
@@ -177,7 +191,8 @@ export class Cases {
 
     // Whether the case takes something. A test says nothing about the type of a parameter whose bound has scalar types only, so
     // these are counted here.
-    private fresh(this: mut<Cases>, types: Types, value: TypeId, asked: TypeId): boolean {
+    private fresh(this: mut<Cases>, context: Context, value: TypeId, asked: TypeId): boolean {
+        const types = context.headers.types();
         let numbers = noScalars;
         let other = false;
         for (let slot: uint32 = 0; slot < types.memberCount(asked); slot += 1) {
@@ -194,7 +209,7 @@ export class Cases {
         }
         for (let slot: uint32 = 0; slot < types.memberCount(value); slot += 1) {
             const type = types.member(value, slot);
-            const bound = types.open(type) ? types.scalars(type) : null;
+            const bound = types.open(type) ? scalarChoices(types, context.declared(type)) : null;
             if (bound === null ? types.open(type) : this.take(type, bound, numbers)) {
                 other = true;
             }
@@ -203,10 +218,11 @@ export class Cases {
     }
 
     // Whether the cases have taken all scalar types of what is left.
-    private covered(types: Types, remaining: TypeId): boolean {
+    private covered(context: Context, remaining: TypeId): boolean {
+        const types = context.headers.types();
         for (let slot: uint32 = 0; slot < types.memberCount(remaining); slot += 1) {
             const type = types.member(remaining, slot);
-            const bound = types.open(type) ? types.scalars(type) : null;
+            const bound = types.open(type) ? scalarChoices(types, context.declared(type)) : null;
             if (bound === null) {
                 return false;
             }
@@ -238,7 +254,7 @@ export class Cases {
         const shape = pattern !== null && pattern.shape;
         const type = pattern === null ? context.headers.types().existingPrimitive(kindAbsence) : pattern.type;
         if (!this.left) {
-            const taker = this.taker(context, type, shape, reports);
+            const taker = this.taker(context, label, type, shape, reports);
             this.dead(context, label, taker, reports);
             return null;
         }
@@ -256,12 +272,12 @@ export class Cases {
             return null;
         }
         if (test.known !== null && !test.known) {
-            const taker = this.taker(context, type, shape, reports);
+            const taker = this.taker(context, label, type, shape, reports);
             this.dead(context, label, taker, reports);
             return null;
         }
-        if (!shape && !this.fresh(context.headers.types(), rows.expressions.at(subject).type, type)) {
-            const taker = this.taker(context, type, false, reports);
+        if (!shape && !this.fresh(context, rows.expressions.at(subject).type, type)) {
+            const taker = this.taker(context, label, type, false, reports);
             this.dead(context, label, taker, reports);
             return null;
         }
@@ -358,7 +374,7 @@ export class Cases {
                 }
                 arrives = arrives || this.reached;
                 const left = fork.enter(context.flow.facts, false);
-                this.left = left && !this.covered(context.headers.types(), meaning.split.remaining);
+                this.left = left && !this.covered(context, meaning.split.remaining);
             } else {
                 const known = rows.known.test(rows.expressions, test);
                 context.flow.collect(into, context.headers.editTypes(), this.site, reports);
@@ -424,7 +440,7 @@ export class Cases {
         const count: uint32 = union ? types.alternativeCount(type) : 1;
         for (let position: uint32 = 0; position < count; position += 1) {
             const member = union ? types.alternative(type, position) : type;
-            const bound = types.open(member) ? types.scalars(member) : null;
+            const bound = types.open(member) ? scalarChoices(types, context.declared(member)) : null;
             if (bound !== null) {
                 if (!this.untaken(context, member, bound, reports)) {
                     return;

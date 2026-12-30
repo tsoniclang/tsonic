@@ -1,3 +1,4 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueLOCAL03 } from "../../diagnostics/codes.js";
@@ -66,7 +67,7 @@ export class Result {
             (!is<Faulty>(value.meaning) && destination.fits(context, rows, source, value, reports));
         if (
             possible &&
-            grant.accepts(context, rows, value, reports) &&
+            grant.accepts(context, rows, input, reports) &&
             (grant.mode.mutable() || destination.fits(context, rows, source, value, reports))
         ) {
             settled(context, rows, input, reports);
@@ -234,7 +235,10 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     }
     const type = expected ?? rows.expressions.at(id).type;
     const types = context.headers.types();
-    if (types.open(type) || (types.numbers(type) === null && !types.kind(type).same(kindBoolean))) {
+    if (
+        types.open(type) ||
+        (numericChoices(types, context.declared(type), false) === null && !types.kind(type).same(kindBoolean))
+    ) {
         return null;
     }
     const output = new BodyResult(type, ownedPassing, false);

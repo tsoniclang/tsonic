@@ -1,3 +1,4 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { issueNUM01, issueNUM02 } from "../../diagnostics/codes.js";
 import type { Code, Difference } from "../../diagnostics/detail.js";
 import { chargeAlternatives, chargeLiteral } from "../../diagnostics/dimensions.js";
@@ -12,7 +13,6 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import { unaryGroupedExpression, unaryMinus, unaryPlus } from "../../syntax/tokens/operation-roles.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { Kind, kindUnion, numeric } from "../../types/domains/domains.js";
-import type { Types } from "../../types/formation/formation.js";
 import { Literal as Magnitude, readLiteral } from "../../types/domains/literals.js";
 import { encodeLiteral } from "../../types/domains/numbers.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
@@ -92,17 +92,18 @@ class Candidate {
     }
 
     // The number in a type parameter. All types in its bound have to have it.
-    private open(types: Types, place: TypeId): OpenNumber | NumericDomain | null {
-        const set = types.openNumbers(place);
+    private open(context: Context, place: TypeId): OpenNumber | NumericDomain | null {
+        const set = numericChoices(context.headers.types(), context.declared(place), true);
         return set === null ? null : OpenNumber.write(place, set, this.value, this.written.negative);
     }
 
     select(
-        types: Types,
+        context: Context,
         destination: Expectation,
         site: Span,
         reports: mut<Reports>,
     ): Scalar | OpenNumber | Unfit | null {
+        const types = context.headers.types();
         const preferred = this.written.preferred();
         const kind = destination === null ? new Kind(preferred) : types.kind(destination);
         let selected: Scalar | OpenNumber | null = null;
@@ -116,7 +117,7 @@ class Candidate {
             for (let index: uint32 = 0; index < count; index += 1) {
                 const place = types.alternative(destination, index);
                 const domain = numeric(types.kind(place));
-                const open = domain === null ? this.open(types, place) : null;
+                const open = domain === null ? this.open(context, place) : null;
                 if (is<NumericDomain>(open) && member === null) {
                     member = open;
                 }
@@ -141,7 +142,7 @@ class Candidate {
             if (domain !== null) {
                 selected = fit(this.value, this.written, domain);
             } else if (destination !== null) {
-                const open = this.open(types, destination);
+                const open = this.open(context, destination);
                 if (is<OpenNumber>(open)) {
                     selected = open;
                 } else {
@@ -162,12 +163,12 @@ class Candidate {
 
 // Null if it is no number, or if the work is refused.
 export function fitNumber(
-    syntax: Syntax,
-    types: Types,
+    context: Context,
     node: NodeId,
     destination: TypeId | null,
     reports: mut<Reports>,
 ): Scalar | OpenNumber | Unfit | null {
+    const syntax = context.bindings.syntax();
     const written = writtenNumber(syntax, node);
     if (written === null) {
         return null;
@@ -185,7 +186,7 @@ export function fitNumber(
         return null;
     }
     const candidate = new Candidate(move(magnitude), written);
-    return candidate.select(types, destination, syntax.span(node), reports);
+    return candidate.select(context, destination, syntax.span(node), reports);
 }
 
 // A number offered to a parameter is tried in that parameter's domain. On a miss the call explains the failure.
@@ -204,7 +205,7 @@ export class LiteralInput implements ImplicitlyCopyable {
         const syntax = context.bindings.syntax();
         const types = context.headers.types();
         const mark = reports.beginTrial();
-        const value = fitNumber(syntax, types, this.node, this.destination.type, reports);
+        const value = fitNumber(context, this.node, this.destination.type, reports);
         reports.discardTrial(mark);
         if (reports.stopped()) {
             return null;

@@ -1,3 +1,4 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -399,7 +400,7 @@ function numberGrade(
     const union = types.kind(place).same(kindUnion);
     if (writtenNumber(syntax, node) !== null) {
         const mark = reports.beginTrial();
-        const value = fitNumber(syntax, types, node, place, reports);
+        const value = fitNumber(context, node, place, reports);
         reports.discardTrial(mark);
         const inside: uint32 = union ? 1 : 0;
         if (is<OpenNumber>(value)) {
@@ -415,7 +416,7 @@ function numberGrade(
     if (union) {
         return accepts(types, place, own, reports, syntax.span(node)) ? 1 : null;
     }
-    const set = types.numbers(place);
+    const set = numericChoices(types, context.declared(place), false);
     if (set === null) {
         return null;
     }

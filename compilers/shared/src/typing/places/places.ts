@@ -46,7 +46,7 @@ export function refine(
     id: ExpressionId,
     reports: mut<Reports>,
 ): ExpressionId {
-    const fact = context.flow.current(rows, id);
+    const fact = context.flow.current(context.headers.types(), rows, id);
     if (fact === null) {
         return id;
     }

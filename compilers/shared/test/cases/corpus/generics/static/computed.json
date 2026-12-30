@@ -1,6 +1,12 @@
 {
   "rules": [
     {
+      "rule": "An inferred result expands a local const into a calculation on signature parameters for each instance.",
+      "cases": [
+        { "name": "static-escaping", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 36 }] }
+      ]
+    },
+    {
       "rule": "Closed expressions and calls supply integer sizes and arguments before checking the enclosing body.",
       "cases": [
         { "name": "static-named-closed-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 16 }] },
@@ -98,10 +104,6 @@
           "refused": [{ "code": "LOCAL01", "at": "width", "start": 176, "end": 181, "related": [{ "at": "width", "start": 123, "end": 128 }] }]
         },
         {
-          "name": "static-escaping", "library": true,
-          "refused": [{ "code": "CONST03", "at": "make", "start": 9, "end": 13, "reason": "The result type uses a size that is local to this body. Give the result a type using a parameter.", "related": [{ "at": "const width = N + 1;", "start": 46, "end": 66 }] }]
-        },
-        {
           "name": "static-runtime-parameter", "library": true,
           "refused": [{ "code": "CONST03", "at": "k", "start": 141, "end": 142, "reason": "This input is known only when the program runs.", "related": [{ "at": "n", "start": 117, "end": 118 }, { "at": "const k = n;", "start": 107, "end": 119 }] }]
         },
@@ -128,6 +130,109 @@
         },
         { "name": "static-wrapping", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
         { "name": "static-maximum", "library": true, "accepted": ["run"] }
+      ]
+    },
+    {
+      "rule": "An immutable integer supplies a value argument.",
+      "cases": [
+        {
+          "name": "const-four",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An unchanged let is still a mutable input.",
+      "cases": [
+        {
+          "name": "let-four",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "n",
+              "start": 133,
+              "end": 134,
+              "related": [
+                {
+                  "at": "let n = 4;",
+                  "start": 106,
+                  "end": 116
+                }
+              ],
+              "reason": "A mutable local has no compile-time value."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A runtime callback result cannot become a static argument through a const.",
+      "cases": [
+        {
+          "name": "read-four",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "n",
+              "start": 158,
+              "end": 159,
+              "related": [
+                {
+                  "at": "read",
+                  "start": 134,
+                  "end": 138
+                },
+                {
+                  "at": "const n = read();",
+                  "start": 124,
+                  "end": 141
+                }
+              ],
+              "reason": "This input is known only when the program runs."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An inferred size cannot export a local variable through a const expression.",
+      "cases": [
+        {
+          "name": "local-dependency",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "width",
+              "start": 113,
+              "end": 118,
+              "related": [
+                {
+                  "at": "base",
+                  "start": 82,
+                  "end": 86
+                },
+                {
+                  "at": "const width = base + 1;",
+                  "start": 68,
+                  "end": 91
+                }
+              ],
+              "reason": "This input is known only when the program runs."
+            }
+          ]
+        }
       ]
     }
   ]

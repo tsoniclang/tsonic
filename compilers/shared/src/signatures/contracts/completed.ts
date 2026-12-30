@@ -1,5 +1,5 @@
 import { ConstructorHead } from "../types/named-types.js";
-import { subjectOf, subjectScope, subjectType, type Subject } from "../../types/formation/bounds.js";
+import { subjectOf, subjectScope, subjectType, type ScopeId, type Subject } from "../../types/formation/bounds.js";
 import type { OperatorUse, OperatorEvidence } from "./contracts.js";
 import { ScalarCalls } from "./scalar-calls.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -217,9 +217,21 @@ export class Headers {
             name = syntax.child(name, 0);
         }
         const target = is<Identifier>(syntax.production(name)) ? bindings.sourceType(name) : null;
-        if (!is<DeclaredType>(target) || is<InterfaceHeader>(this.at(target.owner))) {
+        return is<DeclaredType>(target) ? this.constructorOf(bindings, target.owner, written, reports) : null;
+    }
+
+    constructorOf(
+        this: mut<Headers>,
+        bindings: Bindings,
+        owner: DeclarationId,
+        written: NodeId,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        if (is<InterfaceHeader>(this.at(owner))) {
             return null;
         }
+        const syntax = bindings.syntax();
+        const target = new DeclaredType(owner, bindings.definition(owner));
         const count = typeParameterCount(syntax, target.site);
         const template = this.typeAt(target.site);
         if (count === 0 || template === null) {
@@ -270,11 +282,15 @@ export class Headers {
     editScalarCalls(this: mut<Headers>): mut<ScalarCalls> {
         return this.members.scalarCalls;
     }
+    scopeAt(bindings: Bindings, site: NodeId): ScopeId | null {
+        return this.formation.scopeAt(bindings, site);
+    }
+
     subjectAt(bindings: Bindings, site: NodeId, subject: Subject): Subject {
         if (subjectScope(subject) !== null) {
             return subject;
         }
-        const scope = this.formation.scopeAt(bindings, site);
+        const scope = this.scopeAt(bindings, site);
         return subjectOf(scope, subjectType(subject));
     }
 

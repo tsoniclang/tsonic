@@ -32,6 +32,12 @@ test("a closed Pair<_, int32> template still requires opening", () => {
 test("a char contains one Unicode scalar regardless of its code unit width", () => {
     assert.equal(client.characters(), true);
 });
+test("alternative paths keep common conditions, simultaneous paths combine them and a killed path loses them", () => {
+    assert.equal(client.joinedEvidence(), true);
+});
+test("a trial on the same syntax cannot replace the pending term of its caller", () => {
+    assert.equal(client.triedRequests(), true);
+});
 test("the shared capability in two alternatives stays local to the subject", () => {
     assert.equal(client.scopedRights(), true);
 });

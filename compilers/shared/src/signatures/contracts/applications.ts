@@ -1,4 +1,5 @@
-import { type TypeId, type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
+import type { Subject } from "../../types/formation/bounds.js";
+import { type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
 import { type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -10,11 +11,11 @@ import type { Application } from "../inputs/kinds.js";
 
 export class Filled implements ImplicitlyCopyable {
     readonly parameter: Variable;
-    readonly actual: TypeId;
+    readonly actual: Subject;
     readonly scope: Environment | null;
     readonly enclosing: Environment | null;
 
-    constructor(parameter: Variable, actual: TypeId, scope: Environment | null, enclosing: Environment | null) {
+    constructor(parameter: Variable, actual: Subject, scope: Environment | null, enclosing: Environment | null) {
         this.parameter = parameter;
         this.actual = actual;
         this.scope = scope;

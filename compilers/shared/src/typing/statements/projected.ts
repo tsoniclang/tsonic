@@ -12,7 +12,6 @@ import { Callee } from "../inputs/callee.js";
 import { rights } from "../places/places.js";
 import type { TypedRows } from "../rows/body.js";
 import {
-    BoundCalculation,
     Building,
     Calculation,
     DirectCall,
@@ -92,7 +91,7 @@ function key(
         place &&
         supportsCopy(
             context.headers.types(),
-            value.type,
+            context.flow.observed(context.headers.types(), rows, id, context.scope),
             implicitCopy,
             reports,
             context.bindings.syntax().span(value.node),
@@ -162,9 +161,6 @@ function replacement(
     }
     const row: TypedExpression = rows.expressions.at(action.call);
     const call = row.meaning;
-    if (is<BoundCalculation>(call)) {
-        return rows.expression(row.node, row.type, new BoundCalculation(call.bound, old, call.right));
-    }
     if (!is<DirectCall>(call)) {
         throw new Error("Missing compound operator");
     }

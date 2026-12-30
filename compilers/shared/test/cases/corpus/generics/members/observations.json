@@ -233,6 +233,174 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A common observation after two distinct tests remains available at their join.",
+      "cases": [
+        {
+          "name": "copy-join-both",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An observation on one alternative cannot grant the other arm permission.",
+      "cases": [
+        {
+          "name": "copy-join-one",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "x",
+              "start": 219,
+              "end": 220,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Replacing the observed argument on one path ends its evidence at the join.",
+      "cases": [
+        {
+          "name": "copy-join-replaced",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "x",
+              "start": 251,
+              "end": 252,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A mutable loan in a loop invalidates the tested place on exit.",
+      "cases": [
+        {
+          "name": "copy-loop-exit",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "x",
+              "start": 287,
+              "end": 288,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A mutable loan in a loop invalidates the tested place before the next iteration.",
+      "cases": [
+        {
+          "name": "copy-loop-backedge",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "x",
+              "start": 251,
+              "end": 252,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Only one operand of a shared parameter was tested, so the call lacks its bound.",
+      "cases": [
+        {
+          "name": "copy-two-operands",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "x",
+              "start": 219,
+              "end": 220,
+              "related": [
+                {
+                  "at": "Copy",
+                  "start": 107,
+                  "end": 111
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Common evidence on two distinct arguments satisfies the inferred requirement.",
+      "cases": [
+        {
+          "name": "copy-two-tested",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A generic function call uses the live members of the observed argument and widens its result. The other edge needs no supplier.",
+      "cases": [
+        {
+          "name": "live-union-function",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A generic method call uses the live members of the observed argument and widens its result. The other edge needs no supplier.",
+      "cases": [
+        {
+          "name": "live-union-method",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
     }
   ]
 }

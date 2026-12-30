@@ -323,7 +323,7 @@ function change(
         const site = syntax.span(rows.expressions.at(id).node);
         const write = failing ? rules.input(i).failure : rules.input(i).normal;
         if (write.whole()) {
-            context.flow.exclusive(rows, id, site, reports);
+            context.flow.exclusive(context.headers.types(), rows, id, site, reports);
         } else if (write.changes()) {
             context.flow.contents(rows, id, site, reports);
         }

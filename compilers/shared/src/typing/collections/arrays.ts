@@ -1,3 +1,4 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { IdList } from "../../base/identity/list.js";
 import { indexLimit } from "../rows/bounds.js";
 import { issueCALL02, issueINDEX02, issueUNSAFE02 } from "../../diagnostics/codes.js";
@@ -50,7 +51,7 @@ export function stored(
     if (is<Faulty>(value.meaning) || !input.fits(context, rows, value.node, value, reports)) {
         return null;
     }
-    return grant.accepts(context, rows, value, reports) && settled(context, rows, id, reports) ? id : null;
+    return grant.accepts(context, rows, id, reports) && settled(context, rows, id, reports) ? id : null;
 }
 
 export class Collection implements ImplicitlyCopyable {
@@ -95,7 +96,8 @@ export class Collection implements ImplicitlyCopyable {
 }
 
 // Whether `new T[n]()` can give such an element a value: numbers, `boolean`, a type with `null`, and arrays of these.
-function starts(types: Types, element: TypeId, reports: mut<Reports>, site: Span): boolean {
+function starts(context: Context, element: TypeId, reports: mut<Reports>, site: Span): boolean {
+    const types = context.headers.types();
     let type = element;
     while (types.kind(type).same(kindArray)) {
         if (types.emptyExtent(types.extent(type))) {
@@ -106,7 +108,7 @@ function starts(types: Types, element: TypeId, reports: mut<Reports>, site: Span
     const kind = types.kind(type);
     return (
         kind.numeric() ||
-        types.openNumbers(type) !== null ||
+        numericChoices(types, context.declared(type), true) !== null ||
         kind.same(kindBoolean) ||
         kind.same(kindChar) ||
         accepts(types, type, types.existingPrimitive(kindAbsence), reports, site)
@@ -146,7 +148,7 @@ export function zeros(
     const types = context.headers.types();
     const element = types.argument(array, 0);
     const extent = types.extent(array);
-    const fill = !types.emptyExtent(extent) && starts(types, element, reports, site);
+    const fill = !types.emptyExtent(extent) && starts(context, element, reports, site);
     if (reports.stopped() || (!fill && !counted(context, node, extent, 0, reports))) {
         return null;
     }

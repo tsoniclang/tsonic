@@ -222,7 +222,7 @@ export class Naming {
             const grant = Grant.binding(ownedPassing, row.type);
             if (
                 !separable(context, row.type, pattern, reports) ||
-                !grant.accepts(context, rows, row, reports) ||
+                !grant.accepts(context, rows, id, reports) ||
                 !settled(context, rows, id, reports)
             ) {
                 this.steps.sound = false;
@@ -407,7 +407,13 @@ export class Naming {
         const shared =
             !this.steps.taker.owning &&
             lends(context, rows, id) &&
-            !supportsCopy(context.headers.types(), row.type, implicitCopy, reports, syntax.span(name));
+            !supportsCopy(
+                context.headers.types(),
+                context.flow.observed(context.headers.types(), rows, id, context.scope),
+                implicitCopy,
+                reports,
+                syntax.span(name),
+            );
         if (reports.stopped()) {
             return;
         }

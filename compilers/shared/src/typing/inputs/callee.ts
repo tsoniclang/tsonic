@@ -1,14 +1,24 @@
-import { OperatorUse } from "../../signatures/contracts/contracts.js";
-import { missingBound, selectOperator } from "../../signatures/relations/operator-bounds.js";
-import { OperatorBound } from "../../types/formation/bounds.js";
-import { GivenConstructor, takesAll } from "../../signatures/relations/constructor-bounds.js";
-import { meetsShape } from "../../signatures/relations/shape-bounds.js";
+import { reduce } from "../../signatures/relations/reduction.js";
+import { Proven, Question as ProofQuestion, prove } from "../../signatures/relations/conditions.js";
+import { checkArgument } from "../../signatures/relations/constructor-bounds.js";
+import type { Environment } from "../../types/rows/environments.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { chargeCandidate } from "../../diagnostics/dimensions.js";
+import {
+    StaticInput,
+    ConstructorInput,
+    ConditionInput,
+    type Subject,
+    type ScopeId,
+    subjectOf,
+    subjectType,
+} from "../../types/formation/bounds.js";
 import { IdList } from "../../base/identity/list.js";
 import {
     issueBOUND01,
     issueKIND02,
     issueKIND03,
-    issueSEND01,
+    issueKIND01,
     issueSIG03,
     issueCALL02,
     issueCALL03,
@@ -19,31 +29,35 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { requiredCount } from "../../names/bindings/arguments.js";
 import { typeParameterCount, typeParameters, parameters } from "../../names/bindings/inputs.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List } from "../../platform/list.js";
-import { Filled, permitsValue, ThreadInput } from "../../signatures/contracts/applications.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { Filled } from "../../signatures/contracts/applications.js";
 import { type CallableHeader, ClassHeader } from "../../signatures/types/publication.js";
 import { Application, Specialization } from "../../signatures/headers/specialize.js";
-import type { Contract } from "../../signatures/contracts/contracts.js";
 import type { Span } from "../../source/span.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
-import type { Node, NodeId } from "../../syntax/nodes/node.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindInterface, kindNominal, kindVariable, kindVoid } from "../../types/domains/domains.js";
+import { kindNominal, kindVariable, kindVoid } from "../../types/domains/domains.js";
 import { sized } from "../../types/relations/requirements.js";
 import {
     ClassType,
+    Claim,
+    Either,
+    Together,
+    conditionTerms,
     ConstructorType,
     noArguments,
     sameTypeId,
     type TypeId,
     type TypeList,
     type TypeRow,
+    type TypeRange,
     Variable,
 } from "../../types/rows/type-rows.js";
 import type { ExpressionId } from "../rows/expressions.js";
 import type { Context } from "../context/context.js";
 import { writtenType } from "./static.js";
-import { Selected } from "../rows/targets.js";
+import { Selected, Requirement } from "../rows/targets.js";
 import { BinderValue, ClassValue, type ValueBinding } from "../../names/declarations/symbol.js";
 import { Advice } from "../../diagnostics/detail.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -59,15 +73,10 @@ export class Argument implements ImplicitlyCopyable {
         this.index = index;
     }
 
-    // A type constructor with the right number of arguments, if it accepts all that the parameter permits.
-    private fitting(context: mut<Context>, actual: TypeId, site: NodeId, reports: mut<Reports>): TypeId | null {
-        const given = new GivenConstructor(actual, new Variable(this.declaration, this.index, false));
-        return takesAll(context.bindings, context.headers, given, site, reports) ? actual : null;
-    }
-
     check(context: mut<Context>, actual: TypeId, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
-        const domain = context.headers.types().bounds.binderDomain(this.declaration, this.index);
         const types = context.headers.types();
+        const input = types.bounds.domain(this.declaration, this.index);
+        const domain = is<StaticInput>(input) ? input.domain : null;
         const syntax = context.bindings.syntax();
         if (!sized(types, actual, reports, syntax.span(site))) {
             return null;
@@ -79,39 +88,24 @@ export class Argument implements ImplicitlyCopyable {
                 return null;
             }
         }
-        const arity = types.bounds.binderArity(this.declaration, this.index);
+        const arity: uint32 = is<ConstructorInput>(input) ? input.entries.count : 0;
         const found = types.constructorArity(actual);
         if (arity !== found) {
             reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), arity, found));
             return null;
         }
         if (arity !== 0) {
-            return this.fitting(context, actual, site, reports);
+            return actual;
+        }
+        if (is<ConditionInput>(input) !== types.condition(actual)) {
+            reports.report(Finding.plain(issueKIND01, syntax.span(site), syntax.span(binder)));
+            return null;
         }
         if (!sameTypeId(domain, types.staticDomain(actual))) {
             reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
             return null;
         }
-        const parameter = new Variable(this.declaration, this.index, false);
-        if (!permitsValue(types, parameter, actual, reports, syntax.span(site))) {
-            if (!reports.stopped()) {
-                reports.report(Finding.plain(issueBOUND01, syntax.span(site), syntax.span(binder)));
-            }
-            return null;
-        }
-        if (!types.bounds.threadConstrained(this.declaration, this.index)) {
-            return actual;
-        }
-        const input = new ThreadInput(actual, syntax.span(site));
-        if (context.headers.permitsThreads(syntax, parameter, input, reports)) {
-            return actual;
-        }
-        if (reports.stopped() || !reports.report(Finding.plain(issueSEND01, syntax.span(site), syntax.span(binder)))) {
-            return null;
-        }
-        // The type is well formed. Its bound excludes this candidate, but its
-        // parameter types can still explain why this overload was intended.
-        return context.trials.ranking ? actual : null;
+        return actual;
     }
 }
 
@@ -157,11 +151,11 @@ export class WrittenArguments implements ImplicitlyCopyable {
         binder: NodeId,
         reports: mut<Reports>,
     ): TypeId | null {
-        const domain = context.headers.types().bounds.binderDomain(this.declaration, index);
-        const constructor =
-            context.headers.types().bounds.binderArity(this.declaration, index) === 0
-                ? null
-                : context.headers.constructorNamed(context.bindings, site, reports);
+        const input = context.headers.types().bounds.domain(this.declaration, index);
+        const domain = is<StaticInput>(input) ? input.domain : null;
+        const constructor = is<ConstructorInput>(input)
+            ? context.headers.constructorNamed(context.bindings, site, reports)
+            : null;
         const actual = constructor ?? writtenType(context, site, binder, domain, reports);
         if (actual === null) {
             return null;
@@ -198,7 +192,25 @@ export class WrittenArguments implements ImplicitlyCopyable {
             return move(actuals);
         }
         const site = context.bindings.syntax().span(this.supplied);
-        return context.headers.complete(this.declaration, actuals, reports, site) ? move(actuals) : null;
+        if (!context.headers.complete(this.declaration, actuals, reports, site)) {
+            return null;
+        }
+        const scope = context.headers.bind(this.declaration, actuals, reports, site);
+        if (scope === null) {
+            return null;
+        }
+        const before = reports.findingCount();
+        for (let i: uint32 = 0; i < scope.count; i += 1) {
+            const origin = i < count ? context.bindings.syntax().child(this.supplied, i + this.first) : this.supplied;
+            const filled = Filled.at(context.headers.types(), scope, null, i);
+            if (
+                !checkArgument(context.bindings, context.headers, filled, origin, reports) ||
+                reports.findingCount() !== before
+            ) {
+                return null;
+            }
+        }
+        return move(actuals);
     }
 }
 
@@ -253,39 +265,126 @@ export function classNamed(context: Context, value: ValueBinding): NamedClass | 
     return new NamedClass(owner, header.type, false);
 }
 
-// An interface with type arguments in the bound of a type parameter.
+// One projected predicate on a parameter of the candidate.
 export class BoundPattern implements ImplicitlyCopyable {
     readonly slot: uint32;
     readonly pattern: TypeId;
 
-    readonly operator: OperatorBound | null;
-    constructor(slot: uint32, pattern: TypeId, operator: OperatorBound | null) {
-        this.operator = operator;
+    constructor(slot: uint32, pattern: TypeId) {
         this.slot = slot;
         this.pattern = pattern;
     }
+}
 
-    // Inference needs only the inferred result. The completed application commits the thread requirements.
-    operatorResult(
-        context: mut<Context>,
-        left: TypeId,
-        right: TypeId,
-        site: Span,
-        reports: mut<Reports>,
-    ): TypeId | null {
-        const bound = this.operator;
-        if (bound === null) {
-            return null;
+export class Projection implements ImplicitlyCopyable {
+    readonly subject: TypeId;
+    readonly predicate: TypeId;
+    readonly captures: TypeRange;
+    readonly site: NodeId;
+
+    constructor(subject: TypeId, predicate: TypeId, captures: TypeRange, site: NodeId) {
+        this.subject = subject;
+        this.predicate = predicate;
+        this.captures = captures;
+        this.site = site;
+    }
+}
+
+export function checkInput(context: mut<Context>, request: Projection, reports: mut<Reports>): TypeRange | null {
+    const scoped = context.headers.subjectAt(context.bindings, request.site, request.subject);
+    const mark = context.headers.claimMark();
+    const span = context.bindings.syntax().span(request.site);
+    const actual = reduce(context.bindings, context.headers, scoped, span, reports);
+    let result: TypeRange | null = null;
+    if (actual !== null) {
+        const subject = context.headers.subjectAt(context.bindings, request.site, actual);
+        const input = new ProofQuestion(subject, request.predicate, request.captures, request.site);
+        const answer = prove(context.bindings, context.headers, input, reports);
+        if (is<Proven>(answer) && answer.bindings.count === request.captures.count) {
+            result = answer.bindings;
         }
-        const mark = context.headers.claimMark();
-        const evidence = selectOperator(
-            context.bindings,
-            context.headers,
-            new OperatorUse(bound.requirement.operator, left, right, site),
-            reports,
-        );
-        context.headers.rewindClaims(mark);
-        return evidence === null ? null : evidence.result;
+    }
+    context.headers.rewindClaims(mark);
+    return result;
+}
+
+// Find member names only in claims exposed by the lexical or observed
+// subject. An occurrence in a disjunction still has to follow from every
+// branch. Proof remains the sole owner of that decision.
+export function memberClaims(context: mut<Context>, subject: Subject, site: NodeId, reports: mut<Reports>): TypeList {
+    let result = new IdList<TypeRow>();
+    let pending = new IdList<TypeRow>();
+    let seen = new PairIndex();
+    const span = context.bindings.syntax().span(site);
+    const count = rowCount(context.headers.types().bounds.conditions(subject));
+    for (let end = count; end > 0; end -= 1) {
+        const term: TypeId = rowAt(context.headers.types().bounds.conditions(subject), end - 1).predicate;
+        pending.append(term);
+    }
+    while (pending.count() !== 0) {
+        const term = pending.pop();
+        if (seen.insert(term.position, 0, 0) !== null) {
+            continue;
+        }
+        if (!reports.admitWork(chargeCandidate, 1, span)) {
+            break;
+        }
+        const shape = context.headers.types().at(term).shape;
+        if (is<Together | Either>(shape)) {
+            const parts = conditionTerms(shape);
+            for (let end = parts.count; end > 0; end -= 1) {
+                pending.append(context.headers.types().argument(parts, end - 1));
+            }
+        } else if (is<Claim>(shape)) {
+            const contract: TypeId = shape.contract;
+            const mark = context.headers.claimMark();
+            const request = new ProofQuestion(subject, term, noArguments, site);
+            const answer = prove(context.bindings, context.headers, request, reports);
+            context.headers.rewindClaims(mark);
+            if (is<Proven>(answer)) {
+                result.append(contract);
+            }
+        }
+    }
+    return move(result);
+}
+
+function contractScope(context: mut<Context>, contract: TypeId, receiver: TypeId | null): Environment {
+    const types = context.headers.types();
+    const owner = types.nominalOwner(contract);
+    let inputs = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < types.argumentCount(contract); i += 1) {
+        inputs.append(types.argument(contract, i));
+    }
+    return context.headers.editTypes().environment(owner, inputs, receiver);
+}
+
+export function projectMember(
+    context: mut<Context>,
+    receiver: TypeId,
+    contract: TypeId,
+    method: DeclarationId,
+    reports: mut<Reports>,
+): Requirement | null {
+    const header = context.headers.at(method);
+    if (!is<CallableHeader>(header)) {
+        return null;
+    }
+    const signature: TypeId = header.signature;
+    const scope = contractScope(context, contract, receiver);
+    const syntax = context.bindings.syntax();
+    const span = syntax.span(context.bindings.definition(method));
+    const type = context.headers.project(scope, signature, reports, span);
+    return type === null ? null : new Requirement(contract, method, type);
+}
+
+export class Inferred implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly scope: ScopeId | null;
+
+    constructor(site: NodeId, scope: ScopeId | null) {
+        this.site = site;
+        this.scope = scope;
     }
 }
 
@@ -294,7 +393,7 @@ export class Callee implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly owner: TypeId | null;
     readonly header: CallableHeader;
-    readonly bound: NodeId | null;
+    readonly bound: TypeId | null;
 
     private readonly supplied: NodeId | null;
 
@@ -302,7 +401,7 @@ export class Callee implements ImplicitlyCopyable {
         declaration: DeclarationId,
         owner: TypeId | null,
         header: CallableHeader,
-        bound: NodeId | null,
+        bound: TypeId | null,
         supplied: NodeId | null,
     ) {
         this.supplied = supplied;
@@ -398,49 +497,36 @@ export class Callee implements ImplicitlyCopyable {
     private bounds(
         context: mut<Context>,
         projection: Specialization,
-        inferred: IdList<Node> | null,
+        inferred: List<Inferred> | null,
         reports: mut<Reports>,
     ): boolean {
         const scope = projection.callable;
         if (scope === null) {
             return true;
         }
-        const syntax = context.bindings.syntax();
         const supplied = this.supplied;
-        const written: uint32 = supplied === null ? 0 : syntax.childCount(supplied);
+        const written: uint32 = supplied === null ? 0 : context.bindings.syntax().childCount(supplied);
         if (inferred === null && written < scope.count) {
             return true;
         }
-        const enclosing = this.bound === null ? projection.enclosing : context.headers.bound(this.bound).environment;
+        const enclosing = this.bound === null ? projection.enclosing : contractScope(context, this.bound, this.owner);
         for (let i: uint32 = 0; i < scope.count; i += 1) {
+            const origin: Inferred | null = inferred !== null && i >= written ? rowAt(inferred, i - written) : null;
             const node =
-                inferred !== null && i >= written
-                    ? inferred.at(i - written)
-                    : supplied === null
-                      ? null
-                      : syntax.child(supplied, i);
+                origin !== null ? origin.site : supplied === null ? null : context.bindings.syntax().child(supplied, i);
             if (node === null) {
                 throw new Error("Missing origin of a type argument");
             }
-            const site = syntax.span(node);
-            const filled = Filled.at(context.headers.types(), scope, enclosing, i);
-            const missing = missingBound(context.bindings, context.headers, filled, site, reports);
-            if (reports.stopped()) {
-                return false;
-            }
-            if (!meetsShape(context.bindings, context.headers, filled, site, reports)) {
-                if (reports.stopped()) {
-                    return false;
-                }
-                const parameters = typeParameters(syntax, context.bindings.definition(scope.owner));
-                if (parameters === null) {
-                    throw new Error("Missing type parameters");
-                }
-                reports.report(Finding.plain(issueBOUND01, site, syntax.span(syntax.child(parameters, i))));
-                return false;
-            }
-            if (missing !== null) {
-                reports.report(Finding.plain(issueBOUND01, site, syntax.span(missing)));
+            const plain = Filled.at(context.headers.types(), scope, enclosing, i);
+            const filled =
+                origin === null || origin.scope === null
+                    ? plain
+                    : new Filled(plain.parameter, subjectOf(origin.scope, subjectType(plain.actual)), scope, enclosing);
+            const before = reports.findingCount();
+            if (
+                !checkArgument(context.bindings, context.headers, filled, node, reports) ||
+                reports.findingCount() !== before
+            ) {
                 return false;
             }
         }
@@ -461,7 +547,7 @@ export class Callee implements ImplicitlyCopyable {
         );
     }
 
-    // The interfaces with type arguments among the bounds of this function, for the type arguments of a call.
+    // Keep closed equalities too. They can determine an omitted argument.
     bounded(context: mut<Context>, actuals: TypeList, site: Span, reports: mut<Reports>): List<BoundPattern> {
         let found = createList<BoundPattern>();
         const projection = this.specialized(context, actuals, site, reports);
@@ -472,39 +558,17 @@ export class Callee implements ImplicitlyCopyable {
         const scope =
             head === null
                 ? projection
-                : new Specialization(context.headers.bound(head).environment, projection.callable, null);
+                : new Specialization(contractScope(context, head, this.owner), projection.callable, null);
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
             const parameter = context.headers.editTypes().parameter(this.declaration, slot);
-            for (let i: uint32 = 0; ; i += 1) {
-                const bound = context.headers.types().bounds.operatorAt(parameter, i);
-                if (bound === null) {
-                    break;
-                }
-                const right = scope.project(context.headers, bound.right, site, reports);
-                const result = scope.project(context.headers, bound.result, site, reports);
-                if (right === null || result === null) {
+            const count = rowCount(context.headers.types().bounds.conditions(parameter));
+            for (let i: uint32 = 0; i < count; i += 1) {
+                const bound: TypeId = rowAt(context.headers.types().bounds.conditions(parameter), i).predicate;
+                const projected = scope.project(context.headers, bound, site, reports);
+                if (projected === null) {
                     return move(found);
                 }
-                if (context.headers.types().open(result)) {
-                    const projected = new OperatorBound(bound.requirement, parameter, right, result);
-                    appendRow(found, new BoundPattern(slot, result, projected));
-                }
-            }
-            for (let i: uint32 = 0; i < context.headers.claimCount(parameter); i += 1) {
-                const claim: Contract = context.headers.claim(parameter, i);
-                let items = new IdList<TypeRow>();
-                for (let at: uint32 = 0; at < claim.environment.count; at += 1) {
-                    const written = context.headers.types().substitutionArgument(claim.environment, at);
-                    const item = scope.project(context.headers, written, site, reports);
-                    if (item === null) {
-                        return move(found);
-                    }
-                    items.append(item);
-                }
-                const type = context.headers.editTypes().nominal(claim.environment.owner, items, kindInterface);
-                if (context.headers.types().open(type)) {
-                    appendRow(found, new BoundPattern(slot, type, null));
-                }
+                appendRow(found, new BoundPattern(slot, projected));
             }
         }
         return move(found);
@@ -514,7 +578,7 @@ export class Callee implements ImplicitlyCopyable {
         context: mut<Context>,
         node: NodeId,
         actuals: TypeList,
-        inferred: IdList<Node> | null,
+        inferred: List<Inferred> | null,
         reports: mut<Reports>,
     ): Selected | null {
         const site = context.bindings.syntax().span(node);
@@ -547,7 +611,7 @@ export class PartialCall implements ImplicitlyCopyable {
         this.receiver = receiver;
     }
 
-    // The interfaces with open arguments among the bounds.
+    // Project all declared conditions into this trial.
     bounds(context: mut<Context>, node: NodeId, reports: mut<Reports>): List<BoundPattern> {
         let actuals = new IdList<TypeRow>();
         for (let i: uint32 = 0; i < this.pattern.actuals.count; i += 1) {

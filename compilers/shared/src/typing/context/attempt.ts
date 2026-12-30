@@ -12,6 +12,7 @@ export class Attempt {
     private readonly requirements: SubstitutionMark;
     private readonly findings: TrialFindings;
     private readonly claims: uint32;
+    private readonly requests: uint32;
     private readonly needsClaim: boolean;
 
     constructor(context: mut<Context>, rows: TypedRows, reports: mut<Reports>) {
@@ -22,12 +23,14 @@ export class Attempt {
         this.requirements = context.headers.substitutionMark();
         this.findings = reports.beginTrial();
         this.claims = context.headers.claimMark();
+        this.requests = context.headers.types().calculations.mark();
     }
 
     private rewind(context: mut<Context>, rows: mut<TypedRows>): void {
         context.trials.needsClaim = this.needsClaim;
         rows.rewind(this.start);
         context.headers.rewindClaims(this.claims);
+        context.headers.editTypes().calculations.rewind(this.requests);
         context.headers.rewindAnnotations(this.annotations);
         context.headers.rewindSubstitutions(this.requirements);
     }
@@ -94,12 +97,14 @@ export class Round {
     private readonly start: Boundary;
     private readonly annotations: uint32;
     private readonly claims: uint32;
+    private readonly requests: uint32;
     private readonly flow: FlowMark;
 
     constructor(context: Context, rows: TypedRows) {
         this.start = rows.boundary();
         this.annotations = context.headers.annotationMark();
         this.claims = context.headers.claimMark();
+        this.requests = context.headers.types().calculations.mark();
         this.flow = new FlowMark(context);
     }
 
@@ -107,6 +112,7 @@ export class Round {
         rows.rewind(this.start);
         context.headers.rewindAnnotations(this.annotations);
         context.headers.rewindClaims(this.claims);
+        context.headers.editTypes().calculations.rewind(this.requests);
         this.flow.rewind(context);
     }
 }

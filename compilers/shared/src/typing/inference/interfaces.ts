@@ -1,3 +1,4 @@
+import { memberClaims, projectMember } from "../inputs/callee.js";
 import type { SlotOperator } from "../../syntax/tokens/operators.js";
 import { issueSEND01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -65,44 +66,45 @@ export class RequiredOperator implements ImplicitlyCopyable {
 
 // Keep the proving head even if two bounds project the same signature.
 export function requiredMembers(
-    context: Context,
+    context: mut<Context>,
     receiver: Receiver,
     name: NodeId | RequiredOperator,
-    rows: mut<List<Requirement>>,
+    rows: mut<TypedRows>,
     reports: mut<Reports>,
 ): BoundFamily | null {
     const type = receiver.type;
-    if (!context.headers.types().kind(type).same(kindVariable)) {
+    if (!context.headers.types().open(type)) {
         return null;
     }
-    const first = rowCount(rows);
-    const count = context.headers.claimCount(type);
-    const site = context.bindings.syntax().span(is<RequiredOperator>(name) ? name.node : name);
-    if (!reports.admitWork(chargeCandidate, count, site)) {
-        return null;
-    }
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const bound = context.headers.claim(type, i);
-        const owner = bound.environment.owner;
+    const first = rowCount(rows.requirements);
+    const node = is<RequiredOperator>(name) ? name.node : name;
+    const site = context.bindings.syntax().span(node);
+    const subject = context.flow.observed(context.headers.types(), rows, receiver.id, context.scope);
+    const claims = memberClaims(context, subject, node, reports);
+    for (let i: uint32 = 0; i < claims.count(); i += 1) {
+        const contract = claims.at(i);
+        const owner = context.headers.types().nominalOwner(contract);
         const family = is<RequiredOperator>(name) ? context.bindings.operatorFamily(owner, name.key) : null;
         const member = is<RequiredOperator>(name) ? null : context.bindings.instanceMember(owner, name);
         if (family === null && member === null) {
             continue;
         }
         const width: uint32 = family === null ? 1 : family.count();
+        if (!reports.admitWork(chargeCandidate, width, site)) {
+            return null;
+        }
         for (let j: uint32 = 0; j < width; j += 1) {
             const method = family === null ? member : context.bindings.overload(family, j);
             if (method === null) {
                 throw new Error("Missing bound member");
             }
-            const signature = context.headers.requirement(bound.head, method);
-            if (signature === null) {
-                throw new Error("Missing projected interface requirement");
+            const requirement = projectMember(context, type, contract, method, reports);
+            if (requirement !== null) {
+                appendRow(rows.requirements, requirement);
             }
-            appendRow(rows, new Requirement(bound.head, method, signature));
         }
     }
-    const width = rowCount(rows) - first;
+    const width = rowCount(rows.requirements) - first;
     return width === 0 ? null : new BoundFamily(receiver.id, type, first, width);
 }
 
@@ -196,12 +198,13 @@ export function shown(
     }
     const contract = context.headers.types().at(fit.seen).contract;
     if (contract !== null) {
+        const observed = context.flow.observed(context.headers.types(), rows, id, context.scope);
         const syntax = context.bindings.syntax();
         if (
             (contract.sends &&
-                !context.headers.requireThread(syntax, new ThreadClaim(site, value.type, sendable), reports)) ||
+                !context.headers.requireThread(syntax, new ThreadClaim(site, observed, sendable), reports)) ||
             (contract.shares &&
-                !context.headers.requireThread(syntax, new ThreadClaim(site, value.type, shareable), reports))
+                !context.headers.requireThread(syntax, new ThreadClaim(site, observed, shareable), reports))
         ) {
             if (!reports.stopped()) {
                 reports.report(Finding.plain(issueSEND01, site, null));

@@ -1,3 +1,4 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { issueSWITCH05 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -53,7 +54,7 @@ export function comparable(context: Context, type: TypeId): boolean {
         kind.same(kindString) ||
         kind.same(kindBoolean) ||
         kind.same(kindNever) ||
-        types.openNumbers(type) !== null
+        numericChoices(types, context.declared(type), true) !== null
     );
 }
 
@@ -87,7 +88,14 @@ export function held(
     const row: TypedExpression = rows.expressions.at(id);
     const site = context.bindings.syntax().span(row.node);
     const lent =
-        lends(context, rows, id) && !supportsCopy(context.headers.types(), row.type, implicitCopy, reports, site);
+        lends(context, rows, id) &&
+        !supportsCopy(
+            context.headers.types(),
+            context.flow.observed(context.headers.types(), rows, id, context.scope),
+            implicitCopy,
+            reports,
+            site,
+        );
     if (reports.stopped()) {
         return null;
     }
@@ -118,7 +126,7 @@ export class ValueCase implements ImplicitlyCopyable {
         const type = rows.expressions.at(subject).type;
         let peers = new Peers();
         const bare = peers.inspect(context.bindings.syntax(), label, reports) !== null;
-        const expected = bare && types.numbers(type) !== null ? type : null;
+        const expected = bare && numericChoices(types, context.declared(type), false) !== null ? type : null;
         const right = checkExpression(context, rows, new Request(label, expected, false), reports);
         if (right === null) {
             return null;

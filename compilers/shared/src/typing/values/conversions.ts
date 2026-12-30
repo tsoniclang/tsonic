@@ -1,3 +1,4 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { IdList } from "../../base/identity/list.js";
 import { builtCharacter } from "../../types/builtins/operations.js";
 import { oneCharacter, Scalar, scalarValue } from "../../types/domains/value.js";
@@ -50,7 +51,7 @@ export class ScalarCall implements ImplicitlyCopyable {
         const value = rows.expressions.at(operand);
         const kind = types.kind(value.type);
         const result = types.existingPrimitive(new Kind(this.target));
-        const set = types.openNumbers(value.type);
+        const set = numericChoices(types, context.declared(value.type), true);
         if (set !== null) {
             const open = new OpenOperation(this.target, value.type);
             return rows.expression(this.site, result, new OpenCalculation(open, operand, null, open.fails(set, null)));

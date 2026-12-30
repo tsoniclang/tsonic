@@ -93,7 +93,7 @@ export class DeclaredCall implements ImplicitlyCopyable {
         const written = data.parameters.receiver;
         const site = written === null ? definition : written.of(definition);
         const value = rows.expressions.at(receiver);
-        return Grant.argument(mode, value.type, site).accepts(context, rows, value, reports);
+        return Grant.argument(mode, value.type, site).accepts(context, rows, receiver, reports);
     }
 }
 
@@ -367,7 +367,7 @@ export class Invocation implements ImplicitlyCopyable {
             bound === null
                 ? new Callee(id, owner, header, null, supplied)
                 : new Callee(id, owner, requiredHeader(context, bound, header), bound.head, supplied);
-        const input = receiver === null ? null : receiver.id;
+        const input = receiver === null || (bound !== null && header.receiver === null) ? null : receiver.id;
         const selected = callee.select(context, this.call, input, reports);
         if (selected === null || is<PartialCall>(selected)) {
             return selected;

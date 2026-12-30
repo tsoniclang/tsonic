@@ -1,4 +1,4 @@
-import type { OperatorBound } from "../../types/formation/bounds.js";
+import type { SubjectId } from "../../types/formation/bounds.js";
 import type { OrderChoice } from "../../types/builtins/orders.js";
 import type { Id } from "../../base/identity/id.js";
 import type { RegionId } from "../../flow/regions.js";
@@ -22,9 +22,9 @@ export type ExpressionId = Id<TypedExpression>;
 export class ModuleRead implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly site: NodeId;
-    readonly value: Scalar | null;
+    readonly value: Scalar | string | null;
 
-    constructor(position: uint32, site: NodeId, value: Scalar | null) {
+    constructor(position: uint32, site: NodeId, value: Scalar | string | null) {
         this.position = position;
         this.site = site;
         this.value = value;
@@ -231,40 +231,37 @@ export class Present implements ImplicitlyCopyable {
     }
 }
 
-// A test for a shape. What it says about the fields of an open type are rows among the lessons.
-export class ShapeTest implements ImplicitlyCopyable {
-    readonly type: TypeId;
+export class ConditionTest implements ImplicitlyCopyable {
+    readonly predicate: TypeId;
     readonly first: uint32;
     readonly count: uint32;
 
-    constructor(type: TypeId, first: uint32, count: uint32) {
-        this.type = type;
+    constructor(predicate: TypeId, first: uint32, count: uint32) {
+        this.predicate = predicate;
         this.first = first;
         this.count = count;
     }
 }
 
-// If the test holds, the fact at this place is the shape.
 export class Lesson implements ImplicitlyCopyable {
     readonly place: RegionId;
-    readonly type: TypeId;
+    readonly subject: SubjectId;
 
-    constructor(place: RegionId, type: TypeId) {
+    constructor(place: RegionId, subject: SubjectId) {
         this.place = place;
-        this.type = type;
+        this.subject = subject;
     }
 }
 
-// What a test asks for. With `retain` it is about the members that stay.
 export class Question implements ImplicitlyCopyable {
     readonly pattern: TypeId;
     readonly retain: boolean;
-    readonly shape: ShapeTest | null;
+    readonly predicate: ConditionTest | null;
 
-    constructor(pattern: TypeId, retain: boolean, shape: ShapeTest | null) {
+    constructor(pattern: TypeId, retain: boolean, predicate: ConditionTest | null) {
         this.pattern = pattern;
         this.retain = retain;
-        this.shape = shape;
+        this.predicate = predicate;
     }
 }
 
@@ -450,18 +447,6 @@ export class UnaryCalculation implements ImplicitlyCopyable {
     }
 }
 
-export class BoundCalculation implements ImplicitlyCopyable {
-    readonly bound: OperatorBound;
-    readonly left: ExpressionId;
-    readonly right: ExpressionId;
-
-    constructor(bound: OperatorBound, left: ExpressionId, right: ExpressionId) {
-        this.bound = bound;
-        this.left = left;
-        this.right = right;
-    }
-}
-
 export class Calculation implements ImplicitlyCopyable {
     readonly operation: NumericOperation;
     readonly left: ExpressionId;
@@ -613,7 +598,6 @@ export type Meaning =
     | Conversion
     | UnaryCalculation
     | Calculation
-    | BoundCalculation
     | OpenCalculation
     | Comparison
     | Joining

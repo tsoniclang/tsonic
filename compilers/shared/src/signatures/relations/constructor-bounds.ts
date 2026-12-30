@@ -10,7 +10,15 @@ import { type List, rowAt, rowCount, createList, appendRow, popRow } from "../..
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { IdList } from "../../base/identity/list.js";
 import { kindNominal, kindVariable, kindWildcard } from "../../types/domains/domains.js";
-import { ConstructorInput, ConditionInput, StaticInput, ValueInput } from "../../types/formation/bounds.js";
+import {
+    ConstructorInput,
+    ConditionInput,
+    StaticInput,
+    ValueInput,
+    subjectType,
+    subjectOf,
+    subjectScope,
+} from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Environment } from "../../types/rows/environments.js";
 import {
@@ -222,14 +230,14 @@ export function uniformSupplier(
     return is<Proven>(answer) ? answer.supplier : null;
 }
 
-function checkArgument(
+export function checkArgument(
     bindings: Bindings,
     headers: mut<Headers>,
     filled: Filled,
     site: NodeId,
     reports: mut<Reports>,
 ): boolean {
-    const actual = filled.actual;
+    const actual = subjectType(filled.actual);
     if (headers.types().kind(actual).same(kindWildcard)) {
         return true;
     }
@@ -260,12 +268,14 @@ function checkArgument(
         if (parameter === null || rowCount(headers.types().bounds.conditions(parameter)) === 0) {
             return true;
         }
-        const subject = headers.subjectAt(bindings, site, actual);
+        const subject = headers.subjectAt(bindings, site, filled.actual);
         const value = reduce(bindings, headers, subject, syntax.span(site), reports);
         if (value === null) {
             return !reports.stopped();
         }
-        const request = value.same(actual) ? filled : new Filled(formal, value, filled.scope, filled.enclosing);
+        const request = value.same(actual)
+            ? filled
+            : new Filled(formal, subjectOf(subjectScope(subject), value), filled.scope, filled.enclosing);
         const missing = missingBound(bindings, headers, request, site, reports);
         if (missing === null || reports.findingCount() !== before || reports.stopped()) {
             return !reports.stopped();

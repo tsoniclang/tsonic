@@ -8,13 +8,18 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { typeParameters } from "../../names/bindings/inputs.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, exchangeRow, type List, rowAt, rowCount, popRow } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { kindCallable, kindUnion, hasElements, kindSlice } from "../../types/domains/domains.js";
+import { type Subject, type SubjectId, subjectScope, subjectType } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 import {
+    Equal,
+    Either,
+    Together,
+    conditionTerms,
     ownedPassing,
     ParameterList,
     PassingMode,
@@ -24,9 +29,9 @@ import {
 } from "../../types/rows/type-rows.js";
 import { Answers, Question } from "./claims.js";
 import { BodyCheck, leftOut, parameterCount, waits, written } from "../closures/arrows.js";
-import { Argument, type BoundPattern, type PartialCall } from "../inputs/callee.js";
+import { Argument, Inferred, type BoundPattern, type PartialCall } from "../inputs/callee.js";
 import type { Context } from "../context/context.js";
-import { Equations, Slot, Slots, UnionEquation } from "./equations.js";
+import { Equations, Slot, Slots, InputEquation } from "./equations.js";
 import type { Selected } from "../rows/targets.js";
 import { free, Remainder, remainder } from "./unions.js";
 
@@ -92,6 +97,57 @@ export class ReadyArrow {
     }
 }
 
+// A conjunction can determine its subject with any equality. An
+// alternative must determine the same subject along every path.
+class EqualityStep implements ImplicitlyCopyable {
+    readonly term: TypeId;
+    readonly fold: boolean;
+
+    constructor(term: TypeId, fold: boolean) {
+        this.term = term;
+        this.fold = fold;
+    }
+}
+
+function determined(types: Types, predicate: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+    let pending = createList<EqualityStep>();
+    let answers = createList<TypeId | null>();
+    appendRow(pending, new EqualityStep(predicate, false));
+    while (rowCount(pending) !== 0) {
+        const step = popRow(pending);
+        const shape = types.at(step.term).shape;
+        if (!is<Together | Either>(shape)) {
+            appendRow<TypeId | null>(answers, is<Equal>(shape) ? shape.expected : null);
+            continue;
+        }
+        const parts = conditionTerms(shape);
+        if (!step.fold) {
+            if (!reports.admitWork(chargeCandidate, parts.count, site)) {
+                return null;
+            }
+            appendRow(pending, new EqualityStep(step.term, true));
+            for (let i: uint32 = 0; i < parts.count; i += 1) {
+                appendRow(pending, new EqualityStep(types.argument(parts, i), false));
+            }
+            continue;
+        }
+        let result: TypeId | null = null;
+        let conflict = false;
+        for (let i: uint32 = 0; i < parts.count; i += 1) {
+            const term: TypeId | null = popRow(answers);
+            if (term === null) {
+                conflict = conflict || is<Either>(shape);
+            } else if (result !== null && !result.same(term)) {
+                conflict = true;
+            } else {
+                result = term;
+            }
+        }
+        appendRow<TypeId | null>(answers, conflict ? null : result);
+    }
+    return popRow(answers);
+}
+
 export class Inference {
     readonly call: PartialCall;
     private slots: Slots;
@@ -101,10 +157,12 @@ export class Inference {
     private inputs: TypeList;
     // The claims among which nothing decided in the last round.
     private possible: IdList<Node>;
+    private observed: List<SubjectId | null>;
 
     constructor(types: Types, call: PartialCall, inputs: owned<TypeList>) {
         this.call = call;
         this.inputs = move(inputs);
+        this.observed = createList<SubjectId | null>();
         this.possible = new IdList<Node>();
         this.slots = new Slots(call.callee.declaration);
         this.sites = createList<Site>();
@@ -112,7 +170,19 @@ export class Inference {
         const pattern = call.pattern.actuals;
         for (let i: uint32 = 0; i < pattern.count; i += 1) {
             this.slots.append(new Slot(types.argument(pattern, i), null, false));
+            appendRow<SubjectId | null>(this.observed, null);
         }
+    }
+
+    observe(this: mut<Inference>, types: mut<Types>, position: uint32, operand: Subject): void {
+        const slot = this.slots.variable(types, this.inputs.at(position));
+        if (slot === null || slot < this.call.written) {
+            return;
+        }
+        const previous: SubjectId | null = rowAt(this.observed, slot);
+        const current = types.bounds.identify(operand);
+        const common = previous === null ? current : types.bounds.join(previous, current, subjectType(operand), false);
+        exchangeRow<SubjectId | null>(this.observed, slot, common);
     }
 
     input(position: uint32): TypeId {
@@ -139,28 +209,19 @@ export class Inference {
         for (let i: uint32 = 0; i < rowCount(bounds); i += 1) {
             const bound = rowAt(bounds, i);
             const slot = this.slots.at(bound.slot);
-            const site = bound.slot < this.call.written ? node : slot.site;
-            if (site === null) {
-                continue;
-            }
+            const site = slot.site ?? node;
             const span = context.bindings.syntax().span(site);
             const pattern = this.known(context, bound.pattern, span, reports);
-            const operation = bound.operator;
-            if (operation !== null) {
-                if (pattern === null || this.slots.waits(context.headers.types(), operation.right, span, reports)) {
-                    continue;
-                }
-                const right = this.known(context, operation.right, span, reports);
-                if (right !== null) {
-                    const result = bound.operatorResult(context, slot.type, right, span, reports);
-                    if (result !== null) {
-                        appendRow(answers.found, new Question(pattern, result, site));
-                    }
-                }
+            if (pattern === null) {
                 continue;
             }
-            if (pattern !== null) {
-                appendRow(questions, new Question(pattern, slot.type, site));
+            if (slot.site === null && this.slots.variable(context.headers.types(), slot.type) !== null) {
+                const type = determined(context.headers.types(), pattern, span, reports);
+                if (type !== null && !this.slots.waits(context.headers.types(), type, span, reports)) {
+                    appendRow(answers.found, new Question(slot.type, type, site));
+                }
+            } else {
+                answers.predicate(context, this.slots, new Question(pattern, slot.type, site), reports);
             }
         }
         for (let i: uint32 = 0; i < rowCount(questions); i += 1) {
@@ -187,7 +248,60 @@ export class Inference {
             this.possible.append(answers.open.at(i));
         }
         this.settle(context, reports);
+        if (this.slots.filled === before && !reports.stopped() && !this.heads(context, reports)) {
+            return null;
+        }
         return reports.stopped() ? null : this.slots.filled !== before;
+    }
+
+    // The original applications remain equations after a claim or a
+    // proposal fills a head. Substitute a fixed head before decomposing.
+    private heads(this: mut<Inference>, context: mut<Context>, reports: mut<Reports>): boolean {
+        const count = rowCount(this.slots.applications);
+        if (count === 0) {
+            return true;
+        }
+        let pending = createList<InputEquation>();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            appendRow(pending, rowAt(this.slots.applications, i));
+        }
+        this.slots.applications = createList<InputEquation>();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const equation: InputEquation = rowAt(pending, i);
+            const head = context.headers.types().applicationHead(equation.pattern);
+            const index = this.slots.variable(context.headers.types(), head);
+            if (index === null) {
+                throw new Error("Expected a pending constructor");
+            }
+            const site = equation.site;
+            const span = context.bindings.syntax().span(site);
+            const source = this.slots.at(index).site;
+            let work = new Equations(site);
+            let ok = true;
+            if (source === null) {
+                ok = work.proposeHead(context, this.slots, equation, reports);
+                if (this.slots.at(index).site === null) {
+                    appendRow(this.slots.applications, equation);
+                }
+            } else {
+                const projected = this.known(context, equation.pattern, span, reports);
+                if (projected === null) {
+                    return false;
+                }
+                work.add(projected, equation.actual);
+                ok = work.solve(context, this.slots, reports) && !work.misfit;
+            }
+            if (!ok) {
+                if (!reports.stopped()) {
+                    const other = this.slots.clash ?? source;
+                    reports.report(
+                        Finding.plain(issueCALL06, span, other === null ? null : context.bindings.syntax().span(other)),
+                    );
+                }
+                return false;
+            }
+        }
+        return true;
     }
 
     // Puts what is known into the types of the inputs.
@@ -260,7 +374,7 @@ export class Inference {
         const operand = site.operand;
         const arm = fits.arm;
         if (is<Id<TypeRow>>(operand) && arm !== null && this.slots.variable(context.headers.types(), arm) !== null) {
-            appendRow(this.slots.unions, new UnionEquation(site.pattern, operand, site.node));
+            appendRow(this.slots.unions, new InputEquation(site.pattern, operand, site.node));
         }
         return true;
     }
@@ -408,7 +522,7 @@ export class Inference {
         this.remainders = createList<Remainder>();
         let kept: uint32 = 0;
         for (let i: uint32 = 0; i < rowCount(equations) && !reports.stopped(); i += 1) {
-            const equation: UnionEquation = rowAt(equations, i);
+            const equation: InputEquation = rowAt(equations, i);
             let left = remainder(context, this.slots, equation, reports);
             const slots = move(left.slots);
             left.slots = null;
@@ -487,7 +601,7 @@ export class Inference {
             throw new Error("Missing type parameters");
         }
         let actuals = new IdList<TypeRow>();
-        let inferred = new IdList<Node>();
+        let inferred = createList<Inferred>();
         for (let i: uint32 = 0; i < this.slots.count(); i += 1) {
             const slot = this.slots.at(i);
             actuals.append(slot.type);
@@ -502,7 +616,10 @@ export class Inference {
                 reports.report(this.open(syntax, node, binder));
                 return null;
             }
-            inferred.append(site);
+            const evidence: SubjectId | null = rowAt(this.observed, i);
+            const operand = evidence === null ? null : context.headers.types().bounds.subject(evidence);
+            const scope = operand !== null && subjectType(operand).same(slot.type) ? subjectScope(operand) : null;
+            appendRow(inferred, new Inferred(site, scope));
             const valid = new Argument(declaration, i).check(context, slot.type, site, binder, reports);
             if (valid === null) {
                 return null;

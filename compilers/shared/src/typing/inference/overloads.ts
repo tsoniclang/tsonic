@@ -1,14 +1,16 @@
+import type { Reports } from "../../diagnostics/reports.js";
+import type { ExpressionId } from "../rows/expressions.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import { typeParameterCount } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Family } from "../../names/declarations/symbol.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type uint32, type mut } from "../../platform/core.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import { memberName } from "../../source/items.js";
 import { type NumericOperator, operatorSlot } from "../../syntax/tokens/operators.js";
 import { ClassType, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
-import { BoundFamily, type Receiver } from "./interfaces.js";
+import { BoundFamily, Receiver, RequiredOperator, requiredMembers } from "./interfaces.js";
 import type { Context } from "../context/context.js";
 
 export class Candidate implements ImplicitlyCopyable {
@@ -32,7 +34,10 @@ export class Candidate implements ImplicitlyCopyable {
         if (left === null || right === null || left.requirement === null || right.requirement === null) {
             return false;
         }
-        return left.requirement.signature.same(right.requirement.signature);
+        return (
+            left.requirement.head.same(right.requirement.head) &&
+            left.requirement.signature.same(right.requirement.signature)
+        );
     }
 }
 
@@ -149,6 +154,24 @@ function classOf(context: Context, type: TypeId | null): DeclarationId | null {
     }
     const shape = context.headers.types().at(type).shape;
     return is<ClassType>(shape) ? shape.declaration : null;
+}
+
+export function requiredOperation(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    left: ExpressionId,
+    operator: NumericOperator | null,
+    reports: mut<Reports>,
+): Overloads | null {
+    const slot = operatorSlot(operator);
+    const subject = rows.expressions.at(left);
+    if (slot === null || !context.headers.types().open(subject.type)) {
+        return null;
+    }
+    const receiver = new Receiver(left, subject.type, null);
+    const name = new RequiredOperator(subject.node, slot);
+    const selected = requiredMembers(context, receiver, name, rows, reports);
+    return selected === null ? null : new Overloads(selected, null, null, null, new LeftOut(null, null));
 }
 
 // Null if no class of an operand has the operator, and none was left out. An operand without a type is not known yet.

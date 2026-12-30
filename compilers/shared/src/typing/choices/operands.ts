@@ -62,7 +62,6 @@ import { absenceTest } from "../values/patterns.js";
 import { ChoiceSite, condition, equality } from "./conditions.js";
 import { type Context, type Expectation } from "../context/context.js";
 import {
-    BoundCalculation,
     Calculation,
     Choice,
     Comparison,
@@ -173,11 +172,11 @@ export class Request implements ImplicitlyCopyable {
         const types = context.headers.types();
         const expected = this.expected;
         const target =
-            expected !== null && (types.numbers(expected) !== null || types.kind(expected).same(kindUnion))
+            expected !== null && (context.finite(expected, true) || types.kind(expected).same(kindUnion))
                 ? expected
                 : null;
         const syntax = context.bindings.syntax();
-        const scalar = fitNumber(syntax, types, this.node, target, reports);
+        const scalar = fitNumber(context, this.node, target, reports);
         if (is<Unfit>(scalar)) {
             const member = scalar.member;
             const place =
@@ -515,10 +514,6 @@ export class Operands implements ImplicitlyCopyable {
         if (operator === null) {
             throw new Error("Expected a numeric operator");
         }
-        const bound = context.headers.operatorFor(first.type, operator, second.type);
-        if (bound !== null) {
-            return rows.expression(node, bound.result, new BoundCalculation(bound, this.left, this.right));
-        }
         if (operator.same(opAdd) && joins(context, first, second)) {
             if (!sound(context, first, second, reports)) {
                 return faulty(context, rows, node);
@@ -547,7 +542,7 @@ export class Operands implements ImplicitlyCopyable {
             return rows.expression(node, logical, new Comparison(relation, operation.domain, this.left, this.right));
         }
         const right = rows.known.bits(rows.expressions, this.right);
-        const fails = canFail(types, operation, right);
+        const fails = canFail(context, operation, right);
         return numericResult(context, rows, node, operation, this.left, this.right, fails, reports);
     }
 

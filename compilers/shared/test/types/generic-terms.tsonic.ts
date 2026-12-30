@@ -117,6 +117,67 @@ export function scopes(): boolean {
     );
 }
 
+export function joinedEvidence(): boolean {
+    let types = new Types();
+    const x = types.parameter(owner, 0);
+    const send = types.predicate(
+        new Capability(new CoreDeclaration(new Id<CoreDeclaration>(0), "Send", sendable, "lang:capabilities")),
+    );
+    const sync = types.predicate(
+        new Capability(new CoreDeclaration(new Id<CoreDeclaration>(1), "Sync", shareable, "lang:capabilities")),
+    );
+    types.bounds.seal(null);
+    const root = types.bounds.identify(x);
+    const a = types.bounds.enter(new Scope(other, null));
+    const left = subjectOf(a, x);
+    types.bounds.assume(left, new Assumption(send, node));
+    types.bounds.assume(left, new Assumption(sync, node));
+    types.bounds.seal(a);
+    const b = types.bounds.enter(new Scope(other, null));
+    const right = subjectOf(b, x);
+    types.bounds.assume(right, new Assumption(send, new Id<Node>(6)));
+    types.bounds.seal(b);
+    const l = types.bounds.identify(left);
+    const r = types.bounds.identify(right);
+    const either = types.bounds.join(l, r, x, false);
+    const both = types.bounds.join(r, l, x, true);
+    const lost = types.bounds.join(either, root, x, false);
+    const common = types.bounds.subject(either);
+    const all = types.bounds.subject(both);
+    return (
+        assumes(types, common, sendable) &&
+        !assumes(types, common, shareable) &&
+        assumes(types, all, sendable) &&
+        assumes(types, all, shareable) &&
+        !assumes(types, types.bounds.subject(lost), sendable) &&
+        !assumes(types, x, sendable)
+    );
+}
+
+export function triedRequests(): boolean {
+    let types = new Types();
+    const a = types.constant("first");
+    const b = types.constant("second");
+    const env = types.environment(owner, one(a), null);
+    types.calculations.request(new Request(a, env, node, site));
+    const mark = types.calculations.mark();
+    types.calculations.request(new Request(b, env, node, site));
+    const trial = types.calculations.input(node);
+    types.calculations.rewind(mark);
+    const retained = types.calculations.input(node);
+    const taken = types.calculations.next();
+    return (
+        trial !== null &&
+        trial.same(b) &&
+        retained !== null &&
+        retained.same(a) &&
+        taken !== null &&
+        taken.term.same(a) &&
+        types.calculations.input(node) === null &&
+        !types.calculations.waiting()
+    );
+}
+
 export function scopedRights(): boolean {
     let types = new Types();
     const x = types.parameter(owner, 0);

@@ -132,6 +132,18 @@ export class Calculations {
         appendRow(this.pending, use);
     }
 
+    // The most recent request is the one currently being fitted. A rolled
+    // back trial has already withdrawn its suffix. Never cache by syntax.
+    input(node: NodeId): TypeId | null {
+        for (let end = rowCount(this.pending); end > this.first; end -= 1) {
+            const request: Request = rowAt(this.pending, end - 1);
+            if (request.node.same(node)) {
+                return request.term;
+            }
+        }
+        return null;
+    }
+
     waiting(): boolean {
         return this.first < rowCount(this.pending);
     }

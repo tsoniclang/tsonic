@@ -375,6 +375,13 @@ export class Solution {
             inputs.append(this.invocation.place(context, call, i).type);
         }
         let solution = new Inference(context.headers.types(), call, move(inputs));
+        for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
+            const id = this.value(i);
+            if (id !== null && context.headers.types().open(rows.expressions.at(id).type)) {
+                const observed = context.flow.observed(context.headers.types(), rows, id, context.scope);
+                solution.observe(context.headers.editTypes(), i, observed);
+            }
+        }
         if (!this.evidence(context, rows, solution, false, reports) || !this.counted(context, solution, reports)) {
             return null;
         }

@@ -17,6 +17,7 @@ import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platfo
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindAbsence, kindNever, kindVariable } from "../../types/domains/domains.js";
+import type { Subject } from "../../types/formation/bounds.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
@@ -104,7 +105,15 @@ export class Explicit implements ImplicitlyCopyable {
                 );
                 return null;
             }
-        } else if (!supportsCopy(context.headers.types(), value.type, explicitCopy, reports, site)) {
+        } else if (
+            !supportsCopy(
+                context.headers.types(),
+                context.flow.observed(context.headers.types(), rows, operand, context.scope),
+                explicitCopy,
+                reports,
+                site,
+            )
+        ) {
             if (!reports.stopped()) {
                 reports.report(
                     Finding.plain(issueCAP04, site, syntax.span(is<QuotedRead>(form) ? form.declaration : this.callee)),
@@ -140,9 +149,15 @@ export function takeCallee(
 }
 
 // What to write if a value is used where one of its own is needed.
-function handing(context: Context, value: TypedExpression, movable: boolean, reports: mut<Reports>): string {
+function handing(
+    context: Context,
+    value: TypedExpression,
+    observed: Subject,
+    movable: boolean,
+    reports: mut<Reports>,
+): string {
     const site = context.bindings.syntax().span(value.node);
-    const copyable = supportsCopy(context.headers.types(), value.type, explicitCopy, reports, site);
+    const copyable = supportsCopy(context.headers.types(), observed, explicitCopy, reports, site);
     if (movable) {
         return copyable ? moveOrCopy : onlyMove;
     }
@@ -152,7 +167,8 @@ function handing(context: Context, value: TypedExpression, movable: boolean, rep
     return copyable ? onlyCopy : neither;
 }
 
-function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
+function ownedValue(context: Context, rows: TypedRows, id: ExpressionId, reports: mut<Reports>): boolean {
+    const value: TypedExpression = rows.expressions.at(id);
     const form = value.meaning;
     // See the check of the fields.
     if (is<Building>(form)) {
@@ -169,8 +185,9 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const site = syntax.span(value.node);
+    const observed = context.flow.observed(types, rows, id, context.scope);
     if (mayLend(form)) {
-        if (access.content.read() && supportsCopy(types, value.type, implicitCopy, reports, site)) {
+        if (access.content.read() && supportsCopy(types, observed, implicitCopy, reports, site)) {
             return true;
         }
         if (!reports.stopped()) {
@@ -178,13 +195,13 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
         }
         return false;
     }
-    if (supportsCopy(types, value.type, implicitCopy, reports, site)) {
+    if (supportsCopy(types, observed, implicitCopy, reports, site)) {
         return true;
     }
     if (reports.stopped()) {
         return false;
     }
-    const advice = handing(context, value, access.movable, reports);
+    const advice = handing(context, value, observed, access.movable, reports);
     if (reports.stopped()) {
         return false;
     }
@@ -292,7 +309,7 @@ export function copiesInput(
 ): boolean {
     const types = context.headers.types();
     const input = types.input(signature, position);
-    if (!input.access.read() || !supportsCopy(types, input.type, implicitCopy, reports, site)) {
+    if (!input.access.read() || !supportsCopy(types, context.declared(input.type), implicitCopy, reports, site)) {
         return false;
     }
     const binding = types.resultBinding(signature);
@@ -306,9 +323,9 @@ export function copiesInput(
 }
 
 // What a conversion to an interface gets.
-function bare(rows: TypedRows, value: TypedExpression): TypedExpression {
-    const form = value.meaning;
-    return is<Shown>(form) ? rows.expressions.at(form.source) : value;
+function bare(rows: TypedRows, id: ExpressionId): ExpressionId {
+    const form = rows.expressions.at(id).meaning;
+    return is<Shown>(form) ? form.source : id;
 }
 
 // No grant or flow change. An overload trial and the selected call use the same place test.
@@ -364,25 +381,27 @@ export class Grant implements ImplicitlyCopyable {
         return id;
     }
 
-    accepts(context: Context, rows: TypedRows, given: TypedExpression, reports: mut<Reports>): boolean {
-        const value = bare(rows, given);
+    accepts(context: Context, rows: TypedRows, given: ExpressionId, reports: mut<Reports>): boolean {
+        const id = bare(rows, given);
+        const value: TypedExpression = rows.expressions.at(id);
         const choice = value.meaning;
         if (!is<Choice>(choice) || (this.argument && !this.mode.owned())) {
-            return this.direct(context, rows, value, value.node, reports);
+            return this.direct(context, rows, id, value.node, reports);
         }
         let alternatives = new IdList<TypedExpression>();
         alternatives.append(choice.no);
         alternatives.append(choice.yes);
         let valid = true;
         while (alternatives.count() !== 0) {
-            const arm = bare(rows, rows.expressions.at(alternatives.pop()));
+            const source = bare(rows, alternatives.pop());
+            const arm: TypedExpression = rows.expressions.at(source);
             const next = arm.meaning;
             if (is<Choice>(next)) {
                 alternatives.append(next.no);
                 alternatives.append(next.yes);
             } else if (this.mode.owned() && is<Present>(next) && is<Choice>(rows.expressions.at(next.source).meaning)) {
                 alternatives.append(next.source);
-            } else if (!this.direct(context, rows, arm, arm.node, reports)) {
+            } else if (!this.direct(context, rows, source, arm.node, reports)) {
                 valid = false;
                 if (reports.stopped() || this.argument || !this.mode.owned()) {
                     return false;
@@ -392,7 +411,8 @@ export class Grant implements ImplicitlyCopyable {
         return valid;
     }
 
-    direct(context: Context, rows: TypedRows, value: TypedExpression, written: NodeId, reports: mut<Reports>): boolean {
+    direct(context: Context, rows: TypedRows, id: ExpressionId, written: NodeId, reports: mut<Reports>): boolean {
+        const value: TypedExpression = rows.expressions.at(id);
         if (is<Faulty>(value.meaning)) {
             return false;
         }
@@ -401,7 +421,7 @@ export class Grant implements ImplicitlyCopyable {
             return true;
         }
         if (this.mode.owned()) {
-            return ownedValue(context, rows, value, reports);
+            return ownedValue(context, rows, id, reports);
         }
         const syntax = context.bindings.syntax();
         const site = syntax.span(written);

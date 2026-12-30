@@ -112,7 +112,7 @@ export function declare(
             !projected ||
             !supportsCopy(
                 context.headers.types(),
-                value.type,
+                context.flow.observed(context.headers.types(), rows, expression, context.scope),
                 implicitCopy,
                 reports,
                 context.bindings.syntax().span(value.node),
@@ -199,7 +199,7 @@ export class Destined implements ImplicitlyCopyable {
             return null;
         }
         // A place that cannot be written needs no value of its own.
-        if (this.allowed && !this.initial && !grant.accepts(context, rows, value, reports)) {
+        if (this.allowed && !this.initial && !grant.accepts(context, rows, expression, reports)) {
             return null;
         }
         if (!Destination.value(left.type, access.site).fits(context, rows, written, value, reports)) {
@@ -212,9 +212,10 @@ export class Destined implements ImplicitlyCopyable {
         if (!this.initial && uncertain(context, left.type)) {
             rows.replace(this.id);
         }
-        const view = context.flow.current(rows, this.id);
+        const view = context.flow.current(context.headers.types(), rows, this.id);
         const fact = factAfter(context, rows, this.id, expression);
-        context.flow.assign(rows, this.id, fact, context.bindings.syntax().span(this.target), reports);
+        const state = fact === null ? null : context.headers.editTypes().bounds.identify(fact);
+        context.flow.assign(rows, this.id, state, context.bindings.syntax().span(this.target), reports);
         return new Store(this.id, expression, view);
     }
 }

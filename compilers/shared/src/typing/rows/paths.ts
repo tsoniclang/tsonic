@@ -53,17 +53,6 @@ export class Places {
         return this.fields.key(field);
     }
 
-    // Where the fact stands that an open type has this field. No field has the empty name.
-    lesson(this: mut<Places>, base: ExpressionId, name: uint32): RegionId | null {
-        const parent = this.stable(base);
-        const own = this.field("");
-        if (parent === null) {
-            return null;
-        }
-        const field = this.regions.field(parent, name);
-        return this.regions.field(field, own);
-    }
-
     record(this: mut<Places>, id: ExpressionId, meaning: Meaning): void {
         let region: RegionId | null = null;
         if (is<Building>(meaning)) {

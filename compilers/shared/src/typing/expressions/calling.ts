@@ -80,7 +80,8 @@ import { Stack } from "./stack.js";
 
 // The function that is called has no meaning, so it can be one that never gives control back.
 function doubt(context: mut<Context>, rows: mut<TypedRows>): void {
-    context.flow.doubt(rows, context.headers.types().existingPrimitive(kindNever));
+    const never = context.headers.types().existingPrimitive(kindNever);
+    context.flow.doubt(rows, context.headers.editTypes().bounds.identify(never));
 }
 
 // The steps of the calls and of the array literals in one expression.
@@ -451,7 +452,7 @@ export class Calls {
         const operator = task.declaration.operator;
         if (first === null && !operator.same(opNegate)) {
             const other = invocation.argument(context.bindings, task.rightFirst ? 0 : 1);
-            const expected = secondType(types, operator, explicit ?? input.type);
+            const expected = secondType(context, operator, explicit ?? input.type);
             this.stack.push(new WrappingInput(invocation, task.declaration, explicit, task.rightFirst, given));
             this.stack.push(new Request(other, expected, false));
             return;
@@ -765,8 +766,7 @@ export class Calls {
         }
         const inside = offer !== null || (!faulted && inRecord(context.headers.types(), value.type, written));
         const supplied = new Receiver(receiver, value.type, null);
-        const bound =
-            faulted || inside ? null : requiredMembers(context, supplied, task.name, rows.requirements, reports);
+        const bound = faulted || inside ? null : requiredMembers(context, supplied, task.name, rows, reports);
         if (bound !== null) {
             const choices = new Overloads(bound, null, null, null, new LeftOut(null, null));
             if (bound.count() > 1) {

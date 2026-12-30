@@ -15,17 +15,37 @@ import { isStaticLiteral, staticLiteral } from "../../signatures/inputs/static.j
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { localConst } from "../../syntax/tokens/operation-roles.js";
 import { Local } from "../../syntax/nodes/statement.js";
-import { kindBoolean, kindUnion } from "../../types/domains/domains.js";
+import { kindBoolean, kindUnion, staticKind } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
+import {
+    StaticCalculation,
+    SelectedCall,
+    type CalculationOp,
+    type TypeId,
+    type TypeRange,
+    type TypeRow,
+} from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
-import { type ExpressionId, Required, StaticRead } from "../rows/expressions.js";
+import { subjectType } from "../../types/formation/bounds.js";
+import {
+    type ExpressionId,
+    type TypedExpression,
+    Calculation,
+    Choice,
+    Conversion,
+    DirectCall,
+    Read,
+    Required,
+    StaticRead,
+    UnaryCalculation,
+    Transfer,
+} from "../rows/expressions.js";
 import type { LocalId } from "../rows/locals.js";
 import type { Context } from "../context/context.js";
 
 // Whether a value of the type can be a static argument.
 function scalar(types: Types, type: TypeId): boolean {
-    return types.kind(type).numeric() || types.kind(type).same(kindBoolean);
+    return staticKind(types.kind(type));
 }
 
 // Whether a constant of the type can get a value that decides something in the bodies that read it.
@@ -47,6 +67,129 @@ export function refuseLocal(context: mut<Context>, rows: mut<TypedRows>, node: N
     }
 }
 
+// The expression arena is in evaluation order. Walk just the dependencies
+// of this request, remembering a shared operand once. An immutable read
+// stands for its definition, never for a fresh operation at this use.
+class CalculationTerms {
+    private values: PairIndex;
+    private pending: IdList<TypedExpression>;
+
+    constructor() {
+        this.values = new PairIndex();
+        this.pending = new IdList<TypedExpression>();
+    }
+
+    private leaf(context: mut<Context>, rows: TypedRows, id: ExpressionId): TypeId | null {
+        const row = rows.expressions.at(id);
+        const meaning = row.meaning;
+        if (is<StaticRead>(meaning)) {
+            return meaning.term;
+        }
+        if (is<Read>(meaning)) {
+            const local = rows.locals.at(meaning.local);
+            if (local.mutable) {
+                return null;
+            }
+            const fact = context.flow.staticFact(local.site);
+            if (fact !== null && fact.term !== null) {
+                const term = subjectType(context.headers.types().bounds.subject(fact.term));
+                if (context.headers.types().staticDomain(term) !== null) {
+                    return term;
+                }
+            }
+        }
+        const known = context.headers.learned(row.node);
+        if (known !== null) {
+            return known;
+        }
+        const value = rows.known.constant(rows.expressions, id);
+        return value === null ? null : context.headers.editTypes().constant(value);
+    }
+
+    private inputs(rows: TypedRows, id: ExpressionId, operands: mut<IdList<TypedExpression>>): CalculationOp | null {
+        const meaning = rows.expressions.at(id).meaning;
+        if (is<Calculation>(meaning)) {
+            operands.append(meaning.left);
+            operands.append(meaning.right);
+            return meaning.operation;
+        }
+        if (is<Conversion>(meaning)) {
+            operands.append(meaning.operand);
+            return meaning.operation;
+        }
+        if (is<UnaryCalculation>(meaning)) {
+            operands.append(meaning.operand);
+            return meaning.operation;
+        }
+        if (is<DirectCall>(meaning)) {
+            const call = meaning.target;
+            for (let i: uint32 = 0; i < meaning.count; i += 1) {
+                operands.append(rows.argument(meaning.first, i));
+            }
+            return new SelectedCall(call.declaration, call.owner, call.actuals);
+        }
+        if (is<Required>(meaning)) {
+            operands.append(meaning.operand);
+        } else if (is<Transfer>(meaning)) {
+            operands.append(meaning.operand);
+        } else if (is<Choice>(meaning)) {
+            const take = rows.known.test(rows.expressions, meaning.test);
+            if (take !== null) {
+                operands.append(take ? meaning.yes : meaning.no);
+            }
+        }
+        return null;
+    }
+
+    run(this: mut<CalculationTerms>, context: mut<Context>, rows: TypedRows, root: ExpressionId): TypeId | null {
+        this.pending.append(root);
+        while (this.pending.count() !== 0) {
+            const id = this.pending.pop();
+            if (this.values.lookup(id.position, 0) !== null) {
+                continue;
+            }
+            let source = new IdList<TypedExpression>();
+            const op = this.inputs(rows, id, source);
+            let argumentsList = new IdList<TypeRow>();
+            let waiting = false;
+            for (let i: uint32 = 0; i < source.count(); i += 1) {
+                const operand = source.at(i);
+                const index = this.values.lookup(operand.position, 0);
+                if (index === null) {
+                    this.pending.append(id);
+                    for (let end = source.count(); end > i; end -= 1) {
+                        this.pending.append(source.at(end - 1));
+                    }
+                    waiting = true;
+                    break;
+                }
+                argumentsList.append(new Id<TypeRow>(index));
+            }
+            if (waiting) {
+                continue;
+            }
+            let term: TypeId | null = null;
+            if (op !== null) {
+                const domain = rows.expressions.at(id).type;
+                const operands = context.headers.editTypes().list(argumentsList);
+                term = context.headers.editTypes().computation(new StaticCalculation(op, operands, domain));
+            } else {
+                term = source.count() === 0 ? this.leaf(context, rows, id) : argumentsList.at(0);
+            }
+            if (term === null || id.same(root)) {
+                return term;
+            }
+            this.values.insert(id.position, 0, term.position);
+        }
+        return null;
+    }
+}
+
+export function checkedTerm(context: mut<Context>, rows: TypedRows, root: ExpressionId): TypeId | null {
+    let terms = new CalculationTerms();
+    return terms.run(context, rows, root);
+}
+
 // The answer that the driver has for this declaration or request.
 export function recall(context: Context, rows: mut<TypedRows>, node: NodeId, id: ExpressionId): void {
     const term = context.tried ? null : context.headers.learned(node);
@@ -55,7 +198,8 @@ export function recall(context: Context, rows: mut<TypedRows>, node: NodeId, id:
     }
     const domain = context.headers.types().staticDomain(term);
     if (domain !== null && domain.same(rows.expressions.at(id).type)) {
-        rows.known.learn(id, context.headers.types().staticValue(term));
+        const value = context.headers.types().staticValue(term);
+        rows.known.learn(id, value);
     }
 }
 
@@ -77,7 +221,8 @@ export function remember(
     }
     const region = rows.places.regions.root(local.position + 1);
     context.flow.inputs.insert(node.position, 0, region.position);
-    context.flow.facts.set(region, term ?? type);
+    const state = context.headers.editTypes().bounds.identify(term ?? type);
+    context.flow.facts.set(region, state);
 }
 
 function termOf(context: mut<Context>, rows: TypedRows, type: TypeId, node: NodeId, id: ExpressionId): TypeId | null {
@@ -97,7 +242,7 @@ function termOf(context: mut<Context>, rows: TypedRows, type: TypeId, node: Node
     if (!is<Required>(meaning) || context.asked || !context.bindings.inputLocal(node)) {
         return null;
     }
-    return context.headers.editTypes().computation(context.declaration, row.node.position, type);
+    return checkedTerm(context, rows, id);
 }
 
 // Whether a move or a join has ended the value of the local that is read here.
@@ -183,8 +328,7 @@ function originalTerm(context: Context, site: NodeId): TypeId | null {
         if (answer !== null) {
             return answer;
         }
-        const index = context.extents.lookup(site.position, 0);
-        return index === null ? null : new Id<TypeRow>(index);
+        return context.headers.types().calculations.input(site);
     }
     const source = context.bindings.inputSource(site);
     if (is<ConstantValue>(source)) {
@@ -192,7 +336,8 @@ function originalTerm(context: Context, site: NodeId): TypeId | null {
     }
     if (is<LocalValue>(source)) {
         const fact = context.flow.staticFact(source.site);
-        const known = fact === null ? null : fact.term;
+        const known =
+            fact === null || fact.term === null ? null : subjectType(context.headers.types().bounds.subject(fact.term));
         if (known !== null && context.headers.types().staticDomain(known) !== null) {
             return known;
         }
@@ -227,6 +372,18 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
         return originalTerm(context, site);
     }
     if (is<LocalValue>(source)) {
+        const data = syntax.production(source.site);
+        if (is<Local>(data) && !data.role.same(localConst)) {
+            reports.report(
+                Finding.hinted(
+                    issueCONST03,
+                    syntax.span(site),
+                    syntax.span(source.site),
+                    "A mutable local has no compile-time value.",
+                ),
+            );
+            return null;
+        }
         if (context.asked && context.headers.learned(source.site) === null) {
             return null;
         }
@@ -245,18 +402,6 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
             return null;
         }
         if (context.flow.refused.lookup(source.site.position, 0) !== null) {
-            return null;
-        }
-        const data = syntax.production(source.site);
-        if (is<Local>(data) && !data.role.same(localConst)) {
-            reports.report(
-                Finding.hinted(
-                    issueCONST03,
-                    syntax.span(site),
-                    syntax.span(source.site),
-                    "A mutable local has no compile-time value.",
-                ),
-            );
             return null;
         }
     }

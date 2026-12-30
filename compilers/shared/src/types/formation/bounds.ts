@@ -190,6 +190,76 @@ export class TypeBounds {
         return rowAt(this.entries, id.position).subject;
     }
 
+    // A scope is always allocated after its parent. Follow the newer
+    // side until the two paths reach the same lexical environment.
+    private common(left: ScopeId | null, right: ScopeId | null): ScopeId | null {
+        let first = left;
+        let second = right;
+        while (first !== null && second !== null) {
+            if (first.same(second)) {
+                return first;
+            }
+            if (first.position > second.position) {
+                first = rowAt(this.scopes, first.position).parent;
+            } else {
+                second = rowAt(this.scopes, second.position).parent;
+            }
+        }
+        return null;
+    }
+
+    join(this: mut<TypeBounds>, left: SubjectId, right: SubjectId, type: TypeId, both: boolean): SubjectId {
+        const a = this.subject(left);
+        const b = this.subject(right);
+        const first = subjectScope(a);
+        const second = subjectScope(b);
+        const parent = this.common(first, second);
+        const owner = first ?? second;
+        const base = subjectOf(parent, type);
+        if (
+            owner === null ||
+            (region(first) === region(second) && subjectType(a).same(type) && subjectType(b).same(type))
+        ) {
+            return this.identify(base);
+        }
+        let available = new PairIndex();
+        let retained = createList<Assumption>();
+        const existing = this.conditions(base);
+        for (let i: uint32 = 0; i < rowCount(existing); i += 1) {
+            available.insert(rowAt(existing, i).predicate.position, 0, 0);
+        }
+        const rightFacts = this.conditions(b);
+        for (let i: uint32 = 0; i < rowCount(rightFacts); i += 1) {
+            const fact: Assumption = rowAt(rightFacts, i);
+            if (both) {
+                if (available.insert(fact.predicate.position, 0, 0) === null) {
+                    appendRow(retained, fact);
+                }
+            } else {
+                available.insert(fact.predicate.position, 1, 0);
+            }
+        }
+        const leftFacts = this.conditions(a);
+        for (let i: uint32 = 0; i < rowCount(leftFacts); i += 1) {
+            const fact: Assumption = rowAt(leftFacts, i);
+            const key = fact.predicate.position;
+            if ((both || available.lookup(key, 1) !== null) && available.insert(key, 0, 0) === null) {
+                appendRow(retained, fact);
+            }
+        }
+        if (rowCount(retained) === 0) {
+            return this.identify(base);
+        }
+        const scope = new Scope(rowAt(this.scopes, owner.position).owner, parent);
+        const local = this.enter(scope);
+        const subject = subjectOf(local, type);
+        for (let i: uint32 = 0; i < rowCount(retained); i += 1) {
+            this.assume(subject, rowAt(retained, i));
+        }
+        this.seal(local);
+        return this.identify(subject);
+    }
+
     // The parent must already be sealed, including the global region at the root.
     // A child's inherited views can then be materialized once, on first extension.
     enter(this: mut<TypeBounds>, scope: Scope): ScopeId {

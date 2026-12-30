@@ -53,3 +53,11 @@ export function scalarChoices(types: Types, subject: Subject): ScalarSet | null 
     }
     return result !== null && result.bits !== 0 ? result : null;
 }
+
+export function numericChoices(types: Types, subject: Subject, open: boolean): ScalarSet | null {
+    if (open && types.kind(subjectType(subject)).numeric()) {
+        return null;
+    }
+    const set = scalarChoices(types, subject);
+    return set !== null && set.numeric() ? set : null;
+}
