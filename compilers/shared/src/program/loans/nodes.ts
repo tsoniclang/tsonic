@@ -123,6 +123,7 @@ export class LoanNodes {
     view(seen: TypeId): uint32 | null {
         return known(this.views, seen);
     }
+    // Recognize a destination registered for cleanup without assumptions about the numbering of nodes.
     isRelease(node: uint32): boolean {
         return this.releaseTypes.lookup(node, 0) !== null;
     }

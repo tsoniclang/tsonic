@@ -21,7 +21,8 @@ import type { ClassRule } from "../inputs/categories.js";
 import type { ReturnSource } from "./results.js";
 import { type ParameterList, type PassingMode, type TypeId, TypeRow } from "../../types/rows/type-rows.js";
 
-import type { Substitutions } from "../../types/relations/substitution.js";
+import type { SignatureFormation } from "./annotations.js";
+import { Substitutions } from "../../types/relations/substitution.js";
 
 export class InspectedHeaders {
     substitutions: Substitutions | null;
@@ -30,6 +31,14 @@ export class InspectedHeaders {
     constructor() {
         this.substitutions = null;
         this.rows = null;
+    }
+
+    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: mut<SignatureFormation>): void {
+        const fresh = new Substitutions(null);
+        const projections = move(formation.substitutions);
+        formation.substitutions = move(fresh);
+        this.rows = move(rows);
+        this.substitutions = move(projections);
     }
 }
 
