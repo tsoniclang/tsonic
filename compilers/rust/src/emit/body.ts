@@ -9,7 +9,6 @@ import { rowCount, rowAt } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { type InstanceKey } from "@core/storage/key";
 import { attrCname, attrInline } from "@program/rows/attributes";
-import { siteOf } from "@program/rows/program";
 import { ConstructorBody, SequenceBody, AsyncSequence, Task } from "@program/targets/control/bodies";
 import { Effects, Convention } from "../tree/routine.js";
 import { Binding } from "../tree/binding.js";
@@ -25,7 +24,7 @@ import { sealRoutine, needsFrame } from "./routine.js";
 
 import type { mut, uint32 } from "@platform/core";
 import type { Domain } from "@program/targets/control/bodies";
-import { Refusal } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Routine } from "../tree/routine.js";
 import type { Link } from "./frame/link.js";
 

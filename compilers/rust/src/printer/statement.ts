@@ -197,6 +197,49 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     continuation(out, tree, row);
 }
 
+function declare(out: mut<Writer>, tree: Tree, row: Declare): void {
+    if (tree.declared(row.variable.name)) {
+        return;
+    }
+    bindingAttributes(out, tree, row.variable.name);
+    if (row.authored) {
+        origin(out, tree, row.variable.name, true, false);
+    }
+    if (tree.mixed(row.variable.name)) {
+        initialize(out, tree, new Storage(row.variable, false));
+    } else {
+        out.text("let ");
+        parameter(out, tree, row.variable);
+    }
+    out.text(";");
+}
+
+function assign(out: mut<Writer>, tree: Tree, row: Assign): void {
+    if (tree.liveFlag(row.target)) {
+        return setFlag(out, tree, row);
+    }
+    const mixed = row.assembly && tree.mixed(row.target);
+    if (mixed) {
+        out.text("if ");
+        out.text(binding(tree, row.target));
+        out.text(".is_none() { ");
+    }
+    const manual = mixed || tree.bindings.at(row.target).manual;
+    if (row.authored) {
+        origin(out, tree, row.target, false, true);
+    }
+    out.text(binding(tree, row.target));
+    out.text(manual ? " = Some(" : " = ");
+    expression(out, tree, row.value);
+    if (manual) {
+        out.text(")");
+    }
+    if (mixed) {
+        out.text("; }");
+    }
+    out.text(";");
+}
+
 function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<PinnedFrame>(row)) {
         return pinned(out, tree, row);
@@ -270,19 +313,7 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Storage | Destroy | Initialize>(row)) {
         initialize(out, tree, row);
     } else if (is<Declare>(row)) {
-        if (tree.declared(row.variable.name)) {
-            return;
-        }
-        bindingAttributes(out, tree, row.variable.name);
-        if (row.authored) {
-            origin(out, tree, row.variable.name, true, false);
-        }
-        if (tree.mixed(row.variable.name)) {
-            initialize(out, tree, new Storage(row.variable, false));
-        } else {
-            out.text("let ");
-            parameter(out, tree, row.variable);
-        }
+        return declare(out, tree, row);
     } else if (is<Store>(row)) {
         store(out, tree, row);
     } else if (is<Pair>(row)) {
@@ -291,28 +322,7 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Hold>(row)) {
         hold(out, tree, row);
     } else if (is<Assign>(row)) {
-        if (tree.liveFlag(row.target)) {
-            return setFlag(out, tree, row);
-        }
-        const mixed = row.assembly && tree.mixed(row.target);
-        if (mixed) {
-            out.text("if ");
-            out.text(binding(tree, row.target));
-            out.text(".is_none() { ");
-        }
-        const manual = mixed || tree.bindings.at(row.target).manual;
-        if (row.authored) {
-            origin(out, tree, row.target, false, true);
-        }
-        out.text(binding(tree, row.target));
-        out.text(manual ? " = Some(" : " = ");
-        expression(out, tree, row.value);
-        if (manual) {
-            out.text(")");
-        }
-        if (mixed) {
-            out.text("; }");
-        }
+        return assign(out, tree, row);
     } else if (is<Evaluate>(row)) {
         evaluate(out, tree, row);
     } else if (is<Return>(row)) {

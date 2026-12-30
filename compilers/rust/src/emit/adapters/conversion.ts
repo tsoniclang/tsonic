@@ -147,6 +147,10 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
     if (form === "copy") {
         return tree.expressions.add(new Adapt(value, form));
     }
+    // A native loan already is the reference of the signature. Its origins come from the checked contract.
+    if ((form === "borrow" && type.name === "&") || (form === "mut" && type.name === "&mut")) {
+        return value;
+    }
     if (type.name !== "tsonic_runtime::Text") {
         return null;
     }

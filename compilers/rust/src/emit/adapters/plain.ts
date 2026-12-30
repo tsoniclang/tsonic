@@ -3,8 +3,8 @@ import type { Selection } from "@program/targets/control/select";
 import { bodyExecutor, externalExecutor, valueExecutor } from "../../layout/driver.js";
 import { Arity } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
-import type { CallableConstant } from "@core/storage/constant";
-import type { InstanceKey } from "@core/storage/key";
+import type { ExternalId, InstanceId, InstanceKey } from "@core/storage/key";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Forms } from "../types/typing.js";
 import { Instance } from "@core/bodies/function";
 import { is, type borrow } from "@platform/core";
@@ -26,20 +26,19 @@ export function invocationEffect(forms: Forms, body: SelectedBody): TaskStart | 
     return new TaskStart(forms.layout.releasePolicy(output), bodyExecutor(forms.layout.selection, body.number));
 }
 
-export function plain(forms: Forms, row: CallableConstant): FunctionValue {
+export function plain(forms: Forms, type: TypeId, target: InstanceId | ExternalId): FunctionValue {
     const program: borrow<Program> = forms.program;
-    const target = row.target;
-    const count = program.types.parameterCount(row.type);
-    let direct = forms.layout.arrow(program, row.type);
+    const count = program.types.parameterCount(type);
+    let direct = forms.layout.arrow(program, type);
     const selection: borrow<Selection> = forms.layout.selection;
-    const receives = valueExecutor(selection, row.type);
+    const receives = valueExecutor(selection, type);
     if (is<Id<InstanceKey>>(target)) {
         const path = routinePath(forms.layout.routines.at(target));
         const body = selection.facts.bodies.instance(target);
-        direct.independent = forms.layout.environments.independent(row.type, body);
+        direct.independent = forms.layout.environments.independent(type, body);
         const arity = new Arity(count, receives, bodyExecutor(selection, body));
         return new FunctionValue(
-            arrowPath(row.type),
+            arrowPath(type),
             path,
             arity,
             invocationEffect(forms, selection.body(body, new Host())),
@@ -49,7 +48,7 @@ export function plain(forms: Forms, row: CallableConstant): FunctionValue {
     const external = program.external(target);
     const inputs = new Arity(count, receives, externalExecutor(program, target));
     return new FunctionValue(
-        arrowPath(row.type),
+        arrowPath(type),
         concat("crate::", externalName(target)),
         inputs,
         external.rules.effects.mayFail,

@@ -8,7 +8,8 @@ import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Entry } from "@program/rows/boundary";
 import { siteOf, type Refusal } from "@program/targets/refusal";
-import { type borrow, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { AsyncSequence, Host, SequenceBody, Task } from "@program/targets/control/bodies";
 import { scalarType } from "../../layout/shape.js";
 import { pointer } from "../../layout/loan.js";
 import { originIndex } from "../../layout/origins.js";
@@ -73,11 +74,13 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const signature = instance.signature;
     const loan =
         !signature.content.owned() && pointer(forms.program, signature.result, signature.content, forms.layout);
-    const waits = instance.form.waits && !instance.form.yields;
     const selection: borrow<Selection> = forms.layout.selection;
     const body = selection.facts.bodies.instance(entry.instance);
+    const form = selection.body(body, new Host()).form;
+    const waits = is<Task>(form);
+    const yields = is<SequenceBody | AsyncSequence>(form);
     const site = siteOf(forms.program, entry.origin);
-    if (loan && (instance.form.waits || instance.form.yields)) {
+    if (loan && (waits || yields)) {
         return internal("the owned suspension result", site);
     }
     const id = waits ? forms.program.types.argument(signature.result, 0) : signature.result;
@@ -159,7 +162,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const boundary = new Boundary(
         output,
         signature.content.mutable(),
-        !instance.form.yields && !waits && selection.facts.failures.body(body),
+        !yields && !waits && selection.facts.failures.body(body),
         gate,
         caller,
     );

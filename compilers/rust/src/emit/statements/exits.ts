@@ -560,6 +560,7 @@ export function splitSignal(
     for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
         const group = rowAt(groups, i);
         let keys = new IdList<Expression>();
+        let entered: uint32 | null = null;
         for (let j: uint32 = 0; j < rowCount(group.indices); j += 1) {
             const row = event.at(rowAt(group.indices, j));
             const entry = rowAt(row.context.waiting, 0).entry;
@@ -569,14 +570,17 @@ export function splitSignal(
                     const number = route.resume.number;
                     const key = smallLiteral(new Type("u32", null, null, null), number);
                     keys.append(frame.expression(key));
+                    if (entered === null || rowAt(group.indices, j) === group.representative) {
+                        entered = k;
+                    }
                 }
             }
         }
-        if (keys.count() === 0) {
+        if (entered === null) {
             continue;
         }
         const selected = event.at(group.representative);
-        frame.context = new FinalizeAt(active.body, rowAt(selected.context.waiting, 0).entry);
+        frame.context = rowAt(frame.routes, entered).entry;
         frame.begin();
         if (signal.replacing()) {
             const replacement = selected.replacement;

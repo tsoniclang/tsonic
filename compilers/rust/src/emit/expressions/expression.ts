@@ -35,7 +35,6 @@ import { IdList } from "@base/identity/list";
 import { Error, is, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { type ClosureKey } from "@core/storage/key";
-import { CallableConstant } from "@core/storage/constant";
 import { BindingRef } from "@core/bodies/structure";
 import {
     Field as Member,
@@ -732,7 +731,7 @@ function writeFunctionValue(
     const type = page.body.expression(id).type;
     const forms = new Forms(page.program, page.layout);
     if (!is<Id<ClosureKey>>(target)) {
-        const item = plain(forms, new CallableConstant(type, target));
+        const item = plain(forms, type, target);
         if (!item.form.pointer) {
             frame.tree.usage.name(item.alias);
         }
