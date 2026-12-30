@@ -70,6 +70,11 @@ export class Context {
         design();
     }
 
+    /** [lld] The subject of a declared type in this lexical scope. Use flow.observed for a place. */
+    declared(type: TypeId): Subject {
+        design();
+    }
+
     finite(type: TypeId, numeric: boolean): boolean {
         design();
     }
