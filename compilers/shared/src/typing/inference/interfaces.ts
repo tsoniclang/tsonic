@@ -10,9 +10,10 @@ import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../..
 import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { Span } from "../../source/span.js";
+import { type Subject, subjectType } from "../../types/formation/bounds.js";
+import { Question, prove, Proven } from "../../signatures/relations/conditions.js";
 import { kindInterface, kindNominal, kindUnion, kindVariable } from "../../types/domains/domains.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { Claim, noArguments, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId, Faulty, FunctionReference, Shown, type TypedExpression } from "../rows/expressions.js";
@@ -130,9 +131,9 @@ export function requiredHeader(context: Context, requirement: Requirement, heade
 // The interface that a destination shows, and what proves it.
 class Fit implements ImplicitlyCopyable {
     readonly seen: TypeId;
-    readonly head: NodeId;
+    readonly head: NodeId | null;
 
-    constructor(seen: TypeId, head: NodeId) {
+    constructor(seen: TypeId, head: NodeId | null) {
         this.seen = seen;
         this.head = head;
     }
@@ -145,8 +146,14 @@ function concrete(context: Context, type: TypeId): boolean {
 }
 
 // The only interface of the destination that the type fits. Null if the destination has the type itself.
-function interfaceOf(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): Fit | null {
-    if (!concrete(context, from)) {
+function interfaceOf(
+    context: mut<Context>,
+    to: TypeId,
+    from: Subject,
+    site: NodeId,
+    reports: mut<Reports>,
+): Fit | null {
+    if (!concrete(context, subjectType(from))) {
         return null;
     }
     const union = context.headers.types().kind(to).same(kindUnion);
@@ -154,18 +161,33 @@ function interfaceOf(context: mut<Context>, to: TypeId, from: TypeId, site: Span
     let found: Fit | null = null;
     for (let i: uint32 = 0; i < count; i += 1) {
         const arm = union ? context.headers.types().alternative(to, i) : to;
-        if (arm.same(from)) {
+        if (arm.same(subjectType(from))) {
             return null;
         }
         if (!context.headers.types().kind(arm).same(kindInterface)) {
             continue;
         }
-        const head = context.headers.shows(from, arm, site, reports);
-        if (reports.stopped()) {
-            return null;
-        }
-        if (head === null) {
-            continue;
+        const type = subjectType(from);
+        let head: NodeId | null = null;
+        if (context.headers.types().kind(type).same(kindVariable)) {
+            const predicate = context.headers.editTypes().predicate(new Claim(arm));
+            const request = new Question(from, predicate, noArguments, site);
+            const answer = prove(context.bindings, context.headers, request, reports);
+            if (!is<Proven>(answer)) {
+                if (reports.stopped()) {
+                    return null;
+                }
+                continue;
+            }
+        } else {
+            const span = context.bindings.syntax().span(site);
+            head = context.headers.shows(type, arm, span, reports);
+            if (reports.stopped()) {
+                return null;
+            }
+            if (head === null) {
+                continue;
+            }
         }
         if (found !== null) {
             return null;
@@ -175,8 +197,16 @@ function interfaceOf(context: mut<Context>, to: TypeId, from: TypeId, site: Span
     return found;
 }
 
-export function converts(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): boolean {
-    return covers(context.headers.types(), to, from) || interfaceOf(context, to, from, site, reports) !== null;
+export function converts(
+    context: mut<Context>,
+    to: TypeId,
+    from: Subject,
+    site: NodeId,
+    reports: mut<Reports>,
+): boolean {
+    return (
+        covers(context.headers.types(), to, subjectType(from)) || interfaceOf(context, to, from, site, reports) !== null
+    );
 }
 
 // The value as this destination holds it. A value that is not converted keeps its row.
@@ -200,13 +230,13 @@ export function shown(
     ) {
         return rows.expression(value.node, grant.type, reference);
     }
-    const fit = interfaceOf(context, grant.type, value.type, site, reports);
+    const observed = context.observed(rows, id);
+    const fit = interfaceOf(context, grant.type, observed, value.node, reports);
     if (fit === null) {
         return viewed(context, rows, grant, id, reports);
     }
     const contract = context.headers.types().at(fit.seen).contract;
     if (contract !== null) {
-        const observed = context.observed(rows, id);
         const syntax = context.bindings.syntax();
         if (
             (contract.sends &&
@@ -239,8 +269,8 @@ export function held(
 }
 
 // Whether an argument of a class says nothing about the parameter.
-export function silent(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): boolean {
-    if (!concrete(context, from)) {
+export function silent(context: mut<Context>, to: TypeId, from: Subject, site: NodeId, reports: mut<Reports>): boolean {
+    if (!concrete(context, subjectType(from))) {
         return false;
     }
     const types = context.headers.types();

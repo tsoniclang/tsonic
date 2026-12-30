@@ -478,7 +478,7 @@ export class Headers {
         return search.matching(receiver, actual, owner, inputs, false);
     }
 
-    // The claim of a class or the bound of a type parameter for exactly this applied interface.
+    // The claim of a class for exactly this applied interface.
     shows(this: mut<Headers>, type: TypeId, seen: TypeId, site: Span, reports: mut<Reports>): NodeId | null {
         const receiver = this.claimant(type);
         const owner = this.table.nominalOwner(seen);

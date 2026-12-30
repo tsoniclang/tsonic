@@ -299,7 +299,11 @@ export class Walk {
             appendRow<Step>(work, new Reach(row.node, this.bindings.whole(this.inputs.at(value.position))));
         }
         if (is<Shown>(value)) {
-            return this.implementing(row.node, value.head, this.headers.types().nominalOwner(row.type), work, reports);
+            const head = value.head;
+            return (
+                head === null ||
+                this.implementing(row.node, head, this.headers.types().nominalOwner(row.type), work, reports)
+            );
         }
         if (is<DirectCall>(value)) {
             return this.selected(names, row.node, value.target, work, reports);

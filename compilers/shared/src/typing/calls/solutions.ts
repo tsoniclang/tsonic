@@ -212,9 +212,8 @@ export class Solution {
                 if (context.headers.types().kind(value.type).same(kindNever)) {
                     continue;
                 }
-                const site = context.bindings.syntax().span(node);
                 const wanted = solution.input(i);
-                if (silent(context, wanted, value.type, site, reports)) {
+                if (silent(context, wanted, context.observed(rows, operand), node, reports)) {
                     continue;
                 }
                 given = value.type;
@@ -297,6 +296,9 @@ export class Solution {
         const node = this.invocation.call;
         const site = context.bindings.syntax().span(node);
         const bounds = solution.call.bounds(context, node, reports);
+        if (!solution.refresh(context, site, reports)) {
+            return false;
+        }
         while (!reports.stopped()) {
             let questions = createList<Question>();
             for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {

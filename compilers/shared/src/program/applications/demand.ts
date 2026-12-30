@@ -624,7 +624,11 @@ export class Demand {
             }
             if (is<Shown>(meaning)) {
                 const key = new DeliveryKey(rows.expressions.at(meaning.source).type, row.type);
-                if (this.deliver(headers, key, meaning.head, site, reports) === null) {
+                const head = meaning.head;
+                if (head === null && !this.symbolic) {
+                    throw new Error("Open interface conversion in a closed body");
+                }
+                if (this.deliver(headers, key, head ?? row.node, site, reports) === null) {
                     return false;
                 }
             }

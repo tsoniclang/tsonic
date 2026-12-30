@@ -22,7 +22,6 @@ import {
     type Omission,
     type OmittedInput,
 } from "../../source/items.js";
-import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import {
     kindAbsence,
@@ -128,7 +127,7 @@ class Question {
         return array.fits(context, rows, type, grades, reports);
     }
 
-    private arm(context: mut<Context>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+    private arm(context: mut<Context>, type: TypeId, node: NodeId, reports: mut<Reports>): boolean {
         const types = context.headers.types();
         const wanted = this.type;
         if (wanted === null) {
@@ -140,7 +139,11 @@ class Question {
         if (types.open(type) || types.open(wanted)) {
             return true;
         }
-        return accepts(types, wanted, type, reports, site) || converts(context, wanted, type, site, reports);
+        const site = context.bindings.syntax().span(node);
+        return (
+            accepts(types, wanted, type, reports, site) ||
+            converts(context, wanted, context.declared(type), node, reports)
+        );
     }
 
     // Whether some arm of the argument fits. Only an argument without such an arm rules the input out.
@@ -155,12 +158,11 @@ class Question {
                 pending.append(is<Choice>(form) ? form.yes : form.yes);
                 continue;
             }
-            const site = context.bindings.syntax().span(value.node);
             const union = context.headers.types().kind(value.type).same(kindUnion);
             const count: uint32 = union ? context.headers.types().alternativeCount(value.type) : 1;
             for (let arm: uint32 = 0; arm < count; arm += 1) {
                 const type = union ? context.headers.types().alternative(value.type, arm) : value.type;
-                if (this.arm(context, type, site, reports) || reports.stopped()) {
+                if (this.arm(context, type, value.node, reports) || reports.stopped()) {
                     return true;
                 }
             }

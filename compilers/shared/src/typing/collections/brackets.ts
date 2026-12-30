@@ -255,7 +255,6 @@ export class Brackets {
         reports: mut<Reports>,
     ): boolean {
         const node = this.node(0);
-        const site = context.bindings.syntax().span(node);
         let pattern = input;
         for (let depth: uint32 = 0; depth < rowCount(this.levels); depth += 1) {
             if (!context.headers.types().open(pattern)) {
@@ -266,7 +265,7 @@ export class Brackets {
             if (
                 !defaults &&
                 type !== null &&
-                !silent(context, pattern, type, site, reports) &&
+                !silent(context, pattern, context.declared(type), node, reports) &&
                 !solution.match(context, pattern, type, node, reports)
             ) {
                 return false;
