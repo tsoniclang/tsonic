@@ -29,7 +29,15 @@ import type { Sources } from "../templates/sources.js";
 import type { Types } from "../../types/formation/formation.js";
 import { QuotedArguments } from "../../types/formation/quotations.js";
 import { declaredField } from "../../types/domains/steps.js";
-import { ClassType, ConstructorType, InterfaceType, Signature, type TypeRow } from "../../types/rows/type-rows.js";
+import {
+    ClassType,
+    ConstructorType,
+    InterfaceType,
+    SelectedCall,
+    Signature,
+    StaticCalculation,
+    type TypeRow,
+} from "../../types/rows/type-rows.js";
 import { checkConstructors } from "../../typing/inputs/construction.js";
 import { preparePrimitives } from "../../typing/context/context.js";
 import { Demand, demandCode } from "../applications/demand.js";
@@ -302,6 +310,12 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
         }
         if (is<InterfaceType>(shape)) {
             name(bindings, shape.declaration, rows);
+        }
+        if (is<StaticCalculation>(shape)) {
+            const call = shape.operation;
+            if (is<SelectedCall>(call)) {
+                name(bindings, call.target, rows);
+            }
         }
         if (is<ConstructorType>(shape)) {
             name(bindings, shape.declaration, rows);
